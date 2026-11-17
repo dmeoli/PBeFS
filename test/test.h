@@ -1506,6 +1506,11 @@ template< class Executor >
 void test_pbnf_options( const std::string & );
 void test_manual( const std::string & );
 
+// [see observer.cpp]
+void test_observer( const std::string & );
+template< class Executor , bool all = true >
+void test_observer_parallel( const std::string & );
+
 /*--------------------------------------------------------------------------*/
 
 #endif  /* __PBeFS_test */

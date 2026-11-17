@@ -45,8 +45,10 @@ target_link_libraries(MOABench PRIVATE ${modNamespace}::${modName})
 add_executable(BranchAndBoundCounts BranchAndBoundCounts.cpp)
 target_link_libraries(BranchAndBoundCounts PRIVATE
         ${modNamespace}::${modName})
+add_executable(TraceSearch TraceSearch.cpp)
+target_link_libraries(TraceSearch PRIVATE ${modNamespace}::${modName})
 foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench
-        BranchAndBoundCounts)
+        BranchAndBoundCounts TraceSearch)
     target_compile_options(${bench} PRIVATE ${PBEFS_CXX_OPTIONS})
     if (TARGET ${modName}_OpenMP)
         target_link_libraries(${bench} PRIVATE ${modNamespace}::OpenMP)

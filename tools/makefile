@@ -6,9 +6,10 @@
 #   with the threads, OpenMP and FastFlow, AStarBenchMPI and                  #
 #   BranchAndBoundBenchMPI, the same sources compiled with mpicxx for         #
 #   HDAStarMPI and MPIBranchAndBoundSearch, PDBBench, the benchmark of the    #
-#   pattern databases, MOABench, that of the multi-objective searches, and    #
-#   BranchAndBoundCounts, the counts of the B&B against a textbook search;    #
-#   AStarBench runs the symbolic searches too if Sylvan is there              #
+#   pattern databases, MOABench, that of the multi-objective searches,        #
+#   BranchAndBoundCounts, the counts of the B&B against a textbook search,    #
+#   and TraceSearch, the trace of a search; AStarBench runs the symbolic      #
+#   searches too if Sylvan is there                                           #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -39,13 +40,13 @@ default: release
 
 debug: SW = $(SW_DEBUG)
 debug: $(DIR)/AStarBench $(DIR)/BranchAndBoundBench $(DIR)/PDBBench \
-       $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
+       $(DIR)/MOABench $(DIR)/BranchAndBoundCounts $(DIR)/TraceSearch
 
 # release target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 release: SW = $(SW_RELEASE)
 release: $(DIR)/AStarBench $(DIR)/BranchAndBoundBench $(DIR)/PDBBench \
-         $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
+         $(DIR)/MOABench $(DIR)/BranchAndBoundCounts $(DIR)/TraceSearch
 
 # mpi target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -57,7 +58,8 @@ mpi: $(DIR)/AStarBenchMPI $(DIR)/BranchAndBoundBenchMPI
 clean::
 	rm -f $(DIR)/*.o $(DIR)/*~ $(DIR)/AStarBench $(DIR)/AStarBenchMPI \
 	      $(DIR)/BranchAndBoundBench $(DIR)/BranchAndBoundBenchMPI \
-	      $(DIR)/PDBBench $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
+	      $(DIR)/PDBBench $(DIR)/MOABench $(DIR)/BranchAndBoundCounts \
+	      $(DIR)/TraceSearch
 
 # define & include the necessary modules- - - - - - - - - - - - - - - - - - -
 
@@ -128,6 +130,9 @@ $(DIR)/PDBBench: $(DIR)/PDBBench.cpp $(PBeFSH) $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
 
 $(DIR)/MOABench: $(DIR)/MOABench.cpp $(PBeFSH) $(PBeFSOBJ)
+	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
+
+$(DIR)/TraceSearch: $(DIR)/TraceSearch.cpp $(PBeFSH) $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
 
 # distclean target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

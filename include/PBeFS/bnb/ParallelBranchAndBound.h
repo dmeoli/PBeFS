@@ -503,9 +503,13 @@ class BBBoundBoard {
  * workers to meet at the lock) the next node of the queue; with a BBFeed
  * [see
  * set_feed()] the search also takes the nodes that the caller hands to it
- * while it runs. */
+ * while it runs. Observer is called at the events of the search [see
+ * SearchObserver.h], those of the queue under its lock, the starting
+ * nodes being pushed by the worker 0; the nodes dropped at once from the
+ * queue are not reported as pruned. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class SharedBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -544,6 +548,11 @@ class SharedBranchAndBound {
 
  void set_feed( Feed * feed ) noexcept { f_feed = feed; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, or from the nodes of the feed if one
  /// is set, returning the Solution
@@ -572,6 +581,8 @@ class SharedBranchAndBound {
   const unsigned p = f_options.threads;
   const Selection sel = f_options.selection;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "SharedBranchAndBound" );
+  obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   const bool track = f_options.locality.select || f_options.locality.count;
@@ -581,13 +592,14 @@ class SharedBranchAndBound {
                                       sel );
    sh.q.push( std::move( l.node ) , l.bound , l.depth , key ,
               track ? bb_trail( nullptr , l.depth ) : nullptr );
+   obs.on_open_push( 0 , sh.q.size() );
    }
   sh.open.store( sh.q.size() );
   sh.max_open = sh.q.size();
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , clock );
+   w[ i ] = std::make_unique< Worker >( *this , sh , clock , obs );
   std::exception_ptr error;
   std::mutex error_m;
   run_workers( f_ex , p , [ & ]( unsigned i ) {
@@ -629,6 +641,7 @@ class SharedBranchAndBound {
   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -672,10 +685,12 @@ class SharedBranchAndBound {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const SharedBranchAndBound & a , Shared & s , const Stopwatch & c )
+  Worker( const SharedBranchAndBound & a , Shared & s , const Stopwatch & c ,
+          Observer & obs )
    : f_a( a ) , f_sh( s ) , f_clock( c ) ,
      f_fr( a.f_options ) ,
-     f_track( a.f_options.locality.select || a.f_options.locality.count ) {}
+     f_track( a.f_options.locality.select || a.f_options.locality.count ) ,
+     f_obs( obs ) {}
 
   // the main loop
   void run( unsigned i ) {
@@ -723,7 +738,7 @@ class SharedBranchAndBound {
                              improve , [ & ]( Node && c , Value b ,
                                               unsigned d ) {
                               kids.push_back( Item{ std::move( c ) , b , d } );
-                              } , o , f_st , f_fr );
+                              } , o , f_st , f_fr , f_obs , f_id );
     if( f_st.evaluated != before ) {   // not a node pruned when extracted
      f_sh.evaluated.fetch_add( 1 );
      if( f_track ) {
@@ -755,6 +770,7 @@ class SharedBranchAndBound {
                                           sel );
        f_sh.q.push( std::move( kids[ j ].node ) , kids[ j ].bound ,
                     kids[ j ].depth , key , std::move( kt ) );
+       f_obs.on_open_push( f_id , f_sh.q.size() );
        }
       }
      f_sh.open.store( f_sh.q.size() );
@@ -787,6 +803,7 @@ class SharedBranchAndBound {
     const Value key = detail::bb_key( f_a.f_p , x.node , b , x.depth , sel );
     f_sh.q.push( std::move( x.node ) , b , x.depth , key ,
                  f_track ? bb_trail( nullptr , x.depth ) : nullptr );
+    f_obs.on_open_push( f_id , f_sh.q.size() );
     } );
    f_sh.open_feed = f_sh.open_feed && ! r.first;
    f_sh.pend = r.second ? detail::bb_signed< P >( *r.second )
@@ -861,6 +878,7 @@ class SharedBranchAndBound {
                        & f_st.scanned ) :
      f_sh.q.pop( & t );
     it.bound = std::max( it.bound , f_sh.sb );
+    f_obs.on_open_pop( f_id , f_sh.q.size() );
     f_sh.open.store( f_sh.q.size() );
     if( o.on_bound )
      f_sh.held[ f_id ] = std::min( f_fr.low , it.bound );
@@ -888,6 +906,7 @@ class SharedBranchAndBound {
   detail::BBFrontier< Node , Value > f_fr;      // its leaves
   bool f_track;                                 // with the trails
   BBTrailPtr f_last;                            // its last node
+  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -896,6 +915,7 @@ class SharedBranchAndBound {
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
  Feed * f_feed = nullptr;                     ///< the feed, if any
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( SharedBranchAndBound ) )
 
@@ -910,9 +930,13 @@ class SharedBranchAndBound {
  * random worker otherwise (with depth-first or plunging,
  * the child that dives is kept). Since a tree has no duplicates, the owners
  * only balance the load. The incumbent is shared, and the termination is
- * detected as in HDAStar, by the mailbox of ADS. */
+ * detected as in HDAStar, by the mailbox of ADS. Observer is called at the
+ * events of the search [see SearchObserver.h], with a message for each
+ * node sent; the nodes dropped at once from a queue are not reported as
+ * pruned. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class DistributedBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -952,6 +976,11 @@ class DistributedBranchAndBound {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
 
@@ -978,6 +1007,8 @@ class DistributedBranchAndBound {
   const Value inf = BBValueTraits< Value >::infinity();
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "DistributedBranchAndBound" );
+  obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   Shared sh( p , start , f_options.batch );
@@ -997,7 +1028,7 @@ class DistributedBranchAndBound {
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock , obs );
   std::exception_ptr error;
   std::mutex error_m;
   run_workers( f_ex , p , [ & ]( unsigned i ) {
@@ -1076,11 +1107,11 @@ class DistributedBranchAndBound {
  struct alignas( cache_line ) Worker {
 
   Worker( const DistributedBranchAndBound & a , Shared & s , unsigned i ,
-          const Stopwatch & c )
+          const Stopwatch & c , Observer & obs )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_q( a.f_options.selection , a.f_options.ties_by_depth ) ,
      f_gen( a.f_options.seed + i ) ,
-     f_fr( a.f_options ) ,
+     f_fr( a.f_options ) , f_obs( obs ) ,
      f_on( bool( a.f_options.on_bound ) ) {
    if( f_on )
     v_got.assign( 2 * std::size_t( s.p ) , 0 );
@@ -1128,7 +1159,7 @@ class DistributedBranchAndBound {
                                                unsigned d ) {
                                v_kids.push_back( Item{ std::move( c ) , b ,
                                                        d } );
-                               } , o , f_st , f_fr );
+                               } , o , f_st , f_fr , f_obs , f_id );
      if( f_st.evaluated != before )   // not a node pruned when extracted
       f_sh.evaluated.fetch_add( 1 );
      const std::size_t k = detail::bb_dive( v_kids , f_q.best_bound() ,
@@ -1196,6 +1227,7 @@ class DistributedBranchAndBound {
    const Value key = detail::bb_key( f_a.f_p , it.node , it.bound ,
                                       it.depth , f_a.f_options.selection );
    f_q.push( std::move( it.node ) , it.bound , it.depth , key );
+   f_obs.on_open_push( f_id , f_q.size() );
    f_st.max_open = std::max( f_st.max_open , f_q.size() );
    }
 
@@ -1214,7 +1246,9 @@ class DistributedBranchAndBound {
     f_st.pruned_extracted += f_fr.add( f_q , BBLeafKind::pruned );
     return( std::nullopt );
     }
-   return( f_q.pop() );
+   std::optional< Item > it( f_q.pop() );
+   f_obs.on_open_pop( f_id , f_q.size() );
+   return( it );
    }
 
   // sends a child to its owner, or keeps it if the worker owns it
@@ -1238,6 +1272,7 @@ class DistributedBranchAndBound {
    f_sh.mail.send( f_id , dst , Msg{ std::move( it.node ) , it.bound ,
                                       it.depth , tag } );
    ++f_st.sent;
+   f_obs.on_message( f_id , dst , 1 );
    }
 
   // true if a limit is reached, which ends the search
@@ -1267,6 +1302,7 @@ class DistributedBranchAndBound {
   std::uint64_t f_sent[ 2 ] = { 0 , 0 };
   std::vector< std::uint64_t > v_got;           // received, by tag
   std::vector< unsigned > v_tags;               // the tags received
+  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1274,6 +1310,7 @@ class DistributedBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( DistributedBranchAndBound ) )
 

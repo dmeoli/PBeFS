@@ -284,6 +284,8 @@ static const std::vector< Case > cases = {
  { "moa" , "-" , test_moa } ,
  { "moa-thread" , "-" , test_moa_thread } ,
  { "oversub-thread" , "-" , test_oversubscribed< ADS::ThreadPool > } ,
+ { "observer" , "-" , test_observer } ,
+ { "observer-thread" , "-" , test_observer_parallel< ADS::ThreadPool > } ,
  #ifdef PBEFS_HAS_OPENMP
   { "hda-openmp" , "openmp" , test_hda< ADS::OpenMPExecutor > } ,
   { "hdlpa-openmp" , "openmp" , test_hdlpa< ADS::OpenMPExecutor > } ,
@@ -325,6 +327,8 @@ static const std::vector< Case > cases = {
     test_oversubscribed< ADS::OpenMPExecutor > } ,
   { "planning-openmp" , "openmp" ,
     test_planning_parallel< ADS::OpenMPExecutor > } ,
+  { "observer-openmp" , "openmp" ,
+    test_observer_parallel< ADS::OpenMPExecutor > } ,
  #endif
  #ifdef PBEFS_HAS_FASTFLOW
   { "hda-fastflow" , "fastflow" , test_hda< ADS::FastFlowExecutor > } ,
@@ -368,6 +372,8 @@ static const std::vector< Case > cases = {
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
   { "oversub-fastflow" , "fastflow" ,
     test_oversubscribed< ADS::FastFlowExecutor > } ,
+  { "observer-fastflow" , "fastflow" ,
+    test_observer_parallel< ADS::FastFlowExecutor , false > } ,
  #endif
  #ifdef PBEFS_HAS_SYLVAN
   { "sym-bfs" , "sylvan" , test_sym_bfs } ,

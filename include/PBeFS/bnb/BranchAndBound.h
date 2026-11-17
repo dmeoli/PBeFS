@@ -113,6 +113,8 @@
 
 #include <vector>
 
+#include "PBeFS/core/SearchObserver.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 #include "PBeFS/bnb/BBLocality.h"
@@ -1335,9 +1337,14 @@ auto bb_children( W & w , const typename P::node_type & n )
  * [see BBFrontier], with its feasible value if it gave one; kind is set to
  * the kind of leaf that n is if it has no child, feasible if it gave a
  * feasible value and pruned otherwise, and *value, if value is given, to
- * that feasible value (in the minimization), none() if there is none. */
+ * that feasible value (in the minimization), none() if there is none.
+ * The observer obs is called with the index i of the worker at the
+ * pruning, the evaluation (with the bound \f$ \infty \f$ if n is
+ * infeasible) and the improvement of the incumbent, all the values in the
+ * sense of P [see SearchObserver.h]. */
 
-template< BranchAndBound P , class W , class Inc , class Improve >
+template< BranchAndBound P , class W , class Inc , class Improve ,
+          class Obs = NullObserver >
 std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
                                               bb_value_t< P > bound ,
                                               unsigned depth , W & w ,
@@ -1348,7 +1355,9 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
                                               BBLeafKind & kind ,
                                               bb_value_t< P > * value =
-                                                                   nullptr )
+                                                                   nullptr ,
+                                              Obs && obs = Obs() ,
+                                              unsigned i = 0 )
 {
  using V = bb_value_t< P >;
  const V inf = BBValueTraits< V >::infinity();
@@ -1356,6 +1365,8 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
   *value = BBValueTraits< V >::none();
  if( bb_prunable< P >( bound , inc() , o ) ) {
   ++st.pruned_extracted;
+  if constexpr( observes< Obs > )
+   obs.on_prune( i , bb_signed< P >( bound ) , depth );
   fr.add( std::move( n ) , bound , depth , BBLeafKind::pruned );
   return( std::nullopt );
   }
@@ -1364,22 +1375,31 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
  ++st.evaluated;
  if( e.infeasible ) {
   ++st.infeasible;
+  if constexpr( observes< Obs > )
+   obs.on_evaluate( i , std::as_const( n ) , bb_signed< P >( inf ) , depth );
   fr.add( std::move( n ) , inf , depth , BBLeafKind::infeasible , false );
   return( std::nullopt );
   }
  const V b = std::max( bound , bb_signed< P >( e.bound ) );
  V fv = BBValueTraits< V >::none();
+ if constexpr( observes< Obs > )
+  obs.on_evaluate( i , std::as_const( n ) , bb_signed< P >( b ) , depth );
  if( e.feasible ) {
   ++st.solutions;
   fv = bb_signed< P >( V( *e.feasible ) );
   if( value )
    *value = fv;
-  if( improve( fv , n ) )
+  if( improve( fv , n ) ) {
    ++st.incumbents;
+   if constexpr( observes< Obs > )
+    obs.on_solution( i , *e.feasible );
+   }
   }
  kind = e.feasible ? BBLeafKind::feasible : BBLeafKind::pruned;
  if( bb_prunable< P >( b , inc() , o ) ) {
   ++st.pruned_evaluated;
+  if constexpr( observes< Obs > )
+   obs.on_prune( i , bb_signed< P >( b ) , depth );
   fr.add( std::move( n ) , b , depth , kind , true , fv );
   return( std::nullopt );
   }
@@ -1425,15 +1445,19 @@ std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
  * children that survive are given to push in the reverse of the order of
  * the evaluator, so that, as the queues extract the last pushed among equal
  * keys, the first child is the first extracted, as in the depth-first
- * searches that take the children one at a time. */
+ * searches that take the children one at a time. The observer obs is
+ * called with the index i of the worker as by bb_evaluate(), at the
+ * pruning of the children when they are generated and at the branching of
+ * n [see SearchObserver.h]. */
 
 template< BranchAndBound P , class W , class Inc , class Improve ,
-          class Push >
+          class Push , class Obs = NullObserver >
 void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
                  unsigned depth ,
                  W & w , Inc && inc , Improve && improve , Push && push ,
                  const BasicBBOptions< bb_value_t< P > > & o , BBStats & st ,
-                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr )
+                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+                 Obs && obs = Obs() , unsigned i = 0 )
 {
  using Node = typename P::node_type;
  using V = bb_value_t< P >;
@@ -1441,12 +1465,13 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
  V fv;
  const std::optional< V > ob = bb_evaluate< P >( n , bound , depth , w , inc ,
                                                  improve , o , st , fr ,
-                                                 kind , & fv );
+                                                 kind , & fv , obs , i );
  if( ! ob )
   return;
  const V b = *ob;
  ++st.branched;
  const std::uint64_t g = st.generated;
+ [[maybe_unused]] std::size_t kept = 0;     // the children pushed
  bool cut = false;
  std::vector< std::pair< Node , V > > kids;   // the children that survive
  bb_cutoff< P >( w , inc() , o );
@@ -1454,18 +1479,30 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
                  [ & ]( auto && c , V est ,
                         std::optional< V > fv = std::nullopt ) {
   Node m( std::forward< decltype( c ) >( c ) );
-  if( fv && improve( bb_signed< P >( V( *fv ) ) , std::as_const( m ) ) )
+  if( fv && improve( bb_signed< P >( V( *fv ) ) , std::as_const( m ) ) ) {
    ++st.incumbents;
+   if constexpr( observes< Obs > )
+    obs.on_solution( i , V( *fv ) );
+   }
   const std::optional< V > cb = bb_child_bound< P >( b , est , inc() , o ,
                                                      cut , st , fr );
   if( ! cb ) {
+   if constexpr( observes< Obs > ) {
+    const V pb = std::max( b , bb_signed< P >( est ) );
+    obs.on_prune( i , bb_signed< P >( pb ) , depth + 1 );
+    }
    if( fr.kept( BBLeafKind::pruned ) )
     fr.add( std::move( m ) , std::max( b , bb_signed< P >( est ) ) ,
             depth + 1 , BBLeafKind::pruned );
    return;
    }
+  if constexpr( observes< Obs > )
+   ++kept;
   kids.emplace_back( std::move( m ) , *cb );
   } );
+ if constexpr( observes< Obs > )
+  obs.on_branch( i , std::as_const( n ) , bb_signed< P >( b ) , depth ,
+                 kept );
  for( auto k = kids.rbegin() ; k != kids.rend() ; ++k )
   push( std::move( k->first ) , k->second , depth + 1 );
  if( st.generated == g ) {   // no children: its subtree is n, and its
@@ -1541,9 +1578,14 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
  * locality [see BBLocalOptions] the node extracted from the queue is the
  * closest to the last one evaluated among those of the window, and with a
  * BBFeed [see set_feed()] the search also takes the nodes that the caller
- * hands to it while it runs. */
+ * hands to it while it runs. Observer is called at the events of the
+ * search [see SearchObserver.h], OPEN being the queue (the node of the
+ * dive is not in it), with the index of the worker given to the
+ * constructor; the nodes that the search drops all at once from the queue
+ * at its end, when none of them can improve the incumbent, are not
+ * reported as pruned. */
 
-template< BranchAndBound P >
+template< BranchAndBound P , class Observer = NullObserver >
 class BranchAndBoundSearch {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -1577,6 +1619,10 @@ class BranchAndBoundSearch {
  /// outlive the searches
 
  void set_feed( Feed * feed ) noexcept { f_feed = feed; }
+
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, or from the nodes of the feed if one
@@ -1613,6 +1659,8 @@ class BranchAndBoundSearch {
   const Options & o = f_options;
   const Selection sel = o.selection;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "BranchAndBoundSearch" );
+  obs.on_start( f_worker + 1 );
   SolutionT sol;
   BBStats & st = sol.stats;
   auto w = detail::bb_worker( f_p , f_worker );
@@ -1647,6 +1695,7 @@ class BranchAndBoundSearch {
                                       sel );
    q.push( std::move( it.node ) , it.bound , it.depth , key ,
            std::move( t ) );
+   obs.on_open_push( f_worker , q.size() );
    st.max_open = std::max( st.max_open , q.size() );
    };
   const auto start = [ & ]( Node && n , Value b , unsigned d ) {
@@ -1725,14 +1774,19 @@ class BranchAndBoundSearch {
      t = std::move( dive_t );
      return( std::move( *dive ) );
      }
-    if( ! local )
-     return( q.pop( & t ) );
+    if( ! local ) {
+     Item x = q.pop( & t );
+     obs.on_open_pop( f_worker , q.size() );
+     return( x );
+     }
     const Value base = q.best_bound();
-    return( q.pop_near( [ & ]( const Value & b ) {
-                         return( detail::bb_near( b , base , cut ,
-                                                  o.locality ) );
-                         } , o.locality.scan , last.get() , & t ,
-                         & st.scanned ) );
+    Item x = q.pop_near( [ & ]( const Value & b ) {
+                          return( detail::bb_near( b , base , cut ,
+                                                   o.locality ) );
+                          } , o.locality.scan , last.get() , & t ,
+                          & st.scanned );
+    obs.on_open_pop( f_worker , q.size() );
+    return( x );
     }();
    dive.reset();
    it.bound = std::max( it.bound , sb );
@@ -1742,7 +1796,7 @@ class BranchAndBoundSearch {
                             [ & ] { return( cut ); } , improve ,
                             [ & ]( Node && c , Value b , unsigned d ) {
                              kids.push_back( Item{ std::move( c ) , b , d } );
-                             } , o , st , fr );
+                             } , o , st , fr , obs , f_worker );
    if( track && ( st.evaluated != before ) ) {
     st.moved += bb_distance( last.get() , t.get() );
     last = t;
@@ -1806,6 +1860,7 @@ class BranchAndBoundSearch {
   rep.template offer< P >( lb , o.on_bound );
   st.evaluated_by = { st.evaluated };
   st.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -1815,6 +1870,7 @@ class BranchAndBoundSearch {
  Options f_options;                                   ///< the options
  unsigned f_worker;                                   ///< the worker
  Feed * f_feed = nullptr;                             ///< the feed, if any
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( BranchAndBoundSearch ) )
 

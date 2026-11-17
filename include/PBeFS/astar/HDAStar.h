@@ -240,7 +240,9 @@ struct LockedChannelsOf {
  * until it runs and publishes its f again: one without a core (more
  * workers than cores) does not gather in its inbox the best nodes of the
  * others, which would then advance by one generation at each turn of the
- * scheduler while the workers that run expand above the optimum. */
+ * scheduler while the workers that run expand above the optimum.
+ * Observer is called at the events of the search [see SearchObserver.h],
+ * with a message for each node sent. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
@@ -249,7 +251,8 @@ template< Domain D , class Dist = StateHashDistribution< D > ,
            BucketOpenList< search_node_t< D > > ,
            HeapOpenList< search_node_t< D > > > ,
           class ChannelsOf = ADS::ChannelsOf< Executor > ,
-          ClosedSlots S = ClosedSlots::index >
+          ClosedSlots S = ClosedSlots::index ,
+          class Observer = NullObserver >
 class HDAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -312,6 +315,11 @@ class HDAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -319,6 +327,8 @@ class HDAStar {
  {
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "HDAStar" );
+  obs.on_start( p );
   Shared sh( p , f_options.sync_send ? 1 : f_options.batch , clock );
 
   // the root, which its owner inserts before the first expansion
@@ -331,7 +341,7 @@ class HDAStar {
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , obs );
 
   // the weight 1 known at compile time, so that A* pays nothing for it
   if( f_w.unit() )
@@ -375,6 +385,7 @@ class HDAStar {
                     return( path_to( f_domain , goal , find ) );
                     } );
   st.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -435,9 +446,9 @@ class HDAStar {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const HDAStar & a , Shared & s , unsigned i )
+  Worker( const HDAStar & a , Shared & s , unsigned i , Observer & o )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
-     f_hold( s.mail , i , s.batch ) {}
+     f_hold( s.mail , i , s.batch ) , f_obs( o ) {}
 
   // the main loop, with the rules of w [see Weight and UnitWeight]
   template< class W >
@@ -564,12 +575,14 @@ class HDAStar {
     const OpenEntry< NodeT > e = f_open.top();
     if( e.stale() ) {
      f_open.pop();
+     f_obs.on_open_pop( f_id , f_open.size() );
      continue;
      }
     const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
     if( ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
      break;
     f_open.pop();
+    f_obs.on_open_pop( f_id , f_open.size() );
     if( ! w.unit() && w.prunes( e.g , e.node->h , z ) )
      continue;                  // with the weight 1, live is f < z already
     n = e.node;
@@ -609,6 +622,7 @@ class HDAStar {
                           true ) );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
+   f_obs.on_message( f_id , to , 1 );
    return( true );
    }
 
@@ -619,6 +633,7 @@ class HDAStar {
                                          std::memory_order_relaxed ) ) )
     return;
    ++f_st.expanded;
+   f_obs.on_expand( f_id , m.s , m.g , m.h , w.key( m.g , m.h ) );
    generate( w , m.s , m.g , m.h , m.o.op , m.key , parent_of( m ) );
    }
 
@@ -630,10 +645,12 @@ class HDAStar {
    if( n->expanded )
     ++f_st.reexpanded;
    n->expanded = true;
+   f_obs.on_expand( f_id , n->state , n->g , n->h , w.key( n->g , n->h ) );
 
    if( f_a.f_domain.is_goal( n->state ) ) {
     std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
     if( n->g < f_sh.incumbent.load() ) {
+     f_obs.on_solution( f_id , n->g );
      f_sh.incumbent.store( n->g );
      f_sh.goal = n;
      if( f_a.f_w.anytime() )
@@ -657,6 +674,8 @@ class HDAStar {
                           std::uint8_t ot ) {
     ++f_st.generated;
     const Cost g = gs + c;
+    if constexpr( observes< Observer > )
+     f_obs.on_generate( f_id , t , & s , g , ht );
     if( w.prunes( g , ht , f_sh.incumbent.load(
                                     std::memory_order_relaxed ) ) )
      return;
@@ -674,6 +693,8 @@ class HDAStar {
      f_sent_to = dst;
      }
     ++f_st.sent;
+    if constexpr( observes< Observer > )
+     f_obs.on_message( f_id , dst , 1 );
     } );
    // the successors kept, whose slots are now prefetched
    for( std::size_t k = 0 ; k < v_local.size() ; ++k )
@@ -716,6 +737,7 @@ class HDAStar {
     } );
    if( fresh ) {
     f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_obs.on_open_push( f_id , f_open.size() );
     return;
     }
    if( w.improves( x->g , m.g , x->closed ,
@@ -724,9 +746,12 @@ class HDAStar {
     set_parent( *x , parent_of( m ) , m.o.op );
     x->closed = false;
     f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_obs.on_open_push( f_id , f_open.size() );
     }
-   else
+   else {
     ++f_st.duplicates;
+    f_obs.on_duplicate( f_id , m.s , m.g );
+    }
    }
 
   const HDAStar & f_a;                          // the search
@@ -749,6 +774,7 @@ class HDAStar {
   std::vector< Msg > v_local;          // the successors kept by the worker
   std::vector< std::uint64_t > v_lhash;         // the hashes of v_local
   SearchStats f_st;                             // its counters
+  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -758,6 +784,7 @@ class HDAStar {
  HDAOptions f_options;                                 ///< the options
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( HDAStar ) )
 

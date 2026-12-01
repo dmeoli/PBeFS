@@ -2,7 +2,9 @@
 # commit (or release) on which its build and its command lines were
 # checked: a line with the name, the commit (or the sha256 of the release
 # tarball) and the license, then an indented line with its URL. fetch.sh
-# fetches exactly these.
+# fetches exactly these; the maps and the scenarios of the Dragon Age:
+# Origins benchmark of Moving AI are not under a license, and are fetched,
+# never copied into the repository.
 pbnf         36e291c89fd95fd2578cdf61201ff983c2e21a68  MIT
              https://github.com/eaburns/pbnf
 pbnf-jinnai  d197723e7499a91e2c15042de243ccab2cb0f9d5  none-stated
@@ -17,3 +19,7 @@ instances    22c5395343ae7537e6d90bbea8e7e37cc8f8f929  MIT
              https://github.com/jinnaiyuu/combinatorial_instances
 jemalloc     2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa
              https://github.com/jemalloc/jemalloc/releases/download/5.3.0/jemalloc-5.3.0.tar.bz2
+dao-map      229393af31caaec732e5f4fd923940845ab056e94dadfb96b8afc24da472d3af
+             https://movingai.com/benchmarks/dao/dao-map.zip
+dao-scen     7a0072450ff4c04fd4cf2c5e4651b11bfa4078582ecdcee95784e5196abf69ef
+             https://movingai.com/benchmarks/dao/dao-scen.zip

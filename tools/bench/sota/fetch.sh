@@ -66,7 +66,7 @@ while read -r a b _; do
 done < "$HERE/refs.txt"
 NAMES=("$@")
 [ ${#NAMES[@]} -gt 0 ] ||
-  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances)
+  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
 trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
@@ -111,14 +111,20 @@ fresh() {
     (cd "$WORK/build/$1" && tar -xf -)
   }
 
+# a file of a URL checked by its sha256, in $WORK/src
+fetch_file() {
+  local n=$1 f=$WORK/src/$(basename "${URL[$1]}")
+  [ -s "$f" ] || curl -sSfL -o "$f" "${URL[$n]}"
+  echo "${COMMIT[$n]}  $f" | sha256sum -c --quiet
+  }
+
 JE=$WORK/jemalloc
 JELINK="-L$JE/lib -Wl,-rpath,$JE/lib -ljemalloc"
 
 build_jemalloc() {
   [ -s "$JE/lib/libjemalloc.so" ] && return
   local t=$WORK/src/jemalloc-5.3.0.tar.bz2
-  [ -s "$t" ] || curl -sSfL -o "$t" "${URL[jemalloc]}"
-  echo "${COMMIT[jemalloc]}  $t" | sha256sum -c --quiet
+  fetch_file jemalloc
   rm -rf "$WORK/build/jemalloc"
   mkdir -p "$WORK/build/jemalloc"
   tar -xjf "$t" -C "$WORK/build/jemalloc" --strip-components 1
@@ -130,9 +136,10 @@ build_jemalloc() {
   }
 
 # PBNF and its fork: the library lockfree, the sources of the makefile and
-# the two solvers
+# the two solvers, in the standard of C++ of each makefile (none, i.e.,
+# C++98 for the g++ of its time, and C++11 for the fork)
 build_pbnf() {
-  local n=$1 b=$WORK/build/$1/src
+  local n=$1 std=$2 b=$WORK/build/$1/src
   fresh "$n"
   cd "$b"
   sed -i 's/timelimit = [0-9]*;/timelimit = 1000000;/' tiles_search.cc \
@@ -145,10 +152,10 @@ build_pbnf() {
   src=$(sed -n '/^SRC=/,/^$/p' Makefile | tr -d '\\' | tr ' \t' '\n\n' |
         grep '\.cc$')
   # shellcheck disable=SC2086
-  compile "$CXX" "-std=gnu++98 $FLAGS -D_64_BIT_LONG -w -pthread" -- \
+  compile "$CXX" "-std=$std $FLAGS -D_64_BIT_LONG -w -pthread" -- \
     $src util/x86_64_atomic_int.cc
   for p in tiles_search grid_search; do
-    capped "$CXX" -std=gnu++98 $FLAGS -D_64_BIT_LONG -w -pthread \
+    capped "$CXX" -std=$std $FLAGS -D_64_BIT_LONG -w -pthread \
       -o "$BIN/$n-$p" $p.cc obj/*.o lockfree/liblockfree.a $JELINK
   done
   cd - > /dev/null
@@ -211,11 +218,13 @@ for n in "${NAMES[@]}"; do
   say "$n ${COMMIT[$n]}"
   case $n in
     jemalloc) build_jemalloc ;;
-    pbnf|pbnf-jinnai) fetch_git "$n"; build_jemalloc; build_pbnf "$n" ;;
+    pbnf) fetch_git pbnf; build_jemalloc; build_pbnf pbnf gnu++98 ;;
+    pbnf-jinnai) fetch_git "$n"; build_jemalloc; build_pbnf "$n" gnu++11 ;;
     hda) fetch_git hda; build_jemalloc; build_hda ;;
     search) fetch_git search; build_search ;;
     hog2) fetch_git hog2; build_hog2 ;;
     instances) fetch_git instances ;;
+    dao-map|dao-scen) fetch_file "$n" ;;
     *) say "unknown code $n"; exit 1 ;;
   esac
 done

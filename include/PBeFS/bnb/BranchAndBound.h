@@ -484,15 +484,20 @@ concept EstimatingBranchAndBound = BranchAndBound< P > &&
  * \f$ w = \max \{ \omega_a , \omega_r ( z - \underline{\beta} ) \} \f$
  * the window, \f$ \omega_a \f$ being abs and \f$ \omega_r \f$ gap
  * (\f$ w = \omega_a \f$ while there is no incumbent \f$ z \f$); at most
- * scan nodes, taken in the order of the selection, are looked at. With
- * \f$ w = 0 \f$ the selection is still exact best-first, the distance
- * breaking only the ties of the bound. With count, the move costs between
- * the nodes evaluated one after the other by each worker are summed in
- * BBStats::moved, with no change of the selection. The selection applies to
- * best-first and to the extractions of plunging from the queue, in the
- * sequential search, the shared queue and the affinity [see
- * AffinityBranchAndBound.h], while count applies to them and to the work
- * stealing. */
+ * scan nodes, taken in the order of the selection, are looked at in a
+ * queue of a single worker (in a local queue of the affinity, its nodes in
+ * the window, at most batch), and at most locked_scan in a queue under a lock
+ * (the shared queue and the pool of the affinity), where the scan is made
+ * only by a worker that finds the lock free and, with the default 1, never,
+ * since the nodes looked at are popped and pushed back while the other
+ * workers wait. With \f$ w = 0 \f$ the selection is still exact
+ * best-first, the distance breaking only the ties of the bound. With count,
+ * the move costs between the nodes evaluated one after the other by each
+ * worker are summed in BBStats::moved, with no change of the selection. The
+ * selection applies to best-first and to the extractions of plunging from
+ * the queue, in the sequential search, the shared queue and the affinity
+ * [see AffinityBranchAndBound.h], while count applies to them and to the
+ * work stealing. */
 
 //! [branch-and-bound-sig-local]
 template< class V = double >
@@ -502,6 +507,7 @@ struct BBLocalOptions {
  V abs = V( 0 );               ///< the absolute part of the window
  double gap = 0;               ///< the part of the window relative to the gap
  std::size_t scan = 16;        ///< the most nodes looked at
+ std::size_t locked_scan = 1;  ///< ... in a queue under a lock
  };
 //! [branch-and-bound-sig-local]
 
@@ -618,6 +624,9 @@ struct BBStats {
  /// the move costs between the nodes evaluated one after the other by
  /// each worker, summed, with BBLocalOptions::count or select
  double moved = 0;
+ /// the nodes looked at by the selection by locality, summed over the
+ /// extractions [see BBLocalOptions]
+ std::uint64_t scanned = 0;
  std::size_t max_open = 0;            ///< the most open nodes of a queue
  double seconds = 0;                  ///< wall-clock time of the search
  std::vector< std::uint64_t > evaluated_by;  ///< evaluations per worker
@@ -639,6 +648,7 @@ struct BBStats {
   sent += o.sent;
   messages += o.messages;
   moved += o.moved;
+  scanned += o.scanned;
   max_open = std::max( max_open , o.max_open );
   evaluated_by.push_back( o.evaluated );
   }
@@ -797,28 +807,41 @@ class BBQueue {
  /// removes and returns, among the first scan nodes in the order of the
  /// keys (at least one), stopping at the first whose bound b has
  /// near( b ) false, the one of least move cost from the trail from, the
- /// first in the order on ties, moving its trail to *t if t is given; the
- /// others keep their places in the order (there must be a node)
+ /// first in the order on ties, moving its trail to *t if t is given and
+ /// adding to *looked the nodes looked at; the others keep their places in
+ /// the order (there must be a node). The move cost of a node is computed
+ /// only if the lower bound of bb_near_bound() is below the least found,
+ /// so that a scan costs \f$ O( s \log | Q | + s \log \delta ) \f$ for
+ /// \f$ s \f$ nodes looked at and the depth \f$ \delta \f$ [see
+ /// bb_meet()]
 
  template< class F >
  Item pop_near( F && near , std::size_t scan , const BBTrail * from ,
-                BBTrailPtr * t = nullptr ) {
+                BBTrailPtr * t = nullptr , std::uint64_t * looked = nullptr ) {
   v_cand.clear();
   std::size_t best = 0;
   double dist = 0;
-  while( ( ! f_q.empty() ) && ( v_cand.size() < std::max( scan ,
-                                                    std::size_t( 1 ) ) ) ) {
+  const std::size_t s = std::max( scan , std::size_t( 1 ) );
+  while( ( ! f_q.empty() ) && ( v_cand.size() < s ) ) {
    const int i = f_q.top();
    if( ( ! v_cand.empty() ) && ! near( v_slot[ std::size_t( i ) ]->bound ) )
     break;
    v_cand.push_back( Cand{ i , f_q.key( i ) , f_q.bound( i ) } );
    ( void ) f_q.pop();
-   const double d = bb_distance( from , trail( std::size_t( i ) ) );
-   if( ( v_cand.size() == 1 ) || ( d < dist ) ) {
-    best = v_cand.size() - 1;
-    dist = d;
-    }
+   const BBTrail * c = trail( std::size_t( i ) );
+   if( v_cand.size() == 1 )
+    dist = bb_distance( from , c );
+   else
+    if( bb_near_bound( from , c ) < dist ) {
+     const double d = bb_distance( from , c );
+     if( d < dist ) {
+      best = v_cand.size() - 1;
+      dist = d;
+      }
+     }
    }
+  if( looked )
+   *looked += v_cand.size();
   for( std::size_t j = 0 ; j < v_cand.size() ; ++j )
    if( j != best )
     f_q.push( v_cand[ j ].id , v_cand[ j ].key , v_cand[ j ].bound );
@@ -1674,7 +1697,8 @@ class BranchAndBoundSearch {
     return( q.pop_near( [ & ]( const Value & b ) {
                          return( detail::bb_near( b , base , cut ,
                                                   o.locality ) );
-                         } , o.locality.scan , last.get() , & t ) );
+                         } , o.locality.scan , last.get() , & t ,
+                         & st.scanned ) );
     }();
    dive.reset();
    it.bound = std::max( it.bound , sb );

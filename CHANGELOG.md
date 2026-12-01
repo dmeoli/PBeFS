@@ -105,8 +105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   edges given by the optional move_cost( n ) of the problem), counted in
   BBStats::moved with BBLocalOptions::count, and the selection by locality
   (BBLocalOptions::select, with a window abs and gap on the bound, exact
-  best-first when it is 0) in the sequential search, the shared queue and
-  the new scheme affinity (AffinityBranchAndBound, BBScheme::affinity), whose
+  best-first when it is 0, the move costs computed in a number of steps
+  logarithmic in the depth by the jumps of the trails, the nodes looked at
+  counted in BBStats::scanned, and at most BBLocalOptions::locked_scan of
+  them, 1 by default, in a queue under a lock, looked at only by a worker
+  that finds it free) in the sequential search, the shared queue and the
+  new scheme affinity (AffinityBranchAndBound, BBScheme::affinity), whose
   workers keep the children within the window in a local queue and hand the
   others, and half of them to an idle worker, to a shared pool; the feasible
   value of a child given with it by an evaluator that evaluates the children

@@ -19,16 +19,23 @@
  * (eager). One line of comma-separated values is printed per run:
  *
  *     domain,instance,variant,scheme,p,seed,evaluations,processed,
- *     generated,moved,value,status
+ *     generated,sent,incumbents,scanned,above,at_opt,moved,value,status
  *
  * where evaluations counts the evaluations of the problem, processed the
- * nodes evaluated when extracted, and moved the move costs.
+ * nodes evaluated when extracted, sent the nodes moved between the
+ * workers (handed to the pool by the affinity), incumbents the
+ * improvements of the incumbent, scanned the nodes looked at by the
+ * selection by locality, above the evaluations that give a bound above the
+ * optimum (the value of the textbook search), at_opt the evaluations made
+ * when the incumbent reached the optimum and moved the move costs.
  *
  *     BranchAndBoundCounts [--domains knapsack,clique,flowshop,tree]
  *                          [--size small | large] [--threads 1,2,4]
  *                          [--seeds <k>] [--schemes shared,stealing,...]
  *                          [--trees <grain/feas/slack/zero/inc>,...]
  *                          [--work <steps of a loop in each evaluation>]
+ *                          [--items <n>] [--classes 1,2] [--instances <k>]
+ *                          [--variants lazy,lazy-local,...]
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -154,6 +161,11 @@ struct Eager {
 
 std::uint64_t g_work = 0;
 
+// the evaluations made so far, the optimum in the minimization (the value
+// of the textbook search), and the evaluations whose bound is above it
+std::atomic< std::uint64_t > g_evals{ 0 } , g_above{ 0 };
+double g_opt = 0;
+
 template< class P >
 struct Spun {
 
@@ -173,7 +185,12 @@ struct Spun {
    volatile std::uint64_t x = 0;
    for( std::uint64_t i = 0 ; i < g_work ; ++i )
     x = x + i;
-   return( w.evaluate( n ) );
+   const BasicEvaluation< V > e = w.evaluate( n );
+   g_evals.fetch_add( 1 , std::memory_order_relaxed );
+   if( ( ! e.infeasible ) &&
+       ( double( detail::bb_signed< P >( V( e.bound ) ) ) > g_opt ) )
+    g_above.fetch_add( 1 , std::memory_order_relaxed );
+   return( e );
    }
 
   template< class F >
@@ -199,6 +216,10 @@ struct Spun {
 
 struct Row {
  std::uint64_t evaluations = 0 , processed = 0 , generated = 0;
+ std::uint64_t sent = 0 , incumbents = 0 , scanned = 0;
+ // the evaluations of a bound above the optimum, and those made when the
+ // incumbent reached it
+ std::uint64_t above = 0 , at_opt = 0;
  double moved = 0;
  double value = 0;
  int status = 0;
@@ -322,8 +343,10 @@ void print( const std::string & dom , const std::string & inst ,
 {
  std::cout << dom << ',' << inst << ',' << var << ',' << scheme << ','
            << p << ',' << seed << ',' << r.evaluations << ','
-           << r.processed << ',' << r.generated << ',' << r.moved << ','
-           << r.value << ',' << r.status << '\n';
+           << r.processed << ',' << r.generated << ',' << r.sent << ','
+           << r.incumbents << ',' << r.scanned << ',' << r.above << ','
+           << r.at_opt << ',' << r.moved << ',' << r.value << ','
+           << r.status << '\n';
  }
 
 template< class S >
@@ -333,6 +356,9 @@ Row row( const S & s , std::uint64_t evaluations )
  r.evaluations = evaluations;
  r.processed = s.stats.evaluated;
  r.generated = s.stats.generated;
+ r.sent = s.stats.sent;
+ r.incumbents = s.stats.incumbents;
+ r.scanned = s.stats.scanned;
  r.moved = s.stats.moved;
  r.value = double( s.value );
  r.status = int( s.status );
@@ -341,6 +367,7 @@ Row row( const S & s , std::uint64_t evaluations )
 
 struct Config {
  std::vector< unsigned > threads{ 1 };
+ std::vector< std::string > variants;     // all if empty
  std::uint64_t seeds = 1;
  std::vector< std::string > schemes{ "shared" , "stealing" , "affinity" };
  };
@@ -353,9 +380,19 @@ void runs( const std::string & dom , const std::string & inst , const P & p ,
            bb_value_t< P > tol = 0 )
 {
  using V = bb_value_t< P >;
+ const auto wanted = [ & ]( const std::string & n ) {
+  return( cf.variants.empty() ||
+          ( std::find( cf.variants.begin() , cf.variants.end() , n ) !=
+            cf.variants.end() ) );
+  };
+ {
+  const Row t = textbook( p , false , false , start , tol );
+  g_opt = double( detail::bb_signed< P >( V( t.value ) ) );
+  }
  for( int eager = 0 ; eager < 2 ; ++eager )
   for( int fifo = 0 ; fifo < 2 ; ++fifo )
-   print( dom , inst , std::string( "textbook-" ) +
+   if( wanted( "textbook" ) )
+    print( dom , inst , std::string( "textbook-" ) +
           ( eager ? "eager-" : "lazy-" ) + ( fifo ? "fifo" : "lifo" ) ,
           "sequential" , 1 , 0 , textbook( p , eager , fifo , start , tol ) );
 
@@ -375,7 +412,8 @@ void runs( const std::string & dom , const std::string & inst , const P & p ,
  for( const auto & v : vars )
   for( const std::string & scheme : cf.schemes )
    for( unsigned th : cf.threads ) {
-    if( ( scheme == "sequential" ) && ( th > 1 ) )
+    if( ( ! wanted( v.name ) ) ||
+        ( ( scheme == "sequential" ) && ( th > 1 ) ) )
      continue;
     const std::uint64_t ns = ( ( scheme == "stealing" ) ||
                                ( scheme == "affinity" ) ) && ( th > 1 ) ?
@@ -390,6 +428,14 @@ void runs( const std::string & dom , const std::string & inst , const P & p ,
      o.incumbent = start;
      o.ties_by_depth = v.deep;
      o.abs_gap = tol;
+     std::atomic< std::uint64_t > at{ 0 };
+     o.on_incumbent = [ & ]( V x ) {
+      if( ( double( detail::bb_signed< P >( x ) ) <= g_opt ) &&
+          ( at.load() == 0 ) )
+       at.store( g_evals.load() );
+      };
+     g_evals.store( 0 );
+     g_above.store( 0 );
      Row r;
      if( v.eager == 0 ) {
       const Spun< P > sp{ p };
@@ -402,6 +448,8 @@ void runs( const std::string & dom , const std::string & inst , const P & p ,
       const auto s = solve( e , scheme , o );
       r = row( s , e.count.load() );
       }
+     r.above = g_above.load();
+     r.at_opt = at.load();
      print( dom , inst , v.name , scheme , th , seed , r );
      }
     }
@@ -442,7 +490,8 @@ int main( int argc , char ** argv )
   { "domains" , "knapsack,clique,flowshop,tree" } , { "size" , "small" } ,
   { "threads" , "1" } , { "seeds" , "1" } , { "work" , "0" } ,
   { "schemes" , "sequential,shared,stealing,affinity" } ,
-  { "trees" , "1/5/4/50/3,8/1/0/80/1,4/10/0/50/2" } };
+  { "trees" , "1/5/4/50/3,8/1/0/80/1,4/10/0/50/2" } , { "items" , "0" } ,
+  { "classes" , "1,2" } , { "instances" , "3" } , { "variants" , "" } };
  for( int i = 1 ; i + 1 < argc ; i += 2 )
   opt[ std::string( argv[ i ] ).substr( 2 ) ] = argv[ i + 1 ];
  Config cf;
@@ -452,18 +501,23 @@ int main( int argc , char ** argv )
  cf.seeds = std::stoull( opt[ "seeds" ] );
  g_work = std::stoull( opt[ "work" ] );
  cf.schemes = items( opt[ "schemes" ] );
+ cf.variants = items( opt[ "variants" ] );
+ const std::uint64_t ni = std::stoull( opt[ "instances" ] );
+ const std::size_t nk = std::stoull( opt[ "items" ] );
  const bool large = opt[ "size" ] == "large";
 
  std::cout << "domain,instance,variant,scheme,p,seed,evaluations,processed,"
-              "generated,moved,value,status\n";
+              "generated,sent,incumbents,scanned,above,at_opt,moved,value,"
+              "status\n";
  for( const std::string & d : items( opt[ "domains" ] ) ) {
   if( d == "knapsack" )
-   for( std::uint64_t s = 1 ; s <= 3 ; ++s )
-    for( int cls : { 1 , 2 } ) {
-     const auto k = BasicKnapsack< long >::random( cls , large ? 60 : 40 ,
-                                                   1000 , s );
-     runs( d , "c" + std::to_string( cls ) + "s" + std::to_string( s ) , k ,
-           cf );
+   for( std::uint64_t s = 1 ; s <= ni ; ++s )
+    for( const auto & c : items( opt[ "classes" ] ) ) {
+     const int cls = std::stoi( c );
+     const std::size_t n = nk ? nk : ( large ? 60 : 40 );
+     const auto k = BasicKnapsack< long >::random( cls , n , 1000 , s );
+     runs( d , "n" + std::to_string( n ) + "c" + std::to_string( cls ) +
+           "s" + std::to_string( s ) , k , cf );
      }
   if( d == "clique" )
    for( std::uint64_t s = 1 ; s <= 3 ; ++s ) {

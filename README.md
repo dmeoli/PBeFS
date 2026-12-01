@@ -865,10 +865,14 @@ When moving the evaluator of a worker from a node to another costs (e.g., an
 evaluator that keeps the changes along the path from the root), the searches
 count the move cost between the nodes that each worker evaluates one after the
 other, i.e., the length of the path between them in the tree or the sum of the
-costs of its edges if the problem gives `move_cost( n )`, and with the
-selection by locality a worker extracts, among the open nodes whose bound is
-within a window of the least one, the closest to its last node, the selection
-being still best-first when the window is 0. In the affinity scheme
+costs of its edges if the problem gives `move_cost( n )`, computed in a
+number of steps logarithmic in the depth by the jumps of the skew-binary
+random-access lists of Myers [[205]](#ref-205), and with the selection by
+locality a worker extracts, among the open nodes whose bound is within a
+window of the least one, the closest to its last node, the selection being
+still best-first when the window is 0 and, by default, not applied to a queue
+under a lock, where looking at the candidates would make the other workers
+wait. In the affinity scheme
 (`AffinityBranchAndBound`) each worker keeps the children within the window
 in a small queue of its own and hands the others to a pool shared by all, from
 which it takes a node when the pool holds a better one; it keeps the locality
@@ -2148,3 +2152,5 @@ at the University of Pisa.
 <a id="ref-203"></a>[203] P. Ferragina, [*Pearls of Algorithm Engineering*](https://doi.org/10.1017/9781009128933), Cambridge University Press, 2023.
 
 <a id="ref-204"></a>[204] P. Elias, [*Efficient storage and retrieval by content and address of static files*](https://doi.org/10.1145/321812.321820), Journal of the ACM 21(2), 246-260, 1974.
+
+<a id="ref-205"></a>[205] E. W. Myers, [*An applicative random-access stack*](https://doi.org/10.1016/0020-0190(83)90106-0), Information Processing Letters 17(5), 241-248, 1983.

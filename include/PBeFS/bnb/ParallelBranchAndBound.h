@@ -496,8 +496,12 @@ class BBBoundBoard {
  * nodes are dropped at once when none of them can improve the incumbent. The
  * order of extraction is close to the sequential one, and the lock is cheap
  * when the evaluation dominates, which is the usual case of a B&B. With the
- * selection by locality [see BBLocalOptions] a worker extracts the node of
- * the window closest to the last one it evaluated, and with a BBFeed [see
+ * selection by locality [see BBLocalOptions] and locked_scan above 1, a
+ * worker that finds the lock free extracts the node of the window closest
+ * to the last one it evaluated among the first locked_scan, and one that
+ * finds it held (i.e., when the extractions are frequent enough for the
+ * workers to meet at the lock) the next node of the queue; with a BBFeed
+ * [see
  * set_feed()] the search also takes the nodes that the caller hands to it
  * while it runs. */
 
@@ -827,7 +831,11 @@ class SharedBranchAndBound {
      }
     const Value sb = o.shared_bound ? detail::bb_shared_bound< P >( o )
                                     : - BBValueTraits< Value >::infinity();
-    std::lock_guard< Lock > guard( f_sh.lock );
+    // the scan of the selection by locality only with the lock found free
+    std::unique_lock< Lock > guard( f_sh.lock , std::try_to_lock );
+    const bool free = guard.owns_lock();
+    if( ! free )
+     guard.lock();
     if( f_sh.q.empty() )
      continue;
     f_sh.sb = std::max( f_sh.sb , sb );
@@ -845,11 +853,12 @@ class SharedBranchAndBound {
      }
     f_sh.busy.fetch_add( 1 );
     const Value base = f_sh.q.best_bound();
-    Item it = local ?
+    Item it = local && free && ( o.locality.locked_scan > 1 ) ?
      f_sh.q.pop_near( [ & ]( const Value & b ) {
                        return( detail::bb_near( b , base , f_sh.inc.value() ,
                                                 o.locality ) );
-                       } , o.locality.scan , f_last.get() , & t ) :
+                       } , o.locality.locked_scan , f_last.get() , & t ,
+                       & f_st.scanned ) :
      f_sh.q.pop( & t );
     it.bound = std::max( it.bound , f_sh.sb );
     f_sh.open.store( f_sh.q.size() );

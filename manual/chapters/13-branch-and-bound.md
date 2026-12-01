@@ -4161,9 +4161,20 @@ d(a, b) = h(a) + h(b) - 2 \, h(\ell(a, b)) ,
 $$
 
 which is the length of the path between them in the tree when the costs are
-1. With `locality.count` the searches sum in `BBStats::moved` the move costs
-between the nodes that each worker evaluates one after the other; this is the
-measure of the counts below, which involves no timing.
+1. Each trail points also to the start of its chain and to an ancestor, its
+*jump*, chosen by the rule of the skew-binary random-access lists of Myers
+[[205]](Z-bibliography.md#ref-205): the jump of a child is the jump of the jump of its parent if the
+parent is as far (in depth) from its jump as this is from its own, and the
+parent otherwise. The ancestor of a given depth and $\ell(a, b)$ are then found
+in $O(\log \delta)$ steps, $\delta$ being the depth, instead of the
+$O(d(a, b))$ steps of the walk along the parents, which with deep trees (e.g.,
+a 0-1 problem of 1000 variables) made each move cost as expensive as an
+evaluation; $|h(a) - h(b)|$, which is computed in $O(1)$, bounds
+$d(a, b)$ from below, and a candidate whose bound is not below the best move
+cost found is not looked at further. With `locality.count` the searches sum in
+`BBStats::moved` the move costs between the nodes that each worker evaluates
+one after the other; this is the measure of the counts below, which involves
+no timing.
 
 ### The values of the children and the ties
 
@@ -4235,11 +4246,26 @@ $$
 
 the *window*, with $\omega_a$ `abs` and $\omega_r$ `gap` (only $\omega_a$ while
 $z = \infty$); the ties of $d$ go by the order of the queue, and at most
-`scan` nodes, taken in that order, are looked at. In the queue of
-[§13.5](#sec-13-5) the candidates are popped from the heap of the keys, the
-one chosen is removed and the others are pushed back with their keys, which
-costs $O(s \log |Q| + s D)$ for $s$ candidates and the depth $D$, a cost that
-the evaluation of a node usually dominates. Since [Lemma
+`scan` nodes, taken in that order, are looked at in a queue that only one
+worker reads (in the local queue of the affinity below, its nodes in the
+window, at most `batch`). In the queue of [§13.5](#sec-13-5) the candidates
+are popped from the heap of the keys, the one chosen is removed and the others
+are pushed back with their keys, which costs $O(s \log |Q| + s \log \delta)$
+for $s$ candidates; `BBStats::scanned` counts them. In a queue under a lock
+(the shared queue and the pool of the affinity) this cost is paid while the
+other workers wait for the lock, and with nodes that cost about as much as a
+few operations on the heap it serializes the search: on knapsacks of 1000
+items, whose nodes cost about 6500 instructions each, the scan of 16
+candidates in the shared queue added about 27500 instructions per extraction
+under the lock with the walk along the parents, and still about 11500 with the
+jumps, almost all of them in the pops and pushes of the heap (instructions of
+one worker by `callgrind`, which do not depend on the load). Therefore
+at most `locked_scan` nodes are looked at under a lock, 1 by default, i.e.,
+the selection by locality applies there only when asked for; with
+`locked_scan` above 1, the scan is made only by a worker that finds the lock
+free (`try_lock`), and one that finds it held, which happens when the
+extractions are frequent enough for the workers to meet at the lock, takes the
+next node of the queue. Since [Lemma
 13.4](#lem-13-4) holds whatever the order of the extractions, the selection
 changes neither the correctness nor the bound reported, and we only have to
 say what it costs in evaluations.
@@ -4258,7 +4284,13 @@ most $\underline\beta + w \le z^* + w$; once $z = z^*$, a node extracted with
 $\beta \ge z^*$ is pruned at line 17 before its evaluation. $\square$
 
 The extra nodes are therefore those whose bound lies in $(z^*, z^* + w]$,
-which with $\omega_r > 0$ shrinks as the gap closes. With $w = 0$ the
+which with $\omega_r > 0$ shrinks as the gap closes. The work of the selection
+is bounded too: an extraction computes at most $\max \{ s, c \}$ move costs
+($s$ the scan, `locked_scan` under a lock, and $c$ the batch of the affinity),
+each in $O(\log \delta)$ steps, and, with the defaults, none of them under a
+lock; the test `bb-local` checks $\text{scanned} \le s$ times the extractions,
+and `bb-affinity` the same bound with $\max \{ s, c \}$, and that the shared
+queue looks at no node with `locked_scan = 1`. With $w = 0$ the
 selection breaks only the ties of the bound, which, since the bounds of a
 relaxation often tie (all the children of a node inherit its bound), already
 removes part of the moves; Table 13.5 gives the moves with and without it.
@@ -4344,6 +4376,25 @@ from the last node of the donor, and that they go to the pool, where the next
 idle worker takes the best of them; the cost is the lock of the pool at each
 extraction from it and at each hand-over, which the evaluation dominates when
 it is expensive. The counter `sent` holds the nodes handed to the pool.
+When a local queue is longer than $c$, line 12 computes the move cost of each
+of its nodes once and sorts them by it, in $O(c \log \delta + c \log c)$.
+
+The affinity may evaluate more nodes than the shared queue, with and without
+the selection by locality: a node of another worker within $w$ of the least
+bound of its own queue is out of sight, and while the pool is empty a worker
+evaluates its own nodes whatever their bound (line 18 would otherwise leave it
+idle), so that the final incumbent may be found later. On the strongly
+correlated knapsacks of 50 items of `BranchAndBoundCounts` with 16 workers
+and 8 seeds, the median of the evaluations is that of the shared queue (8286
+and 319770 on two instances, against 8287 to 8692 and 319770 to 319863 of the
+affinity with and without the selection), but the largest is 1.6 times it, and
+on an instance of 390 nodes it reaches 2408 with the selection and 3605
+without; the extra evaluations are nodes of bound above $z^*$ made before the
+incumbent reaches $z^*$, which happens after 2202 and 3457 evaluations
+against 431 for the shared queue. The selection by locality does not add to
+them (it lowers the median of the evaluations of the affinity on two of the
+three instances), so that its cost is that of the selection itself, which
+the bounds above limit.
 
 ### A bound shared by all the nodes and the feed of nodes
 
@@ -4396,6 +4447,7 @@ o.ties_by_depth = true;                     // the default
 o.locality.count = true;                    // BBStats::moved
 o.locality.select = true;                   // the selection by locality
 o.locality.abs = 0;  o.locality.gap = 0.1;  // the window
+o.locality.locked_scan = 1;                 // none looked at under a lock
 o.batch = 16;                               // local nodes of a worker
 o.shared_bound = [ & ] { return( root_bound.load() ); };
 PB::BBFeed< Node > feed;                    // the root's children, later

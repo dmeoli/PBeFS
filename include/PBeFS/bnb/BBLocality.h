@@ -80,10 +80,21 @@ namespace PBeFS_di_unipi_it
  * the open nodes and of the last node of each worker form the part of the
  * tree that they span, which lives as long as one of them points into it;
  * a node the search starts from, or receives from a BBFeed, has a trail of
- * its own with no parent, of height its depth. */
+ * its own with no parent, of height its depth. Each trail points also to
+ * the start of its chain and to the jump, an ancestor chosen by the rule
+ * of the skew-binary random-access lists of Myers: the jump of a child is
+ * the jump of the jump of its parent if the parent is as far from its jump
+ * as the jump is from its own, and the parent otherwise (a start is its
+ * own jump and its own start), so that the ancestor at a given depth and
+ * the lowest common ancestor of two nodes are found in
+ * \f$ O( \log \delta ) \f$ steps, \f$ \delta \f$ being the depth, when
+ * the depths grow by 1 from parent to child [see bb_meet()]. The jump and
+ * the start are kept alive by the chain of the parents. */
 
 struct BBTrail {
  std::shared_ptr< const BBTrail > parent;     ///< that of the parent
+ const BBTrail * jump = nullptr;              ///< an ancestor, or itself
+ const BBTrail * start = nullptr;             ///< the start of the chain
  unsigned depth = 0;                          ///< the depth of the node
  double height = 0;                           ///< the cost from the start
  };
@@ -103,12 +114,54 @@ inline BBTrailPtr bb_trail( const BBTrailPtr & p , unsigned depth ,
  auto t = std::make_shared< BBTrail >();
  t->depth = depth;
  if( p ) {
-  t->parent = p;
+  const BBTrail * j = p->jump;
+  t->jump = ( p->depth - j->depth == j->depth - j->jump->depth ) ? j->jump
+                                                                   : p.get();
+  t->start = p->start;
   t->height = p->height + cost;
+  t->parent = p;
   }
- else
+ else {
+  t->jump = t.get();
+  t->start = t.get();
   t->height = double( depth );
+  }
  return( t );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the lowest common ancestor of the nodes of trails a and b (not null),
+/// nullptr if they have none known to the search; the deeper of the two
+/// climbs by its jump while this does not pass the depth of the other,
+/// and two nodes of the same depth climb together by their jumps while
+/// these differ and have the same depth, by their parents otherwise, in
+/// \f$ O( \log \delta ) \f$ steps when the depths grow by 1 from parent
+/// to child [see BBTrail]
+
+inline const BBTrail * bb_meet( const BBTrail * a , const BBTrail * b )
+{
+ if( a->start != b->start )
+  return( nullptr );
+ while( a != b ) {
+  if( a->depth < b->depth )
+   std::swap( a , b );
+  if( a->depth > b->depth )
+   a = ( ( a->jump != a ) && ( a->jump->depth >= b->depth ) ) ?
+       a->jump : a->parent.get();
+  else
+   if( ( a->jump != b->jump ) && ( a->jump != a ) && ( b->jump != b ) &&
+       ( a->jump->depth == b->jump->depth ) ) {
+    a = a->jump;
+    b = b->jump;
+    }
+   else {
+    a = a->parent.get();
+    b = b->parent.get();
+    }
+  if( ( ! a ) || ( ! b ) )
+   return( nullptr );
+  }
+ return( a );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -120,13 +173,20 @@ inline double bb_distance( const BBTrail * a , const BBTrail * b )
 {
  if( ( ! a ) || ( ! b ) )
   return( 0 );
- const double h = a->height + b->height;
- while( a != b )
-  if( a && ( ( ! b ) || ( a->depth >= b->depth ) ) )
-   a = a->parent.get();
-  else
-   b = b->parent.get();
- return( h - 2 * ( a ? a->height : 0 ) );
+ const BBTrail * l = bb_meet( a , b );
+ return( a->height + b->height - 2 * ( l ? l->height : 0 ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a lower bound on the move cost between the nodes of trails a and b,
+/// \f$ | h( a ) - h( b ) | \f$, in \f$ O( 1 ) \f$, 0 if either is null
+
+inline double bb_near_bound( const BBTrail * a , const BBTrail * b )
+{
+ if( ( ! a ) || ( ! b ) )
+  return( 0 );
+ return( a->height > b->height ? a->height - b->height
+                               : b->height - a->height );
  }
 
 /*--------------------------------------------------------------------------*/

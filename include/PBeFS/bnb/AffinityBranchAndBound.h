@@ -435,8 +435,10 @@ class AffinityBranchAndBound {
    }
 
   // the index in the local queue of the node to extract within the window
-  // from base, by the move cost or by the bound, v_local.size() if none
-  [[nodiscard]] std::size_t pick( const Value & base ) const {
+  // from base, by the move cost or by the bound, v_local.size() if none;
+  // the move cost of a node is computed only if its lower bound does not
+  // exceed the least found
+  [[nodiscard]] std::size_t pick( const Value & base ) {
    const bool select = f_a.f_options.locality.select;
    std::size_t c = v_local.size();
    double dc = 0;
@@ -444,7 +446,14 @@ class AffinityBranchAndBound {
     const Entry & e = v_local[ j ];
     if( ! near( e.bound , base ) )
      continue;
-    const double d = select ? bb_distance( f_last.get() , e.t.get() ) : 0;
+    double d = 0;
+    if( select ) {
+     ++f_st.scanned;
+     if( ( c != v_local.size() ) &&
+         ( bb_near_bound( f_last.get() , e.t.get() ) > dc ) )
+      continue;
+     d = bb_distance( f_last.get() , e.t.get() );
+     }
     if( ( c == v_local.size() ) || ( d < dc ) ||
         ( ( d == dc ) && before( e , v_local[ c ] ) ) ) {
      c = j;
@@ -504,16 +513,24 @@ class AffinityBranchAndBound {
        ( v_local.size() + ( f_dive ? 1 : 0 ) >= 2 ) )
     keep = std::min( keep , v_local.size() / 2 );
    if( v_local.size() > keep ) {
-    // the farthest from the last node go, the nearest stay
-    std::stable_sort( v_local.begin() , v_local.end() ,
-                      [ & ]( const Entry & a , const Entry & b ) {
-                       return( bb_distance( f_last.get() , a.t.get() ) <
-                               bb_distance( f_last.get() , b.t.get() ) );
+    // the farthest from the last node go, the nearest stay, each move
+    // cost computed once
+    v_far.clear();
+    for( std::size_t j = 0 ; j < v_local.size() ; ++j )
+     v_far.emplace_back( bb_distance( f_last.get() , v_local[ j ].t.get() ) ,
+                         j );
+    std::stable_sort( v_far.begin() , v_far.end() ,
+                      []( const auto & a , const auto & b ) {
+                       return( a.first < b.first );
                        } );
-    while( v_local.size() > keep ) {
-     v_out.push_back( std::move( v_local.back() ) );
-     v_local.pop_back();
-     }
+    v_keep.clear();
+    for( std::size_t j = 0 ; j < v_far.size() ; ++j )
+     if( j < keep )
+      v_keep.push_back( std::move( v_local[ v_far[ j ].second ] ) );
+     else
+      v_out.push_back( std::move( v_local[ v_far[ j ].second ] ) );
+    v_local.swap( v_keep );
+    v_keep.clear();
     }
    const bool empty = v_local.empty() && ! f_dive;
    if( v_out.empty() && ! empty && ! report )
@@ -629,7 +646,11 @@ class AffinityBranchAndBound {
      backoff.pause();
      continue;
      }
-    std::lock_guard< Lock > guard( f_sh.lock );
+    // the selection by locality in the pool only with the lock found free
+    std::unique_lock< Lock > guard( f_sh.lock , std::try_to_lock );
+    const bool free = guard.owns_lock();
+    if( ! free )
+     guard.lock();
     if( f_sh.q.empty() )
      continue;
     Value best = f_sh.q.best_bound();
@@ -654,10 +675,12 @@ class AffinityBranchAndBound {
      }
     BBTrailPtr t;
     const Value base = f_sh.q.best_bound();
-    Item it = o.locality.select ?
+    Item it = o.locality.select && free &&
+              ( o.locality.locked_scan > 1 ) ?
      f_sh.q.pop_near( [ & ]( const Value & b ) {
                        return( near( b , base ) );
-                       } , o.locality.scan , f_last.get() , & t ) :
+                       } , o.locality.locked_scan , f_last.get() , & t ,
+                       & f_st.scanned ) :
      f_sh.q.pop( & t );
     f_sh.sync();
     if( o.on_bound )
@@ -696,6 +719,9 @@ class AffinityBranchAndBound {
   std::vector< Entry > v_local;                 // its local queue
   std::vector< Entry > v_out;                   // the nodes to hand
   std::vector< Item > v_kids;                   // the children of a node
+  std::vector< Entry > v_keep;                  // the nodes kept by hand()
+  // the move costs of the local nodes, with their indices, in hand()
+  std::vector< std::pair< double , std::size_t > > v_far;
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

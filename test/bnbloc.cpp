@@ -30,6 +30,8 @@
 
 #include <optional>
 
+#include <random>
+
 #include <stdexcept>
 
 #include <string>
@@ -256,6 +258,42 @@ BBSolution< typename P::node_type , bb_value_t< P > > solve_by(
 
 void test_bb_local( const std::string & )
 {
+ // the lowest common ancestor by the jumps of the trails against the walk
+ // by the parents, on a deep random tree of trails and a second start
+ {
+  std::mt19937_64 gen( 7 );
+  std::vector< BBTrailPtr > v{ bb_trail( nullptr , 3 ) };
+  for( std::size_t i = 0 ; i < 3000 ; ++i ) {
+   const std::size_t k = v.size();
+   const std::size_t j = gen() % 10 ? k - 1 : gen() % k;
+   v.push_back( bb_trail( v[ j ] , v[ j ]->depth + 1 ,
+                          1 + double( gen() % 3 ) ) );
+   }
+  v.push_back( bb_trail( nullptr , 5 ) );
+  v.push_back( bb_trail( v.back() , 6 ) );
+  const auto walk = []( const BBTrail * a , const BBTrail * b ) {
+   const double h = a->height + b->height;
+   while( a != b )
+    if( a && ( ( ! b ) || ( a->depth >= b->depth ) ) )
+     a = a->parent.get();
+    else
+     b = b->parent.get();
+   return( h - 2 * ( a ? a->height : 0 ) );
+   };
+  bool ok = v.back()->start == v[ v.size() - 2 ].get();
+  unsigned deep = 0;
+  for( std::size_t i = 0 ; i < 20000 ; ++i ) {
+   const BBTrail * a = v[ gen() % v.size() ].get();
+   const BBTrail * b = v[ gen() % v.size() ].get();
+   const double d = bb_distance( a , b );
+   ok = ok && ( d == walk( a , b ) ) && ( bb_near_bound( a , b ) <= d );
+   deep = std::max( deep , a->depth );
+   }
+  check( ok && ( deep > 100 ) , "the move costs by the jumps of the "
+         "trails, against the walk by the parents, to the depth " +
+         std::to_string( deep ) );
+  }
+
  for( const RandomTree & t0 : small_trees() ) {
   const long opt = tree_optimum( t0 , t0.root() );
   const std::string tag = " on the tree of seed " +
@@ -290,8 +328,13 @@ void test_bb_local( const std::string & )
     x.locality.select = true;
     x.locality.gap = gap;
     const auto loc = branch_and_bound( t , x );
+    // at most scan nodes looked at per extraction
+    const std::uint64_t ext = loc.stats.evaluated +
+                              loc.stats.pruned_extracted;
     check( ( loc.value == opt ) && ( loc.bound == opt ) &&
-           ( plain.stats.moved > 0 ) && ( loc.stats.moved > 0 ) ,
+           ( plain.stats.moved > 0 ) && ( loc.stats.moved > 0 ) &&
+           ( plain.stats.scanned == 0 ) && ( loc.stats.scanned > 0 ) &&
+           ( loc.stats.scanned <= x.locality.scan * ext ) ,
            "locality of window " + std::to_string( gap ) + ": moves " +
            std::to_string( loc.stats.moved ) + " against " +
            std::to_string( plain.stats.moved ) + tag );
@@ -417,6 +460,7 @@ void test_bb_affinity( const std::string & )
      o.locality.select = v > 0;
      o.locality.gap = v == 2 ? 0.5 : 0;
      o.batch = v == 2 ? 2 : 16;
+     o.locality.locked_scan = v == 2 ? 8 : 1;
      std::atomic< long > worst{ - BBValueTraits< long >::infinity() };
      o.on_bound = [ & ]( long b ) {
       long w = worst.load();
@@ -427,9 +471,18 @@ void test_bb_affinity( const std::string & )
                              " workers, variant " + std::to_string( v ) +
                              ", tree of seed " + std::to_string( t.seed ) +
                              ex;
+     // at most scan nodes of the queue or batch local ones looked at
+     // per extraction
+     const std::uint64_t ext = s.stats.evaluated +
+                               s.stats.pruned_extracted;
      check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
             ( s.bound == opt ) && s.node && ( worst.load() <= opt ) &&
-            ( s.stats.moved > 0 ) ,
+            ( s.stats.moved > 0 ) &&
+            ( s.stats.scanned <= std::max( o.locality.locked_scan ,
+                                           o.batch ) * ext ) &&
+            ( ( v > 0 ) || ( s.stats.scanned == 0 ) ) &&
+            ( ( scheme != "shared" ) || ( v == 2 ) ||
+              ( s.stats.scanned == 0 ) ) ,
             "optimum, bound and moves of " + tag );
      o.node_limit = 30;
      const auto lim = solve_by< Executor >( scheme , t , o );

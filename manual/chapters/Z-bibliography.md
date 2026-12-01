@@ -411,3 +411,5 @@ given with its doi where it has one.
 <a id="ref-203"></a>[203] P. Ferragina, [*Pearls of Algorithm Engineering*](https://doi.org/10.1017/9781009128933), Cambridge University Press, 2023.
 
 <a id="ref-204"></a>[204] P. Elias, [*Efficient storage and retrieval by content and address of static files*](https://doi.org/10.1145/321812.321820), Journal of the ACM 21(2), 246-260, 1974.
+
+<a id="ref-205"></a>[205] E. W. Myers, [*An applicative random-access stack*](https://doi.org/10.1016/0020-0190(83)90106-0), Information Processing Letters 17(5), 241-248, 1983.

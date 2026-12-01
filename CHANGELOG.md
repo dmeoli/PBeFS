@@ -1043,7 +1043,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nodes, took up to 610000 expansions), and every flush_period expansions
   it yields while a worker of smaller published f has not run, all of which
   changes only the order of the expansions; the case oversub-* runs them on
-  one core shared in slices, and test_hda the 15-puzzle with more workers
+  one core shared in slices, which a worker also gives away at a turn of
+  its loop without an expansion or a send (never after an idle time, which
+  slow structures or a loaded machine reach between two expansions), and
+  test_hda the 15-puzzle with more workers
   than cores
 - the comments of IDAStar (which refuses an anytime search only with a
   weight other than 1), of SymbolicModel::strengthen_from() (whose greedy

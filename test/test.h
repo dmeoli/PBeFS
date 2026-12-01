@@ -37,6 +37,8 @@
 
 #include <compare>
 
+#include <condition_variable>
+
 #include <cstring>
 
 #include <deque>
@@ -649,76 +651,190 @@ inline typename D::board_type random_walk( int n , std::uint64_t seed )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // one core shared by the workers of a parallel search, whatever the cores of
-// the machine: the expansion of a worker waits for the core, which the
-// worker that has it keeps for slice expansions in a row, or until it has
-// used the domain for nothing for idle microseconds (it waits, holds, or has
-// no work), as the scheduler of a core gives it to the threads in turn when
-// there are more workers than cores; the worker that gives the core away
-// takes it back only when no other worker waits for it
+// the machine, handed over by events and not by the clock: the expansion of
+// a worker waits for the core, which the worker that has it keeps for slice
+// expansions in a row, until a turn of its loop in which it has neither
+// expanded nor pushed a message (it holds, or has no work) [see
+// OneCoreChannels], or until it returns
+// [see OneCoreExecutor], as the scheduler of a core gives it to the threads
+// in turn when there are more workers than cores; the workers waiting take
+// it in the order in which they came. A worker that makes no call for
+// stall (a barrier outside its loop, or its thread descheduled by the
+// machine) loses the core to the first one waiting, which only prevents a
+// deadlock: the work of a worker between its expansions (its inbox, OPEN,
+// CLOSED) is never taken for idleness, however slow the structures or the
+// machine
 
 class OneCore {
 
  public:
 
- OneCore( unsigned slice , unsigned idle ) : f_slice( slice ) ,
-                                              f_idle( idle ) {}
+ OneCore( unsigned slice ,
+          std::chrono::milliseconds stall = std::chrono::milliseconds( 50 ) )
+  : f_slice( slice ) , f_stall( stall ) { s_current = this; }
 
- // the core taken by the calling thread, waiting for it
+ ~OneCore() { s_current = nullptr; }
+
+ /// the core of the running search
+ static OneCore & current( void ) { return( *s_current ); }
+
+ // the core taken by the calling thread for an expansion, waiting for it
  void enter( void ) {
   const auto me = std::this_thread::get_id();
-  bool waits = false;
-  for( ; ; std::this_thread::sleep_for( std::chrono::microseconds( 10 ) ) ) {
-   std::lock_guard< std::mutex > lock( f_mutex );
-   const auto now = std::chrono::steady_clock::now();
-   if( f_owner == me ) {
-    if( ( f_count < f_slice ) || ( f_waiting == 0 ) ) {
-     f_count = f_count < f_slice ? f_count + 1 : 1;
-     f_last = now;
-     return;
-     }
-    f_owner = std::thread::id();               // the slice is over
-    f_left = me;
-    ++f_waiting;
-    waits = true;
-    continue;
-    }
-   const bool none = f_owner == std::thread::id();
-   if( ( none && ( ( f_left != me ) || ( f_waiting == 1 ) ) ) ||
-       ( ! none && ( now - f_last > f_idle ) ) ) {
-    f_owner = me;
-    f_count = 1;
-    f_last = now;
-    if( waits )
-     --f_waiting;
+  std::unique_lock< std::mutex > lock( f_mutex );
+  if( f_owner == me ) {
+   if( ( f_count < f_slice ) || f_queue.empty() ) {
+    f_count = f_count < f_slice ? f_count + 1 : 1;
+    f_busy = true;
+    f_last = std::chrono::steady_clock::now();
     return;
     }
-   if( ! waits ) {
-    ++f_waiting;
-    waits = true;
-    }
+   hand_over();                                 // the slice is over
    }
+  else
+   if( f_owner == std::thread::id() ) {
+    f_owner = me;
+    f_count = 1;
+    f_busy = true;
+    f_last = std::chrono::steady_clock::now();
+    return;
+    }
+  f_queue.push_back( me );
+  while( f_owner != me )
+   if( ( f_cv.wait_for( lock , f_stall ) == std::cv_status::timeout ) &&
+       ( f_owner != me ) && ( f_queue.front() == me ) &&
+       ( std::chrono::steady_clock::now() - f_last > f_stall ) ) {
+    f_queue.pop_front();                        // the owner has stalled
+    f_owner = me;
+    }
+  f_count = 1;
+  f_busy = true;
+  f_last = std::chrono::steady_clock::now();
   }
 
  // the calling thread at work, which keeps the core if it has it
  void touch( void ) {
-  const auto me = std::this_thread::get_id();
   std::lock_guard< std::mutex > lock( f_mutex );
-  if( f_owner == me )
+  if( f_owner == std::this_thread::get_id() )
    f_last = std::chrono::steady_clock::now();
+  }
+
+ // the calling thread has pushed messages (e.g., lent a node), which is
+ // work as an expansion is
+ void pushed( void ) {
+  std::lock_guard< std::mutex > lock( f_mutex );
+  if( f_owner == std::this_thread::get_id() )
+   f_busy = true;
+  }
+
+ // a turn of the loop of the calling thread: if it has the core and has
+ // neither expanded nor pushed since its previous turn, the core goes to the
+ // first worker waiting
+ void turn( void ) {
+  std::lock_guard< std::mutex > lock( f_mutex );
+  if( f_owner != std::this_thread::get_id() )
+   return;
+  f_last = std::chrono::steady_clock::now();
+  if( ! f_busy && ! f_queue.empty() )
+   hand_over();
+  f_busy = false;
+  }
+
+ // the calling thread done: the core, if it has it, to the first waiting
+ void leave( void ) {
+  std::lock_guard< std::mutex > lock( f_mutex );
+  if( f_owner == std::this_thread::get_id() )
+   hand_over();
   }
 
  private:
 
+ // the core to the first worker waiting, or to none (lock held)
+ void hand_over( void ) {
+  if( f_queue.empty() )
+   f_owner = std::thread::id();
+  else {
+   f_owner = f_queue.front();
+   f_queue.pop_front();
+   }
+  f_count = 0;
+  f_busy = false;
+  f_last = std::chrono::steady_clock::now();
+  f_cv.notify_all();
+  }
+
+ inline static OneCore * s_current = nullptr;
+
  std::mutex f_mutex;
+ std::condition_variable f_cv;
  std::thread::id f_owner;                       // the worker on the core
- std::thread::id f_left;                        // the last that gave it
+ std::deque< std::thread::id > f_queue;         // the workers waiting
  unsigned f_count = 0;                          // its expansions in a row
- unsigned f_waiting = 0;                        // the workers waiting
+ bool f_busy = false;                           // work since its turn
  unsigned f_slice;
- std::chrono::microseconds f_idle;
- std::chrono::steady_clock::time_point f_last;  // its last expansion
+ std::chrono::milliseconds f_stall;
+ std::chrono::steady_clock::time_point f_last;  // its last call
 
  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the channels of the executor E, whose drain, called by a worker at each
+// turn of its loop [see ADS::Mailbox::poll()], is a turn of the OneCore, and
+// whose pushes that move messages are work on it
+
+template< class Msg , class E >
+class OneCoreChannels : public ADS::DefaultChannels< Msg , E > {
+
+ using Base = ADS::DefaultChannels< Msg , E >;
+
+ public:
+
+ using Base::Base;
+
+ std::size_t tryPush( std::size_t from , std::size_t to ,
+                      std::span< const Msg > m ) {
+  const std::size_t n = Base::tryPush( from , to , m );
+  if( n > 0 )
+   OneCore::current().pushed();
+  return( n );
+  }
+
+ template< class F >
+ std::size_t drain( std::size_t me , F && f ) {
+  OneCore::current().turn();
+  return( Base::drain( me , std::forward< F >( f ) ) );
+  }
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the executor E, whose workers leave the OneCore when they return, and
+// whose channels are those of OneCoreChannels
+
+template< class E >
+class OneCoreExecutor : public E {
+
+ public:
+
+ using E::E;
+
+ template< class F >
+ void run( std::size_t p , F && f ) {
+  E::run( p , [ & f ]( std::size_t i ) {
+   f( i );
+   OneCore::current().leave();
+   } );
+  }
+
+ };
+
+namespace ADS {
+ template< class E >
+ struct ChannelsOf< OneCoreExecutor< E > > {
+  template< class Msg >
+  using type = OneCoreChannels< Msg , E >;
+  };
+ }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the Domain D whose expansions run on a OneCore: the successors of every
@@ -759,7 +875,6 @@ class OneCoreDomain : public D {
  OneCore * f_core;
 
  };
-
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the 15-puzzle of a heavy case: the first n easy instances of Korf, or in
 // a light run [see light_run()] one walk of 50 moves, solved by A*

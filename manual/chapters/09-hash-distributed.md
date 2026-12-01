@@ -523,7 +523,10 @@ situation costs time and memory instead of termination, and on bounded queues
 it costs much more than the delay of one worker, unless the senders are held
 back as in [§9.3](#sec-9-3); with that, the tester runs the 15-puzzle with more
 workers than cores (cf. `test_hda` in [`test/parallel.cpp`][parallel.cpp]) and
-on one core shared in slices of 2048 expansions (the case `oversub-thread`).
+on one core shared in slices of 2048 expansions (the case `oversub-thread`),
+which a worker also gives away at a turn of its loop in which it has neither
+expanded nor sent a node, so that the count of the expansions depends on the hand-overs of
+the search and not on the speed of the machine or of the structures.
 Second, the theorem does not need a consistent
 heuristic, since the reopenings are allowed. With a consistent one the
 sequential A$^*$ never reopens ([Theorem 2.13](02-best-first.md#thm-2-13)),

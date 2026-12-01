@@ -69,7 +69,8 @@ while read -r a b _; do
 done < "$HERE/refs.txt"
 NAMES=("$@")
 [ ${#NAMES[@]} -gt 0 ] ||
-  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen)
+  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen
+         pbefs)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
 trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
@@ -191,8 +192,9 @@ build_search() {
   fresh search
   cd "$b"
   local fl="-std=c++11 $FLAGS -w -DWIDTH=4 -DHEIGHT=4"
+  compile "$CC" "-std=c99 $FLAGS -w" -- utils/hash.c
   compile "$CXX" "$fl" -- utils/fatal.cc utils/time.cc utils/datafile.cc \
-    utils/testing.cc utils/hash.cc utils/rand.cc utils/encode.cc \
+    utils/testing.cc utils/rand.cc utils/encode.cc \
     utils/geom2d.cc utils/rank.cc utils/math.cc utils/mem.cc utils/fs.cc \
     utils/str.cc structs/stn.cc rdb/rdb.cc search/search.cc \
     search/anyprof/profile.cc tiles/tiles.cc tiles/mdist.cc tiles/pdb.cc \
@@ -219,6 +221,36 @@ build_hog2() {
   cd - > /dev/null
   }
 
+# PBeFS from this source tree: AStarBench, AStarBenchMPI and PDBBench with
+# the flags FLAGS (Release and the options of PBEFS_CXX_OPTIONS), the
+# package installed in $WORK/pbefs-install for drivers/korf24pdb, and the
+# two tables of the 24-puzzle of the solver of Jinnai in $WORK/pdb/korf24
+build_pbefs() {
+  local b=$WORK/pbefs src
+  src=$(realpath "$HERE/../../..")
+  local opts
+  opts=$(echo "$FLAGS" | tr ' ' '\n' | grep -v -e '^-O' -e '^-DNDEBUG$' |
+         paste -sd';')
+  capped cmake -S "$src" -B "$b" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER="$CXX" -DPBEFS_CXX_OPTIONS="$opts" \
+    -DPBEFS_BUILD_TESTS=OFF -DPBEFS_BUILD_EXAMPLES=OFF \
+    -DPBEFS_WITH_SYLVAN=OFF
+  local t=AStarBench
+  grep -q AStarBenchMPI <(cmake --build "$b" --target help) &&
+    t="$t AStarBenchMPI"
+  # shellcheck disable=SC2086
+  capped cmake --build "$b" -j "$JOBS" --target $t PDBBench
+  capped cmake --install "$b" --prefix "$WORK/pbefs-install"
+  capped cmake -S "$DRV" -B "$WORK/build/drivers" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$CXX" \
+    -DCMAKE_PREFIX_PATH="$WORK/pbefs-install"
+  capped cmake --build "$WORK/build/drivers"
+  cp "$WORK/build/drivers/korf24pdb" "$BIN/"
+  mkdir -p "$WORK/pdb/korf24"
+  [ -s "$WORK/pdb/korf24/pat24.34891314.tab" ] ||
+    capped "$BIN/korf24pdb" "$WORK/pdb/korf24" "$JOBS"
+  }
+
 for n in "${NAMES[@]}"; do
   say "$n ${COMMIT[$n]}"
   case $n in
@@ -230,6 +262,7 @@ for n in "${NAMES[@]}"; do
     hog2) fetch_git hog2; build_hog2 ;;
     instances) fetch_git instances ;;
     dao-map|dao-scen) fetch_file "$n" ;;
+    pbefs) build_pbefs ;;
     *) say "unknown code $n"; exit 1 ;;
   esac
 done

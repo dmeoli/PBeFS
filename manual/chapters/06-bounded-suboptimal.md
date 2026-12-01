@@ -2170,7 +2170,8 @@ while designing the search, and no test checks them). Coalescing the Relax
 messages to one state in an outbox by the least value (as long as no Invalidate
 to the state lies between them) would keep [Theorem
 6.25](06-bounded-suboptimal.md#thm-6-25), since the record dropped is dominated
-by the one kept; however, the outboxes do not coalesce.
+by the one kept; the outboxes coalesce in this way when
+`IncrementalOptions::coalesce` is set, the default (see "The coalescing" above).
 
 ### Repair or restart
 

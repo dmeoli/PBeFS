@@ -91,10 +91,11 @@
  * table of each worker is a SingleWriterFlatTable of ADS, which the others
  * read while its owner inserts, emptied by a restart in \f$ O( 1 ) \f$ by
  * its epochs, the nodes of the old table being kept in a list of free
- * nodes for the new one (the arena of the nodes has no epochs). The
- * messages are not coalesced in the outboxes, which the proofs allow, a
- * worker whose receiver has a full channel waits for it, polling, before
- * its next expansion [see OutboxHold], which changes only the order of the
+ * nodes for the new one (the arena of the nodes has no epochs). The Relax
+ * messages to one state are coalesced in the outboxes by the least value
+ * (IncrementalOptions::coalesce), which the proofs allow, a worker whose
+ * receiver has a full channel waits for it, polling, before its next
+ * expansion [see OutboxHold], which changes only the order of the
  * expansions, and the audit is that of the search.
  *
  * \author Donato Meoli \n

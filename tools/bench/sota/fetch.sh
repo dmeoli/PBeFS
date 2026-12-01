@@ -20,9 +20,9 @@
 #   and <work>/bin/VERSIONS lists the commits, the compilers and the flags.   #
 #                                                                             #
 #   The changes to the copies:                                                #
-#   - pbnf, pbnf-jinnai: the alarm of 120 s of tiles_search and grid_search   #
-#     is raised to 10^6 s (the campaign gives its own timeout to each run),   #
-#     as in the fork of Jinnai;                                               #
+#   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s    #
+#     and 180 s) is raised to 10^6 s, the campaign giving its own timeout   #
+#     to each run;                                                            #
 #   - hda: dist_hash.hpp, missing from the repository, is added from          #
 #     drivers/shim, and the main program is drivers/hda.cc (threads) or       #
 #     drivers/hda_mpi.cc (MPI), main/ being missing too;                      #
@@ -69,6 +69,7 @@ NAMES=("$@")
   NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
+trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
 
 # a command under the caps of a compilation, its output in the log
 capped() {
@@ -134,9 +135,9 @@ build_pbnf() {
   local n=$1 b=$WORK/build/$1/src
   fresh "$n"
   cd "$b"
-  sed -i 's/timelimit = 120;/timelimit = 1000000;/' tiles_search.cc \
+  sed -i 's/timelimit = [0-9]*;/timelimit = 1000000;/' tiles_search.cc \
     grid_search.cc
-  grep -q 'timelimit = 1000000;' tiles_search.cc
+  grep -q 'timelimit = 1000000;' tiles_search.cc grid_search.cc
   (cd lockfree && compile "$CC" "$FLAGS -w -Iinclude" -- src/mem.c \
      src/queue.c src/prio_queue.c src/hashtbl.c src/ordlist_harris.c \
      src/atomic_x86_64.c && capped ar crs liblockfree.a obj/*.o)

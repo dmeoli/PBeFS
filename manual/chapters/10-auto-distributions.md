@@ -1394,8 +1394,8 @@ owner, and the moves that keep their owner are the same for all $p$.
 ### The coded kernel: CZHDA$^*$
 
 KZHDA$^*$ values a subspace by the estimate of one table drawn from the seed,
-and therefore its choice depends on the draw, while Lemma 10.11 says what all
-the tables that vanish on $V$ do. We now compute the expectations of the
+and therefore its choice depends on the draw, whereas Lemma 10.11 describes all
+the tables that vanish on $V$ at once. We now compute the expectations of the
 estimated CO and of the variance of the loads over these tables, which depend
 on $V$ only, and bound the expected load balance by them; then
 CZHDA$^*$ (`coded_kernel()`,
@@ -1413,16 +1413,16 @@ class. For the loads $|S_i|$ of a table we also write $\sigma^2 = \frac{1}{p}
 fields are those of the following theorem.
 
 <a id="thm-10-23"></a>**Theorem 10.23** (The overheads of the tables that
-vanish on $V$). Let the table be uniform among those that vanish on $V$ and
-let $p = 2^b$. (i) The expected estimated CO is $(1 - 1/p) \, \omega(V)$.
-(ii) The expected sum of the squared loads is $\sum_j |C_j|^2 + (N^2 - \sum_j
-|C_j|^2) / p$, and therefore $E[\sigma^2] = (p - 1) \, \kappa(V)$. (iii)
-$E[\mathrm{lb}] \le 1 + \sqrt{p (p - 1) \kappa(V)}$, and $P(\mathrm{lb} \ge 1
-+ \tau) \le p (p - 1) \kappa(V) / \tau^2$ for $\tau > 0$. (iv) For every table
-that vanishes on $V$ (not only for the uniform ones), $\mathrm{lb} \ge \max(1,
-p \max_j |C_j| / N) \ge p \, \kappa(V)$. (v) For any $p$, (i) and (ii) hold
-up to a term of at most $2^{-32}$ in the probabilities, i.e., the expected CO
-is within $2^{-32} \omega(V)$ of $(1 - 1/p) \, \omega(V)$.
+vanish on $V$). Let the table be uniform among those that vanish on $V$ and let
+$p = 2^b$. (i) The expected estimated CO is $(1 - 1/p) \, \omega(V)$. (ii) The
+expected sum of the squared loads is $\sum_j |C_j|^2 + (N^2 - \sum_j |C_j|^2) /
+p$, and therefore $E[\sigma^2] = (p - 1) \, \kappa(V)$. (iii) $E[\mathrm{lb}]
+\le 1 + \sqrt{p (p - 1) \kappa(V)}$, and $P(\mathrm{lb} \ge 1 + \tau) \le p (p
+- 1) \kappa(V) / \tau^2$ for $\tau > 0$. (iv) For any table that vanishes on
+$V$, uniform or not, $\mathrm{lb} \ge \max(1, p \max_j |C_j| / N) \ge p \,
+\kappa(V)$. (v) For any $p$, (i) and (ii) hold up to a term of at most
+$2^{-32}$ in the probabilities, i.e., the expected CO is within $2^{-32}
+\omega(V)$ of $(1 - 1/p) \, \omega(V)$.
 
 *Proof.* (i) By [Theorem 10.10](#thm-10-10)(ii), a move keeps its owner if and
 only if the first $b$ rows of $H$ vanish on its change vector $\delta$. For
@@ -1453,18 +1453,19 @@ one is uniform, and they have one owner with probability $n_0 / 2^{32}$, $n_0$
 being the keys of owner 0, which is within $2^{-32}$ of $1/p$. The pairs of
 (ii) are treated in the same way. $\square$
 
-Theorem 10.23 makes the trade-off of Corollary 10.13 quantitative. Indeed, the
+Theorem 10.23 gives the trade-off of Corollary 10.13 in numbers. Indeed, the
 communication falls linearly with the weight of the edges that enter $V$,
 whereas the balance worsens with the collision probability $\kappa(V)$ of the
 classes, which is $1/N$ for Zobrist hashing and grows as $V$ merges the
-classes. The two bounds of (iii) and (iv) differ much: if the $m$ classes have
-equal sizes, $\kappa = 1/m$, and (iv) says only $\mathrm{lb} \ge p/m$, while
-(iii) guarantees a balanced load only for $m \gg p^2$. For $m$ classes thrown
-into $p$ bins, the largest bin holds about $m/p + \sqrt{2 (m/p) \ln p}$ of
-them, i.e., $\mathrm{lb} \approx 1 + \sqrt{2 \ln p \cdot (p - 1) \kappa}$ (we
-do not prove this, which is the maximum of $p$ Gaussian deviates of variance
-$\sigma^2$); this is the value that CZHDA$^*$ uses, and the factor $\sqrt{p}$
-of the bound in place of $\sqrt{2 \ln p}$ is a parameter.
+classes. The two bounds of (iii) and (iv) may differ much: if the $m$ classes
+have equal sizes, $\kappa = 1/m$, and (iv) gives only $\mathrm{lb} \ge p/m$,
+while (iii) guarantees a balanced load only for $m \gg p^2$ (cf. the balls
+thrown into bins, below). For $m$ classes thrown into $p$ bins, the largest bin
+holds about $m/p + \sqrt{2 (m/p) \ln p}$ of them, i.e., $\mathrm{lb} \approx 1
++ \sqrt{2 \ln p \cdot (p - 1) \kappa}$ (we do not prove this, which is the
+maximum of $p$ Gaussian deviates of variance $\sigma^2$); this is the value
+that CZHDA$^*$ uses, and the factor $\sqrt{p}$ of the bound in place of
+$\sqrt{2 \ln p}$ is a parameter.
 
 **Algorithm 10.11** (CZHDA$^*$: the coded kernel).
 
@@ -1531,11 +1532,12 @@ at most $N$ classes. $\square$
 
 Hence `CZ:GRAZ` has a value at most that of AZ with the projection of
 GRAZHDA$^*$, and `CZ` at most that of Zobrist hashing, in the expectation over
-the draw of the table, and not only for the draw from the seed as in
-Proposition 10.22(iii). The second phase then replaces the draw by a choice. We
-recall that the method of conditional expectations turns an expectation into a
-choice that is not worse: if $E[\Psi] = E[E[\Psi | \rho]]$, some value of
-$\rho$ has $E[\Psi | \rho] \le E[\Psi]$.
+the draw of the table (whereas Proposition 10.22(iii) is about the draw from
+the seed only). Also, the second phase replaces the draw by a choice, which one
+can make no worse than the draw in expectation. We recall that the method of
+conditional expectations turns an expectation into a choice that is not worse:
+if $E[\Psi] = E[E[\Psi | \rho]]$, some value of $\rho$ has $E[\Psi | \rho] \le
+E[\Psi]$.
 
 <a id="thm-10-25"></a>**Theorem 10.25** (Phase 2). Let $p = 2^b$, and let
 $\rho_1, \ldots, \rho_r$ be the first $r$ rows of the key, chosen in
@@ -1544,7 +1546,8 @@ With $\mathrm{cut}$ the edges whose ends differ in the first $r$ bits,
 $\mathrm{out}$ the other edges outside $V$, $G$ the groups of the states of
 $E$ by their first $r$ bits and $q = 2^{-(b - r)}$,
 $$\Phi_r = \alpha \frac{\mathrm{cut} + (1 - q)\,
-\mathrm{out}}{|\mathit{edges}|} + \beta \left(\frac{p}{N^2}\left(N^2 \kappa + q \left(\sum_G |G|^2 - N^2
+\mathrm{out}}{|\mathit{edges}|} + \beta \left(\frac{p}{N^2}\left(N^2 \kappa + q
+\left(\sum_G |G|^2 - N^2
 \kappa\right)\right) - 1\right) .$$
 (ii) For $\rho$ uniform in $V^\perp$, the mean of $\Phi_{r+1}$ with
 $\rho_{r+1} = \rho$ is $\Phi_r$; hence some row of $V^\perp$ has $\Phi_{r+1}
@@ -1572,17 +1575,18 @@ is at most its mean with positive probability. (iii) By induction, $\Phi_b \le
 Theorem 10.23(i) and (ii). (iv) Every row of the key is in $V^\perp$. $\square$
 
 We state plainly what we do not prove. The greedy of phase 1 has no
-approximation guarantee: choosing the subspace of a given collision probability
-that contains the heaviest change vectors is close to the minimum distance
-problems of linear codes, and we do not know whether $J$ is submodular in any
-useful sense. The value $z = \sqrt{2 \ln p}$ is that of a Gaussian
-approximation, and only $z = \sqrt{p}$ comes from a bound (Theorem 10.23(iii)).
-The guarantee of phase 2 holds for the linearization $\Psi$ and on the sample,
-not for $J$ or for the efficiency of the search; for $p$ not a power of 2, the
-owner is not a linear function of the key, and phase 2 is skipped. Finally, all
-the quantities are those of the sample, which is a prefix of the workload, and
-nothing bounds the CO or the LB of the whole search by them, as remarked in
-[§10.3](#sec-10-3).
+approximation guarantee (and it usually stops at a local minimum, e.g., `CZ`
+stops far from the rank of `CZ:GRAZS`): choosing the subspace of a given
+collision probability that contains the heaviest change vectors is close to the
+minimum distance problems of linear codes, and we do not know whether $J$ is
+submodular in any useful sense. The value $z = \sqrt{2 \ln p}$ is that of a
+Gaussian approximation, and only $z = \sqrt{p}$ comes from a bound (Theorem
+10.23(iii)). The guarantee of phase 2 holds for the linearization $\Psi$ and on
+the sample, not for $J$ or for the efficiency of the search; for $p$ not a
+power of 2, the owner is not a linear function of the key, and phase 2 is
+skipped. Finally, all the quantities are those of the sample, which is a prefix
+of the workload, and we have no bound on the CO or the LB of the whole search
+in terms of them, as remarked in [§10.3](#sec-10-3).
 
 In the test `distributions`, we compare the means of the estimated CO and
 of $\sigma^2$ over 400 tables that vanish on the span of the 12 most frequent

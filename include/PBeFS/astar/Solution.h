@@ -106,6 +106,11 @@ struct SearchStats {
  double seconds = 0;              ///< wall-clock time of the search
  std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
  std::vector< std::uint64_t > stored_by;    ///< nodes stored by each worker
+ std::uint64_t bytes = 0;         ///< bytes of the nodes, of CLOSED and of
+                                  ///< OPEN at their largest, counted by
+                                  ///< AStar and HDAStar [see AStar]
+ std::uint64_t sent_bytes = 0;    ///< bytes of the nodes sent, counted by
+                                  ///< HDAStar
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the load balance \f$ \mathrm{LB} \f$, the largest over the mean of

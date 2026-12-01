@@ -167,6 +167,7 @@ struct Case {
 
 static const std::vector< Case > cases = {
  { "astar" , "-" , test_astar } ,
+ { "layout" , "-" , test_layout } ,
  { "open" , "-" , []( const std::string & ) { test_open(); } } ,
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,
  { "idastar" , "-" , test_idastar } ,

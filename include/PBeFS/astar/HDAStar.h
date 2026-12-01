@@ -209,8 +209,15 @@ struct LockedChannelsOf {
  * detects.
  *
  * The node of a state belongs to its owner, which is the only worker that
- * writes it; parent pointers cross the workers, and they are followed only
- * after all the workers have finished.
+ * writes it. The nodes are those of the entries of Open, by default those
+ * of AStar: on a ReversibleDomain a CompactNode, whose message carries the
+ * operator and not the parent, 24 bytes instead of 40 on the 15-puzzle,
+ * the path being rebuilt from the goal backward by looking up each state
+ * in CLOSED of the workers after all of them have finished [see
+ * trace_back()]; otherwise a Node, whose parent pointers cross the workers
+ * and are followed only then. CLOSED has the places S [see ClosedSlots].
+ * The successors that a worker keeps are inserted after it has generated
+ * them all, their slots prefetched as those of the nodes received.
  *
  * The channels between the workers are the family ChannelsOf, by default
  * the one of ADS for the Executor, which never waits; with
@@ -239,9 +246,10 @@ template< Domain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Open = std::conditional_t<
            std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > ,
-          class ChannelsOf = ADS::ChannelsOf< Executor > >
+           BucketOpenList< search_node_t< D > > ,
+           HeapOpenList< search_node_t< D > > > ,
+          class ChannelsOf = ADS::ChannelsOf< Executor > ,
+          ClosedSlots S = ClosedSlots::index >
 class HDAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -252,11 +260,15 @@ class HDAStar {
 
  using State = state_t< D >;                       ///< the state type
  using Cost = cost_t< D >;                         ///< the cost type
- using NodeT = Node< State , Cost >;               ///< the node type
+ using NodeT = std::remove_pointer_t< decltype(
+  std::declval< Open & >().top().node ) >;        ///< the node type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
- /// a node traveling to its owner
- struct Msg {
+ static_assert( has_parent< NodeT > || ReversibleDomain< D > ,
+                "HDAStar: nodes without the parent need a ReversibleDomain" );
+
+ /// a node traveling to its owner, with the pointer to its parent
+ struct WideMsg {
   State s;
   Cost g;
   Cost h;
@@ -265,6 +277,21 @@ class HDAStar {
   std::uint32_t key;                               // the key of s
   bool lent = false;            // s is lent, parent being its own node
   };
+
+ /// a node traveling to its owner, its parent given by its operator
+ struct CompactMsg {
+  State s;
+  Cost g;
+  Cost h;
+  std::uint32_t key;                               // the key of s
+  [[no_unique_address]] OperatorOf< D > o;        // the operator of s
+  bool lent = false;                               // s is lent
+  };
+
+ /// a node traveling to its owner: with the parent pointer if the nodes
+ /// have one
+ using Msg = std::conditional_t< has_parent< NodeT > , WideMsg ,
+                                 CompactMsg >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -296,9 +323,9 @@ class HDAStar {
 
   // the root, which its owner inserts before the first expansion
   const State s0 = f_domain.initial_state();
-  sh.root.emplace( Msg{ s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) ,
+  sh.root.emplace( msg( s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) ,
                         nullptr , no_op ,
-                        distribution_key< D >( f_dist , s0 ) } );
+                        distribution_key< D >( f_dist , s0 ) ) );
   sh.h0 = sh.root->h;
   sh.root_owner = f_dist.owner( s0 , p );
 
@@ -324,12 +351,25 @@ class HDAStar {
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
    st.stored += x->f_pool.size();
+   st.bytes += x->f_pool.bytes() + x->f_table.bytes() +
+               x->f_open_peak * open_entry_bytes< Open >();
    st.expanded_by.push_back( x->f_st.expanded );
    st.stored_by.push_back( x->f_pool.size() );
    }
+  st.sent_bytes = st.sent * sizeof( Msg );
   sol.improvements = std::move( sh.improvements );
+  // the node of a state in CLOSED of any worker, once they have finished
+  const auto find = [ & ]( const State & t ) -> const NodeT * {
+   const std::uint64_t h = f_domain.hash( t );
+   for( auto & x : w )
+    if( const NodeT * n = x->f_table.find( t , h ) )
+     return( n );
+   return( nullptr );
+   };
   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
-                   f_w , f_domain );
+                   f_w , f_domain , [ & ]( const NodeT * goal ) {
+                    return( path_to( f_domain , goal , find ) );
+                    } );
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -337,6 +377,19 @@ class HDAStar {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
+
+ /// the message of the node of s, of cost g and heuristic h, reached from
+ /// parent by op, of key key; the parent dropped if Msg has no pointer
+
+ static Msg msg( const State & s , Cost g , Cost h , NodeT * parent ,
+                 std::uint8_t op , std::uint32_t key , bool lent = false ) {
+  if constexpr( has_parent< NodeT > )
+   return( Msg{ s , g , h , parent , op , key , lent } );
+  else {
+   static_cast< void >( parent );
+   return( Msg{ s , g , h , key , op , lent } );
+   }
+  }
 
  using Mailbox = ADS::Mailbox< Msg ,
                                typename ChannelsOf::template type< Msg > >;
@@ -411,6 +464,7 @@ class HDAStar {
        insert( w , v_in[ k ] , v_hash[ k ] );
      }
 
+    f_open_peak = std::max( f_open_peak , f_open.size() );
     // the channel of a receiver behind is full: wait for it, polling
     if( f_hold.held() ) {
      backoff.pause();
@@ -547,8 +601,8 @@ class HDAStar {
     return( false );
    n->closed = true;
    n->expanded = true;
-   f_hold.send( to , Msg{ n->state , n->g , n->h , n , n->op , n->key ,
-                          true } );
+   f_hold.send( to , msg( n->state , n->g , n->h , n , n->op , n->key ,
+                          true ) );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
    return( true );
@@ -561,7 +615,7 @@ class HDAStar {
                                          std::memory_order_relaxed ) ) )
     return;
    ++f_st.expanded;
-   generate( w , m.s , m.g , m.h , m.o.op , m.key , m.parent );
+   generate( w , m.s , m.g , m.h , m.o.op , m.key , parent_of( m ) );
    }
 
   // expands n, or records it as the incumbent if it is a goal
@@ -604,17 +658,43 @@ class HDAStar {
      return;
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
-     insert( w , Msg{ t , g , ht , n , ot , key } ,
-             f_a.f_domain.hash( t ) );
+     const std::uint64_t hk = f_a.f_domain.hash( t );
+     f_table.prefetch( hk );
+     v_local.push_back( msg( t , g , ht , n , ot , key ) );
+     v_lhash.push_back( hk );
      return;
      }
-    f_hold.send( dst , Msg{ t , g , ht , n , ot , key } );
+    f_hold.send( dst , msg( t , g , ht , n , ot , key ) );
     if( const double k = double( w.key( g , ht ) ) ; k < f_sent_key ) {
      f_sent_key = k;
      f_sent_to = dst;
      }
     ++f_st.sent;
     } );
+   // the successors kept, whose slots are now prefetched
+   for( std::size_t k = 0 ; k < v_local.size() ; ++k )
+    insert( w , v_local[ k ] , v_lhash[ k ] );
+   v_local.clear();
+   v_lhash.clear();
+   }
+
+  // the parent of the node of m, nullptr if Msg has no pointer
+  static NodeT * parent_of( const Msg & m ) noexcept {
+   if constexpr( has_parent< NodeT > )
+    return( m.parent );
+   else {
+    static_cast< void >( m );
+    return( nullptr );
+    }
+   }
+
+  // the heuristic of the parent of the node of m
+  Cost parent_h( const Msg & m ) const {
+   if constexpr( has_parent< NodeT > )
+    return( m.parent->h );
+   else
+    return( Cost( f_a.f_domain.heuristic(
+                   f_a.f_domain.predecessor( m.s , m.o.op ) ) ) );
    }
 
   // adds the node of m, whose state has hash h, to OPEN, unless it is a
@@ -626,8 +706,8 @@ class HDAStar {
     return;
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     NodeT * y = f_pool.allocate();
-    *y = NodeT{ m.s , m.g , m.h , m.parent , false , false , m.o.op ,
-                m.key };
+    *y = make_node< NodeT >( m.s , m.g , m.h , parent_of( m ) , m.o.op ,
+                             m.key );
     return( y );
     } );
    if( fresh ) {
@@ -635,10 +715,9 @@ class HDAStar {
     return;
     }
    if( w.improves( x->g , m.g , x->closed ,
-                   [ & ] { return( m.parent->h ); } , m.h ) ) {
+                   [ & ] { return( parent_h( m ) ); } , m.h ) ) {
     x->g = m.g;
-    x->parent = m.parent;
-    x->op = m.o.op;
+    set_parent( *x , parent_of( m ) , m.o.op );
     x->closed = false;
     f_open.push( x , m.g , w.key( m.g , m.h ) );
     }
@@ -652,8 +731,9 @@ class HDAStar {
   Dist f_dist;                                  // its distribution
   OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< NodeT > f_pool;                     // its nodes
-  NodeTable< NodeT > f_table;                   // its CLOSED list
+  closed_table_t< NodeT , S > f_table{ 1024 , f_pool };  // its CLOSED list
   Open f_open;                                  // its OPEN list
+  std::size_t f_open_peak = 0;                  // the largest size of it
   std::vector< Msg > v_in;                      // the last inbox received
   std::vector< std::uint64_t > v_hash;          // the hashes of v_in
   std::vector< std::uint64_t > v_beat;          // the turns seen by defer
@@ -662,6 +742,8 @@ class HDAStar {
   // the least key sent since the last flush
   double f_sent_key = infinite_cost< double >();
   unsigned f_sent_to = 0;                       // the worker it went to
+  std::vector< Msg > v_local;          // the successors kept by the worker
+  std::vector< std::uint64_t > v_lhash;         // the hashes of v_local
   SearchStats f_st;                             // its counters
   };
 

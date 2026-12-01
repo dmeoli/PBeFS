@@ -371,11 +371,12 @@ void settle_improvements( S & sol )
 /// node_limit, with the path to the goal and the bound h0 (the h of the
 /// root) if the search is anytime; the cost is that of the path [see
 /// path_cost()], and if it is below the last incumbent recorded it is
-/// recorded too
+/// recorded too; path( goal ) gives the path to the goal
 
-template< class S , class NodeT , class Cost , class D >
+template< class S , class NodeT , class Cost , class D , class Path >
 void finish_solution( S & sol , const NodeT * goal , bool limit_hit ,
-                      Cost h0 , const Weight< Cost > & w , const D & d )
+                      Cost h0 , const Weight< Cost > & w , const D & d ,
+                      Path && path )
 {
  if( limit_hit )
   sol.status = Status::node_limit;
@@ -387,9 +388,20 @@ void finish_solution( S & sol , const NodeT * goal , bool limit_hit ,
   sol.status = Status::solved;
   sol.bound = w.proven( goal->g );
   }
- sol.path = trace_path( goal );
+ sol.path = path( goal );
  sol.cost = std::min( goal->g , Cost( path_cost( d , sol.path ) ) );
  settle_improvements( sol );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the same, the path following the parent pointers [see trace_path()]
+
+template< class S , class NodeT , class Cost , class D >
+void finish_solution( S & sol , const NodeT * goal , bool limit_hit ,
+                      Cost h0 , const Weight< Cost > & w , const D & d )
+{
+ finish_solution( sol , goal , limit_hit , h0 , w , d ,
+                  []( const NodeT * n ) { return( trace_path( n ) ); } );
  }
 
 /*--------------------------------------------------------------------------*/

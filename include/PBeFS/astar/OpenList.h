@@ -22,7 +22,10 @@
  * searches [see Weight], top(), the OpenEntry with the least f (or key) and
  * the largest g among those, top_f(), its f (or key), pop(), which removes
  * and returns it, empty() and size(), the number of entries, the stale
- * ones included.
+ * ones included, and the static entry_bytes(), the bytes that an entry
+ * takes in the structure. The BucketOpenList of ADS also prefetches at a
+ * pop the node of the next top(), whose test of a stale entry would
+ * otherwise miss the cache.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -94,6 +97,20 @@ struct OpenEntry {
 
  };  // end( struct( OpenEntry ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the bytes that an entry takes in the OPEN list Open: its entry_bytes()
+/// if it gives it, the size of an OpenEntry otherwise
+
+template< class Open >
+[[nodiscard]] constexpr std::size_t open_entry_bytes( void ) noexcept
+{
+ if constexpr( requires { Open::entry_bytes(); } )
+  return( Open::entry_bytes() );
+ else
+  return( sizeof( OpenEntry< std::remove_pointer_t< decltype(
+                   std::declval< Open & >().top().node ) > > ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS LowGOpenList ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -149,6 +166,11 @@ class LowGOpenList {
 
  /// the number of entries, the stale ones included
  [[nodiscard]] std::size_t size( void ) const { return( f_base.size() ); }
+
+ /// the bytes that an entry takes in Base
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( open_entry_bytes< Base >() );
+  }
 
  private:
 

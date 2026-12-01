@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:238-291`][HDAStar.h:238-291], where they come with their bodies,
+[`HDAStar.h:222-295`][HDAStar.h:222-295], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -102,7 +102,7 @@ class HDAStarMPI {
  };
 ```
 
-([`HDAStarMPI.h:118-150`][HDAStarMPI.h:118-150]), which we describe
+([`HDAStarMPI.h:123-155`][HDAStarMPI.h:123-155]), which we describe
 in [§9.6](#sec-9-6); there `threads` is not read, since the number of workers
 is that of the processes of the communicator.
 
@@ -172,10 +172,10 @@ in [`Domain.h`][Domain.h]).
 * `AbstractStateDomain` ([`Domain.h:267`][Domain.h:267]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:408`][Domain.h:408]): an injective map
+* `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
-On the sliding-tile puzzles ([`SlidingTile.h:395-480`][SlidingTile.h:395-480])
+On the sliding-tile puzzles ([`SlidingTile.h:407-492`][SlidingTile.h:407-492])
 a feature is a pair (tile, cell), i.e., the index $t \cdot n + c$ for the tile
 $t \ne 0$ in the cell $c$ of a board of $n$ cells. An abstract feature is a
 pair (tile, half of the board), the half being the top rows or the bottom rows,
@@ -270,7 +270,12 @@ comment below on the lines that are not those of A$^*$.
   $f < z$ and no node is traveling ([§9.3](#sec-9-3)).
 * Line 18: the parents cross the workers (a node records a pointer to
   the node of its predecessor, which may belong to another worker), and
-  they are followed only after all the workers have returned.
+  they are followed only after all the workers have returned. On a
+  `ReversibleDomain` the node has no pointer and the message carries only
+  the operator (24 bytes instead of 40 on the 15-puzzle):
+  the path is then rebuilt backward by the predecessors, each state looked
+  up in CLOSED of the workers, again after they have returned
+  ([§3.7](03-data-structures.md#sec-3-7)).
 
 As the sequential search, HDA$^*$ skips the move back to the parent in an
 `OperatorDomain`. The operator that generated a state travels in its message,
@@ -1062,7 +1067,7 @@ $p = 8$.
 <a id="prop-9-14"></a>**Proposition 9.14** (The perfect hash modulo
 $p$). Let the board have $n$ cells, let $\mathrm{pos}(k)$ be the cell of
 tile $k$ (the blank being tile 0), and let the rank be the one of
-[`SlidingTile.h:590-603`][SlidingTile.h:590-603], i.e.,
+[`SlidingTile.h:602-615`][SlidingTile.h:602-615], i.e.,
 $$\mathrm{rank}(s) = \sum_{k=0}^{n-1} d_k \, (n - 1 - k)!, \qquad d_k =
 |\{\, j > k : \mathrm{pos}(j) < \mathrm{pos}(k) \,\}|.$$
 If $m$ is the least integer with $p \mid m!$, then $\mathrm{rank}(s)
@@ -1145,7 +1150,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:396`][Domain.h:396]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:416`][Domain.h:416]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1244,7 +1249,7 @@ state being expanded, whose key is stored in its node). Both cells are found
 without locating the blanks. The packed states $s$ and $t$ differ only in the
 fields of the cells $b$ and $c$, both of which hold $k$ in $s \oplus t$, and
 therefore two counts of trailing zeros of $s \oplus t$ give them
-([`SlidingTile.h:420-431`][SlidingTile.h:420-431]). In [Figure 9.8](#fig-9-8)
+([`SlidingTile.h:432-443`][SlidingTile.h:432-443]). In [Figure 9.8](#fig-9-8)
 we draw the update for a move inside a half of the board and for one across the
 middle line.
 
@@ -1263,10 +1268,12 @@ of [§9.2](#sec-9-2) with one MPI process per worker, as in the original
 implementation of Kishimoto et al., where the workers are MPI processes even on
 a single multicore machine (section 3 of [[2]](Z-bibliography.md#ref-2)). Since
 the processes share no memory, a node records the *state* of its parent instead
-of a pointer, and the incumbent travels as a message to all the other
+of a pointer (on a `ReversibleDomain` only its operator, whose predecessor is
+the parent, which takes a node and a message of the 15-puzzle from 32 to 24
+bytes), and the incumbent travels as a message to all the other
 processes. The state and the cost types must be trivially copyable, since the
 nodes travel as bytes (a static assertion checks the state
-type, [`HDAStarMPI.h:120`][HDAStarMPI.h:120]). MPI is initialized by the caller
+type, [`HDAStarMPI.h:125`][HDAStarMPI.h:125]). MPI is initialized by the caller
 (with at least `MPI_THREAD_FUNNELED` if the `Domain` uses threads), all the
 processes of the communicator call `solve()`, and all of them return the same
 `Solution`.
@@ -1292,7 +1299,7 @@ processes of the communicator call `solve()`, and all of them return the same
 14     the sends in progress complete
 ```
 
-We give the pseudocode of [`HDAStarMPI.h:14-31`][HDAStarMPI.h:14-31]. In the
+We give the pseudocode of [`HDAStarMPI.h:15-32`][HDAStarMPI.h:15-32]. In the
 library, the batches are sent with nonblocking sends (`MPI_Isend`), whose
 buffers are kept until MPI has completed them, and received with `MPI_Iprobe`
 and `MPI_Recv` from any process. The mailbox duplicates the communicator, and
@@ -1325,7 +1332,7 @@ made as follows, with the parent of a node given as a state, nil at the root.
 ```
 
 Line 10 is a reduction (the maximum of the flags of the processes), and line 11
-a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:437`][HDAStarMPI.h:437]), after
+a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:503`][HDAStarMPI.h:503]), after
 the counters of all the processes have been gathered (`MPI_Allgather`). Over
 MPI the counter `messages` is the number of the batches sent, those that carry
 only incumbents included, while `sent` counts nodes only; hence, unlike on a
@@ -1459,7 +1466,7 @@ We rebuild the path after the end, by the procedure PATH of Algorithm 9.6
 ([Figure 9.10](#fig-9-10)). Each process knows the next parent, hence its
 owner, and the owner looks it up in its closed list. For this reason the
 distribution of `HDAStarMPI` must be deterministic (a static assertion rejects
-one declared `per_worker`, [`HDAStarMPI.h:122`][HDAStarMPI.h:122]), since with
+one declared `per_worker`, [`HDAStarMPI.h:127`][HDAStarMPI.h:127]), since with
 the random owner the process queried for a state need not be the one that
 stores it. We now prove that the rebuilding is sound.
 
@@ -1499,8 +1506,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:364`][HDAStar.h:364]
-  and `:379`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:391`][HDAStar.h:391]
+  and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1743,24 +1750,24 @@ hand-made projection.
 [Domain.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L221
 [Domain.h:267]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L267
 [Domain.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L334
-[Domain.h:396]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L396
-[Domain.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L408
+[Domain.h:416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L416
+[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:238-291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L238-L291
-[HDAStar.h:364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L364
+[HDAStar.h:222-295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L222-L295
+[HDAStar.h:391]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L391
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
-[HDAStarMPI.h:118-150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L118-L150
-[HDAStarMPI.h:120]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L120
-[HDAStarMPI.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L122
-[HDAStarMPI.h:14-31]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L14-L31
-[HDAStarMPI.h:437]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L437
+[HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
+[HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
+[HDAStarMPI.h:127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
+[HDAStarMPI.h:15-32]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L15-L32
+[HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L503
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:395-480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L395-L480
-[SlidingTile.h:420-431]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L420-L431
-[SlidingTile.h:590-603]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L590-L603
+[SlidingTile.h:407-492]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L407-L492
+[SlidingTile.h:432-443]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L432-L443
+[SlidingTile.h:602-615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L602-L615
 [sota]: https://github.com/dmeoli/PBeFS/tree/main/tools/bench/sota
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

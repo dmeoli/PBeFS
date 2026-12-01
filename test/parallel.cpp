@@ -118,9 +118,23 @@ void test_hda( const std::string & data )
                         d , ph , o ).solve() , ki.cost , "HDA*[P]" + tag );
    if( &ki != &fifteen.front() )
     continue;
+   // the nodes without the parent and their messages with the operator,
+   // against the layout with the pointers [see HDAStar]
+   using Open = BucketOpenList< Node< FifteenPuzzle::state_type , int > >;
+   const auto cz = HDAStar< FifteenPuzzle , decltype( z ) , Executor >(
+                    d , z , o ).solve();
+   const auto wz = HDAStar< FifteenPuzzle , decltype( z ) , Executor , Open ,
+                            ADS::ChannelsOf< Executor > ,
+                            ClosedSlots::wide >( d , z , o ).solve();
+   check_solution( d , wz , ki.cost , "HDA*[Z] wide layout" + tag );
+   check( ( cz.stats.bytes > 0 ) && ( wz.stats.bytes > 0 ) &&
+          ( cz.stats.sent_bytes * wz.stats.sent <=
+            wz.stats.sent_bytes * cz.stats.sent ) &&
+          ( ( p == 1 ) || ( cz.stats.sent_bytes * wz.stats.sent <
+                            wz.stats.sent_bytes * cz.stats.sent ) ) ,
+          "HDA*[Z] smaller messages in the compact layout" + tag );
    // the synchronous sends, the locked inboxes (PRA*, APRA*) and the
    // lending of the nodes
-   using Open = BucketOpenList< Node< FifteenPuzzle::state_type , int > >;
    using Locked = LockedChannelsOf< Executor >;
    HDAOptions so( o );
    so.sync_send = true;

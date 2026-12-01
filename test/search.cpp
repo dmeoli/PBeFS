@@ -61,6 +61,107 @@ void test_astar( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// A* on d in both layouts [see NodeLayout] and both OPEN lists: the cost
+// cost, the path valid, rebuilt backward with the compact one, the same
+// expansions, successors, duplicates and nodes, the compact one in fewer
+// bytes
+
+template< class D >
+static void check_layouts( const D & d , cost_t< D > cost ,
+                           const std::string & what )
+{
+ for( OpenKind k : { OpenKind::buckets , OpenKind::heap } ) {
+  const std::string tag = what + ( k == OpenKind::heap ? ", heap" : "" );
+  const auto c = astar( d , k , {} , NodeLayout::compact );
+  const auto w = astar( d , k , {} , NodeLayout::wide );
+  check_solution( d , c , cost , tag + ", compact" );
+  check_solution( d , w , cost , tag + ", wide" );
+  check( ( c.stats.expanded == w.stats.expanded ) &&
+         ( c.stats.generated == w.stats.generated ) &&
+         ( c.stats.duplicates == w.stats.duplicates ) &&
+         ( c.stats.stored == w.stats.stored ) ,
+         tag + ": the same counts in both layouts" );
+  check( ( c.stats.bytes > 0 ) && ( c.stats.bytes < w.stats.bytes ) ,
+         tag + ": fewer bytes in the compact layout" );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// along a random walk of n moves from the start of d, the predecessor of
+// each successor by its operator is the state it comes from, and the
+// operator of the parent is skipped
+
+template< ReversibleDomain D >
+static void check_predecessors( const D & d , int n , unsigned seed ,
+                                const std::string & what )
+{
+ std::mt19937 rng( seed );
+ auto s = d.initial_state();
+ std::uint8_t op = no_op;
+ bool ok = true;
+ for( int i = 0 ; i < n ; ++i ) {
+  std::vector< std::pair< state_t< D > , std::uint8_t > > kids;
+  d.for_each_successor( s , d.heuristic( s ) , op ,
+                        [ & ]( const state_t< D > & t , cost_t< D > ,
+                               cost_t< D > , std::uint8_t o ) {
+   ok = ok && ( o != no_op ) && ( d.predecessor( t , o ) == s ) &&
+        ( ( op == no_op ) || ! ( t == d.predecessor( s , op ) ) );
+   kids.emplace_back( t , o );
+   } );
+  if( kids.empty() )
+   break;
+  std::tie( s , op ) = kids[ rng() % kids.size() ];
+  }
+ check( ok , what + ": the predecessors undo the operators" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the layouts of A* on the reversible domains (the 8-puzzle, the 15-puzzle,
+// the grids, the pancakes) and on one that is not (the map of Romania)
+
+void test_layout( const std::string & data )
+{
+ static_assert( ReversibleDomain< FifteenPuzzle > &&
+                ReversibleDomain< Grid< 8 > > &&
+                ReversibleDomain< PancakePuzzle< 12 > > );
+ static_assert( sizeof( CompactNode< FifteenPuzzle::state_type , int > ) <
+                sizeof( Node< FifteenPuzzle::state_type , int > ) );
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ std::size_t k = 0;
+ for( const auto & [ s , dst ] : dist )
+  if( ( k++ % 9071 ) == 0 ) {                  // 20 states, spread out
+   const EightPuzzle d( EightPuzzle::unpack( s ) );
+   check_layouts( d , dst , "8-puzzle" );
+   check_predecessors( d , 200 , unsigned( k ) , "8-puzzle" );
+   }
+ const auto inst = korf( data );
+ for( int id : easy_korf ) {
+  const FifteenPuzzle d( inst[ id - 1 ].board );
+  check_layouts( d , inst[ id - 1 ].cost , "Korf #" + std::to_string( id ) );
+  check_predecessors( d , 500 , unsigned( id ) ,
+                      "Korf #" + std::to_string( id ) );
+  }
+ for( unsigned seed = 1 ; seed <= 3 ; ++seed ) {
+  const auto m = GridMap::random( 120 , 80 , 0.25 , seed );
+  const Grid< 4 > g4( m , 0 , 79 , 119 , 79 );
+  const Grid< 8 > g8( m , 0 , 79 , 119 , 79 );
+  const std::string tag = "grid seed " + std::to_string( seed );
+  check_layouts( g4 , astar( Blind< Grid< 4 > >{ g4 } ).cost , tag + ", 4" );
+  check_layouts( g8 , astar( Blind< Grid< 8 > >{ g8 } ).cost , tag + ", 8" );
+  check_predecessors( g8 , 1000 , seed , tag );
+  const PancakePuzzle< 12 > pc( PancakePuzzle< 12 >::random( seed ) );
+  check_layouts( pc , astar( pc , OpenKind::buckets , {} ,
+                             NodeLayout::wide ).cost ,
+                 "pancakes seed " + std::to_string( seed ) );
+  check_predecessors( pc , 300 , seed ,
+                      "pancakes seed " + std::to_string( seed ) );
+  }
+ const auto r = romania( Arad );
+ static_assert( ! ReversibleDomain< std::remove_cvref_t< decltype( r ) > > );
+ check_layouts( r , 418 , "Romania" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // both OPEN lists against an ordered set on random pushes and pops: the
 // least f moving back below the f of the last pop, as in a worker of HDA*,
 // and the values of g below and above D = 256, the bound between the dense

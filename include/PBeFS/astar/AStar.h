@@ -102,7 +102,15 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <stdexcept>
+
+#include <type_traits>
+
+#include <utility>
+
+#include <vector>
 
 #include "PBeFS/astar/Domain.h"
 
@@ -143,13 +151,22 @@ namespace PBeFS_di_unipi_it
  * the rounding of two sums of the same costs does not reopen a node.
  *
  * Open defaults to BucketOpenList for integer costs and to HeapOpenList
- * otherwise [see OpenList.h]. */
+ * otherwise [see OpenList.h], and its entries give the type of the nodes:
+ * by default CompactNode for a ReversibleDomain, whose path is rebuilt from
+ * the goal backward by the predecessors of the states [see trace_back()],
+ * and Node, with the pointer to the parent, otherwise. CLOSED has the
+ * places S, of 8 bytes by default [see ClosedSlots]; Node and
+ * ClosedSlots::wide are the layout of the nodes and of CLOSED with the
+ * pointers, the same search in more memory. The counter bytes of the
+ * Solution is that of the nodes, of the places of CLOSED and of the
+ * entries of OPEN at its largest. */
 
 template< Domain D ,
           class Open = std::conditional_t<
            std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+           BucketOpenList< search_node_t< D > > ,
+           HeapOpenList< search_node_t< D > > > ,
+          ClosedSlots S = ClosedSlots::index >
 class AStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -160,8 +177,12 @@ class AStar {
 
  using State = state_t< D >;                       ///< the state type
  using Cost = cost_t< D >;                         ///< the cost type
- using NodeT = Node< State , Cost >;               ///< the node type
+ using NodeT = std::remove_pointer_t< decltype(
+  std::declval< Open & >().top().node ) >;        ///< the node type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
+
+ static_assert( has_parent< NodeT > || ReversibleDomain< D > ,
+                "AStar: nodes without the parent need a ReversibleDomain" );
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -195,18 +216,22 @@ class AStar {
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< NodeT > pool;
-  NodeTable< NodeT > table( f_options.expected_nodes
-                            ? NodeTable< NodeT >::slots_for(
-                                               f_options.expected_nodes )
-                            : 1024 );
+  Table table( f_options.expected_nodes
+               ? Table::slots_for( f_options.expected_nodes ) : 1024 , pool );
   Open open;
+  std::size_t open_peak = 1;               // the largest size of OPEN
   std::vector< Kid > kids;                 // the successors of a node
+  const auto path = [ & ]( const NodeT * goal ) {
+   return( path_to( f_domain , goal , [ & ]( const State & s ) {
+    return( table.find( s , f_domain.hash( s ) ) );
+    } ) );
+   };
 
   const State s0 = f_domain.initial_state();
   NodeT * root = table.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
    NodeT * n = pool.allocate();
-   *n = NodeT{ s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) , nullptr ,
-               false , false };
+   *n = make_node< NodeT >( s0 , Cost( 0 ) ,
+                            Cost( f_domain.heuristic( s0 ) ) , nullptr );
    return( n );
    } ).first;
   open.push( root , root->g , w.key( root->g , root->h ) );
@@ -219,7 +244,7 @@ class AStar {
     if( open.empty() || ! w.live( open.top_f() , best->g ) ) {
      sol.status = Status::solved;
      sol.bound = f_w.lower_bound( best->g );
-     sol.path = trace_path( best );
+     sol.path = path( best );
      sol.cost = std::min( best->g ,
                           Cost( path_cost( f_domain , sol.path ) ) );
      break;
@@ -241,7 +266,7 @@ class AStar {
    if( f_domain.is_goal( n->state ) ) {
     sol.status = Status::solved;
     sol.bound = f_w.lower_bound( n->g );
-    sol.path = trace_path( n );
+    sol.path = path( n );
     sol.cost = std::min( n->g , Cost( path_cost( f_domain , sol.path ) ) );
     break;
     }
@@ -261,7 +286,7 @@ class AStar {
     const Cost g = n->g + k.c;
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
      NodeT * x = pool.allocate();
-     *x = NodeT{ k.s , g , k.h , n , false , false , k.op };
+     *x = make_node< NodeT >( k.s , g , k.h , n , k.op );
      return( x );
      } );
     if( fresh )
@@ -270,8 +295,7 @@ class AStar {
      if( w.improves( m->g , g , m->closed ,
                      [ & ] { return( n->h ); } , k.h ) ) {
       m->g = g;           // a cheaper path: reopen
-      m->parent = n;
-      m->op = k.op;
+      set_parent( *m , n , k.op );
       m->closed = false;
       open.push( m , g , w.key( g , k.h ) );
       }
@@ -286,6 +310,8 @@ class AStar {
      }
     }
 
+   open_peak = std::max( open_peak , open.size() );
+
    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
     sol.status = Status::node_limit;
     break;
@@ -293,11 +319,16 @@ class AStar {
    }
 
   st.stored = pool.size();
+  st.bytes = pool.bytes() + table.bytes() +
+             open_peak * open_entry_bytes< Open >();
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
   st.seconds = clock.seconds();
   return( sol );
   }
+
+ /// the closed list
+ using Table = closed_table_t< NodeT , S >;
 
  /// a successor: its state, the cost of its edge, its h, its hash
  struct Kid {
@@ -317,26 +348,38 @@ class AStar {
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// searches a Domain with A*, choosing the OPEN list at run time
+/// searches a Domain with A*, choosing the OPEN list and the layout at run
+/// time
 /** Searches \p domain with A*; the OPEN list is the bucket queue for
  * integer costs and the heap otherwise, unless \p open asks for the heap,
- * or for the heap whose ties go to the smaller g [see LowGOpenList]. */
+ * or for the heap whose ties go to the smaller g [see LowGOpenList]. The
+ * nodes and CLOSED are those of AStar by default, and with \p layout
+ * NodeLayout::wide the nodes with the pointer to the parent and CLOSED in
+ * places of 16 bytes, so that the two layouts can be compared [see
+ * AStar]. */
 
 template< Domain D >
 [[nodiscard]] Solution< state_t< D > , cost_t< D > > astar(
  const D & domain , OpenKind open = OpenKind::automatic ,
- const SearchOptions & options = {} )
+ const SearchOptions & options = {} ,
+ NodeLayout layout = NodeLayout::compact )
 {
- using NodeT = Node< state_t< D > , cost_t< D > >;
- if( open == OpenKind::heap_low_g )
-  return( AStar< D , LowGOpenList< HeapOpenList< NodeT > > >( domain ,
-                                                              options )
+ const auto run = [ & ]< class NodeT , ClosedSlots S >( void ) {
+  if( open == OpenKind::heap_low_g )
+   return( AStar< D , LowGOpenList< HeapOpenList< NodeT > > , S >(
+            domain , options ).solve() );
+  if constexpr( std::is_integral_v< cost_t< D > > )
+   if( open != OpenKind::heap )
+    return( AStar< D , BucketOpenList< NodeT > , S >( domain , options )
+            .solve() );
+  return( AStar< D , HeapOpenList< NodeT > , S >( domain , options )
           .solve() );
- if constexpr( std::is_integral_v< cost_t< D > > )
-  if( open != OpenKind::heap )
-   return( AStar< D , BucketOpenList< NodeT > >( domain , options ).solve()
-           );
- return( AStar< D , HeapOpenList< NodeT > >( domain , options ).solve() );
+  };
+ if( layout == NodeLayout::wide )
+  return( run.template operator()< Node< state_t< D > , cost_t< D > > ,
+                                   ClosedSlots::wide >() );
+ return( run.template operator()< search_node_t< D > ,
+                                  ClosedSlots::index >() );
  }
 
 /*--------------------------------------------------------------------------*/

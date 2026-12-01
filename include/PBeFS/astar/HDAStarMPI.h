@@ -8,7 +8,8 @@
  * The search is HDA* [see HDAStar.h] on the process \f$ i \f$ of
  * \f$ p \f$, with the notation of the page "Best-first search and A*" of the
  * documentation; a node records the state of its parent instead of a
- * pointer, since the parent may be stored by another process, and
+ * pointer, since the parent may be stored by another process (or only its
+ * operator, on a ReversibleDomain), and
  * \f$ z \f$ is the incumbent known to the process:
  *
  * \code{.unparsed}
@@ -42,7 +43,7 @@
  * duplicate dropping and the anytime search change lines 8 and 9 as in
  * HDAStar [see HDAStar.h]; with duplicate dropping, the heuristic of the
  * parent, which the test of Weight::improves() needs, is computed again from
- * its state, which the node carries.
+ * its state, which the node carries or its operator gives.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -102,7 +103,11 @@ namespace PBeFS_di_unipi_it
  * nodes travel as bytes, and Dist deterministic, since the path is rebuilt
  * by asking the owner of each state for its parent.
  *
- * A node records the state of its parent instead of a pointer. A process
+ * A node records the state of its parent instead of a pointer, and on a
+ * ReversibleDomain only the operator that generated it, whose predecessor
+ * is the parent: a node and a message of the 15-puzzle then take 24 bytes
+ * instead of 32. The successors that a process keeps are inserted after
+ * it has generated them all, their slots prefetched. A process
  * that improves the incumbent sends its cost to all the others. The end is
  * detected with the four-counter method of Mattern by the mailbox of ADS, a
  * process joining a wave only when it has no node with f below the
@@ -165,13 +170,26 @@ class HDAStarMPI {
 
  private:
 
- // a node: the parent is a state, owned by another process maybe
+ // the state of the parent of a node, owned by another process maybe
+ struct ParentState {
+  State parent;
+  bool has_parent;
+  };
+
+ // nothing on a ReversibleDomain, whose operator gives the parent
+ struct NoParentState {
+  };
+
+ // the parent of a node, by its state or by the operator of the node
+ using ParentOf = std::conditional_t< ReversibleDomain< D > , NoParentState ,
+                                      ParentState >;
+
+ // a node
  struct MNode {
   State state;
   Cost g;
   Cost h;
-  State parent;
-  bool has_parent;
+  [[no_unique_address]] ParentOf p;                // its parent
   bool closed;
   bool expanded;
   [[no_unique_address]] OperatorOf< D > o;
@@ -183,11 +201,51 @@ class HDAStarMPI {
   State s;
   Cost g;
   Cost h;
-  State parent;
-  bool has_parent;
+  [[no_unique_address]] ParentOf p;                // its parent
   [[no_unique_address]] OperatorOf< D > o;
   std::uint32_t key;                                // the key of s
   };
+
+ // the parent of the node of the state s, reached by the operator o from
+ // the parent p
+ static ParentOf parent_of( const State & s , const OperatorOf< D > & o ,
+                            const State & parent ) noexcept {
+  if constexpr( ReversibleDomain< D > ) {
+   static_cast< void >( s );
+   static_cast< void >( o );
+   static_cast< void >( parent );
+   return( ParentOf{} );
+   }
+  else
+   return( ParentOf{ parent , true } );
+  }
+
+ // whether the node of s, of operator o and parent p, has a parent
+ static bool has_parent_state( const ParentOf & p ,
+                               const OperatorOf< D > & o ) noexcept {
+  if constexpr( ReversibleDomain< D > ) {
+   static_cast< void >( p );
+   return( o.op != no_op );
+   }
+  else {
+   static_cast< void >( o );
+   return( p.has_parent );
+   }
+  }
+
+ // the state of the parent of the node of s, of operator o and parent p
+ State parent_state( const State & s , const ParentOf & p ,
+                     const OperatorOf< D > & o ) const {
+  if constexpr( ReversibleDomain< D > ) {
+   static_cast< void >( p );
+   return( f_domain.predecessor( s , o.op ) );
+   }
+  else {
+   static_cast< void >( s );
+   static_cast< void >( o );
+   return( p.parent );
+   }
+  }
 
  // a cost of a goal, sent to every process
  struct Incumbent {
@@ -314,14 +372,22 @@ class HDAStarMPI {
     if( w.prunes( g , ht , f_incumbent ) )
      return;
     const auto [ dst , key ] = owner( t );
-    const Msg m{ t , g , ht , n->state , true , ot , key };
+    const Msg m{ t , g , ht , parent_of( t , ot , n->state ) , ot , key };
     if( dst == unsigned( f_rank ) ) {
-     insert( w , m , f_a.f_domain.hash( t ) );
+     const std::uint64_t hk = f_a.f_domain.hash( t );
+     f_table.prefetch( hk );
+     v_local.push_back( m );
+     v_lhash.push_back( hk );
      return;
      }
     f_mail.send( dst , Mail( m ) );
     ++f_st.sent;
     } );
+   // the successors kept, whose slots are now prefetched
+   for( std::size_t k = 0 ; k < v_local.size() ; ++k )
+    insert( w , v_local[ k ] , v_lhash[ k ] );
+   v_local.clear();
+   v_lhash.clear();
    }
 
   // adds the node of m, whose state has hash h, to OPEN, unless it is a
@@ -332,19 +398,18 @@ class HDAStarMPI {
     return;
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     MNode * y = f_pool.allocate();
-    *y = MNode{ m.s , m.g , m.h , m.parent , m.has_parent , false , false ,
-                m.o , m.key };
+    *y = MNode{ m.s , m.g , m.h , m.p , false , false , m.o , m.key };
     return( y );
     } );
    if( fresh )
     f_open.push( x , m.g , w.key( m.g , m.h ) );
    else
     if( w.improves( x->g , m.g , x->closed , [ & ] {
-                     return( Cost( f_a.f_domain.heuristic( m.parent ) ) ); } ,
-                    m.h ) ) {
+                     return( Cost( f_a.f_domain.heuristic(
+                                    f_a.parent_state( m.s , m.p , m.o ) ) ) );
+                     } , m.h ) ) {
      x->g = m.g;
-     x->parent = m.parent;
-     x->has_parent = m.has_parent;
+     x->p = m.p;
      x->o = m.o;
      x->closed = false;
      f_open.push( x , m.g , w.key( m.g , m.h ) );
@@ -396,6 +461,7 @@ class HDAStarMPI {
     st.expanded_by.push_back( x[ 0 ] );
     st.stored_by.push_back( x[ 6 ] );
     }
+   st.sent_bytes = st.sent * sizeof( Msg );
 
    // the incumbents of all the processes, by time, those that lower it
    const int mine_impr = int( v_impr.size() );
@@ -443,12 +509,11 @@ class HDAStarMPI {
    struct Step {
     State s;
     Cost g;
-    State parent;
-    bool has_parent;
+    ParentOf p;
+    OperatorOf< D > o;
     } step{};
    if( f_rank == win.r )
-    step = Step{ f_goal->state , f_goal->g , f_goal->parent ,
-                 f_goal->has_parent };
+    step = Step{ f_goal->state , f_goal->g , f_goal->p , f_goal->o };
    MPI_Bcast( & step , int( sizeof( Step ) ) , MPI_BYTE , win.r , f_comm );
    if( any_limit )
     sol.bound = f_h0;
@@ -458,14 +523,14 @@ class HDAStarMPI {
     }
    sol.cost = step.g;
    std::vector< State > path{ step.s };
-   while( step.has_parent ) {
-    const State s = step.parent;
+   while( has_parent_state( step.p , step.o ) ) {
+    const State s = f_a.parent_state( step.s , step.p , step.o );
     const int owner = int( f_dist.owner( s , f_p ) );
     if( f_rank == owner ) {
      const MNode * x = f_table.find( s , f_a.f_domain.hash( s ) );
      if( ! x )
       throw( std::logic_error( "HDAStarMPI::solve: lost node" ) );
-     step = Step{ x->state , x->g , x->parent , x->has_parent };
+     step = Step{ x->state , x->g , x->p , x->o };
      }
     MPI_Bcast( & step , int( sizeof( Step ) ) , MPI_BYTE , owner , f_comm );
     path.push_back( step.s );
@@ -487,6 +552,8 @@ class HDAStarMPI {
   Open_t f_open;                                // its OPEN list
   std::vector< Msg > v_msg;                     // the nodes received
   std::vector< std::uint64_t > v_hash;          // their hashes
+  std::vector< Msg > v_local;         // the successors kept by the process
+  std::vector< std::uint64_t > v_lhash;        // the hashes of v_local
   Cost f_incumbent = infinite_cost< Cost >();   // the best cost known
   MNode * f_goal = nullptr;                     // its best goal
   bool f_limit_hit = false;                     // it hit the node limit

@@ -33,6 +33,8 @@
 
 #include <utility>
 
+#include "PBeFS/astar/Node.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -65,6 +67,12 @@ class NodeTable {
  explicit NodeTable( std::size_t capacity = 1024 ) {
   f_map.reserve( capacity / 10 * 7 );
   }
+
+ /// constructor, taking the initial number of slots and the pool of the
+ /// nodes, which the table does not need
+
+ NodeTable( std::size_t capacity , const NodePool< NodeT > & )
+  : NodeTable( capacity ) {}
 
  /// looks up a state, inserting the node made by make() if it is absent
 
@@ -123,6 +131,13 @@ class NodeTable {
  std::unordered_map< Key , NodeT * , Hash > f_map;           ///< the table
 
  };  // end( class( NodeTable ) )
+
+/*--------------------------------------------------------------------------*/
+/// the closed list in places of 8 bytes: the same NodeTable, since
+/// std::unordered_map keeps its own entries [see NodeTable.h]
+
+template< class NodeT >
+using IndexNodeTable = NodeTable< NodeT >;
 
 /*--------------------------------------------------------------------------*/
 

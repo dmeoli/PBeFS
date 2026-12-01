@@ -2,9 +2,10 @@
 /*---------------------------- File NodeTable.h ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * Header file for the class template NodeTable of the set of data structures
- * of ADS [see Structures.h], the closed list of A*, on the PointerTable of
- * ADS, on huge pages; NodeTable.h includes it in place of its own.
+ * Header file for the class templates NodeTable and IndexNodeTable of the
+ * set of data structures of ADS [see Structures.h], the closed list of A*
+ * on the PointerTable of ADS, with places of 16 bytes on huge pages and of
+ * 8 bytes on pages of 0s; NodeTable.h includes it in place of its own.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -27,6 +28,10 @@
 #include <cstddef>
 
 #include "ADS/dictionary/PointerTable.h"
+
+#include "ADS/memory/HugePageAllocator.h"
+
+#include "PBeFS/astar/Node.h"
 
 #include "PBeFS/core/SearchUtils.h"
 
@@ -63,7 +68,56 @@ class NodeTable
 
  explicit NodeTable( std::size_t capacity = 1024 ) : Table( capacity ) {}
 
+ /// constructor, taking the initial number of slots and the pool of the
+ /// nodes, which the places of 16 bytes do not need
+
+ NodeTable( std::size_t capacity , const NodePool< NodeT > & )
+  : Table( capacity ) {}
+
  };  // end( class( NodeTable ) )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS IndexNodeTable --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the closed list in places of 8 bytes, on the PointerTable of ADS
+/** A place keeps the high 32 bits of the hash of the state and the index of
+ * the node in its NodePool, which must outlive the table, instead of the
+ * whole hash and the pointer: the places take half the memory of those of
+ * NodeTable, at the price of reading the node through the blocks of the
+ * pool when the 32 bits match, and of at most \f$ 2^{32} - 1 \f$ nodes.
+ * The places come from the ZeroPageAllocator of ADS, so that the table and
+ * its doublings write no 0 over them and fault in only the pages they
+ * touch. The interface is the one described in NodeTable.h; make() must
+ * return the node it has just allocated from the pool. */
+template< class NodeT >
+class IndexNodeTable
+ : public ADS::PointerTable< NodeT , ADS::StateEqual ,
+                            ADS::ZeroPageAllocator< std::byte > ,
+                            ADS::WithPlaces< ADS::IndexPlaces<
+                                              NodePool< NodeT > > > > {
+
+ using Table = ADS::PointerTable< NodeT , ADS::StateEqual ,
+                                  ADS::ZeroPageAllocator< std::byte > ,
+                                  ADS::WithPlaces< ADS::IndexPlaces<
+                                                    NodePool< NodeT > > > >;
+
+ public:
+
+ /// the number of slots that holds n nodes without growing
+
+ [[nodiscard]] static std::size_t slots_for( std::size_t n ) noexcept {
+  return( Table::slotsFor( n ) );
+  }
+
+ /// constructor, taking the initial number of slots and the pool of the
+ /// nodes
+
+ IndexNodeTable( std::size_t capacity , const NodePool< NodeT > & pool )
+  : Table( capacity , ADS::StateEqual() ,
+           ADS::ZeroPageAllocator< std::byte >() ,
+           ADS::IndexPlaces< NodePool< NodeT > >{ &pool } ) {}
+
+ };  // end( class( IndexNodeTable ) )
 
 /*--------------------------------------------------------------------------*/
 

@@ -2,8 +2,9 @@
 /*------------------------------ File Node.h -------------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * Header file for the class template Node, a node of the search graph, for
- * the class template NodePool, the arena the nodes are allocated from,
+ * Header file for the class templates Node, a node of the search graph,
+ * and CompactNode, the same without the pointer to the parent, for the
+ * class template NodePool, the arena the nodes are allocated from,
  * taken from the set of data structures chosen [see Structures.h], and for
  * the infinite cost, the tolerance of the comparisons of real costs, the
  * test of a cheaper path and the path to a goal. A NodePool< NodeT > has a
@@ -40,7 +41,11 @@
 
 #include <memory>
 
+#include <stdexcept>
+
 #include <type_traits>
+
+#include <utility>
 
 #include <vector>
 
@@ -89,6 +94,49 @@ struct Node {
 
  };  // end( struct( Node ) )
 
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS CompactNode ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// a node of the search graph of a ReversibleDomain
+/** The same as Node but without the pointer to the parent, which is the
+ * state that the Domain gives as the predecessor of the state by op [see
+ * ReversibleDomain], found again in CLOSED when the path is rebuilt [see
+ * trace_back()]: with a state of 8 bytes and costs of 4, as on the
+ * 15-puzzle, the node takes 24 bytes instead of 32. */
+
+template< class State , class Cost >
+struct CompactNode {
+
+ State state;     ///< the state
+ Cost g;          ///< the cost of the best path found from the root
+ Cost h;          ///< the heuristic estimate of the cost to a goal
+ bool closed;     ///< true if expanded with the current g
+ bool expanded;   ///< true if ever expanded
+ std::uint8_t op = no_op;  ///< the operator that generated the state
+ std::uint32_t key = 0;    ///< the key of the state for its owner
+
+ /// the estimate \f$ f = g + h \f$ of the cost of a solution through the
+ /// node
+ [[nodiscard]] Cost f( void ) const noexcept { return( g + h ); }
+
+ };  // end( struct( CompactNode ) )
+
+/*--------------------------------------------------------------------------*/
+/// the node of the searches of the Domain D that rebuild the path from
+/// their nodes: CompactNode for a ReversibleDomain, Node otherwise
+
+template< class D >
+using search_node_t = std::conditional_t<
+ ReversibleDomain< D > , CompactNode< state_t< D > , cost_t< D > > ,
+                         Node< state_t< D > , cost_t< D > > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if a node of type NodeT points to its parent
+
+template< class NodeT >
+inline constexpr bool has_parent = requires( const NodeT & n ) {
+ n.parent;
+ };
 
 /*--------------------------------------------------------------------------*/
 
@@ -172,6 +220,79 @@ template< class NodeT >
   path.push_back( n->state );
  std::reverse( path.begin() , path.end() );
  return( path );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the states from the root to goal of the ReversibleDomain d, from goal
+/// backward: the parent of a state is its predecessor by the op of its
+/// node, whose node find( state ) gives, down to the root, whose op is
+/// no_op; throws std::logic_error if a node is missing
+
+template< ReversibleDomain D , class NodeT , class Find >
+[[nodiscard]] std::vector< state_t< D > > trace_back( const D & d ,
+                                                      const NodeT * goal ,
+                                                      Find && find )
+{
+ std::vector< state_t< D > > path{ goal->state };
+ for( const NodeT * n = goal ; n->op != no_op ; ) {
+  path.push_back( d.predecessor( n->state , n->op ) );
+  n = find( path.back() );
+  if( ! n )
+   throw( std::logic_error( "trace_back: a state of the path has no "
+                            "node" ) );
+  }
+ std::reverse( path.begin() , path.end() );
+ return( path );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the states from the root to goal: by the parent pointers if NodeT has
+/// them [see trace_path()], else backward by the predecessors of d, find(
+/// state ) giving the node of a state [see trace_back()]
+
+template< Domain D , class NodeT , class Find >
+[[nodiscard]] std::vector< state_t< D > > path_to( const D & d ,
+                                                   const NodeT * goal ,
+                                                   Find && find )
+{
+ if constexpr( has_parent< NodeT > ) {
+  static_cast< void >( d );
+  static_cast< void >( find );
+  return( trace_path( goal ) );
+  }
+ else
+  return( trace_back( d , goal , std::forward< Find >( find ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a node of type NodeT neither closed nor expanded, its parent ignored if
+/// NodeT has no pointer to it
+
+template< class NodeT , class State , class Cost >
+[[nodiscard]] NodeT make_node( const State & s , Cost g , Cost h ,
+                               NodeT * parent , std::uint8_t op = no_op ,
+                               std::uint32_t key = 0 )
+{
+ if constexpr( has_parent< NodeT > )
+  return( NodeT{ s , g , h , parent , false , false , op , key } );
+ else {
+  static_cast< void >( parent );
+  return( NodeT{ s , g , h , false , false , op , key } );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// n reached from parent by the operator op: both kept, or op alone if
+/// NodeT has no pointer to the parent
+
+template< class NodeT >
+void set_parent( NodeT & n , NodeT * parent , std::uint8_t op ) noexcept
+{
+ if constexpr( has_parent< NodeT > )
+  n.parent = parent;
+ else
+  static_cast< void >( parent );
+ n.op = op;
  }
 
 /*--------------------------------------------------------------------------*/

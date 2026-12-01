@@ -361,6 +361,26 @@ concept OperatorDomain = Domain< D > &&
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// an OperatorDomain that undoes its operators
+/** predecessor( s , op ) is the state that the operator op, of a code
+ * other than no_op, turns into s, i.e., the parent of s when op is the
+ * operator by which a search generated s. A node then needs no pointer to
+ * its parent, since its operator gives the state of the parent, whose node
+ * is found again in CLOSED, and the path is rebuilt from the goal backward
+ * [see CompactNode]: the search tree is kept in the operators, a few bits
+ * per node, instead of in pointers of 64 bits. A Domain is a
+ * ReversibleDomain only if every operator it applies has a code below
+ * no_op, as for the sliding-tile puzzles, the grids and the pancakes. */
+
+template< class D >
+concept ReversibleDomain = OperatorDomain< D > &&
+ requires( const D & d , const typename D::state_type & s ,
+           std::uint8_t op ) {
+  { d.predecessor( s , op ) }
+   -> std::convertible_to< typename D::state_type >;
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// an OperatorDomain that prunes the moves a tree search need not try
 /** for_each_tree_successor( s , h , op , f ) calls f( t , c , h_t , op_t )
  * as for_each_successor( s , h , op , f ), but it may skip more of the

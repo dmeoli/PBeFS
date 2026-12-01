@@ -95,6 +95,12 @@ class HeapOpenList {
   return( f_heap.size() );
   }
 
+ /// the bytes that an entry takes in the structure
+
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( sizeof( Item ) );
+  }
+
  private:
 
  /// an item of the heap
@@ -173,6 +179,12 @@ class BucketOpenList {
 
  [[nodiscard]] std::size_t size( void ) const noexcept {
   return( f_heap.size() );
+  }
+
+ /// the bytes that an entry takes in the structure
+
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( sizeof( Item ) );
   }
 
  private:

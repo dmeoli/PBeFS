@@ -345,6 +345,18 @@ class SlidingTile {
    } );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the board that op, the cell where the blank was, turned into s: the
+ /// tile now in op goes back to the blank of s [see ReversibleDomain]
+
+ [[nodiscard]] static state_type predecessor( state_type s ,
+                                              std::uint8_t op ) noexcept {
+  const int b = blank( s );
+  const int t = tile( s , op );
+  return( ( s & ~( state_type( c_tile ) << ( bits * op ) ) )
+          | ( state_type( t ) << ( bits * b ) ) );
+  }
+
 /*--------------------- METHODS OF THE BACKWARD SEARCH ---------------------*/
  /// the goal board
 

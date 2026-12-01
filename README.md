@@ -864,15 +864,33 @@ Neither supports decrease-key, and an entry made stale by a cheaper path is
 skipped when it surfaces. CLOSED (`NodeTable.h`) is an open-addressing hash
 table
 ([`ADS::PointerTable`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1PointerTable.html))
-that stores the hash of a state next to its node, which spares most probes the
-comparison of the states, and spreads the slots by Fibonacci hashing. Nodes are
-allocated from an arena
-([`ADS::Arena`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1Arena.html)),
-and both the table and the arena are requested from the operating system as
-transparent huge pages, where available. In the sequential search the slots of
-the successors are also prefetched before being probed, since on large
-instances most probes are cache misses (the parallel searches do the same with
-the batches they receive).
+that stores (part of) the hash of a state next to its node, which spares most
+probes the comparison of the states, and spreads the slots by Fibonacci
+hashing. By default a slot takes 8 bytes, the high 32 bits of the hash and the
+index of the node in the arena (`IndexNodeTable`), and the slots come from
+blocks of zeros
+([`ADS::ZeroPageAllocator`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1ZeroPageAllocator.html))
+that the table never writes when it grows, so that only the pages it touches
+are faulted in; the slots of 16 bytes, the whole hash and the pointer, remain
+as `ClosedSlots::wide`. Nodes are allocated from an arena
+([`ADS::Arena`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1Arena.html))
+on transparent huge pages, where available. On a domain whose operators can be
+undone (`ReversibleDomain`, i.e., the sliding-tile puzzles, the grids and the
+pancakes), a node keeps the code of the operator that generated it instead of
+the pointer to its parent (`CompactNode`, 24 bytes instead of 32 on the
+15-puzzle), and the path is rebuilt from the goal backward, each parent being
+the predecessor of a state by its operator, found again in CLOSED; the messages
+of HDA* then carry the operator instead of the pointer, 24 bytes instead of 40.
+The layout with the pointers stays available (`NodeLayout::wide`, and the
+option `--layout wide` of `AStarBench`), with the same expansions, so that the
+two can be compared. In the sequential search the slots of the successors are
+also prefetched before being probed, since on large instances most probes are
+cache misses (the parallel searches do the same with the batches they receive
+and with the successors they keep), and the bucket queue prefetches at each
+pop the node of the next entry, whose test of staleness would otherwise miss
+the cache too. The counter `bytes` of a solution is the memory of the nodes, of
+CLOSED and of OPEN at its largest, and `sent_bytes` that of the messages of
+HDA*.
 
 When ADS is built with [Boost](https://www.boost.org/), the table stays that of
 ADS (`ADS_POINTERTABLE_BOOST=0`), since `boost::unordered_flat_set` cannot be

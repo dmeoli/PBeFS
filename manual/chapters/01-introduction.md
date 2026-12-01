@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:705`][Domain.h:705]). Its argument
+template `for_each_child` ([`Domain.h:725`][Domain.h:725]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:340`][Domain.h:340]) is the operator
@@ -628,7 +628,7 @@ pairwise heuristic proves independent. In the order of
   a state was generated: its second `for_each_successor( s , h_s , op , f )`
   skips the successor reached by the inverse of `op`, and passes to `f` the
   operator of each successor ([Lemma 1.8](#lem-1-8)).
-* `PerfectHashDomain` ([`Domain.h:408`][Domain.h:408]) gives an injective map
+* `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]) gives an injective map
   `perfect_hash( s )` of the states into the integers, which the work
   distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
   reduces modulo $p$ (see [Chapter 3](03-data-structures.md#ch-3) for
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:682`][Domain.h:682]), which is an empty type when `D` is not
+([`Domain.h:702`][Domain.h:702]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -887,7 +887,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:153`][Solution.h:153]), whose fields are those of
+([`Solution.h:158`][Solution.h:158]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
@@ -904,7 +904,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:153`][Solution.h:153]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:158`][Solution.h:158]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -919,7 +919,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:188`][Solution.h:188]), in Table 1.5. The first is a limit on the
+([`Solution.h:193`][Solution.h:193]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -954,8 +954,8 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:188`][Solution.h:188]) and of `ParallelParams`
-([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
+([`Solution.h:193`][Solution.h:193]) and of `ParallelParams`
+([`SearchUtils.h:98`][SearchUtils.h:98]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -1300,9 +1300,9 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L295
 [Domain.h:340]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L340
 [Domain.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L356
-[Domain.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L408
-[Domain.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L682
-[Domain.h:705]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L705
+[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
+[Domain.h:702]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L702
+[Domain.h:725]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L725
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
@@ -1320,10 +1320,11 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L169
 [SearchUtils.h:179]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L179
 [SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
+[SearchUtils.h:98]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L98
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:153]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L153
-[Solution.h:188]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L188
+[Solution.h:158]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L158
+[Solution.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L193
 [Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

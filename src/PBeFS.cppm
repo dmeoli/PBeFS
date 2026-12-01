@@ -195,6 +195,7 @@ using PBeFS_di_unipi_it::PerfectHashDomain;
 using PBeFS_di_unipi_it::PredecessorDomain;
 using PBeFS_di_unipi_it::PreferredDomain;
 using PBeFS_di_unipi_it::RelevantFeatureDomain;
+using PBeFS_di_unipi_it::ReversibleDomain;
 using PBeFS_di_unipi_it::TreeOperatorDomain;
 using PBeFS_di_unipi_it::cost_changes_of;
 using PBeFS_di_unipi_it::cost_t;
@@ -387,18 +388,31 @@ using PBeFS_di_unipi_it::NBlockMap;
 using PBeFS_di_unipi_it::NQueens;
 
 // astar/Node.h
+using PBeFS_di_unipi_it::CompactNode;
 using PBeFS_di_unipi_it::Node;
 using PBeFS_di_unipi_it::cheaper;
 using PBeFS_di_unipi_it::cost_slack;
+using PBeFS_di_unipi_it::has_parent;
 using PBeFS_di_unipi_it::infinite_cost;
+using PBeFS_di_unipi_it::make_node;
 using PBeFS_di_unipi_it::packed_fg;
+using PBeFS_di_unipi_it::path_to;
 using PBeFS_di_unipi_it::real_cost_tolerance;
+using PBeFS_di_unipi_it::search_node_t;
+using PBeFS_di_unipi_it::set_parent;
+using PBeFS_di_unipi_it::trace_back;
 using PBeFS_di_unipi_it::trace_path;
+
+// astar/NodeTable.h
+using PBeFS_di_unipi_it::ClosedSlots;
+using PBeFS_di_unipi_it::NodeLayout;
+using PBeFS_di_unipi_it::closed_table_t;
 
 // astar/OpenList.h
 using PBeFS_di_unipi_it::LowGOpenList;
 using PBeFS_di_unipi_it::OpenEntry;
 using PBeFS_di_unipi_it::OpenKind;
+using PBeFS_di_unipi_it::open_entry_bytes;
 
 // astar/OptimisticSearch.h
 using PBeFS_di_unipi_it::OptimisticOptions;
@@ -648,6 +662,7 @@ using PBeFS_di_unipi_it::MOHeap;
 using PBeFS_di_unipi_it::NodePool;
 
 // astar/structures/ads/NodeTable.h
+using PBeFS_di_unipi_it::IndexNodeTable;
 using PBeFS_di_unipi_it::NodeTable;
 
 // astar/structures/ads/OpenList.h

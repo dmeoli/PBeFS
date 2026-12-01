@@ -433,7 +433,7 @@ The parallel searches whose OPEN is shared or relaxed (MultiQueue A$^*$
 and PA$^*$SE of [Chapter 8](08-shared-memory.md#ch-8)) compare the keys
 of the entries as single machine words; a comparison, or an atomic read
 of a key, is then one instruction. For integer costs, `packed_fg`
-([`Node.h:156-162`][Node.h:156-162]) puts $f = g + h$ in the high half of
+([`Node.h:204-210`][Node.h:204-210]) puts $f = g + h$ in the high half of
 a word of 64 bits and the complement of $g$ in the low one.
 
 **Algorithm 3.4** (The packed key of $(g, h)$).
@@ -551,7 +551,7 @@ would then be reopened with the smaller, and its subtree expanded again,
 although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
 g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
-[`Node.h:115-148`][Node.h:115-148]), and the cost returned may exceed $C^*$ by
+[`Node.h:163-196`][Node.h:163-196]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
 276, 24 of which were reopened by the rounding alone. However, the order of
@@ -618,6 +618,25 @@ $\mathrm{nil}$ returned at the first empty place, and `prefetch( x )` issues a
 prefetch of the place of line 2. Thus, the table doubles when its load factor
 $\alpha = n / m$ would exceed $7/10$, and the insertion is done by the same
 probe that finds the state absent, with one inspection only.
+
+By default, however, `AStar` and `HDAStar` keep CLOSED in `IndexNodeTable`,
+the same table with places of 8 bytes instead of 16: a place
+holds the high 32 bits of the hash, from which its first place is computed as
+above, and the index plus one of the node in the arena ([§3.7](#sec-3-7)), 0
+marking an empty place. Line 4 of Algorithm 3.5 then compares the 32 bits and,
+only when they are equal, reads the node through the blocks of the arena;
+since two hashes that differ only in their low 32 bits are told apart by the
+comparison of their states alone, a probe compares slightly more states, while
+the table takes half the memory and a line of cache holds 8 places instead of
+4. The places come from the `ZeroPageAllocator` of ADS, whose blocks are
+zeros as the system gives them (an empty place being the word 0), so that
+neither the table nor a doubling writes the empty places, and only the pages
+that the probes touch are faulted in. Of course, at most $2^{32} - 1$ nodes can
+be stored, and past $2^{32}$ places the first places no longer cover the
+table; the places of 16 bytes stay available as `ClosedSlots::wide`, the last
+template parameter of both searches, which `closed_table_t` turns into the
+type of the table. Lemmas 3.9 and 3.10 hold for both tables, with the same
+proofs, the 32 bits taking the place of the hash.
 
 <a id="lem-3-9"></a>**Lemma 3.9** (Correctness of the linear probing).
 After each operation of Algorithm 3.5, every node stored is in a place
@@ -705,7 +724,7 @@ the place 7 holds $w$.](../figures/data-structures-probe.svg){#fig-3-5}
 
 ## 3.7 The arena of the nodes {#sec-3-7}
 
-A node (`Node`, [`Node.h:74-90`][Node.h:74-90]) has the following fields, in
+A node (`Node`, [`Node.h:79-95`][Node.h:79-95]) has the following fields, in
 this order: (i) the state; (ii) $g$, the cost of the best path found from
 $s_0$; (iii) $h$; (iv) the pointer to its parent on that path ($\mathrm{nil}$
 at the root); (v) the flag *closed*, set when the node is expanded with its
@@ -724,6 +743,29 @@ type, which stands for no incumbent and for the bound of a search not yet cut,
 is `infinite_cost()`, i.e., the infinity of a floating-point type and the
 largest value of an integer one. Finally, the path to a goal is rebuilt by
 `trace_path`, which follows the parents from the goal and reverses the states.
+
+The pointer to the parent can be spared when the domain undoes its operators,
+i.e., when it models `ReversibleDomain`: an `OperatorDomain`
+whose `predecessor( s , op )` is the state that the operator `op` turns into
+$s$, as the sliding-tile puzzles (the tile in the cell `op` goes back to the
+blank), the grids (one step back along the move) and the pancakes (the same
+flip). On such a domain the node of `AStar` and `HDAStar` is by default a
+`CompactNode`, which has the fields above but the parent (24 bytes in the
+example above), and `trace_back` rebuilds the path from the goal $t$ backward:
+the parent of a state $v 
+eq s_0$ is the predecessor of $v$ by the operator of
+its node, whose node is found again in CLOSED, down to $s_0$, whose operator is
+`no_op`. The walk visits exactly the nodes that the pointers would: a node gets
+its operator only together with its $g$ and with the parent that the pointer
+would record (line 10 of Algorithm 3.7), and the predecessor of $v$ by that
+operator is the state of that parent. Hence, the path is the one of
+`trace_path`, at the price of a lookup in CLOSED per state of the path, i.e.,
+of $O(d)$ lookups for a path of $d$ moves, once per search. The search tree is
+thus kept in a few bits of operator per node instead of in pointers of 64
+bits; `search_node_t` chooses the node of a domain, `path_to` the way of
+rebuilding the path, and `NodeLayout::wide`, given to `astar()`, runs the same
+search with `Node` and the places of 16 bytes, with the same expansions,
+successors and duplicates (the case `layout` of the tester).
 
 The nodes are allocated from an *arena* (`NodePool`): a block of $B =
 2^{16}$ nodes is taken from the system when the previous one is full,
@@ -820,7 +862,19 @@ miss instead of $b$; on one that serves a single miss at a time, nothing is
 gained. Also, the parallel searches do the same with the batches of nodes they
 receive ([Chapter 9](09-hash-distributed.md#ch-9)), whose lookups are
 independent of each other. One pays for this with the memory of $K$, i.e., $b$
-records, reused from one expansion to the next.
+records, reused from one expansion to the next. In HDA$^*$ the successors that
+a worker keeps for itself are handled in the same way, i.e., queued with their
+places prefetched and inserted after the expansion, as those it receives.
+
+The node that a pop of OPEN returns was generated "long" before, and the test
+of a stale entry (`closed` and $g$ of the node) is a miss as well. The bucket
+queue of the set `ads` therefore prefetches, at each pop, the node of the next
+entry, i.e., of the top of the queue after the removal. That
+node is read at the next pop at the earliest, an expansion later, which is
+more than the latency of a miss; when the successors just pushed come first,
+as in a dive within one layer of $f$, the node prefetched waits for a later
+pop, and the prefetch is wasted, but it is never wrong, since it changes no
+value.
 
 ![Figure 3.7. The lookups of the four successors of a node in time:
 one after the other, each waits for its miss (above); prefetched, the
@@ -832,7 +886,7 @@ four misses overlap after the four hashes, and the comparisons follow
 A *perfect hash* of the states is an injective map of the states to the
 integers, and a *minimal* one maps $n$ states onto $[0, n)$. A domain
 with a perfect hash models the concept `PerfectHashDomain`
-([`Domain.h:408`][Domain.h:408]), whose `perfect_hash( s )` is used by the
+([`Domain.h:428`][Domain.h:428]), whose `perfect_hash( s )` is used by the
 distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
 to assign the states to the workers
 ([Chapter 9](09-hash-distributed.md#ch-9)). On a grid of width $W$ and
@@ -1110,13 +1164,13 @@ does the power of 2 of `slots_for( n )` ([Lemma
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
-[Domain.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L408
+[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:115-148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L115-L148
-[Node.h:156-162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L156-L162
-[Node.h:74-90]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L74-L90
+[Node.h:163-196]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L163-L196
+[Node.h:204-210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L204-L210
+[Node.h:79-95]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L79-L95
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures

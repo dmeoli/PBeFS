@@ -146,7 +146,7 @@ set(PBEFS_STRUCTURES ads CACHE STRING
     "The data structures of A*: ads, std or boost")
 set_property(CACHE PBEFS_STRUCTURES PROPERTY STRINGS ads std boost)
 set(ADS_ROOT /opt/ADS CACHE PATH "Prefix where ADS is installed")
-pbefs_pin(PBEFS_ADS_COMMIT 4206b4ac791cd8f1aaf9b4270e7389be27928537
+pbefs_pin(PBEFS_ADS_COMMIT d97f7d86dee60b10e8caf8e4dd89afd219443475
           "The commit of ADS to download")
 
 # the commit of Sylvan downloaded when it is not installed (the release

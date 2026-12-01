@@ -170,6 +170,15 @@ class PancakePuzzle {
    }
   }
 
+ /// the stack that the flip op turned into s: the same flip of s [see
+ /// ReversibleDomain]
+ [[nodiscard]] static state_type predecessor( const state_type & s ,
+                                              std::uint8_t op ) noexcept {
+  state_type t = s;
+  std::reverse( t.begin() , t.begin() + op );
+  return( t );
+  }
+
 /*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
 
  [[nodiscard]] static constexpr std::size_t num_features( void ) noexcept {

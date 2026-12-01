@@ -527,6 +527,16 @@ class Grid {
    } );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the cell that the move op led to s from, one step back along
+ /// \f$ ( d_x , d_y ) \f$ [see ReversibleDomain]
+
+ [[nodiscard]] state_type predecessor( state_type s , std::uint8_t op ) const
+  noexcept {
+  const int dx = op % 3 - 1 , dy = op / 3 - 1;
+  return( state_type( std::int64_t( s ) - std::int64_t( dy ) * f_w - dx ) );
+  }
+
 /*------------------------- FOR PARTIAL EXPANSION --------------------------*/
  /// the successors of s, but the one that op leads back to, whose
  /// \f$ \Delta f \f$ is delta up to cost_slack( delta ), returning the

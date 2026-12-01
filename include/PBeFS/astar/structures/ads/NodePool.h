@@ -27,6 +27,8 @@
 
 #include <cstddef>
 
+#include "ADS/Contract.h"
+
 #include "ADS/memory/Arena.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -57,6 +59,22 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
  /// returns a new (value-initialized) node, whose address never changes
 
  [[nodiscard]] NodeT * allocate( void ) { return( this->make() ); }
+
+ /// the node allocated i-th, from 0: the store of the places of 8 bytes of
+ /// IndexNodeTable [see NodeTable.h]
+
+ [[nodiscard]] NodeT * at( std::size_t i ) const {
+  return( const_cast< NodeT * >( &this->begin()[ std::ptrdiff_t( i ) ] ) );
+  }
+
+ /// the index of the node p, which is the last one allocated: the table
+ /// asks for it right after its make() has allocated p
+
+ [[nodiscard]] std::size_t index( const NodeT * p ) const {
+  ADS_PRE( p == at( this->size() - 1 ) );
+  static_cast< void >( p );
+  return( this->size() - 1 );
+  }
 
  };  // end( class( NodePool ) )
 

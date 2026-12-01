@@ -180,6 +180,7 @@ inline std::map< std::string , std::string > opt = {
  { "random" , "" } , { "points" , "" } , { "algo" , "astar" } ,
  { "runtime" , "thread" } , { "dist" , "Z" } , { "threads" , "1" } ,
  { "batch" , "64" } , { "flush" , "64" } , { "open" , "buckets" } ,
+ { "layout" , "compact" } ,
  { "block" , "" } , { "limit" , "0" } , { "repeat" , "1" } ,
  { "minexp" , "32" } , { "nblock" , "" } , { "eps" , "1" } ,
  { "slow" , "0" } , { "expect" , "0" } , { "size" , "" } ,
@@ -310,6 +311,17 @@ inline ParallelOptions parallel_options( void )
  return( o );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the layout of the nodes and of CLOSED of --layout
+
+inline NodeLayout layout_option( void )
+{
+ const std::string & l = opt[ "layout" ];
+ if( ( l != "compact" ) && ( l != "wide" ) )
+  throw( std::invalid_argument( "--layout wants compact or wide" ) );
+ return( l == "wide" ? NodeLayout::wide : NodeLayout::compact );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // prints the line of a run
 
 template< class S >
@@ -341,7 +353,8 @@ inline void print( const std::string & instance , const S & s )
             << extra.est.sparsity << ',' << extra.est.efficiency;
  else
   std::cout << ",,,";
- std::cout << ',' << extra.chosen << std::endl;
+ std::cout << ',' << extra.chosen << ',' << opt[ "layout" ] << ','
+           << st.bytes << ',' << st.sent_bytes << std::endl;
  if( opt[ "paths" ] == "1" )
   for( const auto & x : s.improvements )
    std::cerr << "path," << instance << ',' << x.cost << ',' << x.bound

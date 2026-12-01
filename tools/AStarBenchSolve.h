@@ -422,10 +422,35 @@ inline auto run_hda( const D & d , const Dist & dist ,
   HDAOptions ho( o );
   ho.sync_send = opt[ "sync" ] != "0";
   ho.outsource = std::stod( opt[ "lend" ] );
-  using NodeT = Node< state_t< D > , cost_t< D > >;
+  using NodeT = search_node_t< D >;
   using Open = std::conditional_t< std::is_integral_v< cost_t< D > > ,
                                    BucketOpenList< NodeT > ,
                                    HeapOpenList< NodeT > >;
+  if( layout_option() == NodeLayout::wide ) {
+   // the layout with the pointers, on the threads and Z only (H without
+   // features), so that the benchmark compiles one HDAStar more per Domain
+   constexpr bool z = [] {
+    if constexpr( FeatureDomain< D > )
+     return( std::is_same_v< Dist , ZobristDistribution< D > > );
+    else
+     return( std::is_same_v< Dist , StateHashDistribution< D > > );
+    }();
+   if constexpr( z ) {
+    if( ( opt[ "runtime" ] != "thread" ) || ( opt[ "recv" ] != "lockfree" )
+        || ( opt[ "algo" ] != "hda" ) )
+     throw( std::invalid_argument( "--layout wide: hda on the threads, "
+                                   "lockfree" ) );
+    using W = Node< state_t< D > , cost_t< D > >;
+    using E = ADS::ThreadPool;
+    return( HDAStar< D , Dist , E , std::conditional_t<
+             std::is_integral_v< cost_t< D > > , BucketOpenList< W > ,
+             HeapOpenList< W > > , ADS::ChannelsOf< E > ,
+             ClosedSlots::wide >( d , dist , ho ).solve() );
+    }
+   else
+    throw( std::invalid_argument( "--layout wide: hda with --dist Z only "
+                                  "(H without features)" ) );
+   }
   const bool locked = opt[ "recv" ] == "locked";
   if( ! locked && ( opt[ "recv" ] != "lockfree" ) )
    throw( std::invalid_argument( "--recv wants lockfree or locked" ) );
@@ -841,7 +866,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
                      : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
                                                : OpenKind::buckets;
  if( algo == "astar" )
-  return( astar( d , ok , o ) );
+  return( astar( d , ok , o , layout_option() ) );
  if( algo == "batch" ) {
   BatchOptions bo;
   static_cast< SearchOptions & >( bo ) = o;

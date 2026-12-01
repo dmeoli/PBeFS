@@ -750,7 +750,7 @@ program.
 ### The puzzles by the cells of their tiles
 
 `SlidingTile< W , H >::read_positions( in )`
-([`SlidingTile.h:751`][SlidingTile.h:751]) reads the format of Burns et al.
+([`SlidingTile.h:763`][SlidingTile.h:763]) reads the format of Burns et al.
 [[3]](Z-bibliography.md#ref-3), with the cells counted row by row: the height
 and the width, the words `starting positions for each tile:`, the cell of each
 tile from the blank (the tile 0) on, the words `goal positions:` and the goal
@@ -1017,7 +1017,7 @@ the sample.
 [SequenceAlignment.h:457]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L457
 [SequenceAlignment.h:573]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L573
 [SequenceAlignment.h:642]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L642
-[SlidingTile.h:751]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L751
+[SlidingTile.h:763]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L763
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py
 [toh20.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/hanoi/toh20.txt
 [TravelingSalesman.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L142

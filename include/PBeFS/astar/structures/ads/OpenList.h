@@ -28,6 +28,8 @@
 
 #include <cstddef>
 
+#include <cstdint>
+
 #include <type_traits>
 
 #include "ADS/priority/BucketQueue.h"
@@ -35,6 +37,8 @@
 #include "ADS/priority/DaryHeap.h"
 
 #include "PBeFS/astar/OpenList.h"
+
+#include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -101,6 +105,12 @@ class HeapOpenList {
   return( f_heap.size() );
   }
 
+ /// the bytes that an entry takes in the structure
+
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( sizeof( Item ) );
+  }
+
  private:
 
  /// an item of the heap
@@ -161,10 +171,14 @@ class BucketOpenList {
 
  [[nodiscard]] Cost top_f( void ) { return( f_queue.topF() ); }
 
- /// removes and returns top()
+ /// removes and returns top(), and prefetches the node of the next top(),
+ /// which the test of a stale entry reads at the next pop: an expansion
+ /// later, at the least, which covers the latency of the memory
 
  OpenEntry< NodeT > pop( void ) {
   const auto e = f_queue.popEntry();
+  if( ! f_queue.empty() )
+   prefetch( f_queue.topEntry().item );
   return( OpenEntry< NodeT >{ e.item , e.g } );
   }
 
@@ -178,6 +192,15 @@ class BucketOpenList {
 
  [[nodiscard]] std::size_t size( void ) const noexcept {
   return( f_queue.size() );
+  }
+
+ /// the bytes that an entry takes in the structure: a cell of the queue,
+ /// the node and the index of the next cell
+
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( ( sizeof( NodeT * ) + sizeof( std::uint32_t ) +
+            alignof( NodeT * ) - 1 ) / alignof( NodeT * ) *
+          alignof( NodeT * ) );
   }
 
  private:

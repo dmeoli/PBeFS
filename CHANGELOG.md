@@ -822,9 +822,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   8-puzzle by A* and IDA* and a knapsack by the B&B, and the jobs of the CI
   that build it with clang++, g++ 15 and the LLVM of macOS and check that
   the interface is the one the script writes
+- the compact layout of the nodes and of CLOSED of AStar and HDAStar: the
+  concept ReversibleDomain (predecessor( s , op ), the state that the
+  operator op turned into s), given by SlidingTile, Grid and PancakePuzzle,
+  CompactNode, a node without the pointer to its parent (24 bytes instead
+  of 32 on the 15-puzzle), whose path trace_back() rebuilds from the goal
+  backward by the predecessors and the lookups in CLOSED, search_node_t,
+  path_to(), make_node() and set_parent(), which serve both nodes;
+  IndexNodeTable, CLOSED in the places of 8 bytes of the PointerTable of
+  ADS (the high 32 bits of the hash and the index of the node in its
+  NodePool, which gains at() and index()) on the ZeroPageAllocator of ADS,
+  ClosedSlots and closed_table_t, which choose it or NodeTable, and
+  NodeLayout, which astar() takes to run either layout; the counters bytes
+  (the nodes, CLOSED and OPEN at its largest) and sent_bytes of
+  SearchStats, the static entry_bytes() of the OPEN lists and
+  open_entry_bytes(), AStarBench --layout compact | wide and the columns
+  layout, bytes and sent_bytes, and the case layout of the tester, which
+  checks on the 8-puzzle, the 15-puzzle, the grids, the pancakes and the
+  map of Romania that both layouts give the same expansions, successors,
+  duplicates and nodes, and the compact one fewer bytes
 
 ### Changed
 
+- AStar and HDAStar take by default the nodes of search_node_t and the
+  places of 8 bytes, with a last template parameter ClosedSlots (wide for
+  the layout of before); the messages of HDAStar carry the operator instead
+  of the pointer to the parent on a ReversibleDomain (24 bytes instead of
+  40 on the 15-puzzle), the path being rebuilt from CLOSED of all the
+  workers after the search, and those of HDAStarMPI the operator instead
+  of the state of the parent (24 bytes instead of 32); the successors that
+  a worker of HDAStar or a process of HDAStarMPI keeps are inserted after
+  the expansion, their slots prefetched as those of the nodes received;
+  the BucketOpenList of ADS prefetches at each pop the node of the next
+  top(); finish_solution() takes the function that rebuilds the path
+- ADS is pinned at d97f7d86 (PBEFS_ADS_COMMIT), for the places of 8 bytes
+  of PointerTable and ZeroPageAllocator
 - the libraries are shared by default: CMake sets BUILD_SHARED_LIBS to ON
   when PBeFS is the top-level project (a parent project keeps its own, and
   OFF builds them static, as the Debian package does), the installed

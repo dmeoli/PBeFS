@@ -128,6 +128,11 @@
  *     --flush   <expansions between flushes>               (64)
  *     --open    buckets | heap | lowg (the heap with the ties of f to the
  *               smaller g)                                 (buckets)
+ *     --layout  compact | wide: the nodes and CLOSED of astar and hda,
+ *               wide with the pointer to the parent and places of 16
+ *               bytes (hda wide on --runtime thread and --dist Z, or H
+ *               where there is no Z, only)
+ *                                                          (compact)
  *     --block   <side of the blocks of AZH and AHDA*>   (100, msa 4)
  *     --minexp  <expansions before PBNF or BFPSDD switches nblock> (32)
  *     --safe    0 | 1: plain PBNF or SafePBNF               (1)
@@ -929,7 +934,7 @@ static void run_lpaworld_on( const std::string & instance ,
                                                 : OpenKind::buckets;
   run_episodes( instance , g , rng , [ & ]( int ) {
    g.drain_events( drop );
-   return( astar( g , ok , parallel_options() ) );
+   return( astar( g , ok , parallel_options() , layout_option() ) );
    } );
   }
  else
@@ -1072,7 +1077,7 @@ int main( int argc , char * argv[] )
                  "open,status,cost,expanded,reexpanded,generated,duplicates,"
                  "sent,messages,stored,LB,CO,seconds,weight,bound,paths,"
                  "evaluated,iterations,LBstored,SO,estCO,estLB,sparsity,"
-                 "effesti,chosen" << std::endl;
+                 "effesti,chosen,layout,bytes,sent_bytes" << std::endl;
    }
 
   if( d == "lpaworld" ) {

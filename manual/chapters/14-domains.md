@@ -186,7 +186,7 @@ of that tile alone.](../figures/domains-tiles-move.svg){#fig-14-1}
 
 We do not store the cell of the blank, since one can find it from the word by a
 few bitwise operations (Algorithm
-14.1, [`SlidingTile.h:697`][SlidingTile.h:697], and [Figure 14.2](#fig-14-2)).
+14.1, [`SlidingTile.h:709`][SlidingTile.h:709], and [Figure 14.2](#fig-14-2)).
 In the algorithm, $L = \sum_i 2^{\beta i}$ is the mask of the lowest bit of
 each field, $\gg$ the right shift, $\mid$, $\&$ and $\sim$ the bitwise or, and
 and complement, and TZ the number of trailing zeros of a word.
@@ -268,7 +268,7 @@ the notation. For a board $\sigma$, let $N(\sigma)$ be the number of
 *inversions* of the tiles read in row-major order without the blank (i.e., the
 pairs of tiles $t > t'$ with $t$ before $t'$), and $r(\sigma)$ the row of the
 blank. One can thus compute the invariant by the function `parity`
-([`SlidingTile.h:900`][SlidingTile.h:900]), which gives $N(\sigma) \bmod 2$ if
+([`SlidingTile.h:912`][SlidingTile.h:912]), which gives $N(\sigma) \bmod 2$ if
 $W$ is odd and $(N(\sigma) + r(\sigma)) \bmod 2$ if $W$ is even, by a double
 loop over the cells in $O((WH)^2)$ time (a cost that is paid only at
 construction).
@@ -387,7 +387,7 @@ The puzzles model all the refinements of `Domain` ([Figure 14.4](#fig-14-4)).
 Their feature $i = tWH + c$ is "tile $t$ is in cell $c$", for $t \ne 0$
 (`num_features()` is $(WH)^2$, but the features with $t = 0$ are never used). A
 move changes two features, which `for_each_feature_change` (Algorithm
-14.3, [`SlidingTile.h:420`][SlidingTile.h:420]) finds without knowing the moved
+14.3, [`SlidingTile.h:432`][SlidingTile.h:432]) finds without knowing the moved
 tile or the blank.
 
 **Algorithm 14.3** (The features changed by a move).
@@ -448,7 +448,7 @@ The nblock of PBNF (`nblock( s )`) is the triple $(p_0, p_1, p_2)$ of the cells
 of the blank and of tiles 1 and 2, coded as $(p_0 WH + p_1) WH + p_2$ among
 `num_nblocks()` $= (WH)^3$ codes, of which only those of three distinct cells
 are used. Its abstract successors
-(`for_each_nblock_successor`, [`SlidingTile.h:548`][SlidingTile.h:548]) are the
+(`for_each_nblock_successor`, [`SlidingTile.h:560`][SlidingTile.h:560]) are the
 triples reached by a move of the blank to a cell $c \in N(p_0)$, which moves
 tile 1 or 2 if it lies in $c$: they are $(c, p_0, p_2)$ if $c = p_1$, $(c, p_1,
 p_0)$ if $c = p_2$, and $(c, p_1, p_2)$ otherwise. Safe PBNF requires the two
@@ -640,7 +640,7 @@ $$
 
 with 8 moves, where $\Delta x$ and $\Delta y$ are the absolute differences
 of the coordinates of $u$ and of the goal $t$
-([`Grid.h:855-858`][Grid.h:855-858]). We base the proof of consistency on the
+([`Grid.h:865-868`][Grid.h:865-868]). We base the proof of consistency on the
 fact that $d_4$ and $d_8$ are the costs of the shortest paths on the grid
 with no blocked cell and unit cell costs. For $d_4$ this is immediate (a
 move changes $\Delta x + \Delta y$ by at most 1, and the straight path
@@ -2074,7 +2074,7 @@ the number of expansions, which does not depend on the machine, and the
 median of the 10 wall-clock times in milliseconds. Note that the time is
 the field `seconds` of the `Solution`, measured by the `Stopwatch`
 started at the beginning of `run()`, which `solve()` calls
-([`AStar.h:193`][AStar.h:193]), and read after the path has been traced;
+([`AStar.h:214`][AStar.h:214]), and read after the path has been traced;
 it does not include the start of the process, the construction of the
 domain (the reading or the drawing of the map, the precomputed tables of
 the puzzle), nor the printing of the path. Its note gives
@@ -2283,7 +2283,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 
 [*.cpp]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [24-puzzle]: https://github.com/dmeoli/PBeFS/tree/main/data/24-puzzle
-[AStar.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L193
+[AStar.h:214]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L214
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [data]: https://github.com/dmeoli/PBeFS/tree/main/data
@@ -2303,7 +2303,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [Grid.h:240]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L240
 [Grid.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L408
 [Grid.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L82
-[Grid.h:855-858]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L855-L858
+[Grid.h:865-868]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L865-L868
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [korf10.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/rubik/korf10.txt
 [korf100.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/15-puzzle/korf100.txt
@@ -2332,11 +2332,11 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [SlidingTile.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L255
 [SlidingTile.h:309]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L309
 [SlidingTile.h:341]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L341
-[SlidingTile.h:420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L420
-[SlidingTile.h:548]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L548
-[SlidingTile.h:697]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L697
+[SlidingTile.h:432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L432
+[SlidingTile.h:560]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L560
+[SlidingTile.h:709]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L709
 [SlidingTile.h:77]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L77
-[SlidingTile.h:900]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L900
+[SlidingTile.h:912]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L912
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
 [SlowDomain.h:151]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L151
 [SlowDomain.h:60]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L60

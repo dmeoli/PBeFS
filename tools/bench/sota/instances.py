@@ -19,12 +19,15 @@
 #     last line): burns-unit and burns-life, 5000 x 5000 cells blocked with   #
 #     probability 0.35, 4 moves, start and goal in the bottom-left and the    #
 #     bottom-right corners (JAIR 2010, section 4.3); jinnai, 5000 x 5000      #
-#     cells blocked with probability 0.45, 4 moves of unit cost, start in the #
+#     cells blocked with probability 0.4, 4 moves of unit cost, start in the  #
 #     first third and goal in the last third of each side, as the generator   #
-#     grid_gen.cc of Jinnai (JAIR 2017, section 3.2); the seed of the i-th    #
-#     grid is i, and a grid whose start or goal is blocked is drawn again     #
-#     with the next free seed (whether the goal is reachable is found by the  #
-#     first run of the campaign, an unsolvable grid being reported);          #
+#     grid_gen.cc of Jinnai drew the grid of 5000 x 5000 cells of its         #
+#     repository (JAIR 2017, section 3.2, writes 0.45, with which the free    #
+#     cells, 0.55, are below the threshold of percolation of 4 moves, about   #
+#     0.593, and start and goal are almost never connected); the seed of the  #
+#     i-th grid is i, and a grid whose start or goal is blocked, or, if       #
+#     <work>/pbefs/tools/AStarBench is there, whose goal A* does not reach,   #
+#     is drawn again with the next free seed;                                 #
 #   - msa/jinnai/<name>.tfa, the 10 instances of BAliBASE 3.0 of JAIR 2017    #
 #     (section 4.1.3) and the 50 random ones made by its rule (n sequences, n #
 #     drawn in 4..9, each of l acids, 0.9 * 5000 / n < l < 1.1 * 5000 / n,    #
@@ -45,6 +48,7 @@
 import os
 import random
 import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -118,13 +122,23 @@ def grid(path, w, h, p, seed, cost, corners):
     return True
 
 
-def grids(out, name, count, w, p, cost, corners):
+def solvable(check, path):
+    """whether A* of AStarBench finds a path in the grid of path"""
+    r = subprocess.run([check, '--domain', 'board', '--file', path,
+                        '--origin', 'bottom', '--algo', 'astar'],
+                       capture_output=True, text=True)
+    return ',solved,' in r.stdout
+
+
+def grids(out, name, count, w, p, cost, corners, check):
     d = os.path.join(out, 'grid', name)
     os.makedirs(d, exist_ok=True)
     seed = 0
     for i in range(1, count + 1):
         seed = max(seed + 1, i)
-        while not grid(os.path.join(d, str(i)), w, w, p, seed, cost, corners):
+        f = os.path.join(d, str(i))
+        while not grid(f, w, w, p, seed, cost, corners) or \
+                (check and not solvable(check, f)):
             seed += 1
 
 
@@ -160,9 +174,11 @@ def main(work, small):
                      boards(os.path.join(DATA, '24-puzzle', f), 25))
 
     w = 300 if small else 5000
-    grids(out, 'burns-unit', 20, w, 0.35, 'Unit', True)
-    grids(out, 'burns-life', 20, w, 0.35, 'Life', True)
-    grids(out, 'jinnai', 60, w, 0.45, 'Unit', False)
+    chk = os.path.join(work, 'pbefs', 'tools', 'AStarBench')
+    chk = chk if os.path.exists(chk) else None
+    grids(out, 'burns-unit', 20, w, 0.35, 'Unit', True, chk)
+    grids(out, 'burns-life', 20, w, 0.35, 'Life', True, chk)
+    grids(out, 'jinnai', 60, w, 0.4, 'Unit', False, chk)
 
     for b in BALIBASE:
         shutil.copy(os.path.join(DATA, 'msa', 'papers', b + '.tfa'),

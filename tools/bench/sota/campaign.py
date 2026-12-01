@@ -516,7 +516,9 @@ def plan(args):
                                 to, rep=rep))
 
     # --- the grids in the format of Burns et al. ---
-    gsets = (('burns-unit', 6400), ('burns-life', 10000), ('jinnai', 2500))
+    # the nblocks of PBNF: a square number whose root divides the side of
+    # the grid, since its coarse projection is wrong otherwise
+    gsets = (('burns-unit', 10000), ('burns-life', 10000), ('jinnai', 2500))
     to = 1800 * ts
     for gs, nb in gsets:
         G = instances('grid-' + gs, [1, 2] if small else

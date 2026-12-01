@@ -26,12 +26,15 @@ tables of the comparison.
 `pbnf` runs A*, Safe PBNF (blank, 1 and 2 tiles, i.e., 3360 nblocks, 16
 expansions at least per nblock), AHDA* (the abstraction on tiles 1, 2 and 3,
 sends flushed every 32 expansions), and the HDA* of that paper (a perfect
-hash, HDA*[P] in JAIR 2017); on the grids the nblocks are 6400 (unit cost)
-and 10000 (life cost), with 32 and 64 expansions, the values of the scripts
-of its repository. The grids are those of section 4.3 (5000 x 5000 cells,
+hash, HDA*[P] in JAIR 2017); on the grids the nblocks are 10000 (100 x 100
+blocks), with 32 and 64 expansions, the values of the scripts of its
+repository for these grids (its 6400 nblocks are for the grids of 1200 x
+2000 cells, since its coarse projection needs a number of blocks per side
+that divides the side of the grid). The grids are those of section 4.3 (5000 x 5000 cells,
 blocked with probability 0.35, 4 moves, start and goal in the bottom
 corners, 20 instances for each cost), drawn again by `instances.py` with
-fixed seeds, since the original files are not public; neither are the 250
+fixed seeds (and drawn again if A* finds no path), since the original
+files are not public; neither are the 250
 random 15-puzzles of section 4.4 (solvable by A* within 3 million
 expansions), so that the 15-puzzle is the set of 100 instances of Korf, on
 which JAIR 2017 ran the same code. The 8-way grids and the STRIPS planning
@@ -41,8 +44,11 @@ this code, was never published).
 `pbnf-jinnai` is the fork of PBNF in which Jinnai and Fukunaga added
 HDA*[Z] and HDA*[Z, A] (the two halves of the board) for section 3 of JAIR
 2017; the campaign runs both on the 100 instances of Korf, and HDA*[Z] on
-60 grids of 5000 x 5000 cells blocked with probability 0.45 (start and goal
-drawn as by `grid_gen.cc` of the repository of their instances), where
+60 grids of 5000 x 5000 cells (start and goal drawn as by `grid_gen.cc` of
+the repository of their instances) blocked with probability 0.4, the value
+of the grid of that size in that repository, since with the 0.45 written in
+the paper the free cells are below the threshold of percolation of 4 moves
+(about 0.593) and start and goal are almost never connected, where
 AHDA* with blocks of 100 x 100 cells, the best of their Table 3, is the
 `ahdastar` of `pbnf` with 2500 nblocks. Their bucket version of the open
 list is not in the fork, which keeps the binary heaps of PBNF.

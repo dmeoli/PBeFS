@@ -402,12 +402,13 @@ class AffinityBranchAndBound {
     const std::size_t k = detail::bb_dive( v_kids , local_best() , inc() ,
                                            o );
     for( std::size_t j = 0 ; j < v_kids.size() ; ++j ) {
+     // the trail before the node is moved into the entry
+     BBTrailPtr kt = f_track ? bb_trail( it->t , v_kids[ j ].depth ,
+                                         detail::bb_edge_cost( f_a.f_p ,
+                                                       v_kids[ j ].node ) )
+                             : nullptr;
      Entry e{ std::move( v_kids[ j ].node ) , v_kids[ j ].bound ,
-              v_kids[ j ].depth ,
-              f_track ? bb_trail( it->t , v_kids[ j ].depth ,
-                                  detail::bb_edge_cost( f_a.f_p ,
-                                                        v_kids[ j ].node ) )
-                      : nullptr , ++f_seq };
+              v_kids[ j ].depth , std::move( kt ) , ++f_seq };
      if( j == k )
       f_dive.emplace( std::move( e ) );
      else

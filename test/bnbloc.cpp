@@ -30,6 +30,8 @@
 
 #include <optional>
 
+#include <stdexcept>
+
 #include <string>
 
 #include <thread>
@@ -104,6 +106,47 @@ long tree_optimum( const RandomTree & t , RandomTree::node_type n )
   best = std::min( best , tree_optimum( t , k ) );
  return( best );
  }
+
+/*--------------------------------------------------------------------------*/
+// a random tree whose nodes carry their path, with the move cost of an
+// edge read from it: a node read after it has been moved from has lost its
+// path, and its move cost throws
+
+struct PathTree {
+ using value_type = long;
+ static constexpr Sense sense = Sense::minimize;
+
+ struct node_type {
+  RandomTree::node_type n;                 // the node of the tree
+  std::vector< unsigned > path;            // its choices from the root
+  };
+
+ RandomTree t;                            // the tree
+
+ node_type root( void ) const { return( node_type{ t.root() , {} } ); }
+
+ BasicEvaluation< long > evaluate( node_type & n ) const {
+  return( t.evaluate( n.n ) );
+  }
+
+ template< class F >
+ void branch( const node_type & n , F && f ) const {
+  unsigned k = 0;
+  t.branch( n.n , [ & ]( RandomTree::node_type && c , auto && ... r ) {
+   node_type m{ std::move( c ) , n.path };
+   m.path.push_back( k++ );
+   f( std::move( m ) , std::forward< decltype( r ) >( r ) ... );
+   } );
+  }
+
+ std::uint64_t hash( const node_type & n ) const { return( t.hash( n.n ) ); }
+
+ double move_cost( const node_type & n ) const {
+  if( n.path.size() != n.n.depth )
+   throw( std::logic_error( "PathTree::move_cost: a moved-from node" ) );
+  return( n.path.empty() ? 1 : 1 + double( n.path.back() ) );
+  }
+ };
 
 /*--------------------------------------------------------------------------*/
 // small random trees with ties, of depth 12
@@ -409,6 +452,24 @@ void test_bb_affinity( const std::string & )
    const auto d = solve_by< Executor >( "affinity" , kp , o );
    check( d.value == opt , "affinity with plunging on the knapsack" + ex );
    }
+  }
+ // the move costs of the problem read before the children are moved
+ for( const RandomTree & t0 : small_trees() ) {
+  PathTree pt{ t0 };
+  pt.t.eager = pt.t.values = true;
+  const long opt = tree_optimum( pt.t , pt.t.root() );
+  for( const std::string scheme : { "sequential" , "shared" , "stealing" ,
+                                    "affinity" } )
+   for( const unsigned p : { 1u , 4u } ) {
+    BasicParallelBBOptions< long > o;
+    o.threads = p;
+    o.locality.count = true;
+    o.locality.select = true;
+    const auto s = solve_by< Executor >( scheme , pt , o );
+    check( ( s.value == opt ) && ( s.stats.moved > 0 ) ,
+           "move costs of the problem with " + scheme + " and " +
+           std::to_string( p ) + " workers" + ex );
+    }
   }
  test_bb_feed< Executor >();
  }

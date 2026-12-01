@@ -372,6 +372,74 @@ void test_distributions( const std::string & data )
         "KZHDA* keeps the key on its operators and is no worse than Z on "
         "the sample" );
 
+ // CZHDA*: on V = { 0 } every class of the sample is one state and every
+ // edge changes it; over the uniform tables that vanish on a subspace, the
+ // means of the estimated co and of the variance of the loads among 8
+ // workers are those of linear_estimate() (Monte Carlo, 400 tables); the
+ // rows of the owner make the linearized cost at most its mean, and the
+ // value of the subspace is at most that of the start
+ {
+  const std::size_t nf = m.num_features();
+  const double ne = double( m.num_expanded() );
+  const auto ez0 = linear_estimate( m , Gf2Basis( nf ) , 8 );
+  check( ( std::abs( ez0.kappa * ne - 1 ) < 1e-9 ) &&
+         ( std::abs( ez0.omega - 1 ) < 1e-12 ) && ( ez0.lb_low == 1 ) &&
+         ( std::abs( ez0.co - 0.875 ) < 1e-12 ) ,
+         "the linear estimate of Zobrist hashing" );
+  Gf2Basis top( nf );
+  for( std::size_t j = 0 ; j < std::min< std::size_t >( 12 , kops.size() ) ;
+       ++j )
+   top.insert( kops[ j ].features );
+  const auto et = linear_estimate( m , top , 8 );
+  double mco = 0 , ms2 = 0;
+  const int draws = 400;
+  for( int k = 0 ; k < draws ; ++k ) {
+   const auto t = kernel_table( nf , top , 1000 + std::uint64_t( k ) );
+   mco += m.estimate_table( t , 8 ).co / draws;
+   std::vector< double > load( 8 , 0 );
+   for( std::size_t i = 0 ; i < m.num_expanded() ; ++i ) {
+    std::uint64_t z = 0;
+    for( auto [ a , e ] = m.state_features( i ) ; a != e ; ++a )
+     z ^= t[ *a ];
+    ++load[ key_owner( std::uint32_t( z >> 32 ) , 8 ) ];
+    }
+   double s2 = 0;
+   for( double l : load )
+    s2 += ( 8 * l / ne - 1 ) * ( 8 * l / ne - 1 ) / 8;
+   ms2 += s2 / draws;
+   }
+  check( ( std::abs( mco - et.co ) < 0.01 ) &&
+         ( std::abs( ms2 - et.sigma2 ) < 0.25 * et.sigma2 + 1e-4 ) &&
+         ( et.omega < 1 ) && ( et.lb_low <= et.lb_high ) ,
+         "the expectations of co and of the variance of the loads over the "
+         "tables that vanish on a subspace" );
+  const auto ck = coded_kernel( m , 8 );
+  const double z8 = std::sqrt( 2 * std::log( 8.0 ) );
+  const auto jv = [ & ]( const LinearEstimate & e ) {
+   return( ( 1 + e.co ) * ( 1 + z8 * std::sqrt( e.sigma2 ) ) );
+   };
+  const auto ec = m.estimate_table( ck.table , 8 );
+  check( ( ck.rows == 3 ) && ! ck.capped && ( ck.rank > 0 ) &&
+         ( ck.psi <= ck.psi_mean + 1e-12 ) &&
+         ( jv( ck.estimate ) < jv( ez0 ) ) && ( ec.co < e8.co ) ,
+         "CZHDA* among 8 workers: rows chosen within the conditional "
+         "expectation, value below that of Zobrist hashing" );
+  const auto ga = sparsest_cut_abstraction( m );
+  Gf2Basis gb0( nf );
+  detail::insert_abstraction( ga , gb0 );
+  const auto cg = coded_kernel( m , 6 , 1 , 1 , &ga );
+  check( ( cg.rows == 0 ) && ( cg.rank >= gb0.rank() ) ,
+         "CZHDA* among 6 workers from GRAZHDA*: no rows chosen" );
+  const auto sz = [ & ]( const LinearEstimate & e ) {
+   return( ( 1 + e.co ) * ( 1 + std::sqrt( 2 * std::log( 6.0 ) ) *
+                            std::sqrt( e.sigma2 ) ) );
+   };
+  check( sz( cg.estimate ) <= sz( linear_estimate( m , gb0 , 6 ) ) + 1e-12 ,
+         "CZHDA* from GRAZHDA* has a value at most that of its start" );
+  const auto cz = make_distribution( m , "CZ:GRAZS" , 1 , 1 , 16 );
+  check( cz.name() == "CZ:GRAZS" , "the name CZ:GRAZS" );
+  }
+
  // the automatic choice is the best of the estimates
  DistributionEstimate best;
  const auto au = auto_distribution( m , 8 , 1 , {} , &best );
@@ -390,7 +458,8 @@ void test_distributions( const std::string & data )
  const Grid< 8 > g8( gmap , 0 , gh - 1 , gw - 1 , gh - 1 , 20 );
  const auto gref = astar( Blind< Grid< 8 > >{ g8 } );
  const FeatureModel< Grid< 8 > > gm( g8 , 4096 );
- for( const char * n : { "GAZ" , "GRAZ" , "GRAZS" , "OZ" , "DAHDA" } )
+ for( const char * n : { "GAZ" , "GRAZ" , "GRAZS" , "OZ" , "DAHDA" ,
+                         "CZ" } )
   for( unsigned p : { 1u , 3u } ) {
    ParallelOptions o;
    o.threads = p;
@@ -400,6 +469,16 @@ void test_distributions( const std::string & data )
                    gref.cost ,
                    "HDA*[" + x.name() + "] grid 8, p " + std::to_string( p ) );
    }
+ // HD-LPA* with the table of CZHDA* for 4 workers, whose owners are the
+ // first 2 bits of the key
+ {
+  const auto x = make_distribution( gm , "CZ" , 1 , 1 , 4 );
+  HDLPAOptions o;
+  o.threads = 4;
+  HDLPAStar< Grid< 8 > , TableZobristDistribution< Grid< 8 > > > h( g8 , x ,
+                                                                     o );
+  check_solution( g8 , h.solve() , gref.cost , "HD-LPA*[CZ] grid 8, p 4" );
+  }
 
  // the 24-puzzle, whose DTGs of 25 nodes are cut by local search, solved
  // by HDA* with the distributions built on it and the hand-made ones, on
@@ -412,7 +491,7 @@ void test_distributions( const std::string & data )
   o.threads = 2;
   std::vector< TableZobristDistribution< T > > tt;
   for( const char * n : { "GAZ" , "GRAZ" , "GRAZS" , "FAZ" , "OZ" ,
-                          "OZP" , "DAHDA" , "AHDA" , "KZ" } )
+                          "OZP" , "DAHDA" , "AHDA" , "KZ" , "CZ" } )
    tt.push_back( make_distribution( mt , n ) );
   const std::pair< TileRegions , const char * > regions[] = {
    { TileRegions::quad , "tile:quad" } ,

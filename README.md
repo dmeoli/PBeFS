@@ -249,7 +249,17 @@ and its typical behavior.
   subspace of that kernel. KZHDA* chooses it directly. It inserts the change
   vectors of the most frequent operators of the sample into a basis by Gaussian
   elimination, as many as give the largest estimated efficiency, and draws the
-  table uniformly among those that vanish on it. Finally, `auto_distribution()`
+  table uniformly among those that vanish on it. Over the tables that vanish on
+  a subspace, the expected communication overhead among $p = 2^b$ workers is
+  $(1 - 1/p)$ times the fraction of the moves whose change vector is outside
+  it, and the expected variance of the loads is $p - 1$ times the probability
+  that two states of the sample fall into one class of the subspace, which
+  also bounds the expected load balance; CZHDA* (`coded_kernel()`, a variant
+  of ours) grows the subspace by these two quantities, computed without
+  drawing a table, and then chooses the first $b$ rows of the key, which give
+  the owner, one at a time by the method of conditional expectations, so that
+  a linearization of the estimated efficiency is at least as good as its mean
+  over the draws. Finally, `auto_distribution()`
   estimates the communication overhead, the load balance and the efficiency of
   each of them (and of those given by the caller) on the sample, and returns
   the one of largest estimated efficiency, which also tunes on the instance the

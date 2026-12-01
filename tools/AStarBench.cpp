@@ -117,7 +117,8 @@
  *     --runtime thread | openmp | fastflow                 (thread)
  *     --dist    Z | AZ | A | P | H | R | HWD | GAZ | GRAZ | GRAZS | GRAZE |
  *               FAZ[:<x>] | OZ[:<x>] | OZP[:<x>] | DAHDA[:<x>] |
- *               AHDA[:<n>] | KZ | AUTO | tile:<regions>[:<tiles>]
+ *               AHDA[:<n>] | KZ[:<start>] | CZ[:<start>] | AUTO |
+ *               tile:<regions>[:<tiles>]
  *                                                          (Z)
  *     --sample  <expansions of the sample of the distributions> (32768)
  *     --cost    <cost of a message over a generation>      (1)
@@ -274,7 +275,9 @@
  * With --file, the gridworld is the Moving AI map, each of its cells made
  * --scale x --scale cells of the gridworld, its free cells costing 1, the
  * start drawn uniformly among them and the goal the farthest from it in
- * moves, and --size is ignored. The distribution is H. astar and hda
+ * moves, and --size is ignored. The distribution is H, or, with --dist
+ * CZ and hdlpa only, the table of CZHDA* for --threads workers built on a
+ * sample of --sample expansions of the first gridworld. astar and hda
  * search each episode from scratch (forward, from the robot), lpa and
  * hdlpa repair the search, dstarlite and hddstarlite do it backward from
  * the goal. With --rgraph <n>:<k> the world is a random geometric digraph
@@ -1158,6 +1161,17 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
    else
     if( algo == "hdlpa" ) {
      Executor ex( p );
+     if( opt[ "dist" ] == "CZ" ) {
+      const auto o = hdlpa_options();
+      const auto x = make_distribution( FeatureModel< G >(
+                      g , std::stoul( opt[ "sample" ] ) ) , "CZ" ,
+                      std::stod( opt[ "cost" ] ) , 1 , o.threads );
+      HDLPAStar< G , TableZobristDistribution< G > , Executor > s( g , x ,
+                                                                   o );
+      s.set_executor( ex );
+      attached( s , [ & ]( int ) { return( s.solve() ); } );
+      return;
+      }
      HDLPAStar< G , StateHashDistribution< G > , Executor > s(
       g , dist , hdlpa_options() );
      s.set_executor( ex );
@@ -1196,7 +1210,10 @@ static void run_lpaworld( void )
  const std::string & a = opt[ "algo" ];
  if( ( opt[ "robot" ] == "1" ) && ( ( a == "lpa" ) || ( a == "hdlpa" ) ) )
   throw( std::invalid_argument( a + " keeps its start: no --robot 1" ) );
- opt[ "dist" ] = "H";
+ if( ( opt[ "dist" ] == "CZ" ) && ( a != "hdlpa" ) )
+  throw( std::invalid_argument( "--dist CZ of lpaworld is for hdlpa only" ) );
+ if( opt[ "dist" ] != "CZ" )
+  opt[ "dist" ] = "H";
  const bool map = ! opt[ "file" ].empty();
  const bool rgraph = ! opt[ "rgraph" ].empty();
  const int scale = option( "scale" , 1 );

@@ -539,8 +539,8 @@ inline bool solve_sampled( const D & d , const ParallelOptions & o ,
  const std::string base = dist.substr( 0 , dist.find( ':' ) );
  const std::vector< std::string > built = { "GAZ" , "GRAZ" , "GRAZS" ,
                                             "GRAZE" , "FAZ" , "OZ" , "OZP" ,
-                                            "DAHDA" , "AHDA" , "KZ" , "AUTO" ,
-                                            "tile" };
+                                            "DAHDA" , "AHDA" , "KZ" , "CZ" ,
+                                            "AUTO" , "tile" };
  if( std::find( built.begin() , built.end() , base ) == built.end() )
   return( false );
  if constexpr( sampled_domain< D > ) {

@@ -68,6 +68,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   downloads the Moving AI maps, dynamic.sh runs the competitors on them and
   dynamic_tables.py sums up their counts;
 
+- CZHDA*, coded_kernel() in AutoDistribution.h (the names CZ and CZ:<start>
+  of make_distribution(), of AStarBench and of lpaworld with hdlpa, and CZ
+  and CZ:GRAZS among the candidates of auto_distribution()): the subspace
+  on which the key vanishes is grown over the change vectors of the edges of
+  the sample, grouped modulo the subspace, by the exact expectation of the
+  communication overhead and of the variance of the loads over the tables
+  that vanish on it (linear_estimate() and LinearEstimate, with the bounds
+  on the load balance that follow), and for p a power of 2 the rows of the
+  key that give the owner are chosen by conditional expectations; the
+  theory is in section 10.8 of the manual, kernel_table() takes the mask of
+  the bits it makes vanish, KZ takes the starts GAZ and FAZ too, and
+  FeatureGraph gives num_states()
+
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

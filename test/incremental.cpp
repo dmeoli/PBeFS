@@ -730,6 +730,34 @@ void test_hdlpa( const std::string & )
                  + rt );
   }
 
+ // the table of CZHDA* for 4 workers, built on a sample of a gridworld
+ // before its costs change, over 10 episodes
+ {
+  using G = DynamicGraph< int >;
+  std::mt19937_64 rng( 11 );
+  auto g = G::gridworld( 31 , 0.2 , rng );
+  const auto x = make_distribution( FeatureModel< G >( g , 4096 ) , "CZ" ,
+                                    1 , 1 , 4 );
+  HDLPAOptions o;
+  o.threads = 4;
+  o.audit = true;
+  Executor ex4( 4 );
+  HDLPAStar< G , TableZobristDistribution< G > , Executor > h( g , x , o );
+  h.set_executor( ex4 );
+  int bad = 0;
+  for( int e = 0 ; e < 10 ; ++e ) {
+   if( e > 0 ) {
+    g.perturb( 0.02 , 0 , rng );
+    g.drain_events( [ & ]( const auto & y ) {
+     if constexpr( requires { y.from; } )
+      h.edge_changed( y.u , y.v , y.from , y.to );
+     } );
+    }
+   bad += ! same_as_astar( g , h.solve() );
+   }
+  check( bad == 0 , "HD-LPA*[CZ] gridworld, 10 episodes against A*" + rt );
+  }
+
  // grids of cells with 8 moves, told by the events of the cells, without
  // and then with corner cutting (a board)
  for( int v = 0 ; v < 2 ; ++v ) {

@@ -14,7 +14,9 @@ the cores and its termination detection on MPI are in [chapter
 9](https://dmeoli.github.io/PBeFS/manual/chapters/09-hash-distributed.html),
 and the distributions built from a sample of the instance and their automatic
 choice in [chapter
-10](https://dmeoli.github.io/PBeFS/manual/chapters/10-auto-distributions.html).
+10](https://dmeoli.github.io/PBeFS/manual/chapters/10-auto-distributions.html),
+with the expected overheads of the tables that vanish on a subspace of change
+vectors and the coded kernel CZHDA\* that rests on them in its section 10.8.
 Safe PBNF and plain PBNF are in [chapter
 11](https://dmeoli.github.io/PBeFS/manual/chapters/11-safepbnf.html), and the
 further schemes (PSDD and its variants, KBFS, the portfolio of A*, PRA* and the

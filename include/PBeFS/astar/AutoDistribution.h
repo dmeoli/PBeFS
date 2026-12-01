@@ -37,6 +37,11 @@
  *   of the most frequent operators, as many as the sample says, of which
  *   Z, AZ, OZ and the cuts of the DTGs are particular cases;
  *
+ * - coded_kernel() (CZHDA*): the subspace on which the key vanishes grown
+ *   by the exact expectation of the CO and the variance of the loads over
+ *   the tables that vanish on it, and the first log2 p rows of the key, which
+ *   are the owner for p a power of 2, chosen by conditional expectations;
+ *
  * - operator_table(), HDA*[Zoperator] (OZHDA*): Zobrist hashing whose
  *   table is chosen so that the most frequent operators change no bit of
  *   the key, which decides the owner;
@@ -194,6 +199,12 @@ class FeatureGraph {
 
  [[nodiscard]] std::size_t num_expanded( void ) const noexcept {
   return( f_expanded );
+  }
+
+ /// the number of states of the sample, expanded or only generated
+
+ [[nodiscard]] std::size_t num_states( void ) const noexcept {
+  return( v_soff.empty() ? 0 : v_soff.size() - 1 );
   }
 
  /// the edges ( s , t ) of the sample, as indices in states(), s expanded
@@ -1300,30 +1311,56 @@ class Gf2Basis {
 /// a Zobrist table whose key vanishes on the subspace V of the change
 /// vectors in basis
 /** Each feature that is not a pivot of the reduced basis gets a random
- * entry; a pivot x of the row \f$ v \f$ gets as the high 32 bits of
- * \f$ R[ x ] \f$ the exclusive or of those of the other features of
- * \f$ v \f$, which are not pivots, and random low bits. Then
- * \f$ \bigoplus_{y \in v} R[ y ] \f$ has its high 32 bits 0 for every row,
- * hence for every vector of V, and the 32 rows of key bits are uniform in
- * the annihilator of V. */
+ * entry; a pivot x of the row \f$ v \f$ gets as the bits of \p mask of
+ * \f$ R[ x ] \f$ (by default the high 32, the key) the exclusive or of
+ * those of the other features of \f$ v \f$, which are not pivots, and
+ * random other bits. Then \f$ \bigoplus_{y \in v} R[ y ] \f$ has the bits
+ * of mask 0 for every row, hence for every vector of V, and the rows of the
+ * bits of mask are uniform in the annihilator of V. */
 
 [[nodiscard]] inline std::vector< std::uint64_t > kernel_table(
- std::size_t n , const Gf2Basis & basis , std::uint64_t seed = 1 ) {
+ std::size_t n , const Gf2Basis & basis , std::uint64_t seed = 1 ,
+ std::uint64_t mask = 0xFFFFFFFF00000000 ) {
  auto r = FeatureAbstraction::identity( n ).table( seed );
  const auto [ row , piv ] = basis.reduced();
- constexpr std::uint64_t low = 0xFFFFFFFF;
  for( std::size_t q = 0 ; q < row.size() ; ++q ) {
   std::uint64_t hi = 0;
   for( std::size_t k = 0 ; k < row[ q ].size() ; ++k )
    for( std::uint64_t w = row[ q ][ k ] ; w ; w &= w - 1 ) {
     const std::size_t x = k * 64 + std::size_t( std::countr_zero( w ) );
     if( x != piv[ q ] )
-     hi ^= r[ x ] & ~low;
+     hi ^= r[ x ] & mask;
     }
-  r[ piv[ q ] ] = hi | ( r[ piv[ q ] ] & low );
+  r[ piv[ q ] ] = hi | ( r[ piv[ q ] ] & ~mask );
   }
  return( r );
  }
+
+/*--------------------------------------------------------------------------*/
+
+ namespace detail {
+
+/*--------------------------------------------------------------------------*/
+ // inserts into b the vectors that span the subspace V_A of the projection
+ // a: e_x for each ignored x, e_y + e_x for consecutive members y < x of an
+ // abstract feature
+
+ inline void insert_abstraction( const FeatureAbstraction & a , Gf2Basis & b )
+ {
+  std::vector< std::uint32_t > last( a.num_abstract , no_abstract_feature );
+  for( std::uint32_t x = 0 ; x < a.abstract.size() ; ++x ) {
+   const std::uint32_t v = a.abstract[ x ];
+   if( v == no_abstract_feature )
+    b.insert( { x } );
+   else {
+    if( last[ v ] != no_abstract_feature )
+     b.insert( { last[ v ] , x } );
+    last[ v ] = x;
+    }
+   }
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /// KZHDA*: the Zobrist table whose key vanishes on the change vectors of
@@ -1365,20 +1402,8 @@ class Gf2Basis {
  const FeatureAbstraction * start = nullptr ) {
  const auto & ops = m.operators();
  Gf2Basis basis( m.num_features() );
- if( start ) {
-  std::vector< std::uint32_t > last( start->num_abstract ,
-                                     no_abstract_feature );
-  for( std::uint32_t x = 0 ; x < start->abstract.size() ; ++x ) {
-   const std::uint32_t a = start->abstract[ x ];
-   if( a == no_abstract_feature )
-    basis.insert( { x } );
-   else {
-    if( last[ a ] != no_abstract_feature )
-     basis.insert( { last[ a ] , x } );
-    last[ a ] = x;
-    }
-   }
-  }
+ if( start )
+  detail::insert_abstraction( *start , basis );
  auto best = kernel_table( m.num_features() , basis , seed );
  // the efficiency estimated among p and among 2 p workers, the smaller
  const auto value = [ & ]( const std::vector< std::uint64_t > & t ) {
@@ -1402,6 +1427,344 @@ class Gf2Basis {
  }
 
 /*--------------------------------------------------------------------------*/
+/*------------------------- CLASS LinearEstimate ---------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the overheads among p workers of the tables drawn uniformly among those
+/// that vanish on a subspace V, in expectation over the draw
+/** With \f$ E \f$ the expanded states of the sample, \f$ C_1 , \ldots ,
+ * C_m \f$ the classes of the relation \f$ x( s ) + x( t ) \in V \f$ on
+ * \f$ E \f$ and \f$ \sigma^2 = \frac{1}{p} \sum_i ( p | S_i | / | E | - 1
+ * )^2 \f$ the variance of the scaled loads of a table:
+ *
+ * - omega, the fraction \f$ \omega \f$ of the edges of the sample whose
+ *   change vector is outside \f$ V \f$;
+ *
+ * - kappa, \f$ \kappa = \sum_j ( | C_j | / | E | )^2 \f$, the probability
+ *   that two states drawn from \f$ E \f$ are in one class;
+ *
+ * - co, \f$ ( 1 - 1 / p ) \omega \f$, the expected estimated CO, exact for
+ *   p a power of 2 and within \f$ 2^{-32} \omega \f$ otherwise;
+ *
+ * - sigma2, \f$ ( p - 1 ) \kappa \f$, the expectation of \f$ \sigma^2 \f$
+ *   for p a power of 2;
+ *
+ * - lb_low, \f$ p \max_j | C_j | / | E | \f$ (at least 1), a lower bound on
+ *   the estimated lb of every table that vanishes on \f$ V \f$;
+ *
+ * - lb_high, \f$ 1 + \sqrt{ p ( p - 1 ) \kappa } \f$, an upper bound on the
+ *   expected estimated lb for p a power of 2. */
+
+struct LinearEstimate {
+
+ double omega = 0;           ///< the edges outside V
+ double kappa = 0;           ///< the collision probability of the classes
+ double co = 0;              ///< the expected communication overhead
+ double sigma2 = 0;          ///< the expected variance of the loads
+ double lb_low = 1;          ///< the lower bound on the load balance
+ double lb_high = 1;         ///< the bound on its expectation
+
+ };  // end( struct( LinearEstimate ) )
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS CodedKernel ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the result of coded_kernel(): the table and what is known of it
+
+struct CodedKernel {
+
+ std::vector< std::uint64_t > table;   ///< the table, one entry per feature
+ Gf2Basis basis{ 0 };                  ///< a basis of V
+ std::size_t rank = 0;                 ///< the dimension of V
+ LinearEstimate estimate;              ///< that of V among p workers
+ double psi_mean = 0;      ///< the mean of the linearized cost over the
+                           ///< tables that vanish on V
+ double psi = 0;           ///< the linearized cost of the table
+ unsigned rows = 0;        ///< the rows of the key chosen, log2 p or 0
+ bool capped = false;      ///< true if a row could not be chosen within
+                           ///< the conditional expectation
+
+ };  // end( struct( CodedKernel ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+ namespace detail {
+
+/*--------------------------------------------------------------------------*/
+ // the classes of a subspace V on the states of a sample: the key of each
+ // state by 64 rows drawn uniformly in the annihilator of V (two states of
+ // distinct classes get the same key with probability 2^-64), the expanded
+ // states of each key, the sum of their squares, the largest and the edges
+ // whose ends have different keys
+
+ struct Gf2Classes {
+  std::vector< std::uint64_t > key;
+  std::unordered_map< std::uint64_t , std::uint64_t > count;
+  std::uint64_t collisions = 0;
+  std::uint64_t largest = 0;
+  std::uint64_t outside = 0;
+  };
+
+ inline Gf2Classes gf2_classes( const FeatureGraph & m , const Gf2Basis & b ,
+                                std::uint64_t seed ) {
+  const auto t = kernel_table( m.num_features() , b , seed ,
+                               ~std::uint64_t( 0 ) );
+  Gf2Classes c;
+  const std::size_t ns = m.num_states();
+  c.key.resize( ns );
+  for( std::size_t k = 0 ; k < ns ; ++k ) {
+   std::uint64_t z = 0;
+   for( auto [ i , e ] = m.state_features( k ) ; i != e ; ++i )
+    z ^= t[ *i ];
+   c.key[ k ] = z;
+   }
+  for( std::size_t k = 0 ; k < m.num_expanded() ; ++k )
+   ++c.count[ c.key[ k ] ];
+  for( const auto & [ k , a ] : c.count ) {
+   c.collisions += a * a;
+   c.largest = std::max( c.largest , a );
+   }
+  for( const auto & [ s , u ] : m.edges() )
+   c.outside += c.key[ s ] != c.key[ u ];
+  return( c );
+  }
+
+/*--------------------------------------------------------------------------*/
+ // the LinearEstimate among p workers of the classes c
+
+ inline LinearEstimate linear_estimate( const FeatureGraph & m ,
+                                        const Gf2Classes & c , unsigned p ) {
+  LinearEstimate e;
+  const double ne = double( m.num_expanded() ) , pp = p ? p : 1;
+  if( ne == 0 )
+   return( e );
+  e.omega = m.edges().empty() ? 0
+            : double( c.outside ) / double( m.edges().size() );
+  e.kappa = double( c.collisions ) / ( ne * ne );
+  e.co = ( 1 - 1 / pp ) * e.omega;
+  e.sigma2 = ( pp - 1 ) * e.kappa;
+  e.lb_low = std::max( 1.0 , pp * double( c.largest ) / ne );
+  e.lb_high = 1 + std::sqrt( pp * e.sigma2 );
+  return( e );
+  }
+
+ }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/// the LinearEstimate among p workers of the tables that vanish on the span
+/// of basis, from the classes of the expanded states of the sample
+/** The classes are told apart by 64 random rows in the annihilator of
+ * \f$ V \f$ drawn from the seed, so that two states of distinct classes are
+ * taken as one class with probability \f$ 2^{-64} \f$. */
+
+[[nodiscard]] inline LinearEstimate linear_estimate( const FeatureGraph & m ,
+ const Gf2Basis & basis , unsigned p , std::uint64_t seed = 1 ) {
+ return( detail::linear_estimate( m , detail::gf2_classes( m , basis ,
+                                                           seed ) , p ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/// CZHDA*: the subspace on which the key vanishes chosen by the exact
+/// expectations of its overheads, and the rows of the owner by conditional
+/// expectations
+/** In the notation of LinearEstimate, the value of a subspace \f$ V \f$ is
+ * \f$ J( V ) = ( 1 + c \, ( 1 - 1 / p ) \omega ) ( 1 + z \sqrt{ ( p - 1 )
+ * \kappa } ) \f$, the estimated efficiency with the expected CO and the load
+ * balance of a maximum of p loads of variance \f$ \sigma^2 \f$; \f$ z \f$ is
+ * \f$ \sqrt{ 2 \ln p } \f$ if \p z is not positive (that of a maximum of p
+ * Gaussian deviates), and \f$ z = \sqrt{ p } \f$ gives the bound lb_high.
+ * Phase 1 starts from \f$ V = \{ 0 \} \f$, or from the subspace of the
+ * projection *start, and groups the edges of the sample outside \f$ V \f$
+ * by their change vector modulo \f$ V \f$; of the \p candidates heaviest
+ * groups it adds to \f$ V \f$ the one of least \f$ J \f$, computed without
+ * drawing a table (the classes of a group \f$ \delta \f$ merge in pairs
+ * \f$ C \f$, \f$ C + \delta \f$), as long as \f$ J \f$ decreases. Phase 2,
+ * for p a power of 2 up to \f$ 2^{16} \f$, chooses the first
+ * \f$ b = \log_2 p \f$ rows of the key, which are the owner, in the
+ * annihilator of \f$ V \f$, one at a time among rows drawn from the seed,
+ * each minimizing the conditional expectation, the later rows being uniform,
+ * of the linearization \f$ \Psi = \alpha \, \mathrm{co} + \beta \sigma^2
+ * \f$ of \f$ J \f$ at the expectations of phase 1; a row is taken as soon
+ * as one is not above the current conditional expectation, after at most 16
+ * draws of 64 rows, so that, unless capped, \f$ \Psi \f$ of the table is at
+ * most its mean over the tables that vanish on \f$ V \f$. The other rows
+ * of the key are uniform in the annihilator of \f$ V \f$ and the low 32 bits
+ * random, as in kernel_table(). */
+
+[[nodiscard]] inline CodedKernel coded_kernel( const FeatureGraph & m ,
+ unsigned p , double c = 1 , std::uint64_t seed = 1 ,
+ const FeatureAbstraction * start = nullptr , double z = 0 ,
+ std::size_t candidates = 16 ) {
+ const std::size_t n = m.num_features();
+ const auto & edges = m.edges();
+ const double pp = p ? p : 1 , ne = double( m.num_expanded() ) ,
+              nedge = double( edges.size() );
+ if( z <= 0 )
+  z = pp > 1 ? std::sqrt( 2 * std::log( pp ) ) : 0;
+ Gf2Basis basis( n );
+ if( start )
+  detail::insert_abstraction( *start , basis );
+ const std::uint64_t cseed = ADS::splitmix64( seed ^ 0x6A09E667F3BCC909 );
+ const auto value = [ & ]( double omega , double coll ) {
+  return( ( 1 + c * ( 1 - 1 / pp ) * omega ) *
+          ( 1 + z * std::sqrt( ( pp - 1 ) * coll / ( ne * ne ) ) ) );
+  };
+ auto cl = detail::gf2_classes( m , basis , cseed );
+
+ // phase 1: the subspace
+ using Group = std::tuple< std::uint64_t , std::uint32_t , std::uint64_t >;
+ while( ( pp > 1 ) && ( ne > 0 ) && ( nedge > 0 ) ) {
+  // the edges outside V by the key of their change vector: their number,
+  // the first one and the key
+  std::unordered_map< std::uint64_t , std::pair< std::uint64_t ,
+                                                 std::uint32_t > > diff;
+  for( std::uint32_t e = 0 ; e < edges.size() ; ++e )
+   if( const auto d = cl.key[ edges[ e ].first ] ^
+                      cl.key[ edges[ e ].second ] ; d )
+    ++diff.try_emplace( d , 0 , e ).first->second.first;
+  std::vector< Group > g;
+  g.reserve( diff.size() );
+  for( const auto & [ d , we ] : diff )
+   g.emplace_back( we.first , we.second , d );
+  const std::size_t k = std::min( candidates , g.size() );
+  std::partial_sort( g.begin() , g.begin() + k , g.end() ,
+                     []( const Group & a , const Group & b ) {
+                      return( std::get< 0 >( a ) != std::get< 0 >( b ) ?
+                              std::get< 0 >( a ) > std::get< 0 >( b ) :
+                              std::get< 1 >( a ) < std::get< 1 >( b ) );
+                      } );
+  const double omega = double( cl.outside ) / nedge;
+  double best_v = value( omega , double( cl.collisions ) );
+  std::size_t best = k;
+  for( std::size_t j = 0 ; j < k ; ++j ) {
+   const std::uint64_t d = std::get< 2 >( g[ j ] );
+   std::uint64_t merged = 0;
+   for( const auto & [ key , a ] : cl.count )
+    if( const auto it = cl.count.find( key ^ d ) ; it != cl.count.end() )
+     merged += a * it->second;
+   if( const double v = value( omega - double( std::get< 0 >( g[ j ] ) ) /
+                               nedge , double( cl.collisions + merged ) ) ;
+       v < best_v ) {
+    best_v = v;
+    best = j;
+    }
+   }
+  if( best == k )
+   break;
+  const auto [ s , t ] = edges[ std::get< 1 >( g[ best ] ) ];
+  const auto [ s0 , s1 ] = m.state_features( s );
+  const auto [ t0 , t1 ] = m.state_features( t );
+  std::vector< std::uint32_t > delta;
+  std::set_symmetric_difference( s0 , s1 , t0 , t1 ,
+                                 std::back_inserter( delta ) );
+  if( ! basis.insert( delta ) )
+   break;                       // a key collision, probability 2^-64
+  cl = detail::gf2_classes( m , basis , cseed );
+  }
+
+ CodedKernel out;
+ out.rank = basis.rank();
+ out.basis = basis;
+ out.estimate = detail::linear_estimate( m , cl , p );
+ out.table = kernel_table( n , basis , seed );
+ const double sg = std::sqrt( out.estimate.sigma2 );
+ const double alpha = c * ( 1 + z * sg );
+ const double beta = sg > 0 ? ( 1 + c * out.estimate.co ) * z / ( 2 * sg )
+                            : 0;
+ out.psi_mean = out.psi = alpha * out.estimate.co +
+                          beta * out.estimate.sigma2;
+ if( ( p < 2 ) || ( ! std::has_single_bit( p ) ) || ( p > ( 1u << 16 ) ) ||
+     ( ne == 0 ) || ( nedge == 0 ) )
+  return( out );
+
+ // phase 2: the rows of the owner; the conditional expectation of psi
+ // given the rows chosen, rem rows being still uniform, the cut edges cut,
+ // the others outside V ou and the squares of the groups of the prefixes sq
+ const unsigned b = unsigned( std::countr_zero( p ) );
+ const double coll = double( cl.collisions );
+ const auto cond = [ & ]( double cut , double ou , double sq ,
+                          unsigned rem ) {
+  const double q = std::ldexp( 1.0 , -int( rem ) );
+  return( alpha * ( cut + ( 1 - q ) * ou ) / nedge +
+          beta * ( pp / ( ne * ne ) * ( coll + q * ( sq - coll ) ) - 1 ) );
+  };
+ const std::size_t ns = cl.key.size();
+ std::vector< std::uint32_t > pre( ns , 0 );
+ std::vector< std::uint64_t > kq( ns ) , best_t;
+ std::uint64_t cut = 0 , ou = cl.outside;
+ double sq = ne * ne;
+ out.psi_mean = cond( 0 , double( ou ) , sq , b );
+ for( unsigned r = 0 ; r < b ; ++r ) {
+  const double cur = cond( double( cut ) , double( ou ) , sq , b - r );
+  double best_v = std::numeric_limits< double >::infinity();
+  unsigned best_j = 0;
+  std::uint64_t best_cut = 0 , best_ou = 0;
+  double best_sq = 0;
+  std::vector< std::uint64_t > size( std::size_t( 2 ) << r );
+  for( std::uint64_t q = 0 ; q < 16 ; ++q ) {
+   const auto tq = kernel_table( n , basis , ADS::splitmix64(
+                    cseed + 1 + 16 * r + q ) , ~std::uint64_t( 0 ) );
+   for( std::size_t k = 0 ; k < ns ; ++k ) {
+    std::uint64_t y = 0;
+    for( auto [ i , e ] = m.state_features( k ) ; i != e ; ++i )
+     y ^= tq[ *i ];
+    kq[ k ] = y;
+    }
+   bool better = false;
+   for( unsigned j = 0 ; j < 64 ; ++j ) {
+    std::fill( size.begin() , size.end() , 0 );
+    for( std::size_t k = 0 ; k < m.num_expanded() ; ++k )
+     ++size[ 2 * pre[ k ] + ( ( kq[ k ] >> j ) & 1 ) ];
+    double s2 = 0;
+    for( std::uint64_t a : size )
+     s2 += double( a ) * double( a );
+    std::uint64_t ct = cut , o = 0;
+    for( const auto & [ s , t ] : edges )
+     if( pre[ s ] == pre[ t ] ) {
+      if( ( ( kq[ s ] ^ kq[ t ] ) >> j ) & 1 )
+       ++ct;
+      else
+       o += cl.key[ s ] != cl.key[ t ];
+      }
+    if( const double v = cond( double( ct ) , double( o ) , s2 ,
+                               b - r - 1 ) ; v < best_v ) {
+     best_v = v;
+     best_j = j;
+     best_cut = ct;
+     best_ou = o;
+     best_sq = s2;
+     better = true;
+     }
+    }
+   if( better )
+    best_t = tq;
+   if( best_v <= cur + 1e-12 * ( 1 + std::abs( cur ) ) )
+    break;
+   }
+  if( best_v > cur + 1e-12 * ( 1 + std::abs( cur ) ) )
+   out.capped = true;
+  // the row r of the key is the bit 63 - r of the entries
+  const std::uint64_t bit = std::uint64_t( 1 ) << ( 63 - r );
+  for( std::size_t x = 0 ; x < n ; ++x )
+   out.table[ x ] = ( out.table[ x ] & ~bit ) |
+                    ( ( ( best_t[ x ] >> best_j ) & 1 ) << ( 63 - r ) );
+  for( std::size_t k = 0 ; k < ns ; ++k ) {
+   std::uint64_t y = 0;
+   for( auto [ i , e ] = m.state_features( k ) ; i != e ; ++i )
+    y ^= best_t[ *i ];
+   pre[ k ] = 2 * pre[ k ] + std::uint32_t( ( y >> best_j ) & 1 );
+   }
+  cut = best_cut;
+  ou = best_ou;
+  sq = best_sq;
+  }
+ out.rows = b;
+ out.psi = cond( double( cut ) , double( ou ) , sq , 0 );
+ return( out );
+ }
+
+/*--------------------------------------------------------------------------*/
 /// the names of the distributions among which auto_distribution() chooses
 /** Each method of this header, the ones with a parameter at a few values
  * around the default [see make_distribution()]. */
@@ -1412,7 +1775,7 @@ inline const std::vector< std::string > & auto_distribution_names( void ) {
   "FAZ:0.5" ,
   "OZ:0.1" , "OZ:0.2" , "OZ:0.3" , "DAHDA:0.2" , "DAHDA:0.3" , "DAHDA:0.5" ,
   "AHDA:100" , "AHDA:1000" , "AHDA:10000" , "KZ" , "KZ:GRAZS" ,
-  "KZ:GRAZE" , "KZ:DAHDA" };
+  "KZ:GRAZE" , "KZ:DAHDA" , "CZ" , "CZ:GRAZS" };
  return( n );
  }
 
@@ -1427,11 +1790,12 @@ inline const std::vector< std::string > & auto_distribution_names( void ) {
  * (dynamic_state_abstraction(), 0.3 of the features) and AHDA
  * (state_abstraction(), at most 1000 abstract states), the last five
  * followed, if they are not at their default, by a colon and the
- * parameter, e.g., OZ:0.1 or AHDA:100, and KZ (kernel_selection_table()
- * for p workers, from Zobrist hashing), or KZ:GRAZ, KZ:GRAZS, KZ:GRAZE and
- * KZ:DAHDA (from the subspace of that projection); the table is drawn from
- * the seed. Throws
- * std::invalid_argument on an unknown name. */
+ * parameter, e.g., OZ:0.1 or AHDA:100, KZ (kernel_selection_table()
+ * for p workers, from Zobrist hashing) and CZ (coded_kernel() for p
+ * workers, from Zobrist hashing), each of the last two also followed by a
+ * colon and GAZ, GRAZ, GRAZS, GRAZE, FAZ or DAHDA, to start from the subspace
+ * of that projection (at its default); the table is drawn from the seed.
+ * Throws std::invalid_argument on an unknown name. */
 
 template< FeatureDomain D >
 [[nodiscard]] TableZobristDistribution< D > make_distribution(
@@ -1468,28 +1832,39 @@ template< FeatureDomain D >
  if( base == "OZ" )
   return( TableZobristDistribution< D >(
            d , operator_table( m , par( 0.2 ) , seed ) , name ) );
+ // the projection named after the colon, the start of KZ and CZ
+ const auto start = [ & ]( void ) {
+  const std::string from = name.substr( colon + 1 );
+  if( from == "GAZ" )
+   return( greedy_abstraction( m ) );
+  if( from == "GRAZ" )
+   return( sparsest_cut_abstraction( m ) );
+  if( from == "GRAZS" )
+   return( sparsest_cut_abstraction( m , CutObjective::sampled_sparsity ) );
+  if( from == "GRAZE" )
+   return( sparsest_cut_abstraction( m , CutObjective::efficiency , c ) );
+  if( from == "FAZ" )
+   return( fluency_abstraction( m ) );
+  if( from == "DAHDA" )
+   return( dynamic_state_abstraction( m ) );
+  throw( std::invalid_argument( "make_distribution: no start " + from ) );
+  };
  if( base == "KZ" ) {
   if( colon == std::string::npos )
    return( TableZobristDistribution< D >(
             d , kernel_selection_table( m , p , c , seed ) , name ) );
-  const std::string from = name.substr( colon + 1 );
-  FeatureAbstraction a;
-  if( from == "GRAZ" )
-   a = sparsest_cut_abstraction( m );
-  else
-   if( from == "GRAZS" )
-    a = sparsest_cut_abstraction( m , CutObjective::sampled_sparsity );
-   else
-    if( from == "GRAZE" )
-     a = sparsest_cut_abstraction( m , CutObjective::efficiency , c );
-    else
-     if( from == "DAHDA" )
-      a = dynamic_state_abstraction( m );
-     else
-      throw( std::invalid_argument( "make_distribution: no start " + from ) );
+  const FeatureAbstraction a = start();
   return( TableZobristDistribution< D >(
            d , kernel_selection_table( m , p , c , seed , 1024 , &a ) ,
            name ) );
+  }
+ if( base == "CZ" ) {
+  if( colon == std::string::npos )
+   return( TableZobristDistribution< D >(
+            d , coded_kernel( m , p , c , seed ).table , name ) );
+  const FeatureAbstraction a = start();
+  return( TableZobristDistribution< D >(
+           d , coded_kernel( m , p , c , seed , &a ).table , name ) );
   }
  if( base == "OZP" )
   return( TableZobristDistribution< D >(

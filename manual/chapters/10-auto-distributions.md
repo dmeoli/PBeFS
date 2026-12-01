@@ -5,10 +5,10 @@
 constructions), [`include/PBeFS/astar/Distribution.h`][Distribution.h]
 (`TableZobristDistribution`, `FeatureAbstraction`),
 [`include/PBeFS/astar/Domain.h`][Domain.h] (`FeatureGroupDomain`,
-`FeatureTransitionDomain`), [`include/PBeFS/astar/SlidingTile.h`][SlidingTile.h]
-(`tile_abstraction()`, `TileRegions`),
-[`include/PBeFS/astar/Solution.h`][Solution.h] (`search_overhead()`,
-`storage_balance()`)]
+`FeatureTransitionDomain`),
+[`include/PBeFS/astar/SlidingTile.h`][SlidingTile.h] (`tile_abstraction()`,
+`TileRegions`), [`include/PBeFS/astar/Solution.h`][Solution.h]
+(`search_overhead()`, `storage_balance()`)]
 
 > **Status — beta.** The code that this chapter describes is in `main`
 > but not yet in a release, and its interface may still change.
@@ -36,7 +36,9 @@ correctness of HDA$^*$ and the incremental key of [Chapter
 9](09-hash-distributed.md#ch-9) hold for all of them at once. To these we add a
 few constructions that are not in the papers, namely the cuts weighed by the
 sample and by the estimated efficiency, the selection of a subspace of the
-kernel of the key (KZHDA$^*$), and the choice among all the constructions of
+kernel of the key (KZHDA$^*$) and its choice by the expected overheads with
+the rows of the owner designed as a code (CZHDA$^*$), and the choice among all
+the constructions of
 the one of largest estimated efficiency, which also tunes their parameters on
 the instance.
 
@@ -53,11 +55,12 @@ the key as a linear map over GF(2), in which each distribution is the choice of
 a subspace of change vectors on which the key vanishes; the sections that
 follow use this view, and treat the cuts of the transition graphs
 ([§10.5](#sec-10-5)), the state abstractions ([§10.6](#sec-10-6)), the
-operator-based tables ([§10.7](#sec-10-7)) and the selection of the kernel
-([§10.8](#sec-10-8)). [§10.9](#sec-10-9) describes the automatic choice and the
-hand-made projections of the sliding-tile puzzles, and [§10.10](#sec-10-10) the
-engineering of the implementation; the chapter ends with the benchmark, the
-notes and the exercises.
+operator-based tables ([§10.7](#sec-10-7)) and the selection of the kernel, by
+an estimate or by the expected overheads ([§10.8](#sec-10-8)).
+[§10.9](#sec-10-9) describes the automatic choice and the hand-made projections
+of the sliding-tile puzzles, and [§10.10](#sec-10-10) the engineering of the
+implementation; the chapter ends with the benchmark, the notes and the
+exercises.
 
 ## 10.1 The problem and the interface {#sec-10-1}
 
@@ -166,7 +169,7 @@ All the constructions of this chapter return either a `FeatureAbstraction`,
 which is then hashed by the second constructor, or a table, which is given to
 the first. By Proposition 10.1, each of them may be used by HDA$^*$ on any
 runtime, by `HDAStarMPI` (the construction is deterministic, [Proposition
-10.23](#prop-10-23)), and by the other searches that take a distribution (e.g.,
+10.26](#prop-10-26)), and by the other searches that take a distribution (e.g.,
 TDS, cf. [Chapter 12](12-more-parallel-schemes.md#ch-12)), and the key of a
 successor is computed from that of its parent.
 
@@ -232,7 +235,7 @@ number of expansions, which samples the instance and computes the transition
 structure ([§10.2](#sec-10-2)). Its part that does not depend on the `Domain`
 is the base class `FeatureGraph`, on which each construction is written, and
 therefore the constructions are compiled once for all the domains. We quote the
-declarations from [`AutoDistribution.h:168-672`][AutoDistribution.h:168-672],
+declarations from [`AutoDistribution.h:173-683`][AutoDistribution.h:173-683],
 without their bodies and attributes.
 
 ```cpp
@@ -285,7 +288,7 @@ objective of the cuts of GRAZHDA$^*$ a `CutObjective` ([§10.5](#sec-10-5)):
 ```
 
 The constructions are functions at namespace scope
-([`AutoDistribution.h:943-1545`][AutoDistribution.h:943-1545]):
+([`AutoDistribution.h:954-1919`][AutoDistribution.h:954-1919]):
 
 ```cpp
 FeatureAbstraction greedy_abstraction( const FeatureGraph & m );
@@ -300,10 +303,16 @@ FeatureAbstraction state_abstraction( const FeatureGraph & m ,
 std::vector< std::uint64_t > operator_table( const FeatureGraph & m ,
  double fraction = 0.2 , std::uint64_t seed = 1 , bool as_paper = false );
 std::vector< std::uint64_t > kernel_table( std::size_t n ,
- const Gf2Basis & basis , std::uint64_t seed = 1 );
+ const Gf2Basis & basis , std::uint64_t seed = 1 ,
+ std::uint64_t mask = 0xFFFFFFFF00000000 );
 std::vector< std::uint64_t > kernel_selection_table( const FeatureGraph & m ,
  unsigned p , double c = 1 , std::uint64_t seed = 1 ,
  std::size_t candidates = 1024 , const FeatureAbstraction * start = nullptr );
+LinearEstimate linear_estimate( const FeatureGraph & m ,
+ const Gf2Basis & basis , unsigned p , std::uint64_t seed = 1 );
+CodedKernel coded_kernel( const FeatureGraph & m , unsigned p , double c = 1 ,
+ std::uint64_t seed = 1 , const FeatureAbstraction * start = nullptr ,
+ double z = 0 , std::size_t candidates = 16 );
 const std::vector< std::string > & auto_distribution_names( void );
 template< FeatureDomain D >
 TableZobristDistribution< D > make_distribution( const FeatureModel< D > & m ,
@@ -316,11 +325,12 @@ TableZobristDistribution< D > auto_distribution( const FeatureModel< D > & m ,
  DistributionEstimate * est = nullptr , std::uint64_t seed = 1 );
 ```
 
-together with the class `Gf2Basis` of [§10.8](#sec-10-8). In all of them $c$ is
+together with the class `Gf2Basis` and the structures `LinearEstimate` and
+`CodedKernel` of [§10.8](#sec-10-8). In all of them $c$ is
 the cost of sending a node relative to that of generating it, $p$ the number of
 workers, and the seed that of the random table. The following table gives the
 names that `make_distribution()` accepts
-([`AutoDistribution.h:1417-1506`][AutoDistribution.h:1417-1506]), the
+([`AutoDistribution.h:1783-1881`][AutoDistribution.h:1783-1881]), the
 construction of each and its default parameter. A parameter other than the
 default is written after a colon (e.g., `OZ:0.1` or `AHDA:100`), and an unknown
 name throws `std::invalid_argument`.
@@ -338,7 +348,9 @@ name throws `std::invalid_argument`.
 | `DAHDA` | `dynamic_state_abstraction()` | HDA$^*$[Z, Astate/SDDdynamic] | 0.3 of the features |
 | `AHDA` | `state_abstraction()` | HDA$^*$[Z, Astate/SDD] | 1000 abstract states |
 | `KZ` | `kernel_selection_table()` for $p$ | (ours) | from Z |
-| `KZ:GRAZ`, `KZ:GRAZS`, `KZ:GRAZE`, `KZ:DAHDA` | the same | (ours) | from that projection |
+| `KZ:GAZ`, `KZ:GRAZ`, `KZ:GRAZS`, `KZ:GRAZE`, `KZ:FAZ`, `KZ:DAHDA` | the same | (ours) | from that projection |
+| `CZ` | `coded_kernel()` for $p$ | (ours) | from Z |
+| `CZ:GAZ`, `CZ:GRAZ`, `CZ:GRAZS`, `CZ:GRAZE`, `CZ:FAZ`, `CZ:DAHDA` | the same | (ours) | from that projection |
 
 In the table, the column Name is the name of `make_distribution()`,
 Construction the function that builds the table (with its `CutObjective` or
@@ -372,7 +384,7 @@ the workload graph, on which the estimates are computed, and it also gives the
 transition structure (the groups, their DTGs with weights, the operators and
 their frequencies) from which the distributions are built. Algorithm 10.1 is
 `FeatureModel::sample()`
-([`AutoDistribution.h:457-671`][AutoDistribution.h:457-671]).
+([`AutoDistribution.h:468-682`][AutoDistribution.h:468-682]).
 
 **Algorithm 10.1** (The sample of a `FeatureModel`).
 
@@ -465,7 +477,7 @@ The goal is in $E$, and therefore in the load of its owner
 ([§10.3](#sec-10-3)), but it adds no edge and no mass. With an inconsistent
 heuristic a state may be reopened at line 11 and expanded again. It is then
 stored in $E$ once (the loop at
-[`AutoDistribution.h:563`][AutoDistribution.h:563] skips the later copies), and
+[`AutoDistribution.h:574`][AutoDistribution.h:574] skips the later copies), and
 therefore its load counts once, whereas its mass and its edges are counted at
 each expansion, as HDA$^*$ pays for them. With the default bound, the sample of
 an instance whose layer $f < C^*$ holds more than 32768 states is a prefix of
@@ -507,7 +519,7 @@ therefore given with its groups.
 We compute the estimates of a distribution on the sample as on a workload
 graph, following equations (3) to (5) of [[5]](Z-bibliography.md#ref-5).
 Algorithm 10.2 is `FeatureGraph::estimate_owners()`
-([`AutoDistribution.h:321-352`][AutoDistribution.h:321-352]). It is called by
+([`AutoDistribution.h:332-355`][AutoDistribution.h:332-355]). It is called by
 `FeatureModel::estimate()` with the owners that a distribution gives to the
 states of the sample, and by `FeatureGraph::estimate_table()` with those that
 the table $r$ gives, computed from the stored features of the states without
@@ -692,14 +704,14 @@ state what a table drawn uniformly among those that vanish on $V$ does, taking
 its free entries independent and uniform (a model of the table drawn from the
 seed, as in [Proposition 9.11](09-hash-distributed.md#prop-9-11)).
 
-<a id="lem-10-11"></a>**Lemma 10.11** (Uniform tables vanishing on a
-subspace). Let $H$ be uniform among the $32 \times n$ matrices that vanish
-on a subspace $V$, and let $V^\perp = \{r \in GF(2)^n : r \cdot v = 0 \text{ for all } v \in
-V\}$ be its annihilator. (i) The rows of $H$ are independent
-and uniform on $V^\perp$. (ii) For $\delta \in V$, $H \delta = 0$; for
-$\delta \notin V$, $H \delta$ is uniform on $GF(2)^{32}$. (iii) For $\delta,
-\delta'$ with $\delta$, $\delta'$ and $\delta + \delta'$ outside $V$, the
-pair $(H \delta, H \delta')$ is uniform on $GF(2)^{64}$.
+<a id="lem-10-11"></a>**Lemma 10.11** (Uniform tables vanishing on a subspace).
+Let $H$ be uniform among the $32 \times n$ matrices that vanish on a subspace
+$V$, and let $V^\perp = \{r \in GF(2)^n : r \cdot v = 0 \text{ for all } v \in
+V\}$ be its annihilator. (i) The rows of $H$ are independent and uniform on
+$V^\perp$. (ii) For $\delta \in V$, $H \delta = 0$; for $\delta \notin V$, $H
+\delta$ is uniform on $GF(2)^{32}$. (iii) For $\delta, \delta'$ with $\delta$,
+$\delta'$ and $\delta + \delta'$ outside $V$, the pair $(H \delta, H \delta')$
+is uniform on $GF(2)^{64}$.
 
 *Proof.* (i) $H v = 0$ means that each row $r$ of $H$ has $r \cdot v = 0$;
 hence the matrices that vanish on $V$ are the matrices whose 32 rows lie in
@@ -794,7 +806,7 @@ of [[5]](Z-bibliography.md#ref-5) and section 6 there). For $G$ groups the
 states are partitioned into at most $2^G$ classes, the patterns of the sides of
 their features, which Abstract Zobrist hashing maps to the workers. We build
 the projection by `detail::cut_abstraction()`
-([`AutoDistribution.h:700-727`][AutoDistribution.h:700-727]). The members of a
+([`AutoDistribution.h:711-738`][AutoDistribution.h:711-738]). The members of a
 cut group get the abstract feature of their side, two new abstract features per
 group, and the features of an ignored group are ignored. Each other feature
 (those of a group of fewer than two members, those with no group, and those of
@@ -824,7 +836,7 @@ moves. For this reason, the sampled weights measure the communication of a cut.
 
 ### GAZHDA$^*$: the greedy halves
 
-`greedy_abstraction()` ([`AutoDistribution.h:943`][AutoDistribution.h:943])
+`greedy_abstraction()` ([`AutoDistribution.h:954`][AutoDistribution.h:954])
 cuts each DTG by Algorithm 4 of [[5]](Z-bibliography.md#ref-5), which
 `detail::greedy_cut()` implements with the degrees and the links of the static
 DTG (Algorithm 10.3). Here the degree of a node is the number of its neighbors
@@ -868,7 +880,7 @@ onto the half of the board of [§9.4](09-hash-distributed.md#sec-9-4) (Exercise
 ### GRAZHDA$^*$: the cut of largest sparsity or efficiency
 
 `sparsest_cut_abstraction()`
-([`AutoDistribution.h:987`][AutoDistribution.h:987]) cuts each DTG at the two
+([`AutoDistribution.h:998`][AutoDistribution.h:998]) cuts each DTG at the two
 sides of best objective, by `detail::best_cut()`. For a cut with side masses
 $m_1 = q(S_1)$ and $m_2 = q(S_2)$ (of total $M$) and cut weight $\omega$ (of
 total $W$), the three objectives of `CutObjective` are the following.
@@ -1004,7 +1016,7 @@ graph.](../figures/auto-distributions-dtg.svg){#fig-10-3}
 A group that nearly all the moves change makes nearly all the moves change its
 abstract feature, whatever the cut of the other groups (the hand of the blocks
 world, Figure 12 of [[5]](Z-bibliography.md#ref-5)). Hence
-`fluency_abstraction()` ([`AutoDistribution.h:1010`][AutoDistribution.h:1010])
+`fluency_abstraction()` ([`AutoDistribution.h:1021`][AutoDistribution.h:1021])
 ignores the $\lfloor \phi G \rfloor$ groups of largest fluency, for the
 fraction $\phi$ (0.3 by default, the best of 10% to 70% on the planning domains
 of section 5.2.1 of [[5]](Z-bibliography.md#ref-5)), the ties going to the
@@ -1035,7 +1047,7 @@ the sample. Here the abstract state of a state for $P$ is the exclusive or of
 the words of its features in the groups of $P$ (`words()`, Definition 10.3),
 and an arc joins the abstract states of the two ends of an edge of the sample
 that changes it. Algorithm 10.6 is `detail::zhou_hansen_groups()`
-([`AutoDistribution.h:1049-1106`][AutoDistribution.h:1049-1106]).
+([`AutoDistribution.h:1060-1117`][AutoDistribution.h:1060-1117]).
 
 **Algorithm 10.6** (The greedy groups of Zhou and Hansen on the sample,
 with a stopping rule).
@@ -1058,10 +1070,10 @@ with a stopping rule).
 14     return P
 ```
 
-`state_abstraction()` ([`AutoDistribution.h:1154`][AutoDistribution.h:1154])
+`state_abstraction()` ([`AutoDistribution.h:1165`][AutoDistribution.h:1165])
 stops before the group whose addition would give more than $N_{\max}$ abstract
 states on the sample (1000 by default). Instead, `dynamic_state_abstraction()`
-([`AutoDistribution.h:1125`][AutoDistribution.h:1125]), DAHDA$^*$ of
+([`AutoDistribution.h:1136`][AutoDistribution.h:1136]), DAHDA$^*$ of
 [[138]](Z-bibliography.md#ref-138), stops before the group whose addition would
 make the groups hold more than the fraction $\rho$ of the members of all the
 groups (0.3 by default, the best of 10%, 30%, 50% and 70% in appendix A of
@@ -1120,7 +1132,7 @@ Instead of projecting the features, OZHDA$^*$ (section 4 of
 hash of an operator, the exclusive or of the entries of the features that it
 adds and deletes, is 0; a move by such an operator then keeps the hash of its
 parent. Algorithm 10.7 is `operator_table()`
-([`AutoDistribution.h:1191-1226`][AutoDistribution.h:1191-1226]).
+([`AutoDistribution.h:1202-1237`][AutoDistribution.h:1202-1237]).
 
 **Algorithm 10.7** (OZHDA$^*$: the operator-based table).
 
@@ -1203,7 +1215,7 @@ clusterings followed by a partition of the DTGs.
 
 ### The basis
 
-`Gf2Basis` ([`AutoDistribution.h:1237-1295`][AutoDistribution.h:1237-1295])
+`Gf2Basis` ([`AutoDistribution.h:1248-1306`][AutoDistribution.h:1248-1306])
 keeps a basis of a subspace of $GF(2)^n$ as rows of 64-bit words, each with a
 pivot:
 
@@ -1266,7 +1278,7 @@ are those of the loops on vectors of $\lceil n / 64 \rceil$ words. $\square$
 ### The kernel table
 
 `kernel_table()`
-([`AutoDistribution.h:1310-1326`][AutoDistribution.h:1310-1326]) draws the
+([`AutoDistribution.h:1321-1337`][AutoDistribution.h:1321-1337]) draws the
 table of Zobrist hashing from the seed and overwrites the high 32 bits of the
 entry of each pivot.
 
@@ -1312,7 +1324,7 @@ operators of a sample of the 15-puzzle.
 ### The selection of the subspace
 
 `kernel_selection_table()`
-([`AutoDistribution.h:1362-1402`][AutoDistribution.h:1362-1402]) grows $V$
+([`AutoDistribution.h:1399-1427`][AutoDistribution.h:1399-1427]) grows $V$
 greedily over the candidate operators of largest weight (1024 by default), by
 decreasing weight, from $\{0\}$ or from the subspace $V_A$ of a projection $A$
 given by the caller (Algorithm 10.10). As the value of a table we take the
@@ -1372,33 +1384,233 @@ start may be better among $p$ workers and worse among $2p$. In the test
 `distributions`, we compare the efficiency of KZHDA$^*$ among 8 workers with
 that of Zobrist hashing among 8 workers; the comparison holds on its instance,
 but it does not follow from the code (Exercise 10.11). Each of the names
-`KZ:GRAZ`, `KZ:GRAZS`, `KZ:GRAZE` and `KZ:DAHDA` starts from the subspace of
-that projection, built on the same model, and with `KZ` the start is Zobrist
-hashing. With $p$ a power of 2, Theorem 10.10(ii) shows that a table need only
-vanish with its first $b$ rows to keep the owners. We make all the 32 rows
-vanish; hence the key is kept, besides the owner, and the moves that keep their
-owner are the same for all $p$.
+`KZ:GAZ`, `KZ:GRAZ`, `KZ:GRAZS`, `KZ:GRAZE`, `KZ:FAZ` and `KZ:DAHDA` starts
+from the subspace of that projection (at its default), built on the same model,
+and with `KZ` the start is Zobrist hashing. With $p$ a power of 2, Theorem
+10.10(ii) shows that a table need only vanish with its first $b$ rows to keep
+the owners. We make all the 32 rows vanish; hence the key is kept, besides the
+owner, and the moves that keep their owner are the same for all $p$.
+
+### The coded kernel: CZHDA$^*$
+
+KZHDA$^*$ values a subspace by the estimate of one table drawn from the seed,
+and therefore its choice depends on the draw, while Lemma 10.11 says what all
+the tables that vanish on $V$ do. We now compute the expectations of the
+estimated CO and of the variance of the loads over these tables, which depend
+on $V$ only, and bound the expected load balance by them; then
+CZHDA$^*$ (`coded_kernel()`,
+[`AutoDistribution.h:1567-1765`][AutoDistribution.h:1567-1765]) grows $V$ by
+these quantities, without drawing a table, and chooses the rows
+of the key that give the owner as in the design of a code, by the method of
+conditional expectations. In the notation of [Corollary 10.13](#cor-10-13),
+let $N = |E|$, let $\omega(V)$ be the fraction of the edges $(s, t)$ of the
+sample whose change vector is outside $V$, and let
+$$\kappa(V) = \sum_{j=1}^m \left(\frac{|C_j|}{N}\right)^2$$
+be the probability that two states drawn independently from $E$ lie in one
+class. For the loads $|S_i|$ of a table we also write $\sigma^2 = \frac{1}{p}
+\sum_i (p |S_i| / N - 1)^2$, the variance of the loads scaled by their mean.
+`linear_estimate()` returns these quantities in a `LinearEstimate`, whose
+fields are those of the following theorem.
+
+<a id="thm-10-23"></a>**Theorem 10.23** (The overheads of the tables that
+vanish on $V$). Let the table be uniform among those that vanish on $V$ and
+let $p = 2^b$. (i) The expected estimated CO is $(1 - 1/p) \, \omega(V)$.
+(ii) The expected sum of the squared loads is $\sum_j |C_j|^2 + (N^2 - \sum_j
+|C_j|^2) / p$, and therefore $E[\sigma^2] = (p - 1) \, \kappa(V)$. (iii)
+$E[\mathrm{lb}] \le 1 + \sqrt{p (p - 1) \kappa(V)}$, and $P(\mathrm{lb} \ge 1
++ \tau) \le p (p - 1) \kappa(V) / \tau^2$ for $\tau > 0$. (iv) For every table
+that vanishes on $V$ (not only for the uniform ones), $\mathrm{lb} \ge \max(1,
+p \max_j |C_j| / N) \ge p \, \kappa(V)$. (v) For any $p$, (i) and (ii) hold
+up to a term of at most $2^{-32}$ in the probabilities, i.e., the expected CO
+is within $2^{-32} \omega(V)$ of $(1 - 1/p) \, \omega(V)$.
+
+*Proof.* (i) By [Theorem 10.10](#thm-10-10)(ii), a move keeps its owner if and
+only if the first $b$ rows of $H$ vanish on its change vector $\delta$. For
+$\delta \in V$ this holds for every such table, and for $\delta \notin V$ the
+first $b$ bits of $H \delta$ are uniform by Lemma 10.11(ii), and they vanish
+with probability $2^{-b} = 1/p$. The estimated CO is the mean over the edges
+of the indicator that the owner changes, and the expectation of a mean is the
+mean of the expectations. (ii) We have $\sum_i |S_i|^2 = \sum_{(s, s') \in E
+\times E} [\mathrm{own}(s) = \mathrm{own}(s')]$. The $\sum_j |C_j|^2$ ordered
+pairs of one class have one owner by Corollary 10.13(i); for a pair of distinct
+classes $x(s) + x(s') \notin V$, and the owners coincide with probability
+$1/p$ as in (i). Then $\sum_i (|S_i| - N/p)^2 = \sum_i |S_i|^2 - N^2/p$ has
+expectation $(1 - 1/p) \sum_j |C_j|^2$, and $\sigma^2 = (p / N^2) \sum_i (|S_i|
+- N/p)^2$ gives $E[\sigma^2] = (p - 1) \kappa(V)$. (iii) Since $\mathrm{lb} - 1
+= (p/N) \max_i (|S_i| - N/p)$ and a maximum is at most the square root of the
+sum of the squares, $\mathrm{lb} - 1 \le \sqrt{p \sigma^2}$. Hence, by the
+concavity of the square root, $E[\mathrm{lb}] - 1 \le \sqrt{p E[\sigma^2]}$,
+and by the inequality of Markov applied to $p \sigma^2$, $P(\mathrm{lb} - 1
+\ge \tau) \le P(p \sigma^2 \ge \tau^2) \le p E[\sigma^2] / \tau^2$. (iv) The
+first bound is Corollary 10.13(iii), and the second holds since $\kappa(V)$ is
+the mean of $|C_j| / N$ weighted by $|C_j| / N$, which is at most the largest
+of them. (v) For a change vector $\delta \notin V$ with $x(s)$ and $x(s) +
+\delta$ outside $V$, the keys of $s$ and $t$ are independent and uniform by
+Lemma 10.11(iii), and they have one owner with probability in $[1/p, 1/p +
+2^{-32}]$ (the proof of [Corollary 9.12](09-hash-distributed.md#cor-9-12));
+if $x(s) \in V$ (or $x(t) \in V$), the key of $s$ (of $t$) is 0 and the other
+one is uniform, and they have one owner with probability $n_0 / 2^{32}$, $n_0$
+being the keys of owner 0, which is within $2^{-32}$ of $1/p$. The pairs of
+(ii) are treated in the same way. $\square$
+
+Theorem 10.23 makes the trade-off of Corollary 10.13 quantitative. Indeed, the
+communication falls linearly with the weight of the edges that enter $V$,
+whereas the balance worsens with the collision probability $\kappa(V)$ of the
+classes, which is $1/N$ for Zobrist hashing and grows as $V$ merges the
+classes. The two bounds of (iii) and (iv) differ much: if the $m$ classes have
+equal sizes, $\kappa = 1/m$, and (iv) says only $\mathrm{lb} \ge p/m$, while
+(iii) guarantees a balanced load only for $m \gg p^2$. For $m$ classes thrown
+into $p$ bins, the largest bin holds about $m/p + \sqrt{2 (m/p) \ln p}$ of
+them, i.e., $\mathrm{lb} \approx 1 + \sqrt{2 \ln p \cdot (p - 1) \kappa}$ (we
+do not prove this, which is the maximum of $p$ Gaussian deviates of variance
+$\sigma^2$); this is the value that CZHDA$^*$ uses, and the factor $\sqrt{p}$
+of the bound in place of $\sqrt{2 \ln p}$ is a parameter.
+
+**Algorithm 10.11** (CZHDA$^*$: the coded kernel).
+
+```text
+ 1  function CODED-KERNEL(p, c, A, z, K)
+ 2     B ← the basis of {0}, or of V_A as at lines 3-6 of Algorithm 10.10
+ 3     J(ω, κ) ← (1 + c (1 − 1/p) ω)(1 + z √((p − 1) κ))      ▷ z = √(2 ln p)
+ 4     loop                                                   ▷ phase 1
+ 5        k(s) ← T x(s) for each state, T 64 rows uniform in V⊥ (KERNEL-TABLE)
+ 6        n(y) ← |{s ∈ E : k(s) = y}|; group the edges outside V by k(s) + k(t)
+ 7        for each of the K heaviest groups d, with w(d) edges, do
+ 8           J(d) ← J(ω − w(d) / |edges|, κ + Σ_y n(y) n(y + d) / N²)
+ 9        if no J(d) < J(ω, κ) then break
+10        INSERT(δ) into B, δ the change vector of an edge of the best group
+11     R ← KERNEL-TABLE(n, B)
+12     if p = 2^b then                                        ▷ phase 2
+13        Ψ ← α co + β σ², the linearization of J at the expectations of V
+14        for r ← 1 to b do
+15           draw 64 rows of V⊥ at a time, at most 16 times, until the one
+             of least Φ_r, ρ, has Φ_r(ρ) ≤ Φ_{r−1}
+16           the bit r of the key of R ← ρ
+17     return R
+```
+
+Here $\Phi_r$ is the conditional expectation of $\Psi$ when the first $r$ rows
+of the key are those chosen and the others are uniform in $V^\perp$, and
+$\alpha = c (1 + z \sigma_0)$, $\beta = (1 + c \, \mathrm{co}_0) z / (2
+\sigma_0)$ are the partial derivatives of $J$ at the expected CO
+$\mathrm{co}_0$ and the expected deviation $\sigma_0$ of phase 1, with respect
+to $\mathrm{co}$ and to $\sigma^2$. The quantities of lines 6 and 8 are exact,
+up to the event that two distinct classes take one 64-bit key.
+
+<a id="prop-10-24"></a>**Proposition 10.24** (Phase 1). Let $T$ be the key
+matrix of 64 rows of line 5. (i) Unless two distinct classes of the states of
+the sample, or two edges of distinct change vectors modulo $V$, take one key
+(which, by Lemma 10.11(ii), happens with probability at most $2^{-64}$ per
+pair), the groups of line 6 are the classes of the change vectors modulo $V$,
+and adding the change vector $\delta$ of a group $d$ to $V$ gives $\omega(V +
+\langle \delta \rangle) = \omega(V) - w(d) / |\mathit{edges}|$ and $N^2
+\kappa(V + \langle \delta \rangle) = N^2 \kappa(V) + \sum_y n(y) \, n(y + d)$;
+hence line 8 computes the value of each candidate subspace exactly. (ii) The
+value $J$ of the returned subspace is at most that of the start, and strictly
+smaller if some step is taken; the table vanishes on the start and on every
+group added, and therefore each move of a group added keeps its owner for all
+$p$. (iii) There are at most $n - \dim V_A$ steps, each costing $O(r^2 n / 64 +
+N_F + |\mathit{edges}| + K N)$ expected time, $r$ the rank and $N_F$ the
+features of all the states of the sample.
+
+*Proof.* (i) The key $T x(s)$ is a function of the class of $s$, and, as
+in the proof of Corollary 10.13(ii), two distinct classes have distinct keys
+except with probability $2^{-64}$; in the same way, $k(s) + k(t) = T \delta$
+depends only on the class of $\delta$ modulo $V$. Now, $x + x' \in V +
+\langle \delta \rangle$ if and only if $x + x' \in V$ or $x + x' + \delta \in
+V$; hence the classes of $V + \langle \delta \rangle$ are the unions $C \cup
+(C + \delta)$ of a class and of its translate (possibly absent from $E$), and
+the change vectors that enter the subspace are those of the class of $\delta$.
+The first equality follows; for the second, $(a + b)^2 = a^2 + b^2 + 2 a b$,
+and the ordered sum over $y$ counts each pair of merged classes twice, since
+$y + d \ne y$ for $d \ne 0$. (ii) Line 9 stops unless the value decreases, and
+Theorem 10.21(i) gives the moves, since $B$ only grows. (iii) Each step raises
+the rank by 1. A step computes the reduced basis and the table, the keys of
+the states, the counts in hash maps and, for each of the $K$ groups, a sum over
+at most $N$ classes. $\square$
+
+Hence `CZ:GRAZ` has a value at most that of AZ with the projection of
+GRAZHDA$^*$, and `CZ` at most that of Zobrist hashing, in the expectation over
+the draw of the table, and not only for the draw from the seed as in
+Proposition 10.22(iii). The second phase then replaces the draw by a choice. We
+recall that the method of conditional expectations turns an expectation into a
+choice that is not worse: if $E[\Psi] = E[E[\Psi | \rho]]$, some value of
+$\rho$ has $E[\Psi | \rho] \le E[\Psi]$.
+
+<a id="thm-10-25"></a>**Theorem 10.25** (Phase 2). Let $p = 2^b$, and let
+$\rho_1, \ldots, \rho_r$ be the first $r$ rows of the key, chosen in
+$V^\perp$, the other $b - r$ being independent and uniform in $V^\perp$. (i)
+With $\mathrm{cut}$ the edges whose ends differ in the first $r$ bits,
+$\mathrm{out}$ the other edges outside $V$, $G$ the groups of the states of
+$E$ by their first $r$ bits and $q = 2^{-(b - r)}$,
+$$\Phi_r = \alpha \frac{\mathrm{cut} + (1 - q)\,
+\mathrm{out}}{|\mathit{edges}|} + \beta \left(\frac{p}{N^2}\left(N^2 \kappa + q \left(\sum_G |G|^2 - N^2
+\kappa\right)\right) - 1\right) .$$
+(ii) For $\rho$ uniform in $V^\perp$, the mean of $\Phi_{r+1}$ with
+$\rho_{r+1} = \rho$ is $\Phi_r$; hence some row of $V^\perp$ has $\Phi_{r+1}
+\le \Phi_r$, and a uniform row has it with positive probability. (iii) If no
+row of line 15 exceeds the bound (`capped` false), then $\Psi$ of the returned
+table on the sample is at most $\Phi_0 = \alpha (1 - 1/p) \omega(V) + \beta (p
+- 1) \kappa(V)$, its mean over the tables that vanish on $V$. (iv) The table
+vanishes on $V$, and its owners are those of the first $b$ rows.
+
+*Proof.* (i) Given the chosen rows, an edge of $\mathrm{cut}$ has different
+owners whatever the other rows, an edge with $\delta \in V$ has the same
+owner, and an edge of $\mathrm{out}$ keeps its owner if and only if the $b - r$
+uniform rows vanish on $\delta$, which has probability $q$ by Lemma
+10.11(ii). In the same way, a pair of states of one class has one owner, a pair
+of distinct classes in one group has one owner with probability $q$, and a
+pair of distinct groups never; each class lies in one group, since the chosen
+rows are in $V^\perp$, and therefore the pairs of one class within the groups
+are $N^2 \kappa$. Then $\Psi$ is linear in $\mathrm{co}$ and in $\sum_i
+|S_i|^2$, and the expectation follows as in Theorem 10.23. (ii) If the rows
+$\rho_{r+1}, \ldots, \rho_b$ are uniform and independent, $\Phi_r$ is the
+expectation of $\Psi$, and by the law of total expectation it is the mean over
+$\rho_{r+1}$ of the conditional expectations $\Phi_{r+1}$. A uniform variable
+is at most its mean with positive probability. (iii) By induction, $\Phi_b \le
+\Phi_0$, and $\Phi_b$, with $q = 1$, is $\Psi$ of the table; $\Phi_0$ is
+Theorem 10.23(i) and (ii). (iv) Every row of the key is in $V^\perp$. $\square$
+
+We state plainly what we do not prove. The greedy of phase 1 has no
+approximation guarantee: choosing the subspace of a given collision probability
+that contains the heaviest change vectors is close to the minimum distance
+problems of linear codes, and we do not know whether $J$ is submodular in any
+useful sense. The value $z = \sqrt{2 \ln p}$ is that of a Gaussian
+approximation, and only $z = \sqrt{p}$ comes from a bound (Theorem 10.23(iii)).
+The guarantee of phase 2 holds for the linearization $\Psi$ and on the sample,
+not for $J$ or for the efficiency of the search; for $p$ not a power of 2, the
+owner is not a linear function of the key, and phase 2 is skipped. Finally, all
+the quantities are those of the sample, which is a prefix of the workload, and
+nothing bounds the CO or the LB of the whole search by them, as remarked in
+[§10.3](#sec-10-3).
+
+In the test `distributions`, we compare the means of the estimated CO and
+of $\sigma^2$ over 400 tables that vanish on the span of the 12 most frequent
+operators of a sample of the 15-puzzle with Theorem 10.23 (Exercise 10.15), and
+we check, for $p = 8$, that no row is capped and that $\Psi \le \Phi_0$, and
+that the value of `CZ` is below that of Zobrist hashing and that of `CZ:GRAZ`
+for $p = 6$ at most that of its start.
 
 ## 10.9 The automatic choice {#sec-10-9}
 
 `auto_distribution()`
-([`AutoDistribution.h:1522-1545`][AutoDistribution.h:1522-1545]) builds each
+([`AutoDistribution.h:1896-1919`][AutoDistribution.h:1896-1919]) builds each
 distribution of `auto_distribution_names()`
-([`AutoDistribution.h:1409`][AutoDistribution.h:1409]), i.e., the methods of
+([`AutoDistribution.h:1772`][AutoDistribution.h:1772]), i.e., the methods of
 this chapter with their parameters at a few values around the default,
 
 ```text
 Z  GAZ  GRAZ  GRAZS  GRAZE  FAZ:0.1  FAZ:0.3  FAZ:0.5  OZ:0.1  OZ:0.2  OZ:0.3
 DAHDA:0.2  DAHDA:0.3  DAHDA:0.5  AHDA:100  AHDA:1000  AHDA:10000
-KZ  KZ:GRAZS  KZ:GRAZE  KZ:DAHDA
+KZ  KZ:GRAZS  KZ:GRAZE  KZ:DAHDA  CZ  CZ:GRAZS
 ```
 
-(21 names; `OZP` and `KZ:GRAZ` are accepted by `make_distribution()` but
-are not among them), adds the distributions of `extra`, estimates each one
-on the sample among $p$ workers with the cost $c$, and returns the one of
-largest estimated efficiency.
+(23 names; `OZP`, `KZ:GRAZ` and the other starts of `KZ` and `CZ` are accepted
+by `make_distribution()` but are not among them), adds the distributions of
+`extra`, estimates each one on the sample among $p$ workers with the cost $c$,
+and returns the one of largest estimated efficiency.
 
-**Algorithm 10.11** (The automatic choice).
+**Algorithm 10.12** (The automatic choice).
 
 ```text
  1  function AUTO-DISTRIBUTION(m, p, c, extra)
@@ -1408,7 +1620,7 @@ largest estimated efficiency.
  5     return the table distribution of the table of best, named "auto:" and its name
 ```
 
-<a id="prop-10-23"></a>**Proposition 10.23** (The automatic choice). The
+<a id="prop-10-26"></a>**Proposition 10.26** (The automatic choice). The
 returned distribution has the table of a candidate of largest estimated
 efficiency among $p$ workers, the first in the order of the names and then of
 `extra` on ties, and therefore the owners of that candidate; HDA$^*$ with it
@@ -1429,12 +1641,13 @@ The choice rests on the correlation of the estimated with the actual efficiency
 found in section 5.2.1 of [[5]](Z-bibliography.md#ref-5). Besides the method,
 it also tunes the fractions of FAZHDA$^*$, OZHDA$^*$ and DAHDA$^*$ and the
 bound of AHDA$^*$, which the papers fix once for all the instances. Its cost is
-that of building the 21 candidates and of 21 estimates, of which the 4 kernel
+that of building the 23 candidates and of 23 estimates, of which the 4 kernel
 selections, each of up to 1024 steps of Proposition 10.22(iv), are by that
-bound the most expensive. In the test `distributions`, we check that the chosen
-name begins with `auto:` and that no candidate has a larger estimate, and we
-solve logistics-4-0 with the automatic distribution on 1 and 3 workers and
-blocks-6-2 with each candidate.
+bound the most expensive (the 2 coded kernels take at most as many steps as the
+rank they reach, Proposition 10.24(iii)). In the test `distributions`, we check
+that the chosen name begins with `auto:` and that no candidate has a larger
+estimate, and we solve logistics-4-0 with the automatic distribution on 1 and 3
+workers and blocks-6-2 with each candidate.
 
 ### The hand-made projections of the sliding-tile puzzles
 
@@ -1496,7 +1709,7 @@ Also, `--sample` sets the expansions of the sample (32768) and `--cost` the
 cost $c$ of a message (1). We offer the constructions on the domains that are
 an `AbstractFeatureDomain` or a `FeatureGroupDomain` (the puzzles, the grids
 and the planning tasks), and run on the C++ threads or over MPI
-([`tools/AStarBenchSolve.h:473-553`][AStarBenchSolve.h:473-553]). Each run
+([`tools/AStarBenchSolve.h:473-560`][AStarBenchSolve.h:473-560]). Each run
 prints the estimates of its distribution on the sample (the columns `estCO`,
 `estLB`, `sparsity` and `effesti`) next to the measured `CO`, `LB` and
 `LBstored` (the storage balance), and, with `--so 1`, the search overhead `SO`
@@ -1519,7 +1732,7 @@ well.
   are the first `num_expanded()` owners.
 * The operators are counted in an ordered map from their change sets, and
   the DTG edges in ordered maps from their pairs, which makes the
-  construction deterministic (Proposition 10.23) at the price of a
+  construction deterministic (Proposition 10.26) at the price of a
   logarithmic factor per move.
 * `estimate_table()` computes the hash of each state from its stored
   features, i.e., in $N_F$ lookups, and this keeps the two estimates of
@@ -1594,7 +1807,8 @@ Downward, for planning tasks, with the DTGs of the task and with the workload
 graph computed by a full run of A$^*$. We build them on a bounded sample of any
 `FeatureDomain`, for which the DTGs, the operators and the fluency are those of
 the moves of the sample, and the groups may be inferred. The weights of the
-sample in the cuts, the objective of efficiency, KZHDA$^*$ and the choice by
+sample in the cuts, the objective of efficiency, KZHDA$^*$, CZHDA$^*$ (with
+Theorems 10.23 and 10.25, on which it rests) and the choice by
 the estimate among all the constructions are ours, and we have no measurement
 of them yet ([§10.11](#sec-10-11)). Our reading of each distribution as a
 subspace of the kernel of a linear map ([§10.4](#sec-10-4)) makes precise the
@@ -1686,7 +1900,7 @@ KZHDA$^*$ in the test `distributions` is guaranteed by
 
 **Exercise 10.12** (`ctest -R PBeFS.distributions`). Show that
 `auto_distribution()` returns the table of a candidate of largest estimated
-efficiency ([Proposition 10.23](#prop-10-23)), and that HDA$^*$ with it, or
+efficiency ([Proposition 10.26](#prop-10-26)), and that HDA$^*$ with it, or
 with any construction, returns an optimal plan on a planning task (Proposition
 10.1); the test solves blocks-6-2 with each candidate and logistics-4-0 with
 the automatic choice, on 1 and 3 workers.
@@ -1705,30 +1919,39 @@ projection `quad` of the 24-puzzle (the center ignored) and that of
 that each gives to the positions of a tile. Which of them can keep a move
 of a tile into or out of the center on its worker?
 
+**Exercise 10.15** (`ctest -R PBeFS.distributions`). Using [Theorem
+10.23](#thm-10-23)(i) and (ii), compute the means of the estimated CO and of
+$\sigma^2$ among 8 workers over the tables that vanish on the span of the 12
+most frequent operators of a sample of the 15-puzzle, and explain why the test,
+which averages 400 tables drawn from consecutive seeds, can ask the first mean
+to within 0.01 but the second only to within a quarter of its value (hint: the
+variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
+
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
-[AStarBenchSolve.h:473-553]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L473-L553
+[AStarBenchSolve.h:473-560]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L473-L560
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
-[AutoDistribution.h:1010]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1010
-[AutoDistribution.h:1049-1106]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1049-L1106
-[AutoDistribution.h:1125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1125
-[AutoDistribution.h:1154]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1154
-[AutoDistribution.h:1191-1226]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1191-L1226
-[AutoDistribution.h:1237-1295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1237-L1295
-[AutoDistribution.h:1310-1326]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1310-L1326
-[AutoDistribution.h:1362-1402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1362-L1402
-[AutoDistribution.h:1409]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1409
-[AutoDistribution.h:1417-1506]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1417-L1506
-[AutoDistribution.h:1522-1545]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1522-L1545
-[AutoDistribution.h:168-672]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L168-L672
-[AutoDistribution.h:321-352]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L321-L352
-[AutoDistribution.h:457-671]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L457-L671
-[AutoDistribution.h:563]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L563
-[AutoDistribution.h:700-727]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L700-L727
-[AutoDistribution.h:943]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L943
-[AutoDistribution.h:943-1545]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L943-L1545
-[AutoDistribution.h:987]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L987
+[AutoDistribution.h:1021]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1021
+[AutoDistribution.h:1060-1117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1060-L1117
+[AutoDistribution.h:1136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1136
+[AutoDistribution.h:1165]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1165
+[AutoDistribution.h:1202-1237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1202-L1237
+[AutoDistribution.h:1248-1306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1248-L1306
+[AutoDistribution.h:1321-1337]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1321-L1337
+[AutoDistribution.h:1399-1427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1399-L1427
+[AutoDistribution.h:1567-1765]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1567-L1765
+[AutoDistribution.h:173-683]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L173-L683
+[AutoDistribution.h:1772]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1772
+[AutoDistribution.h:1783-1881]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1783-L1881
+[AutoDistribution.h:1896-1919]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1896-L1919
+[AutoDistribution.h:332-355]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L332-L355
+[AutoDistribution.h:468-682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L468-L682
+[AutoDistribution.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L574
+[AutoDistribution.h:711-738]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L711-L738
+[AutoDistribution.h:954]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954
+[AutoDistribution.h:954-1919]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954-L1919
+[AutoDistribution.h:998]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L998
 [Distribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h
 [Distribution.h:274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L274
 [Distribution.h:335]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335

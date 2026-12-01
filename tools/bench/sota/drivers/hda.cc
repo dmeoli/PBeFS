@@ -9,8 +9,7 @@
  * of the 15-puzzle, of the 24-puzzle or of multiple sequence alignment, and
  * prints the cost, the expansions, the generations and the seconds of the
  * search alone (neither the reading of the instance nor that of the pattern
- * databases), up to the time that the code records at its end, before the
- * sleep of 5 s with which each thread of HDAstarComb ends.
+ * databases), up to the end that the code records.
  *
  *     hda <domain> <file> <line> <algo> <threads> <dist> <closed> [<dir>]
  *
@@ -112,8 +111,7 @@ static int run( D & d , const std::string & algo , int threads , int dist ,
   }
  const double t0 = walltime();
  std::vector< typename D::State > path = s->search( init );
- // the end of the search as the code records it (wtime), since each
- // thread of HDAstarComb sleeps 5 s after it before the threads join
+ // the end of the search as the code records it, before its threads join
  const double t1 = s->wtime;
  if( path.empty() )
   std::printf( "sota-status: unsolvable\n" );

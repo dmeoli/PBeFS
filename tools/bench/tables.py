@@ -387,11 +387,14 @@ def sota(out):
               'the rest, the part of the iteration of bound d searched '
               'before the first solution, which depends on the order of the '
               'search and makes speedups superlinear.\n')
-        comp = collections.defaultdict(int)
+        bounds = {}                     # ( instance , bound ) -> expanded
         for r in cube:
             if r['kind'] == 'count' and r['variant'].startswith('dfs-') \
                     and r['expanded']:
-                comp[r['inst']] += int(r['expanded'])
+                bounds[(r['inst'], r['variant'])] = int(r['expanded'])
+        comp = collections.defaultdict(int)
+        for (i, _), e in bounds.items():
+            comp[i] += e
         print('| instance | search | cores | rep | length | expanded | '
               'complete | last | seconds |')
         print('|---|---|---|---|---|---|---|---|---|')

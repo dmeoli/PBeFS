@@ -33,7 +33,8 @@
 #     drivers/hda_mpi.cc (MPI), main/ being missing too, and the logging of   #
 #     the order of every expansion (ANALYZE_ORDER, defined at this commit in  #
 #     hdastar_comb.hpp, an analysis of section 3.1 of JAIR 2017) is turned    #
-#     off;                                                                    #
+#     off, as the sleep of 5 s with which each of its threads ends after the  #
+#     search;                                                                 #
 #   - search: the solver of the 15-puzzle is tiles/main_mdist.cc compiled     #
 #     with -DWIDTH=4 -DHEIGHT=4, as tiles/defs.sh gives;                      #
 #   - hog2: the main program is drivers/hog2.cpp, over the few sources of     #
@@ -176,8 +177,13 @@ build_hda() {
   fresh hda
   cp "$DRV/shim/dist_hash.hpp" "$b/"
   cd "$b"
-  sed -i 's|^#define ANALYZE_ORDER|// #define ANALYZE_ORDER|' hdastar_comb.hpp
-  ! grep -q '^#define ANALYZE_ORDER' hdastar_comb.hpp
+  sed -i -e 's|^#define ANALYZE_ORDER|// #define ANALYZE_ORDER|' \
+         -e 's|^\t\tsleep(5);|\t\t// sleep(5);|' hdastar_comb.hpp
+  if grep -q -e '^#define ANALYZE_ORDER' -e '^\s*sleep(5);' hdastar_comb.hpp
+  then
+    say "hda: hdastar_comb.hpp not changed"
+    exit 1
+  fi
   local fl="-std=c++11 $FLAGS -w -pthread -include cassert -I$b"
   compile "$CXX" "$fl" -- tiles.cc tiles24.cc msa/msa.cc utils.cc fatal.cc
   capped "$CXX" $fl -o "$BIN/hda" "$DRV/hda.cc" obj/*.o $JELINK

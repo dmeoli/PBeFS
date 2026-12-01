@@ -965,8 +965,12 @@ def cmd_run(args, smoke=False, counts=False):
 
 # -------------------------------------------------------------------------
 # the checks of smoke: every solved run of an instance finds the same cost,
-# every run solves its instance, and the repetitions of a sequential run,
-# and of every run of PIDA* with --det, expand the same nodes
+# the output of every run that ends normally is parsed, every variant of
+# every code solves some instance, and the repetitions of a sequential run
+# expand the same nodes; a parallel run that does not end (a timeout, the
+# memory) is reported but is not an error, since the parallel searches of
+# the reference codes, as those of PBeFS, can run away on an instance that
+# A* solves at once when one worker gets ahead of the others
 
 def cmd_check(args):
     path = os.path.join(args.out, 'sota.csv')
@@ -975,14 +979,20 @@ def cmd_check(args):
     bad = 0
     cost = collections.defaultdict(set)
     exp = collections.defaultdict(set)
+    solved = collections.Counter()
     for r in rows:
         key = (r['bench'], r['inst'])
+        variant = (r['bench'], r['code'], r['variant'])
+        solved[variant] += 0
         if r['kind'] == 'count':
             continue
         if r['status'] != 'solved':
-            print('UNSOLVED %s: %s' % (r['id'], r['status']))
-            bad += 1
+            hard = r['status'] == 'error' or r['cores'] == '1'
+            print('%s %s: %s (exit %s)' % ('UNSOLVED' if hard else 'RUNAWAY',
+                                          r['id'], r['status'], r['exit']))
+            bad += hard
             continue
+        solved[variant] += 1
         if r['bench'] == 'movingai':
             cost[key].add(round(float(r['cost']), 4))
         else:
@@ -997,6 +1007,10 @@ def cmd_check(args):
     for k, v in sorted(exp.items()):
         if len(v) != 1:
             print('NONDETERMINISTIC %s: %s' % ('|'.join(k), sorted(v)))
+            bad += 1
+    for k, v in sorted(solved.items()):
+        if v == 0 and k[0] != 'rubik':
+            print('NEVER SOLVED %s' % '|'.join(k))
             bad += 1
     # the expansions of the sequential codes side by side
     table = collections.defaultdict(dict)

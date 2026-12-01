@@ -287,9 +287,10 @@ void test_sorted_ddd( const std::string & data )
   const EightPuzzle any( EightPuzzle::korf_goal() );
   const auto dist = distances_from( any );
   int bad = 0;
-  for( const auto & [ s , g ] : dist )
-   any.for_each_successor( s , 0 , [ & ]( std::uint64_t t , int , int ) {
-    const int gap = g + 1 - dist.at( t );       // a copy of t from s
+  for( const auto & e : dist )
+   any.for_each_successor( e.first , 0 , [ & ]( std::uint64_t t , int ,
+                                                int ) {
+    const int gap = e.second + 1 - dist.at( t );       // a copy of t from s
     bad += ( gap != 0 ) && ( gap != 2 );
     } );
   check( ( dist.size() == 181440 ) && ( bad == 0 ) , "the copies of a "
@@ -298,9 +299,10 @@ void test_sorted_ddd( const std::string & data )
   const auto dh = distances_from( hanoi );
   int odd = 0;
   bad = 0;
-  for( const auto & [ s , g ] : dh )
-   hanoi.for_each_successor( s , 0 , [ & ]( std::uint64_t t , int , int ) {
-    const int gap = g + 1 - dh.at( t );
+  for( const auto & e : dh )
+   hanoi.for_each_successor( e.first , 0 , [ & ]( std::uint64_t t , int ,
+                                                  int ) {
+    const int gap = e.second + 1 - dh.at( t );
     bad += ( gap < 0 ) || ( gap > 2 );
     odd += gap == 1;
     } );

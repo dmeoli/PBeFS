@@ -607,20 +607,12 @@ class SlidingTile {
  /** It is the perfect hash of Korf and Schultze (2005), by which Burns et
   * al. (JAIR 2010) distributed the states of HDA*: as Jinnai and Fukunaga
   * (JAIR 2017) show, modulo the number of processors it depends on very
-  * few tiles, and it is kept as a poor work distribution to compare to. */
+  * few tiles, and it is kept as a poor work distribution to compare to. It
+  * is one word up to 20 cells and two words above (below \f$ 25! <
+  * 2^{84} \f$ for the 24-puzzle), which do not make the puzzle a
+  * PerfectHashDomain, whose hash is one word. */
 
- [[nodiscard]] std::uint64_t perfect_hash( state_type s ) const noexcept
-  requires( cells <= 20 ) {
-  return( rank_of( s ) );
-  }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the same rank above 20 cells, on two words, below \f$ 25! < 2^{84}
- /// \f$ for the 24-puzzle; it does not make the puzzle a
- /// PerfectHashDomain, whose hash is one word
-
- [[nodiscard]] Word128 perfect_hash( state_type s ) const noexcept
-  requires( cells > 20 ) {
+ [[nodiscard]] rank_type perfect_hash( state_type s ) const noexcept {
   return( rank_of( s ) );
   }
 

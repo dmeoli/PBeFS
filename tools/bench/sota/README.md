@@ -122,8 +122,11 @@ machine that its process did not use: a run where the others kept more than
 `--busy-max` cores busy is written to `disturbed.csv` instead of `sota.csv`
 and made again, and after three such runs in a row, or a machine busy for
 `--wait-max` seconds, or a file `STOP` in the directory of the results, the
-campaign stops itself. A run already in `sota.csv` is not made again, so
-that the same command resumes the campaign.
+campaign stops itself; it stops as well, with the run it is making, on
+`kill <PID>` (the PID that `launch.sh` writes in `launch.pid`). A run
+already in `sota.csv` is not made again, so that the same command resumes
+the campaign, and `--core-offset` leaves out the first cores of the node
+when they are not free.
 
 Every run is repeated `--reps` times (3 by default, each in a process of
 its own), and the tables give, for each code, variant and number of cores,

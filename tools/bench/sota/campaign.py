@@ -391,6 +391,8 @@ def plan(args):
                                          'heap'], 'astarbench', None),
             ('pbnf', 'astar', [bins + '/pbnf-tiles_search', 'astar'], 'pbnf',
              burns),
+            ('pbnf-jinnai', 'astar', [bins + '/pbnf-jinnai-tiles_search',
+                                      'astar'], 'pbnf', burns),
             ('search', 'astar', [bins + '/search-15md', 'astar'], 'search',
              burns),
             ('hog2', 'astar', [bins + '/hog2', 'tiles', korf, str(i),
@@ -530,6 +532,9 @@ def plan(args):
                 add(Run(b, 'pbnf', 'astar', i, 1,
                         [bins + '/pbnf-grid_search', 'astar'], 'pbnf', to,
                         g, rep=rep, family='grid'))
+                add(Run(b, 'pbnf-jinnai', 'astar', i, 1,
+                        [bins + '/pbnf-jinnai-grid_search', 'astar'], 'pbnf',
+                        to, g, rep=rep, family='grid'))
                 for t in TALL:
                     rs = [
                         ('pbefs', 'hda-Z', a + ['--algo', 'hda', '--dist',
@@ -732,6 +737,20 @@ def command(args, r, perf_file=None):
     return ['bash', '-c', shell, 'run'] + inner, env
 
 
+# the run being made: timeout puts it in a process group of its own, which
+# a stop of the campaign must stop too
+RUNNING = []
+
+
+def stop(*_):
+    for pid in RUNNING:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    sys.exit(130)
+
+
 def execute(args, r, raw_dir, check_load):
     """makes the run, returns its row (None if it was disturbed)"""
     os.makedirs(raw_dir, exist_ok=True)
@@ -750,7 +769,9 @@ def execute(args, r, raw_dir, check_load):
         p = subprocess.Popen(argv, stdin=stdin, stdout=out,
                              stderr=subprocess.STDOUT, env=full_env,
                              cwd=args.work)
+        RUNNING.append(p.pid)
         _, status, ru = os.wait4(p.pid, 0)
+        RUNNING.remove(p.pid)
     wall = time.time() - t0
     b1, _ = cpu_jiffies()
     if r.stdin:
@@ -848,8 +869,6 @@ def take_marker(args):
         except OSError:
             pass
     atexit.register(drop)
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, lambda *_: sys.exit(130))
     return True
 
 
@@ -885,6 +904,8 @@ def append(path, row):
 
 
 def cmd_run(args, smoke=False, counts=False):
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, stop)
     os.makedirs(args.out, exist_ok=True)
     runs = plan(args)
     if counts:
@@ -1000,8 +1021,9 @@ def cmd_estimate(args):
             s /= 14
         if r.cores > 1:
             s = s / (0.6 * r.cores) + 0.3
-        tot[r.bench] += min(s + 0.5, r.timeout)
-        n[r.bench] += 1
+        b = r.bench + (' (counts)' if r.kind == 'count' else '')
+        tot[b] += min(s + 0.5, r.timeout)
+        n[b] += 1
     for b in sorted(tot):
         print('%-16s %7d runs %8.1f h' % (b, n[b], tot[b] / 3600))
     print('%-16s %7d runs %8.1f h' % ('total', sum(n.values()),

@@ -1466,6 +1466,18 @@ the start of the process, the reading of the instance, the construction of the
 of the search. We remark that the table is a placeholder until the campaign is
 run on an idle machine.
 
+The comparison with the codes of the papers (the PBNF of Burns et
+al. [[3]](Z-bibliography.md#ref-3), its fork and the HDA$^*$ of Jinnai and
+Fukunaga [[5]](Z-bibliography.md#ref-5), the A$^*$ of Burns et al. of 2012 and
+hog2) is a campaign of its own, in [`tools/bench/sota`][sota], which builds
+each code at a fixed commit, runs it on the benchmarks of its paper (the
+15-puzzle, the 24-puzzle with the tables of Korf and Felner, the random grids
+of both papers, the alignments of sequences, the maps of Moving AI and, for
+PBeFS alone, the Rubik's cube of Korf) and writes its records in the format of
+`AStarBench`; its README says what each code reproduces of its paper and what
+it does not, and the protocol of the timings (the machine at rest, the A/A
+repetitions, the counters of `perf stat`).
+
 ## 9.9 Notes and references {#sec-9-9}
 
 The ownership of a state by a hash comes from PRA$^*$ of Evett et al., and the
@@ -1659,4 +1671,5 @@ hand-made projection.
 [SlidingTile.h:395-480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L395-L480
 [SlidingTile.h:420-431]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L420-L431
 [SlidingTile.h:590-603]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L590-L603
+[sota]: https://github.com/dmeoli/PBeFS/tree/main/tools/bench/sota
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

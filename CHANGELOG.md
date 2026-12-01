@@ -30,6 +30,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pancakes, TopSpin and the cube, on every entry, with the same counts), and
   in the case rubik-pdb the tables of Korf modulo 3 and compressed by 2, 4
   and 8
+- tools/bench/sota, the campaign that times PBeFS against the codes of the
+  papers on their benchmarks: fetch.sh builds PBNF of Burns et al. and its
+  fork by Jinnai and Fukunaga, Hash-Distributed-Astar of Jinnai and
+  Fukunaga (with the drivers its repository lacks, and the tables of Korf
+  and Felner of its 24-puzzle written by PatternTable), the A* and IDA* of
+  Burns et al. (SoCS 2012) and hog2 at fixed commits, out of tree, with the
+  same flags as PBeFS; instances.py writes the 15-puzzle, the 24-puzzle, the
+  random grids of both papers, the alignments of sequences and the maps of
+  Moving AI in the format of each code; campaign.py runs them and the
+  Rubik's cube of Korf on one and two NUMA nodes, each run under numactl,
+  ulimit and timeout, with the machine checked at rest before and during
+  each run, the marker of a timed run, A/A repetitions, perf stat, resumption
+  and its own stop, its records in the columns of AStarBench; tables.py gives
+  the medians with their intervals, the ratios to PBeFS, the speedups, the
+  A/A noise, the counters per expansion and the complete iterations of IDA*
+  apart from the last one; the job sota of the CI builds everything and runs
+  the whole plan on small instances, checking costs and determinism.
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

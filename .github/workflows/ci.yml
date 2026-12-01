@@ -24,6 +24,10 @@
 #    with g++ 15 and with the LLVM of macOS, its test run, and its interface  #
 #    checked against the one that its script writes.                          #
 #                                                                             #
+#    The job sota builds the reference codes of tools/bench/sota and runs the #
+#    whole plan of that campaign on its small instances, checking the costs  #
+#    and the determinism of the sequential runs.                              #
+#                                                                             #
 #    On a pull request, the lines that it changes are checked in the style of #
 #    the repository code-style, whose action posts the changes that put them  #
 #    there as suggestions on them.                                            #

@@ -1030,7 +1030,20 @@ of Dial [[65]](#ref-65) by layers on the table itself, in parallel on any
 runtime. This function serves any abstraction whose states are ranked and whose
 edges have small integer costs. `PermutationHeuristic` takes the maximum (or
 the sum) of several tables, and `PDBDomain` gives any Domain that heuristic
-besides the one it has.
+besides the one it has. A table may also store, in place of each distance, the
+least distance of each group of $C$ consecutive ranks (the parameter `C` of
+`AbstractionTable`), which is the compression by division of Felner et al.
+[[24]](#ref-24) and keeps the maximum of the tables admissible but not
+consistent, or the distances modulo 3 in 1.6 bits each (`Mod3Table`), after
+Breyer and Korf [[25]](#ref-25). The residues need every move of cost 1 with
+its inverse among the moves, so that the distances of two neighbors of the
+abstract space differ by at most one; the value of a table at a successor then
+follows from its value at the parent and from the residue of the successor, and
+only the value of the start is found by a descent to a goal. Since the maximum
+of several tables cannot be followed in this way (the table that attains it may
+change), `RelativePDBDomain` keeps the value of each table in the state, one
+byte per table, and a search with it, IDA*, A* or HDA* alike, expands and
+generates exactly the nodes it does with the tables of the distances.
 
 As permutation puzzles, the library has the pancakes of Dweighter
 [[63]](#ref-63) and their burned variant (`Pancake.h`), with the gap heuristic
@@ -1042,18 +1055,20 @@ of moves of Korf [[59]](#ref-59) (`TreeOperatorDomain`, which `IDAStar` and
 `ParallelIDAStar` use). As heuristic, the cube takes his three tables, the
 corners and two sets of six edges. Here the tests check the size of his search
 tree at each depth, and the size, largest value and mean of each table, against
-his paper, and `data/rubik` holds his ten instances. Furthermore, the Towers of
-Hanoi with four pegs (`TowersOfHanoi.h`) take the additive tables of ranges of
-disks of Felner, Korf and Hanan [[23]](#ref-23) on the same construction. In
-`data/hanoi` are the 20 instances of 20 disks of Siag et al. [[57]](#ref-57).
-The sliding-tile puzzles keep the tables of `PatternDatabase.h`, since their
-encodings relative to the Manhattan distance and their blank minimized need the
-structure of the puzzle. Finally, `DimacsGraph.h` reads the road graphs of the
-9th DIMACS Implementation Challenge [[64]](#ref-64) into an `ExplicitGraph`,
-with the consistent heuristic of the great-circle distance scaled by the least
-ratio of the length of an arc to that of its ends; `data/dimacs` holds a small
-synthetic graph in their format, and `tools/bench/fetch_dimacs.sh` downloads
-the real ones.
+his paper, and `data/rubik` holds his ten instances; `PDBBench --puzzle rubik`
+counts the nodes of IDA* on them, or of each of its iterations, with the
+corners and two sets of up to eight edges stored by any of the tables above.
+Furthermore, the Towers of Hanoi with four pegs (`TowersOfHanoi.h`) take the
+additive tables of ranges of disks of Felner, Korf and Hanan [[23]](#ref-23) on
+the same construction. In `data/hanoi` are the 20 instances of 20 disks of Siag
+et al. [[57]](#ref-57). The sliding-tile puzzles keep the tables of
+`PatternDatabase.h`, since their encodings relative to the Manhattan distance
+and their blank minimized need the structure of the puzzle. Finally,
+`DimacsGraph.h` reads the road graphs of the 9th DIMACS Implementation
+Challenge [[64]](#ref-64) into an `ExplicitGraph`, with the consistent
+heuristic of the great-circle distance scaled by the least ratio of the length
+of an arc to that of its ends; `data/dimacs` holds a small synthetic graph in
+their format, and `tools/bench/fetch_dimacs.sh` downloads the real ones.
 
 ## Classical planning
 

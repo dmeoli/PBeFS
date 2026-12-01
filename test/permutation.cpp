@@ -3,7 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The cases of the tester of PBeFS [see test.cpp] for the permutation
- * puzzles, the Rubik's cube, the Towers of Hanoi and the parallel IDA*.
+ * puzzles, the Rubik's cube, the tables modulo 3 and compressed, the Towers
+ * of Hanoi and the parallel IDA*.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -475,11 +476,62 @@ void test_rubik( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// true if the table m holds the residues of the distances of p, every
+// distance follows from the residues alone (on every step-th rank), and
+// every step to a neighbor from the residue of the neighbor
+
+template< class P , class M >
+static bool residues_ok( const P & p , const M & m , std::uint64_t step )
+{
+ const std::uint64_t n = p.table().size();
+ if( m.table().size() != n )
+  return( false );
+ for( std::uint64_t r = 0 ; r < n ; ++r ) {
+  const unsigned h = p.table()[ r ];
+  if( h == 255 )
+   continue;
+  if( m.table().residue( r ) != h % 3 )
+   return( false );
+  if( r % step != 0 )
+   continue;
+  if( relative_value( m.space() , m.table() , r ) != h )
+   return( false );
+  bool ok = true;
+  p.space().for_each_predecessor( r , [ & ]( std::uint64_t q , unsigned ) {
+   ok = ok && ( relative_step( h , m.table().residue( q ) ) ==
+                p.table()[ q ] );
+   } );
+  if( ! ok )
+   return( false );
+  }
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// true if each entry of the compressed table c is the least distance of
+// its group of C ranks of p, and at most the distance of each of them
+
+template< unsigned C , class P , class Q >
+static bool least_ok( const P & p , const Q & c )
+{
+ const std::uint64_t n = p.table().size();
+ for( std::uint64_t g = 0 ; g * C < n ; ++g ) {
+  unsigned m = 255;
+  for( std::uint64_t r = g * C ; r < std::min( n , ( g + 1 ) * C ) ; ++r )
+   m = std::min( m , p.table()[ r ] );
+  for( std::uint64_t r = g * C ; r < std::min( n , ( g + 1 ) * C ) ; ++r )
+   if( c.table()[ r ] != m )
+    return( false );
+  }
+ return( c.table().size() == n );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the tables of Korf (1997) for Rubik's cube: their sizes, largest values
 // and means, against those of his paper (88179840 entries of mean 8.764
 // and largest value 11; 42577920 of mean 7.668 and largest 10)
 
-void test_rubik_pdb( const std::string & )
+void test_rubik_pdb( const std::string & data )
 {
  #if ! defined( NDEBUG ) || ( defined( ADS_CONTRACTS ) && ADS_CONTRACTS )
   check( true , "the tables of Korf only in an optimized build without the "
@@ -518,6 +570,432 @@ void test_rubik_pdb( const std::string & )
                   r.cost , "PIDA* with the tables of Korf, walk of 10, seed "
                   + std::to_string( seed ) );
   }
+
+ // the same tables modulo 3: every residue, the values from the residues
+ // alone on 1 entry in 9973, the heuristic of the 10 instances of Korf, and
+ // IDA* with the same counts
+ using M = BasicRubikPDBHeuristic< Mod3Table >;
+ const M m( h );
+ bool ok = true;
+ for( std::size_t i = 0 ; i < 3 ; ++i ) {
+  const auto & p = h.pdbs()[ i ];
+  const auto & q = m.pdbs()[ i ];
+  for( std::uint64_t r = 0 ; r < p.table().size() ; ++r )
+   ok = ok && ( q.table().residue( r ) == p.table()[ r ] % 3 );
+  for( std::uint64_t r = 0 ; r < p.table().size() ; r += 9973 )
+   ok = ok && ( relative_value( q.space() , q.table() , r ) ==
+                p.table()[ r ] );
+  }
+ check( ok && ( h.bytes() == 86667840 ) && ( m.bytes() == 34667136 ) ,
+        "the tables of Korf modulo 3, 34667136 bytes against 86667840: "
+        "every residue, and the values from the residues alone" );
+ std::ifstream in( data + "/rubik/korf10.txt" );
+ int n = 0 , sum = 0;
+ for( std::string line ; std::getline( in , line ) ; )
+  if( ! line.empty() ) {
+   const RubiksCube d( RubiksCube::scramble( line ) );
+   const RelativePDBDomain< RubiksCube , M , 3 > e( d , m );
+   ok = ok && ( e.heuristic( e.initial_state() ) ==
+                int( h( d.initial_state() ) ) );
+   sum += int( h( d.initial_state() ) );
+   ++n;
+   }
+ check( ok && ( n == 10 ) , "the heuristic of the 10 instances of Korf from "
+        "the residues, " + std::to_string( sum ) + " in all" );
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const RubiksCube d( RubiksCube::random_walk( 11 , seed ) );
+  const PDBDomain< RubiksCube , RubikPDBHeuristic > e( d , h );
+  const RelativePDBDomain< RubiksCube , M , 3 > f( d , m );
+  const auto a = idastar( e );
+  const auto b = idastar( f );
+  check_solution( f , b , a.cost , "IDA* with the tables of Korf modulo 3, "
+                  "walk of 11, seed " + std::to_string( seed ) );
+  check( ( a.stats.expanded == b.stats.expanded ) &&
+         ( a.stats.generated == b.stats.generated ) ,
+         "IDA* with the tables of Korf modulo 3 expands and generates as "
+         "many nodes, walk of 11, seed " + std::to_string( seed ) + " (" +
+         std::to_string( b.stats.generated ) + " generated)" );
+  }
+
+ // the same tables compressed by 2, 4 and 8: the least value of each
+ // group, the means, and IDA* optimal, its last complete iteration no
+ // smaller
+ const BasicRubikPDBHeuristic< AbstractionTable< 4 , 2 > > c2( h );
+ const BasicRubikPDBHeuristic< AbstractionTable< 4 , 4 > > c4( h );
+ const BasicRubikPDBHeuristic< AbstractionTable< 4 , 8 > > c8( h );
+ const auto avg = [ & ]( const auto & t ) {
+  const auto hist = t.histogram();
+  double x = 0;
+  for( std::size_t v = 0 ; v < hist.size() ; ++v )
+   x += double( v ) * double( hist[ v ] );
+  return( x / double( t.size() ) );
+  };
+ for( std::size_t i = 0 ; i < 3 ; ++i ) {
+  std::ostringstream os;
+  os << "the table " << i << " of Korf compressed by 2, 4 and 8: the least "
+     << "value of each group, the means " << avg( c2.pdbs()[ i ].table() )
+     << ", " << avg( c4.pdbs()[ i ].table() ) << " and "
+     << avg( c8.pdbs()[ i ].table() );
+  check( least_ok< 2 >( h.pdbs()[ i ] , c2.pdbs()[ i ] ) &&
+         least_ok< 4 >( h.pdbs()[ i ] , c4.pdbs()[ i ] ) &&
+         least_ok< 8 >( h.pdbs()[ i ] , c8.pdbs()[ i ] ) , os.str() );
+  }
+ check( ( c2.bytes() == 86667840 / 2 ) && ( c4.bytes() == 86667840 / 4 ) &&
+        ( c8.bytes() == 86667840 / 8 ) ,
+        "the tables of Korf compressed by 2, 4 and 8, in bytes" );
+ for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
+  const RubiksCube d( RubiksCube::random_walk( 10 , seed ) );
+  const PDBDomain< RubiksCube , RubikPDBHeuristic > e( d , h );
+  const PDBDomain< RubiksCube , decltype( c8 ) > f( d , c8 );
+  const auto a = idastar( e );
+  check_solution( f , idastar( f ) , a.cost , "IDA* with the tables of Korf "
+                  "compressed by 8, walk of 10, seed " +
+                  std::to_string( seed ) );
+  check( cost_bounded_dfs( f , a.cost - 1 ).stats.expanded >=
+         cost_bounded_dfs( e , a.cost - 1 ).stats.expanded ,
+         "the last complete iteration of IDA* expands no fewer nodes with "
+         "the tables compressed by 8, walk of 10, seed " +
+         std::to_string( seed ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables of the permutation puzzles modulo 3 and compressed by
+// division: the residues against the distances on every entry, the
+// distances from the residues alone, the searches with RelativePDBDomain
+// against those with the distances (the same counts), the least distance
+// of each group, its searches and the files
+
+// a puzzle of 4 positions whose only move is a rotation by one (and, if
+// Back, its inverse), of cost Cost: a space that is not reversible unless
+// Back and Cost is 1
+
+template< bool Back , int Cost >
+struct Rotor {
+ using state_type = std::array< std::uint8_t , 4 >;
+ using cost_type = int;
+ state_type initial_state( void ) const {
+  return( state_type{ 1 , 2 , 3 , 0 } );
+  }
+ bool is_goal( const state_type & s ) const {
+  return( s == state_type{ 0 , 1 , 2 , 3 } );
+  }
+ std::uint64_t hash( const state_type & s ) const {
+  return( bytes_hash( s.data() , s.size() ) );
+  }
+ int heuristic( const state_type & ) const { return( 0 ); }
+ template< class F >
+ void for_each_successor( const state_type & s , int , F && f ) const {
+  f( state_type{ s[ 1 ] , s[ 2 ] , s[ 3 ] , s[ 0 ] } , Cost , 0 );
+  if( Back )
+   f( state_type{ s[ 3 ] , s[ 0 ] , s[ 1 ] , s[ 2 ] } , Cost , 0 );
+  }
+ std::vector< PermutationGroup > permutation_groups( void ) const {
+  return( std::vector< PermutationGroup >{ PermutationGroup{ 4 , 1 ,
+                                                             false } } );
+  }
+ std::vector< PermutationMove > permutation_moves( void ) const {
+  std::vector< PermutationMove > v( 1 );
+  v[ 0 ].from = { { 1 , 2 , 3 , 0 } };
+  v[ 0 ].cost = Cost;
+  if( Back ) {
+   v.push_back( v[ 0 ] );
+   v[ 1 ].from = { { 3 , 0 , 1 , 2 } };
+   }
+  return( v );
+  }
+ void permutation_of( const state_type & s , unsigned , std::uint8_t * o ,
+                      std::uint8_t * r ) const {
+  for( int i = 0 ; i < 4 ; ++i ) {
+   o[ i ] = s[ i ];
+   r[ i ] = 0;
+   }
+  }
+ template< class F >
+ void for_each_goal_permutation( unsigned , F && f ) const {
+  const std::uint8_t o[ 4 ] = { 0 , 1 , 2 , 3 } , r[ 4 ] = {};
+  f( o , r );
+  }
+ };
+
+// IDA* and A* on the start s of d with the tables of distances h and with
+// those of the residues m, of K tables at most: the same costs and counts
+
+template< unsigned K , class D , class H , class M >
+static void same_counts( const D & d , const H & h , const M & m ,
+                         const std::string & what )
+{
+ const PDBDomain< D , H > e( d , h );
+ const RelativePDBDomain< D , M , K > r( d , m );
+ check( r.heuristic( r.initial_state() ) == e.heuristic( e.initial_state() ) ,
+        what + ": the same heuristic of the start" );
+ const auto ie = idastar( e );
+ const auto ir = idastar( r );
+ check_solution( r , ir , ie.cost , what + ": IDA* with the residues" );
+ check( ( ir.stats.expanded == ie.stats.expanded ) &&
+        ( ir.stats.generated == ie.stats.generated ) ,
+        what + ": IDA* expands and generates as many nodes (" +
+        std::to_string( ir.stats.expanded ) + " and " +
+        std::to_string( ie.stats.expanded ) + ")" );
+ const auto ae = astar( e );
+ const auto ar = astar( r );
+ check_solution( r , ar , ae.cost , what + ": A* with the residues" );
+ check( ar.stats.expanded == ae.stats.expanded ,
+        what + ": A* expands as many nodes (" +
+        std::to_string( ar.stats.expanded ) + " and " +
+        std::to_string( ae.stats.expanded ) + ")" );
+ }
+
+void test_compressed_pdb( const std::string & )
+{
+ // the pancakes: two tables of 4 of 7 pancakes, against the distances on
+ // all their entries and on all the stacks
+ using P7 = PancakePuzzle< 7 >;
+ const P7 any( P7::random( 1 ) );
+ P7::state_type id{};
+ for( int i = 0 ; i < 7 ; ++i )
+  id[ i ] = std::uint8_t( i );
+ const auto dist = distances_from( any , { id } );
+ using Byte = PermutationPDB< LexRanking , 8 >;
+ using Mod3 = PermutationPDB< LexRanking , 8 , Mod3Table >;
+ const Byte p( any , 0 , { 0 , 1 , 2 , 3 } , 2 ) ,
+            q( any , 0 , { 3 , 4 , 5 , 6 } , 2 );
+ const Mod3 mp( any , 0 , { 0 , 1 , 2 , 3 } , 2 ) , mq( q );
+ check( residues_ok( p , mp , 1 ) && residues_ok( q , mq , 1 ) ,
+        "pancakes: the residues of two tables, built and converted, on all "
+        "their entries" );
+ check( ( mp.table().bytes() == ( 840 + 4 ) / 5 ) &&
+        ( p.table().bytes() == 840 ) , "pancakes: 168 bytes against 840" );
+ const PermutationHeuristic< P7 > hb( any , { p , q } );
+ using HM = PermutationHeuristic< P7 , LexRanking , 8 , Mod3Table >;
+ using RD = RelativePDBDomain< P7 , HM >;
+ const HM hm( any , { mp , mq } );
+ const HM hc( hb );
+ const RD rd( any , hm );
+ bool ok = true , step = true;
+ for( const auto & [ s , ds ] : dist ) {
+  ok = ok && ( hm( s ) == hb( s ) ) && ( hc( s ) == hb( s ) ) &&
+       ( rd.heuristic( rd.make( s ) ) == std::max< int >( any.heuristic( s ) ,
+                                                         int( hb( s ) ) ) );
+  rd.for_each_successor( rd.make( s ) , 0 , [ & ]( const auto & t , int ,
+                                                    int ht ) {
+   std::uint8_t v[ 2 ];
+   hb.values( t.state , v );
+   step = step && ( t.h[ 0 ] == v[ 0 ] ) && ( t.h[ 1 ] == v[ 1 ] ) &&
+          ( ht == std::max< int >( any.heuristic( t.state ) ,
+                                   int( hb( t.state ) ) ) );
+   } );
+  }
+ check( ok , "pancakes: the maximum from the residues on the 5040 stacks" );
+ check( step , "pancakes: the values of each successor from its parent" );
+ int k = 0;
+ for( const auto & [ s , ds ] : dist )
+  if( ( k++ % 701 ) == 0 )
+   same_counts< 4 >( P7( s ) , hb , hm , "pancakes, stack " +
+                     std::to_string( k ) );
+
+ // HDA* with the residues, optimal on the executors
+ for( unsigned t : case_workers( { 1 , 3 , 8 } , { 1 , 3 } ) ) {
+  ParallelOptions po;
+  po.threads = t;
+  const P7 d( P7::random( 5 ) );
+  const RD r( d , hm );
+  const int c = dist.at( d.initial_state() );
+  const ZobristDistribution< RD > z( r );
+  check_solution( r , HDAStar< RD , ZobristDistribution< RD > ,
+                               ADS::ThreadPool >( r , z , po ).solve() , c ,
+                  "pancakes: HDA* with the residues, threads, p " +
+                  std::to_string( t ) );
+  #ifdef PBEFS_HAS_OPENMP
+   check_solution( r , HDAStar< RD , ZobristDistribution< RD > ,
+                                ADS::OpenMPExecutor >( r , z , po ).solve() ,
+                   c , "pancakes: HDA* with the residues, OpenMP, p " +
+                   std::to_string( t ) );
+  #endif
+  #ifdef PBEFS_HAS_FASTFLOW
+   check_solution( r , HDAStar< RD , ZobristDistribution< RD > ,
+                                ADS::FastFlowExecutor >( r , z ,
+                                                         po ).solve() ,
+                   c , "pancakes: HDA* with the residues, FastFlow, p " +
+                   std::to_string( t ) );
+  #endif
+  }
+
+ // the burned pancakes (orientations modulo 2) and TopSpin (two goals)
+ using B5 = BurnedPancakePuzzle< 5 >;
+ const B5 bany( B5::random( 1 ) );
+ const PermutationPDB< TreeRanking , 8 > bp( bany , 0 , { 0 , 1 , 2 } , 1 );
+ const PermutationPDB< TreeRanking , 8 , Mod3Table > bm( bp );
+ check( residues_ok( bp , bm , 1 ) , "burned pancakes: the residues of a "
+        "table of 3 on all its entries" );
+ const PermutationHeuristic< B5 , TreeRanking > bh( bany , { bp } );
+ const PermutationHeuristic< B5 , TreeRanking , 8 , Mod3Table > bmh( bh );
+ for( std::uint64_t seed = 2 ; seed <= 4 ; ++seed )
+  same_counts< 1 >( B5( B5::random( seed ) ) , bh , bmh ,
+                    "burned pancakes, seed " + std::to_string( seed ) );
+ using T8 = TopSpin< 8 , 4 >;
+ const T8 tany( T8::random( 1 , 10 ) );
+ const PermutationPDB< LexRanking , 8 > tp( tany , 0 , { 0 , 1 , 2 , 3 , 4 } ,
+                                            2 );
+ const PermutationPDB< LexRanking , 8 , Mod3Table > tm( tp );
+ check( residues_ok( tp , tm , 1 ) , "TopSpin: the residues of a table of 5 "
+        "on all its entries, with two goals" );
+ const PermutationHeuristic< T8 > th( tany , { tp } );
+ const PermutationHeuristic< T8 , LexRanking , 8 , Mod3Table > tmh( th );
+ for( std::uint64_t seed = 2 ; seed <= 4 ; ++seed )
+  same_counts< 1 >( T8( T8::random( seed , 12 ) ) , th , tmh ,
+                    "TopSpin, seed " + std::to_string( seed ) );
+
+ // the corners and edges of the cube: 4 corners and two sets of 4 edges
+ const RubiksCube c;
+ std::vector< PermutationPDB< LexRanking , 4 > > v;
+ v.emplace_back( c , 0 , std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 } , 0 );
+ v.emplace_back( c , 1 , std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 } , 0 );
+ v.emplace_back( c , 1 , std::vector< std::uint8_t >{ 4 , 5 , 6 , 7 } , 0 );
+ const PermutationHeuristic< RubiksCube , LexRanking , 4 > ch( c , v );
+ using CM = PermutationHeuristic< RubiksCube , LexRanking , 4 , Mod3Table >;
+ const CM cm( ch );
+ check( residues_ok( v[ 0 ] , cm.pdbs()[ 0 ] , 3 ) &&
+        residues_ok( v[ 1 ] , cm.pdbs()[ 1 ] , 7 ) ,
+        "the cube: the residues of 4 corners and of 4 edges" );
+ check( ( cm.bytes() == ( 136080 + 4 ) / 5 + 2 * ( 190080 / 5 ) ) &&
+        ( ch.bytes() == 136080 / 2 + 2 * ( 190080 / 2 ) ) ,
+        "the cube: 1.6 bits against 4 bits per entry" );
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const RubiksCube d( RubiksCube::random_walk( 6 , seed ) );
+  same_counts< 3 >( d , ch , cm , "the cube, walk " +
+                    std::to_string( seed ) );
+  using CD = RelativePDBDomain< RubiksCube , CM , 3 >;
+  const CD r( d , cm );
+  PIDAOptions o;
+  o.threads = 3;
+  check_solution( r , ParallelIDAStar< CD >( r , o ).solve() ,
+                  idastar( r ).cost , "the cube: PIDA* with the residues, "
+                  "walk " + std::to_string( seed ) );
+  }
+
+ // the refusals: a space that is not reversible, more tables than K, a
+ // saturated entry
+ const auto refused = [ & ]< class F >( F && f ) {
+  try {
+   f();
+   }
+  catch( std::invalid_argument & ) {
+   return( true );
+   }
+  return( false );
+  };
+ check( refused( [] {
+         const Rotor< false , 1 > d;
+         const PermutationPDB< LexRanking , 8 , Mod3Table > x( d , 0 ,
+                                                               { 0 , 1 } );
+         } ) && refused( [] {
+         const Rotor< true , 2 > d;
+         const PermutationPDB< LexRanking , 8 , Mod3Table > x( d , 0 ,
+                                                               { 0 , 1 } );
+         } ) && ! refused( [] {
+         const Rotor< true , 1 > d;
+         const PermutationPDB< LexRanking , 8 , Mod3Table > x( d , 0 ,
+                                                               { 0 , 1 } );
+         } ) , "the residues refuse a space that is not reversible" );
+ check( refused( [ & ] {
+         const RelativePDBDomain< P7 , HM , 1 > x( any , hm );
+         } ) , "RelativePDBDomain refuses more tables than K" );
+ const Rotor< true , 1 > rot;
+ const PermutationPDB< LexRanking , 8 > r8b( rot , 0 , { 0 , 1 , 2 , 3 } );
+ const PermutationPDB< LexRanking , 8 , Mod3Table > r3( r8b );
+ const std::uint8_t loc[ 4 ] = { 2 , 3 , 0 , 1 } , none[ 4 ] = {};
+ check( ( relative_value( r3.space() , r3.table() ,
+                          r3.space().rank_objects( loc , none ) ) == 2 ) &&
+        ( r3.value( loc , none ) == 2 ) ,
+        "the residues on the rotor, a cycle of 4 with 20 unreachable ranks" );
+
+ // the compression by division: the least distance of each group, the
+ // bytes, the searches (optimal with an inconsistent heuristic) and the
+ // maximum of two tables compressed along different orders
+ const PermutationPDB< LexRanking , 8 , AbstractionTable< 8 , 2 > > p2( p );
+ const PermutationPDB< LexRanking , 8 , AbstractionTable< 8 , 4 > > p4( any ,
+  0 , { 0 , 1 , 2 , 3 } , 1 );
+ const PermutationPDB< LexRanking , 8 , AbstractionTable< 8 , 8 > > p8( p ) ,
+  r8( PermutationPDB< LexRanking , 8 >( any , 0 , { 3 , 2 , 1 , 0 } , 1 ) );
+ check( least_ok< 2 >( p , p2 ) && least_ok< 4 >( p , p4 ) &&
+        least_ok< 8 >( p , p8 ) , "pancakes: the least distance of each "
+        "group of 2, 4 and 8 ranks" );
+ check( ( p2.table().bytes() == 424 ) && ( p4.table().bytes() == 216 ) &&
+        ( p8.table().bytes() == 112 ) , "pancakes: the bytes of the "
+        "compressed tables (by words of 8 bytes)" );
+ using C8 = PermutationHeuristic< P7 , LexRanking , 8 ,
+                                  AbstractionTable< 8 , 8 > >;
+ const C8 one( any , { p8 } ) , two( any , { p8 , r8 } );
+ bool admissible = true , dominates = true;
+ std::uint64_t sum1 = 0 , sum2 = 0;
+ for( const auto & [ s , ds ] : dist ) {
+  admissible = admissible && ( int( two( s ) ) <= ds ) &&
+               ( int( two( s ) ) <= int( p.value( any , s ) ) );
+  dominates = dominates && ( two( s ) >= one( s ) );
+  sum1 += one( s );
+  sum2 += two( s );
+  }
+ check( admissible && dominates && ( sum2 > sum1 ) , "pancakes: the maximum "
+        "of two tables compressed along two orders, admissible and larger "
+        "on the whole (" + std::to_string( sum2 ) + " against " +
+        std::to_string( sum1 ) + ")" );
+ k = 0;
+ int wrong = 0;
+ for( const auto & [ s , ds ] : dist ) {
+  if( ( k++ % 331 ) != 0 )
+   continue;
+  const P7 d( s );
+  const PDBDomain< P7 , C8 > e( d , two );
+  wrong += ( idastar( e ).cost != ds ) || ( astar( e ).cost != ds );
+  }
+ check( wrong == 0 , "pancakes: IDA* and A* optimal with the compressed "
+        "tables on 16 stacks" );
+ const PermutationHeuristic< RubiksCube , LexRanking , 4 ,
+                             AbstractionTable< 4 , 4 > > c4( ch );
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const RubiksCube d( RubiksCube::random_walk( 6 , seed ) );
+  const PDBDomain< RubiksCube , decltype( c4 ) > e( d , c4 );
+  const PDBDomain< RubiksCube , decltype( ch ) > f( d , ch );
+  const auto sc = idastar( e );
+  const auto sf = idastar( f );
+  check_solution( e , sc , sf.cost , "the cube: IDA* with the tables "
+                  "compressed by 4, walk " + std::to_string( seed ) );
+  check( cost_bounded_dfs( e , sf.cost - 1 ).stats.expanded >=
+         cost_bounded_dfs( f , sf.cost - 1 ).stats.expanded ,
+         "the cube: the last complete iteration expands no fewer nodes with "
+         "the compressed tables, walk " + std::to_string( seed ) );
+  }
+
+ // the files: the residues and the compressed tables in the cache
+ const auto dir = std::filesystem::temp_directory_path() /
+                  ( "pbefs-cpdb-" + std::to_string( std::random_device()() ) );
+ const Mod3 f1( any , 0 , { 0 , 1 , 2 , 3 } , 1 , dir.string() );
+ const Mod3 f2( any , 0 , { 0 , 1 , 2 , 3 } , 1 , dir.string() );
+ const PermutationPDB< LexRanking , 8 , AbstractionTable< 8 , 4 > > g1( any ,
+  0 , { 0 , 1 , 2 , 3 } , 1 , dir.string() );
+ const PermutationPDB< LexRanking , 8 , AbstractionTable< 8 , 4 > > g2( any ,
+  0 , { 0 , 1 , 2 , 3 } , 1 , dir.string() );
+ const std::string lex = "perm-" + std::string( LexRanking::name ) + "-";
+ int mod3 = 0 , min4 = 0 , other = 0;
+ for( const auto & e : std::filesystem::directory_iterator( dir ) ) {
+  const std::string f = e.path().filename().string();
+  if( f.rfind( lex + "mod3-" , 0 ) == 0 )
+   ++mod3;
+  else
+   if( f.rfind( lex + "8c4-" , 0 ) == 0 )
+    ++min4;
+   else
+    ++other;
+  }
+ ok = ( mod3 == 1 ) && ( min4 == 1 ) && ( other == 0 );
+ for( std::uint64_t r = 0 ; r < 840 ; ++r )
+  ok = ok && ( f2.table().residue( r ) == p.table()[ r ] % 3 ) &&
+       ( g2.table()[ r ] == p4.table()[ r ] ) &&
+       ( f1.table().residue( r ) == f2.table().residue( r ) ) &&
+       ( g1.table()[ r ] == g2.table()[ r ] );
+ check( ok , "the residues and a compressed table in the cache, read back" );
+ std::filesystem::remove_all( dir );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

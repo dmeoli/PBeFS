@@ -41,6 +41,7 @@ pancake             -         the pancakes, burned too, gaps and tables
 topspin             -         TopSpin, its breakpoints and tables
 rubik               -         Rubik's cube, the tree of Korf, small tables
 rubik-pdb           -         the tables of Korf (1997) and their means
+compressed-pdb      -         tables modulo 3 and compressed, same counts
 hanoi               -         the Towers of Hanoi, the instances, the tables
 dimacs              -         the road graphs of DIMACS, A* on the sample
 

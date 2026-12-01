@@ -8,13 +8,14 @@
 [`include/PBeFS/astar/TravelingSalesman.h`][TravelingSalesman.h],
 [`include/PBeFS/astar/SequenceScore.h`][SequenceScore.h],
 [`include/PBeFS/astar/AbstractionPDB.h`][AbstractionPDB.h] (`AbstractSpace`,
-`abstract_distances`, `AbstractionTable`), [`Permutation.h`][Permutation.h]
+`abstract_distances`, `AbstractionTable`, `Mod3Table`),
+[`Permutation.h`][Permutation.h]
 (the rankings), [`PermutationPDB.h`][PermutationPDB.h],
 [`Pancake.h`][Pancake.h], [`TopSpin.h`][TopSpin.h],
 [`RubiksCube.h`][RubiksCube.h], [`TowersOfHanoi.h`][TowersOfHanoi.h]; the tests
 `pdb`, `pdb-search`, `tiles24` and `grid` of [`test/test.cpp`][test.cpp], and
-`permutation`, `abstraction`, `pancake`, `topspin`, `rubik`, `rubik-pdb` and
-`hanoi` of [`test/permutation.cpp`][permutation.cpp];
+`permutation`, `abstraction`, `pancake`, `topspin`, `rubik`, `rubik-pdb`,
+`compressed-pdb` and `hanoi` of [`test/permutation.cpp`][permutation.cpp];
 [`tools/PDBBench.cpp`][PDBBench.cpp] and [`tools/bench/pdb.sh`][pdb.sh]]
 
 We are concerned in this chapter with the heuristic $h$ that a domain
@@ -1240,10 +1241,10 @@ Algorithm 5.7 is a breadth-first search by layers, as Algorithm 5.2, and with
 integer costs it is a uniform-cost search, backward from the goals. Two checks
 are made at the end of each layer. If some relaxation of the layer had $d + c
 \ge 255$ (whether or not it would have lowered the entry), `abstract_distances`
-throws `std::logic_error` ([`AbstractionPDB.h:218`][AbstractionPDB.h:218]); it
+throws `std::logic_error` ([`AbstractionPDB.h:248`][AbstractionPDB.h:248]); it
 throws as well if the least value of line 16 is not above $d$, which only an
 edge of cost 0, excluded by the concept, can cause
-([`AbstractionPDB.h:226`][AbstractionPDB.h:226]).
+([`AbstractionPDB.h:256`][AbstractionPDB.h:256]).
 
 <a id="thm-5-15"></a>**Theorem 5.15** (The construction by layers). Let
 the edges of an `AbstractSpace` have the costs of $\{1, \ldots, 254\}$,
@@ -1312,7 +1313,7 @@ of a layer before the reads of the next one; within a layer the entries
 and $\mathrm{next}$ are accessed by atomic operations, and
 $\mathrm{lo}[B]$ only by the worker that took $B$. (ii) By the
 induction, the entries scanned at the layer $D_k$ are those at distance
-$D_k$, and the check of [`AbstractionPDB.h:193`][AbstractionPDB.h:193]
+$D_k$, and the check of [`AbstractionPDB.h:223`][AbstractionPDB.h:223]
 is made for each edge entering them, before the comparison with
 $h[r']$. The first layer at which an edge with $D_k + c \ge 255$ enters
 a scanned entry raises the flag, and the throw follows the join. If
@@ -1366,11 +1367,15 @@ A table is saved and loaded with a key of 64 bits that its owner
 computes from the abstraction (the goal, the pattern, the ranking and
 $B$, for the tables of [§5.15](05-heuristics.md#sec-5-15) and
 [§5.16](05-heuristics.md#sec-5-16)). `save( path , key )`
-([`AbstractionPDB.h:310`][AbstractionPDB.h:310]) writes, in
+([`AbstractionPDB.h:500`][AbstractionPDB.h:500]) writes, in
 little-endian order, the magic `PBeFSABS`, the version of the format
 (`file_version`, 1), $B$, the key, the number of the entries, the words
 of 64 bits of the packed entries, and a checksum of everything before
-it. The checksum chains the mixing function of SplitMix64
+it; a table of groups of $C > 1$ ranks ([§5.16](05-heuristics.md#sec-5-16))
+writes the version 2, with $C$ after the number of the entries, and a
+`Mod3Table` the version 2 with the code 3 in place of $B$ and the bytes of
+its residues in place of the words. The checksum chains the mixing function of
+SplitMix64
 ([§1.5](01-introduction.md#sec-1-5)) over the words of the file, and,
 as in [§5.10](05-heuristics.md#sec-5-10), the file is written under a
 temporary name in the same directory and then renamed.
@@ -1725,7 +1730,7 @@ takes the domain, the group, the objects of the pattern, the number of
 workers and a cache directory, builds the `PermutationSpace` from the
 domain, and obtains the table by `AbstractionTable< B >::cached` with
 `abstract_distances` on the workers of an executor
-([`PermutationPDB.h:389`][PermutationPDB.h:389]). The key of the file
+([`PermutationPDB.h:455`][PermutationPDB.h:455]). The key of the file
 is the checksum of the groups of the puzzle, of the costs, permutations
 and turns of its moves in the group, of the goals of the group, of the
 group, of the objects of the pattern, of the name of the ranking and of
@@ -2044,6 +2049,128 @@ class HanoiPDB {
  };
 ```
 
+### The tables modulo 3 and the compressed tables
+
+The tables of the permutation puzzles, as those of the sliding-tile
+puzzles, can be stored in fewer bits than a nibble per entry, and the
+memory so saved can hold a larger pattern; the encodings of
+[§5.9](05-heuristics.md#sec-5-9), however, rest on the structure of
+the sliding-tile puzzles (the Manhattan distance of the pattern, the
+single tile that a move displaces, the sum of the tables), none of
+which a permutation puzzle has. The third template parameter `T` of
+`PermutationPDB` and of `PermutationHeuristic` is therefore the type of
+the table: `AbstractionTable< B >` (the default), `AbstractionTable< B , C
+>`, whose entry $\lfloor r / C \rfloor$ is the least distance of the $C$
+consecutive ranks $r$ that it covers (the compression by division of
+Felner et al. [[24]](Z-bibliography.md#ref-24), section 4.2), or
+`Mod3Table`, which stores the distances modulo 3, five residues in a
+byte of the `TritArray` of ADS, i.e., $8 / 5 = 1.6$ bits per entry
+(Breyer and Korf [[25]](Z-bibliography.md#ref-25)). A table of the
+distances converts into any of them (a constructor of `PermutationPDB`
+and of `PermutationHeuristic` takes it), and both are saved in the
+cache of [§5.13](05-heuristics.md#sec-5-13) under names that carry
+`T::tag()`.
+
+The residues need an abstract space in which the distances of two
+neighbors differ by at most one. `PermutationSpace::reversible()` tells
+whether each move costs 1 and has its inverse among the moves (on the
+group of the pattern only), and a `PermutationPDB` with `Mod3Table` refuses
+(by `std::invalid_argument`) a space that is not reversible.
+
+<a id="prop-5-25"></a>**Proposition 5.25** (The residues of a reversible
+space). Let the space of a pattern be reversible, $d$ its table, and
+$r$, $r'$ two ranks joined by an edge. Then $d(r') - d(r) = \bigl((d(r')
+- d(r) + 1) \bmod 3\bigr) - 1$, the descent of Algorithm 5.5 with the
+predecessors of the abstract space as the neighbors (`relative_value()`)
+returns $d(r)$ for each rank $r$ that a goal reaches, and, for each
+move $(s, t)$ of the puzzle, the table at $t$ follows from the table at
+$s$ and from the residue of the image of $t$.
+
+*Proof.* The edge $(r', r)$ comes with the edge $(r, r')$, both of cost
+1, and the triangle inequality on the two gives $|d(r') - d(r)| \le 1$;
+the three values $-1$, $0$, $1$ have distinct residues, which gives the
+formula. The descent is then that of [Theorem
+5.11](05-heuristics.md#thm-5-11), which used only these two facts and
+the existence of a neighbor one step closer to a goal on a path of least
+cost. Finally, the images of $s$ and $t$ are equal or joined by an edge
+([Proposition 5.19](05-heuristics.md#prop-5-19)), and the formula applies
+to them with $d(\psi(s))$ known. $\square$
+
+Note that Proposition 5.25 concerns one table, whereas the heuristic of
+the puzzles is usually the maximum of several: from the maximum at the parent
+and the residue
+of each table at the child the value of the child cannot be told in
+general, since the table that attains the maximum may change along the
+move and the value of each of the others is not known. `RelativePDBDomain<
+D , H , K >` therefore keeps in its states, of type `RelativeState< S , K
+>`, the value of each table besides the state of `D`, one byte per table
+for at most $K$ tables; the values of the start are found by the
+descent, those of a successor by Algorithm 5.10, i.e., at the cost of one
+lookup per table as with the tables of the distances, and the heuristic
+is the maximum of the values (or their sum, if `H` is additive) and of
+the heuristic of `D`. Two states are equal when their states of `D` are,
+and the hash, the features of Zobrist hashing and the operators are
+those of `D`.
+
+**Algorithm 5.10** (SUCCESSOR-VALUES, the values of the tables at a
+successor; $v_j$ the value of the table $j$ at the parent, $\psi_j$ its
+abstraction).
+
+```text
+1  function SUCCESSOR-VALUES(v, t)
+2     for each table j do
+3        x ← res_j(ψ_j(t))
+4        w_j ← v_j + ((x − v_j + 1) mod 3) − 1
+5     return (t, w), max_j w_j
+```
+
+<a id="prop-5-26"></a>**Proposition 5.26** (The same searches). On a
+reversible space, each state of `RelativePDBDomain` that a search
+generates has the values of the tables of the distances, and hence the
+heuristic of `PDBDomain` with them; IDA$^*$, and A$^*$ with the same
+order of the successors and the same ties, expand and generate the same
+nodes in the same order on both.
+
+*Proof.* By induction on the generation: the start has the values of
+the descent, which are the distances by Proposition 5.25, and a
+successor those of line 4, which are the distances by the same
+proposition applied to its parent. The two searches then see the same
+states (up to the values, which are a function of the state), the same
+costs and the same heuristic, in the same order. $\square$
+
+The tests check Proposition 5.26 by the counts themselves: on the
+pancakes, the burned pancakes, TopSpin (whose goals are several) and
+small tables of the cube, the counts of IDA$^*$ and A$^*$ with the
+residues equal those with the distances, and, in an optimized build, the
+same holds for the three tables of Korf, which take 34667136 bytes
+modulo 3 against 86667840 in nibbles. Of course, a state of `RelativePDBDomain`
+is $K$ bytes larger, which matters for A$^*$ and HDA$^*$ (whose nodes
+store it) and hardly at all for IDA$^*$ (cf. [Chapter
+4](04-memory-bounded.md#ch-4)).
+
+The compressed tables are admissible, since the least distance of a
+group is at most the distance of each of its ranks, and so is the
+maximum of several of them; they are not consistent in general, since
+two neighbors may lose different amounts (Felner et al.
+[[24]](Z-bibliography.md#ref-24), section 4.5, give an example), and
+A$^*$ may then reopen nodes while IDA$^*$ stays optimal. Their effect
+depends, rather predictably, on how close the ranks of a group are in
+the abstract space: in
+the ranking of [§5.15](05-heuristics.md#sec-5-15) the orientations are
+the lowest digits, and the ranks of a small group differ mostly in the
+orientations of the first objects of the pattern, i.e., they are
+abstract states that a move of the cube does not join (a quarter turn
+moves the objects whose orientation it changes); we thus expect a
+larger loss on the cube than on the domains where a group is a set of
+neighbors (a clique, in the terms of Felner et al.). Also, the same memory can
+hold two tables of the same pattern
+compressed by $2C$ along two orders of its objects (e.g., the objects in
+reverse order, which changes which ranks share a group), whose maximum
+is again admissible; Felner et al. [[24]](Z-bibliography.md#ref-24)
+(table 6, row 9) report that the maximum of two tables compressed by 2
+solves the 15-puzzle faster than one table of the same memory, and
+`PDBBench --puzzle rubik --twin 1` counts the same choice on the cube.
+
 ## 5.17 Benchmark {#sec-5-17}
 
 Our benchmark of the heuristics is the sequential A$^*$ on the 100
@@ -2180,9 +2307,15 @@ Hanan [[23]](Z-bibliography.md#ref-23), with the split of Siag et al.
 [[57]](Z-bibliography.md#ref-57) for 20 disks. We remark that the permutation
 puzzles are those on which the dual lookups of [[29]](Z-bibliography.md#ref-29)
 and [[167]](Z-bibliography.md#ref-167) apply most directly, and that the tables
-of [§5.15](05-heuristics.md#sec-5-15) have neither the dual lookups nor the
-compressions of [§5.9](05-heuristics.md#sec-5-9), whose relative encodings rest
-on a Manhattan distance that these puzzles do not have.
+of [§5.15](05-heuristics.md#sec-5-15) do not have them; their residues modulo 3
+and their compression by division are those of Breyer and Korf
+[[25]](Z-bibliography.md#ref-25) and of Felner et al.
+[[24]](Z-bibliography.md#ref-24). Breyer and Korf (tables 3 and 4, p. 43)
+solved the ten instances of Korf with the corners and two sets of 7 edges, and
+then of 8 edges, the latter stored once and looked up a second time through a
+symmetry of the cube; the library stores both sets, and it has neither that
+symmetric lookup nor the compression by the remainder (MOD) of Felner et al.,
+which on TopSpin did better than the division (their tables 8 and 9).
 
 ## 5.19 Exercises {#sec-5-19}
 
@@ -2337,13 +2470,25 @@ table and 1 in the other) is still admissible. The test checks, on the
 $4^8$ states of 8 disks, that the table of all the disks is exact and
 that the tables of 3 and 5 disks are additive and consistent.
 
+**Exercise 5.19** (`ctest -R PBeFS.compressed-pdb`). Show that the space
+of a pattern of the pancakes is reversible, and that the space of a puzzle
+whose only move rotates 4 positions by one is not, although each of its
+abstract states has a predecessor; why does the descent of Algorithm 5.5
+need the inverse moves? Then give two values of two tables at a parent
+and at a child such that the maximum at the parent and the residues at
+the child admit two different maxima at the child. The test checks the
+residues and the descent on every entry of tables of the pancakes, the
+burned pancakes, TopSpin and the cube, the same counts of IDA$^*$ and
+A$^*$ with `RelativePDBDomain`, the refusal of a space that is not
+reversible, and the least distance of each group of the compressed tables.
+
 <!-- the links to the sources, written by srclinks.py -->
 
 [AbstractionPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h
-[AbstractionPDB.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L193
-[AbstractionPDB.h:218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L218
-[AbstractionPDB.h:226]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L226
-[AbstractionPDB.h:310]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L310
+[AbstractionPDB.h:223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L223
+[AbstractionPDB.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L248
+[AbstractionPDB.h:256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L256
+[AbstractionPDB.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L500
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Grid.h:855-858]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L855-L858
@@ -2372,7 +2517,7 @@ that the tables of 3 and 5 disks are additive and consistent.
 [permutation.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/permutation.cpp
 [Permutation.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Permutation.h
 [PermutationPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h
-[PermutationPDB.h:389]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L389
+[PermutationPDB.h:455]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L455
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h

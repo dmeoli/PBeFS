@@ -1163,6 +1163,7 @@ void test_pancake( const std::string & );
 void test_topspin( const std::string & );
 void test_rubik( const std::string & );
 void test_rubik_pdb( const std::string & );
+void test_compressed_pdb( const std::string & );
 void test_hanoi( const std::string & );
 void test_dimacs( const std::string & );
 template< class Executor >

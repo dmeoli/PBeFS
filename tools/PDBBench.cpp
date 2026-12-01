@@ -3,18 +3,19 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Benchmark of the pattern databases of the sliding-tile puzzles [see
- * PatternDatabase.h]. In the mode table it builds (or loads from the cache
- * directory) the tables of a partition with an encoding and prints their
- * size, the time to have them, the mean heuristic and the mean Manhattan
- * distance on random states, and the time of a lookup; in the mode search
- * it solves instances of the 15-puzzle or of the 24-puzzle by A*, IDA* or
- * HDA* with the Manhattan distance or with the tables, one line of
- * comma-separated values per run.
+ * PatternDatabase.h] and of Rubik's cube [see PermutationPDB.h]. In the
+ * mode table it builds (or loads from the cache directory) the tables of a
+ * partition with an encoding and prints their size, the time to have them,
+ * the mean heuristic and the mean Manhattan distance on random states, and
+ * the time of a lookup; in the mode search it solves instances of the
+ * 15-puzzle or of the 24-puzzle by A*, IDA* or HDA* with the Manhattan
+ * distance or with the tables, one line of comma-separated values per
+ * run.
  *
  *     PDBBench [options]
  *
- *     --mode     search | table                            (search)
- *     --puzzle   15 | 24                                   (15)
+ *     --mode     search | table | iter (rubik only)        (search)
+ *     --puzzle   15 | 24 | rubik                           (15)
  *     --file     <instances>              korf100.txt, instances50.txt
  *     --walk     <moves of a random walk from the goal>    (none)
  *     --count    <instances of --walk>                     (50)
@@ -32,6 +33,27 @@
  *     --samples  <random states of the mode table>        (1000000)
  *     --repeat   <runs of each instance>                   (1)
  *     --header   print the header line
+ *     --edges    <edges of the two sets of rubik, 1 to 8> (6)
+ *     --twin     1 for each table of rubik twice, the second with the
+ *                objects in reverse order                  (0)
+ *     --bound    <the last bound of the mode iter>         (0)
+ *     --jobs     <instances of rubik solved at once>       (1)
+ *
+ * With --puzzle rubik the heuristic is the maximum of the tables of the 8
+ * corners and of two sets of --edges edges (the second the image of the
+ * first by the half turn about the axis of L and R), built with 4 bits
+ * per entry and then stored by --enc: nibble, byte, mod3 (with
+ * RelativePDBDomain) or min with --compress 2, 4 or 8 (the least value of
+ * each group of ranks); the instances are the scrambles of --file, or
+ * --count random walks of --walk moves (20). The mode table prints each
+ * table (its group, objects, entries, bytes, mean and largest value), the
+ * heuristic of each instance and its mean on --samples random walks of
+ * 100 moves; the mode search runs IDA* on each instance, and the mode
+ * iter each iteration of IDA* alone, from the heuristic of the start to
+ * --bound, stopping at the first that finds a goal; each line has the
+ * instance, --edges, --enc, --compress, --twin, the bytes of the tables,
+ * the heuristic of the start, the bound (-1 for IDA*), the status, the
+ * cost and the nodes expanded and generated, and no time.
  *
  * The partition 6666 is that of the 24-puzzle, the others those of the
  * 15-puzzle; on the 24-puzzle the search of Korf and Felner is IDA*, since
@@ -53,6 +75,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <atomic>
+
 #include <chrono>
 
 #include <cstdint>
@@ -63,6 +87,8 @@
 
 #include <map>
 
+#include <mutex>
+
 #include <random>
 
 #include <sstream>
@@ -70,6 +96,8 @@
 #include <stdexcept>
 
 #include <string>
+
+#include <thread>
 
 #include <utility>
 
@@ -84,6 +112,10 @@
 #include "PBeFS/astar/IDAStar.h"
 
 #include "PBeFS/astar/PatternDatabase.h"
+
+#include "PBeFS/astar/PermutationPDB.h"
+
+#include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/SlidingTile.h"
 
@@ -104,7 +136,8 @@ static std::map< std::string , std::string > opt = {
  { "heur" , "78" } , { "enc" , "nibble" } , { "compress" , "1" } ,
  { "blank" , "ignored" } , { "reflect" , "1" } , { "cache" , "" } ,
  { "build" , "0" } , { "algo" , "astar" } , { "threads" , "1" } ,
- { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } };
+ { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } ,
+ { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -396,6 +429,220 @@ static void run( void )
     table< 4 , 4 , Enc >();
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the objects of the tables of the cube: the 8 corners and two sets of
+// --edges edges, the second the image of the first by the half turn about
+// the axis of L and R, each also reversed if --twin 1
+
+static std::vector< std::pair< unsigned , std::vector< std::uint8_t > > >
+ rubik_patterns( void )
+{
+ const int k = std::stoi( opt[ "edges" ] );
+ if( ( k < 1 ) || ( k > 8 ) )
+  throw( std::invalid_argument( "--edges is 1 to 8" ) );
+ // UR UF UL UB FR FL BL BR, and their images DR DB DL DF BR BL FL FR
+ static const std::uint8_t a[ 8 ] = { 0 , 1 , 2 , 3 , 8 , 9 , 10 , 11 };
+ static const std::uint8_t x2[ 12 ] = { 4 , 7 , 6 , 5 , 0 , 3 , 2 , 1 , 11 ,
+                                        10 , 9 , 8 };
+ std::vector< std::uint8_t > e( a , a + k ) , f;
+ for( std::uint8_t x : e )
+  f.push_back( x2[ x ] );
+ std::vector< std::pair< unsigned , std::vector< std::uint8_t > > > v = {
+  { 0 , { 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } } , { 1 , e } , { 1 , f } };
+ if( opt[ "twin" ] == "1" )
+  for( std::size_t i = 0 ; i < 3 ; ++i )
+   v.emplace_back( v[ i ].first , std::vector< std::uint8_t >(
+                    v[ i ].second.rbegin() , v[ i ].second.rend() ) );
+ return( v );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the mean of the values of the table t, over its ranks
+
+template< class T >
+static double rubik_mean( const T & t , unsigned * top )
+{
+ const auto hist = t.histogram();
+ double x = 0;
+ for( std::size_t v = 0 ; v < hist.size() ; ++v )
+  if( hist[ v ] ) {
+   x += double( v ) * double( hist[ v ] );
+   *top = unsigned( v );
+   }
+ return( x / double( t.size() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the mode table on the cube: each table, its entries, bytes, mean and
+// largest value (those of the source for the residues, which are the
+// same), the bytes in all, the heuristic of the instances and its mean on
+// --samples random walks of 100 moves
+
+template< class H , class S >
+static void rubik_table( const H & h , const S & src ,
+                         const std::vector< RubiksCube::state_type > & v )
+{
+ using T = typename H::PDB::table_type;
+ const auto pat = rubik_patterns();
+ const auto value = [ & ]( const RubiksCube::state_type & s ) {
+  if constexpr( T::relative )
+   return( src( s ) );
+  else
+   return( h( s ) );
+  };
+ std::cout.precision( 6 );
+ for( std::size_t j = 0 ; j < h.pdbs().size() ; ++j ) {
+  unsigned top = 0;
+  double mean;
+  if constexpr( T::relative )
+   mean = rubik_mean( src.pdbs()[ j ].table() , & top );
+  else
+   mean = rubik_mean( h.pdbs()[ j ].table() , & top );
+  std::cout << "table," << j << ',' << pat[ j ].first << ','
+            << pat[ j ].second.size() << ',' << h.pdbs()[ j ].table().size()
+            << ',' << h.pdbs()[ j ].table().bytes() << ',' << mean << ','
+            << top << std::endl;
+  }
+ std::cout << "bytes," << h.bytes() << std::endl;
+ int sum = 0;
+ for( int id : parse_ids( opt[ "ids" ] , int( v.size() ) ) ) {
+  const unsigned x = value( v.at( std::size_t( id - 1 ) ) );
+  sum += int( x );
+  std::cout << "h0," << id << ',' << x << std::endl;
+  }
+ std::cout << "h0_sum," << sum << std::endl;
+ const std::uint64_t m = std::stoull( opt[ "samples" ] );
+ double x = 0;
+ for( std::uint64_t i = 1 ; i <= m ; ++i )
+  x += double( value( RubiksCube::random_walk( 100 , i ) ) );
+ std::cout << "sample_mean," << m << ',' << x / double( m ) << std::endl;
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the modes search and iter on the cube d with the heuristic of the
+// domain e: IDA*, or each iteration from the heuristic of the start to
+// --bound alone (a complete one if it finds no goal), one line each
+
+template< class E >
+static std::string rubik_runs( int id , const E & e , std::size_t bytes )
+{
+ std::ostringstream os;
+ const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+ const auto h0 = e.heuristic( e.initial_state() );
+ const auto line = [ & ]( int bound , const auto & s ) {
+  os << id << ',' << opt[ "edges" ] << ',' << opt[ "enc" ] << ','
+     << opt[ "compress" ] << ',' << opt[ "twin" ] << ',' << bytes << ','
+     << h0 << ',' << bound << ',' << status[ int( s.status ) ] << ','
+     << ( s.solved() ? s.cost : -1 ) << ',' << s.stats.expanded << ','
+     << s.stats.generated << '\n';
+  };
+ if( opt[ "mode" ] == "search" )
+  line( -1 , idastar( e ) );
+ else
+  for( int b = h0 ; b <= std::stoi( opt[ "bound" ] ) ; ++b ) {
+   const auto s = cost_bounded_dfs( e , b );
+   line( b , s );
+   if( s.solved() )
+    break;
+   }
+ return( os.str() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the cube with the tables of src stored by T
+
+template< class T , class S >
+static void rubik_with( const RubiksCube & c , const S & src ,
+                        const std::vector< RubiksCube::state_type > & v )
+{
+ using H = PermutationHeuristic< RubiksCube , LexRanking , 4 , T >;
+ std::vector< typename H::PDB > t;
+ for( const auto & p : src.pdbs() )
+  t.emplace_back( p );
+ const H h( c , std::move( t ) );
+ if( opt[ "mode" ] == "table" ) {
+  rubik_table( h , src , v );
+  return;
+  }
+ if( ( opt[ "mode" ] != "search" ) && ( opt[ "mode" ] != "iter" ) )
+  throw( std::invalid_argument( "unknown mode " + opt[ "mode" ] ) );
+ const auto ids = parse_ids( opt[ "ids" ] , int( v.size() ) );
+ std::atomic< std::size_t > next{ 0 };
+ std::mutex out;
+ const auto work = [ & ] {
+  for( std::size_t i ; ( i = next.fetch_add( 1 ) ) < ids.size() ; ) {
+   const RubiksCube d( v.at( std::size_t( ids[ i ] - 1 ) ) );
+   std::string s;
+   if constexpr( T::relative )
+    s = rubik_runs( ids[ i ] , RelativePDBDomain< RubiksCube , H , 6 >( d ,
+                                                                       h ) ,
+                    h.bytes() );
+   else
+    s = rubik_runs( ids[ i ] , PDBDomain< RubiksCube , H >( d , h ) ,
+                    h.bytes() );
+   const std::lock_guard< std::mutex > g( out );
+   std::cout << s << std::flush;
+   }
+  };
+ std::vector< std::thread > w;
+ for( int j = std::max( 1 , std::stoi( opt[ "jobs" ] ) ) ; j > 0 ; --j )
+  w.emplace_back( work );
+ for( auto & x : w )
+  x.join();
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// Rubik's cube: the tables of 4 bits built (or read from --cache), then
+// stored by --enc
+
+static void rubik( void )
+{
+ const RubiksCube c;
+ std::vector< RubiksCube::state_type > v;
+ if( ! opt[ "file" ].empty() ) {
+  std::ifstream in( opt[ "file" ] );
+  if( ! in )
+   throw( std::invalid_argument( "cannot read " + opt[ "file" ] ) );
+  for( std::string line ; std::getline( in , line ) ; )
+   if( ! line.empty() && ( line[ 0 ] != '#' ) )
+    v.push_back( RubiksCube::scramble( line ) );
+  }
+ else
+  for( int i = 1 ; i <= std::stoi( opt[ "count" ] ) ; ++i )
+   v.push_back( RubiksCube::random_walk( std::stoi( opt[ "walk" ].empty()
+                                                    ? "20" : opt[ "walk" ] ) ,
+                                         std::uint64_t( i ) ) );
+ std::vector< PermutationPDB< LexRanking , 4 > > p;
+ for( const auto & [ g , o ] : rubik_patterns() )
+  p.emplace_back( c , g , o , unsigned( std::stoul( opt[ "build" ] ) ) ,
+                  opt[ "cache" ] );
+ const PermutationHeuristic< RubiksCube , LexRanking , 4 > src( c ,
+                                                                std::move( p )
+                                                                );
+ const std::string & e = opt[ "enc" ];
+ const unsigned k = unsigned( std::stoul( opt[ "compress" ] ) );
+ if( ( e == "nibble" ) && ( k == 1 ) )
+  rubik_with< AbstractionTable< 4 > >( c , src , v );
+ else
+  if( ( e == "byte" ) && ( k == 1 ) )
+   rubik_with< AbstractionTable< 8 > >( c , src , v );
+  else
+   if( ( e == "mod3" ) && ( k == 1 ) )
+    rubik_with< Mod3Table >( c , src , v );
+   else
+    if( ( e == "min" ) && ( k == 2 ) )
+     rubik_with< AbstractionTable< 4 , 2 > >( c , src , v );
+    else
+     if( ( e == "min" ) && ( k == 4 ) )
+      rubik_with< AbstractionTable< 4 , 4 > >( c , src , v );
+     else
+      if( ( e == "min" ) && ( k == 8 ) )
+       rubik_with< AbstractionTable< 4 , 8 > >( c , src , v );
+      else
+       throw( std::invalid_argument( "rubik: --enc nibble, byte or mod3, "
+                                     "or min with --compress 2, 4 or 8" ) );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------------- MAIN ----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -414,6 +661,13 @@ int main( int argc , char * argv[] )
        ( i + 1 >= argc ) )
     throw( std::invalid_argument( "bad option " + a ) );
    opt[ a.substr( 2 ) ] = argv[ ++i ];
+   }
+  if( opt[ "puzzle" ] == "rubik" ) {
+   if( header && ( opt[ "mode" ] != "table" ) )
+    std::cout << "instance,edges,enc,compress,twin,bytes,h0,bound,status,"
+                 "cost,expanded,generated" << std::endl;
+   rubik();
+   return( 0 );
    }
   if( header )
    std::cout << ( opt[ "mode" ] == "table"

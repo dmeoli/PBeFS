@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the tables of the pattern databases of any abstraction stored modulo 3, five
+  residues in a byte (Mod3Table, on the TritArray of ADS), with the value of a
+  rank found from the residues alone by a descent to a goal
+  (relative_value()) and that of a neighbor from the value of the rank and the
+  residue of the neighbor (relative_step()), after Breyer and Korf (AAAI
+  2010), and compressed by division, each entry the least distance of a group
+  of C consecutive ranks (the parameter C of AbstractionTable), after Felner,
+  Korf, Meshulam and Holte (JAIR 2007), both saved in the cache of the tables;
+  PermutationPDB, PermutationHeuristic and RubikPDBHeuristic (now
+  BasicRubikPDBHeuristic< T >) take the table as a parameter and convert the
+  tables of the distances, PermutationSpace::reversible() tells whether the
+  residues apply (every move of cost 1 with its inverse), and
+  RelativePDBDomain keeps the value of each table in the state, so that IDA*,
+  A* and HDA* with the residues expand the same nodes as with the
+  distances; PDBBench --puzzle rubik with the modes table, search and iter,
+  the tables of the corners and of two sets of up to 8 edges, the encodings
+  nibble, byte, mod3 and min, and the twin tables of the objects in reverse
+  order; the case compressed-pdb of the tester (the pancakes, the burned
+  pancakes, TopSpin and the cube, on every entry, with the same counts), and
+  in the case rubik-pdb the tables of Korf modulo 3 and compressed by 2, 4
+  and 8
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

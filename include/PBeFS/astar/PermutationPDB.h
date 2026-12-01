@@ -6,8 +6,9 @@
  * concept PermutationDomain, the abstract space PermutationSpace of a
  * pattern, the class template PermutationPDB of its table, built by
  * abstract_distances() [see AbstractionPDB.h], PermutationHeuristic, the
- * maximum or the sum of several of them, and PDBDomain, any Domain with
- * such a heuristic in place of (or besides) its own.
+ * maximum or the sum of several of them, PDBDomain, any Domain with such a
+ * heuristic in place of (or besides) its own, and RelativePDBDomain, the
+ * same with tables that store the distances modulo 3.
  *
  * A permutation puzzle has groups of positions, each holding as many
  * objects as positions; an object of a group with modulus m also has an
@@ -46,6 +47,27 @@
  * no puzzle of this header but holds for the Towers of Hanoi [see
  * TowersOfHanoi.h], whose moves move one disk.
  *
+ * A table stores the distances in 4 or 8 bits each, or the least distance
+ * of each group of C consecutive ranks, which keeps the maximum admissible
+ * but not consistent, or the distances modulo 3 [see AbstractionTable and
+ * Mod3Table]. The residues need every move of cost 1 with its inverse
+ * among the moves, so that the distances of two neighbors of the abstract
+ * space differ by at most one; then the value of each table at a
+ * successor follows from its value at the parent and the residue of the
+ * successor, but the value of the maximum of several tables does not,
+ * since the table that gives the maximum may change: RelativePDBDomain
+ * keeps the value of each table in the state, one byte per table, and a
+ * search with it expands the same nodes as with the tables of the
+ * distances themselves:
+ *
+ * \code{.unparsed}
+ *  1  function SUCCESSOR-VALUES(v, t)    ▷ v_j: the table j at the parent
+ *  2     for each table j do
+ *  3        x ← res_j(ψ_j(t))             ▷ ψ_j: the abstraction of j
+ *  4        w_j ← v_j + ((x − v_j + 1) mod 3) − 1
+ *  5     return w, max_j w_j
+ * \endcode
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -66,11 +88,15 @@
 
 #include <algorithm>
 
+#include <array>
+
 #include <concepts>
 
 #include <cstddef>
 
 #include <cstdint>
+
+#include <cstdio>
 
 #include <stdexcept>
 
@@ -292,6 +318,34 @@ class PermutationSpace {
   f_rank.unrank( r , p );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// true if every move costs 1 and has its inverse among the moves, on the
+ /// group of the pattern: the edge \f$ ( r' , r ) \f$ of the abstract space
+ /// then comes with the edge \f$ ( r , r' ) \f$, both of cost 1, as the
+ /// residues of a Mod3Table need
+
+ [[nodiscard]] bool reversible( void ) const noexcept {
+  const unsigned n = f_group.size , m = f_group.modulus;
+  for( const Step & a : v_steps ) {
+   if( a.cost != 1 )
+    return( false );
+   bool inverse = false;
+   for( const Step & b : v_steps ) {        // a then b is the identity
+    bool id = true;
+    for( unsigned i = 0 ; id && ( i < n ) ; ++i )
+     id = ( a.from[ b.from[ i ] ] == i ) &&
+          ( ( a.turn[ b.from[ i ] ] + b.turn[ i ] ) % m == 0 );
+    if( id ) {
+     inverse = true;
+     break;
+     }
+    }
+   if( ! inverse )
+    return( false );
+   }
+  return( true );
+  }
+
 /*---------------------------- THE ABSTRACT SPACE --------------------------*/
  /// calls f( r ) for each abstract goal
 
@@ -358,20 +412,29 @@ class PermutationSpace {
 /*-------------------------- CLASS PermutationPDB --------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the pattern database of a pattern of a permutation puzzle
-/** The table of a PermutationSpace, B bits per entry, built on threads
- * workers of Executor and, with a cache directory, saved there under a
- * name and a key that depend on the puzzle, the goals, the pattern, the
- * ranking and B, and loaded back the next time. */
+/** The table of a PermutationSpace, stored by T: AbstractionTable< B >
+ * (the default, B bits per entry), AbstractionTable< B , C > (the least
+ * distance of each group of C consecutive ranks) or Mod3Table (the
+ * distances modulo 3, which needs a reversible space [see
+ * PermutationSpace::reversible()]). It is built on threads workers of
+ * Executor and, with a cache directory, saved there under a name and a
+ * key that depend on the puzzle, the goals, the pattern, the ranking and
+ * T, and loaded back the next time. */
 
-template< Ranking R = LexRanking , unsigned B = 8 >
+template< Ranking R = LexRanking , unsigned B = 8 ,
+          class T = AbstractionTable< B > >
 class PermutationPDB {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
 
  public:
 
+ using table_type = T;                           ///< the table
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// the database of the objects of the group g of the Domain d
+ /** Throws std::invalid_argument if T is relative and the space is not
+  * reversible. */
 
  template< PermutationDomain D ,
            ADS::WorkerExecutor Executor = ADS::ThreadPool >
@@ -381,24 +444,65 @@ class PermutationPDB {
                  Executor * = nullptr )
   : f_group( g ) , f_space( d.permutation_groups() , d.permutation_moves() ,
                             g , objects , goals_of( d , g ) ) {
+  if constexpr( T::relative )
+   if( ! f_space.reversible() )
+    throw( std::invalid_argument( "PermutationPDB: the residues need moves "
+                                  "of cost 1, each with its inverse" ) );
   const std::uint64_t key = key_of( d , g , objects );
   char hex[ 17 ];
   std::snprintf( hex , sizeof( hex ) , "%016llx" ,
                  static_cast< unsigned long long >( key ) );
-  f_table = AbstractionTable< B >::cached(
-   cache , std::string( "perm-" ) + R::name + "-" + std::to_string( B ) +
-   "-" + hex + ".pdb" , key , f_space.size() , [ & ] {
-    return( abstract_distances< Executor >( f_space , threads ) );
-    } );
+  f_table = T::cached( cache , std::string( "perm-" ) + R::name + "-" +
+                       T::tag() + "-" + hex + ".pdb" , key , f_space.size() ,
+                       [ & ] {
+                        return( abstract_distances< Executor >( f_space ,
+                                                                threads ) );
+                        } );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the database of p, whose table has one rank per entry, stored by T
+ /** Throws std::invalid_argument if T is relative and the space is not
+  * reversible, or if an entry of p is saturated (\f$ 2^{B'} - 1 \f$ with
+  * \f$ B' = 4 \f$), since its residue would be wrong. */
+
+ template< unsigned B2 >
+ explicit PermutationPDB( const PermutationPDB< R , B2 > & p )
+  : f_group( p.group() ) , f_space( p.space() ) {
+  if constexpr( T::relative )
+   if( ! f_space.reversible() )
+    throw( std::invalid_argument( "PermutationPDB: the residues need moves "
+                                  "of cost 1, each with its inverse" ) );
+  f_table = T( p.table().size() , [ & ]( std::uint64_t r ) {
+   const unsigned v = p.table()[ r ];
+   if( T::relative && ( B2 == 4 ) && ( v == 15 ) )
+    throw( std::invalid_argument( "PermutationPDB: a saturated entry has no "
+                                  "residue" ) );
+   return( v );
+   } );
   }
 
 /*-------------------------------- LOOKUPS ---------------------------------*/
  /// the value of the image of a state whose objects x of the group are at
- /// loc[ x ] with the orientations ori[ x ]
+ /// loc[ x ] with the orientations ori[ x ]; with a relative T, by the
+ /// descent of relative_value()
 
  [[nodiscard]] unsigned value( const std::uint8_t * loc ,
-                               const std::uint8_t * ori ) const noexcept {
-  return( f_table[ f_space.rank_objects( loc , ori ) ] );
+                               const std::uint8_t * ori ) const {
+  if constexpr( T::relative )
+   return( relative_value( f_space , f_table ,
+                           f_space.rank_objects( loc , ori ) ) );
+  else
+   return( f_table[ f_space.rank_objects( loc , ori ) ] );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the residue of the value of the image of a state [see value()]
+
+ [[nodiscard]] unsigned residue( const std::uint8_t * loc ,
+                                 const std::uint8_t * ori ) const noexcept
+  requires( T::relative ) {
+  return( f_table.residue( f_space.rank_objects( loc , ori ) ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -429,9 +533,7 @@ class PermutationPDB {
 
  /// the table
 
- [[nodiscard]] const AbstractionTable< B > & table( void ) const noexcept {
-  return( f_table );
-  }
+ [[nodiscard]] const T & table( void ) const noexcept { return( f_table ); }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
@@ -457,7 +559,7 @@ class PermutationPDB {
   }
 
  // the key of the table: a checksum of the puzzle, the goals, the pattern,
- // the ranking and B
+ // the ranking and T
  template< PermutationDomain D >
  [[nodiscard]] static std::uint64_t key_of( const D & d , unsigned g ,
                                             const std::vector< std::uint8_t >
@@ -488,13 +590,14 @@ class PermutationPDB {
   b.insert( b.end() , objects.begin() , objects.end() );
   for( const char * c = R::name ; *c ; ++c )
    b.push_back( std::uint8_t( *c ) );
-  add( B );
-  return( AbstractionTable< B >::checksum( b.data() , b.size() ) );
+  for( std::uint64_t w : T::key_words() )
+   add( w );
+  return( detail::table_checksum( b.data() , b.size() ) );
   }
 
  unsigned f_group;                              ///< the group
  PermutationSpace< R > f_space;                 ///< the abstract space
- AbstractionTable< B > f_table;                 ///< the table
+ T f_table;                                     ///< the table
 
  };  // end( class( PermutationPDB ) )
 
@@ -504,16 +607,20 @@ class PermutationPDB {
 /// the maximum, or the sum, of pattern databases of a permutation puzzle
 /** The state is read once per group, and each table is looked up. The sum
  * is admissible only if no move moves objects of two patterns [see the
- * file header]; the constructor does not check it. */
+ * file header]; the constructor does not check it. With a relative T the
+ * value of a state is found by a descent in each table, and
+ * RelativePDBDomain finds that of a successor from the values of its
+ * parent, table by table, by values() and next(). */
 
-template< PermutationDomain D , Ranking R = LexRanking , unsigned B = 8 >
+template< PermutationDomain D , Ranking R = LexRanking , unsigned B = 8 ,
+          class T = AbstractionTable< B > >
 class PermutationHeuristic {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
 
  public:
 
- using PDB = PermutationPDB< R , B >;              ///< a table
+ using PDB = PermutationPDB< R , B , T >;          ///< a table
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// the heuristic of the tables pdbs of the Domain d (which must outlive
@@ -524,16 +631,105 @@ class PermutationHeuristic {
   : f_d( d ) , v_pdbs( std::move( pdbs ) ) , f_additive( additive ) ,
     f_groups( unsigned( d.permutation_groups().size() ) ) {}
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the heuristic of the tables of h, each stored by T [see the
+ /// conversion of PermutationPDB]
+
+ template< unsigned B2 >
+ explicit PermutationHeuristic( const PermutationHeuristic< D , R , B2 > & h )
+  : f_d( h.domain() ) , f_additive( h.additive() ) ,
+    f_groups( unsigned( h.domain().permutation_groups().size() ) ) {
+  v_pdbs.reserve( h.pdbs().size() );
+  for( const auto & p : h.pdbs() )
+   v_pdbs.emplace_back( p );
+  }
+
 /*-------------------------------- LOOKUPS ---------------------------------*/
  /// the value of the state s
 
  [[nodiscard]] unsigned operator()( const typename D::state_type & s ) const
  {
-  std::uint8_t obj[ 256 ] , ori[ 256 ] , loc[ 256 ] , o[ 256 ];
   unsigned v = 0;
+  each( s , [ & ]( std::size_t , const PDB & p , const std::uint8_t * loc ,
+                   const std::uint8_t * o ) {
+   const unsigned x = p.value( loc , o );
+   v = f_additive ? v + x : std::max( v , x );
+   } );
+  return( v );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// writes in v[ j ] the value of the table j for the state s
+
+ void values( const typename D::state_type & s , std::uint8_t * v ) const {
+  each( s , [ & ]( std::size_t j , const PDB & p , const std::uint8_t * loc ,
+                   const std::uint8_t * o ) {
+   v[ j ] = std::uint8_t( p.value( loc , o ) );
+   } );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// writes in w[ j ] the value of the table j for the state t, a successor
+ /// of a state whose values are v, from v[ j ] and the residue of t
+ /// [see relative_step()]
+
+ void next( const std::uint8_t * v , const typename D::state_type & t ,
+            std::uint8_t * w ) const requires( T::relative ) {
+  each( t , [ & ]( std::size_t j , const PDB & p , const std::uint8_t * loc ,
+                   const std::uint8_t * o ) {
+   w[ j ] = std::uint8_t( relative_step< T::modulus >( v[ j ] ,
+                                                       p.residue( loc ,
+                                                                  o ) ) );
+   } );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the maximum, or the sum, of the values v of the tables
+
+ [[nodiscard]] unsigned combine( const std::uint8_t * v ) const noexcept {
+  unsigned x = 0;
+  for( std::size_t j = 0 ; j < v_pdbs.size() ; ++j )
+   x = f_additive ? x + v[ j ] : std::max< unsigned >( x , v[ j ] );
+  return( x );
+  }
+
+/*---------------------- METHODS FOR READING THE DATA ----------------------*/
+ /// the tables
+
+ [[nodiscard]] const std::vector< PDB > & pdbs( void ) const noexcept {
+  return( v_pdbs );
+  }
+
+ /// the Domain
+
+ [[nodiscard]] const D & domain( void ) const noexcept { return( f_d ); }
+
+ /// true if the value is the sum of the tables
+
+ [[nodiscard]] bool additive( void ) const noexcept { return( f_additive ); }
+
+ /// the bytes of the entries of all the tables
+
+ [[nodiscard]] std::size_t bytes( void ) const noexcept {
+  std::size_t b = 0;
+  for( const PDB & p : v_pdbs )
+   b += p.table().bytes();
+  return( b );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ // calls f( j , p , loc , o ) for each table p, the j-th, with the place
+ // loc[ x ] and the orientation o[ x ] of each object x of its group in s
+ template< class F >
+ void each( const typename D::state_type & s , F && f ) const {
+  std::uint8_t obj[ 256 ] , ori[ 256 ] , loc[ 256 ] , o[ 256 ];
   for( unsigned g = 0 ; g < f_groups ; ++g ) {
    bool read = false;
-   for( const PDB & p : v_pdbs ) {
+   for( std::size_t j = 0 ; j < v_pdbs.size() ; ++j ) {
+    const PDB & p = v_pdbs[ j ];
     if( p.group() != g )
      continue;
     if( ! read ) {
@@ -544,23 +740,10 @@ class PermutationHeuristic {
       }
      read = true;
      }
-    const unsigned x = p.value( loc , o );
-    v = f_additive ? v + x : std::max( v , x );
+    f( j , p , loc , o );
     }
    }
-  return( v );
   }
-
-/*---------------------- METHODS FOR READING THE DATA ----------------------*/
- /// the tables
-
- [[nodiscard]] const std::vector< PDB > & pdbs( void ) const noexcept {
-  return( v_pdbs );
-  }
-
-/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
-
- private:
 
  const D & f_d;                                 ///< the Domain
  std::vector< PDB > v_pdbs;                     ///< the tables
@@ -687,6 +870,179 @@ class PDBDomain {
  const H & f_h;                                 ///< the heuristic
 
  };  // end( class( PDBDomain ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS RelativePDBDomain -------------------------*/
+/*--------------------------------------------------------------------------*/
+/// a state of a Domain with the values of the K tables of a heuristic
+
+template< class S , unsigned K >
+struct RelativeState {
+ S state{};                               ///< the state of the Domain
+ std::array< std::uint8_t , K > h{};      ///< the values of the tables
+
+ /// equal if the states are (the values are those of the state)
+ [[nodiscard]] bool operator==( const RelativeState & o ) const {
+  return( state == o.state );
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose heuristic is the maximum of its own and of H, H a
+/// heuristic of relative tables
+/** Everything is that of D, but the states, which are the RelativeState of
+ * those of D with the value of each table of H, and the heuristic,
+ * \f$ \max( h_D( s ) , H( s ) ) \f$. H, such as a PermutationHeuristic with
+ * the tables of Mod3Table, has values( s , v ), which writes in v[ j ] the
+ * value of its table j for the state s, next( v , t , w ), which writes in
+ * w[ j ] the value of the table j for t, a successor of a state whose
+ * values are v, and combine( v ), the value of H from those of the tables.
+ * The initial state is the only one whose values are found by values(),
+ * i.e., by a descent in each table [see relative_value()], and those of a
+ * successor follow from its parent by next(), at the cost of a lookup in
+ * each table as with the tables of the distances themselves; thus, the
+ * heuristic is that of H with the tables of the distances, and a search
+ * expands the same nodes on both. The state is larger by K bytes, and the
+ * constructor throws std::invalid_argument if H has more than K tables;
+ * the values are a function of the state, and two states are equal if
+ * those of D are. */
+
+template< Domain D , class H , unsigned K = 4 >
+class RelativePDBDomain {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ PUBLIC TYPES ------------------------------*/
+
+ using inner_state = state_t< D >;                ///< a state of D
+ using state_type = RelativeState< inner_state , K >;   ///< a state
+ using cost_type = cost_t< D >;                   ///< the cost type
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// constructor, taking the Domain and the heuristic (which must outlive
+ /// the RelativePDBDomain)
+
+ RelativePDBDomain( const D & d , const H & h ) : f_d( d ) , f_h( h ) {
+  if( h.pdbs().size() > K )
+   throw( std::invalid_argument( "RelativePDBDomain: more than K tables" ) );
+  }
+
+/*------------------------- METHODS OF THE DOMAIN --------------------------*/
+
+ [[nodiscard]] state_type initial_state( void ) const {
+  return( make( f_d.initial_state() ) );
+  }
+
+ [[nodiscard]] bool is_goal( const state_type & s ) const {
+  return( f_d.is_goal( s.state ) );
+  }
+
+ [[nodiscard]] std::uint64_t hash( const state_type & s ) const {
+  return( f_d.hash( s.state ) );
+  }
+
+ [[nodiscard]] cost_type heuristic( const state_type & s ) const {
+  return( std::max( cost_type( f_d.heuristic( s.state ) ) ,
+                    cost_type( f_h.combine( s.h.data() ) ) ) );
+  }
+
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type , F && f ) const
+ {
+  f_d.for_each_successor( s.state , f_d.heuristic( s.state ) ,
+                          [ & ]( const inner_state & t , cost_type c ,
+                                 cost_type ht ) {
+   const state_type u = child( s , t );
+   f( u , c , std::max( ht , cost_type( f_h.combine( u.h.data() ) ) ) );
+   } );
+  }
+
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type ,
+                          std::uint8_t op , F && f ) const
+  requires OperatorDomain< D > {
+  f_d.for_each_successor( s.state , f_d.heuristic( s.state ) , op ,
+                          [ & ]( const inner_state & t , cost_type c ,
+                                 cost_type ht , std::uint8_t o ) {
+   const state_type u = child( s , t );
+   f( u , c , std::max( ht , cost_type( f_h.combine( u.h.data() ) ) ) , o );
+   } );
+  }
+
+ template< class F >
+ void for_each_tree_successor( const state_type & s , cost_type ,
+                               std::uint8_t op , F && f ) const
+  requires TreeOperatorDomain< D > {
+  f_d.for_each_tree_successor( s.state , f_d.heuristic( s.state ) , op ,
+                               [ & ]( const inner_state & t , cost_type c ,
+                                      cost_type ht , std::uint8_t o ) {
+   const state_type u = child( s , t );
+   f( u , c , std::max( ht , cost_type( f_h.combine( u.h.data() ) ) ) , o );
+   } );
+  }
+
+/*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
+
+ [[nodiscard]] std::size_t num_features( void ) const
+  requires FeatureDomain< D > {
+  return( f_d.num_features() );
+  }
+
+ template< class F >
+ void for_each_feature( const state_type & s , F && f ) const
+  requires FeatureDomain< D > {
+  f_d.for_each_feature( s.state , std::forward< F >( f ) );
+  }
+
+ template< class F >
+ void for_each_feature_change( const state_type & s , const state_type & t ,
+                               F && f ) const
+  requires IncrementalFeatureDomain< D > {
+  f_d.for_each_feature_change( s.state , t.state , std::forward< F >( f ) );
+  }
+
+/*------------------------------ OTHER HASHES ------------------------------*/
+
+ [[nodiscard]] std::uint64_t perfect_hash( const state_type & s ) const
+  requires PerfectHashDomain< D > {
+  return( f_d.perfect_hash( s.state ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the state s of D with the values of the tables, found by a descent in
+ /// each of them
+
+ [[nodiscard]] state_type make( const inner_state & s ) const {
+  state_type u;
+  u.state = s;
+  f_h.values( s , u.h.data() );
+  return( u );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the Domain
+
+ [[nodiscard]] const D & domain( void ) const noexcept { return( f_d ); }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ // the successor t of s, with its values from those of s
+ [[nodiscard]] state_type child( const state_type & s , const inner_state & t )
+  const {
+  state_type u;
+  u.state = t;
+  f_h.next( s.h.data() , t , u.h.data() );
+  return( u );
+  }
+
+ const D & f_d;                                 ///< the Domain
+ const H & f_h;                                 ///< the heuristic
+
+ };  // end( class( RelativePDBDomain ) )
 
 /*--------------------------------------------------------------------------*/
 

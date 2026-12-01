@@ -410,32 +410,48 @@ class RubiksCube {
  };  // end( class( RubiksCube ) )
 
 /*--------------------------------------------------------------------------*/
-/*------------------------- CLASS RubikPDBHeuristic ------------------------*/
+/*---------------------- CLASS BasicRubikPDBHeuristic ----------------------*/
 /*--------------------------------------------------------------------------*/
 /// the heuristic of Korf (1997): the maximum of the tables of the 8 corners
-/// and of two sets of 6 edges, 4 bits per entry
-/** The tables have \f$ 8! \cdot 3^7 = 88179840 \f$ and \f$ 12! / 6! \cdot
- * 2^6 = 42577920 \f$ entries, 82 megabytes in all; the edges are split
- * into UR, UF, UL, UB, FR, FL and DR, DF, DL, DB, BL, BR unless given, two
- * sets that the half turn about the axis of L and R maps into each other,
- * so that both tables have the mean 7.668 of Korf (1997) (the split into
- * the first and the last six edges gives 7.619 and 7.626). */
+/// and of two sets of edges, stored by T
+/** The tables have \f$ 8! \cdot 3^7 = 88179840 \f$ and, with sets of 6
+ * edges, \f$ 12! / 6! \cdot 2^6 = 42577920 \f$ entries, 82 megabytes in all
+ * with the 4 bits per entry of RubikPDBHeuristic; the edges are split into
+ * UR, UF, UL, UB, FR, FL and DR, DF, DL, DB, BL, BR unless given, two sets
+ * that the half turn about the axis of L and R maps into each other, so
+ * that both tables have the mean 7.668 of Korf (1997) (the split into the
+ * first and the last six edges gives 7.619 and 7.626). With T = Mod3Table
+ * the tables take 1.6 bits per entry, and the heuristic is that of
+ * RelativePDBDomain [see PermutationPDB.h]; with T = AbstractionTable< 4 ,
+ * C > each entry is the least of C consecutive ranks. */
 
-class RubikPDBHeuristic
- : public PermutationHeuristic< RubiksCube , LexRanking , 4 > {
+template< class T = AbstractionTable< 4 > >
+class BasicRubikPDBHeuristic
+ : public PermutationHeuristic< RubiksCube , LexRanking , 4 , T > {
 
  public:
 
+ using Base = PermutationHeuristic< RubiksCube , LexRanking , 4 , T >;
+                                                 ///< the heuristic
+ using PDB = typename Base::PDB;                 ///< a table
+
  /// the tables of the cube d (which must outlive the heuristic), built on
  /// threads workers (all the cores if 0) or read from the cache directory
- explicit RubikPDBHeuristic( const RubiksCube & d , unsigned threads = 0 ,
-                             const std::string & cache = "" ,
-                             const std::vector< std::uint8_t > & edges_a = {
-                              0 , 1 , 2 , 3 , 8 , 9 } ,
-                             const std::vector< std::uint8_t > & edges_b = {
-                              4 , 5 , 6 , 7 , 10 , 11 } )
-  : PermutationHeuristic< RubiksCube , LexRanking , 4 >( d , tables(
-     d , threads , cache , edges_a , edges_b ) ) {}
+
+ explicit BasicRubikPDBHeuristic( const RubiksCube & d ,
+                                  unsigned threads = 0 ,
+                                  const std::string & cache = "" ,
+                                  const std::vector< std::uint8_t > & edges_a
+                                  = { 0 , 1 , 2 , 3 , 8 , 9 } ,
+                                  const std::vector< std::uint8_t > & edges_b
+                                  = { 4 , 5 , 6 , 7 , 10 , 11 } )
+  : Base( d , tables( d , threads , cache , edges_a , edges_b ) ) {}
+
+ /// the tables of h, each stored by T
+
+ template< class U >
+ explicit BasicRubikPDBHeuristic( const BasicRubikPDBHeuristic< U > & h )
+  : Base( h ) {}
 
  private:
 
@@ -454,7 +470,12 @@ class RubikPDBHeuristic
   return( v );
   }
 
- };  // end( class( RubikPDBHeuristic ) )
+ };  // end( class( BasicRubikPDBHeuristic ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the heuristic of Korf (1997), 4 bits per entry
+
+using RubikPDBHeuristic = BasicRubikPDBHeuristic<>;
 
 /*--------------------------------------------------------------------------*/
 

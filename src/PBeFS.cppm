@@ -61,7 +61,10 @@ using PBeFS_di_unipi_it::astar;
 // astar/AbstractionPDB.h
 using PBeFS_di_unipi_it::AbstractSpace;
 using PBeFS_di_unipi_it::AbstractionTable;
+using PBeFS_di_unipi_it::Mod3Table;
 using PBeFS_di_unipi_it::abstract_distances;
+using PBeFS_di_unipi_it::relative_step;
+using PBeFS_di_unipi_it::relative_value;
 
 // astar/AnytimeAStar.h
 using PBeFS_di_unipi_it::AnytimeAStar;
@@ -503,6 +506,8 @@ using PBeFS_di_unipi_it::PermutationHeuristic;
 using PBeFS_di_unipi_it::PermutationMove;
 using PBeFS_di_unipi_it::PermutationPDB;
 using PBeFS_di_unipi_it::PermutationSpace;
+using PBeFS_di_unipi_it::RelativePDBDomain;
+using PBeFS_di_unipi_it::RelativeState;
 
 // astar/Planning.h
 using PBeFS_di_unipi_it::Planning;
@@ -532,6 +537,7 @@ using PBeFS_di_unipi_it::RobotNav2D;
 using PBeFS_di_unipi_it::Romania;
 
 // astar/RubiksCube.h
+using PBeFS_di_unipi_it::BasicRubikPDBHeuristic;
 using PBeFS_di_unipi_it::RubikPDBHeuristic;
 using PBeFS_di_unipi_it::RubiksCube;
 

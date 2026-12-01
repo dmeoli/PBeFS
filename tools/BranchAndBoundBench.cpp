@@ -789,20 +789,16 @@ int main( int argc , char * argv[] )
       run( opt[ "size" ] , uts_tree( f ) );
      else
       if( d == "clique" ) {
-       if( ! opt[ "file" ].empty() )
-        MaxClique mc( BitGraph::dimacs( opt[ "file" ] ) );
-        mc.strict_children = ! opt[ "changes" ].empty();
-        run( opt[ "file" ] , mc , std::nullopt , std::uint64_t( seed ) );
-       else {
-        if( f.size() != 2 )
-         throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
-        const BitGraph g = BitGraph::random( std::stoul( f[ 0 ] ) ,
-                                             std::stoul( f[ 1 ] ) ,
-                                             std::uint64_t( seed ) );
-        MaxClique mc( g );
-        mc.strict_children = ! opt[ "changes" ].empty();
-        run( instance , mc , std::nullopt , std::uint64_t( seed ) );
-        }
+       const bool file = ! opt[ "file" ].empty();
+       if( ( ! file ) && ( f.size() != 2 ) )
+        throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
+       MaxClique mc( file ? BitGraph::dimacs( opt[ "file" ] )
+                          : BitGraph::random( std::stoul( f[ 0 ] ) ,
+                                              std::stoul( f[ 1 ] ) ,
+                                              std::uint64_t( seed ) ) );
+       mc.strict_children = ! opt[ "changes" ].empty();
+       run( file ? opt[ "file" ] : instance , mc , std::nullopt ,
+            std::uint64_t( seed ) );
        }
       else
        if( d == "qap" )

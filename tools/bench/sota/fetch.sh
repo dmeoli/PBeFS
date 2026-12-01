@@ -254,7 +254,7 @@ build_pbefs() {
   }
 
 for n in "${NAMES[@]}"; do
-  say "$n ${COMMIT[$n]}"
+  say "$n ${COMMIT[$n]:-}"
   case $n in
     jemalloc) build_jemalloc ;;
     pbnf) fetch_git pbnf; build_jemalloc; build_pbnf pbnf gnu++98 ;;
@@ -275,6 +275,7 @@ done
   echo "# MPICXX $($MPICXX --showme:version 2>/dev/null || echo none)"
   echo "# FLAGS $FLAGS"
   for n in "${!COMMIT[@]}"; do echo "$n ${COMMIT[$n]}"; done | sort
+  echo "pbefs $(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)"
 } > "$BIN/VERSIONS"
 say "done: $(ls "$BIN" | tr '\n' ' ')"
 

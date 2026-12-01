@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
 ###############################################################################
 #                                                                             #
-#   campaign.py: PBeFS against the codes of the state of the art             #
+#   campaign.py: PBeFS against the codes of the state of the art              #
 #                                                                             #
 #   Usage:  campaign.py plan | run | counts | smoke | check | estimate ...    #
 #                                                                             #
-#   The runs of the campaign, each a process of its own on one instance:     #
-#   plan prints them, estimate gives their number and a rough duration by    #
+#   The runs of the campaign, each a process of its own on one instance: plan #
+#   prints them, estimate gives their number and a rough duration by          #
 #   benchmark, run makes them under the protocol of README.md, counts makes   #
 #   only the runs whose counts do not depend on the machine (kind count, the  #
-#   complete iterations of IDA* on the cube), without the protocol and on     #
-#   any machine, smoke makes the small set of the CI (--small) without the    #
-#   protocol and checks it as check does (the costs). The options (see --help) name the work directory of fetch.sh and   #
-#   instances.py (--work), the build of PBeFS (--pbefs), the directory of     #
-#   the results (--out), and the machine: the NUMA node of the runs on one    #
-#   node (--node), the nodes of the runs on two (--nodes), the numbers of     #
-#   cores on one node (--threads) and on two (--threads2), the repetitions   #
-#   (--reps), the cap on memory (--mem-gb) and the scale of the timeouts.     #
+#   complete iterations of IDA* on the cube), without the protocol and on any #
+#   machine, smoke makes the small set of the CI (--small) without the        #
+#   protocol and checks it as check does (the costs). The options (see        #
+#   --help) name the work directory of fetch.sh and instances.py (--work),    #
+#   the build of PBeFS (--pbefs), the directory of the results (--out), and   #
+#   the machine: the NUMA node of the runs on one node (--node), the nodes of #
+#   the runs on two (--nodes), the numbers of cores on one node (--threads)   #
+#   and on two (--threads2), the repetitions (--reps), the cap on memory      #
+#   (--mem-gb) and the scale of the timeouts.                                 #
 #                                                                             #
 #   Every result is a line of <out>/sota.csv: the run (id, benchmark, code,   #
-#   variant, instance, cores, placement, repetition, kind), its process      #
-#   (exit code, wall, user and system seconds, peak memory, and the CPU      #
-#   seconds of the other processes of the machine while it ran, per second), #
-#   then the columns of the line of AStarBench (the counts of the search and #
-#   the seconds the code itself measures, without the reading of the         #
-#   instance and of the tables), then the counters of perf stat (kind perf). #
-#   A run already in sota.csv is not made again, so that run resumes after   #
-#   an interruption; the output of each run is kept in <out>/raw.            #
+#   variant, instance, cores, placement, repetition, kind), its process (exit #
+#   code, wall, user and system seconds, peak memory, and the CPU seconds of  #
+#   the other processes of the machine while it ran, per second), then the    #
+#   columns of the line of AStarBench (the counts of the search and the       #
+#   seconds the code itself measures, without the reading of the instance and #
+#   of the tables), then the counters of perf stat (kind perf). A run already #
+#   in sota.csv is not made again, so that run resumes after an interruption; #
+#   the output of each run is kept in <out>/raw.                              #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -376,7 +377,7 @@ def plan(args):
     # --- the 15-puzzle, the 100 instances of Korf (Manhattan distance) ---
     korf = os.path.join(inst, 'tiles15', 'korf100.txt')
     kb = os.path.join(inst, 'tiles15', 'burns')
-    K = instances('korf100', [79, 98, 12] if small else list(range(1, 101)))
+    K = instances('korf100', [12, 42, 79] if small else list(range(1, 101)))
     closed15 = 1000003 if small else 512927357
     to = 3600 * ts
     for i in K:

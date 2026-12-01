@@ -1,7 +1,7 @@
 #!/bin/bash
 ###############################################################################
 #                                                                             #
-#   fetch.sh: the reference codes of the campaign, fetched and built         #
+#   fetch.sh: the reference codes of the campaign, fetched and built          #
 #                                                                             #
 #   Usage:  fetch.sh <work> [<names>...]                                      #
 #                                                                             #
@@ -14,15 +14,20 @@
 #   default 30m), JOBS at a time (default 4); CXX, CC and MPICXX name the     #
 #   compilers (g++, gcc, mpicxx) and FLAGS the optimization, the same for     #
 #   every code (default -O3 -march=native -DNDEBUG), to which each code adds  #
-#   only what it needs to compile. The searches of Burns et al. and of        #
-#   Jinnai and Fukunaga are linked with jemalloc, as in their papers, built   #
-#   from its release 5.3.0 in <work>/jemalloc. The log is <work>/build.log,   #
-#   and <work>/bin/VERSIONS lists the commits, the compilers and the flags.   #
+#   only what it needs to compile. The searches of Burns et al. and of Jinnai #
+#   and Fukunaga are linked with jemalloc, as in their papers, built from its #
+#   release 5.3.0 in <work>/jemalloc. The log is <work>/build.log, and        #
+#   <work>/bin/VERSIONS lists the commits, the compilers and the flags. The   #
+#   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI  #
+#   and PDBBench) with the same flags, installs its package for               #
+#   drivers/korf24pdb and writes with it the tables of the 24-puzzle of hda   #
+#   in <work>/pdb/korf24; the names dao-map and dao-scen fetch the maps of    #
+#   Moving AI.                                                                #
 #                                                                             #
 #   The changes to the copies:                                                #
-#   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s    #
-#     and 180 s) is raised to 10^6 s, the campaign giving its own timeout   #
-#     to each run;                                                            #
+#   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s and #
+#     180 s) is raised to 10^6 s, the campaign giving its own timeout to each #
+#     run;                                                                    #
 #   - hda: dist_hash.hpp, missing from the repository, is added from          #
 #     drivers/shim, and the main program is drivers/hda.cc (threads) or       #
 #     drivers/hda_mpi.cc (MPI), main/ being missing too, and the logging of   #
@@ -238,7 +243,8 @@ build_pbefs() {
     -DPBEFS_BUILD_TESTS=OFF -DPBEFS_BUILD_EXAMPLES=OFF \
     -DPBEFS_WITH_SYLVAN=OFF
   local t=AStarBench
-  grep -q AStarBenchMPI <(cmake --build "$b" --target help) &&
+  cmake --build "$b" --target help > "$b/targets.txt"
+  grep -q AStarBenchMPI "$b/targets.txt" &&
     t="$t AStarBenchMPI"
   # shellcheck disable=SC2086
   capped cmake --build "$b" -j "$JOBS" --target $t PDBBench

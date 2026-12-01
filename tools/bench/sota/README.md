@@ -1,0 +1,164 @@
+# PBeFS against the reference codes
+
+This directory holds the campaign that times PBeFS against the codes whose
+papers define the state of the art of parallel best-first search, on the
+benchmarks of those papers, and the dry run of the same campaign in the CI.
+`fetch.sh` fetches the reference codes at the commits of `refs.txt` and
+builds them out of tree (with the drivers of `drivers/` where a repository
+has no main program, see the header of `fetch.sh` for every change made to
+the copies), together with PBeFS itself; `instances.py` writes the instances
+in the format of each code; `campaign.py` makes the runs under the protocol
+below and writes one line per run in `sota.csv`, whose columns are those of
+`tools/AStarBench` preceded by the run and its process and followed by the
+counters of `perf stat`; `tools/bench/tables.py` turns that file into the
+tables of the comparison.
+
+## Reference codes and what they reproduce
+
+| code | commit | papers | benchmarks of the campaign |
+|---|---|---|---|
+| `pbnf` | 36e291c | Burns, Lemons, Ruml and Zhou, JAIR 39 (2010) | 15-puzzle, grids |
+| `pbnf-jinnai` | d197723 | Jinnai and Fukunaga, JAIR 60 (2017), section 3 | 15-puzzle, grids |
+| `hda` | 142a676 | Jinnai and Fukunaga, AAAI 2016 and JAIR 60 (2017), section 4 | 15-puzzle, 24-puzzle, MSA |
+| `search` | 3f9b846 | Burns, Hatem, Leighton and Ruml, SoCS 2012 | 15-puzzle (A*, IDA*) |
+| `hog2` | af9d42d | Sturtevant (Moving AI), no table of times | 15-puzzle, Moving AI maps |
+
+`pbnf` runs A*, Safe PBNF (blank, 1 and 2 tiles, i.e., 3360 nblocks, 16
+expansions at least per nblock), AHDA* (the abstraction on tiles 1, 2 and 3,
+sends flushed every 32 expansions), and the HDA* of that paper (a perfect
+hash, HDA*[P] in JAIR 2017); on the grids the nblocks are 6400 (unit cost)
+and 10000 (life cost), with 32 and 64 expansions, the values of the scripts
+of its repository. The grids are those of section 4.3 (5000 x 5000 cells,
+blocked with probability 0.35, 4 moves, start and goal in the bottom
+corners, 20 instances for each cost), drawn again by `instances.py` with
+fixed seeds, since the original files are not public; neither are the 250
+random 15-puzzles of section 4.4 (solvable by A* within 3 million
+expansions), so that the 15-puzzle is the set of 100 instances of Korf, on
+which JAIR 2017 ran the same code. The 8-way grids and the STRIPS planning
+of that paper are not in the campaign (the planner, written in C apart from
+this code, was never published).
+
+`pbnf-jinnai` is the fork of PBNF in which Jinnai and Fukunaga added
+HDA*[Z] and HDA*[Z, A] (the two halves of the board) for section 3 of JAIR
+2017; the campaign runs both on the 100 instances of Korf, and HDA*[Z] on
+60 grids of 5000 x 5000 cells blocked with probability 0.45 (start and goal
+drawn as by `grid_gen.cc` of the repository of their instances), where
+AHDA* with blocks of 100 x 100 cells, the best of their Table 3, is the
+`ahdastar` of `pbnf` with 2500 nblocks. Their bucket version of the open
+list is not in the fork, which keeps the binary heaps of PBNF.
+
+`hda` is the code of section 4 of JAIR 2017 (and of AAAI 2016), with its
+2-level buckets: A* and HDA* with Zobrist hashing, with the abstract
+features of the paper (the two halves of the 15-puzzle, four blocks of six
+cells around the center of the 24-puzzle, which we take to be the partition
+of Figure 8d, and four positions per sequence in MSA) and with the
+abstraction on tiles 1 to 5 of the 24-puzzle, and its HDA* over MPI on the
+15-puzzle. Its 24-puzzle reads the two tables of Korf and Felner (AIJ 2002),
+which `drivers/korf24pdb.cpp` writes by the `PatternTable` of PBeFS with the
+blank minimized, so that both codes search with the same heuristic (the
+maximum of the four tables and of their reflections). The instances are
+the first 20 of the 100 of section 4.1.2 (all of them by
+`--ids tiles24=1-100`, about 5 times longer), and for MSA the 10 of
+BAliBASE 3.0 named in section 4.1.3 with 50 random ones made by its rule,
+the original ones not being public. Two limits of this code bound the
+comparison: its HDA* over MPI ends by a ring of tokens that never closes
+with 2 processes, so that it runs on 3 processes or more, and the HDAstar of
+the commit only expands planning tasks, so that the threads run its
+HDAstarComb, the same search with a single lock per inbox. The 15-puzzle of
+section 4.1.1 (100 random instances, which the paper does not list) and the
+planning of section 6 (on Fast Downward) are not in the campaign.
+
+`search` is the later code of Burns et al. that holds the solver of their
+SoCS 2012 paper (A* with nested buckets, Table 3, and IDA*, Table 1); `hog2`
+gives A*, IDA* and the parallel IDA* of hog2 on the 15-puzzle, and A* on
+the hardest 10 buckets of the scenarios of five maps of Dragon Age: Origins
+(8 moves, no corner cut), as a reference of implementation with no
+published times to reproduce.
+
+The Rubik's cube runs PBeFS alone, with the tables of Korf (AAAI 1997):
+IDA* on the instances 1 and 2 of Korf, the parallel IDA* on 16, 96 and 192
+cores on the instances 1 to 4 and on 192 cores on 5 to 10, each run capped
+at 8 hours (`--rubik-cap`). The optimal lengths are checked against Table 2
+of that paper. Since the parallel IDA* stops the last iteration at the first
+solution it finds, its expansions in that iteration depend on the order of
+the search and make some speedups superlinear; the runs of kind `count`
+therefore expand once, sequentially, the iterations of bound d - 1 and d - 2
+(the earlier ones are below 1% of them), and the tables give, for every run,
+the complete iterations apart from the part of the last one. Those counts do
+not depend on the load and can be made before the campaign on any machine
+(`campaign.py counts`). The disk-based search of Korf (2008), the compressed
+tables of Breyer and Korf (2010) and the GPU searches DeepCubeA and BWAS are
+not run; their published figures are only a term of comparison.
+
+## The protocol
+
+Every run is a process of its own on one instance, started as
+
+    ulimit -v <cap>; timeout --kill-after=60 <timeout> \
+      numactl --physcpubind=<cores> --membind=<nodes> <program> ...
+
+with one logical CPU per physical core, the first `t` cores of the NUMA node
+`--node` for `t` up to the cores of a node and the cores of the nodes
+`--nodes` beyond (`OPENBLAS_NUM_THREADS=1` and `PBEFS_PIN=1` in its
+environment); a run over MPI is `mpirun --bind-to core --cpu-set <cores>`
+around `numactl --membind`, with the cap divided by the processes. The cap
+is three quarters of the memory of a node (`--mem-gb`); the timeouts are of
+the benchmark, scaled by `--timeout-scale`. The time of a run is the one
+its code measures around the search, which leaves out the reading of the
+instance and of the tables; the wall, user and system time of the process,
+its peak memory and its exit code are kept too.
+
+`campaign.py run` refuses to start while `~/TIMED-RUN-IN-PROGRESS` is held
+by another campaign or the machine is not at rest (the other processes
+keeping more than `--busy-max` cores busy over 5 s, by `/proc/stat`, or a
+load average above `--load-max`), waiting at most `--wait-max` seconds;
+then it writes the marker, removed at its end, and checks the machine again
+before each run. During a run it counts the CPU seconds of the whole
+machine that its process did not use: a run where the others kept more than
+`--busy-max` cores busy is written to `disturbed.csv` instead of `sota.csv`
+and made again, and after three such runs in a row, or a machine busy for
+`--wait-max` seconds, or a file `STOP` in the directory of the results, the
+campaign stops itself. A run already in `sota.csv` is not made again, so
+that the same command resumes the campaign.
+
+Every run is repeated `--reps` times (3 by default, each in a process of
+its own), and the tables give, for each code, variant and number of cores,
+the median over the instances (with the interquartile interval) of the
+median of its repetitions, of its time over that of PBeFS at the same cores,
+and of its speedup over the sequential search of the same code; the gaps
+between the repetitions of the same run give the A/A noise of the machine,
+with its median and 90th percentile. One more repetition under
+`perf stat` (cycles, instructions, LLC and dTLB load misses, stalled cycles,
+those that the machine counts) on the first 10 instances of each benchmark,
+on 1 and 96 cores, gives these counters per expansion, i.e., how much of the
+time of each code goes in waiting for the memory.
+
+## The campaign on dantzig
+
+From a clone of this branch, with the results in `~/sota-campaign`:
+
+    cd PBeFS
+    JOBS=32 tools/bench/sota/fetch.sh ~/sota-campaign/work
+    python3 tools/bench/sota/instances.py ~/sota-campaign/work
+    tools/bench/launch.sh ~/sota-campaign/out python3 \
+      tools/bench/sota/campaign.py run --work ~/sota-campaign/work \
+      --out ~/sota-campaign/out --node 0 --nodes 0,1
+
+`campaign.py estimate` gives the runs and a rough duration (from the
+expansion rates of the papers, not from a measure), `plan` lists them, and
+`--only bench=...,code=...`, `--ids <bench>=<ids>`, `--reps`, `--threads`
+and `--threads2` reduce them. The results go back by
+
+    rsync -a dantzig.unipi.it:sota-campaign/out/ \
+      ~/ext/GDrive/ricerca-pbefs/sota/
+    python3 tools/bench/tables.py ~/ext/GDrive/ricerca-pbefs/sota
+
+## The dry run
+
+The job `sota` of the CI builds every reference code and PBeFS as above,
+writes the small instances (`instances.py --small`), makes every run of the
+plan on 1 and 2 cores twice (`campaign.py smoke`), and fails if a run does
+not solve its instance, if two runs of an instance find different costs, or
+if a sequential run expands a different number of nodes when it is repeated;
+it then writes the tables, so that neither the builds nor the parsers can
+make the campaign fail.

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 ###############################################################################
 #                                                                             #
-#   instances.py: the instances of the campaign, in the format of each code  #
+#   instances.py: the instances of the campaign, in the format of each code   #
 #                                                                             #
 #   Usage:  instances.py <work> [--small]                                     #
 #                                                                             #
-#   Writes into <work>/inst the instances of the benchmarks of plan.py, from  #
-#   data/ of PBeFS, from the sources fetched by fetch.sh (<work>/src) and     #
-#   from generators with fixed seeds, so that every machine writes the same   #
-#   files:                                                                    #
+#   Writes into <work>/inst the instances of the benchmarks of campaign.py,   #
+#   from data/ of PBeFS, from the sources fetched by fetch.sh (<work>/src)    #
+#   and from generators with fixed seeds, so that every machine writes the    #
+#   same files:                                                               #
 #   - tiles15/korf100.txt, the 100 instances of Korf, a board per line, and   #
 #     tiles15/burns/<i>, the same in the format of Burns et al. (the cell of  #
 #     each tile), read by PBNF and by the solver of Burns et al. (SoCS 2012); #
@@ -18,23 +18,23 @@
 #   - grid/<set>/<i>, random grids in the format of Burns et al. (row 0 the   #
 #     last line): burns-unit and burns-life, 5000 x 5000 cells blocked with   #
 #     probability 0.35, 4 moves, start and goal in the bottom-left and the    #
-#     bottom-right corners (JAIR 2010, section 4.3); jinnai, 5000 x 5000     #
-#     cells blocked with probability 0.45, 4 moves of unit cost, start in    #
-#     the first third and goal in the last third of each side, as the         #
-#     generator grid_gen.cc of Jinnai (JAIR 2017, section 3.2); the seed of   #
-#     the i-th grid is i, and a grid whose start or goal is blocked is drawn  #
-#     again with the next free seed (whether the goal is reachable is found   #
-#     by the first run of the campaign, an unsolvable grid being reported);  #
+#     bottom-right corners (JAIR 2010, section 4.3); jinnai, 5000 x 5000      #
+#     cells blocked with probability 0.45, 4 moves of unit cost, start in the #
+#     first third and goal in the last third of each side, as the generator   #
+#     grid_gen.cc of Jinnai (JAIR 2017, section 3.2); the seed of the i-th    #
+#     grid is i, and a grid whose start or goal is blocked is drawn again     #
+#     with the next free seed (whether the goal is reachable is found by the  #
+#     first run of the campaign, an unsolvable grid being reported);          #
 #   - msa/jinnai/<name>.tfa, the 10 instances of BAliBASE 3.0 of JAIR 2017    #
-#     (section 4.1.3) and the 50 random ones made by its rule (n sequences,   #
-#     n drawn in 4..9, each of l acids, 0.9 * 5000 / n < l < 1.1 * 5000 / n, #
+#     (section 4.1.3) and the 50 random ones made by its rule (n sequences, n #
+#     drawn in 4..9, each of l acids, 0.9 * 5000 / n < l < 1.1 * 5000 / n,    #
 #     drawn among 20), the i-th seeded by i, and msa/PAM250, the matrix of    #
 #     the code of HDA*;                                                       #
 #   - movingai/<map>.map and movingai/<map>.map.scen, the maps and the        #
-#     scenarios of the Dragon Age: Origins benchmark.                         #
-#   With --small the grids have 300 x 300 cells, the random alignments 3 or  #
-#   4 sequences of 120 acids in all, and tiles24/small.txt holds two random  #
-#   walks of 40 moves of the blank, for the dry run of the CI.               #
+#     scenarios of the Dragon Age: Origins benchmark. With --small the grids  #
+#     have 300 x 300 cells, the random alignments 3 or 4 sequences of 120     #
+#     acids in all, and tiles24/small.txt holds two random walks of 40 moves  #
+#     of the blank, for the dry run of the CI.                                #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #

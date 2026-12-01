@@ -29,6 +29,10 @@
  *     dir      the directory of pat24.1256712.tab and pat24.34891314.tab
  *              (tiles24), or the file PAM250 (msa)
  *
+ * OPEN, buckets of f that drop the nodes beyond the last one, has 100
+ * buckets on the 15-puzzle, 1000 on the 24-puzzle and on msa as many as a
+ * bound on the optimal cost [see main()].
+ *
  * Built only by fetch.sh against a copy of that code; the file
  * dist_hash.hpp, missing from the repository, is in shim/.
  *
@@ -42,6 +46,7 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -90,16 +95,16 @@ static unsigned long path_cost( MSA & m , std::vector< MSA::State > & p )
 
 template< class D >
 static int run( D & d , const std::string & algo , int threads , int dist ,
-                unsigned closed )
+                unsigned closed , unsigned open )
 {
  typename D::State init = d.initial();
  SearchAlg< D > * s;
  if( algo == "astar" )
-  s = new Astar< D >( d , 100 , 1.0 , 1000000 , closed );
+  s = new Astar< D >( d , open , 1.0 , 1000000 , closed );
  else if( algo == "hdastar" ) {
   d.set_dist_hash( dist );
   s = new HDAstarComb< D >( d , threads , 1000000 , 10000000 , 0 , 0 ,
-                            closed );
+                            closed , open );
   }
  else {
   std::fprintf( stderr , "hda: unknown algo %s\n" , algo.c_str() );
@@ -143,7 +148,7 @@ int main( int argc , char ** argv )
   if( dom == "tiles" ) {
    Tiles t( f , line );
    std::fclose( f );
-   return( run( t , algo , threads , dist , closed ) );
+   return( run( t , algo , threads , dist , closed , 100 ) );
    }
   // the tables are read from the working directory
   if( ( argc < 9 ) || ( chdir( argv[ 8 ] ) != 0 ) ) {
@@ -153,7 +158,7 @@ int main( int argc , char ** argv )
    }
   static Tiles24 t( f , line );
   std::fclose( f );
-  return( run( t , algo , threads , dist , closed ) );
+  return( run( t , algo , threads , dist , closed , 1000 ) );
   }
  if( dom == "msa" ) {
   if( argc < 9 ) {
@@ -162,7 +167,16 @@ int main( int argc , char ** argv )
    }
   std::ifstream pam( argv[ 8 ] ) , seq( argv[ 2 ] );
   MSA m( pam , seq );
-  return( run( m , algo , threads , dist , closed ) );
+  // the buckets of OPEN, which drops the nodes of f beyond them: a bound on
+  // the optimal cost, that of aligning the sequences column by column, each
+  // pair of a column costing at most 25 (17 minus the least score of the
+  // matrix, the gap of -8, as the code shifts PAM250)
+  unsigned long len = 0;
+  for( const auto & q : m.sequences )
+   len = std::max( len , ( unsigned long ) q.size() );
+  const unsigned long k = m.num_of_sequences;
+  return( run( m , algo , threads , dist , closed ,
+               unsigned( k * ( k - 1 ) / 2 * 25 * len + 2 ) ) );
   }
  std::fprintf( stderr , "hda: unknown domain %s\n" , dom.c_str() );
  return( 2 );

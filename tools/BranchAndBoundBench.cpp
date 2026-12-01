@@ -93,9 +93,10 @@
  * With --changes b:k, the instance is changed b times by k random changes
  * each (the knapsack, with explicit children, by its capacity and its
  * profits, the clique, of --size <n>:<pct> a random graph if no --file is
- * given, by edges removed, the flowshop, of --size <n>:<m> a random one of
- * n jobs and m machines if given, by its times), and after the
- * first search and each batch three lines are printed, with the columns
+ * given, with strict children, by edges removed, the flowshop, of --size
+ * <n>:<m> a random one of n jobs and m machines if given, by its times),
+ * and after the first search and each batch three lines are printed, with
+ * the columns
  * domain, instance, algo, runtime, dist, threads, batch (the index of the
  * batch), repair, cost, evaluated, branched, generated, seeds, closed,
  * leaves and restart (1 if the search was from the root [see
@@ -789,16 +790,18 @@ int main( int argc , char * argv[] )
      else
       if( d == "clique" ) {
        if( ! opt[ "file" ].empty() )
-        run( opt[ "file" ] , MaxClique( BitGraph::dimacs( opt[ "file" ] ) ) ,
-             std::nullopt , std::uint64_t( seed ) );
+        MaxClique mc( BitGraph::dimacs( opt[ "file" ] ) );
+        mc.strict_children = ! opt[ "changes" ].empty();
+        run( opt[ "file" ] , mc , std::nullopt , std::uint64_t( seed ) );
        else {
         if( f.size() != 2 )
          throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
         const BitGraph g = BitGraph::random( std::stoul( f[ 0 ] ) ,
                                              std::stoul( f[ 1 ] ) ,
                                              std::uint64_t( seed ) );
-        run( instance , MaxClique( g ) , std::nullopt ,
-             std::uint64_t( seed ) );
+        MaxClique mc( g );
+        mc.strict_children = ! opt[ "changes" ].empty();
+        run( instance , mc , std::nullopt , std::uint64_t( seed ) );
         }
        }
       else

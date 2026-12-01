@@ -22,10 +22,13 @@
  * \f$ |C| + c \f$, so that the estimates do not increase and a search with
  * BBOptions::prune_level stops at the first child pruned. The children come
  * one at a time [see BBCursor], built only when the search asks for them.
- * remove_edge() removes an edge and returns the typed modification that
- * tells an incremental search what changed [see
- * IncrementalBranchAndBound]; a node whose vertices are no longer a clique
- * is then found infeasible.
+ * The children cover the cliques of the node but its own clique
+ * \f$ C \f$, whose size its evaluation gives; with strict_children, the
+ * last child is \f$ C \f$ alone (with no candidates), so that the
+ * children cover all the cliques of the node, which an incremental search
+ * needs [see IncrementalBranchAndBound]. remove_edge() removes an edge and
+ * returns the typed modification that tells such a search what changed; a
+ * node whose vertices are no longer a clique is then found infeasible.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -257,6 +260,7 @@ struct MaxClique {
 
  std::vector< std::size_t > label; ///< the number of each vertex in the file
  BitGraph g;                       ///< the graph, by decreasing degree
+ bool strict_children = false;     ///< the clique of a node is a child too
 
  MaxClique( void ) = default;
 
@@ -311,9 +315,18 @@ struct MaxClique {
   const node_type * n;
   BitSet p;
   std::size_t k;
+  bool stop;
   std::optional< BBChild< node_type , int > > next( void ) {
-   if( k == 0 )
-    return( std::nullopt );
+   if( k == 0 ) {
+    if( ! stop )
+     return( std::nullopt );
+    stop = false;                       // the clique C alone, last
+    node_type c;
+    c.clique = n->clique;
+    c.p = BitSet( mc->g.n );
+    return( BBChild< node_type , int >{ std::move( c ) ,
+                                        int( n->clique.size() ) } );
+    }
    --k;
    const std::uint32_t v = n->order[ k ];
    node_type c;
@@ -329,7 +342,8 @@ struct MaxClique {
   };
 
  Cursor children( const node_type & n ) const {
-  return( Cursor{ this , & n , n.p , n.order.size() } );
+  return( Cursor{ this , & n , n.p , n.order.size() ,
+                  strict_children && ! n.order.empty() } );
   }
 
  /// the clique of a node, numbered as in the file (from 0)
@@ -354,8 +368,9 @@ struct MaxClique {
 
  /// removes the edge ( u , v ) of g (numbered as in g), returning the event
  /// that tells the change to an incremental search [see
- /// IncrementalBranchAndBound]: a restriction of the nodes whose clique
- /// and candidates hold both u and v, none if there is no such edge
+ /// IncrementalBranchAndBound], which needs strict_children: a
+ /// restriction of the nodes whose clique and candidates hold both u and
+ /// v, none if there is no such edge
  std::vector< Modification > remove_edge( std::size_t u , std::size_t v ) {
   std::vector< Modification > ev;
   if( ( u == v ) || ! g.edge( u , v ) )

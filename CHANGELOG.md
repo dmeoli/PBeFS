@@ -138,8 +138,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   feasible value of their evaluation (BBLeaf::value), which gives the next
   search a starting incumbent when the batch drops the incumbent, and a
   feasible leaf with no child has that value as its bound; the knapsack
-  (set_capacity(), set_profit()), the clique (remove_edge(), whose nodes
-  are infeasible when their vertices are no longer a clique) and the
+  (set_capacity(), set_profit()), the clique (remove_edge(), with
+  strict_children, whose last child is the clique of the node alone, so
+  that the children cover all the cliques of the node, and whose nodes are
+  infeasible when their vertices are no longer a clique) and the
   flowshop (set_time(), update()) tell their changes, BitGraph::random() and
   Flowshop::random() give random instances, BranchAndBoundBench --changes
   counts the nodes evaluated by the two repairs and by a search from the

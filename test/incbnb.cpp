@@ -233,8 +233,9 @@ void check_problems( BBScheme s , unsigned p , Selection sel ,
   BasicParallelBBOptions< int > o;
   o.threads = p;
   o.selection = sel;
-  MaxClique mc( BitGraph::random( 45 , 50 , seed ) );
-  check_sequence< Executor >( mc , o , s , 5 , 40 , seed , "clique" + tag ,
+  MaxClique mc( BitGraph::random( 60 , 50 , seed ) );
+  mc.strict_children = true;
+  check_sequence< Executor >( mc , o , s , 6 , 150 , seed , "clique" + tag ,
                               unknown , nothing );
   }
 
@@ -305,6 +306,38 @@ void check_batch( void )
         "drops the values and the incumbent of the nodes it concerns" );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the complete graph of 6 vertices, all its edges but one removed after the
+// first search: the clique of the two ends of the edge left, which with
+// strict children is a leaf of the kept tree, and otherwise the clique of
+// a branched node, lost
+
+void check_clique_cover( void )
+{
+ const std::size_t n = 6;
+ BitGraph h( n );
+ for( std::size_t i = 0 ; i < n ; ++i )
+  for( std::size_t j = i + 1 ; j < n ; ++j )
+   h.add_edge( i , j );
+ bool ok = true;
+ for( std::size_t a = 0 ; a < n ; ++a )
+  for( std::size_t b = a + 1 ; b < n ; ++b ) {
+   MaxClique q( h );
+   q.strict_children = true;
+   IncrementalBranchAndBound< MaxClique > inc( q );
+   inc.set_restart( 0 );
+   ok = ok && ( inc.solve().value == int( n ) );
+   for( std::size_t i = 0 ; i < n ; ++i )
+    for( std::size_t j = i + 1 ; j < n ; ++j )
+     if( ( i != a ) || ( j != b ) )
+      for( auto & e : q.remove_edge( i , j ) )
+       inc.on( e );
+   ok = ok && ( inc.solve().value == 2 );
+   }
+ check( ok , "the clique of the only edge left of a complete graph, with "
+        "strict children" );
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -316,6 +349,7 @@ void check_batch( void )
 void test_bb_incremental( const std::string & )
 {
  check_batch();
+ check_clique_cover();
  std::uint64_t seed = 11;
  for( const Selection sel : { Selection::best_first , Selection::depth_first ,
                               Selection::plunging } )

@@ -1722,36 +1722,36 @@ $\square$
 
 However, the condition holds for no puzzle of [Chapter 14](14-domains.md#ch-14)
 but the Towers of Hanoi, whose moves move one disk
-([§5.16](05-heuristics.md#sec-5-16)): a flip of $k$ pancakes, a turn of
-TopSpin and a quarter turn of the cube move several objects, which may
-belong to different patterns. In the library, the class template
-`PermutationPDB< R , B >` is the table of one pattern. Its constructor
-takes the domain, the group, the objects of the pattern, the number of
-workers and a cache directory, builds the `PermutationSpace` from the
-domain, and obtains the table by `AbstractionTable< B >::cached` with
-`abstract_distances` on the workers of an executor
-([`PermutationPDB.h:455`][PermutationPDB.h:455]). The key of the file
-is the checksum of the groups of the puzzle, of the costs, permutations
-and turns of its moves in the group, of the goals of the group, of the
-group, of the objects of the pattern, of the name of the ranking and of
-$B$. The file is named `perm-` followed by the name of the ranking, $B$
-and the key in hexadecimal; thus, two patterns, puzzles or rankings
-never share a file, up to the collisions of the checksum. `value( loc ,
-ori )` looks up the abstract state whose object $x$ is at `loc[x]` with
-the orientation `ori[x]`, and `value( d , s )` that of a state of the
-domain, by `permutation_of`. `PermutationHeuristic< D , R , B >` is the
-maximum of several tables, or their sum when `additive` is true, which
-the constructor does not check against Proposition 5.20; it reads the
-state once per group and looks up each table of that group. Finally,
-`PDBDomain< D , H >` is the domain `D` with the heuristic $\max\{h_D(s),
-H(s)\}$ for a callable `H` of the states (such as a
+([§5.16](05-heuristics.md#sec-5-16)): a flip of $k$ pancakes, a turn of TopSpin
+and a quarter turn of the cube move several objects, which may belong to
+different patterns. In the library, the class template `PermutationPDB< R , B ,
+T >` is the table of one pattern, stored by `T` (by default `AbstractionTable<
+B >`, see the end of [§5.16](05-heuristics.md#sec-5-16) for the others). Its
+constructor takes the domain, the group, the objects of the pattern, the number
+of workers and a cache directory, builds the `PermutationSpace` from the
+domain, and obtains the table by `T::cached` with `abstract_distances` on the
+workers of an executor ([`PermutationPDB.h:455`][PermutationPDB.h:455]). The
+key of the file is the checksum of the groups of the puzzle, of the costs,
+permutations and turns of its moves in the group, of the goals of the group, of
+the group, of the objects of the pattern, of the name of the ranking and of
+`T::key_words()` ($B$ alone for the default table). The file is named `perm-`
+followed by the name of the ranking, `T::tag()` ($B$ for the default table) and
+the key in hexadecimal; thus, two patterns, puzzles or rankings never share a
+file, up to the collisions of the checksum. `value( loc , ori )` looks up the
+abstract state whose object $x$ is at `loc[x]` with the orientation `ori[x]`,
+and `value( d , s )` that of a state of the domain, by `permutation_of`.
+`PermutationHeuristic< D , R , B , T >` is the maximum of several tables, or
+their sum when `additive` is true, which the constructor does not check against
+Proposition 5.20; it reads the state once per group and looks up each table of
+that group. Finally, `PDBDomain< D , H >` is the domain `D` with the heuristic
+$\max\{h_D(s), H(s)\}$ for a callable `H` of the states (such as a
 `PermutationHeuristic` or the `HanoiPDB` of
 [§5.16](05-heuristics.md#sec-5-16)). It forwards the members of `D`, and
 `OperatorDomain`, `TreeOperatorDomain`, `FeatureDomain`,
-`IncrementalFeatureDomain` and `PerfectHashDomain` when `D` models
-them; it passes to the expansions of `D` the heuristic of `D` itself
-(and thus an incremental heuristic of `D` stays right), and computes
-`H` anew for each successor. We quote the declarations by hand:
+`IncrementalFeatureDomain` and `PerfectHashDomain` when `D` models them; it
+passes to the expansions of `D` the heuristic of `D` itself (and thus an
+incremental heuristic of `D` stays right), and computes `H` anew for each
+successor. We quote the declarations by hand:
 
 ```cpp
 template< Ranking R = LexRanking >
@@ -1773,7 +1773,8 @@ class PermutationSpace {
   noexcept;
  };
 
-template< Ranking R = LexRanking , unsigned B = 8 >
+template< Ranking R = LexRanking , unsigned B = 8 ,
+          class T = AbstractionTable< B > >
 class PermutationPDB {
  public:
  template< PermutationDomain D , WorkerExecutor Executor = ThreadPool >
@@ -1781,20 +1782,32 @@ class PermutationPDB {
                  const std::vector< std::uint8_t > & objects ,
                  unsigned threads = 0 , const std::string & cache = "" ,
                  Executor * = nullptr );
+ template< unsigned B2 >
+ explicit PermutationPDB( const PermutationPDB< R , B2 > & p );
  [[nodiscard]] unsigned value( const std::uint8_t * loc ,
-                               const std::uint8_t * ori ) const noexcept;
+                               const std::uint8_t * ori ) const;
+ [[nodiscard]] unsigned residue( const std::uint8_t * loc ,
+                                 const std::uint8_t * ori ) const noexcept
+  requires( T::relative );
  template< PermutationDomain D >
  [[nodiscard]] unsigned value( const D & d ,
                                const typename D::state_type & s ) const;
  };
 
-template< PermutationDomain D , Ranking R = LexRanking , unsigned B = 8 >
+template< PermutationDomain D , Ranking R = LexRanking , unsigned B = 8 ,
+          class T = AbstractionTable< B > >
 class PermutationHeuristic {
  public:
- using PDB = PermutationPDB< R , B >;
+ using PDB = PermutationPDB< R , B , T >;
  PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
                        bool additive = false );
+ template< unsigned B2 >
+ explicit PermutationHeuristic( const PermutationHeuristic< D , R , B2 > & h );
  [[nodiscard]] unsigned operator()( const typename D::state_type & s ) const;
+ void values( const typename D::state_type & s , std::uint8_t * v ) const;
+ void next( const std::uint8_t * v , const typename D::state_type & t ,
+            std::uint8_t * w ) const requires( T::relative );
+ [[nodiscard]] unsigned combine( const std::uint8_t * v ) const noexcept;
  };
 
 template< Domain D , class H >
@@ -1956,17 +1969,26 @@ and the parallel IDA$^*$ against IDA$^*$ without tables on random walks of 5
 moves.
 
 ```cpp
-class RubikPDBHeuristic
- : public PermutationHeuristic< RubiksCube , LexRanking , 4 > {
+template< class T = AbstractionTable< 4 > >
+class BasicRubikPDBHeuristic
+ : public PermutationHeuristic< RubiksCube , LexRanking , 4 , T > {
  public:
- explicit RubikPDBHeuristic( const RubiksCube & d , unsigned threads = 0 ,
-                             const std::string & cache = "" ,
-                             const std::vector< std::uint8_t > & edges_a = {
-                              0 , 1 , 2 , 3 , 8 , 9 } ,
-                             const std::vector< std::uint8_t > & edges_b = {
-                              4 , 5 , 6 , 7 , 10 , 11 } );
+ explicit BasicRubikPDBHeuristic( const RubiksCube & d ,
+                                  unsigned threads = 0 ,
+                                  const std::string & cache = "" ,
+                                  const std::vector< std::uint8_t > & edges_a
+                                  = { 0 , 1 , 2 , 3 , 8 , 9 } ,
+                                  const std::vector< std::uint8_t > & edges_b
+                                  = { 4 , 5 , 6 , 7 , 10 , 11 } );
+ template< class U >
+ explicit BasicRubikPDBHeuristic( const BasicRubikPDBHeuristic< U > & h );
  };
+
+using RubikPDBHeuristic = BasicRubikPDBHeuristic<>;
 ```
+
+`BasicRubikPDBHeuristic< T >` stores the same tables by `T`
+(e.g., `Mod3Table`), and converts those of `RubikPDBHeuristic`.
 
 ### The additive tables of the Towers of Hanoi
 
@@ -2105,7 +2127,8 @@ move and the value of each of the others is not known. `RelativePDBDomain<
 D , H , K >` therefore keeps in its states, of type `RelativeState< S , K
 >`, the value of each table besides the state of `D`, one byte per table
 for at most $K$ tables; the values of the start are found by the
-descent, those of a successor by Algorithm 5.10, i.e., at the cost of one
+descent, those of a successor by Algorithm 5.10 (whose line 4 is
+`relative_step()`), i.e., at the cost of one
 lookup per table as with the tables of the distances, and the heuristic
 is the maximum of the values (or their sum, if `H` is additive) and of
 the heuristic of `D`. Two states are equal when their states of `D` are,
@@ -2113,13 +2136,13 @@ and the hash, the features of Zobrist hashing and the operators are
 those of `D`.
 
 **Algorithm 5.10** (SUCCESSOR-VALUES, the values of the tables at a
-successor; $v_j$ the value of the table $j$ at the parent, $\psi_j$ its
-abstraction).
+successor; $v_j$ the value of the table $j$ at the parent, and
+$\mathrm{res}_j(t)$ the residue of the image of $t$ in that table).
 
 ```text
 1  function SUCCESSOR-VALUES(v, t)
 2     for each table j do
-3        x ← res_j(ψ_j(t))
+3        x ← res_j(t)
 4        w_j ← v_j + ((x − v_j + 1) mod 3) − 1
 5     return (t, w), max_j w_j
 ```

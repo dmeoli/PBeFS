@@ -117,6 +117,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/Modifications.h"
+
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/NodeTable.h"
@@ -638,6 +640,33 @@ class LPAStar {
   ++f_hv;
   }
 
+/*------------------------- THE TYPED MODIFICATIONS ------------------------*/
+ /// the observer of an observable Domain [see Modifications.h], attached
+ /// to its subject: each event is told as by edge_changed() and
+ /// goal_changed(), the rises and the falls by two functions, of which a
+ /// Domain whose costs change in one direction [see CostChanges] has only
+ /// one; the start stays the one of the construction
+
+ void on( const EdgeCostRaised< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// the fall of the cost of an edge [see on( EdgeCostRaised )]
+
+ void on( const EdgeCostLowered< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::increase_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// a goal added [see on( EdgeCostRaised )]
+
+ void on( const GoalAdded< State > & e ) { goal_changed( e.t , true ); }
+
+ /// a goal removed [see on( EdgeCostRaised )]
+
+ void on( const GoalRemoved< State > & e ) { goal_changed( e.t , false ); }
+
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
@@ -900,6 +929,26 @@ class DStarLite {
  void take_events( void ) requires EventDomain< D > {
   f_lpa.take_events( f_r );
   }
+
+ /// the observer of the observable D [see Modifications.h]: the changes
+ /// of its edges, reversed, and the moves of the robot, i.e., of the start
+ /// of D, by move_to(); the goal stays the one of the construction
+
+ void on( const EdgeCostRaised< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
+
+ void on( const EdgeCostLowered< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::increase_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// the robot moved [see on( EdgeCostRaised )]
+
+ void on( const TargetMoved< State > & e ) { move_to( e.to ); }
 
  /// moves the robot to r
 

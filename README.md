@@ -301,7 +301,24 @@ and its typical behavior.
   repair is stopped and restarted (a prediction learned from the past repairs
   may be added). A window on the least key of all the workers, as the buckets
   of $\Delta$-stepping [[145]](#ref-145), keeps them near the order of LPA*.
-  `HDDStarLite`, in the same header, is D* Lite run in the same way.
+  `HDDStarLite`, in the same header, is D* Lite run in the same way. In an
+  outbox, the relaxations of one state are merged into the least of them as
+  long as no invalidation of that state lies between them, which keeps the
+  proofs of the episodes; and in the builds without `NDEBUG` the invariants of
+  those proofs, the path of the parents included, are checked at every
+  barrier.
+- The incremental searches (`LPAStar`, `DStarLite`, `HDLPAStar`,
+  `HDDStarLite`) are also observers of an observable domain
+  (`Modifications.h`). `DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >`
+  tell each change, through the subject of the policy `Obs` of the
+  modifications of ADS, as a typed event: the cost of an edge raised or
+  lowered (two types, so that a domain whose costs change in one direction
+  compiles only one repair), a state blocked or freed, a goal added or
+  removed, and the robot moved, the last of which D* Lite turns into its
+  $k_m$. Within a batch the events are coalesced into their net effect per
+  edge, state and goal, as Ramalingam and Reps [[144]](#ref-144) do, and with
+  the default policy `ADS::NoObservers` the domain has no subject and the
+  events no code.
 - `SafePBNF` (`SafePBNF.h`) is the livelock-free Parallel Best-NBlock-First
   search of Burns et al. [[3]](#ref-3), in which an abstraction partitions the
   state space into nblocks. A worker expands for a while the nodes of an nblock
@@ -1372,11 +1389,16 @@ Its domains are the following:
   queens, or of the cities of a random instance or of a file, with the
   Euclidean or the Manhattan distance of `--metric`);
 - the 2D navigation (`--domain nav2d`);
-- the gridworlds of `DynamicGraph.h`, or a Moving AI map whose cells `--scale`
-  multiplies, changed by `--change`, `--flips` or `--square` for `--episodes`
-  episodes (`--domain lpaworld`), with a line per episode with the counters of
-  the incremental searches, for A* and HDA* from scratch, LPA*, HD-LPA*, D*
-  Lite and HD-D* Lite;
+- the gridworlds of `DynamicGraph.h`, a Moving AI map whose cells `--scale`
+  multiplies (`tools/bench/fetch_movingai.sh` downloads the maps), or a random
+  geometric digraph (`--rgraph`), changed by `--change`, `--flips`,
+  `--square` or by `--changes` changes near the path or far from it
+  (`--where`) for `--episodes` episodes, with the start fixed or with a robot
+  that walks (`--domain lpaworld`); each line, one per episode, carries the
+  counters of the incremental searches and the critical path, and is checked
+  against A* from scratch, for A* and HDA* from scratch, LPA*, HD-LPA*, D*
+  Lite and HD-D* Lite, which `tools/bench/dynamic.sh` runs and
+  `dynamic_tables.py` sums up;
 - any domain with its edges made slow (`--edges`);
 - the permutation puzzles, the Towers of Hanoi and the road graphs (e.g.,
   `--domain hanoi --file data/hanoi/toh20.txt --pdb 8+12 --algo pida --threads

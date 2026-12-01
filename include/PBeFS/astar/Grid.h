@@ -58,6 +58,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/Modifications.h"
+
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/Structures.h"
@@ -402,9 +404,16 @@ struct GridNBlocks {
  * \f$ \Delta f = c + h( t ) - h( s ) \f$ of each move without passing on
  * the successors of another \f$ \Delta f \f$, and with 8 moves it takes
  * two values within cost_slack() of each other for the same [see
- * PartialExpansionDomain]. */
+ * PartialExpansionDomain].
+ *
+ * The changes of cell_changed() are also told at once to the observers of
+ * the subject of the policy Obs of ADS as typed modifications [see
+ * Modifications.h]: the changes of the moves, and StateBlocked or
+ * StateFreed when a cell becomes or stops being blocked; with
+ * ADS::NoObservers, the default, the Grid has no subject and no code for
+ * them. */
 
-template< int Moves = 4 >
+template< int Moves = 4 , class Obs = ADS::NoObservers >
 class Grid {
 
  static_assert( ( Moves == 4 ) || ( Moves == 8 ) ,
@@ -419,6 +428,10 @@ class Grid {
  using state_type = std::uint32_t;                     ///< a cell index
  using cost_type = std::conditional_t< Moves == 4 , int , double >;
                                                         ///< the cost type
+ /// the typed modifications that the Grid tells
+ using modifications = DomainModifications< state_type , cost_type >;
+ /// the subject of the policy Obs
+ using Subject = typename DomainSubject< Obs , modifications >::Subject;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -665,6 +678,11 @@ class Grid {
       continue;
      const std::uint64_t e = std::uint64_t( index( ax , ay ) ) * 8 +
                              std::uint64_t( k );
+     if( f_sub.template wants< EdgeCostRaised< state_type , cost_type > >()
+         || f_sub.template wants< EdgeCostLowered< state_type ,
+                                                   cost_type > >() )
+      tell_edge( index( ax , ay ) , index( bx , by ) , from , to ,
+                 [ & ]( const auto & x ) { f_sub.tell( x ); } );
      const auto [ it , fresh ] = f_pending.emplace( e , v_events.size() );
      if( fresh )
       v_events.push_back( { index( ax , ay ) , index( bx , by ) , from ,
@@ -673,7 +691,24 @@ class Grid {
       v_events[ it->second ].to = to;
      }
     }
+  if( ( old == 0 ) != ( f_map.cost( x , y ) == 0 ) ) {
+   if( old != 0 ) {
+    if( f_sub.template wants< StateBlocked< state_type > >() )
+     f_sub.tell( StateBlocked< state_type >{ index( x , y ) } );
+    }
+   else
+    if( f_sub.template wants< StateFreed< state_type > >() )
+     f_sub.tell( StateFreed< state_type >{ index( x , y ) } );
+   }
   f_adj->cell_changed( x , y );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the subject of the observers, to attach them (with ADS::Dynamic<>)
+ /// and for ADS::batch()
+
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -935,6 +970,8 @@ class Grid {
                                        ///< the changes since the last drain
  std::unordered_map< std::uint64_t , std::size_t > f_pending;
                                        ///< the place of a move in v_events
+ ADS_NO_UNIQUE_ADDRESS DomainSubject< Obs , modifications > f_sub;
+                                       ///< of the observers
 
  };  // end( class( Grid ) )
 

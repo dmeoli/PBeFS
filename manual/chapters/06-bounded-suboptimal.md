@@ -1418,6 +1418,59 @@ them to the search. The heuristic must stay admissible as for
 `Grid::refresh()`, i.e., the new costs of the free cells must not go below the
 smallest cost of the map when the grid was built.
 
+### The typed modifications
+
+The events above are pulled by the search. The same changes are also pushed, at
+the moment they are made, to the searches attached to an *observable* domain,
+through the subjects of the typed modifications of ADS, as
+typed events declared in [`Modifications.h`][Modifications.h]:
+
+```cpp
+template< class State , class Cost >
+struct EdgeCostRaised : EdgeCostChanged< State , Cost > {};   // effect up
+template< class State , class Cost >
+struct EdgeCostLowered : EdgeCostChanged< State , Cost > {};  // effect down
+template< class State > struct StateBlocked { State s; };
+template< class State > struct StateFreed { State s; };
+template< class State > struct GoalAdded : GoalChanged< State > {};
+template< class State > struct GoalRemoved : GoalChanged< State > {};
+template< class State > struct TargetMoved { State from;  State to; };
+template< class State , class Cost >
+using DomainModifications = ADS::mod::list< EdgeCostRaised< State , Cost > ,
+  EdgeCostLowered< State , Cost > , StateBlocked< State > ,
+  StateFreed< State > , GoalAdded< State > , GoalRemoved< State > ,
+  TargetMoved< State > >;
+```
+
+The direction of a change of cost is in the type, and not in a field, so that
+the repair of each direction is a function of its own (`on( const
+EdgeCostRaised & )` and `on( const EdgeCostLowered & )`), of which a search on
+a domain that declares `cost_changes` compiles only one. A state blocked or
+freed is told together with the changes of its edges, which are what a search
+repairs (the state alone would not tell the search which of its successors had
+it as parent, since after the change the domain no longer enumerates them).
+`TargetMoved` is the move of the robot, i.e., of the start of the domain: the
+search backward of D$^*$ Lite moves its target and adds $h(a, b)$ to $k_m$,
+while the forward searches keep the start they were built with.
+
+`DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >` hold the subject of the
+policy `Obs` of ADS in a `DomainSubject`, which a copy of the domain does not
+copy (the copy has no observers), and tell a change of cost by `tell_edge()`,
+which builds the event of its direction. With `ADS::NoObservers`, the default, the subject is an
+empty member and the test that guards each event is false at compile time, so
+that the domain compiles to its code without observers. With
+`ADS::Dynamic<>`, `subject().attach( s )` attaches a search, and a change that
+nobody wants costs the test of a mask. A batch, `auto b = ADS::batch( g )`,
+collects the events until its end and then sends their net effect by the
+coalescing of Ramalingam and Reps [[144]](Z-bibliography.md#ref-144), which
+the specialization of `ADS::mod::coalesce_traits` for the list above gives: the changes of one edge
+become one, from the cost before the first to the cost after the last, typed
+by its net direction and dropped if it changes nothing; a state blocked and
+freed, or a goal added and removed, cancel; and the moves of the target become
+one. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
+these events; hence an episode is, for the caller, a batch of changes on the
+domain followed by `solve()` on each search attached to it.
+
 ### Lifelong planning A*
 
 Lifelong Planning A$^*$ (LPA$^*$) of Koenig, Likhachev and
@@ -2054,6 +2107,42 @@ the mailbox toward one of its receivers is full, as in HDA$^*$
 ([§9.3](09-hash-distributed.md#sec-9-3)), since with more workers than cores
 its outboxes would otherwise grow while the receivers wait for a core.
 
+**The coalescing.** With `IncrementalOptions::coalesce` (the default), a
+Relax for $v$ sent to a worker is merged into the last Relax for $v$ in the
+same outbox, which keeps the least value with its parent, provided that no
+other message for $v$ was sent to that worker after it; an Invalidate (and a
+message to $t^*$) is never merged, and it closes the run of its state, so that
+a later Relax opens a new one. The outbox is the policy `CoalesceBy` of the
+mailbox of ADS, whose map from a state to its place in the outbox is emptied at
+each push, so that the two messages lie in the same batch. Theorems 6.25 to
+6.27 hold with it. Call the message whose value a merged record carries the one
+that the record delivers, and the others dropped. For the upper bound of
+Theorem 6.25, the record that took $\mathrm{Relax}(v, g_f(w) + c(w, v), w)$
+carries a value not above it, and its batch is pushed after the write of $w$,
+so that the later rescans load that write or a newer one. For (i) and (ii) of
+the lower bound, if the message $M'$ of a write $W'$ of $u$ is dropped into a
+record $R$, then $R$ lies in the batch of $M'$, which is pushed after $W'$:
+either $R$ is processed after $A$, and its value, at most that of $M'$, lowers
+$\mathrm{rhs}(v)$ below $\gamma + c(u, v)$, an assignment after $A$; or $R$ is
+$A$ itself, which then carries a value not above that of $M'$ and therefore
+does not come from $W_\gamma$; or $R$ precedes $A$, and then $W'$ happens
+before $A$, which as a rescan could not load $W_\gamma$ and as a Relax was sent
+before $W'$ and lies before $R$ in the channel. A Relax is never moved across
+an Invalidate of its state, so that the underconsistent case of (ii) is that
+of the proof, and Theorems 6.26 and 6.27 do not depend on the order of the
+messages of different states. The counter `merged` of `SearchStats` gives the
+messages merged in an episode.
+
+**The audits.** With `IncrementalOptions::audit`, which the builds without
+`NDEBUG` turn on, every barrier checks (R) state by state against the
+predecessors, the mirrors and $B$, and (Q) outside the frozen states; after
+phase 1 with `Freeze::all` that no state was expanded underconsistent twice
+([Theorem 6.26](06-bounded-suboptimal.md#thm-6-26)); and at the end of the
+episode that the parents from the goal of least $g$ are consistent, each $g$
+being that of its parent plus the cost of the edge, down to $s_0$ with $g = 0$,
+which is the path of [Theorem 6.20](06-bounded-suboptimal.md#thm-6-20). A
+failure makes `solve()` throw `std::logic_error`.
+
 <a id="cor-6-29"></a>**Corollary 6.29** (The episodes). Under (H1), every
 episode of `HDLPAStar` that is not stopped by its budget ends with $B = d(t^*)$
 and returns a shortest path, or `Status::unsolvable` if no goal is reachable;
@@ -2399,6 +2488,7 @@ heuristic is computed once per state stored.
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h
 [LPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/LPAStar.h
+[Modifications.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Modifications.h
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [OptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OptimisticSearch.h

@@ -82,6 +82,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/IteratedSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/LPAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/MissionariesCannibals.h \
+           $(PBeFSSDR)/include/PBeFS/astar/Modifications.h \
            $(PBeFSSDR)/include/PBeFS/astar/MOAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/MOStructures.h \
            $(PBeFSSDR)/include/PBeFS/astar/MPLP.h \

@@ -92,7 +92,9 @@
  *   and LSS-LRTA*) and HPAStar on the grids [see their headers];
  *
  * - HDLPAStar, the Lifelong Planning A* of LPAStar repaired by the owners
- *   of HDA*, and HDDStarLite, its D* Lite [see HDLPAStar.h].
+ *   of HDA*, and HDDStarLite, its D* Lite [see HDLPAStar.h], which observe
+ *   the typed modifications of an observable Domain [see
+ *   Modifications.h].
  *
  * - the multi-objective searches of a MultiObjectiveDomain, which return
  *   the Pareto front of the paths [see MultiObjective.h]: MOAStar, the
@@ -211,6 +213,8 @@
 #include "PBeFS/astar/LPAStar.h"
 
 #include "PBeFS/astar/MissionariesCannibals.h"
+
+#include "PBeFS/astar/Modifications.h"
 
 #include "PBeFS/astar/MOAStar.h"
 

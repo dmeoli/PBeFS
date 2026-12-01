@@ -43,6 +43,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/Modifications.h"
+
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -72,12 +74,16 @@ namespace PBeFS_di_unipi_it
  * the Manhattan distance between two nodes times scale(). Every change of
  * set_cost(), set_blocked() and set_goal() is recorded, coalesced per arc
  * and per goal, and drain_events() hands the net changes to an incremental
- * search [see EventDomain]. grid() builds the four-connected gridworlds
- * with arcs both ways between adjacent cells, gridworld() and perturb()
- * those of the experiments of Koenig, Likhachev and Furcy and their
- * changes. */
+ * search [see EventDomain]. The same changes, and set_start(), are told
+ * at once to the observers of the subject of the policy Obs of ADS as
+ * typed modifications [see Modifications.h], coalesced within a batch
+ * (ADS::batch( g )); with ADS::NoObservers, the default, the graph has no
+ * subject and no code for them. grid() builds the four-connected
+ * gridworlds with arcs both ways between adjacent cells, gridworld() and
+ * perturb() those of the experiments of Koenig, Likhachev and Furcy and
+ * their changes. */
 
-template< class Cost = int >
+template< class Cost = int , class Obs = ADS::NoObservers >
 class DynamicGraph {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -88,6 +94,10 @@ class DynamicGraph {
 
  using state_type = std::uint32_t;                     ///< a node
  using cost_type = Cost;                               ///< the cost type
+ /// the typed modifications that the graph tells
+ using modifications = DomainModifications< state_type , Cost >;
+ /// the subject of the policy Obs
+ using Subject = typename DomainSubject< Obs , modifications >::Subject;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -202,6 +212,14 @@ class DynamicGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the subject of the observers, to attach them (with ADS::Dynamic<>)
+ /// and for ADS::batch()
+
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// blocks the node s (b true) or frees it: the arcs into it and out of it
  /// are absent while it is blocked
 
@@ -214,6 +232,13 @@ class DynamicGraph {
   for( const std::size_t e : v_in[ s ] )
    before.emplace_back( e , cost( e ) );
   v_blocked[ s ] = b;
+  if( b ) {
+   if( f_sub.template wants< StateBlocked< state_type > >() )
+    f_sub.tell( StateBlocked< state_type >{ s } );
+   }
+  else
+   if( f_sub.template wants< StateFreed< state_type > >() )
+    f_sub.tell( StateFreed< state_type >{ s } );
   for( const auto & [ e , from ] : before )
    changed( e , from );
   }
@@ -229,6 +254,13 @@ class DynamicGraph {
    v_gev.push_back( { t , ! b } );
    }
   v_goal[ t ] = b;
+  if( b ) {
+   if( f_sub.template wants< GoalAdded< state_type > >() )
+    f_sub.tell( GoalAdded< state_type >{ { t , true } } );
+   }
+  else
+   if( f_sub.template wants< GoalRemoved< state_type > >() )
+    f_sub.tell( GoalRemoved< state_type >{ { t , false } } );
   if( b )
    v_goals.push_back( t );
   else
@@ -274,12 +306,16 @@ class DynamicGraph {
 
  void set_scale( Cost c ) { f_scale = c; }
 
- /// makes s the start, which is not a change that an incremental search
- /// can repair: a search from scratch, as A* from the robot of D* Lite
+ /// makes s the start, told as TargetMoved: the robot of D* Lite moves,
+ /// which DStarLite and HDDStarLite repair, while the forward searches
+ /// keep the start they were built with
 
  void set_start( state_type s ) {
   if( s >= size() )
    throw( std::invalid_argument( "DynamicGraph: no such start" ) );
+  if( ( s != f_start ) &&
+      f_sub.template wants< TargetMoved< state_type > >() )
+   f_sub.tell( TargetMoved< state_type >{ f_start , s } );
   f_start = s;
   }
 
@@ -426,8 +462,17 @@ class DynamicGraph {
 
  private:
 
- // the arc e changed, its cost having been from before
+ // the arc e changed, its cost having been from before: recorded for
+ // drain_events(), and told to the observers
  void changed( std::size_t e , Cost from ) {
+  using R = EdgeCostRaised< state_type , Cost >;
+  using W = EdgeCostLowered< state_type , Cost >;
+  if constexpr( DomainSubject< Obs , modifications >::template listened< R >
+                || DomainSubject< Obs , modifications >::template
+                   listened< W > )
+   if( f_sub.template wants< R >() || f_sub.template wants< W >() )
+    tell_edge( v_tail[ e ] , v_head[ e ] , from , cost( e ) ,
+               [ & ]( const auto & x ) { f_sub.tell( x ); } );
   if( v_epend[ e ] < 0 ) {
    v_epend[ e ] = int( v_eev.size() );
    v_eev.emplace_back( e , from );
@@ -455,6 +500,8 @@ class DynamicGraph {
  std::vector< Cost > v_h;                      ///< the heuristic, by node
  std::vector< state_type > v_href;             ///< the goals of h
  bool f_href = false;                          ///< v_href given
+ ADS_NO_UNIQUE_ADDRESS DomainSubject< Obs , modifications > f_sub;
+                                               ///< of the observers
 
  };  // end( class( DynamicGraph ) )
 

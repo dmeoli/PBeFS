@@ -246,6 +246,17 @@ class OutboxHold {
   ++f_handed;
   }
 
+ /// x sent to the worker to with the merge of the coalescing of the
+ /// mailbox, counted only if it is not merged into a message pending, which
+ /// is then never pushed by itself
+ template< class F >
+ void send( unsigned to , typename Mailbox::Message x , F && merge ) {
+  const auto merged = f_mail->merged( f_me );
+  f_mail->send( f_me , to , std::move( x ) , std::forward< F >( merge ) );
+  if( f_mail->merged( f_me ) == merged )
+   ++f_handed;
+  }
+
  /// true if a push has been refused and a flush leaves messages in the
  /// outboxes: the worker then expands nothing, and polls again; false once
  /// the mailbox has stopped

@@ -187,6 +187,12 @@
  *                                                      (that of HDLPAOptions)
  *     --rho , --gamma , --beta  <the policy of hdlpa>   (of HDLPAOptions)
  *     --square  <side of the square toggled per episode of lpaworld> (0)
+ *     --changes <changes per episode of lpaworld, 0 for --change> (0)
+ *     --where   any | near:<r> | far:<r>  where the --changes are drawn,
+ *               within r arcs of the path or farther    (any)
+ *     --rgraph  <n>:<k>  a random geometric digraph for lpaworld (none)
+ *     --check   0 | 1   each episode against A* from scratch (1)
+ *     --coalesce 0 | 1  the Relax merged in the outboxes of hdlpa (1)
  *     --header  print the header line
  *
  * A file of the tiles domains holds one board per line, or a single
@@ -271,8 +277,23 @@
  * moves, and --size is ignored. The distribution is H. astar and hda
  * search each episode from scratch (forward, from the robot), lpa and
  * hdlpa repair the search, dstarlite and hddstarlite do it backward from
- * the goal; a line for each episode, the first being 0, ends with the
- * counters of the incremental searches [see SearchStats].
+ * the goal. With --rgraph <n>:<k> the world is a random geometric digraph
+ * of n nodes, each with arcs to and from k of its neighbours on a jittered
+ * lattice, of cost the Manhattan distance of the ends times 1 or 2, the
+ * goal the farthest from a start drawn uniformly. With --changes k each
+ * episode makes k changes instead of --change and --flips, at nodes drawn
+ * among those within r arcs of the path of the episode (--where near:r),
+ * beyond them (far:r) or anywhere (any), never the start nor a goal: in a
+ * world with blocked cells the node is blocked or freed, otherwise an arc
+ * of it gets the other of its two costs. The world is observable and the
+ * incremental searches are attached to it, so that they receive the
+ * changes of an episode as the typed modifications of one batch [see
+ * Modifications.h]. A line for each episode, the first being 0, ends with
+ * the counters of the incremental searches [see SearchStats], the
+ * messages merged in the outboxes, the critical path (the most expansions
+ * of a worker), the cost of A* from scratch and 1 if the two costs are
+ * equal (with --check 0, -1 and 1); a different cost stops the run with
+ * an error.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -770,18 +791,38 @@ static void run_example( void )
 
 #ifndef PBEFS_BENCH_MPI
 
+using LPAWorld = DynamicGraph< int , ADS::Dynamic<> >;   // observable
+
+// the fields of s separated by colons
+static std::vector< std::string > split_colons( const std::string & s )
+{
+ std::vector< std::string > f( 1 );
+ for( const char c : s )
+  if( c == ':' )
+   f.emplace_back();
+  else
+   f.back() += c;
+ return( f );
+ }
+
 static int lpa_side = 0;               // the width of the lpaworld
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// prints the line of an episode of lpaworld
+// prints the line of an episode of lpaworld, ref being the cost of A* from
+// scratch (-1 if not computed)
 
 template< class S >
 static void print_episode( const std::string & instance , int episode ,
-                           const S & s )
+                           const S & s , double ref )
 {
  const auto & st = s.stats;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
                            "disk_limit" };
+ std::uint64_t crit = st.expanded;
+ if( ! st.expanded_by.empty() )
+  crit = *std::max_element( st.expanded_by.begin() , st.expanded_by.end() );
+ const bool ok = ( ref < 0 ) ||
+                 ( s.solved() ? double( s.cost ) == ref : ref == HUGE_VAL );
  std::cout.precision( 12 );
  std::cout << opt[ "domain" ] << ',' << instance << ',' << opt[ "algo" ]
            << ',' << opt[ "runtime" ] << ',' << opt[ "dist" ] << ','
@@ -794,7 +835,11 @@ static void print_episode( const std::string & instance , int episode ,
            << st.relaxes << ',' << st.invalidates << ',' << st.wakes << ','
            << st.rescans << ',' << st.remote_reads << ',' << st.phases << ','
            << st.restarts << ',' << st.delta << ',' << st.stored << ','
-           << st.waits << ',' << st.seconds << std::endl;
+           << st.waits << ',' << st.seconds << ',' << st.merged << ','
+           << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << std::endl;
+ if( ! ok )
+  throw( std::logic_error( "episode " + std::to_string( episode ) +
+                           ": a cost other than that of A*" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -818,6 +863,8 @@ static HDLPAOptions hdlpa_options( void )
   o.gamma = std::stod( opt[ "gamma" ] );
  if( opt[ "beta" ] != "default" )
   o.beta = std::stod( opt[ "beta" ] );
+ o.coalesce = opt[ "coalesce" ] != "0";
+ o.audit = false;
  return( o );
  }
 
@@ -825,8 +872,7 @@ static HDLPAOptions hdlpa_options( void )
 // an r x r square of the gridworld g drawn by rng, blocked or, if all its
 // cells are blocked, freed, but the start and the goals
 
-static void toggle_square( DynamicGraph< int > & g , int r ,
-                           std::mt19937_64 & rng )
+static void toggle_square( LPAWorld & g , int r , std::mt19937_64 & rng )
 {
  const int w = lpa_side , h = int( g.size() ) / w;
  const int x0 = int( random_below( rng , std::uint64_t( w - r + 1 ) ) );
@@ -844,11 +890,31 @@ static void toggle_square( DynamicGraph< int > & g , int r ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the goal of g: the last node that a visit in breadth from the start
+// reaches
+
+static void farthest_goal( LPAWorld & g )
+{
+ const auto s0 = g.initial_state();
+ std::vector< char > seen( g.size() , 0 );
+ std::vector< std::uint32_t > q{ s0 };
+ seen[ s0 ] = 1;
+ for( std::size_t i = 0 ; i < q.size() ; ++i )
+  g.for_each_successor( q[ i ] , 0 , [ & ]( std::uint32_t t , int , int ) {
+   if( ! seen[ t ] ) {
+    seen[ t ] = 1;
+    q.push_back( t );
+    }
+   } );
+ g.set_goal( q.back() , true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the gridworld of the Moving AI map of --file, each cell made s x s cells,
 // with the start drawn by rng among the free cells and the goal the last
 // one that a visit in breadth from it reaches
 
-static DynamicGraph< int > map_world( int s , std::mt19937_64 & rng )
+static LPAWorld map_world( int s , std::mt19937_64 & rng )
 {
  std::ifstream in( opt[ "file" ] );
  if( ! in )
@@ -856,7 +922,7 @@ static DynamicGraph< int > map_world( int s , std::mt19937_64 & rng )
  const GridMap m = GridMap::read_movingai( in );
  const int w = m.width() * s , h = m.height() * s;
  lpa_side = w;
- auto g = DynamicGraph< int >::grid( w , h , 1 , 0 );
+ auto g = LPAWorld::grid( w , h , 1 , 0 );
  std::vector< std::uint32_t > free;
  for( int y = 0 ; y < h ; ++y )
   for( int x = 0 ; x < w ; ++x ) {
@@ -868,124 +934,254 @@ static DynamicGraph< int > map_world( int s , std::mt19937_64 & rng )
    }
  if( free.empty() )
   throw( std::invalid_argument( "no free cell in " + opt[ "file" ] ) );
- const auto s0 = free[ random_below( rng , free.size() ) ];
- g.set_start( s0 );
- std::vector< char > seen( g.size() , 0 );
- std::vector< std::uint32_t > q{ s0 } , reached;
- seen[ s0 ] = 1;
- for( std::size_t i = 0 ; i < q.size() ; ++i ) {
-  reached.push_back( q[ i ] );
-  g.for_each_successor( q[ i ] , 0 , [ & ]( std::uint32_t t , int , int ) {
-   if( ! seen[ t ] ) {
-    seen[ t ] = 1;
-    q.push_back( t );
-    }
-   } );
-  }
- g.set_goal( reached.back() , true );
+ g.set_start( free[ random_below( rng , free.size() ) ] );
+ farthest_goal( g );
  g.drain_events( []( const auto & ) {} );
  return( g );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the episodes of the gridworld g, whose instance is named instance, with
-// the search S built on g, the changes drawn by rng: solve() each episode,
-// and next( path ) after it, which moves the robot if there is one
+// the random geometric digraph of --rgraph <n>:<k>: n nodes on a jittered
+// lattice of step 4 (the node i near ( 4 ( i mod s ) , 4 ( i / s ) ), s the
+// side), each with arcs to k of the nodes of the 5 x 5 lattice points
+// around it and from them, each of cost the Manhattan distance of its ends
+// times 1 or 2, so that the Manhattan distance to the goal is consistent;
+// the start drawn by rng, the goal the farthest from it in arcs
+
+static LPAWorld random_world( std::mt19937_64 & rng )
+{
+ const auto f = split_colons( opt[ "rgraph" ] );
+ const int n = std::stoi( f.at( 0 ) );
+ const int k = f.size() > 1 ? std::stoi( f[ 1 ] ) : 4;
+ const int s = int( std::ceil( std::sqrt( double( n ) ) ) );
+ lpa_side = 0;
+ LPAWorld g( std::size_t( n ) , 0 );
+ std::vector< int > x( n ) , y( n );
+ for( int i = 0 ; i < n ; ++i ) {
+  x[ i ] = 4 * ( i % s ) + int( random_below( rng , 4 ) );
+  y[ i ] = 4 * ( i / s ) + int( random_below( rng , 4 ) );
+  g.set_position( std::uint32_t( i ) , x[ i ] , y[ i ] );
+  }
+ for( int i = 0 ; i < n ; ++i ) {
+  std::vector< int > near;
+  for( int dy = -2 ; dy <= 2 ; ++dy )
+   for( int dx = -2 ; dx <= 2 ; ++dx ) {
+    const int cx = i % s + dx , cy = i / s + dy , j = cy * s + cx;
+    if( ( dx || dy ) && ( cx >= 0 ) && ( cx < s ) && ( cy >= 0 ) &&
+        ( j < n ) )
+     near.push_back( j );
+    }
+  for( int a = 0 ; ( a < k ) && ! near.empty() ; ++a ) {
+   const auto c = std::size_t( random_below( rng , near.size() ) );
+   const int j = near[ c ];
+   near.erase( near.begin() + std::ptrdiff_t( c ) );
+   const int d = std::abs( x[ i ] - x[ j ] ) + std::abs( y[ i ] - y[ j ] );
+   g.add_edge( std::uint32_t( i ) , std::uint32_t( j ) ,
+               d * int( 1 + random_below( rng , 2 ) ) );
+   g.add_edge( std::uint32_t( j ) , std::uint32_t( i ) ,
+               d * int( 1 + random_below( rng , 2 ) ) );
+   }
+  }
+ g.set_start( std::uint32_t( random_below( rng , std::uint64_t( n ) ) ) );
+ farthest_goal( g );
+ g.drain_events( []( const auto & ) {} );
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the k changes of an episode of g, drawn by rng among the nodes at most r
+// arcs (in either direction, blocked or not) from the path (near) or more
+// than r (far), or among all of them (any): a node drawn is blocked or
+// freed if the world has blocked nodes, otherwise one of its arcs, drawn,
+// gets the other of its two costs (1 and 2 in a gridworld, the Manhattan
+// distance of its ends times 1 and 2 in a random digraph); never the start
+// nor a goal
+
+class Changer {
+
+ public:
+
+ Changer( LPAWorld & g , bool blocks ) : f_g( g ) , f_blocks( blocks ) ,
+  v_adj( g.size() ) , v_arcs( g.size() ) , v_dist( g.size() ) {
+  for( std::size_t e = 0 ; e < g.edges() ; ++e ) {
+   v_adj[ g.tail( e ) ].push_back( g.head( e ) );
+   v_adj[ g.head( e ) ].push_back( g.tail( e ) );
+   v_arcs[ g.tail( e ) ].push_back( e );
+   v_arcs[ g.head( e ) ].push_back( e );
+   }
+  }
+
+ void change( int k , const std::string & where , int r ,
+              const std::vector< std::uint32_t > & path ,
+              std::mt19937_64 & rng ) {
+  std::vector< std::uint32_t > pool;
+  if( where == "any" ) {
+   for( std::uint32_t v = 0 ; v < f_g.size() ; ++v )
+    pool.push_back( v );
+   }
+  else {
+   std::fill( v_dist.begin() , v_dist.end() , -1 );
+   std::vector< std::uint32_t > q;
+   for( const auto v : path ) {
+    v_dist[ v ] = 0;
+    q.push_back( v );
+    }
+   for( std::size_t i = 0 ; i < q.size() ; ++i )
+    if( v_dist[ q[ i ] ] < r )
+     for( const auto t : v_adj[ q[ i ] ] )
+      if( v_dist[ t ] < 0 ) {
+       v_dist[ t ] = v_dist[ q[ i ] ] + 1;
+       q.push_back( t );
+       }
+   const bool near = where == "near";
+   for( std::uint32_t v = 0 ; v < f_g.size() ; ++v )
+    if( ( v_dist[ v ] >= 0 ) == near )
+     pool.push_back( v );
+   }
+  for( int j = 0 , tries = 0 ; ( j < k ) && ! pool.empty() &&
+                               ( tries < 100 * k + 100 ) ; ++tries ) {
+   const auto v = pool[ random_below( rng , pool.size() ) ];
+   if( ( v == f_g.initial_state() ) || f_g.is_goal( v ) )
+    continue;
+   if( f_blocks )
+    f_g.set_blocked( v , ! f_g.blocked( v ) );
+   else {
+    if( v_arcs[ v ].empty() )
+     continue;
+    const auto e = v_arcs[ v ][ random_below( rng , v_arcs[ v ].size() ) ];
+    const int lo = std::max( 1 , f_g.pairwise_heuristic( f_g.tail( e ) ,
+                                                         f_g.head( e ) ) );
+    f_g.set_cost( e , f_g.cost( e ) == lo ? 2 * lo : lo );
+    }
+   ++j;
+   }
+  }
+
+ private:
+
+ LPAWorld & f_g;
+ bool f_blocks;
+ std::vector< std::vector< std::uint32_t > > v_adj;
+ std::vector< std::vector< std::size_t > > v_arcs;
+ std::vector< int > v_dist;
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the episodes of the world g, whose instance is named instance, with the
+// search S built on g and attached to it, the changes drawn by rng in a
+// batch: solve() each episode, against A* from scratch with --check 1;
+// with --robot 1 the start moves one step along the path of A* after each
+// episode (that of the search with --check 0)
 
 template< class Run >
-static void run_episodes( const std::string & instance ,
-                          DynamicGraph< int > & g , std::mt19937_64 & rng ,
-                          Run && run )
+static void run_episodes( const std::string & instance , LPAWorld & g ,
+                          std::mt19937_64 & rng , bool blocks , Run && run )
 {
  const int episodes = std::stoi( opt[ "episodes" ] );
  const double change = std::stod( opt[ "change" ] );
  const int flips = std::stoi( opt[ "flips" ] );
+ const int k = std::stoi( opt[ "changes" ] );
  const bool robot = opt[ "robot" ] == "1";
+ const bool check = opt[ "check" ] != "0";
+ const auto wf = split_colons( opt[ "where" ] );
+ const int radius = wf.size() > 1 ? std::stoi( wf[ 1 ] ) : 5;
+ if( ( k > 0 ) && ( wf[ 0 ] != "any" ) && ! check )
+  throw( std::invalid_argument( "--where near or far needs --check 1" ) );
+ Changer ch( g , blocks );
  for( int e = 0 ; e <= episodes ; ++e ) {
+  Solution< std::uint32_t , int > a;
+  if( check )
+   a = astar( g );
   const auto s = run( e );
-  print_episode( instance , e , s );
+  print_episode( instance , e , s , ! check ? -1.0 : a.solved() ?
+                 double( a.cost ) : HUGE_VAL );
+  const auto & path = check ? a.path : s.path;
+  auto b = ADS::batch( g );
   if( robot ) {
-   if( ! s.solved() || ( s.path.size() < 2 ) )
+   if( ! s.solved() || ( path.size() < 2 ) )
     break;
-   g.set_start( s.path[ 1 ] );
+   g.set_start( path[ 1 ] );
    }
-  g.perturb( change , flips , rng );
+  if( k > 0 )
+   ch.change( k , wf[ 0 ] , radius , path , rng );
+  else
+   g.perturb( change , flips , rng );
   if( const int r = std::stoi( opt[ "square" ] ) )
    toggle_square( g , r , rng );
   }
+ g.drain_events( []( const auto & ) {} );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// runs the gridworlds of lpaworld with the search of --algo, on the
-// runtime of --runtime for hda, hdlpa and hddstarlite
+// runs the worlds of lpaworld with the search of --algo, attached to the
+// subject of the world, on the runtime of --runtime for hda, hdlpa and
+// hddstarlite
 
 template< class Executor >
-static void run_lpaworld_on( const std::string & instance ,
-                             DynamicGraph< int > & g , std::mt19937_64 & rng )
+static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
+                             std::mt19937_64 & rng , bool blocks )
 {
- using G = DynamicGraph< int >;
+ using G = LPAWorld;
  const std::string & algo = opt[ "algo" ];
  const StateHashDistribution< G > dist( g );
  const auto goal = g.goals().front();
- const auto drop = []( const auto & ) {};
+ const unsigned p = unsigned( std::stoi( opt[ "threads" ] ) );
+ const auto attached = [ & ]( auto & s , auto && go ) {
+  const int id = g.subject().attach( s );
+  run_episodes( instance , g , rng , blocks , go );
+  g.subject().detach( id );
+  };
  if( algo == "astar" ) {
   const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
                       : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
                                                 : OpenKind::buckets;
-  run_episodes( instance , g , rng , [ & ]( int ) {
-   g.drain_events( drop );
+  run_episodes( instance , g , rng , blocks , [ & ]( int ) {
    return( astar( g , ok , parallel_options() , layout_option() ) );
    } );
   }
  else
-  if( algo == "hda" )
-   run_episodes( instance , g , rng , [ & ]( int ) {
-    g.drain_events( drop );
-    return( HDAStar< G , StateHashDistribution< G > , Executor >(
-             g , dist , parallel_options() ).solve() );
+  if( algo == "hda" ) {
+   Executor ex( p );
+   run_episodes( instance , g , rng , blocks , [ & ]( int ) {
+    HDAStar< G , StateHashDistribution< G > , Executor > s(
+     g , dist , parallel_options() );
+    s.set_executor( ex );
+    return( s.solve() );
     } );
+   }
   else
    if( algo == "lpa" ) {
     LPAStar< G > s( g , parallel_options() );
-    run_episodes( instance , g , rng , [ & ]( int ) {
-     s.take_events( g );
-     return( s.solve() );
-     } );
+    attached( s , [ & ]( int ) { return( s.solve() ); } );
     }
    else
     if( algo == "hdlpa" ) {
+     Executor ex( p );
      HDLPAStar< G , StateHashDistribution< G > , Executor > s(
       g , dist , hdlpa_options() );
-     run_episodes( instance , g , rng , [ & ]( int ) {
-      s.take_events( g );
-      return( s.solve() );
-      } );
+     s.set_executor( ex );
+     attached( s , [ & ]( int ) { return( s.solve() ); } );
      }
     else
      if( algo == "dstarlite" ) {
       DStarLite< G > s( g , goal , g.initial_state() , parallel_options() );
-      run_episodes( instance , g , rng , [ & ]( int ) {
-       s.move_to( g.initial_state() );
-       s.take_events();
-       return( s.solve() );
-       } );
+      attached( s , [ & ]( int ) { return( s.solve() ); } );
       }
      else
       if( algo == "hddstarlite" ) {
+       Executor ex( p );
        HDDStarLite< G , StateHashDistribution< G > , Executor > s(
         g , dist , goal , g.initial_state() , hdlpa_options() );
-       run_episodes( instance , g , rng , [ & ]( int ) {
-        s.move_to( g.initial_state() );
-        s.take_events();
-        return( s.solve() );
-        } );
+       s.set_executor( ex );
+       attached( s , [ & ]( int ) { return( s.solve() ); } );
        }
       else
        throw( std::invalid_argument( "no search " + algo + " of lpaworld" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// runs the gridworlds of lpaworld [see the head of the file]
+// runs the worlds of lpaworld [see the head of the file]
 
 static void run_lpaworld( void )
 {
@@ -1002,27 +1198,31 @@ static void run_lpaworld( void )
   throw( std::invalid_argument( a + " keeps its start: no --robot 1" ) );
  opt[ "dist" ] = "H";
  const bool map = ! opt[ "file" ].empty();
+ const bool rgraph = ! opt[ "rgraph" ].empty();
  const int scale = option( "scale" , 1 );
  for( int id : ids ) {
   std::mt19937_64 rng( static_cast< std::uint64_t >( id ) );
   lpa_side = w;
-  auto g = map ? map_world( scale , rng )
-               : DynamicGraph< int >::gridworld( w , block , rng );
-  const std::string instance = ( map ? opt[ "file" ] + "*" +
+  auto g = rgraph ? random_world( rng )
+           : map ? map_world( scale , rng )
+                 : LPAWorld::gridworld( w , block , rng );
+  const bool blocks = map || ( ! rgraph && ( block > 0 ) );
+  const std::string instance = ( rgraph ? "rgraph:" + opt[ "rgraph" ] :
+                                 map ? opt[ "file" ] + "*" +
                                        std::to_string( scale ) :
                                        opt[ "size" ] ) +
                                "/" + std::to_string( id );
   if( r == "thread" )
-   run_lpaworld_on< ADS::ThreadPool >( instance , g , rng );
+   run_lpaworld_on< ADS::ThreadPool >( instance , g , rng , blocks );
   #ifdef PBEFS_HAS_OPENMP
   else
    if( r == "openmp" )
-    run_lpaworld_on< ADS::OpenMPExecutor >( instance , g , rng );
+    run_lpaworld_on< ADS::OpenMPExecutor >( instance , g , rng , blocks );
   #endif
   #ifdef PBEFS_HAS_FASTFLOW
   else
    if( r == "fastflow" )
-    run_lpaworld_on< ADS::FastFlowExecutor >( instance , g , rng );
+    run_lpaworld_on< ADS::FastFlowExecutor >( instance , g , rng , blocks );
   #endif
   else
    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
@@ -1070,7 +1270,7 @@ int main( int argc , char * argv[] )
                  "policy,freeze,episode,status,cost,expanded,reexpanded,"
                  "under,generated,sent,messages,relaxes,invalidates,wakes,"
                  "rescans,remote_reads,phases,restarts,delta,stored,waits,"
-                 "seconds"
+                 "seconds,merged,critical,astar_cost,ok"
               << std::endl;
    else
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"

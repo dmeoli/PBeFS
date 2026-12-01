@@ -79,6 +79,8 @@ struct SearchStats {
                                   ///< a \f$ g \f$ not larger
  std::uint64_t sent = 0;          ///< nodes sent to another worker
  std::uint64_t messages = 0;      ///< batches of nodes sent
+ std::uint64_t merged = 0;        ///< messages merged into another one
+                                  ///< in an outbox, of those sent
  std::uint64_t stored = 0;        ///< distinct nodes stored at the end
  std::uint64_t evaluated = 0;     ///< heuristic evaluations, counted by
                                   ///< the searches that defer or cache

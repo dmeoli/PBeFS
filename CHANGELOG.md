@@ -47,6 +47,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A/A noise, the counters per expansion and the complete iterations of IDA*
   apart from the last one; the job sota of the CI builds everything and runs
   the whole plan on small instances, checking costs and determinism.
+- the typed modifications of an observable Domain (Modifications.h):
+  EdgeCostRaised, EdgeCostLowered, StateBlocked, StateFreed, GoalAdded,
+  GoalRemoved and TargetMoved, told through the subjects of the
+  modifications of ADS by DynamicGraph< Cost , Obs > and Grid< Moves , Obs >
+  (ADS::NoObservers by default, with no code), coalesced within a batch into
+  their net effect per edge, state and goal; LPAStar, DStarLite, HDLPAStar
+  and HDDStarLite observe them, D* Lite turning the moves of the robot into
+  its k_m;
+- HDLPAStar merges in the outboxes the Relax messages of one state into the
+  least of them, unless an Invalidate of the state lies between them (the
+  CoalesceBy of the mailbox of ADS, IncrementalOptions::coalesce, the
+  counter SearchStats::merged), and checks the invariants of its theorems,
+  the path of the parents included, at every barrier in the builds without
+  NDEBUG;
+- the domain lpaworld of AStarBench runs random geometric digraphs
+  (--rgraph) and --changes changes per episode near the path or far from it
+  (--where), checks every episode against A* from scratch and gives the
+  messages merged and the critical path; tools/bench/fetch_movingai.sh
+  downloads the Moving AI maps, dynamic.sh runs the competitors on them and
+  dynamic_tables.py sums up their counts;
+
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

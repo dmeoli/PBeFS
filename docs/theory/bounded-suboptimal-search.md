@@ -20,11 +20,14 @@ the Dynamic Potential Search in [section
 6.6](https://dmeoli.github.io/PBeFS/manual/chapters/06-bounded-suboptimal.html#sec-6-6),
 and the batch weighted A* in [section
 6.7](https://dmeoli.github.io/PBeFS/manual/chapters/06-bounded-suboptimal.html#sec-6-7).
-LPA* and D* Lite, with the changes of the costs reported as events, are in
+LPA* and D* Lite, with the changes of the costs reported as events, pulled by
+the search or pushed as typed modifications by an observable domain, are in
 [section
 6.8](https://dmeoli.github.io/PBeFS/manual/chapters/06-bounded-suboptimal.html#sec-6-8).
 Last, [section
 6.9](https://dmeoli.github.io/PBeFS/manual/chapters/06-bounded-suboptimal.html#sec-6-9)
 treats LPA* on the workers of HDA*, with its hypotheses, the theorems that each
-episode ends with an optimal path whatever the interleaving, the window on the
-least key and the choice between repair and restart.
+episode ends with an optimal path whatever the interleaving, which hold also
+when the relaxations of one state are merged in an outbox, the audits of their
+invariants, the window on the least key and the choice between repair and
+restart.

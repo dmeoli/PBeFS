@@ -217,6 +217,8 @@ inline std::map< std::string , std::string > opt = {
  { "robot" , "0" } , { "policy" , "adaptive" } , { "freeze" , "parent" } ,
  { "window" , "default" } , { "square" , "0" } , { "rho" , "default" } ,
  { "gamma" , "default" } , { "beta" , "default" } ,
+ { "changes" , "0" } , { "where" , "any" } , { "rgraph" , "" } ,
+ { "check" , "1" } , { "coalesce" , "1" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
  { "symstats" , "0" } };

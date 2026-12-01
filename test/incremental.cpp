@@ -364,6 +364,161 @@ static void check_lpa_digraphs( void )
  check( bad == 0 , "LPA* on 300 random digraphs, 9 episodes each" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// an observer that records the typed modifications it receives
+
+struct ModRecorder {
+ using S = std::uint32_t;
+ std::vector< std::string > seen;
+ void on( const EdgeCostRaised< S , int > & e ) {
+  seen.push_back( "up " + std::to_string( e.u ) + ">" + std::to_string( e.v )
+                  + " " + std::to_string( e.from ) + ":" +
+                  std::to_string( e.to ) );
+  }
+ void on( const EdgeCostLowered< S , int > & e ) {
+  seen.push_back( "down " + std::to_string( e.u ) + ">" +
+                  std::to_string( e.v ) + " " + std::to_string( e.from ) +
+                  ":" + std::to_string( e.to ) );
+  }
+ void on( const StateBlocked< S > & e ) {
+  seen.push_back( "block " + std::to_string( e.s ) );
+  }
+ void on( const StateFreed< S > & e ) {
+  seen.push_back( "free " + std::to_string( e.s ) );
+  }
+ void on( const GoalAdded< S > & e ) {
+  seen.push_back( "goal+ " + std::to_string( e.t ) );
+  }
+ void on( const GoalRemoved< S > & e ) {
+  seen.push_back( "goal- " + std::to_string( e.t ) );
+  }
+ void on( const TargetMoved< S > & e ) {
+  seen.push_back( "move " + std::to_string( e.from ) + ">" +
+                  std::to_string( e.to ) );
+  }
+ };
+
+// the typed modifications of an observable DynamicGraph and of a Grid:
+// the events told at once and coalesced in a batch, none with no observer
+// (an empty subject), and LPA* and D* Lite attached to gridworlds and
+// digraphs whose costs, cells, goals and robot change, by single changes
+// and by batches, against A* from scratch
+
+static void check_observers( void )
+{
+ using OG = DynamicGraph< int , ADS::Dynamic<> >;
+ static_assert( std::is_empty_v< DomainSubject< ADS::NoObservers ,
+                DomainModifications< std::uint32_t , int > > > ,
+                "no subject without observers" );
+ static_assert( DynamicGraph< int >::Subject::none , "no observers" );
+
+ // 0 -> 1 -> 2 and 2 -> 0, unit costs
+ OG g( 3 , 0 );
+ const auto e01 = g.add_edge( 0 , 1 , 1 );
+ const auto e12 = g.add_edge( 1 , 2 , 1 );
+ g.add_edge( 2 , 0 , 1 );
+ ModRecorder r;
+ const int id = g.subject().attach( r );
+ g.set_cost( e01 , 3 );
+ g.set_cost( e01 , 2 );
+ check( r.seen == std::vector< std::string >{ "up 0>1 1:3" ,
+                                              "down 0>1 3:2" } ,
+        "observable graph: a change told at once, typed by its direction" );
+ r.seen.clear();
+ {
+  auto b = ADS::batch( g );
+  g.set_cost( e01 , 5 );
+  g.set_cost( e01 , 2 );                       // back: nothing
+  g.set_cost( e12 , 4 );
+  g.set_cost( e12 , 2 );                       // up 1 -> 2 net
+  g.set_blocked( 1 , true );
+  g.set_blocked( 1 , false );                  // cancel
+  g.set_goal( 2 , true );
+  g.set_start( 1 );
+  g.set_start( 2 );                            // one move 0 -> 2
+  check( r.seen.empty() , "observable graph: nothing told within a batch" );
+  }
+ check( r.seen == std::vector< std::string >{ "up 1>2 1:2" , "goal+ 2" ,
+                                              "move 0>2" } ,
+        "observable graph: the net effect of a batch, in the order of the"
+        " first changes" );
+ r.seen.clear();
+ g.set_blocked( 2 , true );
+ check( ( r.seen.size() == 3 ) && ( r.seen[ 0 ] == "block 2" ) ,
+        "observable graph: a state blocked, then its edges" );
+ g.subject().detach( id );
+ r.seen.clear();
+ g.set_blocked( 2 , false );
+ check( r.seen.empty() , "observable graph: nothing told once detached" );
+
+ // a Grid with 8 moves: the cell blocked and its moves
+ {
+  GridMap m( 5 , 5 );
+  Grid< 8 , ADS::Dynamic<> > gr( m , 0 , 0 , 4 , 4 );
+  struct Count {
+   int up = 0 , down = 0 , blocked = 0;
+   void on( const EdgeCostRaised< std::uint32_t , double > & ) { ++up; }
+   void on( const EdgeCostLowered< std::uint32_t , double > & ) { ++down; }
+   void on( const StateBlocked< std::uint32_t > & ) { ++blocked; }
+   } c;
+  gr.subject().attach( c );
+  const int old = m.cost( 2 , 2 );
+  m.set_cost( 2 , 2 , 0 );
+  gr.cell_changed( 2 , 2 , old );
+  check( ( c.blocked == 1 ) && ( c.up == 16 ) && ( c.down == 0 ) ,
+         "observable grid: a cell blocked, its 16 moves raised (" +
+         std::to_string( c.up ) + ")" );
+  }
+
+ // LPA* and D* Lite attached to gridworlds, changes one by one or in a
+ // batch, the robot of D* Lite moved by the start of the graph
+ int bad = 0 , steps = 0;
+ for( int world = 0 ; world < 6 ; ++world ) {
+  std::mt19937_64 rng( 700 + std::uint64_t( world ) );
+  auto w = OG::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
+  const auto goal = w.goals().front();
+  DStarLite< OG > d( w , goal , w.initial_state() );
+  w.subject().attach( d );
+  for( int e = 0 ; e <= 25 ; ++e ) {
+   if( e > 0 ) {
+    if( world < 3 ) {
+     auto b = ADS::batch( w );
+     w.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
+     }
+    else
+     w.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
+    }
+   w.drain_events( []( const auto & ) {} );
+   const auto y = d.solve();
+   const auto a = astar( w );
+   bad += ( a.solved() != y.solved() ) ||
+          ( a.solved() && ( a.cost != y.cost ) );
+   ++steps;
+   if( ! y.solved() || ( y.path.size() < 2 ) )
+    break;
+   w.set_start( y.path[ 1 ] );                // TargetMoved
+   }
+  }
+ check( bad == 0 , "D* Lite attached, the robot moved by TargetMoved, " +
+        std::to_string( steps ) + " steps against A*" );
+
+ bad = 0;
+ for( int world = 0 ; world < 6 ; ++world ) {
+  std::mt19937_64 rng( 800 + std::uint64_t( world ) );
+  auto w = OG::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
+  LPAStar< OG , LPABuckets > l( w );
+  w.subject().attach( l );
+  for( int e = 0 ; e <= 25 ; ++e ) {
+   if( e > 0 ) {
+    auto b = ADS::batch( w );
+    w.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
+    }
+   bad += ! same_as_astar( w , l.solve() );
+   }
+  }
+ check( bad == 0 , "LPA* attached, 156 episodes in batches against A*" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void test_lpa( const std::string & )
 {
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
@@ -381,6 +536,7 @@ void test_lpa( const std::string & )
  check_lpa_paper( true );
  check_lpa_digraphs();
  check_dstar_lite();
+ check_observers();
 
  const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
  for( const auto & [ s , dst ] : eight_sample( dist ) ) {
@@ -664,6 +820,78 @@ void test_hdlpa( const std::string & )
    }
   check( ( bad == 0 ) && ( restarts > 0 ) , "HD-LPA* repairs over budget "
          "restarted (" + std::to_string( restarts ) + " of 20), p 4" + rt );
+  }
+
+ // attached to an observable gridworld and a random geometric digraph,
+ // the changes of an episode in one batch, with and without the
+ // coalescing of the Relax messages: the same costs, as A*, and some
+ // messages merged with batches of 64
+ {
+  using OG = DynamicGraph< int , ADS::Dynamic<> >;
+  int bad = 0;
+  std::uint64_t merged = 0 , sent[ 2 ] = { 0 , 0 };
+  for( int world = 0 ; world < 4 ; ++world )
+   for( int co = 0 ; co < 2 ; ++co ) {
+    std::mt19937_64 rng( 500 + std::uint64_t( world ) );
+    auto g = OG::gridworld( 41 , world % 2 ? 0.2 : 0 , rng );
+    const StateHashDistribution< OG > dist( g , 3 );
+    HDLPAOptions o;
+    o.threads = 4;
+    o.audit = true;
+    o.coalesce = co == 1;
+    o.policy = P::repair;
+    HDLPAStar< OG , StateHashDistribution< OG > , Executor > h( g , dist ,
+                                                               o );
+    h.set_executor( ex4 );
+    g.subject().attach( h );
+    for( int e = 0 ; e <= 15 ; ++e ) {
+     if( e > 0 ) {
+      auto b = ADS::batch( g );
+      g.perturb( 0.02 , world % 2 ? 6 : 0 , rng );
+      }
+     const auto x = h.solve();
+     bad += ! same_as_astar( g , x );
+     merged += x.stats.merged;
+     sent[ co ] += x.stats.sent;
+     if( ( co == 0 ) && ( x.stats.merged != 0 ) )
+      bad += 1000;
+     }
+    }
+  check( ( bad == 0 ) && ( merged > 0 ) , "HD-LPA* attached, 128 episodes "
+         "in batches against A*, " + std::to_string( merged ) +
+         " messages merged of " + std::to_string( sent[ 1 ] ) + ", p 4" + rt );
+  }
+ {
+  using OG = DynamicGraph< int , ADS::Dynamic<> >;
+  int bad = 0 , steps = 0;
+  for( int world = 0 ; world < 3 ; ++world ) {
+   std::mt19937_64 rng( 950 + std::uint64_t( world ) );
+   auto g = OG::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
+   const auto goal = g.goals().front();
+   const StateHashDistribution< OG > dist( g , 7 );
+   HDLPAOptions o;
+   o.threads = 3;
+   o.audit = true;
+   o.freeze = F::all;
+   HDDStarLite< OG , StateHashDistribution< OG > , Executor > d(
+    g , dist , goal , g.initial_state() , o );
+   d.set_executor( ex3 );
+   g.subject().attach( d );
+   for( int step = 0 ; step < 25 ; ++step ) {
+    const auto x = d.solve();
+    const auto a = astar( g );
+    ++steps;
+    bad += ( a.solved() != x.solved() ) ||
+           ( a.solved() && ( a.cost != x.cost ) ) || ( d.max_raises() > 1 );
+    if( ! x.solved() || ( x.path.size() < 2 ) )
+     break;
+    auto b = ADS::batch( g );
+    g.set_start( x.path[ 1 ] );
+    g.perturb( 0.01 , world % 2 ? 4 : 0 , rng );
+    }
+   }
+  check( bad == 0 , "HD-D* Lite attached, the robot moved by TargetMoved, "
+         + std::to_string( steps ) + " steps against A*, p 3" + rt );
   }
 
  // the 8-puzzle: a search from scratch, then one with no change

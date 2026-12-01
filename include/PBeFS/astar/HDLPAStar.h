@@ -125,6 +125,8 @@
 
 #include <cstdint>
 
+#include <functional>
+
 #include <memory>
 
 #include <optional>
@@ -193,9 +195,14 @@ namespace PBeFS_di_unipi_it
  * and the costs of the edges seen, if 0) after 65 polls held back in a row and
  * shrinks by a quarter, down to window, at each expansion of a state already
  * expanded in the episode, so that the workers stay near the order of LPA* and
- * expand fewer states again (with one worker there is no window). audit checks
- * the invariants of the search at the end of every phase, and makes solve()
- * throw std::logic_error if one fails. */
+ * expand fewer states again (with one worker there is no window). coalesce
+ * merges in the outbox of a worker the Relax messages for one state by the
+ * least value, as long as no Invalidate for it lies between them (the
+ * policy CoalesceBy of the mailbox of ADS, for the states that
+ * std::hash hashes; lemma 4 of the page of theory). audit checks the
+ * invariants of the search at the end of every phase (theorems 1 to 4),
+ * and makes solve() throw std::logic_error if one fails; it is on by
+ * default in the builds without NDEBUG. */
 
 //! [bounded-suboptimal-sig-incremental]
 struct IncrementalOptions {
@@ -220,7 +227,12 @@ struct IncrementalOptions {
  double beta = 2;                                ///< on the repair
  double mean_weight = 0.5;                       ///< of the last value
  double window = 0;                              ///< its first width
+ bool coalesce = true;                           ///< merge the Relax
+#ifdef NDEBUG
  bool audit = false;                             ///< check the invariants
+#else
+ bool audit = true;                              ///< check the invariants
+#endif
 
  };  // end( struct( IncrementalOptions ) )
 //! [bounded-suboptimal-sig-incremental]
@@ -273,9 +285,12 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * The counters of a Solution are those of its episode: under counts the
  * underconsistent expansions, reexpanded the expansions of a state already
  * expanded in the episode, sent the messages to another worker, messages
- * their batches, rescans and remote_reads the rescans and the loads of a g
- * of another worker that they make, phases the phases run, restarts 1 if
- * the episode restarted, delta the states whose g changed. The costs of
+ * their batches, merged the messages merged into another in an outbox,
+ * rescans and remote_reads the rescans and the loads of a g of another
+ * worker that they make, phases the phases run, restarts 1 if the episode
+ * restarted, delta the states whose g changed. As the observer of an
+ * observable Domain [see Modifications.h] it takes its typed modifications
+ * as edge_changed() and goal_changed() do. The costs of
  * the edges must be positive, and with real costs the keys are compared
  * with that of \f$ t^* \f$ by lpa_below(). The constructor throws
  * std::invalid_argument if the options give a weight other than 1. */
@@ -379,6 +394,7 @@ class HDLPAStar {
    st.stored_by.push_back( x->f_pool.size() );
    }
   st.messages = batches() - f_batches;
+  st.merged = merged() - f_merged;
   st.phases = f_phases;
   st.restarts = f_restarted ? 1 : 0;
   std::uint64_t rexp = 0;
@@ -444,6 +460,32 @@ class HDLPAStar {
     goal_changed( e.t , e.added );
    } );
   }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the observer of an observable Domain [see Modifications.h]: a rise of
+ /// the cost of an edge, as edge_changed(), compiled only if the Domain
+ /// may raise its costs [see CostChanges]; the start stays the one of the
+ /// construction
+
+ void on( const EdgeCostRaised< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// a fall of the cost of an edge [see on( EdgeCostRaised )]
+
+ void on( const EdgeCostLowered< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::increase_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// a goal added [see on( EdgeCostRaised )]
+
+ void on( const GoalAdded< State > & e ) { goal_changed( e.t , true ); }
+
+ /// a goal removed [see on( EdgeCostRaised )]
+
+ void on( const GoalRemoved< State > & e ) { goal_changed( e.t , false ); }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
@@ -524,7 +566,24 @@ class HDLPAStar {
   Kind kind;
   };
 
- using Mailbox = ADS::Mailbox< Msg , ADS::DefaultChannels< Msg , Executor > >;
+ /// the key of the coalescing: the state of a message
+ struct MsgState {
+  const State & operator()( const Msg & m ) const noexcept { return( m.v ); }
+  };
+
+ /// whether the messages are merged in the outboxes: for the states that
+ /// std::hash hashes
+ static constexpr bool c_coalescing = requires( const State & s ) {
+  { std::hash< State >()( s ) } -> std::convertible_to< std::size_t >;
+  };
+
+ /// the coalescing of the mailbox
+ using Coalescing = std::conditional_t< c_coalescing ,
+                                        ADS::CoalesceBy< MsgState > ,
+                                        ADS::NoCoalescing >;
+
+ using Mailbox = ADS::Mailbox< Msg , ADS::DefaultChannels< Msg , Executor > ,
+                               Coalescing >;
 
  /// the hash of a state pointed to, by the Domain
  struct ByState {
@@ -1012,14 +1071,29 @@ class HDLPAStar {
       }
    }
 
-  // the message m sent, or applied at once if it is for the worker
+  // the message m sent, or applied at once if it is for the worker; a
+  // Relax merged into the last Relax for its state in the outbox, if
+  // coalesce, by the least value with its parent [see lemma 4]
   void send( unsigned to , const Msg & m ) {
    if( to == f_id ) {
     receive( m );
     return;
     }
-   f_hold.send( to , m );
    ++f_st.sent;
+   if constexpr( c_coalescing )
+    if( ( m.kind == RELAX ) && f_a.f_options.coalesce ) {
+     f_hold.send( to , m , []( Msg & p , const Msg & x ) {
+      if( p.kind != RELAX )
+       return( false );
+      if( x.x < p.x ) {
+       p.x = x.x;
+       p.u = x.u;
+       }
+      return( true );
+      } );
+     return;
+     }
+   f_hold.send( to , m );
    }
 
   // EXPAND [see lines 7 to 13]
@@ -1206,6 +1280,7 @@ class HDLPAStar {
     f_restarted = false;
     f_phases = 0;
     f_batches = batches();
+    f_merged = merged();
     f_spent.store( 0 , std::memory_order_relaxed );
     std::uint64_t up = 0 , down = 0;
     for( auto & w : v_w ) {
@@ -1265,6 +1340,15 @@ class HDLPAStar {
   std::uint64_t n = 0;
   for( unsigned i = 0 ; i < f_p ; ++i )
    n += f_mail->batches( i );
+  return( n );
+  }
+
+ // the messages merged so far
+ std::uint64_t merged( void ) const {
+  std::uint64_t n = 0;
+  if constexpr( c_coalescing )
+   for( unsigned i = 0 ; i < f_p ; ++i )
+    n += f_mail->merged( i );
   return( n );
   }
 
@@ -1385,6 +1469,45 @@ class HDLPAStar {
    fail( "B not the least of g and rhs of the goals" );
   if( ! after_phase1 && ( least != b ) )
    fail( "B not the least g of the goals at the end" );
+  if( after_phase1 && ( f_options.freeze ==
+                        IncrementalOptions::Freeze::all ) )
+   for( auto & w : v_w )
+    if( w->f_raises > 1 )
+     fail( "a state expanded underconsistent twice in phase 1" );
+  if( ! after_phase1 && ! tw.f_mu.empty() ) {
+   // theorem 1: the parents from the goal of least g are consistent, each
+   // g is that of its parent plus the cost of the edge, down to the start
+   const LNode * x = tw.v_mnode[ std::size_t( tw.f_mu.top().id ) ];
+   std::size_t n = 0 , nodes = 0;
+   for( auto & w : v_w )
+    nodes += w->v_nodes.size();
+   for( ; ; ) {
+    const Cost g = x->g.load( std::memory_order_relaxed );
+    if( g != x->rhs ) {
+     fail( "an inconsistent state on the path" );
+     break;
+     }
+    if( x->state == f_s0 ) {
+     if( g != Cost( 0 ) )
+      fail( "the start of the path with g not 0" );
+     break;
+     }
+    const LNode * u = x->par;
+    if( ! u || ( ++n > nodes ) ) {
+     fail( "the path of the parents does not reach the start" );
+     break;
+     }
+    Cost c = infinite_cost< Cost >();
+    f_domain.for_each_predecessor( x->state , [ & ]( const State & s ,
+                                                     Cost k ) {
+     if( s == u->state )
+      c = std::min( c , k );
+     } );
+    if( add_cost( u->g.load( std::memory_order_relaxed ) , c ) != g )
+     fail( "a g on the path not that of its parent plus the edge" );
+    x = u;
+    }
+   }
   for( unsigned i = 0 ; i < f_p ; ++i )
    v_w[ i ]->f_st.remote_reads = reads[ i ];
   }
@@ -1424,6 +1547,7 @@ class HDLPAStar {
  bool f_target_rose = false;                          ///< a goal removed
  bool f_km_changed = false;                           ///< k_m shifted
  std::uint64_t f_batches = 0;                         ///< of the episode
+ std::uint64_t f_merged = 0;                          ///< of the episode
  std::uint64_t f_phases = 0;                          ///< of the episode
  double f_S = 0;                              ///< mean of the restarts
  double f_r[ 8 ] = {};                        ///< expansions per head
@@ -1488,6 +1612,33 @@ class HDDStarLite {
 
  void take_events( void ) requires EventDomain< D > {
   f_s.take_events( f_r );
+  }
+
+ /// the observer of the observable D [see Modifications.h]: the changes
+ /// of its edges, reversed, and the moves of the robot, i.e., of the start
+ /// of D, by move_to(); the goal stays the one of the construction
+
+ void on( const EdgeCostRaised< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
+
+ void on( const EdgeCostLowered< State , Cost > & e )
+  requires( cost_changes_of< D >() != CostChanges::increase_only ) {
+  edge_changed( e.u , e.v , e.from , e.to );
+  }
+
+ /// the robot moved [see on( EdgeCostRaised )]
+
+ void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// the most underconsistent expansions of one state in the last episode
+ /// [see HDLPAStar::max_raises()]
+
+ [[nodiscard]] std::uint32_t max_raises( void ) const {
+  return( f_s.max_raises() );
   }
 
  /// moves the robot to r

@@ -113,6 +113,7 @@ GROUPS = {
         ('Searches', ['BranchAndBound.h', 'ParallelBranchAndBound.h',
                       'DeterministicBranchAndBound.h',
                       'StealingBranchAndBound.h',
+                      'AffinityBranchAndBound.h', 'BBLocality.h',
                       'MultiQueueBranchAndBound.h',
                       'SelfSplitBranchAndBound.h',
                       'SkeletonBranchAndBound.h',
@@ -123,7 +124,7 @@ GROUPS = {
                      'BBCheckpoint.h']),
         ('Problems', ['Knapsack.h', 'UTS.h', 'MaxClique.h',
                       'MaxCommonSubgraph.h', 'SubgraphIsomorphism.h',
-                      'QAP.h', 'Flowshop.h']),
+                      'QAP.h', 'Flowshop.h', 'RandomTree.h']),
     ],
     'symbolic': [
         ('Searches', ['SymbolicSearch.h', 'SymbolicModel.h']),

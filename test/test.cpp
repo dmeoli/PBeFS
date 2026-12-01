@@ -52,6 +52,8 @@
  *     test bb-ivm-thread | bb-ivm-openmp | bb-ivm-fastflow
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
  *     test bb-modes | bb-race | bb-checkpoint | bb-domains
+ *     test bb-local | bb-affinity-thread | bb-affinity-openmp
+ *     test bb-affinity-fastflow
  *     test moa | moa-thread | moa-openmp | moa-fastflow
  *     test oversub-thread | oversub-openmp | oversub-fastflow
  *     test sym-bfs | sym-dijkstra | sym-astar | sym-sas | sym-pdb
@@ -124,6 +126,17 @@ void test_bb_domains( const std::string & );
 #ifdef PBEFS_HAS_MPI
  void test_bb_hub_mpi( const std::string & );
  void test_bb_throw_mpi( const std::string & );
+#endif
+
+// the values of the children, the locality, the shared bound, the feeds
+// and the affinity of the B&B [see bnbloc.cpp]
+void test_bb_local( const std::string & );
+void test_bb_affinity_thread( const std::string & );
+#ifdef PBEFS_HAS_OPENMP
+ void test_bb_affinity_openmp( const std::string & );
+#endif
+#ifdef PBEFS_HAS_FASTFLOW
+ void test_bb_affinity_fastflow( const std::string & );
 #endif
 
 // the multi-objective searches [see moa.cpp]
@@ -251,6 +264,8 @@ static const std::vector< Case > cases = {
  { "bb-throw-thread" , "-" , test_bb_throw_thread } ,
  { "bb-modes" , "-" , test_bb_modes } ,
  { "bb-race" , "-" , test_bb_race } ,
+ { "bb-local" , "-" , test_bb_local } ,
+ { "bb-affinity-thread" , "-" , test_bb_affinity_thread } ,
  { "bb-checkpoint" , "-" , test_bb_checkpoint } ,
  { "bb-domains" , "-" , test_bb_domains } ,
  { "moa" , "-" , test_moa } ,
@@ -278,6 +293,7 @@ static const std::vector< Case > cases = {
   { "bb-skel-openmp" , "openmp" , test_bb_skeleton_openmp } ,
   { "bb-ivm-openmp" , "openmp" , test_bb_interval_openmp } ,
   { "bb-throw-openmp" , "openmp" , test_bb_throw_openmp } ,
+  { "bb-affinity-openmp" , "openmp" , test_bb_affinity_openmp } ,
   { "bb-farm-openmp" , "openmp" ,
     test_bb_parallel< 2 , ADS::OpenMPExecutor > } ,
   { "farm-openmp" , "openmp" , test_farm< ADS::OpenMPExecutor > } ,
@@ -333,6 +349,7 @@ static const std::vector< Case > cases = {
   { "bb-skel-fastflow" , "fastflow" , test_bb_skeleton_fastflow } ,
   { "bb-ivm-fastflow" , "fastflow" , test_bb_interval_fastflow } ,
   { "bb-throw-fastflow" , "fastflow" , test_bb_throw_fastflow } ,
+  { "bb-affinity-fastflow" , "fastflow" , test_bb_affinity_fastflow } ,
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
   { "oversub-fastflow" , "fastflow" ,
     test_oversubscribed< ADS::FastFlowExecutor > } ,

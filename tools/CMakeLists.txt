@@ -5,8 +5,9 @@
 #    there, AStarBenchMPI, the same sources compiled for HDAStarMPI;          #
 #    BranchAndBoundBench and BranchAndBoundBenchMPI are the same for the      #
 #    Branch-and-Bound; PDBBench is the benchmark of the pattern databases,    #
-#    MOABench that of the multi-objective searches. AStarBench runs the       #
-#    symbolic searches too if Sylvan is there.                                #
+#    MOABench that of the multi-objective searches; BranchAndBoundCounts      #
+#    counts the B&B against a textbook search. AStarBench runs the symbolic   #
+#    searches too if Sylvan is there.                                         #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -41,7 +42,11 @@ add_executable(PDBBench PDBBench.cpp)
 target_link_libraries(PDBBench PRIVATE ${modNamespace}::${modName})
 add_executable(MOABench MOABench.cpp)
 target_link_libraries(MOABench PRIVATE ${modNamespace}::${modName})
-foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench)
+add_executable(BranchAndBoundCounts BranchAndBoundCounts.cpp)
+target_link_libraries(BranchAndBoundCounts PRIVATE
+        ${modNamespace}::${modName})
+foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench
+        BranchAndBoundCounts)
     target_compile_options(${bench} PRIVATE ${PBEFS_CXX_OPTIONS})
     if (TARGET ${modName}_OpenMP)
         target_link_libraries(${bench} PRIVATE ${modNamespace}::OpenMP)

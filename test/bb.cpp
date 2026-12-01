@@ -968,7 +968,7 @@ void test_bb_scheme( const std::string & )
  for( BBScheme s : { BBScheme::sequential , BBScheme::shared ,
                      BBScheme::distributed , BBScheme::deterministic ,
                      BBScheme::selfsplit , BBScheme::stealing ,
-                     BBScheme::multiqueue } )
+                     BBScheme::multiqueue , BBScheme::affinity } )
   names = names && ( bb_scheme( bb_scheme_name( s ) ) == s );
  bool refused = false;
  try {
@@ -985,7 +985,7 @@ void test_bb_scheme( const std::string & )
   const std::string tag = " knapsack " + std::to_string( i++ );
   for( std::string_view name : { "sequential" , "shared" , "distributed" ,
                                  "deterministic" , "selfsplit" ,
-                                 "stealing" , "multiqueue" } )
+                                 "stealing" , "multiqueue" , "affinity" } )
    for( unsigned p : { 1u , 3u } ) {
     ParallelBBOptions o;
     o.threads = p;
@@ -1007,7 +1007,7 @@ void test_bb_scheme( const std::string & )
   // the bounds given to on_bound through the schemes that give them, with
   // and without a race, whose closed leaves lower them
   for( std::string_view name : { "sequential" , "shared" , "distributed" ,
-                                 "stealing" } )
+                                 "stealing" , "affinity" } )
    for( bool race : { false , true } ) {
     ParallelBBOptions o;
     o.threads = 3;
@@ -1234,7 +1234,7 @@ void test_bb_values( const std::string & )
 
   for( std::string_view name : { "shared" , "distributed" ,
                                  "deterministic" , "selfsplit" ,
-                                 "stealing" } )
+                                 "stealing" , "affinity" } )
    for( unsigned p : { 1u , 3u } ) {
     const BBScheme sch = bb_scheme( name );
     const std::string t = std::string( name ) + tag + " p " +

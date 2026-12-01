@@ -861,6 +861,24 @@ node. Each search may seek an optimal value, decide whether a value within a
 target exists (stopping at the first one), or enumerate the tree, counting its
 feasible nodes; all the schemes run in the three modes.
 
+When moving the evaluator of a worker from a node to another costs (e.g., an
+evaluator that keeps the changes along the path from the root), the searches
+count the move cost between the nodes that each worker evaluates one after the
+other, i.e., the length of the path between them in the tree or the sum of the
+costs of its edges if the problem gives `move_cost( n )`, and with the
+selection by locality a worker extracts, among the open nodes whose bound is
+within a window of the least one, the closest to its last node, the selection
+being still best-first when the window is 0. In the affinity scheme
+(`AffinityBranchAndBound`) each worker keeps the children within the window
+in a small queue of its own and hands the others to a pool shared by all, from
+which it takes a node when the pool holds a better one; it keeps the locality
+of the work stealing and the order of the shared queue. An evaluator that
+evaluates the children as soon as it generates them gives their feasible
+values with them, which the incumbent takes at once rather than at their
+extraction; a caller still working on the root may hand its children to a
+search that is already running through a feed (`BBFeed`), and give the bound
+of the root, which it keeps tightening, as a bound shared by every node.
+
 Before any of the schemes, several settings may race on the root, sharing their
 incumbents. The search goes on from the tree of the one with the best bound, as
 in the racing ramp-up of the Ubiquity Generator [[69]](#ref-69). Any of them

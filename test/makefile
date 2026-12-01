@@ -106,6 +106,7 @@ MLIB = $(PBeFSSYMLIB) $(PBeFSLIB)
 # takes one at a time, with those of the symbolic searches if Sylvan is
 # there
 TESTSRC = $(DIR)/test.cpp $(DIR)/search.cpp $(DIR)/files.cpp \
+          $(DIR)/bnbloc.cpp \
           $(DIR)/pdb.cpp $(DIR)/parallel.cpp $(DIR)/edge.cpp \
           $(DIR)/bounded.cpp $(DIR)/bb.cpp $(DIR)/permutation.cpp \
           $(DIR)/bidirectional.cpp $(DIR)/pbidirectional.cpp \

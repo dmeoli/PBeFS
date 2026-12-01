@@ -31,5 +31,8 @@ gives the children built one at a time and the modes that decide or enumerate,
 the search skeletons, the racing ramp-up, the checkpoints, the hubs over MPI
 and the intervals of leaves, and [section
 13.19](https://dmeoli.github.io/PBeFS/manual/chapters/13-branch-and-bound.html#sec-13-22)
-the example problems. Finally, the test of the searches is the case `bb` and the cases
+the example problems, while the locality of the workers, the values of the
+children evaluated at once and the feeds of nodes are in [section
+13.23](https://dmeoli.github.io/PBeFS/manual/chapters/13-branch-and-bound.html#sec-13-23).
+Finally, the test of the searches is the case `bb` and the cases
 `bb-*` of [test/tests.txt](../test/tests.txt).

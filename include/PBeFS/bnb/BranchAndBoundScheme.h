@@ -44,6 +44,8 @@
 
 #include <vector>
 
+#include "PBeFS/bnb/AffinityBranchAndBound.h"
+
 #include "PBeFS/bnb/DeterministicBranchAndBound.h"
 
 #include "PBeFS/bnb/MultiQueueBranchAndBound.h"
@@ -84,7 +86,8 @@ enum class BBScheme {
  depth_bounded ,   ///< depth-first, spawning above a depth [see BBRule]
  budget ,          ///< depth-first, spawning after a budget [see BBRule]
  stack_stealing ,  ///< depth-first, stealing from the stacks [see BBRule]
- ordered           ///< depth-first, ordered tasks [see BBRule]
+ ordered ,         ///< depth-first, ordered tasks [see BBRule]
+ affinity          ///< local queues and a pool [see AffinityBranchAndBound]
  };
 //! [branch-and-bound-sig-scheme]
 
@@ -94,10 +97,10 @@ enum class BBScheme {
 
 namespace detail {
  /// the names of the schemes, in the order of BBScheme
- inline constexpr std::array< std::string_view , 11 > bb_scheme_names = {
+ inline constexpr std::array< std::string_view , 12 > bb_scheme_names = {
   "sequential" , "shared" , "distributed" , "deterministic" , "selfsplit" ,
   "stealing" , "multiqueue" , "depthbounded" , "budget" , "stackstealing" ,
-  "ordered" };
+  "ordered" , "affinity" };
  }  // end( namespace detail )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -123,9 +126,11 @@ namespace detail {
 /// the B&B of the problem by the scheme s on the given runtime, with the
 /// given options, from the given nodes [see BranchAndBoundSearch::solve()]
 /// or from the root if none, after a race of the settings of o.race if
-/// there are any [see RacingBranchAndBound.h]; throws std::invalid_argument
-/// for the scheme multiqueue if the values are not atomic with no lock
-/// [see MultiQueueValue]
+/// there are any [see RacingBranchAndBound.h], taking also the nodes of
+/// the feed while it runs if one is given [see BBFeed]; throws
+/// std::invalid_argument for the scheme multiqueue if the values are not
+/// atomic with no lock [see MultiQueueValue], and for a feed given to a race
+/// or to a scheme other than sequential, shared and affinity
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] BBSolution< typename P::node_type , bb_value_t< P > >
@@ -134,8 +139,16 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
                              o = {} ,
                             std::optional< std::vector< BBLeaf<
                              typename P::node_type , bb_value_t< P > > > >
-                             seeds = std::nullopt )
+                             seeds = std::nullopt ,
+                            BBFeed< typename P::node_type ,
+                                    bb_value_t< P > > * feed = nullptr )
 {
+ if( feed && ( ( ! o.race.empty() ) ||
+               ( ( s != BBScheme::sequential ) && ( s != BBScheme::shared ) &&
+                 ( s != BBScheme::affinity ) ) ) )
+  throw( std::invalid_argument( "parallel_branch_and_bound: a feed is "
+                                "taken only by the schemes sequential, "
+                                "shared and affinity, with no race" ) );
  if( ! o.race.empty() )
   return( racing_branch_and_bound< P , Executor >( problem , o ,
           [ s ]( const P & q , const auto & ro , auto && starts ) {
@@ -144,7 +157,9 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
            return( parallel_branch_and_bound< P , Executor >( q , s , x ,
                                                 std::move( starts ) ) );
            } , std::move( seeds ) ) );
- const auto solve = [ & ]( const auto & b ) {
+ const auto solve = [ & ]( auto && b ) {
+  if constexpr( requires { b.set_feed( feed ); } )
+   b.set_feed( feed );
   return( seeds ? b.solve( std::move( *seeds ) ) : b.solve() );
   };
  const auto skeleton = [ & ]( BBRule r ) {
@@ -179,6 +194,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
    return( skeleton( BBRule::stack_stealing ) );
   case( BBScheme::ordered ):
    return( skeleton( BBRule::ordered ) );
+  case( BBScheme::affinity ):
+   return( solve( AffinityBranchAndBound< P , Executor >( problem , o ) ) );
   default:
    return( solve( StealingBranchAndBound< P , Executor >( problem , o ) ) );
   }

@@ -115,6 +115,8 @@
 
 #include "PBeFS/core/SearchUtils.h"
 
+#include "PBeFS/bnb/BBLocality.h"
+
 #include "ADS/priority/IndexedHeapPair.h"
 
 /*--------------------------------------------------------------------------*/
@@ -204,12 +206,14 @@ struct BBLeaf {
  BBLeafKind kind = BBLeafKind::open;       ///< why it is a leaf
  };
 
-/// a child of a node, with its estimate [see BBEvaluator]
+/// a child of a node, with its estimate and, if the evaluator found one
+/// while branching, a feasible value of it [see BBEvaluator]
 //! [branch-and-bound-sig-child]
 template< class Node , class V = double >
 struct BBChild {
- Node node;          ///< the child
- V estimate;         ///< a bound of it that is cheap to compute
+ Node node;                   ///< the child
+ V estimate;                  ///< a bound of it that is cheap to compute
+ std::optional< V > feasible = std::nullopt;   ///< a value of an element
  };
 //! [branch-and-bound-sig-child]
 
@@ -306,6 +310,7 @@ namespace detail {
  template< class N , class V >
  struct bb_sink {
   void operator()( const N & , V ) const noexcept {}
+  void operator()( const N & , V , std::optional< V > ) const noexcept {}
   };
 
  /// the value_type of the problem P, double if it gives none
@@ -346,6 +351,18 @@ concept BBCursor = requires( C & c ) {
  * (the lazy children), so that a depth-first search builds only those it
  * visits; an evaluator may give both, and the searches that take all the
  * children at once use branch( n , sink ) when it is there.
+ *
+ * An evaluator that evaluates each child as soon as it generates it (the
+ * eager evaluation, which makes e the bound of the child) may find a
+ * feasible value v of the child on the way: it then calls
+ * sink( c , e , v ), v being an std::optional of V, or gives v in the
+ * member feasible of the BBChild, and the searches built on the procedure
+ * PROCESS (all but the skeletons and the intervals) offer v to the
+ * incumbent at once, the child being the node of the incumbent if v
+ * improves it. The value is offered again when the child is evaluated, if
+ * evaluate( c ) gives it, and it is counted among the solutions only then;
+ * without it the incumbent waits for the extraction of the child, which a
+ * best-first search delays until every node of smaller bound is evaluated.
  *
  * Optionally, the evaluator may give child( n , k ), which returns the
  * child k (counted from 0) of n as an std::optional of BBChild, empty if n
@@ -410,9 +427,12 @@ concept IndexedBBEvaluator = BBEvaluator< W , N , V > &&
  * of a solver).
  *
  * Optionally, P may give hash( n ), which the distributed search uses to
- * send n to its owner, and estimate( n ), the estimate of the best
+ * send n to its owner, estimate( n ), the estimate of the best
  * feasible value under n that orders the nodes with
- * Selection::best_estimate.
+ * Selection::best_estimate, and move_cost( n ), the cost (a double, 1 if
+ * not given) of moving an evaluator from the parent of n to n and back,
+ * which the searches that weigh the moves between nodes use [see
+ * BBLocality.h and BBLocalOptions].
  *
  * A copy of a node is a node of its own: the dive of the SelfSplit
  * evaluates and branches a copy of an open node [see split_dive], which
@@ -451,6 +471,39 @@ concept EstimatingBranchAndBound = BranchAndBound< P > &&
  requires( const P & p , const typename P::node_type & n ) {
   { p.estimate( n ) } -> std::convertible_to< bb_value_t< P > >;
   };
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS BBLocalOptions --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the selection by locality of a B&B with values of type V
+/** With select, a worker extracts, among the open nodes it can choose from
+ * whose bound is at most \f$ \underline{\beta} + w \f$, the one of least
+ * move cost \f$ d \f$ from the last node it evaluated [see BBLocality.h],
+ * the ties going by the order of the selection, where
+ * \f$ \underline{\beta} \f$ is the least of their bounds and
+ * \f$ w = \max \{ \omega_a , \omega_r ( z - \underline{\beta} ) \} \f$
+ * the window, \f$ \omega_a \f$ being abs and \f$ \omega_r \f$ gap
+ * (\f$ w = \omega_a \f$ while there is no incumbent \f$ z \f$); at most
+ * scan nodes, taken in the order of the selection, are looked at. With
+ * \f$ w = 0 \f$ the selection is still exact best-first, the distance
+ * breaking only the ties of the bound. With count, the move costs between
+ * the nodes evaluated one after the other by each worker are summed in
+ * BBStats::moved, with no change of the selection. The selection applies to
+ * best-first and to the extractions of plunging from the queue, in the
+ * sequential search, the shared queue and the affinity [see
+ * AffinityBranchAndBound.h], while count applies to them and to the work
+ * stealing. */
+
+//! [branch-and-bound-sig-local]
+template< class V = double >
+struct BBLocalOptions {
+ bool select = false;          ///< the nodes chosen by their move cost
+ bool count = false;           ///< the move costs counted
+ V abs = V( 0 );               ///< the absolute part of the window
+ double gap = 0;               ///< the part of the window relative to the gap
+ std::size_t scan = 16;        ///< the most nodes looked at
+ };
+//! [branch-and-bound-sig-local]
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS BBOptions -----------------------------*/
@@ -498,6 +551,10 @@ struct BasicBBOptions {
  bool keep_frontier = false;   ///< keep the leaves of the tree explored
  bool keep_open_only = false;  ///< ... only those left open by a limit
  bool prune_level = false;     ///< the children come by their estimates
+ /// the ties of the key of the selection broken by the depth, the deeper
+ /// first, and then by the push, the last first (with breadth-first, the
+ /// first pushed first, whatever this option); false for the push alone
+ bool ties_by_depth = true;
  /// called with every new incumbent value (in a parallel search, by the
  /// worker that finds it, under a lock)
  std::function< void( V ) > on_incumbent;
@@ -513,6 +570,16 @@ struct BasicBBOptions {
  std::function< void( V ) > on_bound;
  /// the evaluations of a worker between two readings of on_bound
  std::size_t bound_period = 64;
+ /// a bound (in the sense of the problem) valid for every node of the
+ /// search, read at each extraction, e.g., the bound of a root that the
+ /// caller keeps tightening while the search runs: a node extracted takes
+ /// it as its bound if it is better, the termination test compares it with
+ /// the incumbent, and the bound of the Solution is at least it (when it
+ /// is not above the incumbent); the sequential search, the shared queue,
+ /// the work stealing and the affinity read it, the other searches do not
+ std::function< V( void ) > shared_bound;
+ /// the selection by locality and the count of the moves
+ BBLocalOptions< V > locality;
 
  };  // end( struct( BasicBBOptions ) )
 //! [branch-and-bound-sig-options]
@@ -548,6 +615,9 @@ struct BBStats {
  std::uint64_t recomputed = 0;        ///< evaluations that rebuild nodes
  std::uint64_t sent = 0;              ///< nodes sent to another worker
  std::uint64_t messages = 0;          ///< batches of nodes sent
+ /// the move costs between the nodes evaluated one after the other by
+ /// each worker, summed, with BBLocalOptions::count or select
+ double moved = 0;
  std::size_t max_open = 0;            ///< the most open nodes of a queue
  double seconds = 0;                  ///< wall-clock time of the search
  std::vector< std::uint64_t > evaluated_by;  ///< evaluations per worker
@@ -568,6 +638,7 @@ struct BBStats {
   recomputed += o.recomputed;
   sent += o.sent;
   messages += o.messages;
+  moved += o.moved;
   max_open = std::max( max_open , o.max_open );
   evaluated_by.push_back( o.evaluated );
   }
@@ -619,6 +690,27 @@ struct BBSolution {
 
  };  // end( struct( BBSolution ) )
 
+namespace detail {
+
+/// the second part of the order of the open nodes, which breaks the ties of
+/// their keys: the push seq first if fifo, else the deeper first if deep
+/// and the last pushed first among those of the same depth
+
+inline std::uint64_t bb_tie( std::uint64_t seq , unsigned depth , bool fifo ,
+                             bool deep ) noexcept
+{
+ if( fifo )
+  return( seq );
+ if( ! deep )
+  return( ~seq );
+ constexpr std::uint64_t low = ( std::uint64_t( 1 ) << 40 ) - 1;
+ const std::uint64_t d = std::min( std::uint64_t( depth ) ,
+                                   std::uint64_t( 0xFFFFFF ) );
+ return( ( ( 0xFFFFFF - d ) << 40 ) | ( ~seq & low ) );
+ }
+
+}  // end( namespace detail )
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS BBQueue ------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -626,11 +718,16 @@ struct BBSolution {
 /** The nodes are kept in slots with a free list, since a node is destroyed
  * when it is branched, and two indexed heaps on the same slots, one by the
  * key and one by the bound [see ADS::IndexedHeapPair], give the next one,
- * the least key first and, among equal keys, the last pushed (the first
- * pushed with Selection::breadth_first), and the least bound of the open
+ * the least key first and, among equal keys, the deepest and then the last
+ * pushed (the last pushed alone if not deep, the first pushed with
+ * Selection::breadth_first), and the least bound of the open
  * nodes, which the termination test needs when the key of the selection is
  * not the bound. When the slots outgrow the heaps, the heaps are rebuilt
- * on \f$ 2 i + 16 \f$ slots, \f$ i \f$ being the slots in use. */
+ * on \f$ 2 i + 16 \f$ slots, \f$ i \f$ being the slots in use. A node may
+ * be pushed with its trail [see BBTrail], which pop() gives back, and
+ * pop_near() extracts, among the first nodes in the order of the keys
+ * whose bound is within a limit, the one of least move cost from a given
+ * trail [see BBLocalOptions]. */
 
 template< class Node , class V = double >
 class BBQueue {
@@ -647,15 +744,18 @@ class BBQueue {
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// constructor, taking the selection the keys are made by
+ /// constructor, taking the selection the keys are made by and whether the
+ /// ties go by the depth [see BasicBBOptions::ties_by_depth]
 
- explicit BBQueue( Selection s = Selection::best_first )
-  : f_fifo( s == Selection::breadth_first ) {}
+ explicit BBQueue( Selection s = Selection::best_first , bool deep = true )
+  : f_fifo( s == Selection::breadth_first ) ,
+    f_deep( deep && ( s != Selection::depth_first ) ) {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// adds a node with its bound, its depth and its key
+ /// adds a node with its bound, its depth, its key and, if any, its trail
 
- void push( Node && n , V bound , unsigned depth , V key ) {
+ void push( Node && n , V bound , unsigned depth , V key ,
+            BBTrailPtr t = nullptr ) {
   std::size_t i;
   if( v_free.empty() ) {
    i = v_slot.size();
@@ -669,7 +769,13 @@ class BBQueue {
    }
   const std::uint64_t seq = ++f_seq;
   v_slot[ i ].emplace( Item{ std::move( n ) , bound , depth } );
-  f_q.push( int( i ) , Order( key , f_fifo ? seq : ~seq ) , bound );
+  if( t || ( i < v_trail.size() ) ) {
+   if( v_trail.size() < v_slot.size() )
+    v_trail.resize( v_slot.size() );
+   v_trail[ i ] = std::move( t );
+   }
+  f_q.push( int( i ) , Order( key , detail::bb_tie( seq , depth , f_fifo ,
+                                                    f_deep ) ) , bound );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -680,14 +786,43 @@ class BBQueue {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// removes and returns the next node
+ /// removes and returns the next node, moving its trail to *t if t is
+ /// given
 
- Item pop( void ) {
-  const auto i = std::size_t( f_q.pop() );
-  Item it = std::move( *v_slot[ i ] );
-  v_slot[ i ].reset();
-  v_free.push_back( i );
-  return( it );
+ Item pop( BBTrailPtr * t = nullptr ) {
+  return( take( std::size_t( f_q.pop() ) , t ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// removes and returns, among the first scan nodes in the order of the
+ /// keys (at least one), stopping at the first whose bound b has
+ /// near( b ) false, the one of least move cost from the trail from, the
+ /// first in the order on ties, moving its trail to *t if t is given; the
+ /// others keep their places in the order (there must be a node)
+
+ template< class F >
+ Item pop_near( F && near , std::size_t scan , const BBTrail * from ,
+                BBTrailPtr * t = nullptr ) {
+  v_cand.clear();
+  std::size_t best = 0;
+  double dist = 0;
+  while( ( ! f_q.empty() ) && ( v_cand.size() < std::max( scan ,
+                                                    std::size_t( 1 ) ) ) ) {
+   const int i = f_q.top();
+   if( ( ! v_cand.empty() ) && ! near( v_slot[ std::size_t( i ) ]->bound ) )
+    break;
+   v_cand.push_back( Cand{ i , f_q.key( i ) , f_q.bound( i ) } );
+   ( void ) f_q.pop();
+   const double d = bb_distance( from , trail( std::size_t( i ) ) );
+   if( ( v_cand.size() == 1 ) || ( d < dist ) ) {
+    best = v_cand.size() - 1;
+    dist = d;
+    }
+   }
+  for( std::size_t j = 0 ; j < v_cand.size() ; ++j )
+   if( j != best )
+    f_q.push( v_cand[ j ].id , v_cand[ j ].key , v_cand[ j ].bound );
+  return( take( std::size_t( v_cand[ best ].id ) , t ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -704,6 +839,7 @@ class BBQueue {
   const std::size_t n = f_q.size();
   v_slot.clear();
   v_free.clear();
+  v_trail.clear();
   f_q.clear();
   return( n );
   }
@@ -753,6 +889,35 @@ class BBQueue {
  /// the heaps of the keys and of the bounds, on the slots
  using Queue = ADS::IndexedHeapPair< Order , V >;
 
+ /// a node looked at by pop_near(): its slot, its key and its bound
+ struct Cand {
+  int id;
+  Order key;
+  V bound;
+  };
+
+ // the trail of the slot i, nullptr if none
+ [[nodiscard]] const BBTrail * trail( std::size_t i ) const {
+  return( i < v_trail.size() ? v_trail[ i ].get() : nullptr );
+  }
+
+ // removes the node of the slot i, which is no longer in the heaps, moving
+ // its trail to *t if t is given
+ Item take( std::size_t i , BBTrailPtr * t ) {
+  Item it = std::move( *v_slot[ i ] );
+  v_slot[ i ].reset();
+  v_free.push_back( i );
+  if( i < v_trail.size() ) {
+   if( t )
+    *t = std::move( v_trail[ i ] );
+   v_trail[ i ].reset();
+   }
+  else
+   if( t )
+    t->reset();
+  return( it );
+  }
+
  // the heaps on n slots, with the nodes they hold
  void grow( std::size_t n ) {
   Queue q{ int( n ) };
@@ -765,9 +930,12 @@ class BBQueue {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
  bool f_fifo;                          ///< first in, first out on ties
+ bool f_deep;                          ///< the deeper first on ties
  std::uint64_t f_seq = 0;              ///< the pushes so far
  std::vector< std::optional< Item > > v_slot;   ///< the slots
  std::vector< std::size_t > v_free;    ///< the free slots
+ std::vector< BBTrailPtr > v_trail;    ///< the trails, by slot, if any
+ std::vector< Cand > v_cand;           ///< the nodes of pop_near()
  Queue f_q;                            ///< the heaps of the open nodes
 
  };  // end( class( BBQueue ) )
@@ -820,6 +988,7 @@ inline void bb_add_counters( BBStats & a , const BBStats & b )
  a.recomputed += b.recomputed;
  a.sent += b.sent;
  a.messages += b.messages;
+ a.moved += b.moved;
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1081,8 +1250,9 @@ struct BBEagerCursor {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// gives each child of the evaluated node n, with its estimate (in the
-/// sense of P), to f( child , estimate ): by branch( n , f ) if the
-/// evaluator has it, by the cursor of children( n ) otherwise
+/// sense of P) and possibly its feasible value, to f( child , estimate )
+/// or f( child , estimate , value ): by branch( n , f ) if the evaluator
+/// has it, by the cursor of children( n ) otherwise
 
 template< BranchAndBound P , class W , class F >
 void bb_branch( W & w , const typename P::node_type & n , F && f )
@@ -1092,7 +1262,9 @@ void bb_branch( W & w , const typename P::node_type & n , F && f )
  else {
   auto c = w.children( n );
   while( auto x = c.next() )
-   f( std::move( x->node ) , bb_value_t< P >( x->estimate ) );
+   f( std::move( x->node ) , bb_value_t< P >( x->estimate ) ,
+      x->feasible ? std::optional< bb_value_t< P > >( *x->feasible )
+                  : std::nullopt );
   }
  }
 
@@ -1109,9 +1281,10 @@ auto bb_children( W & w , const typename P::node_type & n )
   return( w.children( n ) );
  else {
   BBEagerCursor< Node , V > c;
-  w.branch( n , [ & ]( auto && x , V e ) {
+  w.branch( n , [ & ]( auto && x , V e ,
+                       std::optional< V > f = std::nullopt ) {
    c.kids.push_back( BBChild< Node , V >{
-                      Node( std::forward< decltype( x ) >( x ) ) , e } );
+                      Node( std::forward< decltype( x ) >( x ) ) , e , f } );
    } );
   return( c );
   }
@@ -1201,7 +1374,8 @@ std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
 /** inc is the incumbent value (in the minimization), improve( v , n ) offers
  * the feasible value v of the node n, and the leaves (n itself, or its
  * children pruned when generated) go to fr [see BBFrontier], n being moved
- * there if it is one. */
+ * there if it is one; the feasible value of a child given with it [see
+ * BBEvaluator] is offered before the child is pruned or pushed. */
 
 template< BranchAndBound P , class W , class Inc , class Improve ,
           class Push >
@@ -1224,20 +1398,75 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
  const std::uint64_t g = st.generated;
  bool cut = false;
  bb_cutoff< P >( w , inc() , o );
- bb_branch< P >( w , std::as_const( n ) , [ & ]( auto && c , V est ) {
+ bb_branch< P >( w , std::as_const( n ) ,
+                 [ & ]( auto && c , V est ,
+                        std::optional< V > fv = std::nullopt ) {
+  Node m( std::forward< decltype( c ) >( c ) );
+  if( fv && improve( bb_signed< P >( V( *fv ) ) , std::as_const( m ) ) )
+   ++st.incumbents;
   const std::optional< V > cb = bb_child_bound< P >( b , est , inc() , o ,
                                                      cut , st , fr );
   if( ! cb ) {
    if( fr.kept( BBLeafKind::pruned ) )
-    fr.add( Node( std::forward< decltype( c ) >( c ) ) ,
-            std::max( b , bb_signed< P >( est ) ) , depth + 1 ,
-            BBLeafKind::pruned );
+    fr.add( std::move( m ) , std::max( b , bb_signed< P >( est ) ) ,
+            depth + 1 , BBLeafKind::pruned );
    return;
    }
-  push( Node( std::forward< decltype( c ) >( c ) ) , *cb , depth + 1 );
+  push( std::move( m ) , *cb , depth + 1 );
   } );
  if( st.generated == g )                // no children: its subtree is n
   fr.add( std::move( n ) , b , depth , kind , false );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the move cost of the edge from the parent of n to n: move_cost( n ) of
+/// the problem, or 1 if it gives none
+
+template< BranchAndBound P >
+double bb_edge_cost( const P & p , const typename P::node_type & n )
+{
+ if constexpr( requires { { p.move_cost( n ) }
+                           -> std::convertible_to< double >; } )
+  return( double( p.move_cost( n ) ) );
+ else {
+  ( void ) p;
+  ( void ) n;
+  return( 1 );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if the bound b (in the minimization) is in the window of the
+/// selection by locality whose least bound is base, with the incumbent inc
+/// [see BBLocalOptions]
+
+template< class V >
+bool bb_near( const V & b , const V & base , const V & inc ,
+              const BBLocalOptions< V > & l )
+{
+ using Tr = BBValueTraits< V >;
+ if( b <= base )
+  return( true );
+ if( ! Tr::finite( base ) )
+  return( false );
+ return( ( V( b - base ) <= l.abs ) ||
+         ( Tr::finite( inc ) && ( l.gap > 0 ) &&
+           Tr::within( b , base , inc , l.gap ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the bound of shared_bound (in the minimization), \f$ -\infty \f$ if
+/// the options give none
+
+template< BranchAndBound P >
+bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
+                                  o )
+{
+ using V = bb_value_t< P >;
+ if( ! o.shared_bound )
+  return( - BBValueTraits< V >::infinity() );
+ const V b = bb_signed< P >( V( o.shared_bound() ) );
+ return( b == b ? b : - BBValueTraits< V >::infinity() );
  }
 
 }  // end( namespace detail )
@@ -1251,7 +1480,11 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
  * its parent or its own estimate, whichever is larger; a node is pruned
  * when it is generated, when it is extracted and after its evaluation, and
  * the search ends when no open node can improve the incumbent by more than
- * the tolerance [see docs/branch-and-bound.md]. */
+ * the tolerance [see docs/branch-and-bound.md]. With the selection by
+ * locality [see BBLocalOptions] the node extracted from the queue is the
+ * closest to the last one evaluated among those of the window, and with a
+ * BBFeed [see set_feed()] the search also takes the nodes that the caller
+ * hands to it while it runs. */
 
 template< BranchAndBound P >
 class BranchAndBoundSearch {
@@ -1267,6 +1500,7 @@ class BranchAndBoundSearch {
  using Options = BasicBBOptions< Value >;       ///< the options type
  using Leaf = BBLeaf< Node , Value >;           ///< the leaf type
  using SolutionT = BBSolution< Node , Value >;  ///< the solution type
+ using Feed = BBFeed< Node , Value >;           ///< the feed type
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -1279,10 +1513,21 @@ class BranchAndBoundSearch {
                                 unsigned worker = 0 )
   : f_p( problem ) , f_options( options ) , f_worker( worker ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the feed whose nodes the searches take while they run, nullptr
+ /// for none [see BBFeed]: solve() then starts from the nodes of the feed
+ /// rather than from the root, and solve( seeds ) from both; the feed must
+ /// outlive the searches
+
+ void set_feed( Feed * feed ) noexcept { f_feed = feed; }
+
 /*-------------------------------- SOLVING ---------------------------------*/
- /// searches the tree from the root, returning the Solution
+ /// searches the tree from the root, or from the nodes of the feed if one
+ /// is set, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
+  if( f_feed )
+   return( run( std::vector< Leaf >() ) );
   return( run( std::nullopt ) );
   }
 
@@ -1291,10 +1536,10 @@ class BranchAndBoundSearch {
  /** The nodes (the kind of a BBLeaf is not looked at) are open nodes with
   * their bounds and depths, evaluated only when extracted, e.g., the
   * leaves of a previous search [see BBSolution::frontier] whose bounds are
-  * still valid, or set to the unknown bound where they are not; with none,
-  * the search ends at once. The bound of the Solution is that of their
-  * subtrees, so that the caller combines it with the bounds of whatever
-  * nodes it leaves out. */
+  * still valid, or set to the unknown bound where they are not; with none
+  * (and no feed), the search ends at once. The bound of the Solution is
+  * that of their subtrees, so that the caller combines it with the bounds
+  * of whatever nodes it leaves out. */
 
  [[nodiscard]] SolutionT solve( std::vector< Leaf > seeds ) const {
   return( run( std::move( seeds ) ) );
@@ -1328,35 +1573,71 @@ class BranchAndBoundSearch {
    return( true );
    };
 
+  // with the trails, the position of each node in the tree [see BBTrail]
+  const bool track = o.locality.select || o.locality.count;
+  const bool local = o.locality.select &&
+   ( ( sel == Selection::best_first ) || ( sel == Selection::plunging ) );
   using Item = typename BBQueue< Node , Value >::Item;
-  BBQueue< Node , Value > q( sel );
+  BBQueue< Node , Value > q( sel , o.ties_by_depth );
   std::optional< Item > dive;              // the node of the dive, if any
+  BBTrailPtr dive_t;                       // ... its trail
+  BBTrailPtr last;                         // that of the last evaluated
   std::vector< Item > kids;                // the children of a node
   detail::BBFrontier< Node , Value > fr( o );  // the leaves
 
-  const auto push = [ & ]( Item && it ) {
+  const auto push = [ & ]( Item && it , BBTrailPtr t ) {
    const Value key = detail::bb_key( f_p , it.node , it.bound , it.depth ,
                                       sel );
-   q.push( std::move( it.node ) , it.bound , it.depth , key );
+   q.push( std::move( it.node ) , it.bound , it.depth , key ,
+           std::move( t ) );
    st.max_open = std::max( st.max_open , q.size() );
+   };
+  const auto start = [ & ]( Node && n , Value b , unsigned d ) {
+   push( Item{ std::move( n ) , b , d } ,
+         track ? bb_trail( nullptr , d ) : nullptr );
    };
 
   for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
-   push( Item{ std::move( l.node ) , l.bound , l.depth } );
+   start( std::move( l.node ) , l.bound , l.depth );
+  bool open = f_feed != nullptr;           // the feed may give more nodes
+  Value pend = - inf;                      // a bound on those to come
+  const auto absorb = [ & ] {
+   const auto r = f_feed->take( [ & ]( auto && x ) {
+    start( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
+           x.depth );
+    } );
+   open = ! r.first;
+   pend = r.second ? detail::bb_signed< P >( *r.second ) : - inf;
+   };
   sol.status = BBStatus::optimal;
   detail::BBBoundReport< Value > rep;      // the bounds passed to on_bound
   const std::size_t period = std::max( o.bound_period , std::size_t( 1 ) );
   std::uint64_t read = 0;                  // the next reading of on_bound
+  Value sb = - inf;                        // the shared bound
 
   for( ;; ) {
+   if( open && f_feed->ready() )
+    absorb();
    if( o.shared_incumbent )
     cut = std::min( cut , detail::bb_signed< P >( o.shared_incumbent() ) );
-   // the search is over, at a limit too, when no node is open or none can
-   // improve, which the limits are tested after
-   if( q.empty() && ! dive )
-    break;
-   const Value best = std::min( q.best_bound() ,
-                                 dive ? dive->bound : inf );
+   if( o.shared_bound )
+    sb = std::max( sb , detail::bb_shared_bound< P >( o ) );
+   // the search is over, at a limit too, when no node is open (nor can
+   // come) or none can improve, which the limits are tested after
+   if( q.empty() && ! dive ) {
+    if( ! open )
+     break;
+    if( ( o.time_limit > 0 ) && ( clock.seconds() >= o.time_limit ) ) {
+     sol.status = BBStatus::time_limit;
+     break;
+     }
+    f_feed->wait( std::chrono::milliseconds( 1 ) );
+    continue;
+    }
+   Value best = std::min( q.best_bound() , dive ? dive->bound : inf );
+   if( open )
+    best = std::min( best , pend );
+   best = std::max( best , sb );
    if( o.on_bound && ( st.evaluated >= read ) ) {
     read = st.evaluated + period;
     rep.template offer< P >( std::min( { best , fr.low , inc } ) ,
@@ -1381,14 +1662,33 @@ class BranchAndBoundSearch {
     break;
     }
 
-   Item it = dive ? std::move( *dive ) : q.pop();
+   BBTrailPtr t;                           // the trail of the node
+   Item it = [ & ]( void ) -> Item {
+    if( dive ) {
+     t = std::move( dive_t );
+     return( std::move( *dive ) );
+     }
+    if( ! local )
+     return( q.pop( & t ) );
+    const Value base = q.best_bound();
+    return( q.pop_near( [ & ]( const Value & b ) {
+                         return( detail::bb_near( b , base , cut ,
+                                                  o.locality ) );
+                         } , o.locality.scan , last.get() , & t ) );
+    }();
    dive.reset();
+   it.bound = std::max( it.bound , sb );
    kids.clear();
+   const std::uint64_t before = st.evaluated;
    detail::bb_process< P >( it.node , it.bound , it.depth , w ,
                             [ & ] { return( cut ); } , improve ,
                             [ & ]( Node && c , Value b , unsigned d ) {
                              kids.push_back( Item{ std::move( c ) , b , d } );
                              } , o , st , fr );
+   if( track && ( st.evaluated != before ) ) {
+    st.moved += bb_distance( last.get() , t.get() );
+    last = t;
+    }
    if( kids.empty() )
     continue;
 
@@ -1404,24 +1704,43 @@ class BranchAndBoundSearch {
         Tr::within( kids[ c ].bound , b0 , cut , o.plunge_gap ) )
      k = c;
     }
-   for( std::size_t j = 0 ; j < kids.size() ; ++j )
-    if( j == k )
+   for( std::size_t j = 0 ; j < kids.size() ; ++j ) {
+    BBTrailPtr kt = track ? bb_trail( t , kids[ j ].depth ,
+                                      detail::bb_edge_cost( f_p ,
+                                                          kids[ j ].node ) )
+                          : nullptr;
+    if( j == k ) {
      dive.emplace( std::move( kids[ j ] ) );
+     dive_t = std::move( kt );
+     }
     else
-     push( std::move( kids[ j ] ) );
+     push( std::move( kids[ j ] ) , std::move( kt ) );
+    }
    }
 
-  // the open nodes left by a limit bound the optimum too
+  // the open nodes left by a limit bound the optimum too, and so do those
+  // of the feed (pruned with the rest if the search is over)
   fr.add( q , BBLeafKind::open );
   if( dive )
    fr.add( std::move( dive->node ) , dive->bound , dive->depth ,
            BBLeafKind::open );
+  if( f_feed ) {
+   const BBLeafKind kind = sol.status == BBStatus::optimal ?
+                           BBLeafKind::pruned : BBLeafKind::open;
+   const auto r = f_feed->take( [ & ]( auto && x ) {
+    fr.add( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
+            x.depth , kind );
+    } );
+   if( ! r.first )
+    fr.note( r.second ? detail::bb_signed< P >( *r.second ) : - inf ,
+             kind );
+   }
   if( sol.status == BBStatus::optimal )
    sol.status = detail::bb_status< P >( inc , o );
   sol.node = std::move( inc_node );
   if( Tr::finite( inc ) )
    sol.value = detail::bb_signed< P >( inc );
-  const Value lb = std::min( inc , fr.low );
+  const Value lb = std::min( inc , std::max( fr.low , sb ) );
   sol.bound = detail::bb_signed< P >( lb );
   sol.gap = Tr::finite( inc ) && Tr::finite( lb ) ? Value( inc - lb ) : inf;
   sol.closed_bound = detail::bb_signed< P >( fr.closed );
@@ -1437,6 +1756,7 @@ class BranchAndBoundSearch {
  const P & f_p;                                      ///< the problem
  Options f_options;                                   ///< the options
  unsigned f_worker;                                   ///< the worker
+ Feed * f_feed = nullptr;                             ///< the feed, if any
 
  };  // end( class( BranchAndBoundSearch ) )
 

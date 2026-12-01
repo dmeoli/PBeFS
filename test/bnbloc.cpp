@@ -1,0 +1,435 @@
+/*--------------------------------------------------------------------------*/
+/*---------------------------- File bnbloc.cpp -----------------------------*/
+/*--------------------------------------------------------------------------*/
+/** @file
+ * The cases of the tester of PBeFS for what the Branch-and-Bound (B&B)
+ * knows of the position of its nodes and of the nodes it receives while it
+ * runs: the feasible values of the children evaluated at once, the
+ * selection by locality and the count of the moves, the shared bound, the
+ * feed of nodes, and the affinity of the workers [see BBLocality.h and
+ * AffinityBranchAndBound.h], on the random trees with ties [see
+ * RandomTree.h], the knapsacks and the maximum cliques.
+ *
+ * \author Donato Meoli \n
+ *         Dipartimento di Informatica \n
+ *         Università di Pisa \n
+ *
+ * \copyright &copy; by Donato Meoli
+ */
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- INCLUDES --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+#include <algorithm>
+
+#include <atomic>
+
+#include <chrono>
+
+#include <cstdint>
+
+#include <optional>
+
+#include <string>
+
+#include <thread>
+
+#include <type_traits>
+
+#include <vector>
+
+#include "PBeFS/bnb/AffinityBranchAndBound.h"
+
+#include "PBeFS/bnb/BranchAndBoundScheme.h"
+
+#include "PBeFS/bnb/Knapsack.h"
+
+#include "PBeFS/bnb/MaxClique.h"
+
+#include "PBeFS/bnb/RandomTree.h"
+
+#include "test.h"
+
+#ifdef PBEFS_HAS_OPENMP
+ #include "ADS/parallel/OpenMPExecutor.h"
+#endif
+
+#ifdef PBEFS_HAS_FASTFLOW
+ #include "ADS/parallel/FastFlowExecutor.h"
+#endif
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- NAMESPACE AND USING ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+using namespace PBeFS_di_unipi_it;
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace {
+
+/*--------------------------------------------------------------------------*/
+// the name of an executor
+
+template< class Executor >
+std::string ex_name( void )
+{
+ if constexpr( std::is_same_v< Executor , ADS::ThreadPool > )
+  return( "thread" );
+#ifdef PBEFS_HAS_OPENMP
+ else
+  if constexpr( std::is_same_v< Executor , ADS::OpenMPExecutor > )
+   return( "openmp" );
+#endif
+ else
+  return( "fastflow" );
+ }
+
+/*--------------------------------------------------------------------------*/
+// the least feasible value of the subtree of n of a random tree
+
+long tree_optimum( const RandomTree & t , RandomTree::node_type n )
+{
+ long best = n.has ? n.value : BBValueTraits< long >::infinity();
+ std::vector< RandomTree::node_type > kids;
+ RandomTree u = t;
+ u.eager = true;
+ u.values = false;
+ u.branch( n , [ & ]( auto && x , long , auto && ... ) {
+  kids.push_back( x );
+  } );
+ for( auto & k : kids )
+  best = std::min( best , tree_optimum( t , k ) );
+ return( best );
+ }
+
+/*--------------------------------------------------------------------------*/
+// small random trees with ties, of depth 12
+
+std::vector< RandomTree > small_trees( void )
+{
+ std::vector< RandomTree > v;
+ for( std::uint64_t s = 1 ; s <= 4 ; ++s ) {
+  RandomTree t;
+  t.D = 12;
+  t.seed = s;
+  t.zero = s % 2 ? 60 : 30;
+  v.push_back( t );
+  }
+ return( v );
+ }
+
+/*--------------------------------------------------------------------------*/
+// a random tree whose children come one at a time, with their bounds and
+// their feasible values in the BBChild, as an evaluator does that
+// evaluates them at once
+
+struct CursorTree {
+
+ using value_type = long;
+ using node_type = RandomTree::node_type;
+ static constexpr Sense sense = Sense::minimize;
+
+ RandomTree t;
+
+ node_type root( void ) const { return( t.root() ); }
+
+ BasicEvaluation< long > evaluate( node_type & n ) const {
+  return( t.evaluate( n ) );
+  }
+
+ struct Cursor {
+  std::vector< BBChild< node_type , long > > kids;
+  std::size_t at = 0;
+  std::optional< BBChild< node_type , long > > next( void ) {
+   if( at == kids.size() )
+    return( std::nullopt );
+   return( std::move( kids[ at++ ] ) );
+   }
+  };
+
+ Cursor children( const node_type & n ) const {
+  Cursor c;
+  RandomTree u = t;
+  u.eager = true;
+  u.values = true;
+  u.branch( n , [ & ]( node_type && x , long e ,
+                       std::optional< long > v = std::nullopt ) {
+   c.kids.push_back( BBChild< node_type , long >{ std::move( x ) , e , v } );
+   } );
+  return( c );
+  }
+ };
+
+/*--------------------------------------------------------------------------*/
+// the evaluations of the root and of the children, which an evaluator
+// that evaluates them at once does: 1 plus the children generated
+
+template< class S >
+std::uint64_t eager_evaluations( const S & s )
+{
+ return( 1 + s.stats.generated );
+ }
+
+/*--------------------------------------------------------------------------*/
+// the sequential search, the shared queue, the work stealing or the
+// affinity of the problem p, on the executor of its type, with the feed f
+// if given
+
+template< class Executor , class P >
+BBSolution< typename P::node_type , bb_value_t< P > > solve_by(
+              const std::string & scheme , const P & p ,
+              const BasicParallelBBOptions< bb_value_t< P > > & o ,
+              BBFeed< typename P::node_type , bb_value_t< P > > * f =
+               nullptr )
+{
+ if( scheme == "sequential" ) {
+  BranchAndBoundSearch< P > s( p , o );
+  s.set_feed( f );
+  return( s.solve() );
+  }
+ if( scheme == "shared" ) {
+  SharedBranchAndBound< P , Executor > s( p , o );
+  s.set_feed( f );
+  return( s.solve() );
+  }
+ if( scheme == "stealing" )
+  return( StealingBranchAndBound< P , Executor >( p , o ).solve() );
+ AffinityBranchAndBound< P , Executor > s( p , o );
+ s.set_feed( f );
+ return( s.solve() );
+ }
+
+}  // end( namespace )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- THE CASES --------------------------------*/
+/*--------------------------------------------------------------------------*/
+// the sequential search: the feasible values of the children evaluated at
+// once, by the sink and by the cursor, prune as soon as they are found;
+// the selection by locality and the count of the moves; the shared bound
+
+void test_bb_local( const std::string & )
+{
+ for( const RandomTree & t0 : small_trees() ) {
+  const long opt = tree_optimum( t0 , t0.root() );
+  const std::string tag = " on the tree of seed " +
+                          std::to_string( t0.seed );
+  RandomTree old = t0 , now = t0;
+  old.eager = now.eager = true;
+  now.values = true;
+  const auto a = branch_and_bound( old , BasicBBOptions< long >() );
+  const auto b = branch_and_bound( now , BasicBBOptions< long >() );
+  const auto c = branch_and_bound( CursorTree{ now } ,
+                                   BasicBBOptions< long >() );
+  const auto l = branch_and_bound( t0 , BasicBBOptions< long >() );
+  check( ( a.value == opt ) && ( b.value == opt ) && ( c.value == opt ) &&
+         ( l.value == opt ) && ( a.bound == opt ) && ( b.bound == opt ) &&
+         ( a.status == BBStatus::optimal ) && b.node && c.node ,
+         "the optimum " + std::to_string( opt ) + " with the children "
+         "evaluated at once" + tag );
+  check( ( eager_evaluations( b ) <= eager_evaluations( a ) ) &&
+         ( b.stats.evaluated <= a.stats.evaluated ) &&
+         ( c.stats.evaluated == b.stats.evaluated ) ,
+         "the values of the children: " +
+         std::to_string( eager_evaluations( b ) ) + " evaluations, " +
+         std::to_string( eager_evaluations( a ) ) + " without" + tag );
+
+  // the selection by locality: same optimum and bound, the moves counted
+  for( const double gap : { 0.0 , 0.25 , 1.0 } )
+   for( const bool eager : { false , true } ) {
+    const RandomTree & t = eager ? now : t0;
+    BasicBBOptions< long > x;
+    x.locality.count = true;
+    const auto plain = branch_and_bound( t , x );
+    x.locality.select = true;
+    x.locality.gap = gap;
+    const auto loc = branch_and_bound( t , x );
+    check( ( loc.value == opt ) && ( loc.bound == opt ) &&
+           ( plain.stats.moved > 0 ) && ( loc.stats.moved > 0 ) ,
+           "locality of window " + std::to_string( gap ) + ": moves " +
+           std::to_string( loc.stats.moved ) + " against " +
+           std::to_string( plain.stats.moved ) + tag );
+    // stopped by a limit, the bound still bounds the optimum
+    x.node_limit = 20;
+    const auto lim = branch_and_bound( t , x );
+    check( ( lim.bound <= opt ) &&
+           ( ( lim.status == BBStatus::node_limit ) ||
+             ( lim.value == opt ) ) ,
+           "locality stopped by a limit" + tag );
+    }
+
+  // the shared bound: the optimum read as a bound stops the search once
+  // it is found, and the bound of the Solution is at least it
+  BasicBBOptions< long > s;
+  s.shared_bound = [ opt ] { return( opt ); };
+  const auto sb = branch_and_bound( now , s );
+  check( ( sb.value == opt ) && ( sb.bound == opt ) ,
+         "shared bound" + tag );
+  s.node_limit = 3;
+  s.shared_bound = [ opt ] { return( opt - 1 ); };
+  const auto sl = branch_and_bound( now , s );
+  check( ( sl.bound >= opt - 1 ) && ( sl.bound <= opt ) ,
+         "shared bound at a limit" + tag );
+  }
+
+ // a maximization: the knapsack with its feasible values found at the
+ // extraction, the locality changing nothing of the answer
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const auto kp = BasicKnapsack< long >::random( 2 , 25 , 1000 , seed );
+  const long opt = kp.optimum();
+  BasicBBOptions< long > x;
+  x.locality.select = true;
+  x.locality.gap = 0.5;
+  const auto s = branch_and_bound( kp , x );
+  check( ( s.value == opt ) && ( s.bound == opt ) && s.node ,
+         "locality on the knapsack of seed " + std::to_string( seed ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the feed: the children of the root handed one at a time by another
+// thread, with a pending bound, to the sequential search, the shared queue
+// and the affinity; an empty feed closed at once; a limit with the feed
+// open
+
+template< class Executor >
+void test_bb_feed( void )
+{
+ const std::string ex = " on " + ex_name< Executor >();
+ for( const RandomTree & t0 : small_trees() ) {
+  RandomTree t = t0;
+  t.eager = t.values = true;
+  const long opt = tree_optimum( t , t.root() );
+  for( const std::string scheme : { "sequential" , "shared" , "affinity" } )
+   for( const unsigned p : { 1u , 3u } ) {
+    if( ( scheme == "sequential" ) && ( p > 1 ) )
+     continue;
+    BasicParallelBBOptions< long > o;
+    o.threads = p;
+    BBFeed< RandomTree::node_type , long > f;
+    RandomTree::node_type r = t.root();
+    f.pending( r.bound );
+    std::thread caller( [ & ] {
+     // the root evaluated "slowly", its children handed one at a time
+     std::vector< RandomTree::node_type > kids;
+     t.branch( r , [ & ]( auto && x , long , auto && ... ) {
+      kids.push_back( x );
+      } );
+     for( auto & k : kids ) {
+      std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+      const long b = k.bound;
+      f.push( k , b , 1 );
+      }
+     f.close();
+     } );
+    const auto s = solve_by< Executor >( scheme , t , o , & f );
+    caller.join();
+    const long rv = r.has ? r.value : BBValueTraits< long >::infinity();
+    check( ( s.status == BBStatus::optimal ) &&
+           ( std::min( s.value , rv ) == opt ) ,
+           "feed of the root's children to " + scheme + " with " +
+           std::to_string( p ) + " workers" + ex );
+    BBFeed< RandomTree::node_type , long > e;
+    e.close();
+    const auto z = solve_by< Executor >( scheme , t , o , & e );
+    check( ( z.status == BBStatus::infeasible ) &&
+           ( z.stats.evaluated == 0 ) , "empty feed to " + scheme + ex );
+    // a limit with the feed open: the pending bound bounds what is left
+    BBFeed< RandomTree::node_type , long > h;
+    h.pending( r.bound );
+    h.push( t.root() , r.bound , 0 );
+    o.node_limit = 5;
+    const auto lim = solve_by< Executor >( scheme , t , o , & h );
+    check( ( lim.bound <= opt ) &&
+           ( ( lim.status == BBStatus::node_limit ) ||
+             ( lim.value == opt ) ) ,
+           "limit with the feed open to " + scheme + ex );
+    }
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the parallel searches with the selection by locality and the count of
+// the moves, and the affinity with its windows, on the trees, the
+// knapsacks and the cliques; the bounds passed to on_bound bound the
+// optimum
+
+template< class Executor >
+void test_bb_affinity( const std::string & )
+{
+ const std::string ex = " on " + ex_name< Executor >();
+ for( const RandomTree & t0 : small_trees() ) {
+  RandomTree t = t0;
+  t.eager = t.values = true;
+  const long opt = tree_optimum( t , t.root() );
+  for( const std::string scheme : { "shared" , "stealing" , "affinity" } )
+   for( const unsigned p : { 1u , 2u , 4u , 8u } )
+    for( const int v : { 0 , 1 , 2 } ) {
+     BasicParallelBBOptions< long > o;
+     o.threads = p;
+     o.locality.count = true;
+     o.locality.select = v > 0;
+     o.locality.gap = v == 2 ? 0.5 : 0;
+     o.batch = v == 2 ? 2 : 16;
+     std::atomic< long > worst{ - BBValueTraits< long >::infinity() };
+     o.on_bound = [ & ]( long b ) {
+      long w = worst.load();
+      while( ( b > w ) && ! worst.compare_exchange_weak( w , b ) ) {}
+      };
+     const auto s = solve_by< Executor >( scheme , t , o );
+     const std::string tag = scheme + " with " + std::to_string( p ) +
+                             " workers, variant " + std::to_string( v ) +
+                             ", tree of seed " + std::to_string( t.seed ) +
+                             ex;
+     check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+            ( s.bound == opt ) && s.node && ( worst.load() <= opt ) &&
+            ( s.stats.moved > 0 ) ,
+            "optimum, bound and moves of " + tag );
+     o.node_limit = 30;
+     const auto lim = solve_by< Executor >( scheme , t , o );
+     check( lim.bound <= opt , "bound at a limit of " + tag );
+     }
+  }
+ for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
+  const auto kp = BasicKnapsack< long >::random( 1 , 30 , 1000 , seed );
+  const long opt = kp.optimum();
+  for( const unsigned p : { 1u , 3u , 6u } ) {
+   BasicParallelBBOptions< long > o;
+   o.threads = p;
+   o.locality.select = true;
+   o.shared_bound = [ opt ] { return( opt + 5 ); };
+   const auto s = solve_by< Executor >( "affinity" , kp , o );
+   check( ( s.value == opt ) && ( s.bound == opt ) && s.node ,
+          "affinity on the knapsack of seed " + std::to_string( seed ) +
+          " with " + std::to_string( p ) + " workers" + ex );
+   o.selection = Selection::plunging;
+   const auto d = solve_by< Executor >( "affinity" , kp , o );
+   check( d.value == opt , "affinity with plunging on the knapsack" + ex );
+   }
+  }
+ test_bb_feed< Executor >();
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE CASES OF THE TESTER ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+void test_bb_affinity_thread( const std::string & d ) {
+ test_bb_affinity< ADS::ThreadPool >( d ); }
+
+#ifdef PBEFS_HAS_OPENMP
+void test_bb_affinity_openmp( const std::string & d ) {
+ test_bb_affinity< ADS::OpenMPExecutor >( d ); }
+#endif
+
+#ifdef PBEFS_HAS_FASTFLOW
+void test_bb_affinity_fastflow( const std::string & d ) {
+ test_bb_affinity< ADS::FastFlowExecutor >( d ); }
+#endif
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- End File bnbloc.cpp --------------------------*/
+/*--------------------------------------------------------------------------*/

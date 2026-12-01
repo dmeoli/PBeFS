@@ -276,7 +276,7 @@ void test_bb_modes( const std::string & )
  for( const Knapsack & kp : small_knapsacks( 14 ) ) {
   const long opt = kp.optimum();
   const long tree = count_tree( kp , kp.root() );
-  for( std::size_t s = 0 ; s < 11 ; ++s )
+  for( std::size_t s = 0 ; s < detail::bb_scheme_names.size() ; ++s )
    for( const unsigned p : { 1u , 3u } ) {
     const BBScheme sc = BBScheme( s );
     const std::string tag = std::string( bb_scheme_name( sc ) ) + " with " +
@@ -314,7 +314,7 @@ void test_bb_race( const std::string & )
 {
  for( const Knapsack & kp : small_knapsacks() ) {
   const long opt = kp.optimum();
-  for( std::size_t s = 0 ; s < 11 ; ++s )
+  for( std::size_t s = 0 ; s < detail::bb_scheme_names.size() ; ++s )
    for( const std::size_t budget : { std::size_t( 5 ) , std::size_t( 50 ) ,
                                      std::size_t( 100000 ) } ) {
     const BBScheme sc = BBScheme( s );

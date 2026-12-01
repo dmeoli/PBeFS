@@ -6,7 +6,8 @@
 #   with the threads, OpenMP and FastFlow, AStarBenchMPI and                  #
 #   BranchAndBoundBenchMPI, the same sources compiled with mpicxx for         #
 #   HDAStarMPI and MPIBranchAndBoundSearch, PDBBench, the benchmark of the    #
-#   pattern databases, and MOABench, that of the multi-objective searches;    #
+#   pattern databases, MOABench, that of the multi-objective searches, and    #
+#   BranchAndBoundCounts, the counts of the B&B against a textbook search;    #
 #   AStarBench runs the symbolic searches too if Sylvan is there              #
 #                                                                             #
 #                                Donato Meoli                                 #
@@ -38,13 +39,13 @@ default: release
 
 debug: SW = $(SW_DEBUG)
 debug: $(DIR)/AStarBench $(DIR)/BranchAndBoundBench $(DIR)/PDBBench \
-       $(DIR)/MOABench
+       $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
 
 # release target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 release: SW = $(SW_RELEASE)
 release: $(DIR)/AStarBench $(DIR)/BranchAndBoundBench $(DIR)/PDBBench \
-         $(DIR)/MOABench
+         $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
 
 # mpi target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -56,7 +57,7 @@ mpi: $(DIR)/AStarBenchMPI $(DIR)/BranchAndBoundBenchMPI
 clean::
 	rm -f $(DIR)/*.o $(DIR)/*~ $(DIR)/AStarBench $(DIR)/AStarBenchMPI \
 	      $(DIR)/BranchAndBoundBench $(DIR)/BranchAndBoundBenchMPI \
-	      $(DIR)/PDBBench $(DIR)/MOABench
+	      $(DIR)/PDBBench $(DIR)/MOABench $(DIR)/BranchAndBoundCounts
 
 # define & include the necessary modules- - - - - - - - - - - - - - - - - - -
 
@@ -118,6 +119,10 @@ $(DIR)/BranchAndBoundBenchMPI: $(DIR)/BranchAndBoundBench.cpp $(PBeFSH) \
                                $(PBeFSMPIH) $(PBeFSOBJ)
 	$(MPICC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSMPIDEF) -DPBEFS_BENCH_MPI \
 	-pthread $(PBeFSADSLIB) $(SW)
+
+$(DIR)/BranchAndBoundCounts: $(DIR)/BranchAndBoundCounts.cpp $(PBeFSH) \
+                             $(PBeFSOBJ)
+	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
 
 $(DIR)/PDBBench: $(DIR)/PDBBench.cpp $(PBeFSH) $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)

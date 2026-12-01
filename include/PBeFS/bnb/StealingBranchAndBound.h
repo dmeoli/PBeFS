@@ -73,6 +73,8 @@
 
 #include <memory>
 
+#include <mutex>
+
 #include <optional>
 
 #include <utility>
@@ -165,11 +167,12 @@ class StealingBranchAndBound {
 
  private:
 
- // a node in a queue: the node and its depth, its bound being the bound of
- // the pair
+ // a node in a queue: the node, its depth and its trail (null unless the
+ // moves are counted), its bound being the bound of the pair
  struct Held {
   Node node;          // the node
   unsigned depth;     // its depth in the tree
+  BBTrailPtr t;       // its trail
   };
 
  // the order of the selection: the key, then the push, reversed (the last
@@ -194,8 +197,12 @@ class StealingBranchAndBound {
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
   std::size_t n = 0;
-  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
-   w[ n++ % p ]->push( Item{ std::move( l.node ) , l.bound , l.depth } );
+  const bool track = f_options.locality.select || f_options.locality.count;
+  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) ) {
+   const unsigned d = l.depth;
+   w[ n++ % p ]->push( Item{ std::move( l.node ) , l.bound , d } ,
+                       track ? bb_trail( nullptr , d ) : nullptr );
+   }
 
   const auto body = [ & ]( std::size_t i ) {
    if( ! ADS::isRunCaller() )
@@ -224,6 +231,7 @@ class StealingBranchAndBound {
            BBLeafKind::open );
    } );
   sol.stats.sent = sh.frontier.steals();
+  fr.low = std::max( fr.low , sh.sb.load() );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
                           sh.time.load() , f_options );
   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
@@ -242,6 +250,20 @@ class StealingBranchAndBound {
 
   Frontier frontier;                            // the queues
   BBIncumbent< Node , Value > inc;              // the incumbent
+  // the shared bound, the greatest read (in the minimization)
+  struct SB {
+   std::mutex m;
+   Value v = - BBValueTraits< Value >::infinity();
+   Value load( void ) {
+    std::lock_guard< std::mutex > guard( m );
+    return( v );
+    }
+   Value raise( Value x ) {
+    std::lock_guard< std::mutex > guard( m );
+    v = std::max( v , x );
+    return( v );
+    }
+   } sb;
   detail::BBBoundBoard< Value > board;          // the slots of on_bound
   detail::BBBoundReport< Value > rep;           // the bounds of on_bound
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
@@ -259,7 +281,10 @@ class StealingBranchAndBound {
           const Stopwatch & c )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_fifo( a.f_options.selection == Selection::breadth_first ) ,
-     f_fr( a.f_options ) {}
+     f_deep( a.f_options.ties_by_depth &&
+             ( a.f_options.selection != Selection::depth_first ) ) ,
+     f_fr( a.f_options ) ,
+     f_track( a.f_options.locality.select || a.f_options.locality.count ) {}
 
   // the main loop
   void run( void ) {
@@ -290,16 +315,28 @@ class StealingBranchAndBound {
                               v_kids.push_back( Item{ std::move( c ) , b ,
                                                       d } );
                               } , o , f_st , f_fr );
-    if( f_st.evaluated != before )   // not a node pruned when extracted
+    if( f_st.evaluated != before ) {   // not a node pruned when extracted
      f_sh.evaluated.fetch_add( 1 );
+     if( f_track ) {
+      f_st.moved += bb_distance( f_last.get() , f_cur.get() );
+      f_last = f_cur;
+      }
+     }
 
     const std::size_t k = detail::bb_dive( v_kids , best_bound() , inc() ,
                                            o );
-    for( std::size_t j = 0 ; j < v_kids.size() ; ++j )
-     if( j == k )
+    for( std::size_t j = 0 ; j < v_kids.size() ; ++j ) {
+     BBTrailPtr kt = f_track ?
+      bb_trail( f_cur , v_kids[ j ].depth ,
+                detail::bb_edge_cost( f_a.f_p , v_kids[ j ].node ) ) :
+      nullptr;
+     if( j == k ) {
       f_dive.emplace( std::move( v_kids[ j ] ) );
+      f_dive_t = std::move( kt );
+      }
      else
-      push( std::move( v_kids[ j ] ) );
+      push( std::move( v_kids[ j ] ) , std::move( kt ) );
+     }
 
     // for on_bound, the slot set to the least bound of the nodes of the
     // worker: its queue (the offer not yet claimed included), its dive and
@@ -317,13 +354,15 @@ class StealingBranchAndBound {
     }
    }
 
-  // pushes a node in the queue of the worker
-  void push( Item && it ) {
+  // pushes a node with its trail in the queue of the worker
+  void push( Item && it , BBTrailPtr t = nullptr ) {
    const Value key = detail::bb_key( f_a.f_p , it.node , it.bound ,
                                       it.depth , f_a.f_options.selection );
    const std::uint64_t seq = ++f_seq;
-   f_sh.frontier.push( f_id , Order( key , f_fifo ? seq : ~seq ) , it.bound ,
-                       Held{ std::move( it.node ) , it.depth } );
+   f_sh.frontier.push( f_id , Order( key , detail::bb_tie( seq , it.depth ,
+                                     f_fifo , f_deep ) ) , it.bound ,
+                       Held{ std::move( it.node ) , it.depth ,
+                             std::move( t ) } );
    f_st.max_open = std::max( f_st.max_open ,
                              f_sh.frontier.queue( f_id ).size() );
    }
@@ -340,13 +379,20 @@ class StealingBranchAndBound {
   // node or a limit is reached; the queue is dropped when none of its
   // nodes can improve the incumbent
   std::optional< Item > next( void ) {
+   const Value sb = f_a.f_options.shared_bound ?
+                    f_sh.sb.raise( detail::bb_shared_bound< P >(
+                                    f_a.f_options ) ) :
+                    - BBValueTraits< Value >::infinity();
    if( f_dive ) {
     std::optional< Item > it( std::move( f_dive ) );
     f_dive.reset();
+    f_cur = std::move( f_dive_t );
+    it->bound = std::max( it->bound , sb );
     return( it );
     }
    if( const auto b = f_sh.frontier.minBound( f_id ) ;
-       b && detail::bb_prunable< P >( *b , f_sh.inc.value() , f_a.f_options ) )
+       b && detail::bb_prunable< P >( std::max( *b , sb ) ,
+                                      f_sh.inc.value() , f_a.f_options ) )
     f_st.pruned_extracted += f_sh.frontier.drain( f_id , [ & ]( auto && e ) {
      f_fr.add( std::move( e.item.node ) , e.bound , e.item.depth ,
                BBLeafKind::pruned );
@@ -367,7 +413,9 @@ class StealingBranchAndBound {
    auto e = f_sh.frontier.pop( f_id );
    if( ! e )
     return( std::nullopt );
-   return( Item{ std::move( e->item.node ) , e->bound , e->item.depth } );
+   f_cur = std::move( e->item.t );
+   return( Item{ std::move( e->item.node ) , std::max( e->bound , sb ) ,
+                 e->item.depth } );
    }
 
   // true if the search is stopped (by an exception of another worker) or
@@ -387,11 +435,16 @@ class StealingBranchAndBound {
   unsigned f_id;                                // the index of the worker
   const Stopwatch & f_clock;                    // the clock of the search
   bool f_fifo;                                  // first in, first out
+  bool f_deep;                                  // the deeper first on ties
   std::uint64_t f_seq = 0;                      // the pushes so far
   std::optional< Item > f_dive;                 // the node of its dive
+  BBTrailPtr f_dive_t;                          // ... its trail
   std::vector< Item > v_kids;                   // the children of a node
   BBStats f_st;                                 // its counters
   detail::BBFrontier< Node , Value > f_fr;      // its leaves
+  bool f_track;                                 // with the trails
+  BBTrailPtr f_cur;                             // that of its node
+  BBTrailPtr f_last;                            // ... of its last one
   bool f_stole = false;                         // its slot lowered to steal
   };
 

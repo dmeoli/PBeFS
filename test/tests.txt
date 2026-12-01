@@ -86,6 +86,8 @@ bb-ivm-thread       -         the work stealing of intervals of leaves
 bb-throw-thread     -         an evaluator that throws, every scheme and search
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
+bb-local            -         child values, locality, shared bound, sequential
+bb-affinity-thread  -         the affinity, locality and feeds, 1 to 8 workers
 bb-checkpoint       -         a search in segments, and resumed from a file
 bb-domains          -         cliques, subgraphs, QAPLIB, Taillard and UTS
 bb-shared-openmp    openmp    the shared queue on OpenMP
@@ -98,6 +100,7 @@ bb-skel-openmp      openmp    the skeletons on OpenMP
 bb-ivm-openmp       openmp    the work stealing of intervals on OpenMP
 bb-throw-openmp     openmp    an evaluator that throws on OpenMP
 bb-farm-openmp      openmp    the master-worker farm on OpenMP
+bb-affinity-openmp  openmp    the affinity, locality and feeds on OpenMP
 bb-shared-fastflow  fastflow  the shared queue on FastFlow
 bb-dist-fastflow    fastflow  the distributed queues on FastFlow
 bb-steal-fastflow   fastflow  the work stealing on FastFlow
@@ -107,6 +110,7 @@ bb-split-fastflow   fastflow  the SelfSplit on FastFlow
 bb-skel-fastflow    fastflow  the skeletons on FastFlow
 bb-ivm-fastflow     fastflow  the work stealing of intervals on FastFlow
 bb-throw-fastflow   fastflow  an evaluator that throws on FastFlow
+bb-affinity-fastflow fastflow the affinity, locality and feeds on FastFlow
 
 # the parallel searches on the C++ threads
 distributions       -         the automatic and hand-made ones, planning too

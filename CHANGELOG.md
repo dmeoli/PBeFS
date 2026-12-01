@@ -99,6 +99,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sddd-openmp and sddd-fastflow, the algorithm sddd of AStarBench and the mode
   layers of PDBBench, which counts the expansions below and in the last
   layer of A*, DDD-A*, PEM-A* and SortedDDDAStar
+- the branch-and-bound with the moves between nodes counted and weighed: the
+  trail of each node (BBTrail in BBLocality.h), the move cost between two
+  nodes (the length of the path between them, or the sum of the costs of the
+  edges given by the optional move_cost( n ) of the problem), counted in
+  BBStats::moved with BBLocalOptions::count, and the selection by locality
+  (BBLocalOptions::select, with a window abs and gap on the bound, exact
+  best-first when it is 0) in the sequential search, the shared queue and
+  the new scheme affinity (AffinityBranchAndBound, BBScheme::affinity), whose
+  workers keep the children within the window in a local queue and hand the
+  others, and half of them to an idle worker, to a shared pool; the feasible
+  value of a child given with it by an evaluator that evaluates the children
+  at once (sink( c , e , v ) or BBChild::feasible), offered to the incumbent
+  at the generation; the option shared_bound, a bound of every node read at
+  each extraction; the feed BBFeed of the nodes a caller hands to a running
+  search (sequential, shared, affinity, also through
+  parallel_branch_and_bound()), with the bound of those still to come; the
+  option ties_by_depth; the example RandomTree, a random tree
+  of integer bounds with ties, and the tool BranchAndBoundCounts, which
+  counts the evaluations and the moves against a textbook best-first search;
+  the cases bb-local and bb-affinity-thread, -openmp and -fastflow
+
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,
@@ -919,6 +940,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   top(); finish_solution() takes the function that rebuilds the path
 - ADS is pinned at d97f7d86 (PBEFS_ADS_COMMIT), for the places of 8 bytes
   of PointerTable and ZeroPageAllocator
+- the open nodes of the branch-and-bound whose keys tie go the deeper first,
+  and then the last pushed first, as in the textbook best-first search, in
+  every queue of the searches by the bound (BasicBBOptions::ties_by_depth,
+  false for the order of the pushes alone, as before)
 - the libraries are shared by default: CMake sets BUILD_SHARED_LIBS to ON
   when PBeFS is the top-level project (a parent project keeps its own, and
   OFF builds them static, as the Debian package does), the installed

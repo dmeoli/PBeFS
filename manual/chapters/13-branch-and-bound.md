@@ -716,8 +716,8 @@ returned is within the tolerance anyway. In the queue we order the nodes by a
 key, i.e., the bound with best-first and plunging, minus the depth with
 depth-first, the depth with breadth-first, and the estimate of the problem
 with best-estimate (the bound, if the problem gives no estimate). Among
-equal keys the last node pushed comes first, except with breadth-first,
-where the first one does. [Figure 13.4](#fig-13-4) shows the five rules on
+equal keys the deeper node comes first and then the last pushed, except with
+breadth-first, where the first pushed does ([§13.23](#sec-13-23)). [Figure 13.4](#fig-13-4) shows the five rules on
 the example.
 
 ![Figure 13.4. The five selections on the example: in each tree
@@ -4137,10 +4137,339 @@ than below the root.
 
 <!-- the links to the sources, written by srclinks.py -->
 
+## 13.23 Locality, the values of the children and the feeds {#sec-13-23}
+
+We now consider an evaluator whose cost depends on the order of the nodes, as
+one that keeps the state of the last node it evaluated (e.g., a model with the
+changes along the path from the root, solved again from the solution of that
+node): moving it from a node $a$ to a node $b$ undoes the changes from $a$ up
+to their lowest common ancestor $\ell(a, b)$ and applies those down to $b$, and
+these moves may cost as much as the evaluations themselves. The same evaluator
+often evaluates the children of a node as soon as it generates them (the
+*eager* evaluation), and the processing of the root may take a "large" part of
+the whole search. This section describes what the library offers for the
+three cases ([`BBLocality.h`][BBLocality.h] and
+[`AffinityBranchAndBound.h`][AffinityBranchAndBound.h]), and what it preserves
+of [§13.4](#sec-13-4). Each search keeps, when asked, the *trail* of a node,
+i.e., a pointer to the trail of its parent with the depth and the height
+$h(n)$, the sum of the costs of the edges from the start of the search (each
+1, unless the problem gives `move_cost( n )`, the cost of the edge into $n$),
+and the *move cost* between two nodes is
+
+$$
+d(a, b) = h(a) + h(b) - 2 \, h(\ell(a, b)) ,
+$$
+
+which is the length of the path between them in the tree when the costs are
+1. With `locality.count` the searches sum in `BBStats::moved` the move costs
+between the nodes that each worker evaluates one after the other; this is the
+measure of the counts below, which involves no timing.
+
+### The values of the children and the ties
+
+An evaluator that evaluates a child when it generates it may find a feasible
+value $v$ of the child on the way; it gives it with the child, by
+`sink( c , e , v )` or in the member `feasible` of `BBChild`, and PROCESS
+offers it to the incumbent before the test of line 26 of Algorithm 13.3.
+Without it, the value reaches $z$ only when the child is extracted, and with
+best-first this happens only after the nodes of smaller bound have been
+extracted.
+Since the value is a value of an element of $X(m)$, offering it earlier only
+lowers $z$ earlier, and [Lemma 13.4](#lem-13-4) and the theorems that follow
+hold unchanged; what changes is the number of evaluations, as the following
+proposition shows.
+
+<a id="prop-13-43"></a>**Proposition 13.43** (The delayed value of a child).
+Assume best-first, no limit, and that the child $m$ of value $v$ is the one
+that gives the final incumbent $z = v$. If its value is offered only at the extraction of $m$,
+best-first evaluates, besides the nodes it evaluates when the value is offered
+at the generation, the nodes $n$ extracted between the generation and the
+extraction of $m$ with $\beta(n) \ge \theta(v)$ that the incumbent of the
+moment does not prune, where $\theta$ is the threshold of [Lemma
+13.3](#lem-13-3); all of them have $\beta(n) \le \beta(m)$.
+
+*Proof.* With the value offered at the generation, from then on a node of
+bound at least $\theta(v)$ is pruned at line 17 or line 26 without its
+evaluation. With the value offered at the extraction, the incumbent stays above
+$v$ until $m$ is extracted, which by best-first happens only after the open
+nodes of bound less than $\beta(m)$ (and those of bound $\beta(m)$ before it
+in the order of the ties); each of them that the incumbent of the moment does
+not prune at line 17 is therefore evaluated.
+$\square$
+
+With zero tolerances and a child whose bound equals its value (e.g., a
+relaxation whose solution is feasible) the band $[\theta(v), \beta(m)]$ holds
+only the ties of $v$; with an absolute tolerance just below 1 on an integer
+objective, as is typical, it holds the nodes of bound in $[v - 1 + \tau, v]$,
+which may be "many". On an instance of a caller of the library with this
+tolerance, the final incumbent was found by a child whose bound was larger than
+the bounds of the 1228 nodes that the search evaluated in between, 2991
+evaluations against the 1763 of the same caller's own best-first search, which
+offered the value at once. The test `bb-local` checks the optimum with and
+without the values, and that the values never increase the evaluations on the
+random trees of `RandomTree.h`.
+
+The second difference from the textbook best-first search is the order of the
+ties. Among the nodes of the same key, the queues of the library extract the
+deeper first and then the last pushed (`ties_by_depth`, true by default),
+which is the order of the textbook search that we compare with below; with
+`ties_by_depth = false` they extract the last pushed first. When the children inherit the bound of their parent, the
+two orders coincide, since the children are both the deepest and the last
+pushed nodes of the least bound; they differ when the children have bounds of
+their own, as with the eager evaluation, and then the deeper first goes on
+toward the leaves and finds the feasible values earlier. On the cliques of
+Table 13.5 with the eager evaluation, the order of the pushes alone evaluates
+1668, 1661 and 2082 nodes, against the 1616, 1659 and 1812 of the order by
+the depth, which are those of the textbook search.
+
+### The selection by locality
+
+With `locality.select` (the options `BBLocalOptions`), a worker extracts,
+among the open nodes it can choose from whose bound is at most
+$\underline\beta + w$, the one of least $d(\ell, \cdot)$, where $\ell$ is the
+last node it evaluated, $\underline\beta$ the least of their bounds, and
+
+$$
+w = \max \{ \omega_a, \; \omega_r ( z - \underline\beta ) \}
+$$
+
+the *window*, with $\omega_a$ `abs` and $\omega_r$ `gap` (only $\omega_a$ while
+$z = \infty$); the ties of $d$ go by the order of the queue, and at most
+`scan` nodes, taken in that order, are looked at. In the queue of
+[§13.5](#sec-13-5) the candidates are popped from the heap of the keys, the
+one chosen is removed and the others are pushed back with their keys, which
+costs $O(s \log |Q| + s D)$ for $s$ candidates and the depth $D$, a cost that
+the evaluation of a node usually dominates. Since [Lemma
+13.4](#lem-13-4) holds whatever the order of the extractions, the selection
+changes neither the correctness nor the bound reported, and we only have to
+say what it costs in evaluations.
+
+<a id="prop-13-44"></a>**Proposition 13.44** (The window of the locality).
+Under the assumptions of [Proposition 13.7](#prop-13-7), best-first with the
+selection by locality of window $w$ evaluates only nodes whose inherited bound
+is at most $z^* + w$, where $w$ is the largest window of the extractions; in
+particular, with $\omega_a = \omega_r = 0$ it evaluates only nodes whose
+inherited bound is at most $z^*$, as best-first does.
+
+*Proof.* As in part (ii) of [Proposition 13.7](#prop-13-7): while $z > z^*$
+some open node $m$ holds an optimal element and $\beta(m) \le z^*$, and
+therefore $\underline\beta \le z^*$ and the node extracted has a bound of at
+most $\underline\beta + w \le z^* + w$; once $z = z^*$, a node extracted with
+$\beta \ge z^*$ is pruned at line 17 before its evaluation. $\square$
+
+The extra nodes are therefore those whose bound lies in $(z^*, z^* + w]$,
+which with $\omega_r > 0$ shrinks as the gap closes. With $w = 0$ the
+selection breaks only the ties of the bound, which, since the bounds of a
+relaxation often tie (all the children of a node inherit its bound), already
+removes part of the moves; Table 13.5 gives the moves with and without it.
+
+### The affinity of the workers
+
+The work stealing keeps each worker in its own part of the tree, with
+"short" moves, but its selection is best-first within each queue only, and a
+worker may evaluate nodes of a bound far above the best one while the best
+nodes wait in the queue of a busy worker; with expensive nodes this makes the
+number of evaluations, and with it the time, vary much from run to run. The
+shared queue extracts nodes close to the sequential order, with the moves
+of a random walk among them. The scheme `affinity`, Algorithm 13.19 (the
+pseudocode of the Doxygen comment of
+[`AffinityBranchAndBound.h`][AffinityBranchAndBound.h]), is in between: each
+worker keeps at most `batch` of its children, those within the window of the
+least bound it sees, in a local queue that no other worker reads, and hands
+the others to a pool under a lock, from which it takes a node only when the
+pool holds one whose bound is better than its own by more than the window.
+
+**Algorithm 13.19** (The affinity).
+
+```text
+ 1  procedure AFFINITY(R)
+ 2     Q ← R
+ 3     in parallel, on each worker i = 0, ..., p − 1 do
+ 4        d ← nil
+ 5        loop
+ 6           if d ≠ nil then n ← d;  d ← nil
+ 7           else n ← NEXT(i);  if n = nil then return
+ 8           if a limit is reached then n is a leaf (open); stop; return
+ 9           K ← PROCESS(n);  ℓ_i ← n;  d ← DIVE(K)
+10           put the nodes of K but d in L_i
+11           b ← min(the least bound of L_i, the least bound of Q)
+12           move to Q the nodes of L_i of bound above b + w, the
+                farthest from ℓ_i beyond the first c, and the farthest
+                half of L_i if a worker waits and Q = ∅
+13  procedure NEXT(i)
+14     b ← min(the least bound of L_i, the least bound of Q)
+15     if L_i holds a node of bound at most b + w then
+16        return the one of least d(ℓ_i, ·) among them, removed
+17     if Q ≠ ∅ then return the one of least d(ℓ_i, ·) among the first
+             of Q of bound at most b + w, removed
+18     wait for Q ≠ ∅, or for the end (Q = ∅ and every L_j = ∅)
+```
+
+A worker counts as *busy* from the moment it takes a node from the pool until
+its local queue and its dive are empty, and the counter changes under the lock
+of the pool; the end, read under the lock, is $Q = \emptyset$ with no busy
+worker, as in the shared queue of [§13.8](#sec-13-8).
+
+<a id="prop-13-45"></a>**Proposition 13.45** (Correctness of the affinity).
+Under (A1) to (A4) and with $\tau_r \le 1$, Algorithm 13.19 ends, and
+[Theorem 13.5](#thm-13-5) and [Theorem 13.6](#thm-13-6) hold for it. Each node
+it evaluates has a bound of at most $b + w$, where $b$ is the least bound of
+the nodes that its worker sees at the extraction (its own and those of the
+pool); a node out of the sight of a worker belongs to the local queue of
+another worker and is within $w$ of the least bound of that queue, or is the
+node that worker evaluates or dives into.
+
+*Proof.* The open nodes are those of the pool, of the local queues, the dives
+and the nodes being evaluated, and each of them is in one place at a time,
+since a node moves between a local queue and the pool only under the lock;
+hence, the invariant of [Lemma 13.4](#lem-13-4) holds over their union by the
+same induction, PROCESS being that of Algorithm 13.3. A worker leaves the
+count of the busy ones only when it holds no node, and joins it, under the
+lock, when it takes one from the pool; therefore, $Q = \emptyset$ with no busy
+worker means that no node is open, and the search ends only then, or when
+every node of the pool and of a local queue can be pruned (lines 6 and 17 of
+Algorithm 13.3, applied to each queue), or at a limit. Each iteration that
+does not end processes one node, and the finiteness follows as in [Theorem
+13.5](#thm-13-5). The bound of the extractions is that of lines 15 and 17,
+and line 12 leaves in a local queue only nodes within $w$ of its least bound.
+$\square$
+
+With $w = 0$ and without the selection by locality, a worker keeps only the
+ties of its least bound, and the order is that of the shared queue in which
+each worker evaluates first the ties of its own subtree; with $w > 0$
+[Proposition 13.44](#prop-13-44) bounds the extra evaluations in the same way.
+The hand-over of half of the local queue to a waiting worker plays the role of
+the steal, with the difference that the nodes handed over are the farthest
+from the last node of the donor, and that they go to the pool, where the next
+idle worker takes the best of them; the cost is the lock of the pool at each
+extraction from it and at each hand-over, which the evaluation dominates when
+it is expensive. The counter `sent` holds the nodes handed to the pool.
+
+### A bound shared by all the nodes and the feed of nodes
+
+When the root is expensive (e.g., its relaxation tightened by rounds of
+valid inequalities), the search may start while the caller is still working
+on it. The option `shared_bound` is a function, read at each extraction, that
+returns a bound valid for all the nodes of the search, e.g., the bound of the
+root that the caller keeps raising; a node extracted takes it as its bound if
+it is better, the termination test compares it with the incumbent, and the
+bound of the Solution is at least it (when it is not above $z$), which is
+correct since a bound valid for every element of $X(R)$ is a bound of each
+subset. The *feed* `BBFeed` carries nodes to a running search: the caller
+pushes them with their bounds and depths as soon as it has them (e.g., the
+children of a branching of the root decided before its last round), states
+with `pending( b )` a bound $b$ of the nodes still to come, and closes the
+feed when no more will come. The sequential search, the shared queue and the
+affinity take the feed by `set_feed()`, or `parallel_branch_and_bound()` with
+its last argument; a search with a feed starts from its nodes (and from the
+nodes given, but not from the root), takes the new ones at each extraction,
+and waits for them when it has none.
+
+<a id="prop-13-46"></a>**Proposition 13.46** (The feed). Let $F$ be the nodes
+pushed in the feed before it is closed, and assume that their subsets, with
+those of the nodes given, cover $X(R)$, and that the bound stated by `pending`
+is at most the bound of every node pushed after it. Then a search with the
+feed ends only after the feed is closed, or at a limit, or when every open
+node and the pending bound can be pruned; [Theorem 13.5](#thm-13-5) holds with
+$X(R)$ the union of the subsets of $F$ and of the nodes given, and [Theorem
+13.6](#thm-13-6) holds whatever the status, the pending bound counting as the
+bound of a leaf while the feed is open.
+
+*Proof.* While the feed is open the termination test of line 6 is made on
+the least of the bounds of the open nodes and of the pending one, and a search
+with no open node waits rather than ending; if the test prunes, every node
+still to come has a bound of at least the pending one and can be pruned as
+well. Hence, the invariant of [Lemma 13.4](#lem-13-4) holds with the nodes
+still in the feed or to come counted as open, and the proofs of the two
+theorems apply; at the end, the nodes left in the feed are leaves (open at a
+limit, pruned otherwise) and the pending bound is noted as the bound of a
+leaf. $\square$
+
+### How a caller uses them
+
+The following options and calls switch each of the four on, independently of
+one another; none of them is on by default but `ties_by_depth`.
+
+```cpp
+PB::ParallelBBOptions o;                    // or BasicParallelBBOptions< V >
+o.ties_by_depth = true;                     // the default
+o.locality.count = true;                    // BBStats::moved
+o.locality.select = true;                   // the selection by locality
+o.locality.abs = 0;  o.locality.gap = 0.1;  // the window
+o.batch = 16;                               // local nodes of a worker
+o.shared_bound = [ & ] { return( root_bound.load() ); };
+PB::BBFeed< Node > feed;                    // the root's children, later
+auto s = PB::parallel_branch_and_bound( problem , PB::BBScheme::affinity ,
+                                        o , std::nullopt , & feed );
+```
+
+where the problem gives `move_cost( n )` if the edges do not cost 1, its
+evaluator calls `sink( c , e , v )` for a child of feasible value `v`, and
+another thread of the caller pushes the nodes in `feed`, calls
+`feed.pending( b )` with the bound of what is still to come and finally
+`feed.close()`.
+
+### The counts
+
+Table 13.5 gives the evaluations and the moves of the textbook best-first
+search, which updates the incumbent at each feasible value and breaks the ties
+of the bound by the depth and then by the last push, and of the sequential
+search of the library with and without the selection by locality, on the
+problems of `BranchAndBoundCounts` (the tool of the counts, which takes no
+time): 0-1 knapsacks of 40 items of the classes 1 and 2 of
+[§13.2](#sec-13-2), cliques of random graphs of 90 vertices of density 0.5,
+the flowshops `ta001` to `ta003` with the optimum as the initial incumbent,
+and random trees of depth 18 with ties (`RandomTree.h`), each with the lazy
+evaluation of the problem and with the eager one, in which the problem is
+wrapped so that each child is evaluated when generated.
+
+**Table 13.5.** The sequential searches by the counts of
+`BranchAndBoundCounts`, each cell being the evaluations and, after the slash,
+the moves, summed over the instances of the problem (6 knapsacks, 3 cliques,
+3 flowshops and 9 random trees, of the three families given by default);
+`textbook` is the textbook search, `pushes` the order of the pushes alone
+(`ties_by_depth = false`) with the values of the children offered at their
+extraction, `library`
+the sequential search with its defaults, and `w = 0` and `gap 0.25` the
+selection by locality with $\omega_a = \omega_r = 0$ and with
+$\omega_r = 0.25$.
+
+| problem | evaluation | textbook | pushes | library | `w = 0` | `gap 0.25` |
+|---|---|---:|---:|---:|---:|---:|
+| knapsack | lazy | 2509 / 16723 | 2509 / 15761 | 2509 / 16723 | 2509 / 14079 | 2509 / 11255 |
+| knapsack | eager | 2509 / 13964 | 2509 / 12680 | 2509 / 13964 | 2509 / 11322 | 2509 / 8364 |
+| clique | lazy | 651 / 1877 | 668 / 1863 | 651 / 1877 | 643 / 1745 | 678 / 1767 |
+| clique | eager | 5087 / 458 | 5411 / 465 | 5087 / 458 | 5491 / 462 | 6322 / 560 |
+| flowshop | lazy | 80072 / 210545 | 80072 / 196265 | 80072 / 210545 | 80072 / 206899 | 80072 / 206743 |
+| flowshop | eager | 551253 / 210545 | 551253 / 196265 | 551253 / 210545 | 551253 / 206899 | 551253 / 206743 |
+| tree | lazy | 222 / 369 | 222 / 369 | 222 / 369 | 222 / 366 | 242 / 406 |
+| tree | eager | 331 / 256 | 349 / 276 | 331 / 256 | 331 / 256 | 353 / 280 |
+
+The library evaluates exactly the nodes of the textbook search, instance by
+instance, once the ties go by the depth and the values of the children are
+offered at their generation, whereas the order of the pushes with the values
+at the extraction evaluates 6% more nodes on the cliques with the eager
+evaluation and, on one of the random trees whose values are
+multiples of 8, 37 nodes against 19 (the moves differ also because the order
+of the pushes alone keeps the dives that follow the last child). The selection
+by locality with $w = 0$ removes 10% to 20% of the moves on the knapsacks and
+leaves the evaluations unchanged there, while on the cliques with the eager
+evaluation it evaluates 8% more nodes, since breaking the ties of the bound by
+the distance rather than by the depth delays the feasible values (these are
+the ties at $z^*$ of [Proposition 13.44](#prop-13-44)); with
+$\omega_r = 0.25$ it removes 33% to 40% of the moves of the knapsacks at no
+cost in evaluations, and costs 4% to 24% more evaluations on the cliques. The
+parallel counts, with several seeds of the work stealing and of the affinity,
+are written by the same tool with `--threads` and `--seeds`, and with
+`--work` each evaluation first performs a loop of the given steps, so that
+the parallel searches meet the order of "expensive" nodes.
+
 [bb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bb.cpp
 [BBCheckpoint.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBCheckpoint.h
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
+[AffinityBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/AffinityBranchAndBound.h
+[BBLocality.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBLocality.h
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
 [BranchAndBound.h:1208]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1208
 [BranchAndBound.h:1257]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1257

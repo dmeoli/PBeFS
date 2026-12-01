@@ -134,6 +134,8 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/Weight.h \
            $(PBeFSSDR)/include/PBeFS/astar/WidthSearch.h \
            $(wildcard $(PBeFSSDR)/include/PBeFS/astar/structures/*/*.h) \
+           $(PBeFSSDR)/include/PBeFS/bnb/AffinityBranchAndBound.h \
+           $(PBeFSSDR)/include/PBeFS/bnb/BBLocality.h \
            $(PBeFSSDR)/include/PBeFS/bnb/BranchAndBound.h \
            $(PBeFSSDR)/include/PBeFS/bnb/BranchAndBoundScheme.h \
            $(PBeFSSDR)/include/PBeFS/bnb/DeterministicBranchAndBound.h \
@@ -141,6 +143,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/bnb/Knapsack.h \
            $(PBeFSSDR)/include/PBeFS/bnb/MultiQueueBranchAndBound.h \
            $(PBeFSSDR)/include/PBeFS/bnb/ParallelBranchAndBound.h \
+           $(PBeFSSDR)/include/PBeFS/bnb/RandomTree.h \
            $(PBeFSSDR)/include/PBeFS/bnb/SelfSplitBranchAndBound.h \
            $(PBeFSSDR)/include/PBeFS/bnb/StealingBranchAndBound.h
 

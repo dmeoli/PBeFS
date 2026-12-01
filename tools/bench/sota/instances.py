@@ -56,10 +56,12 @@ BALIBASE = ('BB12021', 'BB12022', 'BB12036', 'BBS11010', 'BBS11026',
 ACIDS = 'ARNDCQEGHILKMFPSTWYV'
 
 
-def boards(path):
-    """the boards of a file of data/, without the comments"""
+def boards(path, n):
+    """the boards of n cells of a file of data/, without the comments and
+    the optimal cost that may follow each board"""
     with open(path) as f:
-        return [l.split() for l in f if l.strip() and not l.startswith('#')]
+        return [l.split()[:n] for l in f
+                if l.strip() and not l.startswith('#')]
 
 
 def write_boards(path, bs):
@@ -145,7 +147,7 @@ def main(work, small):
     os.makedirs(os.path.join(out, 'msa', 'jinnai'), exist_ok=True)
     os.makedirs(os.path.join(out, 'movingai'), exist_ok=True)
 
-    k = boards(os.path.join(DATA, '15-puzzle', 'korf100.txt'))
+    k = boards(os.path.join(DATA, '15-puzzle', 'korf100.txt'), 16)
     write_boards(os.path.join(out, 'tiles15', 'korf100.txt'), k)
     for i, b in enumerate(k, 1):
         with open(os.path.join(out, 'tiles15', 'burns', str(i)), 'w') as f:
@@ -155,7 +157,7 @@ def main(work, small):
     for name, f in (('jinnai100', 'instances100.txt'),
                     ('jinnai50', 'instances50.txt')):
         write_boards(os.path.join(out, 'tiles24', name + '.txt'),
-                     boards(os.path.join(DATA, '24-puzzle', f)))
+                     boards(os.path.join(DATA, '24-puzzle', f), 25))
 
     w = 300 if small else 5000
     grids(out, 'burns-unit', 20, w, 0.35, 'Unit', True)

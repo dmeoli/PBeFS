@@ -15,7 +15,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(PBeFSSotaDrivers LANGUAGES CXX)
 
-find_package(PBeFS 0.1 REQUIRED)
+find_package(PBeFS REQUIRED)
 add_executable(korf24pdb korf24pdb.cpp)
 target_link_libraries(korf24pdb PRIVATE PBeFS::PBeFS)
 

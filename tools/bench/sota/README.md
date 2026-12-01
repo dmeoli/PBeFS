@@ -66,7 +66,9 @@ close (it never did with 2 processes, and it did not with 3 on the instance
 12 of Korf, the processes spinning after the search until the timeout), so
 that its runs are made only with `--hda-mpi`, and the HDAstar of
 the commit only expands planning tasks, so that the threads run its
-HDAstarComb, the same search with a single lock per inbox. The 15-puzzle of
+HDAstarComb, the same search with a single lock per inbox, whose threads
+sleep 5 s at their end (the time of the runs is the one the code records
+before, as for its other searches). The 15-puzzle of
 section 4.1.1 (100 random instances, which the paper does not list) and the
 planning of section 6 (on Fast Downward) are not in the campaign.
 

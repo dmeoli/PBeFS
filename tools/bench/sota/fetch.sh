@@ -25,7 +25,10 @@
 #     to each run;                                                            #
 #   - hda: dist_hash.hpp, missing from the repository, is added from          #
 #     drivers/shim, and the main program is drivers/hda.cc (threads) or       #
-#     drivers/hda_mpi.cc (MPI), main/ being missing too;                      #
+#     drivers/hda_mpi.cc (MPI), main/ being missing too, and the logging of   #
+#     the order of every expansion (ANALYZE_ORDER, defined at this commit in  #
+#     hdastar_comb.hpp, an analysis of section 3.1 of JAIR 2017) is turned    #
+#     off;                                                                    #
 #   - search: the solver of the 15-puzzle is tiles/main_mdist.cc compiled     #
 #     with -DWIDTH=4 -DHEIGHT=4, as tiles/defs.sh gives;                      #
 #   - hog2: the main program is drivers/hog2.cpp, over the few sources of     #
@@ -167,6 +170,8 @@ build_hda() {
   fresh hda
   cp "$DRV/shim/dist_hash.hpp" "$b/"
   cd "$b"
+  sed -i 's|^#define ANALYZE_ORDER|// #define ANALYZE_ORDER|' hdastar_comb.hpp
+  ! grep -q '^#define ANALYZE_ORDER' hdastar_comb.hpp
   local fl="-std=c++11 $FLAGS -w -pthread -include cassert -I$b"
   compile "$CXX" "$fl" -- tiles.cc tiles24.cc msa/msa.cc utils.cc fatal.cc
   capped "$CXX" $fl -o "$BIN/hda" "$DRV/hda.cc" obj/*.o $JELINK

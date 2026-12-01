@@ -32,8 +32,9 @@
 #     the code of HDA*;                                                       #
 #   - movingai/<map>.map and movingai/<map>.map.scen, the maps and the        #
 #     scenarios of the Dragon Age: Origins benchmark.                         #
-#   With --small the grids have 300 x 300 cells and the random alignments    #
-#   300 acids in all, for the dry run of the CI.                              #
+#   With --small the grids have 300 x 300 cells, the random alignments 3 or  #
+#   4 sequences of 120 acids in all, and tiles24/small.txt holds two random  #
+#   walks of 40 moves of the blank, for the dry run of the CI.               #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -77,6 +78,22 @@ def burns_tiles(b):
             'goal positions:\n' + ''.join('%d\n' % t for t in range(n)))
 
 
+def walk(n, w, moves, seed):
+    """the board after a random walk of the blank from the goal, never
+    undoing the last move"""
+    r = random.Random(seed)
+    b = list(range(n))
+    blank, last = 0, -1
+    for _ in range(moves):
+        nb = [c for c in (blank - w, blank + w, blank - 1, blank + 1)
+              if 0 <= c < n and (c // w == blank // w or c % w == blank % w)
+              and c != last]
+        c = r.choice(nb)
+        b[blank], b[c] = b[c], b[blank]
+        last, blank = blank, c
+    return [str(x) for x in b]
+
+
 def grid(path, w, h, p, seed, cost, corners):
     """a random grid in the format of Burns et al.; False if the start or
     the goal is blocked"""
@@ -108,9 +125,9 @@ def grids(out, name, count, w, p, cost, corners):
             seed += 1
 
 
-def msa_random(path, seed, total):
+def msa_random(path, seed, total, nmin=4, nmax=9):
     r = random.Random(seed)
-    n = r.randint(4, 9)
+    n = r.randint(nmin, nmax)
     lo, hi = total / n * 0.9, total / n * 1.1
     with open(path, 'w') as f:
         for k in range(n):
@@ -132,6 +149,8 @@ def main(work, small):
     for i, b in enumerate(k, 1):
         with open(os.path.join(out, 'tiles15', 'burns', str(i)), 'w') as f:
             f.write(burns_tiles(b))
+    write_boards(os.path.join(out, 'tiles24', 'small.txt'),
+                 [walk(25, 5, 40, s) for s in (1, 2)])
     for name, f in (('jinnai100', 'instances100.txt'),
                     ('jinnai50', 'instances50.txt')):
         write_boards(os.path.join(out, 'tiles24', name + '.txt'),
@@ -146,8 +165,12 @@ def main(work, small):
         shutil.copy(os.path.join(DATA, 'msa', 'papers', b + '.tfa'),
                     os.path.join(out, 'msa', 'jinnai', b + '.tfa'))
     for i in range(1, 51):
-        msa_random(os.path.join(out, 'msa', 'jinnai', 'random%d.tfa' % i), i,
-                   300 if small else 5000)
+        if small:
+            msa_random(os.path.join(out, 'msa', 'jinnai',
+                                    'random%d.tfa' % i), i, 120, 3, 4)
+        else:
+            msa_random(os.path.join(out, 'msa', 'jinnai',
+                                    'random%d.tfa' % i), i, 5000)
     shutil.copy(os.path.join(src, 'hda', 'src', 'PAM250'),
                 os.path.join(out, 'msa', 'PAM250'))
 

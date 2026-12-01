@@ -214,7 +214,7 @@ build_hog2() {
   inc=$(find . -type d \( -name .git -o -name demos -o \
           -name apps -o -name deprecated -o -name tests -o -name web \
           -o -name docs -o -name build \) -prune -o -type d -print |
-        sed 's/^/-I/' | tr '\n' ' ')
+        grep -v ' ' | sed 's/^/-I/' | tr '\n' ' ')
   fl="-std=c++17 $FLAGS -w -pthread -DNO_OPENGL $inc"
   # shellcheck disable=SC2086
   compile "$CXX" "$fl" -- $(cat "$DRV/hog2.sources")

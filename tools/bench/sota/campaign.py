@@ -3,13 +3,15 @@
 #                                                                             #
 #   campaign.py: PBeFS against the codes of the state of the art             #
 #                                                                             #
-#   Usage:  campaign.py plan | run | smoke | estimate  [options]              #
+#   Usage:  campaign.py plan | run | counts | smoke | check | estimate ...    #
 #                                                                             #
 #   The runs of the campaign, each a process of its own on one instance:     #
 #   plan prints them, estimate gives their number and a rough duration by    #
-#   benchmark, run makes them under the protocol of README.md, smoke makes    #
-#   the small set of the CI (--small) without the protocol and checks the     #
-#   costs. The options (see --help) name the work directory of fetch.sh and   #
+#   benchmark, run makes them under the protocol of README.md, counts makes   #
+#   only the runs whose counts do not depend on the machine (kind count, the  #
+#   complete iterations of IDA* on the cube), without the protocol and on     #
+#   any machine, smoke makes the small set of the CI (--small) without the    #
+#   protocol and checks it as check does (the costs). The options (see --help) name the work directory of fetch.sh and   #
 #   instances.py (--work), the build of PBeFS (--pbefs), the directory of     #
 #   the results (--out), and the machine: the NUMA node of the runs on one    #
 #   node (--node), the nodes of the runs on two (--nodes), the numbers of     #
@@ -347,6 +349,7 @@ def plan(args):
     T1 = [t for t in args.threads if t > 1]
     T2 = args.threads2
     TALL = T1 + T2
+    TKEY = [t for t in TALL if t in args.key_threads]
     reps = range(1, args.reps + 1)
     ts = args.timeout_scale
     S = {k: set(v.split(',')) for k, v in
@@ -455,8 +458,14 @@ def plan(args):
                     ('pbnf', 'hdastar-P',
                      [bins + '/pbnf-tiles_search', 'hdastar-32-%d' % t],
                      'pbnf', burns, False),
-                    ('hda-mpi', 'Z', [bins + '/hda-mpi', korf, str(i), '0',
-                                      c], 'hda-mpi', None, True),
+                ]
+                # the ring of tokens that ends HDAstarCombMPI never closes
+                # with 2 processes
+                if t >= 3:
+                    p.append(('hda-mpi', 'Z', [bins + '/hda-mpi', korf,
+                                              str(i), '0', c], 'hda-mpi',
+                              None, True))
+                p += [
                     ('hog2', 'pida', [bins + '/hog2', 'tiles', korf, str(i),
                                       'pida', str(t)], 'sota', None, False),
                 ]
@@ -487,14 +496,14 @@ def plan(args):
             add(Run('tiles24', 'hda', 'astar', i, 1,
                     [bins + '/hda', 'tiles24', f24, str(i), 'astar', '1',
                      '0', str(closed24), pdb24], 'sota', to, rep=rep))
-            for t in TALL:
+            for t in TKEY:
                 c = str(closed24 // t)
                 add(Run('tiles24', 'pbefs', 'hda-Z', i, t, p + [
                     '--algo', 'hda', '--threads', str(t)], 'pdbbench', to,
                     rep=rep))
                 for var, d in (('hdastar-Z', '0'), ('hdastar-AZ', '4024'),
                                ('hdastar-A12345', '12345')):
-                    if var != 'hdastar-A12345' or t in big(t):
+                    if var != 'hdastar-A12345' or t == max(TKEY):
                         add(Run('tiles24', 'hda', var, i, t,
                                 [bins + '/hda', 'tiles24', f24, str(i),
                                  'hdastar', str(t), d, c, pdb24], 'sota',
@@ -565,10 +574,10 @@ def plan(args):
             add(Run('msa', 'hda', 'astar', n, 1,
                     [bins + '/hda', 'msa', f, '1', 'astar', '1', '1',
                      '10000019', pam], 'sota', to, rep=rep))
-            for t in TALL:
+            for t in TKEY:
                 for var, d in (('hda-Z', 'Z'), ('hda-AZ', 'AZ'),
                                ('hda-HWD', 'HWD')):
-                    if var != 'hda-HWD' or t in big(t):
+                    if var != 'hda-HWD' or t == max(TKEY):
                         add(Run('msa', 'pbefs', var, n, t, a + [
                             '--algo', 'hda', '--dist', d, '--open', 'heap',
                             '--threads', str(t)], 'astarbench', to,
@@ -655,15 +664,31 @@ def plan(args):
     # the placement of each run, and the extra repetition with perf stat at
     # the cores of --perf-threads
     for r in runs:
-        cpus, mem, place = placement(args, r.cores)
+        try:
+            cpus, mem, place = placement(args, r.cores)
+        except (SystemExit, OSError):
+            if args.what not in ('plan', 'estimate'):
+                raise
+            # another machine: the placement of the one of the campaign
+            one = r.cores <= args.cores_per_node
+            cpus, mem = list(range(r.cores)), str(args.node) if one else \
+                ','.join(str(n) for n in args.nodes)
+            place = 'n%d' % args.node if one else \
+                'n' + '+'.join(str(n) for n in args.nodes)
         r.place = place
         r.cpus, r.mem = cpus, mem
     if args.perf_threads is not None:
         extra = []
         seen = set()
+        first = collections.defaultdict(list)    # the instances of perf
+        for r in runs:
+            f = first[r.bench]
+            if r.inst not in f and len(f) < args.perf_instances:
+                f.append(r.inst)
         for r in runs:
             if (r.kind == 'time' and r.rep == 1 and
-                    r.cores in args.perf_threads and not r.mpi):
+                    r.cores in args.perf_threads and not r.mpi and
+                    r.inst in first[r.bench] and r.timeout <= 7200 * ts):
                 key = (r.bench, r.code, r.variant, r.inst, r.cores)
                 if key not in seen:
                     seen.add(key)
@@ -855,9 +880,12 @@ def append(path, row):
         w.writerow(row)
 
 
-def cmd_run(args, smoke=False):
+def cmd_run(args, smoke=False, counts=False):
     os.makedirs(args.out, exist_ok=True)
     runs = plan(args)
+    if counts:
+        runs = [r for r in runs if r.kind == 'count']
+        smoke = True
     csvp = os.path.join(args.out, 'sota.csv')
     done = done_ids(csvp)
     todo = [r for r in runs if r.id() not in done]
@@ -961,12 +989,13 @@ def cmd_estimate(args):
     tot = collections.Counter()
     n = collections.Counter()
     for r in runs:
+        s = ESTIMATE.get((r.family, r.code), 60.0)
+        if r.bench == 'rubik' and r.inst.isdigit():
+            s *= 13.35 ** (RUBIK_LENGTHS[int(r.inst)] - 16)
         if r.kind == 'count':
-            s = ESTIMATE.get((r.family, r.code), 60.0) / 14
-        else:
-            s = ESTIMATE.get((r.family, r.code), 60.0)
-            if r.cores > 1:
-                s = s / (0.6 * r.cores) + 0.3
+            s /= 14
+        if r.cores > 1:
+            s = s / (0.6 * r.cores) + 0.3
         tot[r.bench] += min(s + 0.5, r.timeout)
         n[r.bench] += 1
     for b in sorted(tot):
@@ -979,7 +1008,7 @@ def main():
     a = argparse.ArgumentParser(description='PBeFS against the state of the '
                                 'art: see README.md')
     a.add_argument('what', choices=('plan', 'run', 'smoke', 'check',
-                                    'estimate'))
+                                    'estimate', 'counts'))
     a.add_argument('--work', required=True, help='directory of fetch.sh')
     a.add_argument('--pbefs', default='', help='build directory of PBeFS')
     a.add_argument('--out', default='', help='directory of the results')
@@ -987,10 +1016,15 @@ def main():
     a.add_argument('--nodes', default='0,1')
     a.add_argument('--threads', default='1,2,4,8,16,32,48,64,96')
     a.add_argument('--threads2', default='128,192')
-    a.add_argument('--key-threads', default='8,96,192',
-                   help='cores of the variants outside the main comparison')
+    a.add_argument('--cores-per-node', type=int, default=96,
+                   help='for plan and estimate on another machine')
+    a.add_argument('--key-threads', default='8,32,96,192',
+                   help='cores of the variants outside the main comparison, '
+                   'and of the scaling of tiles24 and msa')
     a.add_argument('--perf-threads', default='1,96',
                    help='cores of the repetition under perf stat ("" none)')
+    a.add_argument('--perf-instances', type=int, default=10,
+                   help='the first instances of each benchmark under perf')
     a.add_argument('--reps', type=int, default=3)
     a.add_argument('--mem-gb', type=float, default=0,
                    help='virtual memory of a run on one node (0: 3/4 of it)')
@@ -1039,7 +1073,8 @@ def main():
         return cmd_estimate(args)
     if args.what == 'check':
         return cmd_check(args)
-    rc = cmd_run(args, smoke=args.what == 'smoke')
+    rc = cmd_run(args, smoke=args.what == 'smoke',
+                 counts=args.what == 'counts')
     if args.what == 'smoke' and rc == 0:
         rc = cmd_check(args)
     return rc

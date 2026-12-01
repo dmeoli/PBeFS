@@ -6,4 +6,3 @@ utils/BitMap.cpp
 utils/FPUtil.cpp
 utils/Graphics.cpp
 utils/MapOverlay.cpp
-gui/SFML/GLUtil.cpp

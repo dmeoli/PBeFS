@@ -530,3 +530,43 @@ jobs:
           cmake --install build
           test -f inst/include/PBeFS/modules/PBeFS.cppm
           ls inst/lib*/cmake/PBeFS/PBeFSModuleTargets.cmake
+
+  # the campaign of tools/bench/sota without its protocol: the reference
+  # codes fetched and built as on the machine of the timings, PBeFS with
+  # them, the small instances, every run of the plan on them on 1 and 2
+  # cores (twice, so that the sequential ones show they are deterministic),
+  # the costs checked against each other, and the tables written
+  sota:
+    name: Linux state of the art (dry run)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopenmpi-dev openmpi-bin libboost-dev \
+                                  numactl
+      - name: Reference codes and PBeFS
+        run: |
+          JOBS=3 BUILD_MEM=12000000 BUILD_TIME=90m \
+            tools/bench/sota/fetch.sh "$RUNNER_TEMP/sota" ||
+            { tail -80 "$RUNNER_TEMP/sota/build.log"; exit 1; }
+          cat "$RUNNER_TEMP/sota/bin/VERSIONS"
+      - name: Instances
+        run: python3 tools/bench/sota/instances.py "$RUNNER_TEMP/sota" --small
+      - name: Dry run
+        run: >
+          python3 tools/bench/sota/campaign.py smoke --work "$RUNNER_TEMP/sota"
+          --threads 1,2 --threads2 '' --key-threads 2 --nodes 0 --reps 2
+          --mem-gb 12 --timeout-scale 0.25
+      - name: Tables
+        if: always()
+        run: python3 tools/bench/tables.py "$RUNNER_TEMP/sota/out"
+      - name: Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sota-dry-run
+          path: |
+            ${{ runner.temp }}/sota/out
+            ${{ runner.temp }}/sota/build.log

@@ -61,8 +61,10 @@ the first 20 of the 100 of section 4.1.2 (all of them by
 `--ids tiles24=1-100`, about 5 times longer), and for MSA the 10 of
 BAliBASE 3.0 named in section 4.1.3 with 50 random ones made by its rule,
 the original ones not being public. Two limits of this code bound the
-comparison: its HDA* over MPI ends by a ring of tokens that never closes
-with 2 processes, so that it runs on 3 processes or more, and the HDAstar of
+comparison: its HDA* over MPI ends by a ring of tokens that does not always
+close (it never did with 2 processes, and it did not with 3 on the instance
+12 of Korf, the processes spinning after the search until the timeout), so
+that its runs are made only with `--hda-mpi`, and the HDAstar of
 the commit only expands planning tasks, so that the threads run its
 HDAstarComb, the same search with a single lock per inbox. The 15-puzzle of
 section 4.1.1 (100 random instances, which the paper does not list) and the

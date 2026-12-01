@@ -561,7 +561,7 @@ jobs:
       - name: Dry run
         run: >
           python3 tools/bench/sota/campaign.py smoke --work "$RUNNER_TEMP/sota"
-          --threads 1,2 --threads2 '' --key-threads 2 --nodes 0 --reps 2
+          --threads 1,2 --threads2= --key-threads 2 --nodes 0 --reps 2
           --mem-gb 12 --timeout-scale 0.25
       - name: Tables
         if: always()

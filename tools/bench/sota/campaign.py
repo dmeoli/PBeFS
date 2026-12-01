@@ -461,9 +461,11 @@ def plan(args):
                      [bins + '/pbnf-tiles_search', 'hdastar-32-%d' % t],
                      'pbnf', burns, False),
                 ]
-                # the ring of tokens that ends HDAstarCombMPI never closes
-                # with 2 processes
-                if t >= 3:
+                # the ring of tokens that ends HDAstarCombMPI does not
+                # always close (never with 2 processes, and on easy
+                # instances with 3), so that its runs are made only on
+                # request
+                if args.hda_mpi and t >= 3:
                     p.append(('hda-mpi', 'Z', [bins + '/hda-mpi', korf,
                                               str(i), '0', c], 'hda-mpi',
                               None, True))
@@ -1045,6 +1047,8 @@ def main():
     a.add_argument('--rubik-threads', default='16,96,192')
     a.add_argument('--rubik-cap', type=float, default=8.0,
                    help='hours of a run of the cube')
+    a.add_argument('--hda-mpi', action='store_true',
+                   help='also the HDA* over MPI of Jinnai and Fukunaga')
     a.add_argument('--small', action='store_true')
     args = a.parse_args()
     args.work = os.path.realpath(args.work)

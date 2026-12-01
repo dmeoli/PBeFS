@@ -39,6 +39,8 @@
  * needs; child( n , k ) gives the child k of a node without evaluating it,
  * for the searches that rebuild a node from a path or an interval, but not
  * with the dynamic branching, whose tree depends on the incumbent.
+ * set_time() changes a time and returns the typed modifications that tell
+ * an incremental search what changed [see IncrementalBranchAndBound].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -64,15 +66,19 @@
 
 #include <cstdint>
 
+#include <iterator>
+
 #include <numeric>
 
 #include <optional>
+
+#include <random>
 
 #include <stdexcept>
 
 #include <vector>
 
-#include "PBeFS/bnb/BranchAndBound.h"
+#include "PBeFS/bnb/BBModifications.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -177,6 +183,22 @@ struct Flowshop {
     f.p[ std::size_t( k ) * std::size_t( f.n ) + std::size_t( j ) ] =
      1 + int( u * 99 );
     }
+  f.prepare();
+  return( f );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// a random instance of n jobs and m machines, the times uniform in
+ /// [ 1 , 99 ]
+
+ static Flowshop random( int n , int m , std::uint64_t seed ) {
+  std::mt19937_64 gen( seed );
+  Flowshop f;
+  f.n = n;
+  f.m = m;
+  f.p.resize( std::size_t( n ) * std::size_t( m ) );
+  for( auto & x : f.p )
+   x = 1 + int( random_below( gen , 99 ) );
   f.prepare();
   return( f );
   }
@@ -349,6 +371,34 @@ struct Flowshop {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// brings the times of the head and of the tail of x up to date with the
+ /// processing times, after a change of p (and a call of prepare()), and
+ /// forgets the bound of x, e.g., for a node kept by an incremental search
+ /// [see IncrementalBranchAndBound]
+
+ void update( node_type & x ) const {
+  x.front.assign( std::size_t( m ) , 0 );
+  x.back.assign( std::size_t( m ) , 0 );
+  for( int i = 0 ; i < x.l1 ; ++i ) {
+   const int j = x.perm[ std::size_t( i ) ];
+   x.front[ 0 ] += time( 0 , j );
+   for( int k = 1 ; k < m ; ++k )
+    x.front[ std::size_t( k ) ] = std::max( x.front[ std::size_t( k ) ] ,
+                                            x.front[ std::size_t( k - 1 ) ] ) +
+                                  time( k , j );
+   }
+  for( int i = n - 1 ; i >= n - x.l2 ; --i ) {
+   const int j = x.perm[ std::size_t( i ) ];
+   x.back[ std::size_t( m - 1 ) ] += time( m - 1 , j );
+   for( int k = m - 2 ; k >= 0 ; --k )
+    x.back[ std::size_t( k ) ] = std::max( x.back[ std::size_t( k ) ] ,
+                                           x.back[ std::size_t( k + 1 ) ] ) +
+                                 time( k , j );
+   }
+  x.lb = -1;
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the positions in x.perm of the unscheduled jobs, by increasing job
 
  [[nodiscard]] std::vector< int > free_positions( const node_type & x ) const {
@@ -448,6 +498,63 @@ struct Flowshop {
   };  // end( struct( Worker ) )
 
  Worker make_worker( unsigned ) const { return( Worker{ this } ); }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// a modification of the problem [see BBModifications.h]
+
+ using Modification = BBModification< node_type , int >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the time of the job j on the machine k to t, returning the events
+ /// that tell the change to an incremental search [see
+ /// IncrementalBranchAndBound]: the objective changes everywhere, the
+ /// makespan of a sequence rising by at most the rise of the time and
+ /// falling by at most its fall, so that the bounds hold if the time rises
+ /// and fall by the fall otherwise, and the nodes are brought up to date
+ /// [see update()] by the problem, which must outlive the events
+
+ std::vector< Modification > set_time( int k , int j , int t ) {
+  std::vector< Modification > ev;
+  const int d = t - time( k , j );
+  if( d == 0 )
+   return( ev );
+  p[ std::size_t( k ) * std::size_t( n ) + std::size_t( j ) ] = t;
+  prepare();
+  ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr ,
+                 [ c = std::min( d , 0 ) ]( const node_type & ) {
+                  return( std::optional< int >( c ) );
+                  } } );
+  ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & x ) {
+                 update( x );
+                 } } );
+  return( ev );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the makespan of the complete sequence of n with the times as they are
+ /// now, nothing if n is not complete, e.g., to tell the new value of an
+ /// incumbent [see BBIncumbentRevalued]
+
+ [[nodiscard]] std::optional< int > revalue( const node_type & x ) const {
+  if( x.l1 + x.l2 != n )
+   return( std::nullopt );
+  return( makespan( x.perm ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// k times set at random in [ 1 , 99 ], with their events
+
+ std::vector< Modification > random_changes( std::mt19937_64 & gen ,
+                                             std::size_t k ) {
+  std::vector< Modification > ev;
+  for( std::size_t i = 0 ; i < k ; ++i ) {
+   auto e = set_time( int( random_below( gen , std::uint64_t( m ) ) ) ,
+                      int( random_below( gen , std::uint64_t( n ) ) ) ,
+                      1 + int( random_below( gen , 99 ) ) );
+   std::move( e.begin() , e.end() , std::back_inserter( ev ) );
+   }
+  return( ev );
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the child k of x, for a branching that does not depend on the

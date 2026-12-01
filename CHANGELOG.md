@@ -125,6 +125,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts the evaluations and the moves against a textbook best-first search;
   the cases bb-local and bb-affinity-thread, -openmp and -fastflow
 
+- the incremental Branch-and-Bound: IncrementalBranchAndBound keeps the
+  leaves of its searches and, after a batch of typed modifications of the
+  problem (BBModifications.h: BBRegionRestricted, BBRegionEnlarged,
+  BBObjectiveChanged with an optional correction of the bounds,
+  BBBoundsInvalidated, BBIncumbentInvalidated, BBIncumbentRevalued and
+  BBNodesUpdated, each with a test of the nodes it concerns, coalesced
+  within the batch by BBBatch), repairs each leaf by the rule of each event
+  and searches only the subtrees it reopens, by any scheme of
+  BranchAndBoundScheme.h, the repair split among the workers, or by the
+  rule of the whole batch (BBRepair::per_batch); the leaves keep the
+  feasible value of their evaluation (BBLeaf::value), which gives the next
+  search a starting incumbent when the batch drops the incumbent, and a
+  feasible leaf with no child has that value as its bound; the knapsack
+  (set_capacity(), set_profit()), the clique (remove_edge(), whose nodes
+  are infeasible when their vertices are no longer a clique) and the
+  flowshop (set_time(), update()) tell their changes, BitGraph::random() and
+  Flowshop::random() give random instances, BranchAndBoundBench --changes
+  counts the nodes evaluated by the two repairs and by a search from the
+  root after each batch of random changes, the cases bb-inc, bb-inc-thread,
+  bb-inc-openmp and bb-inc-fastflow of the tester check every re-solve
+  against a search from the root, and section 13.12 of the manual states
+  the rules of the events and proves the re-solve (the later sections of
+  chapter 13 renumbered)
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

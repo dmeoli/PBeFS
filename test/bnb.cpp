@@ -459,19 +459,6 @@ void test_bb_checkpoint( const std::string & )
 
 namespace {
 
-Flowshop random_flowshop( int n , int m , std::uint64_t seed )
-{
- std::mt19937_64 gen( seed );
- Flowshop f;
- f.n = n;
- f.m = m;
- f.p.resize( std::size_t( n * m ) );
- for( auto & x : f.p )
-  x = 1 + int( random_below( gen , 99 ) );
- f.prepare();
- return( f );
- }
-
 int brute_flowshop( const Flowshop & f )
 {
  std::vector< std::uint16_t > s( std::size_t( f.n ) );
@@ -526,7 +513,7 @@ void test_bb_interval( const std::string & )
 {
  const std::string ex = ex_name< Executor >();
  for( std::uint64_t seed = 1 ; seed <= 4 ; ++seed ) {
-  Flowshop f = random_flowshop( 7 , 3 + int( seed % 2 ) , seed );
+  Flowshop f = Flowshop::random( 7 , 3 + int( seed % 2 ) , seed );
   f.branching = seed % 2 ? Flowshop::Branching::forward
                          : Flowshop::Branching::alternate;
   f.bound = seed < 3 ? Flowshop::Bound::one_machine
@@ -629,17 +616,6 @@ std::size_t bron_kerbosch( const BitGraph & g )
  return( best );
  }
 
-BitGraph random_graph( std::size_t n , unsigned pct , std::uint64_t seed )
-{
- std::mt19937_64 gen( seed );
- BitGraph g( n );
- for( std::size_t i = 0 ; i < n ; ++i )
-  for( std::size_t j = i + 1 ; j < n ; ++j )
-   if( random_below( gen , 100 ) < pct )
-    g.add_edge( i , j );
- return( g );
- }
-
 // the number of the injections of the pattern into the target that map
 // edges to edges (and non-edges to non-edges if induced)
 long count_embeddings( const BitGraph & pa , const BitGraph & ta ,
@@ -681,8 +657,7 @@ void test_bb_domains( const std::string & data )
  // light run [see light_run()] the densest graph and the search of
  // brock200_1 are left out, the file is only read
  for( std::uint64_t s = 1 ; s <= ( light_run() ? 3 : 4 ) ; ++s ) {
-  const BitGraph g = random_graph( 40 + 10 * s , 30 + 15 * unsigned( s ) ,
-                                   s );
+  const BitGraph g = BitGraph::random( 40 + 10 * s , 30 + 15 * s , s );
   const MaxClique mc( g );
   const auto r = parallel_branch_and_bound( mc , BBScheme::shared ,
                                             BasicParallelBBOptions< int >() );
@@ -713,8 +688,8 @@ void test_bb_domains( const std::string & data )
  // the common subgraphs: against the cliques of the modular product
  for( std::uint64_t s = 1 ; s <= 4 ; ++s ) {
   MaxCommonSubgraph mcs;
-  mcs.g = random_graph( 7 + s % 2 , 40 , s );
-  mcs.h = random_graph( 8 , 50 , 10 + s );
+  mcs.g = BitGraph::random( 7 + s % 2 , 40 , s );
+  mcs.h = BitGraph::random( 8 , 50 , 10 + s );
   const MaxClique mp( mcs.modular_product() );
   const auto c = branch_and_bound( mp );
   for( const BBScheme sc : { BBScheme::sequential ,
@@ -734,8 +709,8 @@ void test_bb_domains( const std::string & data )
  // the subgraph isomorphisms: decide and count against the enumeration
  for( std::uint64_t s = 1 ; s <= 6 ; ++s ) {
   SubgraphIsomorphism si;
-  si.target = random_graph( 9 , 45 , 20 + s );
-  si.pattern = random_graph( 4 + s % 2 , 50 , 40 + s );
+  si.target = BitGraph::random( 9 , 45 , 20 + s );
+  si.pattern = BitGraph::random( 4 + s % 2 , 50 , 40 + s );
   si.induced = ( s % 3 == 0 );
   const long cnt = count_embeddings( si.pattern , si.target , si.induced );
   for( const BBScheme sc : { BBScheme::sequential , BBScheme::shared ,
@@ -781,7 +756,7 @@ void test_bb_domains( const std::string & data )
  // the flowshops: small ones against the enumeration, every bound and
  // branching, and ta001 with the two-machine bound
  for( std::uint64_t s = 1 ; s <= 4 ; ++s ) {
-  Flowshop f = random_flowshop( 7 , 4 , 50 + s );
+  Flowshop f = Flowshop::random( 7 , 4 , 50 + s );
   const int opt = brute_flowshop( f );
   for( const auto bd : { Flowshop::Bound::one_machine ,
                          Flowshop::Bound::two_machine } )
@@ -1005,7 +980,7 @@ void test_bb_throw( const std::string & )
 {
  const std::string ex = ex_name< Executor >();
  const Knapsack kp = small_knapsacks().at( 2 );
- const Flowshop f = random_flowshop( 7 , 4 , 3 );
+ const Flowshop f = Flowshop::random( 7 , 4 , 3 );
  for( const Throw & t : throws ) {
   const std::string tag = throw_name( t ) + " on " + ex;
   std::atomic< std::uint64_t > calls{ 0 };

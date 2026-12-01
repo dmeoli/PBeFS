@@ -23,8 +23,10 @@
  * and started by a race [see RacingBranchAndBound.h], and
  * IntervalBranchAndBound, by the work stealing of intervals of leaves [see
  * IntervalBranchAndBound.h]; any of them can run in segments with
- * checkpoints [see BBCheckpoint.h], and the master-hub-worker search over
- * MPI is MPIHubBranchAndBound.h. Knapsack, UTS, MaxClique,
+ * checkpoints [see BBCheckpoint.h] or keep its tree and search again only
+ * what a batch of typed modifications of the problem reopens [see
+ * IncrementalBranchAndBound.h and BBModifications.h], and the
+ * master-hub-worker search over MPI is MPIHubBranchAndBound.h. Knapsack, UTS, MaxClique,
  * MaxCommonSubgraph, SubgraphIsomorphism, QAP and Flowshop are problems to
  * try them on.
  *
@@ -71,6 +73,8 @@
 #include "PBeFS/bnb/IntervalBranchAndBound.h"
 
 #include "PBeFS/bnb/BBCheckpoint.h"
+
+#include "PBeFS/bnb/IncrementalBranchAndBound.h"
 
 #include "PBeFS/bnb/Knapsack.h"
 

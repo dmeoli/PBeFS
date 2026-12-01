@@ -22,6 +22,10 @@
  * \f$ |C| + c \f$, so that the estimates do not increase and a search with
  * BBOptions::prune_level stops at the first child pruned. The children come
  * one at a time [see BBCursor], built only when the search asks for them.
+ * remove_edge() removes an edge and returns the typed modification that
+ * tells an incremental search what changed [see
+ * IncrementalBranchAndBound]; a node whose vertices are no longer a clique
+ * is then found infeasible.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -49,9 +53,13 @@
 
 #include <fstream>
 
+#include <iterator>
+
 #include <numeric>
 
 #include <optional>
+
+#include <random>
 
 #include <sstream>
 
@@ -63,7 +71,7 @@
 
 #include <vector>
 
-#include "PBeFS/bnb/BranchAndBound.h"
+#include "PBeFS/bnb/BBModifications.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -193,6 +201,18 @@ struct BitGraph {
   return( g );
   }
 
+ /// a random graph of n vertices, each edge there with the given percent
+ static BitGraph random( std::size_t n , std::size_t pct ,
+                         std::uint64_t seed ) {
+  std::mt19937_64 gen( seed );
+  BitGraph g( n );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   for( std::size_t j = i + 1 ; j < n ; ++j )
+    if( random_below( gen , 100 ) < pct )
+     g.add_edge( i , j );
+  return( g );
+  }
+
  /// the graph with the vertices renumbered by decreasing degree, the lower
  /// number first on ties; order[ i ] is the old number of the vertex i
  BitGraph by_degree( std::vector< std::size_t > & order ) const {
@@ -252,8 +272,16 @@ struct MaxClique {
   }
 
  /// colors P greedily, the bound being the size of the clique plus the
- /// colors, its size a feasible value
+ /// colors, its size a feasible value; the node is infeasible if C is not
+ /// a clique of g, which happens only to a node made before edges were
+ /// removed from g (e.g., one kept by an incremental search [see
+ /// IncrementalBranchAndBound])
  BasicEvaluation< int > evaluate( node_type & n ) const {
+  if( ! check( n ) ) {
+   BasicEvaluation< int > e;
+   e.infeasible = true;
+   return( e );
+   }
   n.order.clear();
   n.color.clear();
   BitSet left = n.p;
@@ -319,6 +347,58 @@ struct MaxClique {
     if( ! g.edge( n.clique[ i ] , n.clique[ j ] ) )
      return( false );
   return( true );
+  }
+
+ /// a modification of the problem [see BBModifications.h]
+ using Modification = BBModification< node_type , int >;
+
+ /// removes the edge ( u , v ) of g (numbered as in g), returning the event
+ /// that tells the change to an incremental search [see
+ /// IncrementalBranchAndBound]: a restriction of the nodes whose clique
+ /// and candidates hold both u and v, none if there is no such edge
+ std::vector< Modification > remove_edge( std::size_t u , std::size_t v ) {
+  std::vector< Modification > ev;
+  if( ( u == v ) || ! g.edge( u , v ) )
+   return( ev );
+  g.adj[ u ].reset( v );
+  g.adj[ v ].reset( u );
+  ev.push_back( BBRegionRestricted< node_type , int >{
+                 [ u , v ]( const node_type & n ) {
+                  const auto in = [ & ]( std::size_t x ) {
+                   return( n.p.test( x ) ||
+                           ( std::find( n.clique.begin() , n.clique.end() ,
+                                        std::uint32_t( x ) ) !=
+                             n.clique.end() ) );
+                   };
+                  return( in( u ) && in( v ) );
+                  } } );
+  return( ev );
+  }
+
+ /// the value of the clique of n in the graph as it is now, if it is
+ /// still a clique, e.g., to tell the new value of an incumbent [see
+ /// BBIncumbentRevalued]
+ std::optional< int > revalue( const node_type & n ) const {
+  if( ! check( n ) )
+   return( std::nullopt );
+  return( int( n.clique.size() ) );
+  }
+
+ /// k edges of g removed at random, with their events
+ std::vector< Modification > random_changes( std::mt19937_64 & gen ,
+                                             std::size_t k ) {
+  std::vector< Modification > ev;
+  for( std::size_t i = 0 ; ( i < k ) && ( g.n > 1 ) ; ++i )
+   for( int t = 0 ; t < 64 ; ++t ) {   // a few draws to meet an edge
+    const std::size_t u = std::size_t( random_below( gen , g.n ) );
+    const std::size_t v = std::size_t( random_below( gen , g.n ) );
+    auto e = remove_edge( u , v );
+    if( ! e.empty() ) {
+     std::move( e.begin() , e.end() , std::back_inserter( ev ) );
+     break;
+     }
+    }
+  return( ev );
   }
 
  };  // end( struct( MaxClique ) )

@@ -38,7 +38,11 @@
 
 #include <cstring>
 
+#include <iterator>
+
 #include <limits>
+
+#include <optional>
 
 #include <random>
 
@@ -50,7 +54,7 @@
 
 #include <vector>
 
-#include "PBeFS/bnb/BranchAndBound.h"
+#include "PBeFS/bnb/BBModifications.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -74,7 +78,9 @@ namespace PBeFS_di_unipi_it
  * an integer type V the bound is rounded down, which is still a bound since
  * the profits are integer, so that a node whose bound rounds down to the
  * incumbent is pruned. The nodes travel between the processes of MPI by
- * serialize() and deserialize(). */
+ * serialize() and deserialize(). set_capacity() and set_profit() change
+ * the data and return the typed modifications that tell an incremental
+ * search what changed [see IncrementalBranchAndBound]. */
 
 template< class V = double >
 struct BasicKnapsack {
@@ -250,6 +256,125 @@ struct BasicKnapsack {
    }
   kp.cap = tw / 2;
   return( kp );
+  }
+
+ /// a modification of the problem [see BBModifications.h]
+ using Modification = BBModification< node_type , V >;
+
+ /// the profits that the item j may take with the items still sorted by
+ /// decreasing ratio of profit to weight, which the bound needs
+ std::pair< long , long > profit_range( std::size_t j ) const {
+  const long lo = j + 1 < p.size() ?
+                  ( p[ j + 1 ] * w[ j ] + w[ j + 1 ] - 1 ) / w[ j + 1 ] : 1;
+  const long hi = j > 0 ? p[ j - 1 ] * w[ j ] / w[ j - 1 ] : 2 * p[ j ];
+  return( std::pair( std::max( lo , 1L ) , hi ) );
+  }
+
+ /// sets the capacity to c, returning the events that tell the change to
+ /// an incremental search [see IncrementalBranchAndBound]: a restriction
+ /// if c is smaller, of the nodes some completion of which no longer fits,
+ /// and an enlargement if c is larger, of the nodes that fit in c and some
+ /// completion of which did not fit, the bound of each node raised by the
+ /// extra capacity times the ratio of its first free item, which raises
+ /// its fractional bound by no more (and every bound of the tree is the
+ /// fractional bound of the node or of an ancestor, or of a child itself
+ /// with explicit_children); throws std::logic_error for an enlargement
+ /// without explicit_children, whose children that did not fit were never
+ /// generated
+ std::vector< Modification > set_capacity( long c ) {
+  std::vector< Modification > ev;
+  if( c == cap )
+   return( ev );
+  std::vector< long > rest( w.size() + 1 , 0 );   // the weight of i, ...
+  for( std::size_t i = w.size() ; i-- > 0 ; )
+   rest[ i ] = rest[ i + 1 ] + w[ i ];
+  if( c < cap )
+   ev.push_back( BBRegionRestricted< node_type , V >{
+                  [ rest , c ]( const node_type & n ) {
+                   return( n.weight + rest[ n.k ] > c );
+                   } } );
+  else {
+   if( ! explicit_children )
+    throw( std::logic_error( "BasicKnapsack::set_capacity: a larger "
+                             "capacity needs explicit_children" ) );
+   const long d = c - cap , old = cap;
+   ev.push_back( BBRegionEnlarged< node_type , V >{
+                  [ rest , c , old ]( const node_type & n ) {
+                   return( ( n.weight <= c ) && ( n.weight + rest[ n.k ] >
+                                                  old ) );
+                   } ,
+                  [ pp = p , ww = w , d ]( const node_type & n , V b )
+                  -> std::optional< V > {
+                   if( n.k == pp.size() )
+                    return( b );
+                   if constexpr( std::is_integral_v< V > )
+                    return( V( b + ( d * pp[ n.k ] + ww[ n.k ] - 1 ) /
+                                   ww[ n.k ] ) );
+                   else
+                    return( V( b + double( d ) * double( pp[ n.k ] ) /
+                                   double( ww[ n.k ] ) ) );
+                   } } );
+   }
+  cap = c;
+  return( ev );
+  }
+
+ /// sets the profit of the item j to pj, which must be in its
+ /// profit_range( j ), returning the events that tell the change: the
+ /// objective changes on the nodes that do not leave j out, by exactly the
+ /// change of the profit if they take it and by at most it otherwise, and
+ /// the profits stored in the nodes are recomputed (by the problem, which
+ /// must outlive the events); throws std::invalid_argument if pj is out of
+ /// the range
+ std::vector< Modification > set_profit( std::size_t j , long pj ) {
+  const auto [ lo , hi ] = profit_range( j );
+  if( ( pj < lo ) || ( pj > hi ) )
+   throw( std::invalid_argument( "BasicKnapsack::set_profit: the items "
+                                 "would not be sorted" ) );
+  std::vector< Modification > ev;
+  const long d = pj - p[ j ];
+  if( d == 0 )
+   return( ev );
+  ev.push_back( BBObjectiveChanged< node_type , V >{
+                 [ j ]( const node_type & n ) {
+                  return( ( n.k <= j ) || n.x[ j ] );
+                  } ,
+                 [ j , d ]( const node_type & n ) -> std::optional< V > {
+                  return( V( n.k > j ? d : std::max( d , 0L ) ) );
+                  } } );
+  ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & n ) {
+                 n.profit = 0;
+                 for( std::size_t i = 0 ; i < n.k ; ++i )
+                  if( n.x[ i ] )
+                   n.profit += p[ i ];
+                 } } );
+  p[ j ] = pj;
+  return( ev );
+  }
+
+ /// k random changes of the data, with their events: a capacity lowered
+ /// by up to 5% (raised, with explicit_children), or the profit of a
+ /// random item drawn in its range
+ std::vector< Modification > random_changes( std::mt19937_64 & gen ,
+                                             std::size_t k ) {
+  std::vector< Modification > ev;
+  for( std::size_t i = 0 ; i < k ; ++i ) {
+   std::vector< Modification > e;
+   const auto kind = random_below( gen , explicit_children ? 3 : 2 );
+   if( kind == 1 ) {
+    const std::size_t j = std::size_t( random_below( gen , p.size() ) );
+    const auto [ lo , hi ] = profit_range( j );
+    e = set_profit( j , lo + long( random_below( gen ,
+                                       std::uint64_t( hi - lo + 1 ) ) ) );
+    }
+   else {
+    const long d = 1 + long( random_below( gen ,
+                                std::uint64_t( std::max( cap / 20 , 1L ) ) ) );
+    e = set_capacity( kind == 0 ? std::max( cap - d , 0L ) : cap + d );
+    }
+   std::move( e.begin() , e.end() , std::back_inserter( ev ) );
+   }
+  return( ev );
   }
 
  // true if n is a node of value v: its greedy completion fits and gives v

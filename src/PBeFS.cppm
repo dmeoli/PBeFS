@@ -699,6 +699,19 @@ using PBeFS_di_unipi_it::bb_read_checkpoint;
 using PBeFS_di_unipi_it::bb_write_checkpoint;
 using PBeFS_di_unipi_it::checkpointed_branch_and_bound;
 
+// bnb/BBModifications.h
+using PBeFS_di_unipi_it::BBBatch;
+using PBeFS_di_unipi_it::BBBoundsInvalidated;
+using PBeFS_di_unipi_it::BBIncumbentInvalidated;
+using PBeFS_di_unipi_it::BBIncumbentRevalued;
+using PBeFS_di_unipi_it::BBModification;
+using PBeFS_di_unipi_it::BBNodeTest;
+using PBeFS_di_unipi_it::BBNodeValue;
+using PBeFS_di_unipi_it::BBNodesUpdated;
+using PBeFS_di_unipi_it::BBObjectiveChanged;
+using PBeFS_di_unipi_it::BBRegionEnlarged;
+using PBeFS_di_unipi_it::BBRegionRestricted;
+
 // bnb/BranchAndBound.h
 using PBeFS_di_unipi_it::BBChild;
 using PBeFS_di_unipi_it::BBCursor;
@@ -741,6 +754,11 @@ using PBeFS_di_unipi_it::FarmBranchAndBound;
 
 // bnb/Flowshop.h
 using PBeFS_di_unipi_it::Flowshop;
+
+// bnb/IncrementalBranchAndBound.h
+using PBeFS_di_unipi_it::BBRepair;
+using PBeFS_di_unipi_it::BBRepairStats;
+using PBeFS_di_unipi_it::IncrementalBranchAndBound;
 
 // bnb/IntervalBranchAndBound.h
 using PBeFS_di_unipi_it::IntervalBranchAndBound;

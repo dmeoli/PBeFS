@@ -191,12 +191,19 @@ enum class BBMode {
  };
 //! [branch-and-bound-sig-mode]
 
+template< class V > struct BBValueTraits;
+
 /// a leaf of the tree explored, or a node to start a search from
 /** The bound is in the sense of the problem: \f$ -\infty \f$
  * (\f$ +\infty \f$ for a maximization) if none is known, \f$ +\infty \f$
  * (\f$ -\infty \f$) for an infeasible leaf. A pruned or open leaf may not
  * have been evaluated, its bound being then that of its parent or its
- * estimate. */
+ * estimate. The bound of a feasible leaf with no child is its feasible
+ * value, which is then the least of its subset, or the bound of its
+ * evaluation if larger. value is the feasible value that
+ * the evaluation of the leaf gave, i.e., the value of an element of its
+ * subset, and none() of BBValueTraits if it gave none or if the leaf was
+ * not evaluated; a search started from the leaf does not look at it. */
 
 template< class Node , class V = double >
 struct BBLeaf {
@@ -204,6 +211,7 @@ struct BBLeaf {
  V bound;                                  ///< its bound
  unsigned depth = 0;                       ///< its depth in the tree
  BBLeafKind kind = BBLeafKind::open;       ///< why it is a leaf
+ V value = BBValueTraits< V >::none();     ///< its feasible value, if any
  };
 
 /// a child of a node, with its estimate and, if the evaluator found one
@@ -1145,14 +1153,15 @@ struct BBFrontier {
   }
 
  /// adds the leaf n of bound b (in the minimization), lowering low unless
- /// the subtree of n holds no better solution than its own
+ /// the subtree of n holds no better solution than its own, with the
+ /// feasible value v (in the minimization) of its evaluation, if any
  void add( Node && n , V b , unsigned depth , BBLeafKind kind ,
-           bool lower = true ) {
+           bool lower = true , V v = BBValueTraits< V >::none() ) {
   if( lower )
    note( b , kind );
   if( kept( kind ) )
    leaves.push_back( BBLeaf< Node , V >{ std::move( n ) , b , depth ,
-                                         kind } );
+                                         kind , v } );
   }
 
  /// adds all the nodes of q as leaves of the given kind, returning their
@@ -1177,11 +1186,15 @@ struct BBFrontier {
   o.leaves.clear();
   }
 
- /// moves the leaves, with their bounds turned to the sense of P, into v
+ /// moves the leaves, with their bounds and values turned to the sense of
+ /// P, into v
  template< class P >
  void take( std::vector< BBLeaf< Node , V > > & v ) {
-  for( auto & l : leaves )
+  for( auto & l : leaves ) {
    l.bound = bb_signed< P >( l.bound );
+   if( BBValueTraits< V >::finite( l.value ) )
+    l.value = bb_signed< P >( l.value );
+   }
   v = std::move( leaves );
   leaves.clear();
   }
@@ -1319,8 +1332,10 @@ auto bb_children( W & w , const typename P::node_type & n )
 /// minimization) if it is to be branched, nothing if it is a leaf
 /** inc is the incumbent value (in the minimization), improve( v , n ) offers
  * the feasible value v of the node n, and n is moved to fr if it is a leaf
- * [see BBFrontier]; kind is set to the kind of leaf that n is if it has no
- * child, feasible if it gave a feasible value and pruned otherwise. */
+ * [see BBFrontier], with its feasible value if it gave one; kind is set to
+ * the kind of leaf that n is if it has no child, feasible if it gave a
+ * feasible value and pruned otherwise, and *value, if value is given, to
+ * that feasible value (in the minimization), none() if there is none. */
 
 template< BranchAndBound P , class W , class Inc , class Improve >
 std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
@@ -1331,10 +1346,14 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
                     const BasicBBOptions< bb_value_t< P > > & o ,
                                               BBStats & st ,
                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
-                                              BBLeafKind & kind )
+                                              BBLeafKind & kind ,
+                                              bb_value_t< P > * value =
+                                                                   nullptr )
 {
  using V = bb_value_t< P >;
  const V inf = BBValueTraits< V >::infinity();
+ if( value )
+  *value = BBValueTraits< V >::none();
  if( bb_prunable< P >( bound , inc() , o ) ) {
   ++st.pruned_extracted;
   fr.add( std::move( n ) , bound , depth , BBLeafKind::pruned );
@@ -1349,15 +1368,19 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
   return( std::nullopt );
   }
  const V b = std::max( bound , bb_signed< P >( e.bound ) );
+ V fv = BBValueTraits< V >::none();
  if( e.feasible ) {
   ++st.solutions;
-  if( improve( bb_signed< P >( *e.feasible ) , n ) )
+  fv = bb_signed< P >( V( *e.feasible ) );
+  if( value )
+   *value = fv;
+  if( improve( fv , n ) )
    ++st.incumbents;
   }
  kind = e.feasible ? BBLeafKind::feasible : BBLeafKind::pruned;
  if( bb_prunable< P >( b , inc() , o ) ) {
   ++st.pruned_evaluated;
-  fr.add( std::move( n ) , b , depth , kind );
+  fr.add( std::move( n ) , b , depth , kind , true , fv );
   return( std::nullopt );
   }
  return( b );
@@ -1411,9 +1434,10 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
  using Node = typename P::node_type;
  using V = bb_value_t< P >;
  BBLeafKind kind = BBLeafKind::pruned;
+ V fv;
  const std::optional< V > ob = bb_evaluate< P >( n , bound , depth , w , inc ,
                                                  improve , o , st , fr ,
-                                                 kind );
+                                                 kind , & fv );
  if( ! ob )
   return;
  const V b = *ob;
@@ -1437,8 +1461,11 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
    }
   push( std::move( m ) , *cb , depth + 1 );
   } );
- if( st.generated == g )                // no children: its subtree is n
-  fr.add( std::move( n ) , b , depth , kind , false );
+ if( st.generated == g ) {   // no children: its subtree is n, and its
+  const bool f = BBValueTraits< V >::finite( fv );  // value is the least
+  fr.add( std::move( n ) , f ? std::max( b , fv ) : b , depth , kind ,
+          false , fv );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

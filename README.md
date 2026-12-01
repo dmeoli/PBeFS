@@ -801,6 +801,21 @@ gap also when a node or time limit stops it. On request, the `Solution` also
 holds the leaves of the tree explored. A search can start from any set of nodes
 instead of the root, which allows one to reoptimize after a change of the data
 that leaves the branching valid, or to resume a search stopped by a limit.
+`IncrementalBranchAndBound` makes this reoptimization incremental, in the
+manner of LPA* [[54]](#ref-54): it keeps the leaves of its searches with their
+bounds, kinds and feasible values, the caller tells each change of its data as
+a typed modification of `BBModifications.h` (a region restricted or enlarged,
+an objective changed with an optional correction of the bounds, bounds
+forgotten, the incumbent invalidated or revalued, the nodes updated), each
+carrying a test of the nodes it may concern, and before the next search each
+leaf is repaired by the rule of each event that concerns it, so that only the
+subtrees whose bound is no longer known to be prunable are searched again, by
+any of the schemes below, with the repair split among the workers. The value
+and the bound are those of a search from the root of the changed problem
+(theorem 13.27 of the manual), which the tests check on sequences of random
+changes of the knapsack, the clique and the flowshop, and
+`BranchAndBoundBench --changes` counts the nodes evaluated against a search
+from the root and against the reoptimization of the whole tree by hand.
 
 The search is sequential (`branch_and_bound( p , options )`), or parallel in
 one of the following schemes, the first three on the three runtimes:

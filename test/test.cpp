@@ -113,6 +113,16 @@ void test_bb_modes( const std::string & );
 void test_bb_race( const std::string & );
 void test_bb_checkpoint( const std::string & );
 void test_bb_domains( const std::string & );
+
+// the incremental B&B [see incbnb.cpp]
+void test_bb_incremental( const std::string & );
+void test_bb_incremental_thread( const std::string & );
+#ifdef PBEFS_HAS_OPENMP
+ void test_bb_incremental_openmp( const std::string & );
+#endif
+#ifdef PBEFS_HAS_FASTFLOW
+ void test_bb_incremental_fastflow( const std::string & );
+#endif
 #ifdef PBEFS_HAS_OPENMP
  void test_bb_skeleton_openmp( const std::string & );
  void test_bb_interval_openmp( const std::string & );
@@ -268,6 +278,8 @@ static const std::vector< Case > cases = {
  { "bb-affinity-thread" , "-" , test_bb_affinity_thread } ,
  { "bb-checkpoint" , "-" , test_bb_checkpoint } ,
  { "bb-domains" , "-" , test_bb_domains } ,
+ { "bb-inc" , "-" , test_bb_incremental } ,
+ { "bb-inc-thread" , "-" , test_bb_incremental_thread } ,
  { "moa" , "-" , test_moa } ,
  { "moa-thread" , "-" , test_moa_thread } ,
  { "oversub-thread" , "-" , test_oversubscribed< ADS::ThreadPool > } ,
@@ -296,6 +308,7 @@ static const std::vector< Case > cases = {
   { "bb-affinity-openmp" , "openmp" , test_bb_affinity_openmp } ,
   { "bb-farm-openmp" , "openmp" ,
     test_bb_parallel< 2 , ADS::OpenMPExecutor > } ,
+  { "bb-inc-openmp" , "openmp" , test_bb_incremental_openmp } ,
   { "farm-openmp" , "openmp" , test_farm< ADS::OpenMPExecutor > } ,
   { "bounded-openmp" , "openmp" , test_bounded< ADS::OpenMPExecutor > } ,
   { "pida-openmp" , "openmp" , test_pida< ADS::OpenMPExecutor > } ,
@@ -350,6 +363,7 @@ static const std::vector< Case > cases = {
   { "bb-ivm-fastflow" , "fastflow" , test_bb_interval_fastflow } ,
   { "bb-throw-fastflow" , "fastflow" , test_bb_throw_fastflow } ,
   { "bb-affinity-fastflow" , "fastflow" , test_bb_affinity_fastflow } ,
+  { "bb-inc-fastflow" , "fastflow" , test_bb_incremental_fastflow } ,
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
   { "oversub-fastflow" , "fastflow" ,
     test_oversubscribed< ADS::FastFlowExecutor > } ,

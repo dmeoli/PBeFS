@@ -24,7 +24,8 @@
  *     --size    <class>:<n>:<r> (knapsack) | <n> (tsp) | t1 | t2 | t3 |
  *               geo:<shape>:<b>:<g>:<seed> | bin:<b>:<m>:<q>:<seed> (uts)
  *               | <np>:<pp>:<nt>:<pt> (sip, mcs: sizes and percents of
- *               the edges of the two random graphs)
+ *               the edges of the two random graphs) | <n>:<pct> (clique
+ *               without --file) | <n>:<m> (a random flowshop)
  *     --file    <file of a DIMACS graph or of QAPLIB> (clique, qap)
  *     --values  double | long     the values of the knapsack (double)
  *     --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
@@ -63,6 +64,8 @@
  *     --limit   <evaluated nodes>                          (none)
  *     --slow    <iterations of busy work per evaluation>   (0)
  *     --repeat  <runs of each instance>                    (1)
+ *     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
+ *               flowshop), the incremental B&B against the root (none)
  *     --header  print the header line
  *
  * The knapsack of class 0, 1 or 2 of Pisinger (uncorrelated, weakly and
@@ -86,6 +89,22 @@
  * nodes of a tree of UTS, the embeddings of a subgraph), and the last
  * column, recomputed, holds the evaluations that rebuild the nodes of the
  * tasks given as paths, or the ancestors of the intervals taken.
+ *
+ * With --changes b:k, the instance is changed b times by k random changes
+ * each (the knapsack, with explicit children, by its capacity and its
+ * profits, the clique, of --size <n>:<pct> a random graph if no --file is
+ * given, by edges removed, the flowshop, of --size <n>:<m> a random one of
+ * n jobs and m machines if given, by its times), and after the
+ * first search and each batch three lines are printed, with the columns
+ * domain, instance, algo, runtime, dist, threads, batch (the index of the
+ * batch), repair, cost, evaluated, branched, generated, seeds, closed,
+ * leaves and restart (1 if the search was from the root [see
+ * IncrementalBranchAndBound::set_restart()]): the repair leaf of
+ * IncrementalBranchAndBound by the rule of each event on each leaf, the
+ * repair batch by the rule of the whole batch
+ * (solve( seeds ) as a caller would do it by hand), and root, the search
+ * from the root of the changed instance, which gives no seeds, closed and
+ * leaves; a value that differs from that of root is an error.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -146,6 +165,7 @@
 #else
  #include "PBeFS/bnb/BBCheckpoint.h"
  #include "PBeFS/bnb/BranchAndBoundScheme.h"
+ #include "PBeFS/bnb/IncrementalBranchAndBound.h"
  #include "PBeFS/bnb/IntervalBranchAndBound.h"
  #ifdef PBEFS_HAS_OPENMP
   #include "ADS/parallel/OpenMPExecutor.h"
@@ -180,7 +200,7 @@ static std::map< std::string , std::string > opt = {
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
  { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
- { "cluster" , "4" } , { "unit" , "32" } };
+ { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -532,14 +552,108 @@ static BBSolution< typename Q::node_type , bb_value_t< Q > > solve(
  #endif
  }
 
+#ifndef PBEFS_BENCH_MPI
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the batches of --changes on q, on the runtime Executor, the changes
+// drawn from seed; throws std::runtime_error if a value differs from that
+// of the search from the root
+
+template< class Executor , class Q >
+static void incremental( const std::string & instance , Q q ,
+                         std::uint64_t seed )
+{
+ using V = bb_value_t< Q >;
+ const auto f = [ & ] {
+  std::vector< std::string > v;
+  std::istringstream in( opt[ "changes" ] );
+  for( std::string x ; std::getline( in , x , ':' ) ; )
+   v.push_back( x );
+  if( v.size() != 2 )
+   throw( std::invalid_argument( "--changes wants <batches>:<changes>" ) );
+  return( v );
+  }();
+ const std::size_t batches = std::stoul( f[ 0 ] ) , k = std::stoul( f[ 1 ] );
+ const auto o = bb_options< V >();
+ const BBScheme s = bb_scheme( opt[ "algo" ] );
+ IncrementalBranchAndBound< Q , Executor > a( q , o , s );
+ IncrementalBranchAndBound< Q , Executor > b( q , o , s ,
+                                             BBRepair::per_batch );
+ std::mt19937_64 gen( seed );
+ const auto line = [ & ]( std::size_t t , const char * repair ,
+                          const auto & sol , const BBRepairStats * r ,
+                          std::size_t leaves ) {
+  std::cout << opt[ "domain" ] << ',' << instance << ',' << opt[ "algo" ]
+            << ',' << opt[ "runtime" ] << ',' << opt[ "select" ] << ','
+            << opt[ "threads" ] << ',' << t << ',' << repair << ','
+            << sol.value << ',' << sol.stats.evaluated << ','
+            << sol.stats.branched << ',' << sol.stats.generated << ',';
+  if( r )
+   std::cout << r->seeds << ',' << r->closed << ',' << leaves << ','
+             << r->restarted;
+  else
+   std::cout << ",,,";
+  std::cout << std::endl;
+  };
+ for( std::size_t t = 0 ; t <= batches ; ++t ) {
+  if( t > 0 )
+   for( const auto & e : q.random_changes( gen , k ) ) {
+    a.on( e );
+    b.on( e );
+    }
+  if constexpr( requires( const typename Q::node_type & n ) {
+                 q.revalue( n ); } )
+   if( t > 0 )
+    for( auto * x : { & a , & b } )
+     if( const auto & n = x->incumbent_node() )
+      if( const std::optional< V > v = q.revalue( *n ) )
+       x->on( BBIncumbentRevalued< V >{ *v } );
+  const std::size_t la = a.size() , lb = b.size();
+  const auto sa = a.solve();
+  const auto sb = b.solve();
+  const auto sr = parallel_branch_and_bound< Q , Executor >( q , s , o );
+  line( t , "leaf" , sa , & a.repair_stats() , la );
+  line( t , "batch" , sb , & b.repair_stats() , lb );
+  line( t , "root" , sr , nullptr , 0 );
+  if( ( sa.feasible() != sr.feasible() ) ||
+      ( sb.feasible() != sr.feasible() ) ||
+      ( sr.feasible() && ( ( sa.value != sr.value ) ||
+                           ( sb.value != sr.value ) ) ) )
+   throw( std::runtime_error( "the incremental value differs from the "
+                              "root one" ) );
+  }
+ }
+#endif
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // runs q --repeat times, the line labeled by instance, the optimum of
 // the instance being best, if known
 
 template< class Q >
 static void run( const std::string & instance , const Q & q ,
-                 std::optional< bb_value_t< Q > > best = std::nullopt )
+                 std::optional< bb_value_t< Q > > best = std::nullopt ,
+                 std::uint64_t seed = 1 )
 {
+ if( ! opt[ "changes" ].empty() ) {
+  #ifndef PBEFS_BENCH_MPI
+   if constexpr( requires( Q & x , std::mt19937_64 & g ) {
+                  x.random_changes( g , 1 ); } ) {
+    const std::string & r = opt[ "runtime" ];
+    if( r == "thread" )
+     return( incremental< ADS::ThreadPool >( instance , q , seed ) );
+    #ifdef PBEFS_HAS_OPENMP
+    if( r == "openmp" )
+     return( incremental< ADS::OpenMPExecutor >( instance , q , seed ) );
+    #endif
+    #ifdef PBEFS_HAS_FASTFLOW
+    if( r == "fastflow" )
+     return( incremental< ADS::FastFlowExecutor >( instance , q , seed ) );
+    #endif
+    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
+    }
+  #endif
+  throw( std::invalid_argument( "--changes is for knapsack, clique and "
+                                "flowshop, without MPI" ) );
+  }
  const int repeat = std::stoi( opt[ "repeat" ] );
  const unsigned long work = std::stoul( opt[ "slow" ] );
  for( int r = 0 ; r < repeat ; ++r )
@@ -595,21 +709,6 @@ static UTS uts_tree( const std::vector< std::string > & f )
                                "bin:..." ) );
  }
 
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// a random graph of n vertices, each edge there with the given percent
-
-static BitGraph random_graph( std::size_t n , std::size_t pct ,
-                              std::uint64_t seed )
-{
- std::mt19937_64 gen( seed );
- BitGraph g( n );
- for( std::size_t i = 0 ; i < n ; ++i )
-  for( std::size_t j = i + 1 ; j < n ; ++j )
-   if( random_below( gen , 100 ) < pct )
-    g.add_edge( i , j );
- return( g );
- }
-
 /*--------------------------------------------------------------------------*/
 /*---------------------------------- MAIN ----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -642,10 +741,16 @@ int main( int argc , char * argv[] )
    MPI_Comm_size( MPI_COMM_WORLD , & np );
    opt[ "threads" ] = std::to_string( np );
   #endif
-  if( header && ( rank == 0 ) )
-   std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,open,"
-                "status,cost,expanded,reexpanded,generated,duplicates,sent,"
-                "messages,stored,LB,CO,seconds,recomputed" << std::endl;
+  if( header && ( rank == 0 ) ) {
+   if( opt[ "changes" ].empty() )
+    std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"
+                 "open,status,cost,expanded,reexpanded,generated,duplicates,"
+                 "sent,messages,stored,LB,CO,seconds,recomputed" << std::endl;
+   else
+    std::cout << "domain,instance,algo,runtime,dist,threads,batch,repair,"
+                 "cost,evaluated,branched,generated,seeds,closed,leaves,"
+                 "restart" << std::endl;
+   }
 
   const auto f = size_fields();
   const std::string & d = opt[ "domain" ];
@@ -654,11 +759,18 @@ int main( int argc , char * argv[] )
    if( d == "knapsack" ) {
     if( f.size() != 3 )
      throw( std::invalid_argument( "--size wants <class>:<n>:<r>" ) );
-    if( opt[ "values" ] == "double" )
-     run( instance , random_knapsack< double >( f , seed ) );
+    const bool ex = ! opt[ "changes" ].empty();
+    if( opt[ "values" ] == "double" ) {
+     auto kp = random_knapsack< double >( f , seed );
+     kp.explicit_children = ex;
+     run( instance , kp , std::nullopt , std::uint64_t( seed ) );
+     }
     else
-     if( opt[ "values" ] == "long" )
-      run( instance , random_knapsack< long >( f , seed ) );
+     if( opt[ "values" ] == "long" ) {
+      auto kp = random_knapsack< long >( f , seed );
+      kp.explicit_children = ex;
+      run( instance , kp , std::nullopt , std::uint64_t( seed ) );
+      }
      else
       throw( std::invalid_argument( "unknown values " + opt[ "values" ] ) );
     }
@@ -675,14 +787,29 @@ int main( int argc , char * argv[] )
      if( d == "uts" )
       run( opt[ "size" ] , uts_tree( f ) );
      else
-      if( d == "clique" )
-       run( opt[ "file" ] , MaxClique( BitGraph::dimacs( opt[ "file" ] ) ) );
+      if( d == "clique" ) {
+       if( ! opt[ "file" ].empty() )
+        run( opt[ "file" ] , MaxClique( BitGraph::dimacs( opt[ "file" ] ) ) ,
+             std::nullopt , std::uint64_t( seed ) );
+       else {
+        if( f.size() != 2 )
+         throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
+        const BitGraph g = BitGraph::random( std::stoul( f[ 0 ] ) ,
+                                             std::stoul( f[ 1 ] ) ,
+                                             std::uint64_t( seed ) );
+        run( instance , MaxClique( g ) , std::nullopt ,
+             std::uint64_t( seed ) );
+        }
+       }
       else
        if( d == "qap" )
         run( opt[ "file" ] , QAP::qaplib( opt[ "file" ] ) );
        else
         if( d == "flowshop" ) {
-         Flowshop fs = Flowshop::taillard( seed );
+         Flowshop fs = Flowshop::taillard( std::max( seed , 1 ) );
+         if( f.size() == 2 )
+          fs = Flowshop::random( std::stoi( f[ 0 ] ) , std::stoi( f[ 1 ] ) ,
+                                 std::uint64_t( seed ) );
          fs.bound = opt[ "bound" ] == "1" ? Flowshop::Bound::one_machine
                                           : Flowshop::Bound::two_machine;
          const std::string & b = opt[ "branch" ];
@@ -694,19 +821,22 @@ int main( int argc , char * argv[] )
          const int best = Flowshop::taillard_optimum( seed );
          char name[ 8 ];
          std::snprintf( name , sizeof( name ) , "ta%03d" , seed );
-         run( name , fs , best > 0 ? std::optional< int >( best )
-                                   : std::nullopt );
+         run( f.size() == 2 ? instance : std::string( name ) , fs ,
+              ( best > 0 ) && ( f.size() != 2 ) ? std::optional< int >( best )
+                                                : std::nullopt ,
+              std::uint64_t( seed ) );
          }
         else
          if( ( d == "sip" ) || ( d == "mcs" ) ) {
           if( f.size() != 4 )
            throw( std::invalid_argument(
                    "--size wants <np>:<pp>:<nt>:<pt>" ) );
-          const BitGraph a = random_graph( std::stoul( f[ 0 ] ) ,
-                                           std::stoul( f[ 1 ] ) , 2 * seed );
-          const BitGraph b = random_graph( std::stoul( f[ 2 ] ) ,
-                                           std::stoul( f[ 3 ] ) ,
-                                           2 * seed + 1 );
+          const BitGraph a = BitGraph::random( std::stoul( f[ 0 ] ) ,
+                                               std::stoul( f[ 1 ] ) ,
+                                               2 * seed );
+          const BitGraph b = BitGraph::random( std::stoul( f[ 2 ] ) ,
+                                               std::stoul( f[ 3 ] ) ,
+                                               2 * seed + 1 );
           if( d == "sip" )
            run( instance , SubgraphIsomorphism{ a , b , false } );
           else
@@ -714,7 +844,8 @@ int main( int argc , char * argv[] )
           }
          else
           throw( std::invalid_argument( "unknown domain " + d ) );
-   if( ( d == "uts" ) || ( d == "clique" ) || ( d == "qap" ) )
+   if( ( d == "uts" ) || ( ( d == "clique" ) && ! opt[ "file" ].empty() ) ||
+       ( d == "qap" ) )
     break;                              // a single instance
    }
   }

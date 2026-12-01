@@ -16,13 +16,15 @@ shared incumbent, the shared and the distributed queues),
 [`BBCheckpoint.h`][BBCheckpoint.h],
 [`MPIHubBranchAndBound.h`][MPIHubBranchAndBound.h],
 [`IntervalBranchAndBound.h`][IntervalBranchAndBound.h],
+[`BBModifications.h`][BBModifications.h],
+[`IncrementalBranchAndBound.h`][IncrementalBranchAndBound.h],
 [`Knapsack.h`][Knapsack.h], [`MaxClique.h`][MaxClique.h],
 [`MaxCommonSubgraph.h`][MaxCommonSubgraph.h],
 [`SubgraphIsomorphism.h`][SubgraphIsomorphism.h], [`QAP.h`][QAP.h],
 [`Flowshop.h`][Flowshop.h] and [`UTS.h`][UTS.h] of the same directory;
 [`tools/BranchAndBoundBench.cpp`][BranchAndBoundBench.cpp];
-[`test/test.cpp`][test.cpp], [`test/bb.cpp`][bb.cpp] and
-[`test/bnb.cpp`][bnb.cpp]]
+[`test/test.cpp`][test.cpp], [`test/bb.cpp`][bb.cpp],
+[`test/bnb.cpp`][bnb.cpp] and [`test/incbnb.cpp`][incbnb.cpp]]
 
 We are concerned in this chapter with the minimization of a function
 $v$ over a finite (but possibly "huge") set $X$, i.e., with finding
@@ -65,18 +67,20 @@ pool per worker (the distributed queues, their version over MPI, the work
 stealing and the SelfSplit) in [§13.9](#sec-13-9). Then [§13.10](#sec-13-10)
 compares the schemes and shows how a program chooses one by its
 name; [§13.11](#sec-13-11) treats the reoptimization from the leaves of a
-previous search, and [§13.12](#sec-13-12) the interface that a B&B solver built
-on a modeling system would use. The next sections extend the
-core: [§13.13](#sec-13-13) gives the children built one at a time and the modes
-that decide or enumerate instead of optimizing, [§13.14](#sec-13-14) the
-depth-first search skeletons, [§13.15](#sec-13-15) the racing ramp-up
-and [§13.16](#sec-13-16) the checkpoints. Also, [§13.17](#sec-13-17) gives the
-master, hubs and workers over MPI and [§13.18](#sec-13-18) the work stealing of
+previous search, [§13.12](#sec-13-12) its incremental version, in which typed
+modifications of the problem decide leaf by leaf which subtrees are searched
+again, and [§13.13](#sec-13-13) the interface that a B&B solver built on a
+modeling system would use. The next sections extend the
+core: [§13.14](#sec-13-14) gives the children built one at a time and the modes
+that decide or enumerate instead of optimizing, [§13.15](#sec-13-15) the
+depth-first search skeletons, [§13.16](#sec-13-16) the racing ramp-up
+and [§13.17](#sec-13-17) the checkpoints. Also, [§13.18](#sec-13-18) gives the
+master, hubs and workers over MPI and [§13.19](#sec-13-19) the work stealing of
 intervals of leaves, while the example problems that exercise them are
-in [§13.19](#sec-13-19) (the maximum clique, the maximum common subgraph, the
+in [§13.20](#sec-13-20) (the maximum clique, the maximum common subgraph, the
 subgraph isomorphism, the quadratic assignment, the permutation flowshop and
-the unbalanced tree search). Finally, [§13.20](#sec-13-20)
-to [§13.22](#sec-13-22) give the benchmark, the notes and the exercises of the
+the unbalanced tree search). Finally, [§13.21](#sec-13-21)
+to [§13.23](#sec-13-23) give the benchmark, the notes and the exercises of the
 chapter. The notation is that of [Chapter 1](01-introduction.md#ch-1), and the
 conventions of the pseudocode are those of [§1.4](01-introduction.md#sec-1-4);
 in the pseudocode, as in the headers, $\beta(n)$ is the bound of the node $n$,
@@ -85,7 +89,7 @@ $z$ the incumbent value, Q a queue of open nodes and $p$ the number of workers.
 ## 13.1 The problem and its interface {#sec-13-1}
 
 A problem is given to the B&B layer as a type `P` that satisfies the
-concept `BranchAndBound` ([`BranchAndBound.h:424`][BranchAndBound.h:424]),
+concept `BranchAndBound` ([`BranchAndBound.h:432`][BranchAndBound.h:432]),
 i.e., that provides
 
 * the copyable type `node_type` of its nodes, a copy of a node being a node
@@ -96,7 +100,7 @@ i.e., that provides
 * optionally, the type `value_type` of its values, `double` if it gives
   none;
 * either the methods `evaluate( n )` and `branch( n , sink )` of a
-  `BBEvaluator` ([`BranchAndBound.h:371`][BranchAndBound.h:371]), which have to
+  `BBEvaluator` ([`BranchAndBound.h:379`][BranchAndBound.h:379]), which have to
   be safe to call concurrently in a parallel search, or the method
   `make_worker( i )`, which returns the `BBEvaluator` of the worker $i$.
 
@@ -120,10 +124,10 @@ meant for the problems whose evaluation keeps a state (e.g., a model and a
 solver of the relaxation that are modified at each node): each worker then has
 a copy of that state, and `P` is only read. In place of (or besides) `branch( n
 , sink )`, an evaluator may give the children one at a time, and the child $k$
-of a node without its evaluation ([§13.13](#sec-13-13)). Such an evaluator may
+of a node without its evaluation ([§13.14](#sec-13-14)). Such an evaluator may
 also give `cutoff( z )`, which the searches call before each `evaluate` and
 `branch` with the incumbent value $z$ (in the sense of `P`, and infinite if
-there is none or if the mode of [§13.13](#sec-13-13) is not the optimization).
+there is none or if the mode of [§13.14](#sec-13-14) is not the optimization).
 With it, e.g., the relaxation of a node can stop as soon as it is proven not to
 improve $z$, and the node is then returned as infeasible. Note that a worker
 should take $z$ from here rather than from a value it shares with the others.
@@ -143,10 +147,10 @@ node to bytes and read it back.
 
 The values (the bounds, the feasible values, the incumbent and the absolute
 tolerance) are of the type `V = bb_value_t< P >`, which has to satisfy the
-concept `BBValue` ([`BranchAndBound.h:290`][BranchAndBound.h:290]), i.e., to be
+concept `BBValue` ([`BranchAndBound.h:298`][BranchAndBound.h:298]), i.e., to be
 a copyable, totally ordered type, constructible from an `int`, with negation
 and subtraction. In addition, the traits class `BBValueTraits< V >`
-([`BranchAndBound.h:233`][BranchAndBound.h:233]) gives the infinity of the type
+([`BranchAndBound.h:241`][BranchAndBound.h:241]) gives the infinity of the type
 (that of a floating point type, the largest value of an integer one) and the
 value of a solution with no feasible value (a quiet NaN, or the infinity); it
 also gives the size of the tolerance of a gap, and decides whether a bound is
@@ -158,7 +162,7 @@ solutions are integer, since one can then round the bound of a node
 (cf. [§13.2](#sec-13-2)).
 
 Options are given as a `BasicBBOptions< V >`
-([`BranchAndBound.h:480`][BranchAndBound.h:480]), whose fields and defaults are
+([`BranchAndBound.h:488`][BranchAndBound.h:488]), whose fields and defaults are
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-options.cpp"
@@ -182,12 +186,12 @@ i.e.,
   (seconds, 0 for none);
 * `keep_frontier`, which requests the leaves of the tree explored
   ([§13.11](#sec-13-11)), and `keep_open_only`, which keeps only those
-  left open by a limit ([§13.16](#sec-13-16));
+  left open by a limit ([§13.17](#sec-13-17));
 * `mode` and `target`, what the search looks for: an optimal value (the
   default), a value within the target, or the count of the feasible nodes
-  ([§13.13](#sec-13-13));
+  ([§13.14](#sec-13-14));
 * `prune_level`, which states that the children come by their estimates,
-  the best first ([§13.13](#sec-13-13));
+  the best first ([§13.14](#sec-13-14));
 * `on_incumbent`, a function called with each new incumbent value;
 * `on_bound`, a function called with a bound on the optimum each time it
   improves, read every `bound_period` evaluations of a worker and once at
@@ -203,10 +207,10 @@ owners. By default the batches have 16 nodes and are flushed at each
 evaluation, since an evaluation is usually "expensive". It also adds the
 parameters `round`, `split`, `split_dive` and `split_shared` of two of the
 schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
-([§13.14](#sec-13-14)) and those of the racing ramp-up ([§13.15](#sec-13-15)).
+([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:603`][BranchAndBound.h:603]), which holds the status
+([`BranchAndBound.h:611`][BranchAndBound.h:611]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
@@ -215,9 +219,9 @@ infeasible and pruned at each of the three tests of [§13.3](#sec-13-3), the
 improvements of the incumbent, the nodes and messages sent, the largest queue,
 the time and the evaluations of each worker. Two of these counters, the
 feasible values found (`solutions`) and the evaluations made only to rebuild a
-node (`recomputed`), are described in [§13.13](#sec-13-13)
-and [§13.14](#sec-13-14). Furthermore, it holds the least bound of the leaves
-that are not open (`closed_bound`, [§13.16](#sec-13-16)) and, with
+node (`recomputed`), are described in [§13.14](#sec-13-14)
+and [§13.15](#sec-13-15). Furthermore, it holds the least bound of the leaves
+that are not open (`closed_bound`, [§13.17](#sec-13-17)) and, with
 `keep_frontier`, the leaves of the tree explored as `BBLeaf` records, each with
 its node, its bound, its depth and the reason why it is a leaf (`open`,
 `pruned`, `feasible` or `infeasible`). A maximization problem is solved by
@@ -410,7 +414,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1257`][BranchAndBound.h:1257], or the function
+([`BranchAndBound.h:1284`][BranchAndBound.h:1284], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -493,13 +497,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1208`][BranchAndBound.h:1208]), which all the searches of
+([`BranchAndBound.h:1231`][BranchAndBound.h:1231]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:935`][BranchAndBound.h:935]), which keeps the least bound
+([`BranchAndBound.h:943`][BranchAndBound.h:943]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -717,7 +721,7 @@ key, i.e., the bound with best-first and plunging, minus the depth with
 depth-first, the depth with breadth-first, and the estimate of the problem
 with best-estimate (the bound, if the problem gives no estimate). Among
 equal keys the deeper node comes first and then the last pushed, except with
-breadth-first, where the first pushed does ([§13.23](#sec-13-23)). [Figure 13.4](#fig-13-4) shows the five rules on
+breadth-first, where the first pushed does ([§13.24](#sec-13-24)). [Figure 13.4](#fig-13-4) shows the five rules on
 the example.
 
 ![Figure 13.4. The five selections on the example: in each tree
@@ -790,7 +794,7 @@ of DFBnB on the graph of a `Domain`, without a queue, is given in [Chapter
 4](04-memory-bounded.md#ch-4). Here, instead, the search works
 on any `BranchAndBound` problem, e.g., on the tree of the partial tours
 of the traveling salesperson problem that the benchmark uses
-([§13.20](#sec-13-20)). There the first complete tour is reached after
+([§13.21](#sec-13-21)). There the first complete tour is reached after
 one evaluation per level of the tree, and from then on the search prunes the
 partial tours whose bound is not less than its cost.
 
@@ -847,7 +851,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1395`][BranchAndBound.h:1395]) the child $k$ of line 10 is
+([`BranchAndBound.h:1422`][BranchAndBound.h:1422]) the child $k$ of line 10 is
 the last of the children of least bound. The test of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
 the values for a floating point type and in `long double` (which cannot
@@ -859,7 +863,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:636`][BranchAndBound.h:636]), whose nodes are in an array
+([`BranchAndBound.h:644`][BranchAndBound.h:644]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -1044,14 +1048,14 @@ nodes and the incumbent. In the classification of Gendron and Crainic
 parallelism is in the exploration of the tree. Any parallelism inside
 the evaluation of a node (their first type) is left to the problem, and
 the search of several trees at once (their third type) is provided only
-at the start, by the racing ramp-up of [§13.15](#sec-13-15). Within the
+at the start, by the racing ramp-up of [§13.16](#sec-13-16). Within the
 second type the searches are asynchronous (with the exception of the
 deterministic rounds), and they keep either one pool of open nodes (the shared
 queue, the MultiQueue, the farm and the rounds, [§13.8](#sec-13-8)) or one
 pool per worker. The latter are the distributed queues, the processes of
 MPI, the work stealing and the SelfSplit of [§13.9](#sec-13-9); the
-skeletons, the hubs and the intervals of leaves of [§13.14](#sec-13-14),
-[§13.17](#sec-13-17) and [§13.18](#sec-13-18) also keep one pool per
+skeletons, the hubs and the intervals of leaves of [§13.15](#sec-13-15),
+[§13.18](#sec-13-18) and [§13.19](#sec-13-19) also keep one pool per
 worker.
 
 Note that the invariant of the sequential search holds for a parallel
@@ -2014,7 +2018,7 @@ worker $i$ receives the share $\lfloor L' / p \rfloor + 1$ if $i < L' \bmod p$
 and $\lfloor L' / p \rfloor$ otherwise, and hence the shares sum to $L'$. A
 node whose worker has a share of 0 becomes an open leaf. Its dive is lines 8 to
 11, taking the first of the children of least estimate (it is not made in the
-mode `enumerate` of [§13.13](#sec-13-13)). Its leaves go to a record of
+mode `enumerate` of [§13.14](#sec-13-14)). Its leaves go to a record of
 Algorithm 13.4 that keeps none of them, since the open nodes of the sampling
 still cover them.
 
@@ -2107,14 +2111,14 @@ solutions against the dynamic program.
 
 In order, the names are `sequential`, `shared`, `distributed`, `deterministic`,
 `selfsplit`, `stealing`, `multiqueue`, and the four rules of the skeletons of
-[§13.14](#sec-13-14), `depthbounded`, `budget`, `stackstealing` and `ordered`.
+[§13.15](#sec-13-15), `depthbounded`, `budget`, `stackstealing` and `ordered`.
 An unknown name throws `std::invalid_argument`, and so does `multiqueue` when
 the values are not atomic with no lock. When the options list the settings of a
-race ([§13.15](#sec-13-15)), `parallel_branch_and_bound()` runs the race first
+race ([§13.16](#sec-13-16)), `parallel_branch_and_bound()` runs the race first
 and then goes on by the scheme of the call from the leaves of the winner.
 
-However, the farm, the search over MPI, the hubs of [§13.17](#sec-13-17) and
-the intervals of [§13.18](#sec-13-18) are not among the named schemes, and we
+However, the farm, the search over MPI, the hubs of [§13.18](#sec-13-18) and
+the intervals of [§13.19](#sec-13-19) are not among the named schemes, and we
 use them by their classes, i.e., `FarmBranchAndBound< P , Executor >( problem ,
 options )`, `MPIBranchAndBoundSearch< P >( problem , options , comm )`,
 `MPIHubBranchAndBoundSearch< P >( problem , options , hub , comm )` and
@@ -2203,7 +2207,306 @@ node has two children the leaves are one more than the inner nodes. Keeping
 them may therefore take (typically) much more memory than the open nodes, and
 for this reason `keep_frontier` is off by default.
 
-## 13.12 The interface for a branch-and-bound solver {#sec-13-12}
+## 13.12 Incremental reoptimization {#sec-13-12}
+
+The rule of [§13.11](#sec-13-11) is applied by the caller to the whole tree:
+after a restriction of the region all the leaves keep their bounds, and after
+any other change all of them are given back with an unknown bound. This is
+correct, but it (possibly) throws away what the previous search learned on the
+subtrees that the change does not touch, which are usually most of them when
+the change concerns a few variables or a few constraints. We now refine the
+rule leaf by leaf, much as the incremental searches of graphs such as
+LPA$^*$ [[54]](Z-bibliography.md#ref-54) refine a search from scratch. The
+caller reports each change of the data as a *typed modification*, i.e., an
+event whose type gives what happened to the subsets and to the objective and
+whose content gives which nodes may be concerned. In turn,
+`IncrementalBranchAndBound` (in
+[`IncrementalBranchAndBound.h`][IncrementalBranchAndBound.h]) keeps the leaves
+of its searches, repairs each of them by the events, and searches again only
+the subtrees that the repair reopens. Since the library does not know the
+nodes, the events carry tests and corrections that the caller writes on its
+nodes; hence, the translation of a change of the caller's model into events is
+left to the caller (as an example, [§13.20](#sec-13-20) gives the one of the
+knapsack, of the clique and of the flowshop).
+
+### The events
+
+Let the problem change from $X$ and $v$ to $X'$ and $v'$, where $X(n)$ and
+$X'(n)$ are the subsets of the node $n$ before and after the change. Each
+event of [`BBModifications.h`][BBModifications.h] but the last three carries a
+test `affects(n)`, true if the subset of $n$ may be concerned (an empty test is
+true everywhere). Also, each of them comes with one hypothesis on the change,
+which the caller guarantees:
+
+* (M1) `BBRegionRestricted`: $X'(n) \subseteq X(n)$ for each node, with
+  equality where `affects(n)` is false, and $v' = v$;
+* (M2) `BBRegionEnlarged`: $X'(n) \supseteq X(n)$ for each node, with
+  equality where `affects(n)` is false, and $v' = v$; its optional
+  `bound(n, b)` returns a bound of $X'(n)$ from the bound $b$ that the tree
+  holds for $n$, or nothing;
+* (M3) `BBObjectiveChanged`: $X' = X$, $v' = v$ on $X(n)$ where `affects(n)`
+  is false, and its optional `correction(n)` returns a $\delta$ with $v'(x)
+  \ge v(x) + \delta$ for each $x \in X(n)$ (in the minimization), or nothing;
+* (M4) `BBBoundsInvalidated`: no hypothesis; what was learned of the affected
+  subtrees is to be forgotten (e.g., because the caller changed its
+  relaxation, or does not know what changed there);
+* `BBIncumbentInvalidated` and `BBIncumbentRevalued`: the incumbent is no
+  longer feasible, or it is still feasible with the value given;
+* `BBNodesUpdated`: the data that the nodes store changed, and `update(n)`
+  brings $n$ up to date (e.g., the sum of the profits taken, or the
+  completion times of a partial sequence).
+
+As in [§13.11](#sec-13-11), we assume that the children generated by the
+previous searches cover the new subsets of their parents ((A1) for $X'$). This
+holds with no further assumption after (M1), (M3) and (M4) when $X'(n) = X(n)
+\cap X'$, while it is a real condition after (M2): the knapsack satisfies it
+only with `explicit_children`, and the clique (whose nodes store their
+candidates) never. Furthermore, the evaluation and the branching have to
+satisfy (A2) to (A4) for the new problem at each node of the kept tree,
+including nodes that the new problem would never generate (e.g., the clique
+reports infeasible a node whose vertices are no longer a clique). Each leaf
+$l$ of the kept tree has a bound $\beta(l)$, a kind ([§13.4](#sec-13-4)) and
+possibly a feasible value $\nu(l)$, i.e., the value of an element of $X(l)$
+that its evaluation found (the member `value` of `BBLeaf`). A feasible leaf
+with no child keeps its value as its bound, which (A3) makes valid. [Table
+13.2](#sec-13-12) gives the rule of each event on a leaf that it affects, in
+the minimization and with $-\infty$ as the unknown bound; a leaf that is not
+affected keeps its bound, its kind and its value. The incumbent $z$, with the
+node at which it was found, is dropped by (M1) and (M3) if they affect that
+node and by `BBIncumbentInvalidated`, and `BBIncumbentRevalued` sets it again.
+
+**Table 13.2.** The rule of each event on an affected leaf $l$: its bound,
+whether an infeasible leaf stays closed, and its feasible value.
+
+| event | $\beta(l)$ | infeasible $l$ | $\nu(l)$ |
+|---|---|---|---|
+| (M1) restricted | kept | stays closed | dropped |
+| (M2) enlarged | `bound(l, β(l))`, or $-\infty$ | reopened | kept |
+| (M3) objective | $\beta(l) + \delta(l)$, or $-\infty$ | stays closed | dropped |
+| (M4) invalidated | $-\infty$ | reopened | dropped |
+
+<a id="prop-13-25"></a>**Proposition 13.25** (The rules of the events).
+Assume that before an event each leaf $l$ satisfies (i) $\beta(l) \le v(x)$
+for each $x \in X(l)$, (ii) $X(l) = \emptyset$ if $l$ is infeasible, and (iii)
+$\nu(l) = v(x)$ for some $x \in X(l)$ if $\nu(l)$ is finite, and that the
+incumbent $z$, if finite, is the value $v(x)$ of some $x \in X$. Then, under
+the hypothesis of the event, the leaves after the rule of Table 13.2 satisfy
+(i) to (iii) for $X'$ and $v'$, and so does the incumbent.
+
+*Proof.* A leaf that the event does not affect has $X'(l) = X(l)$ and $v' = v$
+on it, and keeps (i) to (iii); we therefore consider an affected leaf. Under
+(M1), $X'(l) \subseteq X(l)$ and $v' = v$ give (i) and (ii) as in part (ii) of
+[Proposition 13.24](#prop-13-24), while (iii) is not claimed (the value is
+dropped). Under (M2), the bound is either one that the caller states valid or
+$-\infty$, and the infeasible leaf is reopened; hence, (i) and (ii) hold
+trivially. Also, the element $x$ of (iii) is in $X(l) \subseteq X'(l)$, and
+$v'(x) = v(x)$. Under (M3), $X'(l) = X(l)$ keeps (ii), and $v'(x) \ge v(x) +
+\delta(l) \ge \beta(l) + \delta(l)$ for each $x \in X(l)$ gives (i). Under
+(M4), (i) and (ii) hold trivially and the value is dropped. Finally, (M1) and
+(M3) keep the incumbent only if they do not affect its node $n$, and then its
+element is in $X'(n) = X(n)$ with the same value; (M2) and (M4) keep it since
+its element stays feasible with the same value, and `BBIncumbentRevalued` is a
+statement of the caller. $\square$
+
+Note that the rules do not need the bound of a leaf to come from its
+evaluation: a bound inherited from an ancestor, or an estimate, is corrected
+in the same way, since (M3) is stated on the elements. The bound of (M2) is
+different, since a bound of $X(l)$ gives no information on the new elements.
+Thus, `bound(l, b)` is a statement on the bounds that the caller's evaluator
+computes (cf. `BasicKnapsack::set_capacity()`): for the knapsack, each of them
+is the fractional bound of the node or of an ancestor, which grows by at most
+the extra capacity times the best ratio of the free items.
+
+### The batch
+
+The events reported between two searches form a *batch*, which acts on each
+leaf as their composition in the order in which they were reported. In fact,
+each rule of Table 13.2 maps leaves satisfying (i) to (iii) for one problem
+into leaves satisfying them for the next, and hence so does any sequence of
+rules. The class `BBBatch` keeps the events and computes this composition,
+applying all of them to a leaf in one pass over the tree when the next search
+starts. Before that, as in the combining of Ramalingam and
+Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
+makes useless and merges those that compose into one.
+
+<a id="prop-13-26"></a>**Proposition 13.26** (The coalescing). A
+`BBBoundsInvalidated` of all the nodes may drop the events (M1) to (M4)
+reported before it, and two `BBObjectiveChanged` of all the nodes reported one
+after the other may become one whose correction is the sum of theirs (none if
+either has none), without changing the leaves after the batch nor the
+incumbent.
+
+*Proof.* A `BBBoundsInvalidated` of all the nodes sets all the bounds to
+$-\infty$, reopens the infeasible leaves and drops their values, whatever the
+events before it did to them; the updates of the nodes are not dropped, and
+the incumbent is updated as each event is reported, before any coalescing. For
+the second part, one has $v''(x) \ge v'(x) + \delta_2(l) \ge v(x) +
+\delta_1(l) + \delta_2(l)$ on $X(l)$, and a missing correction gives $-\infty$
+in both orders. $\square$
+
+### The re-solve
+
+We give the repair and the search that follows as Algorithm 13.15, with the
+procedure PRUNABLE of Algorithm 13.3.
+
+**Algorithm 13.15** (The incremental re-solve).
+
+```text
+ 1  procedure RESOLVE(B)         ▷ B: the events reported since the last search
+ 2     (z₀, n₀) ← the incumbent that the events of B leave
+ 3     in parallel, on each worker i = 0, ..., p − 1 do
+ 4        for each leaf l of the part i of T do
+ 5           apply the events of B to l, in their order   ▷ Table 13.2
+ 6           if ν(l) < z₀ then (z₀, n₀) ← (ν(l), l)       ▷ reduced at the end
+ 7     in parallel, on each worker i = 0, ..., p − 1 do
+ 8        for each leaf l of the part i of T do
+ 9           if l is infeasible or PRUNABLE(β(l)) with z₀ then C ← C ∪ {l}
+10           else S ← S ∪ {l}
+11     if |S| > ρ E then S ← {root};  C ← ∅          ▷ the restart
+12     s ← the search of the scheme from S, with the incumbent z₀
+13     T ← C ∪ the leaves of s;  if S = {root} then E ← its evaluations
+14     (z, n) ← the incumbent of s if it improved on z₀, else (z₀, n₀)
+15     return z, n and the bound min(z, the least bound of s and of C)
+```
+
+The first call of `solve()` searches from the root, with the incumbent of the
+options if any, and keeps its leaves as $T$; each later call runs Algorithm
+13.15 on the events reported by `on()` since the previous one. Line 6 is the
+reason for keeping the feasible values. In fact, when the incumbent is
+dropped, the best value of the leaves that the batch does not affect is a
+feasible value of the new problem (by part (iii) of [Proposition
+13.25](#prop-13-25)), from which the search then starts at no cost. A leaf of
+$C$ (line 9) is never evaluated, while those of $S$ are evaluated unless an
+incumbent found meanwhile prunes them when they are extracted. In particular,
+a leaf whose bound is unknown is always evaluated, and many such leaves (e.g.,
+after a change of the objective with no correction) may cost more than a
+search from the root, which (possibly) prunes large subtrees by the bounds of
+their ancestors. For this reason, line 11 restarts from the root, with the
+incumbent $z_0$, when $S$ has more leaves than $\rho$ times the nodes $E$
+evaluated by the last search from the root ($\rho$ is set by `set_restart()`,
+1 by default, and 0 never restarts), much as an incremental search of a graph
+falls back to a search from scratch when "too much" changes. We remark that
+the test is (arguably) a rather crude guess, since neither cost is known in
+advance. Also, `repair_stats()` gives the counters of the last repair
+(`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown
+and reopened, the events merged, and whether the search restarted).
+
+With `BBRepair::per_batch`, line 5 is instead the rule of [Proposition
+13.24](#prop-13-24) on all the leaves at once (all the bounds and the
+infeasible leaves kept after a batch of restrictions, all forgotten
+otherwise), and lines 6 and 11 are skipped, as a caller of `solve( seeds )`
+would do by hand. The
+two repairs are compared by `BranchAndBoundBench --changes`, which counts the
+nodes evaluated by each of them and by a search from the root after each batch
+of random changes. We now prove that the re-solve returns what a search from
+the root of the new problem would return.
+
+<a id="thm-13-27"></a>**Theorem 13.27** (The incremental re-solve). Let the
+kept tree $T$ satisfy (i) to (iii) of [Proposition 13.25](#prop-13-25) with
+its subsets covering $X(R)$, let the hypotheses of the events of $B$ hold,
+together with (A1) for the children generated by the previous searches and
+(A2) to (A4) for the new problem, and let $\tau_r \le 1$. If no limit stops
+it, Algorithm 13.15 returns either $z < +\infty$ with
+
+$$
+z - z'^* \le \max \{ \tau_a, \; \tau_r |z| \} ,
+$$
+
+where $z'^* = \min \{ v'(x) : x \in X'(R) \}$, or $z = +\infty$ and $X'(R) =
+\emptyset$. Whatever the status, its bound is at most $z'^*$, and the new $T$
+satisfies the same hypotheses for the next batch. In particular, with zero
+tolerances and no limit, the value and the bound returned are $z'^*$, i.e.,
+those of a search from the root of the new problem ([Theorem 13.5](#thm-13-5)).
+
+*Proof.* By [Proposition 13.25](#prop-13-25), applied event by event, the
+leaves after line 5 satisfy (i) to (iii) for $X'$ and $v'$, and so does the
+incumbent of line 2; hence, $z_0$ and $n_0$ after line 6 are a feasible value
+of the new problem and its node (or $+\infty$). By (A1) for the new subsets,
+the leaves of $T$ cover $X'(R)$, as in part (i) of [Proposition
+13.24](#prop-13-24). Each leaf of $C$ has $X'(l) = \emptyset$ or $\beta(l) \ge
+\theta(z_0) \ge \theta(z)$, since $z \le z_0$ and $\theta$ is nondecreasing
+([Lemma 13.3](#lem-13-3)); therefore, no element of $X'(l)$ is below
+$\theta(z)$. After a restart at line 11 the claims are those of [Theorems
+13.5](#thm-13-5) and [13.6](#thm-13-6) for the new problem with a feasible
+initial incumbent. Otherwise, the search of line 12 starts from $S$ with valid
+bounds and a feasible incumbent, and the same theorems, with $S$ in place of
+$R$, give that no element of $X'(S)$ is below $\theta(z)$ when no limit stops
+it, and that $\min \{ z, \text{the least bound of the leaves of } s \} \le
+\min \{ v'(x) : x \in X'(S) \}$ in any case (for a parallel scheme, the same
+follows from its correctness theorem in [§13.8](#sec-13-8)
+or [§13.9](#sec-13-9)). Since $X'(R) \subseteq X'(S) \cup \bigcup_{l \in C}
+X'(l)$, both claims follow, and $z$ is the value of an element of $X'(R)$,
+found or kept. As for the new $T$, the leaves of $C$ keep (i) to (iii), and
+those of $s$ satisfy (i) and (ii) by (A2) and (A3) and (iii) since a value
+recorded at a leaf is that of its evaluation; also, they cover $X'(R)$, since
+the leaves of $s$ cover $X'(S)$ (as in the proof of [Theorem
+13.6](#thm-13-6)). With zero tolerances, $z - z'^* \le 0$ and $z \ge z'^*$
+give $z = z'^*$. Finally, the bound is at most $z'^*$, and at least $z$ since
+each leaf left by the search has a bound at least $\theta(z) = z$; hence, it
+is $z'^*$ too. $\square$
+
+We remark that the theorem compares the value and the bound, not the node:
+when several elements are optimal, the incremental search may return another
+one than the search from the root. Also, its node may be one kept from a
+previous search, whose solution (e.g., the greedy completion of the knapsack)
+the caller has to read in the data of that search. Furthermore, one cannot
+expect the nodes evaluated to be always fewer: the theorem only
+guarantees that no node outside the subtrees of $S$ is evaluated, while the
+search from $S$ may, with a weaker starting incumbent, evaluate nodes that a
+search from the root (with a good incumbent found early) would prune.
+
+We check the theorem in the test `bb-inc` on sequences of batches of random
+changes of the knapsack (capacities lowered and raised, profits changed within
+the order of the ratios, with values of type `double` and `long`, with a
+tolerance, and with bounds and incumbent forgotten), of the clique (edges
+removed, the incumbent revalued when its vertices are still a clique) and of
+the flowshop (times changed, the bounds corrected and the incumbent revalued).
+The test runs both repairs, the first with and without the restart, and the
+selections best-first, depth-first and plunging; it also checks that a batch
+with no event leaves all the leaves closed, i.e., that the re-solve then
+evaluates no node.
+
+### The parallel re-solve
+
+In the parallel re-solve, the two passes of Algorithm 13.15 over $T$ are split
+among the $p$ workers of `threads`, in contiguous parts (lines 3 and 7), and
+the least value of line 6 is reduced at the end of the first pass. Hence, the
+tests and the corrections of the events are called by several workers at the
+same time, on different nodes, which they must allow. At line 12, the search
+is that of the scheme given to the constructor, any of those of
+[§13.10](#sec-13-10): it distributes the seeds as it distributes the nodes of
+$R$ (the distributed queues by the hash of each node, the work stealing
+round-robin), and it collects the leaves of all its workers. The proof of
+[Theorem 13.27](#thm-13-27) uses of the search only its correctness theorem,
+and therefore holds for each scheme. The test `bb-inc-thread`, with
+`bb-inc-openmp` and `bb-inc-fastflow` on the other runtimes, runs the
+sequences above with the distributed queues, the work stealing, the shared
+queue and the deterministic rounds, on 2 and 4 workers.
+
+Over the distributed queues, the children and the seeds travel through the
+bounded mesh of channels of the mailbox, where a push may be refused while the
+receiver does not run, the rest of the batch staying in the outbox of the
+sender (as for HDA$^*$ in [Chapter 9](09-hash-distributed.md#ch-9)). The
+receiver drains its inbox into its queue at each turn of its loop, and on that
+side no node waits behind worse ones. However, with more workers than cores, a
+sender may go on evaluating nodes of its queue that are worse than those held
+in its outboxes, and the outboxes may grow while the receiver waits for a
+core. This changes the order of the evaluations, not their correctness, and
+the incumbent (typically) limits the damage once it is close to the optimum;
+until then, the outboxes are bounded only by the size of the tree.
+
+> **Status — planned.** The distributed queues do not hold a worker whose
+> outboxes keep messages refused by a full channel; with more workers than
+> cores they may therefore evaluate nodes that such a hold would leave for
+> later, and keep more nodes in the outboxes.
+
+The signatures of the repair:
+
+```cpp
+--8<-- "snippets/branch-and-bound-sig-incremental.cpp"
+```
+
+## 13.13 The interface for a branch-and-bound solver {#sec-13-13}
 
 A B&B solver built on a modeling system (e.g., for Mixed-Integer Linear
 Programs) would provide a problem whose `node_type` is the list of the
@@ -2236,17 +2539,17 @@ batch, the nodes of a round and those of the split. We check this interface in
 the test `bb-cutoff`, with workers that fence the nodes by the incumbent they
 receive.
 
-## 13.13 Lazy children, indexed children and the modes {#sec-13-13}
+## 13.14 Lazy children, indexed children and the modes {#sec-13-14}
 
 We now treat the parts of the layer that extend the core of the previous
 sections. They are the children given one at a time and the modes of the
-search (this section), the depth-first skeletons ([§13.14](#sec-13-14)),
-the racing ramp-up ([§13.15](#sec-13-15)) and the checkpoints
-([§13.16](#sec-13-16)). Then come the master, the hubs and the workers
-over MPI ([§13.17](#sec-13-17)), the work stealing of intervals of leaves
-([§13.18](#sec-13-18)) and the example problems that exercise them
-([§13.19](#sec-13-19)). Their benchmark, notes and exercises are in
-[§13.20](#sec-13-20), [§13.21](#sec-13-21) and [§13.22](#sec-13-22),
+search (this section), the depth-first skeletons ([§13.15](#sec-13-15)),
+the racing ramp-up ([§13.16](#sec-13-16)) and the checkpoints
+([§13.17](#sec-13-17)). Then come the master, the hubs and the workers
+over MPI ([§13.18](#sec-13-18)), the work stealing of intervals of leaves
+([§13.19](#sec-13-19)) and the example problems that exercise them
+([§13.20](#sec-13-20)). Their benchmark, notes and exercises are in
+[§13.21](#sec-13-21), [§13.22](#sec-13-22) and [§13.23](#sec-13-23),
 with those of the core.
 
 ### The children one at a time
@@ -2258,14 +2561,14 @@ anyway. A depth-first search, instead, visits the children of a node one at a
 time, and it often abandons the rest of them (e.g., when the children come by
 increasing estimate and the first one pruned makes the others prunable too).
 Building the children that it never visits is then wasted work, which in some
-problems (the cliques of [§13.19](#sec-13-19) among them) is often most of the
+problems (the cliques of [§13.20](#sec-13-20) among them) is often most of the
 work of a branching. Hence, the evaluator may give the method `children( n )`
 in place of, or besides, `branch( n , sink )`. This method returns a *cursor*,
 i.e., a model of the concept `BBCursor`, whose `next()` gives the next child of
 the evaluated node `n` with its estimate, as a `BBChild`, or nothing when there
 is no more. The child and the cursor are the following
-([`BranchAndBound.h:210`][BranchAndBound.h:210] and
-[`BranchAndBound.h:334`][BranchAndBound.h:334]):
+([`BranchAndBound.h:218`][BranchAndBound.h:218] and
+[`BranchAndBound.h:342`][BranchAndBound.h:342]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-child.cpp"
@@ -2277,8 +2580,8 @@ is no more. The child and the cursor are the following
 
 The concept `BBEvaluator` of [§13.1](#sec-13-1) accepts an evaluator that
 gives either method, and two refinements of it name the evaluators that
-give the optional ones ([`BranchAndBound.h:385`][BranchAndBound.h:385]
-and [`BranchAndBound.h:394`][BranchAndBound.h:394]):
+give the optional ones ([`BranchAndBound.h:393`][BranchAndBound.h:393]
+and [`BranchAndBound.h:402`][BranchAndBound.h:402]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-lazy.cpp"
@@ -2288,7 +2591,7 @@ A `LazyBBEvaluator` gives `children( n )`; an `IndexedBBEvaluator` gives
 `child( n , k )`, i.e., the child $k$ (counted from 0) of `n` built without the
 evaluation of `n`, or nothing if `n` has fewer children. This method is used by
 the searches that rebuild a node from the path of the choices that lead to it
-([§13.14](#sec-13-14)) or from its interval of leaves ([§13.18](#sec-13-18)),
+([§13.15](#sec-13-15)) or from its interval of leaves ([§13.19](#sec-13-19)),
 and it requires that the children of a node come in an order that depends only
 on the node, and that `child( n , k )` give the $k$-th of them in that order.
 When the problem has no `make_worker( i )`, the problem is the evaluator of
@@ -2298,7 +2601,7 @@ Each problem runs on each search, whichever methods its evaluator gives, since
 the searches that take all the children at once call `branch( n , sink )` when
 the evaluator has it, and otherwise they read the cursor of `children( n )` to
 its end (`detail::bb_branch()`). Conversely, the skeletons of
-[§13.14](#sec-13-14) take the children one at a time: they use the cursor of
+[§13.15](#sec-13-15) take the children one at a time: they use the cursor of
 `children( n )` when the evaluator gives it, and otherwise a cursor on a vector
 filled by `branch( n , sink )` (`detail::bb_children()`). Only the skeletons
 draw a benefit from the lazy children, since they are the only searches that
@@ -2316,7 +2619,7 @@ from its cursor, which therefore never builds them. An exception is made with
 `keep_frontier`, which keeps them as leaves: then they are built, counted as
 generated and pruned, and recorded.
 
-<a id="prop-13-25"></a>**Proposition 13.25** (The children pruned by level).
+<a id="prop-13-28"></a>**Proposition 13.28** (The children pruned by level).
 Let the estimates $e_1, e_2, \ldots$ of the children of each node be
 nondecreasing in the order of the children, in the minimization, and let
 $\tau_r \le 1$. If the child $m_j$ is pruned at its generation, then each later
@@ -2343,7 +2646,7 @@ as well. $\square$
 
 We do not check the assumption in the library; with `prune_level`, a problem
 whose children do not come by their estimates may therefore get a search that
-misses its optimum. In the work stealing of intervals ([§13.18](#sec-13-18))
+misses its optimum. In the work stealing of intervals ([§13.19](#sec-13-19))
 each child is built separately by `child( n , k )`, and the option has no
 effect there.
 
@@ -2361,7 +2664,7 @@ In the mode `optimize`, the default, the search seeks an optimal value, as in
 the previous sections. In the mode `decide` it seeks a feasible value at least
 as good as the `target` of the options (any feasible value if no target is
 given), and it stops as soon as it finds one. This is the decision problem of,
-e.g., the subgraph isomorphism of [§13.19](#sec-13-19), while in the mode
+e.g., the subgraph isomorphism of [§13.20](#sec-13-20), while in the mode
 `enumerate` the search visits the whole tree, pruning only the infeasible
 nodes. Then the counter `solutions` of `BBStats` holds the number of the
 feasible values found, i.e., of the feasible nodes of the tree; this is how one
@@ -2393,7 +2696,7 @@ incumbent given in the options counts: with no target, a given incumbent meets
 the target at once, and the search ends before its first evaluation with that
 value and no node.
 
-<a id="prop-13-26"></a>**Proposition 13.26** (The modes decide and enumerate).
+<a id="prop-13-29"></a>**Proposition 13.29** (The modes decide and enumerate).
 Under (A1) to (A4), let a search of the library run with no limit. (i) In the
 mode `decide`, its status is `optimal` if and only if it found (or was given) a
 feasible value $z \le t$, and if its status is `infeasible` then no $x \in
@@ -2421,8 +2724,8 @@ $+\infty$. Such nodes have empty subsets by (A2), and they are not in $T(R)$;
 thus, each node of $T(R)$ is processed, and by (A4) the tree is finite. Each
 node is processed once, since each scheme moves a node between the places of
 the wider open set without copying it ([Theorem 13.13](#thm-13-13)). The
-evaluations made only to rebuild a node ([§13.14](#sec-13-14),
-[§13.18](#sec-13-18)) are made outside PROCESS, and they are not counted among
+evaluations made only to rebuild a node ([§13.15](#sec-13-15),
+[§13.19](#sec-13-19)) are made outside PROCESS, and they are not counted among
 `solutions`. Finally, the incumbent is offered each feasible value at line 21,
 and in this mode it prunes no node. $\square$
 
@@ -2431,7 +2734,7 @@ Two schemes treat the modes somewhat apart. In the SelfSplit
 even without `split_shared`, so that a worker that meets the target stops the
 others. Also, the dive that ends the sampling of the SelfSplit is skipped in
 the mode `enumerate`, since its nodes would be counted twice. Similarly, the
-racing ramp-up of [§13.15](#sec-13-15) is skipped in the mode `enumerate`,
+racing ramp-up of [§13.16](#sec-13-16) is skipped in the mode `enumerate`,
 where there is no point in a race.
 
 Furthermore, the searches call `cutoff( z )` of an evaluator with $+\infty$ in
@@ -2451,7 +2754,7 @@ none with a target 1 above the optimum, and some value without a target. In the
 mode `enumerate` it has to count the feasible nodes of the tree as a recursion
 on `evaluate` and `branch` does, and to end with the optimum as its incumbent.
 
-## 13.14 The search skeletons {#sec-13-14}
+## 13.15 The search skeletons {#sec-13-15}
 
 The parallel searches of [§13.8](#sec-13-8) and [§13.9](#sec-13-9) share a
 queue, or keep one per worker, and order it by the selection. The search
@@ -2521,7 +2824,7 @@ the header. In it EVALUATE($n$) is lines 17 to 22 of PROCESS in Algorithm 13.3,
 $d$ is the spawn depth, $b$ the budget and $P_i$ the pool of the tasks of the
 worker $i$.
 
-**Algorithm 13.15** (The search skeletons).
+**Algorithm 13.16** (The search skeletons).
 
 ```text
  1  procedure SKELETON(R)
@@ -2586,7 +2889,7 @@ whatever the node, as the messages of a search over many processes would need,
 while within one process it saves the copies of "large" nodes at the price of
 the rebuilds.
 
-<a id="lem-13-27"></a>**Lemma 13.27** (The rebuild of a path). Let the
+<a id="lem-13-30"></a>**Lemma 13.30** (The rebuild of a path). Let the
 children of every node come in an order that depends only on the node
 (and `child( n , k )` give the $k$-th of them, if the evaluator has it),
 and let the evaluation of a node, if done, not change which children the
@@ -2611,7 +2914,7 @@ $\max \{ \beta(\text{parent}), e \}$ computed at the spawn, which is a
 bound of the spawned node by (A2). $\square$
 
 The assumption fails for a branching that depends on the incumbent, such as the
-dynamic branching of the flowshop of [§13.19](#sec-13-19), whose `child( n , k
+dynamic branching of the flowshop of [§13.20](#sec-13-20), whose `child( n , k
 )` therefore throws `std::logic_error`. With tasks as nodes, instead, such a
 branching is valid, since (A1) holds whichever direction a node takes.
 
@@ -2631,10 +2934,10 @@ limit, withdraws its request only by moving the slot from "requested by $j$" to
 free. Finally, a worker that waits for an answer, or that has no stack (it is
 in NEXT), or that ends, answers with no task the requests it gets.
 
-<a id="prop-13-28"></a>**Proposition 13.28** (Correctness and end of the
+<a id="prop-13-31"></a>**Proposition 13.31** (Correctness and end of the
 skeletons). Under (A1) to (A4) and with $\tau_r \le 1$, and with the
-assumptions of [Lemma 13.27](#lem-13-27) when `indexed` is set,
-Algorithm 13.15 satisfies the hypotheses of
+assumptions of [Lemma 13.30](#lem-13-30) when `indexed` is set,
+Algorithm 13.16 satisfies the hypotheses of
 [Theorem 13.13](#thm-13-13); $\pi = 0$ holds only when no node is open,
 an answer is never lost, no two workers wait for each other, and, if the
 evaluations terminate, each worker returns.
@@ -2646,7 +2949,7 @@ under its lock, and an answer only by its thief. Hence, no open node is lost or
 taken twice, and the moves keep the nodes in the wider open set. Also, the
 nodes are processed by PROCESS (lines 13 and 16, the test at generation
 included), and the node of a task given as a path is the spawned node by [Lemma
-13.27](#lem-13-27); the first claim follows. Each open node belongs to a task
+13.27](#lem-13-30); the first claim follows. Each open node belongs to a task
 not finished, since a child of a frame belongs to the task being searched, and
 a task in a pool or in an answer is one. Now, $\pi$ is raised before a task is
 published (in a pool, or in an answer, whose flag is set after the raise), and
@@ -2697,7 +3000,7 @@ cost of the exploration. For this reason, the experiments of
 [[67]](Z-bibliography.md#ref-67) and of [[71]](Z-bibliography.md#ref-71) often
 give the optimum as the initial incumbent.
 
-<a id="prop-13-29"></a>**Proposition 13.29** (The nodes evaluated with
+<a id="prop-13-32"></a>**Proposition 13.32** (The nodes evaluated with
 a fixed incumbent). Let the incumbent not change during the search (e.g.,
 the optimal value is given in the options, which no feasible value
 improves), let the outcome of `evaluate( n )` depend only on the node,
@@ -2718,18 +3021,18 @@ same outcome). So does the set of its children that are generated. As for
 `prune_level`, its cut is made in the order of the cursor of a frame, which all
 the takers of a child (lines 9 to 13 and 17) read in turn, and therefore it
 falls on the same child. By the first part of the proof of [Proposition
-13.28](#prop-13-28), each child that survives its generation is processed
+13.28](#prop-13-31), each child that survives its generation is processed
 exactly once, by some worker, and each node that is evaluated is branched
 exactly when it survives its evaluation; hence, the set is defined by the tree.
 The evaluations of a rebuild are counted in `recomputed`, not in `evaluated`.
 $\square$
 
 The test `bb-ivm-thread` checks the analogous statement for the intervals of
-[§13.18](#sec-13-18), while for the skeletons we have no test of it. With an
+[§13.19](#sec-13-19), while for the skeletons we have no test of it. With an
 incumbent that improves, the ordered rule gives a weaker guarantee, which is
 the reason why we provide the rule.
 
-<a id="prop-13-30"></a>**Proposition 13.30** (The order of the ordered tasks).
+<a id="prop-13-33"></a>**Proposition 13.33** (The order of the ordered tasks).
 With the ordered rule, the sequence T of the tasks depends only on the problem,
 on $R$, on the options and on the evaluator of the worker 0 (in particular, not
 on $p$ or on the timing), and a task is started only after all the tasks before
@@ -2762,17 +3065,17 @@ and `spawn_depth` 3, each rule has to give the optimum of the dynamic
 program and its node. A search stopped by a node limit of 15 has to
 report a bound not worse than the optimum, and a search from its open
 leaves with its incumbent has to end it. On a tree of UTS
-([§13.19](#sec-13-19)), in the mode `enumerate`, the counters `solutions`
+([§13.20](#sec-13-20)), in the mode `enumerate`, the counters `solutions`
 and `evaluated` have to equal the number of the nodes of the tree counted
 by a plain recursion. Finally, on the cliques of a random graph of 60
 vertices, the stack stealing and the budget have to give cliques of the
 same size with and without `prune_level`. With one worker, the stack
 stealing has to build fewer children with the option than without it.
 
-## 13.15 The racing ramp-up {#sec-13-15}
+## 13.16 The racing ramp-up {#sec-13-16}
 
 At the start of a search there are typically fewer open nodes than workers, and
-the schemes of [§13.8](#sec-13-8), [§13.9](#sec-13-9) and [§13.14](#sec-13-14)
+the schemes of [§13.8](#sec-13-8), [§13.9](#sec-13-9) and [§13.15](#sec-13-15)
 can only wait for the tree to grow. The racing ramp-up of the Ubiquity
 Generator of Shinano et al. [[69]](Z-bibliography.md#ref-69) uses this time to
 search the tree from the root with several settings at once, and then keeps the
@@ -2815,7 +3118,7 @@ for the purpose with as many threads as there are settings; with no setting, or
 in the mode `enumerate`, there is no race and the scheme starts at once. We
 give the pseudocode of the header.
 
-**Algorithm 13.16** (The racing ramp-up).
+**Algorithm 13.17** (The racing ramp-up).
 
 ```text
 1  procedure RACE(R)
@@ -2833,7 +3136,7 @@ give the pseudocode of the header.
 All the racers share one incumbent, a `BBIncumbent`, to which each of them
 offers its improvements (by `on_incumbent`) and which each reads at each
 extraction (by `shared_incumbent`, cf. [§13.1](#sec-13-1)). Each racer keeps
-its leaves with `keep_open_only` ([§13.16](#sec-13-16)), and its Solution thus
+its leaves with `keep_open_only` ([§13.17](#sec-13-17)), and its Solution thus
 holds its open leaves and, in `closed_bound`, the least bound of the others. If
 the caller wants the whole frontier (`keep_frontier` without `keep_open_only`),
 the racers keep all their leaves and the closed leaves of the winner are added
@@ -2846,8 +3149,8 @@ limit, the scheme is not run, and the result is the incumbent of the race with
 its bound. In any case, the counters of the Solution add those of all the
 racers.
 
-<a id="prop-13-31"></a>**Proposition 13.31** (The race). Under (A1) to
-(A4) and with $\tau_r \le 1$, the value returned by Algorithm 13.16 with
+<a id="prop-13-34"></a>**Proposition 13.34** (The race). Under (A1) to
+(A4) and with $\tau_r \le 1$, the value returned by Algorithm 13.17 with
 no limit satisfies [Theorem 13.5](#thm-13-5) over $X(R)$, and its bound
 satisfies [Theorem 13.6](#thm-13-6) whatever the status.
 
@@ -2888,7 +3191,7 @@ settings (best-first, depth-first and plunging), with budgets of 5, 50 and
 100000 nodes and 3 workers, before each of the eleven named schemes, on six
 knapsacks; the value, its node and the bound have to be the optimum.
 
-## 13.16 Checkpoints {#sec-13-16}
+## 13.17 Checkpoints {#sec-13-17}
 
 A search that may run longer than the time granted to it (say, by a batch
 system) needs a *checkpoint*, i.e., a file from which it can be resumed. Since
@@ -2984,7 +3287,7 @@ One can resume a run from an existing checkpoint by giving its name, with any
 scheme and any number of workers. Note that it then uses the incumbent of the
 checkpoint instead of that of `o`.
 
-<a id="prop-13-32"></a>**Proposition 13.32** (Segments and checkpoints). Under
+<a id="prop-13-35"></a>**Proposition 13.35** (Segments and checkpoints). Under
 (A1) to (A4) and with $\tau_r \le 1$, after each segment the subsets of the
 open nodes of the checkpoint, together with the subsets of the closed leaves of
 all the segments so far, cover $X(R)$, and each $x \in X(R)$ outside the former
@@ -3021,7 +3324,7 @@ run stopped by a node limit of 20, in segments of 6, has to leave a checkpoint
 with open nodes and a valid bound, from which a second run ends the search with
 the counters going on.
 
-## 13.17 Master, hubs and workers over MPI {#sec-13-17}
+## 13.18 Master, hubs and workers over MPI {#sec-13-18}
 
 Over many processes, a search that sends each child to its owner, as the
 distributed queues over MPI of [§13.9](#sec-13-9) do, usually moves much more
@@ -3070,7 +3373,7 @@ caller, all the processes of the communicator call `solve()`, and the rank 0
 starts from the root (with `solve( seeds )`, each process starts from its
 seeds). We give the pseudocode of the header, where $u$ is `unit_work`.
 
-**Algorithm 13.17** (Master, hubs and workers).
+**Algorithm 13.18** (Master, hubs and workers).
 
 ```text
  1  procedure HUB-B&B() on the process i
@@ -3133,9 +3436,9 @@ node of the incumbent is broadcast at the end by the process of the least
 value, and all the processes get the same Solution but for the frontier, which
 holds the leaves each of them owns.
 
-<a id="prop-13-33"></a>**Proposition 13.33** (Correctness and end of
+<a id="prop-13-36"></a>**Proposition 13.36** (Correctness and end of
 the hubs). Under (A1) to (A4) and with $\tau_r \le 1$, the value and the
-bound returned by Algorithm 13.17 satisfy
+bound returned by Algorithm 13.18 satisfy
 [Theorems 13.5](#thm-13-5) and [13.6](#thm-13-6) when no limit stops it,
 and the bound satisfies [Theorem 13.6](#thm-13-6) in any case. If the
 evaluations terminate, the search ends.
@@ -3184,7 +3487,7 @@ of 20 has to report a bound not worse than the optimum. In the mode
 `enumerate`, with clusters of 2, the count of a tree of UTS has to be that of a
 plain recursion.
 
-## 13.18 Intervals of leaves {#sec-13-18}
+## 13.19 Intervals of leaves {#sec-13-19}
 
 We now consider a tree whose nodes of depth $d$ all have the same number
 $r_d$ of children, such as the trees of the permutation problems ($r_d =
@@ -3212,7 +3515,7 @@ definition is the following.
 
 Hence, a problem of this concept gives `arity( d )`, the number $r_d$ of the
 children of a node of depth $d$ (0 at the depth $D$ of the leaves), and an
-evaluator with `child( n , k )` (cf. [§13.13](#sec-13-13)). The constructor of
+evaluator with `child( n , k )` (cf. [§13.14](#sec-13-14)). The constructor of
 the class reads the arities $r_0, \ldots, r_{D-1}$ once; its declarations,
 without their bodies, are
 
@@ -3242,7 +3545,7 @@ hence, the leaves are the integers of $[0, W)$, with $W = r_0 w_0 =
 two of them lexicographically, and lets the digit 0 exceed $r_0 - 1$. In
 this way, the end $W$ of the tree is the vector $(r_0, 0, \ldots, 0)$.
 
-<a id="lem-13-34"></a>**Lemma 13.34** (The numbering of the leaves). The
+<a id="lem-13-37"></a>**Lemma 13.37** (The numbering of the leaves). The
 map $N$ is a bijection between the leaves and $[0, W)$ that preserves the
 lexicographic order of the vectors, i.e., the left-to-right order of the
 leaves. The leaves of a node $n$ of depth $d$ with path
@@ -3275,7 +3578,7 @@ r_d = w_{d-1}$ holds, and costs $O(D)$ operations.
 
 The pseudocode is that of the header.
 
-**Algorithm 13.18** (The work stealing of intervals of leaves).
+**Algorithm 13.19** (The work stealing of intervals of leaves).
 
 ```text
  1  procedure INTERVAL()
@@ -3322,21 +3625,21 @@ leaving $[1, 3)$ to worker 0, then builds the path to the leaf $110$ by
 (they are counted as recomputed) and the node 11 as its
 own.](../figures/branch-and-bound-intervals.svg){#fig-13-15}
 
-<a id="prop-13-35"></a>**Proposition 13.35** (Correctness and end of the
+<a id="prop-13-38"></a>**Proposition 13.38** (Correctness and end of the
 intervals). Under (A1) to (A4), with $\tau_r \le 1$ and with the assumptions of
-[Lemma 13.27](#lem-13-27) on `child( n , k )`, let the problem give the arities
+[Lemma 13.30](#lem-13-30) on `child( n , k )`, let the problem give the arities
 of its tree. Then (i) at any moment the intervals of the workers are disjoint,
 and each leaf of $[0, W)$ that is in no interval is a leaf of a subtree already
 explored or pruned, i.e., whose elements have values not below $\theta(z)$ or
 were offered to $z$; (ii) `active` is 0 only when all the intervals are empty;
-hence, Algorithm 13.18 satisfies the conclusions of [Theorem
+hence, Algorithm 13.19 satisfies the conclusions of [Theorem
 13.13](#thm-13-13), and, if the evaluations terminate, each worker returns.
 
 *Proof.* (i) At the start the only interval is $[0, W)$. A worker moves $a_i$
 forward only at line 8, past the subtree of a node that is a leaf of the tree,
 or infeasible, or pruned at its evaluation or at its generation, all of whose
 elements are therefore covered as in [Lemma 13.4](#lem-13-4) (by [Lemma
-13.34](#lem-13-34) the leaves it skips are exactly those of the subtree, and
+13.33](#lem-13-37) the leaves it skips are exactly those of the subtree, and
 the remaining ones of the interval come after it). A steal takes the lock of
 the victim, cuts its interval at $m$ with $a_v < m < b_v$, and releases the
 lock; the thief, whose interval is empty and which no other worker can take
@@ -3351,14 +3654,14 @@ the counter first. Hence, the counter is never below the number of the
 non-empty intervals plus the thieves between lines 11 and 5, and 0 means that
 all the intervals are empty, i.e., by (i), that all the leaves have been
 explored or pruned. Note that the nodes of the paths are rebuilt by `child( n ,
-k )`, which gives the node of the path by [Lemma 13.27](#lem-13-27), with a
+k )`, which gives the node of the path by [Lemma 13.30](#lem-13-30), with a
 bound computed along the path. Finally, each worker moves its $a_i$ forward at
 each evaluation or pruning, and the leaves are finite; a worker that finds no
 victim with two leaves at least waits until `active` is 0, which happens when
 the others end their intervals. $\square$
 
-<a id="prop-13-36"></a>**Proposition 13.36** (Each node once, and the
-nodes with a fixed incumbent). In Algorithm 13.18 each node of the tree is
+<a id="prop-13-39"></a>**Proposition 13.39** (Each node once, and the
+nodes with a fixed incumbent). In Algorithm 13.19 each node of the tree is
 evaluated as its own by at most one worker, the one whose interval holds
 its first leaf when it reaches it, and at most once. If, moreover, the
 incumbent does not change during the search and the outcome of `evaluate(
@@ -3367,7 +3670,7 @@ their own is that of the sequential depth-first search (one worker),
 whatever the steals and the number of the workers.
 
 *Proof.* A node $n$ of depth $d$ is evaluated as its own by the worker $i$
-only when $a_i = f(n)$ (by [Lemma 13.34](#lem-13-34), $a_i$ has zeros
+only when $a_i = f(n)$ (by [Lemma 13.37](#lem-13-37), $a_i$ has zeros
 from the digit $d$). Then $a_i$ moves past $f(n)$ before the worker
 returns to the depth $d$ (it goes down, or it skips the subtree). Since
 the intervals are disjoint and their starts never move backwards, the
@@ -3377,7 +3680,7 @@ own, and its victim, whose interval now ends at $m$, never reaches $f(n)$;
 the ancestors of $m$ whose first leaf precedes $m$ are evaluated by the
 thief only for their bound. As for the second claim, with $z$ fixed,
 whether a node is pruned at its generation or at its evaluation depends
-only on its path, as in the proof of [Proposition 13.29](#prop-13-29).
+only on its path, as in the proof of [Proposition 13.32](#prop-13-32).
 Indeed, the bound of a node is the maximum of the estimates and of the
 bounds along its path, which the thief computes again by the same
 evaluations.
@@ -3402,7 +3705,7 @@ current $a_i$ and end before $b_i$, after which $a_i$ moves past its subtree.
 These nodes are open leaves of the Solution, built by `child( n , k )` from the
 root, with the largest estimate along their path as their bound.
 
-<a id="prop-13-37"></a>**Proposition 13.37** (The leaves after a limit).
+<a id="prop-13-40"></a>**Proposition 13.40** (The leaves after a limit).
 The nodes left by a worker after a limit have disjoint subtrees whose
 leaves are exactly those of $[a_i, b_i)$, and no set of fewer nodes has
 this property; their bounds are bounds of their subtrees by (A2).
@@ -3423,21 +3726,21 @@ The test also checks the restart: with a node limit of 30 and
 `keep_open_only`, a stack stealing from the open leaves, with the
 incumbent of the stopped search, has to find the optimum of the
 flowshop. Note that the dynamic branching of the flowshop
-([§13.19](#sec-13-19)), whose tree depends on the incumbent, makes
+([§13.20](#sec-13-20)), whose tree depends on the incumbent, makes
 `child( n , k )` throw, and is therefore refused by this search; also,
 the option `prune_level` has no effect here, since each child is built
 separately.
 
-## 13.19 The example problems {#sec-13-19}
+## 13.20 The example problems {#sec-13-20}
 
 Besides the knapsack of [§13.2](#sec-13-2), the layer comes with six problems
 that exercise its parts, each in a header of [`include/PBeFS/bnb`][bnb] and
 each a model of `BranchAndBound` that a program can use with any scheme. They
 are examples, i.e., they are not part of the engine of the library, and their
 bounds are the classical ones (not necessarily those of the best solvers of
-each problem); [Table 13.2](#sec-13-19) gathers what each one gives.
+each problem); [Table 13.3](#sec-13-20) gathers what each one gives.
 
-**Table 13.2.** The example problems of the B&B layer: the sense, the values,
+**Table 13.3.** The example problems of the B&B layer: the sense, the values,
 the methods of the evaluator beyond `evaluate`, and the parts of the layer it
 exercises.
 
@@ -3452,7 +3755,7 @@ exercises.
 
 In the column "Children", `children` is the cursor of the lazy children,
 `branch` gives all the children of a node at once, and `child` and `arity` are
-the indexed children of [§13.13](#sec-13-13). In the column "Exercises" we name
+the indexed children of [§13.14](#sec-13-14). In the column "Exercises" we name
 the parts of the layer that the problem is used to test.
 
 ### The maximum clique
@@ -3484,12 +3787,12 @@ from a cursor that refers to the node (the evaluator gives no `branch`).
 Finally, `vertices( n )` gives the clique with the vertices numbered as in the
 file (from 0), and `check( n )` tests that it is a clique.
 
-<a id="lem-13-38"></a>**Lemma 13.38** (The coloring bound). The value $|C| +
+<a id="lem-13-41"></a>**Lemma 13.41** (The coloring bound). The value $|C| +
 k$ bounds the size of every clique of the node, the estimate $|C| + c$ bounds
 the cliques of the child of a vertex of color $c$, the estimates of the
 children are nonincreasing in the order of the cursor, and the children cover
 the cliques of the node. Hence, the assumptions (A1) to (A4) hold, and so does
-the assumption of [Proposition 13.25](#prop-13-25), in the maximization.
+the assumption of [Proposition 13.28](#prop-13-28), in the maximization.
 
 *Proof.* A color class is an independent set, and a clique has at most one
 vertex in each; hence, a clique $C \cup K$ with $K \subseteq P$ has $|K| \le
@@ -3535,7 +3838,7 @@ in $H$, splitting each class into the neighbors and the non-neighbors of $v$
 and of $w$ (a class empty on either side is dropped); the last child leaves $v$
 unmatched, and the estimate of each child is its bound.
 
-<a id="lem-13-39"></a>**Lemma 13.39** (The bound of McSplit). The bound of a
+<a id="lem-13-42"></a>**Lemma 13.42** (The bound of McSplit). The bound of a
 node bounds the size of every common induced subgraph that extends its
 matching, and its children cover them.
 
@@ -3567,7 +3870,7 @@ the problem of an embedding of a pattern graph into a target graph (the fields
 `pattern` and `target`), i.e., of an injection of its vertices that maps its
 edges to edges (and, with `induced`, its non-edges to non-edges). It is solved
 in the modes `decide` (whether there is one) and `enumerate` (how many there
-are) of [§13.13](#sec-13-13). Its values are all 0, since any embedding is a
+are) of [§13.14](#sec-13-14). Its values are all 0, since any embedding is a
 solution, and its bounds are the default 0 of `BasicEvaluation`. A node gives
 each vertex $p$ of the pattern a domain $D_p$ of target vertices, stored as a
 bitset; at the root, $D_p$ holds the target vertices of degree at least that of
@@ -3586,7 +3889,7 @@ number of vertices, then, for each vertex, its degree and its neighbors,
 counted from 0, an edge given in one direction being taken in both), and
 `check( n )` tests an embedding.
 
-<a id="lem-13-40"></a>**Lemma 13.40** (The pruning of the subgraph
+<a id="lem-13-43"></a>**Lemma 13.43** (The pruning of the subgraph
 isomorphism). No embedding is lost by the root, by the tests of infeasibility,
 or by the branching: every embedding $f$ with $f(p) \in D_p$ for every $p$
 belongs to exactly one child of a node that is branched.
@@ -3605,7 +3908,7 @@ accepts if and only if it is an embedding. $\square$
 
 Hence, in the mode `enumerate` the counter `solutions` is the number of the
 embeddings, each of which is a distinct node of the tree (cf. [Proposition
-13.26](#prop-13-26)). The test `bb-domains` checks six pairs of random graphs
+13.26](#prop-13-29)). The test `bb-domains` checks six pairs of random graphs
 (patterns of 4 or 5 vertices, targets of 9, two of the pairs induced) by the
 sequential search, the shared queue, the depth-bounded skeleton and the stack
 stealing. In it, the count has to be that of an enumeration of all the
@@ -3652,7 +3955,7 @@ potentials [[177]](Z-bibliography.md#ref-177), in $O(m^3)$ for a square matrix
 of size $m$ given by rows. A complete assignment is feasible, with its cost
 (`cost( n )`) as value.
 
-<a id="lem-13-41"></a>**Lemma 13.41** (The Gilmore-Lawler bound). For every
+<a id="lem-13-44"></a>**Lemma 13.44** (The Gilmore-Lawler bound). For every
 completion $\pi$ of the assignment of a node, the cost of $\pi$ is at least the
 bound of the node, for any (possibly asymmetric) matrices.
 
@@ -3713,13 +4016,13 @@ with `sort_children`, by increasing bound (the job on ties). Furthermore,
 `make_worker( i )` gives an evaluator that keeps the incumbent of `cutoff( z )`
 ([§13.1](#sec-13-1)), which the dynamic branching needs. Also, `child( n , k )`
 gives the child $k$ of a node without evaluating it, except with the dynamic
-branching, whose tree depends on the incumbent ([§13.14](#sec-13-14)); `arity(
+branching, whose tree depends on the incumbent ([§13.15](#sec-13-15)); `arity(
 d )` is $n - d$. Finally, `Flowshop::taillard( id )` builds the instances
 `ta001` to `ta120` of Taillard [[80]](Z-bibliography.md#ref-80) from their
 seeds, by the generator of the paper, and `taillard_optimum( id )` gives the
 optimal makespans of `ta001` to `ta030` (the value $-1$ for the others).
 
-<a id="lem-13-42"></a>**Lemma 13.42** (The one-machine bound). For every
+<a id="lem-13-45"></a>**Lemma 13.45** (The one-machine bound). For every
 completion of the head and of the tail of a node, the makespan is at least the
 one-machine bound.
 
@@ -3772,7 +4075,7 @@ and `t3()`, whose comments give 4130071, 4117769 and 4112897 nodes, and any
 other tree by `UTS::geometric()` and `UTS::binomial_tree()`.
 
 All the nodes are feasible, of value 0, and therefore `solutions` counts the
-nodes of the tree (cf. [Proposition 13.26](#prop-13-26)). The children come one
+nodes of the tree (cf. [Proposition 13.29](#prop-13-29)). The children come one
 at a time, and `child( n , k )` gives the child $k$ of a node at once; hence,
 the searches that send a node as the path that leads to it rebuild it without
 an evaluation. Since the number of the children depends on the node (not only
@@ -3783,12 +4086,12 @@ sequential search, the work stealing, the budget and the ordered skeletons,
 with tasks as paths and 4 workers, against the plain recursion `count( n )` of
 the header; no test checks the counts of T1, T2 and T3.
 
-## 13.20 Benchmark {#sec-13-20}
+## 13.21 Benchmark {#sec-13-21}
 
 We measure the schemes
 by [`tools/BranchAndBoundBench.cpp`][BranchAndBoundBench.cpp], which the table
 F of [`tools/bench/campaign.sh`][campaign.sh] runs on two problems (its rows
-`knapsack` and `tsp-bb`), each giving one part of Table 13.3. The first is made
+`knapsack` and `tsp-bb`), each giving one part of Table 13.4. The first is made
 of random 0-1 knapsacks of the strongly correlated class of Pisinger, with 90
 items of weight at most 1000 (the seeds 3, 8 and 13) and values of type
 `double`. Their feasible values are exact, since the profits are integer and
@@ -3817,7 +4120,7 @@ does include the start of the threads of the parallel searches, since the
 benchmark gives them no executor and each search builds a pool; we state the
 machine and the compiler in the note of the table.
 
-**Table 13.3.** The B&B schemes on the two problems of table F described above,
+**Table 13.4.** The B&B schemes on the two problems of table F described above,
 in two parts, `knapsack` and `tsp-bb`. In each part a row is a search and a
 column a number of cores; each cell is the time in seconds summed over the
 three instances of the problem, each the median of its two runs, and in
@@ -3839,8 +4142,8 @@ performs a fixed amount of busy work, as a bound computed by an "expensive"
 relaxation would; this moves the comparison toward the regime the layer is
 meant for.
 
-On the example problems of [§13.19](#sec-13-19), the same benchmark measures
-the searches of [§13.13](#sec-13-13) to [§13.18](#sec-13-18), which its options
+On the example problems of [§13.20](#sec-13-20), the same benchmark measures
+the searches of [§13.14](#sec-13-14) to [§13.19](#sec-13-19), which its options
 select. In particular, `--domain` chooses the problem: `clique` and `qap` read
 their instance from `--file`, `flowshop` builds the instances of Taillard given
 by `--ids`, `uts` the trees given by `--size`, and `sip` and `mcs` random pairs
@@ -3850,18 +4153,18 @@ the master, hubs and workers). Then `--indexed`, `--spawn`, `--budget`,
 `--stealall` and `--discrepancy` set the options of the skeletons, `--race` and
 `--racenodes` the race, `--checkpoint` and `--every` the segments, `--cluster`
 and `--unit` the hubs, `--mode` the mode, and `--prune` the option
-`prune_level`. In Table 13.4 there is one part per problem: the clique of the
+`prune_level`. In Table 13.5 there is one part per problem: the clique of the
 graph `brock200_1` with `prune_level`, the quadratic assignment `nug12` and the
 flowshop `ta001` with the two-machine bound, each with its optimum plus 1 as
 the initial incumbent, and the tree T1 of UTS in the mode `enumerate`. With the
-optimum given, by [Propositions 13.29](#prop-13-29) and [13.36](#prop-13-36)
+optimum given, by [Propositions 13.32](#prop-13-32) and [13.40](#prop-13-39)
 the nodes evaluated by the skeletons and by the intervals do not depend on the
 number of the workers, and the times measure only the exploration. We measure
-the time as for Table 13.3, and write the counter `recomputed` of each run
+the time as for Table 13.4, and write the counter `recomputed` of each run
 (i.e., the price of the tasks given as paths and of the steals of intervals) in
 the last column of the CSV, which has the same name.
 
-**Table 13.4.** The depth-first schemes on the example problems, in four parts,
+**Table 13.5.** The depth-first schemes on the example problems, in four parts,
 `clique` (`brock200_1`), `qap` (`nug12`), `flowshop` (`ta001`) and `uts` (T1).
 In each part a row is a search, i.e., the sequential search with the
 depth-first selection, the four skeletons with tasks as nodes and as paths, the
@@ -3876,7 +4179,7 @@ the A/A noise.
 
 The table is a placeholder until it is measured on an idle machine.
 
-## 13.21 Notes and references {#sec-13-21}
+## 13.22 Notes and references {#sec-13-22}
 
 Branch-and-bound goes back to Land and Doig [[146]](Z-bibliography.md#ref-146),
 who solved discrete programs by partitioning the feasible region and bounding
@@ -3918,7 +4221,7 @@ concerns the problem: it has no cuts, no presolve, no branching rules and no
 primal heuristics. It leaves to the problem the parallelism inside an
 evaluation (type 1 of [[16]](Z-bibliography.md#ref-16)), and it provides
 racing, i.e., the search of several trees with different settings (type 3),
-only as the ramp-up of [§13.15](#sec-13-15), and the SelfSplit does its
+only as the ramp-up of [§13.16](#sec-13-16), and the SelfSplit does its
 sampling once instead of in each worker. On the other hand, each scheme runs,
 with no change of the program, on any problem that models the concept and on
 the three executors. Furthermore, the deterministic rounds and the SelfSplit
@@ -3927,14 +4230,14 @@ whatever the status, and the leaves of a search can seed the next one. These
 properties are checked by the tests of the library; however, we have not
 measured their cost against a specific solver.
 
-Our lazy children, modes and skeletons of [§13.13](#sec-13-13)
-and [§13.14](#sec-13-14) follow the search skeletons of Archibald, Maier,
+Our lazy children, modes and skeletons of [§13.14](#sec-13-14)
+and [§13.15](#sec-13-15) follow the search skeletons of Archibald, Maier,
 Stewart and
 Trinder [[67]](Z-bibliography.md#ref-67) [[68]](Z-bibliography.md#ref-68).
 Their library separates the search (optimization, decision, enumeration) from
 the coordination (the depth-bounded, the budget, the stack-stealing and the
 ordered skeletons), and its lazy node generators are our cursors
-of [§13.13](#sec-13-13); the order of the ordered tasks by discrepancy, and the
+of [§13.14](#sec-13-14); the order of the ordered tasks by discrepancy, and the
 bounds on the runtimes that it gives, are
 from [[67]](Z-bibliography.md#ref-67). The racing ramp-up is that of the
 Ubiquity Generator framework, which Shinano et
@@ -3961,7 +4264,7 @@ search is the benchmark of Olivier et al. [[73]](Z-bibliography.md#ref-73).
 Since the bounds of the examples are the classical ones, we make no claim on
 their speed w.r.t. the solvers dedicated to these problems.
 
-## 13.22 Exercises {#sec-13-22}
+## 13.23 Exercises {#sec-13-23}
 
 **Exercise 13.1** (`ctest -R PBeFS.bb`). Run Algorithm 13.3 by hand on the
 example of [Figure 13.1](#fig-13-1) with the breadth-first and the
@@ -4043,7 +4346,7 @@ workers and each selection.
 **Exercise 13.11** (`ctest -R PBeFS.bb-modes`). Show that in the mode `decide`
 the status `infeasible` of a search stopped by a node limit gives no
 information on the existence of a value within the target, while the same
-status without a limit does ([Proposition 13.26](#prop-13-26)). Then explain
+status without a limit does ([Proposition 13.29](#prop-13-29)). Then explain
 why the mode `enumerate` counts each feasible node of the knapsack once with
 each of the eleven named schemes, and why the SelfSplit must skip its dive in
 that mode; the test checks the count against a recursion on `evaluate` and
@@ -4053,14 +4356,14 @@ that mode; the test checks the count against a recursion on `evaluate` and
 )` with $+\infty$ in the modes `decide` and `enumerate`. Give an evaluator that
 fences each node by the $z$ it receives, as the one of the test does, and show
 that with the incumbent passed in the mode `enumerate` it would make the count
-of [Proposition 13.26](#prop-13-26) depend on the order in which the feasible
+of [Proposition 13.29](#prop-13-29) depend on the order in which the feasible
 nodes are found. The test checks the fencing in the mode `optimize` only.
 
 **Exercise 13.13** (`ctest -R PBeFS.bb-skel-thread`). Give an interleaving of a
 thief and of its victim in which the thief withdraws its request by a plain
 store of "free", instead of the exchange from "requested by $j$", and the
 answer of the victim is lost with its tasks in it; show which claim
-of [Proposition 13.28](#prop-13-28) fails, and that $\pi$ never returns to 0.
+of [Proposition 13.31](#prop-13-31) fails, and that $\pi$ never returns to 0.
 Our test checks the protocol as written, with the four rules, with 1, 2, 3 and
 8 workers and with `steal_all` for 3 workers.
 
@@ -4073,7 +4376,7 @@ evaluator gives `child( n , k )`, `recomputed` stays 0 and `evaluated` equals
 the number of the nodes with paths too, as the test checks.
 
 **Exercise 13.15** (`ctest -R PBeFS.bb-skel-thread`). Prove that `prune_level`
-is valid for `MaxClique` ([Lemma 13.38](#lem-13-38)) and not for
+is valid for `MaxClique` ([Lemma 13.41](#lem-13-41)) and not for
 `MaxCommonSubgraph`, by a node of the latter whose second child has a larger
 bound than its first. In the test one checks, on a random graph of 60 vertices,
 that the clique is the same with and without the option and that the option
@@ -4081,7 +4384,7 @@ builds fewer children.
 
 **Exercise 13.16** (`ctest -R PBeFS.bb-race`). Show that with zero tolerances
 the closed leaves of the winner of a race never lower the bound of line 8 of
-Algorithm 13.16 below the final incumbent, and give a case with a positive
+Algorithm 13.17 below the final incumbent, and give a case with a positive
 relative tolerance in which they do, so that the scheme started only from the
 open leaves would report a bound that is not valid. The test checks, with zero
 tolerances, that the bound is the optimum with budgets of 5, 50 and 100000
@@ -4090,7 +4393,7 @@ nodes before each named scheme.
 **Exercise 13.17** (`ctest -R PBeFS.bb-checkpoint`). Suppose that a run is
 stopped by the system while `bb_write_checkpoint()` writes its file. Show that
 the next run starts from the checkpoint of the previous segment, and that
-by [Proposition 13.32](#prop-13-32) it loses at most the evaluations of one
+by [Proposition 13.35](#prop-13-35) it loses at most the evaluations of one
 segment. Then explain why the counters of the resumed run are at least those of
 the stopped one, as the test checks with segments of 6 evaluations and a node
 limit of 20.
@@ -4098,17 +4401,17 @@ limit of 20.
 **Exercise 13.18** (`ctest -R PBeFS.bb-hub-mpi`). Show that with `need_work`
 equal to 0 a donor with one node gets an order, donates nothing and reports,
 and that the hub may pair it again at once; then prove that the messages
-of [Proposition 13.33](#prop-13-33) are still finite once all the queues are
+of [Proposition 13.36](#prop-13-36) are still finite once all the queues are
 empty. The test runs clusters of 1, 2 and 4 processes with a `need_work` of
 2 (the default) and of 6.
 
 **Exercise 13.19** (`ctest -R PBeFS.bb-ivm-thread`). On the radix $(4, 3, 2,
 1)$ of the permutations of four elements, compute by the arithmetic of [Lemma
-13.34](#lem-13-34) the half of the interval $[N(0, 2, 1, 0), N(4, 0, 0, 0))$
+13.33](#lem-13-37) the half of the interval $[N(0, 2, 1, 0), N(4, 0, 0, 0))$
 and the first leaf of the second half; list the ancestors that the thief
 recomputes, and check that each of them has its first leaf before the cut. The
 test checks that, with the optimum given, the nodes evaluated with 1 to 8
-workers are as many as with one ([Proposition 13.36](#prop-13-36)).
+workers are as many as with one ([Proposition 13.39](#prop-13-39)).
 
 **Exercise 13.20** (`ctest -R PBeFS.bb-domains`). Prove that the two-machine
 bound of the flowshop is at least the one-machine bound restricted to the two
@@ -4117,7 +4420,7 @@ is larger. We test both bounds and the four branchings against the enumeration
 of all the permutations, and the optimum 1278 of `ta001`.
 
 **Exercise 13.21** (`ctest -R PBeFS.bb-domains`). Prove that the bound
-of [Lemma 13.41](#lem-13-41) is the cost of the assignment when $d = n - 1$.
+of [Lemma 13.44](#lem-13-44) is the cost of the assignment when $d = n - 1$.
 Then decide whether the bound of a child of `QAP` can be smaller than that of
 its parent, and explain why line 20 of Algorithm 13.3, which keeps the larger
 of the two, makes the answer irrelevant to the correctness. The test checks the
@@ -4135,7 +4438,13 @@ four names of the skeletons, and explain why a race before the scheme `ordered`
 makes the worker 0 order the tasks below the open leaves of the winner rather
 than below the root.
 
-## 13.23 Locality, the values of the children and the feeds {#sec-13-23}
+**Exercise 13.24** (`ctest -R PBeFS.bb-inc`). The test checks that a re-solve
+after a batch with no event evaluates no node. Prove it from the proof of
+[Theorem 13.27](#thm-13-27) for a search that ended with no limit, first with
+zero tolerances and then with positive ones, and say which leaves a node limit
+leaves in $S$.
+
+## 13.24 Locality, the values of the children and the feeds {#sec-13-24}
 
 We now consider an evaluator whose cost depends on the order of the nodes, as
 one that keeps the state of the last node it evaluated (e.g., a model with the
@@ -4188,7 +4497,7 @@ lowers $z$ earlier, and [Lemma 13.4](#lem-13-4) and the theorems that follow
 hold unchanged; what changes is the number of evaluations, as the following
 proposition shows.
 
-<a id="prop-13-43"></a>**Proposition 13.43** (The delayed value of a child).
+<a id="prop-13-46"></a>**Proposition 13.46** (The delayed value of a child).
 Assume best-first, no limit, and that the child $m$ of value $v$ is the one
 that gives the final incumbent $z = v$. If its value is offered only at the extraction of $m$,
 best-first evaluates, besides the nodes it evaluates when the value is offered
@@ -4227,7 +4536,7 @@ two orders coincide, since the children are both the deepest and the last
 pushed nodes of the least bound; they differ when the children have bounds of
 their own, as with the eager evaluation, and then the deeper first goes on
 toward the leaves and finds the feasible values earlier. On the cliques of
-Table 13.5 with the eager evaluation, the order of the pushes alone evaluates
+Table 13.6 with the eager evaluation, the order of the pushes alone evaluates
 1668, 1661 and 2082 nodes, against the 1616, 1659 and 1812 of the order by
 the depth, which are those of the textbook search.
 
@@ -4268,7 +4577,7 @@ next node of the queue. Since [Lemma
 changes neither the correctness nor the bound reported, and we only have to
 say what it costs in evaluations.
 
-<a id="prop-13-44"></a>**Proposition 13.44** (The window of the locality).
+<a id="prop-13-47"></a>**Proposition 13.47** (The window of the locality).
 Under the assumptions of [Proposition 13.7](#prop-13-7), best-first with the
 selection by locality of window $w$ evaluates only nodes whose inherited bound
 is at most $z^* + w$, where $w$ is the largest window of the extractions; in
@@ -4291,7 +4600,7 @@ and `bb-affinity` the same bound with $\max \{ s, c \}$, and that the shared
 queue looks at no node with `locked_scan = 1`. With $w = 0$ the
 selection breaks only the ties of the bound, which, since the bounds of a
 relaxation often tie (all the children of a node inherit its bound), already
-removes part of the moves; Table 13.5 gives the moves with and without it.
+removes part of the moves; Table 13.6 gives the moves with and without it.
 
 ### The affinity of the workers
 
@@ -4301,7 +4610,7 @@ worker may evaluate nodes of a bound far above the best one while the best
 nodes wait in the queue of a busy worker; with expensive nodes this makes the
 number of evaluations, and with it the time, vary much from run to run. The
 shared queue extracts nodes close to the sequential order, with the moves
-of a random walk among them. The scheme `affinity`, Algorithm 13.19 (the
+of a random walk among them. The scheme `affinity`, Algorithm 13.20 (the
 pseudocode of the Doxygen comment of
 [`AffinityBranchAndBound.h`][AffinityBranchAndBound.h]), is in between: each
 worker keeps at most `batch` of its children, those within the window of the
@@ -4314,7 +4623,7 @@ queue, and the worker evaluates it next only if its bound is at most $b + w$
 at that moment (line 6), i.e., under the same test as the nodes it extracts;
 otherwise the child goes to the pool (line 7), as line 12 would move it there.
 
-**Algorithm 13.19** (The affinity).
+**Algorithm 13.20** (The affinity).
 
 ```text
  1  procedure AFFINITY(R)
@@ -4347,8 +4656,8 @@ its local queue and its dive are empty, and the counter changes under the lock
 of the pool; the end, read under the lock, is $Q = \emptyset$ with no busy
 worker, as in the shared queue of [§13.8](#sec-13-8).
 
-<a id="prop-13-45"></a>**Proposition 13.45** (Correctness of the affinity).
-Under (A1) to (A4) and with $\tau_r \le 1$, Algorithm 13.19 ends, and
+<a id="prop-13-48"></a>**Proposition 13.48** (Correctness of the affinity).
+Under (A1) to (A4) and with $\tau_r \le 1$, Algorithm 13.20 ends, and
 [Theorem 13.5](#thm-13-5) and [Theorem 13.6](#thm-13-6) hold for it. Each node
 it evaluates has a bound of at most $b + w$, where $b$ is the least bound of
 the nodes that its worker sees at the extraction (its own and those of the
@@ -4378,7 +4687,7 @@ With $w = 0$ and without the selection by locality, a worker keeps only the
 ties of its least bound, and the order is that of the shared queue in which
 each worker evaluates first the ties of its own subtree. With one worker every
 open node is in its sight, $b$ is the least open bound, and [Proposition
-13.44](#prop-13-44) holds for the affinity as it stands, the dives included;
+13.47](#prop-13-47) holds for the affinity as it stands, the dives included;
 the test `bb-affinity` checks the bound $b + w$ of the evaluations with
 depth-first and plunging on the random trees, where a dive taken without the test of line 6 had a bound up to 10
 above that of a node evaluated after it, with $w = 0$. With more workers the
@@ -4433,7 +4742,7 @@ its last argument; a search with a feed starts from its nodes (and from the
 nodes given, but not from the root), takes the new ones at each extraction,
 and waits for them when it has none.
 
-<a id="prop-13-46"></a>**Proposition 13.46** (The feed). Let $F$ be the nodes
+<a id="prop-13-49"></a>**Proposition 13.49** (The feed). Let $F$ be the nodes
 pushed in the feed before it is closed, and assume that their subsets, with
 those of the nodes given, cover $X(R)$, and that the bound stated by `pending`
 is at most the bound of every node pushed after it. Then a search with the
@@ -4480,7 +4789,7 @@ another thread of the caller pushes the nodes in `feed`, calls
 
 ### The counts
 
-Table 13.5 gives the evaluations and the moves of the textbook best-first
+Table 13.6 gives the evaluations and the moves of the textbook best-first
 search, which updates the incumbent at each feasible value and breaks the ties
 of the bound by the depth and then by the last push, and of the sequential
 search of the library with and without the selection by locality, on the
@@ -4492,7 +4801,7 @@ and random trees of depth 18 with ties ([`RandomTree.h`][RandomTree.h]), each
 with the lazy evaluation of the problem and with the eager one, in which the
 problem is wrapped so that each child is evaluated when generated.
 
-**Table 13.5.** The sequential searches by the counts of
+**Table 13.6.** The sequential searches by the counts of
 `BranchAndBoundCounts`, each cell being the evaluations and, after the slash,
 the moves, summed over the instances of the problem (6 knapsacks, 3 cliques,
 3 flowshops and 9 random trees, of the three families given by default);
@@ -4525,7 +4834,7 @@ by locality with $w = 0$ removes 10% to 20% of the moves on the knapsacks and
 leaves the evaluations unchanged there, while on the cliques with the eager
 evaluation it evaluates 8% more nodes, since breaking the ties of the bound by
 the distance rather than by the depth delays the feasible values (these are
-the ties at $z^*$ of [Proposition 13.44](#prop-13-44)); with
+the ties at $z^*$ of [Proposition 13.47](#prop-13-47)); with
 $\omega_r = 0.25$ it removes 33% to 40% of the moves of the knapsacks at no
 cost in evaluations, and costs 4% to 24% more evaluations on the cliques. The
 parallel counts, with several seeds of the work stealing and of the affinity,
@@ -4539,26 +4848,27 @@ the parallel searches meet the order of "expensive" nodes.
 [bb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bb.cpp
 [BBCheckpoint.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBCheckpoint.h
 [BBLocality.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBLocality.h
+[BBModifications.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBModifications.h
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1208]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1208
-[BranchAndBound.h:1257]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1257
+[BranchAndBound.h:1231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1231
+[BranchAndBound.h:1284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1284
 [BranchAndBound.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L139
-[BranchAndBound.h:1395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1395
+[BranchAndBound.h:1422]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1422
 [BranchAndBound.h:185]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L185
-[BranchAndBound.h:210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L210
-[BranchAndBound.h:233]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L233
-[BranchAndBound.h:290]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L290
-[BranchAndBound.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L334
-[BranchAndBound.h:371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L371
-[BranchAndBound.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L385
-[BranchAndBound.h:394]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L394
-[BranchAndBound.h:424]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L424
-[BranchAndBound.h:480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L480
-[BranchAndBound.h:603]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L603
-[BranchAndBound.h:636]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L636
-[BranchAndBound.h:935]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L935
+[BranchAndBound.h:218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L218
+[BranchAndBound.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L241
+[BranchAndBound.h:298]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L298
+[BranchAndBound.h:342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L342
+[BranchAndBound.h:379]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L379
+[BranchAndBound.h:393]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L393
+[BranchAndBound.h:402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L402
+[BranchAndBound.h:432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L432
+[BranchAndBound.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L488
+[BranchAndBound.h:611]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L611
+[BranchAndBound.h:644]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L644
+[BranchAndBound.h:943]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L943
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -4567,6 +4877,8 @@ the parallel searches meet the order of "expensive" nodes.
 [FarmBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h
 [FarmBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L107
 [Flowshop.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Flowshop.h
+[incbnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/incbnb.cpp
+[IncrementalBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IncrementalBranchAndBound.h
 [IntervalBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h
 [IntervalBranchAndBound.h:115]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h#L115
 [IntervalBranchAndBound.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h#L137

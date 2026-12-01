@@ -377,7 +377,8 @@ def plan(args):
     # --- the 15-puzzle, the 100 instances of Korf (Manhattan distance) ---
     korf = os.path.join(inst, 'tiles15', 'korf100.txt')
     kb = os.path.join(inst, 'tiles15', 'burns')
-    K = instances('korf100', [12, 42, 79] if small else list(range(1, 101)))
+    K = instances('korf100', [12, 42, 79] if small
+                  else list(range(1, 101)))
     closed15 = 1000003 if small else 512927357
     to = 3600 * ts
     for i in K:

@@ -103,7 +103,8 @@ def grid(path, w, h, p, seed, cost, corners):
         s, g = (0, 0), (w - 1, 0)
     else:
         s = (r.randrange(w) // 3, r.randrange(h) // 3)
-        g = (r.randrange(w) // 3 + w * 2 // 3, r.randrange(h) // 3 + h * 2 // 3)
+        g = (r.randrange(w) // 3 + w * 2 // 3,
+             r.randrange(h) // 3 + h * 2 // 3)
     # y counts from the bottom line, which is the row h - 1 of blocked
     if blocked[h - 1 - s[1]][s[0]] or blocked[h - 1 - g[1]][g[0]]:
         return False
@@ -178,8 +179,8 @@ def main(work, small):
         with zipfile.ZipFile(os.path.join(src, z)) as a:
             names = {os.path.basename(n): n for n in a.namelist()}
             for m in MAPS:
-                with a.open(names[m + ext]) as f, \
-                        open(os.path.join(out, 'movingai', m + ext), 'wb') as g:
+                dst = os.path.join(out, 'movingai', m + ext)
+                with a.open(names[m + ext]) as f, open(dst, 'wb') as g:
                     g.write(f.read())
 
 

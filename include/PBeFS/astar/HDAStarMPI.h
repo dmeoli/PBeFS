@@ -281,7 +281,7 @@ class HDAStarMPI {
    const State s0 = f_a.f_domain.initial_state();
    f_h0 = Cost( f_a.f_domain.heuristic( s0 ) );
    if( f_dist.owner( s0 , f_p ) == unsigned( f_rank ) )
-    insert( w , Msg{ s0 , Cost( 0 ) , f_h0 , s0 , false , no_op ,
+    insert( w , Msg{ s0 , Cost( 0 ) , f_h0 , ParentOf{} , no_op ,
                  distribution_key< D >( f_dist , s0 ) } ,
             f_a.f_domain.hash( s0 ) );
 

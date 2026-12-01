@@ -157,9 +157,17 @@ From a clone of this branch, with the results in `~/sota-campaign`:
       --out ~/sota-campaign/out --node 0 --nodes 0,1
 
 `campaign.py estimate` gives the runs and a rough duration (from the
-expansion rates of the papers, not from a measure), `plan` lists them, and
-`--only bench=...,code=...`, `--ids <bench>=<ids>`, `--reps`, `--threads`
-and `--threads2` reduce them. The results go back by
+expansion rates of the papers, not from a measure, and therefore within a
+factor of 2 at best), `plan` lists them, and `--only bench=...,code=...`,
+`--ids <bench>=<ids>`, `--reps`, `--threads` and `--threads2` reduce them.
+With the defaults the timed runs are about 65000, for about 78 hours (27 on
+the 15-puzzle, 17 on the cube, 15 on the alignments, 10 on the grids, 8 on
+the 24-puzzle); the counts of the cube (`campaign.py counts`, about 90
+hours on one core, of which 85 for the instances 5 to 10) do not need an
+idle machine, and their lines, made elsewhere with the same `--node`, are
+taken as done once appended to `sota.csv`. The work directory takes about
+6 GB (2.5 GB of grids, 2 GB of builds, 1.1 GB of tables), the results about
+0.3 GB. The results go back by
 
     rsync -a dantzig.unipi.it:sota-campaign/out/ \
       ~/ext/GDrive/ricerca-pbefs/sota/

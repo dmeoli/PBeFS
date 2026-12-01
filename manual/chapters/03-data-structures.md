@@ -752,8 +752,7 @@ blank), the grids (one step back along the move) and the pancakes (the same
 flip). On such a domain the node of `AStar` and `HDAStar` is by default a
 `CompactNode`, which has the fields above but the parent (24 bytes in the
 example above), and `trace_back` rebuilds the path from the goal $t$ backward:
-the parent of a state $v 
-eq s_0$ is the predecessor of $v$ by the operator of
+the parent of a state $v \neq s_0$ is the predecessor of $v$ by the operator of
 its node, whose node is found again in CLOSED, down to $s_0$, whose operator is
 `no_op`. The walk visits exactly the nodes that the pointers would: a node gets
 its operator only together with its $g$ and with the parent that the pointer
@@ -762,10 +761,16 @@ operator is the state of that parent. Hence, the path is the one of
 `trace_path`, at the price of a lookup in CLOSED per state of the path, i.e.,
 of $O(d)$ lookups for a path of $d$ moves, once per search. The search tree is
 thus kept in a few bits of operator per node instead of in pointers of 64
-bits; `search_node_t` chooses the node of a domain, `path_to` the way of
-rebuilding the path, and `NodeLayout::wide`, given to `astar()`, runs the same
-search with `Node` and the places of 16 bytes, with the same expansions,
-successors and duplicates (the case `layout` of the tester).
+bits; `search_node_t` chooses the node of a domain, and the concept
+`ParentNode` (a node type with the field `parent`) selects, at compile time,
+the way of rebuilding the path in `path_to`, as well as the code of the two
+functions through which the searches write a node without knowing its type,
+i.e., `make_node`, which builds a node from its state, $g$, $h$, parent,
+operator and key, and `set_parent`, which records the parent and the operator
+of a node whose $g$ improves (the parent being dropped by both when the node
+has no field for it). Finally, `NodeLayout::wide`, given to `astar()`, runs
+the same search with `Node` and the places of 16 bytes, with the same
+expansions, successors and duplicates (the case `layout` of the tester).
 
 The nodes are allocated from an *arena* (`NodePool`): a block of $B =
 2^{16}$ nodes is taken from the system when the previous one is full,

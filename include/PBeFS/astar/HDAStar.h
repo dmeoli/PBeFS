@@ -264,7 +264,7 @@ class HDAStar {
   std::declval< Open & >().top().node ) >;        ///< the node type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
- static_assert( has_parent< NodeT > || ReversibleDomain< D > ,
+ static_assert( ParentNode< NodeT > || ReversibleDomain< D > ,
                 "HDAStar: nodes without the parent need a ReversibleDomain" );
 
  /// a node traveling to its owner, with the pointer to its parent
@@ -290,7 +290,7 @@ class HDAStar {
 
  /// a node traveling to its owner: with the parent pointer if the nodes
  /// have one
- using Msg = std::conditional_t< has_parent< NodeT > , WideMsg ,
+ using Msg = std::conditional_t< ParentNode< NodeT > , WideMsg ,
                                  CompactMsg >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
@@ -383,7 +383,7 @@ class HDAStar {
 
  static Msg msg( const State & s , Cost g , Cost h , NodeT * parent ,
                  std::uint8_t op , std::uint32_t key , bool lent = false ) {
-  if constexpr( has_parent< NodeT > )
+  if constexpr( ParentNode< NodeT > )
    return( Msg{ s , g , h , parent , op , key , lent } );
   else {
    static_cast< void >( parent );
@@ -680,7 +680,7 @@ class HDAStar {
 
   // the parent of the node of m, nullptr if Msg has no pointer
   static NodeT * parent_of( const Msg & m ) noexcept {
-   if constexpr( has_parent< NodeT > )
+   if constexpr( ParentNode< NodeT > )
     return( m.parent );
    else {
     static_cast< void >( m );
@@ -690,7 +690,7 @@ class HDAStar {
 
   // the heuristic of the parent of the node of m
   Cost parent_h( const Msg & m ) const {
-   if constexpr( has_parent< NodeT > )
+   if constexpr( ParentNode< NodeT > )
     return( m.parent->h );
    else
     return( Cost( f_a.f_domain.heuristic(

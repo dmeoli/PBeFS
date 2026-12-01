@@ -181,7 +181,7 @@ class AStar {
   std::declval< Open & >().top().node ) >;        ///< the node type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
- static_assert( has_parent< NodeT > || ReversibleDomain< D > ,
+ static_assert( ParentNode< NodeT > || ReversibleDomain< D > ,
                 "AStar: nodes without the parent need a ReversibleDomain" );
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/

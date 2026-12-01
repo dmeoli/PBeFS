@@ -131,10 +131,10 @@ using search_node_t = std::conditional_t<
                          Node< state_t< D > , cost_t< D > > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// true if a node of type NodeT points to its parent
+/// a node type NodeT that points to its parent
 
 template< class NodeT >
-inline constexpr bool has_parent = requires( const NodeT & n ) {
+concept ParentNode = requires( const NodeT & n ) {
  n.parent;
  };
 
@@ -255,7 +255,7 @@ template< Domain D , class NodeT , class Find >
                                                    const NodeT * goal ,
                                                    Find && find )
 {
- if constexpr( has_parent< NodeT > ) {
+ if constexpr( ParentNode< NodeT > ) {
   static_cast< void >( d );
   static_cast< void >( find );
   return( trace_path( goal ) );
@@ -273,7 +273,7 @@ template< class NodeT , class State , class Cost >
                                NodeT * parent , std::uint8_t op = no_op ,
                                std::uint32_t key = 0 )
 {
- if constexpr( has_parent< NodeT > )
+ if constexpr( ParentNode< NodeT > )
   return( NodeT{ s , g , h , parent , false , false , op , key } );
  else {
   static_cast< void >( parent );
@@ -288,7 +288,7 @@ template< class NodeT , class State , class Cost >
 template< class NodeT >
 void set_parent( NodeT & n , NodeT * parent , std::uint8_t op ) noexcept
 {
- if constexpr( has_parent< NodeT > )
+ if constexpr( ParentNode< NodeT > )
   n.parent = parent;
  else
   static_cast< void >( parent );

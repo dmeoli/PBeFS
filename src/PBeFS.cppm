@@ -390,9 +390,9 @@ using PBeFS_di_unipi_it::NQueens;
 // astar/Node.h
 using PBeFS_di_unipi_it::CompactNode;
 using PBeFS_di_unipi_it::Node;
+using PBeFS_di_unipi_it::ParentNode;
 using PBeFS_di_unipi_it::cheaper;
 using PBeFS_di_unipi_it::cost_slack;
-using PBeFS_di_unipi_it::has_parent;
 using PBeFS_di_unipi_it::infinite_cost;
 using PBeFS_di_unipi_it::make_node;
 using PBeFS_di_unipi_it::packed_fg;

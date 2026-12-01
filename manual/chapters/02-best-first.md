@@ -929,7 +929,14 @@ the load balance and the communication overhead ([Chapter
 8](08-shared-memory.md#ch-8) and [Chapter 9](09-hash-distributed.md#ch-9)). The
 remaining ones (e.g., `evaluated` and `iterations`, and the counters of the
 incremental searches) are filled by the searches that they name, and
-`goals_generated` is that of [§2.11](02-best-first.md#sec-2-11). For `AStar`,
+`goals_generated` is that of [§2.11](02-best-first.md#sec-2-11). Two
+counters measure the memory in bytes rather than in nodes: `bytes`, written by
+`AStar` and `HDAStar`, adds the bytes of the arena of the nodes, those of
+CLOSED and those of the entries of OPEN at the largest size that OPEN reached,
+an entry taking the bytes that `open_entry_bytes` gives for the OPEN list
+(those of an `OpenEntry` unless the list states its own), and `sent_bytes`,
+written by `HDAStar`, adds the bytes of the nodes sent to another worker
+([Chapter 9](09-hash-distributed.md#ch-9)). For `AStar`,
 `sent` and `messages` are 0, and the two vectors have the single entries
 `expanded` and `stored`. We first prove that Algorithm 2.3, from which these
 counters are read, is Algorithm 2.2, and then the relations between them.

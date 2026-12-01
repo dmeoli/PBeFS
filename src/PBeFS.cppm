@@ -339,6 +339,18 @@ using PBeFS_di_unipi_it::MQAStar;
 // astar/MissionariesCannibals.h
 using PBeFS_di_unipi_it::MissionariesCannibals;
 
+// astar/Modifications.h
+using PBeFS_di_unipi_it::DomainModifications;
+using PBeFS_di_unipi_it::DomainSubject;
+using PBeFS_di_unipi_it::EdgeCostLowered;
+using PBeFS_di_unipi_it::EdgeCostRaised;
+using PBeFS_di_unipi_it::GoalAdded;
+using PBeFS_di_unipi_it::GoalRemoved;
+using PBeFS_di_unipi_it::StateBlocked;
+using PBeFS_di_unipi_it::StateFreed;
+using PBeFS_di_unipi_it::TargetMoved;
+using PBeFS_di_unipi_it::tell_edge;
+
 // astar/MultiAStar.h
 using PBeFS_di_unipi_it::MultiAStar;
 

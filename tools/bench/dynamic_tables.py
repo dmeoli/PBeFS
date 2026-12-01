@@ -31,8 +31,8 @@ def main():
     md = '--markdown' in sys.argv
     acc = defaultdict(lambda: defaultdict(float))
     for r in rows:
-        if r['episode'] == '0':
-            continue
+        if r['episode'] == '0' or r.get('ok') is None:
+            continue                      # the first, or a line being written
         key = (r['world'], r['protocol'], r['changes'])
         who = (r['algo'], int(r['threads']))
         a = acc[key, who]

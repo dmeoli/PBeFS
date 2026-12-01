@@ -464,8 +464,9 @@ static void check_observers( void )
   const int old = m.cost( 2 , 2 );
   m.set_cost( 2 , 2 , 0 );
   gr.cell_changed( 2 , 2 , old );
-  check( ( c.blocked == 1 ) && ( c.up == 16 ) && ( c.down == 0 ) ,
-         "observable grid: a cell blocked, its 16 moves raised (" +
+  check( ( c.blocked == 1 ) && ( c.up == 24 ) && ( c.down == 0 ) ,
+         "observable grid: a cell blocked, its 16 moves and the 8 diagonals"
+         " that cut it raised (" +
          std::to_string( c.up ) + ")" );
   }
 

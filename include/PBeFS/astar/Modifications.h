@@ -248,6 +248,8 @@ class DomainSubject {
 /*----------------------- THE COALESCING OF A BATCH ------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/// \cond
+
 namespace ADS::mod
 {
 
@@ -375,6 +377,8 @@ struct coalesce_traits< list<
  };  // end( struct( coalesce_traits ) )
 
 }  // end( namespace ADS::mod )
+
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 

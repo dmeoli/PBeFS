@@ -6,3 +6,6 @@ utils/BitMap.cpp
 utils/FPUtil.cpp
 utils/Graphics.cpp
 utils/MapOverlay.cpp
+utils/SVGUtil.cpp
+utils/Colors.cpp
+utils/MR1Permutation.cpp

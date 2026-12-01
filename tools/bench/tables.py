@@ -13,7 +13,9 @@
 #   did not solve all the instances. Table F gives, for each problem, the     #
 #   median over its instances of the speedup of each search over the          #
 #   sequential one on 1 core, with the range over the instances; a cell is    #
-#   marked ! when a run found a cost other than the sequential one.           #
+#   marked ! when a run found a cost other than the sequential one. With the  #
+#   sota.csv of tools/bench/sota/campaign.py in <out>, it gives the tables    #
+#   of the campaign against the state of the art [see sota()].                #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -228,7 +230,185 @@ def table_f(rows):
             print()
 
 
+# the campaign of tools/bench/sota: the sequential reference of PBeFS of
+# each benchmark (the variant against which every other one is compared at
+# the same number of cores), and the sequential search of each code against
+# which its parallel searches give their speedup
+SOTA_SEQ = {'korf100': 'astar-buckets', 'tiles24': 'astar',
+            'grid-burns-unit': 'astar', 'grid-burns-life': 'astar',
+            'grid-jinnai': 'astar', 'msa': 'astar', 'movingai': 'astar',
+            'rubik': 'ida'}
+SOTA_IDA = ('ida', 'idastar', 'pida')
+
+
+def quantiles(v):
+    """the median and the quartiles of v"""
+    v = sorted(v)
+    if len(v) == 1:
+        return v[0], v[0], v[0]
+    q = statistics.quantiles(v, n=4, method='inclusive')
+    return q[1], q[0], q[2]
+
+
+def sota_cell(v):
+    """a median with its interquartile interval, or '' if there is none"""
+    if not v:
+        return ''
+    m, a, b = quantiles(v)
+    return '%.3g [%.3g, %.3g]' % (m, a, b) if len(v) > 1 else '%.3g' % m
+
+
+def sota_seq_of(bench, variant):
+    if bench == 'korf100' and any(variant.startswith(x)
+                                  for x in SOTA_IDA):
+        return 'ida'
+    return SOTA_SEQ.get(bench, 'astar')
+
+
+def sota(out):
+    """the tables of the campaign against the state of the art: for each
+    benchmark, each code and variant, and each number of cores, the
+    instances solved, the median over the instances (and the interquartile
+    interval) of the seconds, of the time of the code over the time of
+    PBeFS at the same cores, and of the speedup over the sequential search
+    of the same code; then the A/A noise, the counters of perf stat per
+    expansion, and, for the cube, the complete iterations of IDA* apart
+    from the last one"""
+    rows = load(os.path.join(out, 'sota.csv'))
+    if not rows:
+        return
+    timed = [r for r in rows if r['kind'] == 'time']
+    by = collections.defaultdict(list)       # run -> [ seconds ]
+    for r in timed:
+        if r['status'] == 'solved' and r['seconds']:
+            by[(r['bench'], r['code'], r['variant'], r['cores'],
+                r['inst'])].append(float(r['seconds']))
+    med = {k: statistics.median(v) for k, v in by.items()}
+    for bench in sorted({r['bench'] for r in timed}):
+        insts = {r['inst'] for r in timed if r['bench'] == bench}
+        keys = sorted({(r['code'], r['variant']) for r in timed
+                       if r['bench'] == bench},
+                      key=lambda x: (x[0] != 'pbefs', x))
+        cores = sorted({int(r['cores']) for r in timed
+                        if r['bench'] == bench})
+        print('### %s (%d instances)\n' % (bench, len(insts)))
+        print('Each cell: solved instances; median seconds; median of the '
+              'time over the time of PBeFS (%s, or its parallel variant of '
+              'the same family, at the same cores); median speedup over the '
+              'sequential search of the same code; the brackets give the '
+              'interquartile interval over the instances.\n'
+              % SOTA_SEQ.get(bench, 'astar'))
+        print('| code | variant | cores | solved | seconds | over PBeFS | '
+              'speedup |')
+        print('|---|---|---|---|---|---|---|')
+        for code, var in keys:
+            for c in cores:
+                ks = [i for i in insts
+                      if (bench, code, var, str(c), i) in med]
+                if not ks:
+                    continue
+                secs = [med[(bench, code, var, str(c), i)] for i in ks]
+                # PBeFS: its sequential search on 1 core, else the fastest
+                # of its variants of the same family on the instance
+                ratio = []
+                for i in ks:
+                    if c == 1:
+                        ref = med.get((bench, 'pbefs',
+                                       sota_seq_of(bench, var), '1', i))
+                    else:
+                        fam = sota_seq_of(bench, var)
+                        cand = [med[k] for k in med
+                                if k[0] == bench and k[1] == 'pbefs' and
+                                k[3] == str(c) and k[4] == i and
+                                sota_seq_of(bench, k[2]) == fam]
+                        ref = min(cand) if cand else None
+                    if ref and ref > 0:
+                        ratio.append(med[(bench, code, var, str(c), i)] /
+                                     ref)
+                sp = []
+                if c > 1:
+                    for i in ks:
+                        s1 = [med[k] for k in med
+                              if k[:2] == (bench, code) and k[3] == '1' and
+                              k[4] == i and sota_seq_of(bench, k[2]) ==
+                              sota_seq_of(bench, var)]
+                        if s1 and med[(bench, code, var, str(c), i)] > 0:
+                            sp.append(min(s1) /
+                                      med[(bench, code, var, str(c), i)])
+                print('| %s | %s | %d | %d | %s | %s | %s |'
+                      % (code, var, c, len(ks), sota_cell(secs),
+                         sota_cell(ratio), sota_cell(sp)))
+        gaps = [(max(v) - min(v)) / max(v)
+                for k, v in by.items() if k[0] == bench and len(v) > 1 and
+                max(v) > 0]
+        if gaps:
+            g = sorted(gaps)
+            print('\nA/A noise: median %.1f%%, 90th percentile %.1f%%, '
+                  'largest %.1f%% over %d runs repeated.\n'
+                  % (100 * statistics.median(g),
+                     100 * g[int(0.9 * (len(g) - 1))], 100 * g[-1],
+                     len(g)))
+        else:
+            print()
+    perf = [r for r in rows if r['kind'] == 'perf' and
+            r['status'] == 'solved' and r['expanded'] and
+            int(r['expanded']) > 0]
+    if perf:
+        print('### Counters per expansion (perf stat)\n')
+        print('Medians over the instances of each counter divided by the '
+              'expansions; IPC is instructions over cycles.\n')
+        cols = ('cycles', 'instructions', 'llc_misses', 'dtlb_misses',
+                'stalled_backend', 'stalled_frontend')
+        print('| benchmark | code | variant | cores | ' +
+              ' | '.join(cols) + ' | IPC |')
+        print('|---|---|---|---|' + '---|' * (len(cols) + 1))
+        grp = collections.defaultdict(list)
+        for r in perf:
+            grp[(r['bench'], r['code'], r['variant'], int(r['cores']))]\
+                .append(r)
+        for k in sorted(grp, key=lambda x: (x[0], x[1] != 'pbefs', x)):
+            cells = []
+            for c in cols:
+                v = [int(r[c]) / int(r['expanded']) for r in grp[k]
+                     if r[c]]
+                cells.append('%.4g' % statistics.median(v) if v else '')
+            ipc = [int(r['instructions']) / int(r['cycles'])
+                   for r in grp[k] if r['instructions'] and r['cycles']]
+            print('| %s | %s | %s | %d | %s | %s |'
+                  % (k + (' | '.join(cells),
+                          '%.2f' % statistics.median(ipc) if ipc else '')))
+        print()
+    cube = [r for r in rows if r['bench'] == 'rubik']
+    if cube:
+        print('### The cube: the complete iterations and the last one\n')
+        print('"complete" sums the expansions of the iterations of bound '
+              'd - 1 and d - 2 (the earlier ones are below 1% of them), '
+              'which every run of IDA* and PIDA* makes in full; "last" is '
+              'the rest, the part of the iteration of bound d searched '
+              'before the first solution, which depends on the order of the '
+              'search and makes speedups superlinear.\n')
+        comp = collections.defaultdict(int)
+        for r in cube:
+            if r['kind'] == 'count' and r['variant'].startswith('dfs-') \
+                    and r['expanded']:
+                comp[r['inst']] += int(r['expanded'])
+        print('| instance | search | cores | rep | length | expanded | '
+              'complete | last | seconds |')
+        print('|---|---|---|---|---|---|---|---|---|')
+        for r in sorted((r for r in cube if r['kind'] == 'time'),
+                        key=lambda r: (r['inst'], r['variant'],
+                                       int(r['cores']), r['rep'])):
+            e = int(r['expanded']) if r['expanded'] else 0
+            c = comp.get(r['inst'])
+            print('| %s | %s | %s | %s | %s | %s | %s | %s | %s |'
+                  % (r['inst'], r['variant'], r['cores'], r['rep'],
+                     r['cost'] if r['status'] == 'solved' else r['status'],
+                     e, c if c else '', e - c if c else '', r['seconds']))
+        print()
+
+
 def main(out):
+    sota(out)
     a = load(os.path.join(out, 'A.csv'))
     if a:
         print('### Sequential A* on the 100 instances of Korf\n')

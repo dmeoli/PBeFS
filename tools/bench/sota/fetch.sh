@@ -191,7 +191,9 @@ build_search() {
   local b=$WORK/build/search
   fresh search
   cd "$b"
-  local fl="-std=c++11 $FLAGS -w -DWIDTH=4 -DHEIGHT=4"
+  # the headers that the libstdc++ of its time included by other headers
+  local fl="-std=c++11 $FLAGS -w -DWIDTH=4 -DHEIGHT=4 -include algorithm"
+  fl="$fl -include cstdint -include cstring -include limits"
   compile "$CC" "-std=c99 $FLAGS -w" -- utils/hash.c
   compile "$CXX" "$fl" -- utils/fatal.cc utils/time.cc utils/datafile.cc \
     utils/testing.cc utils/rand.cc utils/encode.cc \

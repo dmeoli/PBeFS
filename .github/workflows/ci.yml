@@ -25,7 +25,7 @@
 #    checked against the one that its script writes.                          #
 #                                                                             #
 #    The job sota builds the reference codes of tools/bench/sota and runs the #
-#    whole plan of that campaign on its small instances, checking the costs  #
+#    whole plan of that campaign on its small instances, checking the costs   #
 #    and the determinism of the sequential runs.                              #
 #                                                                             #
 #    On a pull request, the lines that it changes are checked in the style of #

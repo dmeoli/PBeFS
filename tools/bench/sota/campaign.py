@@ -830,7 +830,7 @@ def wait_idle(args, why):
                 '%d s: stopping' % (b, load1(), args.wait_max))
             return False
         log(args, 'busy (%.1f cores, load %.1f), waiting' % (b, load1()))
-        time.sleep(60)
+        time.sleep(max(1.0, min(60.0, args.wait_max - (time.time() - t0))))
 
 
 def log(args, msg):
@@ -859,7 +859,7 @@ def take_marker(args):
             log(args, 'the marker is held: ' + other.strip())
             return False
         log(args, 'waiting for the marker: ' + other.strip())
-        time.sleep(300)
+        time.sleep(max(1.0, min(300.0, args.wait_max - (time.time() - t0))))
     with open(MARKER, 'w') as f:
         f.write(me)
 

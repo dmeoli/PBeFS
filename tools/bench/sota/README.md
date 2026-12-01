@@ -143,7 +143,10 @@ with its median and 90th percentile. One more repetition under
 `perf stat` (cycles, instructions, LLC and dTLB load misses, stalled cycles,
 those that the machine counts) on the first 10 instances of each benchmark,
 on 1 and 96 cores, gives these counters per expansion, i.e., how much of the
-time of each code goes in waiting for the memory.
+time of each code goes in waiting for the memory; `perf` counts them for a
+user only if `kernel.perf_event_paranoid` is at most 2 (Ubuntu sets 4), and
+otherwise the campaign writes `perf events: none` in its log and skips these
+repetitions.
 
 ## The campaign on dantzig
 

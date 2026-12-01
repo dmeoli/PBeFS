@@ -4135,8 +4135,6 @@ four names of the skeletons, and explain why a race before the scheme `ordered`
 makes the worker 0 order the tasks below the open leaves of the winner rather
 than below the root.
 
-<!-- the links to the sources, written by srclinks.py -->
-
 ## 13.23 Locality, the values of the children and the feeds {#sec-13-23}
 
 We now consider an evaluator whose cost depends on the order of the nodes, as
@@ -4147,34 +4145,34 @@ to their lowest common ancestor $\ell(a, b)$ and applies those down to $b$, and
 these moves may cost as much as the evaluations themselves. The same evaluator
 often evaluates the children of a node as soon as it generates them (the
 *eager* evaluation), and the processing of the root may take a "large" part of
-the whole search. This section describes what the library offers for the
-three cases ([`BBLocality.h`][BBLocality.h] and
+the whole search. This section describes what the library offers for the three
+cases ([`BBLocality.h`][BBLocality.h] and
 [`AffinityBranchAndBound.h`][AffinityBranchAndBound.h]), and what it preserves
-of [§13.4](#sec-13-4). Each search keeps, when asked, the *trail* of a node,
-i.e., a pointer to the trail of its parent with the depth and the height
-$h(n)$, the sum of the costs of the edges from the start of the search (each
-1, unless the problem gives `move_cost( n )`, the cost of the edge into $n$),
-and the *move cost* between two nodes is
+of [§13.4](#sec-13-4). Each search keeps, when asked, the *trail* of a node (a
+`BBTrail`, made by `bb_trail()`), i.e., a pointer to the trail of its parent
+with the depth and the height $h(n)$, the sum of the costs of the edges from
+the start of the search (each 1, unless the problem gives `move_cost( n )`, the
+cost of the edge into $n$), and the *move cost* between two nodes is
 
 $$
 d(a, b) = h(a) + h(b) - 2 \, h(\ell(a, b)) ,
 $$
 
-which is the length of the path between them in the tree when the costs are
-1. Each trail points also to the start of its chain and to an ancestor, its
-*jump*, chosen by the rule of the skew-binary random-access lists of Myers
-[[205]](Z-bibliography.md#ref-205): the jump of a child is the jump of the jump of its parent if the
-parent is as far (in depth) from its jump as this is from its own, and the
-parent otherwise. The ancestor of a given depth and $\ell(a, b)$ are then found
-in $O(\log \delta)$ steps, $\delta$ being the depth, instead of the
-$O(d(a, b))$ steps of the walk along the parents, which with deep trees (e.g.,
-a 0-1 problem of 1000 variables) made each move cost as expensive as an
-evaluation; $|h(a) - h(b)|$, which is computed in $O(1)$, bounds
-$d(a, b)$ from below, and a candidate whose bound is not below the best move
-cost found is not looked at further. With `locality.count` the searches sum in
-`BBStats::moved` the move costs between the nodes that each worker evaluates
-one after the other; this is the measure of the counts below, which involves
-no timing.
+which is the length of the path between them in the tree when the costs are 1
+(`bb_distance()`). Each trail points also to the start of its chain and to an
+ancestor, its *jump*, chosen by the rule of the skew-binary random-access lists
+of Myers [[205]](Z-bibliography.md#ref-205): the jump of a child is the jump of
+the jump of its parent if the parent is as far (in depth) from its jump as this
+is from its own, and the parent otherwise. The ancestor of a given depth and
+$\ell(a, b)$ (`bb_meet()`) are then found in $O(\log \delta)$ steps, $\delta$
+being the depth, instead of the $O(d(a, b))$ steps of the walk along the
+parents, which with deep trees (e.g., a 0-1 problem of 1000 variables) made
+each move cost as expensive as an evaluation; $|h(a) - h(b)|$
+(`bb_near_bound()`), computed in $O(1)$, bounds $d(a, b)$ from below, and a
+candidate whose bound is not below the best move cost found is not looked at
+further. With `locality.count` the searches sum in `BBStats::moved` the move
+costs between the nodes that each worker evaluates one after the other; this is
+the measure of the counts below, which involves no timing.
 
 ### The values of the children and the ties
 
@@ -4218,7 +4216,7 @@ the bounds of the 1228 nodes that the search evaluated in between, 2991
 evaluations against the 1763 of the same caller's own best-first search, which
 offered the value at once. The test `bb-local` checks the optimum with and
 without the values, and that the values never increase the evaluations on the
-random trees of `RandomTree.h`.
+random trees of [`RandomTree.h`][RandomTree.h].
 
 The second difference from the textbook best-first search is the order of the
 ties. Among the nodes of the same key, the queues of the library extract the
@@ -4471,9 +4469,9 @@ problems of `BranchAndBoundCounts` (the tool of the counts, which takes no
 time): 0-1 knapsacks of 40 items of the classes 1 and 2 of
 [§13.2](#sec-13-2), cliques of random graphs of 90 vertices of density 0.5,
 the flowshops `ta001` to `ta003` with the optimum as the initial incumbent,
-and random trees of depth 18 with ties (`RandomTree.h`), each with the lazy
-evaluation of the problem and with the eager one, in which the problem is
-wrapped so that each child is evaluated when generated.
+and random trees of depth 18 with ties ([`RandomTree.h`][RandomTree.h]), each
+with the lazy evaluation of the problem and with the eager one, in which the
+problem is wrapped so that each child is evaluated when generated.
 
 **Table 13.5.** The sequential searches by the counts of
 `BranchAndBoundCounts`, each cell being the evaluations and, after the slash,
@@ -4516,12 +4514,14 @@ are written by the same tool with `--threads` and `--seeds`, and with
 `--work` each evaluation first performs a loop of the given steps, so that
 the parallel searches meet the order of "expensive" nodes.
 
+<!-- the links to the sources, written by srclinks.py -->
+
+[AffinityBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/AffinityBranchAndBound.h
 [bb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bb.cpp
 [BBCheckpoint.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBCheckpoint.h
+[BBLocality.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBLocality.h
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
-[AffinityBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/AffinityBranchAndBound.h
-[BBLocality.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BBLocality.h
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
 [BranchAndBound.h:1208]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1208
 [BranchAndBound.h:1257]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1257
@@ -4573,6 +4573,7 @@ the parallel searches meet the order of "expensive" nodes.
 [QAP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/QAP.h
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L199-L201
+[RandomTree.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RandomTree.h
 [SelfSplitBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h
 [SelfSplitBranchAndBound.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L132
 [SkeletonBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h

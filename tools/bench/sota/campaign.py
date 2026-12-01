@@ -671,7 +671,7 @@ def plan(args):
         try:
             cpus, mem, place = placement(args, r.cores)
         except (SystemExit, OSError):
-            if args.what not in ('plan', 'estimate'):
+            if args.what not in ('plan', 'estimate', 'counts'):
                 raise
             # another machine: the placement of the one of the campaign
             one = r.cores <= args.cores_per_node

@@ -4,7 +4,8 @@
 /** @file
  * Header file for the small helpers shared by the searches: a stopwatch,
  * the placement of the workers on the CPUs and their run on an executor,
- * and the random numbers of the workers; the mixing of the bits of a word,
+ * the flow control of the workers on bounded channels and the random
+ * numbers of the workers; the mixing of the bits of a word,
  * the backoff of the waiting workers, the placement on the CPUs, the
  * allocator of huge pages and the prefetch are those of ADS.
  *
@@ -35,6 +36,8 @@
 #include <cstdint>
 
 #include <cstdlib>
+
+#include <utility>
 
 #include <vector>
 
@@ -190,6 +193,86 @@ class Stopwatch {
  std::chrono::steady_clock::time_point f_start;     ///< the start time
 
  };  // end( class( Stopwatch ) )
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- CLASS OutboxHold ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the flow control of a worker on a mailbox of ADS with bounded channels
+/** A bounded family of channels [see ADS::MeshChannels] may take only part
+ * of a push, the rest staying in the outbox of the sender, which the
+ * mailbox tries again at the next batch [see ADS::Mailbox]. A worker that
+ * goes on expanding while its receiver does not run (more workers than
+ * cores, or a core taken by another process) piles up in that outbox,
+ * behind the messages refused, all those it generates for the receiver:
+ * the receiver drains its channel only while the sender is descheduled,
+ * and the sender refills it only while the receiver is, so that each turn
+ * of the scheduler moves at most the capacity of a channel, the messages
+ * of least f wait behind the others, and both workers expand ever farther
+ * above the optimum, the outbox growing without bound. The workers send
+ * through send(), which counts the messages, and call held() at each turn
+ * of their loop, after their poll and before an expansion: while no push
+ * has been refused each of the p outboxes of a worker holds fewer than
+ * batch messages, so that more than p ( batch - 1 ) messages sent and not
+ * yet pushed mean a push refused, and held() then flushes the outboxes and
+ * is true if something is still left in them; the worker expands nothing
+ * while held() is true, and keeps polling its inbox, which empties the
+ * channels that the others are waiting to push into. With channels that
+ * are not bounded held() is false and costs nothing.
+ *
+ * A worker that holds still polls, so that no cycle of workers waits for
+ * each other, and one that waits on another one gives it the processor by
+ * the backoff of the loop; holding changes only the order of the
+ * expansions, never the nodes sent, the pruning or the detection of the
+ * end, and a search correct whatever the order in which its workers expand
+ * stays correct, with as many expansions as one in which the held worker
+ * is slower. restart() starts a new computation of the mailbox, whose
+ * outboxes are then empty [see ADS::Mailbox::rearm()]. */
+
+template< class Mailbox >
+class OutboxHold {
+
+ public:
+
+ /// the flow control of the worker me on mail, whose outboxes are empty,
+ /// which pushes batches of batch messages
+ OutboxHold( Mailbox & mail , unsigned me , std::size_t batch )
+  : f_mail( & mail ) , f_me( me ) ,
+    f_hold( mail.size() * ( batch > 0 ? batch - 1 : 0 ) ) ,
+    f_base( mail.sent( me ) ) {}
+
+ /// x sent to the worker to
+ void send( unsigned to , typename Mailbox::Message x ) {
+  f_mail->send( f_me , to , std::move( x ) );
+  ++f_handed;
+  }
+
+ /// true if a push has been refused and a flush leaves messages in the
+ /// outboxes: the worker then expands nothing, and polls again; false once
+ /// the mailbox has stopped
+ [[nodiscard]] bool held( void ) {
+  if constexpr( ! Mailbox::Channels::bounded )
+   return( false );
+  if( ( f_handed - ( f_mail->sent( f_me ) - f_base ) <= f_hold ) ||
+      f_mail->stopped() )
+   return( false );
+  return( ! f_mail->flush( f_me ) );
+  }
+
+ /// the start of a new computation of the mailbox, with empty outboxes
+ void restart( void ) {
+  f_handed = 0;
+  f_base = f_mail->sent( f_me );
+  }
+
+ private:
+
+ Mailbox * f_mail;                     ///< the mailbox
+ unsigned f_me;                        ///< the worker
+ std::uint64_t f_hold;                 ///< the most held below a batch
+ std::uint64_t f_base;                 ///< pushed before the computation
+ std::uint64_t f_handed = 0;           ///< sent in the computation
+
+ };  // end( class( OutboxHold ) )
 
 /*--------------------------------------------------------------------------*/
 

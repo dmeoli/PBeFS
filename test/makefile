@@ -112,6 +112,7 @@ TESTSRC = $(DIR)/test.cpp $(DIR)/search.cpp $(DIR)/files.cpp \
           $(DIR)/pem.cpp $(DIR)/greedy.cpp $(DIR)/pgreedy.cpp $(DIR)/bnb.cpp \
           $(DIR)/schemes.cpp $(DIR)/planning.cpp $(DIR)/incremental.cpp \
           $(DIR)/distributions.cpp $(DIR)/manual.cpp $(DIR)/moa.cpp \
+          $(DIR)/oversubscribed.cpp \
           $(if $(PBeFSSYLDEF),$(DIR)/symbolic.cpp)
 
 # one object per source, in obj-test (obj-test-mpi for the tester with

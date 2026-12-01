@@ -95,10 +95,6 @@ void test_hda( const std::string & data )
  check_successor_owners< TwentyFourPuzzle >();
  const auto inst = korf( data );
  const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
- // with more workers than cores, a worker without a core may hold the path
- // to the goal while the others expand above the optimum, which no
- // incumbent prunes yet: the 15-puzzle only with a core for each worker
- const unsigned cores = std::max( 1u , std::thread::hardware_concurrency() );
  // the 15-puzzle [see fifteen_cases()]: the first one takes the cases
  // below too
  const auto fifteen = fifteen_cases( inst , 2 );
@@ -106,8 +102,6 @@ void test_hda( const std::string & data )
   ParallelOptions o;
   o.threads = p;
   for( const auto & ki : fifteen ) {
-   if( p > cores )
-    break;
    const FifteenPuzzle d( ki.board );
    const std::string tag = " p " + std::to_string( p ) + ", " + ki.name;
    const ZobristDistribution< FifteenPuzzle > z( d );

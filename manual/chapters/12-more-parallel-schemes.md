@@ -718,7 +718,7 @@ combinations of synchronous and asynchronous sends and receives, and
 called APRA$^*$ the variant whose owner is given by an abstraction
 [[3]](Z-bibliography.md#ref-3). The library has the two synchronous
 halves, without the retraction. With `sync_send` the mailbox of `HDAStar`
-has batches of one node ([`HDAStar.h:272`][HDAStar.h:272]), and each node
+has batches of one node ([`HDAStar.h:289`][HDAStar.h:289]), and each node
 is therefore pushed to its owner as soon as it is generated; with the
 channels `LockedChannelsOf< Executor >` an inbox is a vector under the lock
 of the executor, which the receiver takes, waiting for it, to receive. The
@@ -739,7 +739,7 @@ worker publishes, before each expansion, the $f$ of the node that it is about
 to expand ($\infty$ when it has none). Then the worker $i$ that is about to
 expand $u$, not a goal, *lends* it to the worker $j$ whose published value is
 the least among those not smaller than $f(u) + \delta$, if there is one
-([`HDAStar.h:434-466`][HDAStar.h:434-466]); the published value of $j$ is
+([`HDAStar.h:483-510`][HDAStar.h:483-510]); the published value of $j$ is
 lowered to $f(u)$ by a compare-and-swap, and if $j$ has published another value
 meanwhile the node is not lent, but expanded by $i$. The borrower expands the
 node as soon as it receives it and sends its successors to their owners, while
@@ -788,7 +788,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:330`][HDAStar.h:330]). An idle worker
+a separate cache line ([`HDAStar.h:348`][HDAStar.h:348]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -852,9 +852,9 @@ least as large, and its subtree is not searched again by any worker
 (Romein et al., p. 3 of [[131]](Z-bibliography.md#ref-131)). An entry of
 the stack is the pair of the node and of the $g$ with which it was pushed,
 and it is *stale* if the $g$ of the node has changed since (line 8,
-[`TDS.h:326-335`][TDS.h:326-335]). The entries of the table are nodes kept
+[`TDS.h:333-342`][TDS.h:333-342]). The entries of the table are nodes kept
 from an iteration to the next and marked with the iteration that last
-pushed them ([`TDS.h:383-408`][TDS.h:383-408]). The table therefore holds
+pushed them ([`TDS.h:390-415`][TDS.h:390-415]). The table therefore holds
 each state generated within the bounds, as the CLOSED list of A$^*$ does,
 and no subtree is searched twice in an iteration (the case of a table
 "large enough" in [[131]](Z-bibliography.md#ref-131), which does not
@@ -934,7 +934,7 @@ only decreases; along the chain, therefore, the $g$ of a parent at the end
 is at most the value with which it generated its child, and the chain is a
 path of cost at most $C^*$ whose nodes were all pushed in the iteration.
 Its cost is recomputed from the `Domain`, each edge being the cheapest
-between two consecutive states ([`TDS.h:425-438`][TDS.h:425-438]), which
+between two consecutive states ([`TDS.h:433-446`][TDS.h:433-446]), which
 can only lower it; hence, it is $C^*$. Finally, if no goal is reachable,
 TDS returns `unsolvable` only when an iteration prunes nothing ($\beta' =
 \infty$), which is right. $\square$
@@ -992,7 +992,7 @@ bound $\beta$ has $g \le \beta$, and hence $c \le \beta_{k+1}$. The iteration
 $k$, which found no goal, pruned by Lemma 12.12 a node of $f \le C^*$, and
 hence $\ell_k \le C^*$; it follows that $c - C^* \le \beta_{k+1} - \ell_k$.
 With `optimal`, an iteration whose bound exceeds the least $f$ pruned before is
-completed as a depth-first branch-and-bound ([`TDS.h:195`][TDS.h:195]): a goal
+completed as a depth-first branch-and-bound ([`TDS.h:197`][TDS.h:197]): a goal
 lowers the incumbent $z$ (initially $\infty$) instead of stopping the workers,
 the nodes of $f \ge z$ are not pushed and their entries are dropped when
 popped, and the iteration ends when no worker has work. In the iteration $k +
@@ -1015,7 +1015,7 @@ grid of $40 \times 30$ cells.
 
 ### The engineering
 
-A worker of TDS ([`TDS.h:286-419`][TDS.h:286-419]) keeps its part of the table
+A worker of TDS ([`TDS.h:288-427`][TDS.h:288-427]) keeps its part of the table
 (a table of nodes with open addressing), its arena of nodes and its stack, a
 vector of pairs (node, $g$). It polls its inbox, inserting each node received,
 and then pops and expands one entry of its stack, inserting the successors that
@@ -1784,7 +1784,7 @@ node is in expansion until all its successors are evaluated and inserted.
 ### HDGBFS
 
 In the library, `HDGBFS< D , Dist , Executor >`
-([`ParallelGreedy.h:978`][ParallelGreedy.h:978]) is HDA$^*$ with the order of
+([`ParallelGreedy.h:979`][ParallelGreedy.h:979]) is HDA$^*$ with the order of
 GBFS (Kuroiwa and Fukunaga [[107]](Z-bibliography.md#ref-107)). Each worker
 runs GBFS on its OPEN and CLOSED lists, ordered by $h$ and then by the order of
 arrival (or the opposite, with `TieBreak::lifo`), with the states assigned to
@@ -2114,9 +2114,9 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:272]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L272
-[HDAStar.h:330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L330
-[HDAStar.h:434-466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L434-L466
+[HDAStar.h:289]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L289
+[HDAStar.h:348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L348
+[HDAStar.h:483-510]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L483-L510
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
@@ -2128,7 +2128,7 @@ BTS and the order of the commits under the three executors.
 [ParallelGreedy.h:418]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L418
 [ParallelGreedy.h:632-729]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L632-L729
 [ParallelGreedy.h:898-914]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L898-L914
-[ParallelGreedy.h:978]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L978
+[ParallelGreedy.h:979]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L979
 [ParallelIDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h
 [ParallelIDAStar.h:1055-1094]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1055-L1094
 [ParallelIDAStar.h:238-256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L238-L256
@@ -2153,8 +2153,8 @@ BTS and the order of the commits under the three executors.
 [PSDD.h:795]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L795
 [PSDD.h:857]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L857
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
-[TDS.h:195]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L195
-[TDS.h:286-419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L286-L419
-[TDS.h:326-335]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L326-L335
-[TDS.h:383-408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L383-L408
-[TDS.h:425-438]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L425-L438
+[TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L197
+[TDS.h:288-427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L427
+[TDS.h:333-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L333-L342
+[TDS.h:390-415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L390-L415
+[TDS.h:433-446]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L433-L446

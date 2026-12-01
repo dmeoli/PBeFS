@@ -1029,6 +1029,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HDAStar, HDLPAStar, TDS, HDGBFS and HDMOAStar no longer run away when
+  their workers outnumber the cores: on the bounded channels of the mailbox
+  a receiver that does not run lets its channel fill, and the sender piled
+  up in its outbox all the nodes it generated for it, behind those refused,
+  while expanding farther and farther above the optimum (with 2 workers on
+  1 core HDA*[Z] exhausted 4 GB on Korf #42, whose A* expands 48448
+  nodes); a worker whose outboxes hold more than a push never refused
+  leaves there now expands nothing, and polls, until a flush empties them
+  (OutboxHold, in SearchUtils.h), and a worker of HDAStar yields the
+  processor every flush_period expansions if a worker of smaller published
+  f has not run since the last check, both changing only the order of the
+  expansions; the case oversub-* runs them on one core shared in slices,
+  and test_hda the 15-puzzle with more workers than cores
 - the comments of IDAStar (which refuses an anytime search only with a
   weight other than 1), of SymbolicModel::strengthen_from() (whose greedy
   choice of the pattern by size is not the one of SymBA*), of

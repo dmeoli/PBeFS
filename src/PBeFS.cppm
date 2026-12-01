@@ -768,6 +768,7 @@ using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
 
 // core/SearchUtils.h
+using PBeFS_di_unipi_it::OutboxHold;
 using PBeFS_di_unipi_it::ParallelParams;
 using PBeFS_di_unipi_it::Stopwatch;
 using PBeFS_di_unipi_it::cache_line;

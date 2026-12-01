@@ -6,7 +6,8 @@
 work distributions), [`include/PBeFS/astar/Domain.h`][Domain.h]
 (`FeatureDomain`, `IncrementalFeatureDomain`, `AbstractFeatureDomain`,
 `AbstractStateDomain`, `PerfectHashDomain`),
-[`include/PBeFS/core/SearchUtils.h`][SearchUtils.h] (`ParallelParams`)]
+[`include/PBeFS/core/SearchUtils.h`][SearchUtils.h] (`ParallelParams`,
+`OutboxHold`)]
 
 We are concerned in this chapter with Hash Distributed A$^*$ (HDA$^*$) of
 Kishimoto, Fukunaga and Botea [[2]](Z-bibliography.md#ref-2), the parallel
@@ -42,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:215-268`][HDAStar.h:215-268], where they come with their bodies,
+[`HDAStar.h:232-285`][HDAStar.h:232-285], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -71,7 +72,7 @@ outlives it by `set_executor()`, which saves the start of the threads at each
 search; otherwise, `solve()` builds one of $p$ threads. The options are a
 `ParallelOptions`, i.e., the options of the sequential search plus the
 parameters of the parallel ones
-([`SearchUtils.h:98-115`][SearchUtils.h:98-115]). These are the number $p$ of
+([`SearchUtils.h:101-118`][SearchUtils.h:101-118]). These are the number $p$ of
 workers (`threads`, 1 by default), the number of nodes packed in a message
 (`batch`, 64), the number of expansions between two flushes of the outboxes
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
@@ -293,7 +294,9 @@ whole, and the hashes of all its nodes are computed and their places in the
 closed list prefetched before the first lookup; the cache misses of the lookups
 thus overlap instead of following one another
 ([§3.8](03-data-structures.md#sec-3-8)), and the owners of the successors are
-computed from the key of the parent ([§9.5](#sec-9-5)).
+computed from the key of the parent ([§9.5](#sec-9-5)). Lines 9 and 13, and
+the procedures HELD and DEFER, keep the workers in step when they outnumber the
+cores, as we explain in [§9.3](#sec-9-3).
 
 **Algorithm 9.2** (The loop of a worker of HDA$^*$, as coded).
 
@@ -306,33 +309,41 @@ computed from the key of the parent ([§9.5](#sec-9-5)).
  6        for each (v, g', u) ∈ M do                ▷ phase 1
  7           compute the hash of v;  prefetch its place in CLOSED_i
  8        for each (v, g', u) ∈ M do INSERT(v, g', u)        ▷ phase 2
- 9        u ← NEXT()
-10        if u ≠ nil then
-11           EXPAND(u);  k ← k + 1
-12           if k = flush_period then k ← 0;  FLUSH(i)
-13           if i stores node_limit nodes then the limit is hit;  STOP()
-14        else if QUIESCENT(i) then return
-15        else wait a little
-16  function NEXT()
-17     while OPEN_i is not empty do
-18        (f, γ, u) ← the first entry of OPEN_i
-19        if it is stale then remove it;  continue
-20        if f ≥ z then return nil
-21        remove it;  return u
-22     return nil
-23  procedure EXPAND(u)
-24     close u
-25     if u is a goal then
-26        lock the goal record
-27        if g(u) < z then z ← g(u);  record u
-28        unlock the goal record;  return
-29     O ← the map of the successors to their owners, from the key of u
-30     for each successor v of u not reached by the inverse operator do
-31        g' ← g(u) + c(u, v)
-32        if g' + h(v) ≥ z then continue
-33        j ← the owner given by O(v)
-34        if j = i then INSERT(v, g', u)
-35        else SEND(i, j, (v, g', u))
+ 9        if HELD(i) then wait a little;  continue
+10        u ← NEXT()
+11        if u ≠ nil then
+12           EXPAND(u);  k ← k + 1
+13           if k = flush_period then k ← 0;  FLUSH(i);  DEFER(f(u))
+14           if i stores node_limit nodes then the limit is hit;  STOP()
+15        else if QUIESCENT(i) then return
+16        else wait a little
+17  function HELD(i)               ▷ i has sent m_i messages, pushed π_i
+18     if m_i − π_i ≤ p (batch − 1) or the mailbox is stopped then
+19        return false
+20     return not FLUSH(i)
+21  procedure DEFER(f)             ▷ f_j and τ_j published by worker j
+22     if some j ≠ i has f_j < f and the same τ_j as at the last DEFER
+23        then yield the processor
+24  function NEXT()                ▷ τ_i counts the turns of line 4
+25     while OPEN_i is not empty do
+26        (f, γ, u) ← the first entry of OPEN_i
+27        if it is stale then remove it;  continue
+28        if f ≥ z then break
+29        remove it;  f_i ← f;  return u
+30     f_i ← ∞;  return nil
+31  procedure EXPAND(u)
+32     close u
+33     if u is a goal then
+34        lock the goal record
+35        if g(u) < z then z ← g(u);  record u
+36        unlock the goal record;  return
+37     O ← the map of the successors to their owners, from the key of u
+38     for each successor v of u not reached by the inverse operator do
+39        g' ← g(u) + c(u, v)
+40        if g' + h(v) ≥ z then continue
+41        j ← the owner given by O(v)
+42        if j = i then INSERT(v, g', u)
+43        else SEND(i, j, (v, g', u))
 ```
 
 In [Figure 9.2](#fig-9-2) we draw what the owner of a state does with the
@@ -503,9 +514,12 @@ progress. Indeed, a worker that is never scheduled may hold the only node of an
 optimal path while the others expand nodes above the optimum that no incumbent
 prunes yet (in practice, a worker scheduled rarely, e.g., with more workers
 than cores, delays the incumbent in the same way). On a finite graph the same
-situation costs time and memory instead of termination, and for this reason the
-tester runs the 15-puzzle with at most one worker per core (cf. `test_hda`
-in [`test/test.cpp`][test.cpp]). Second, the theorem does not need a consistent
+situation costs time and memory instead of termination, and on bounded queues
+it costs much more than the delay of one worker, unless the senders are held
+back as in [§9.3](#sec-9-3); with that, the tester runs the 15-puzzle with more
+workers than cores (cf. `test_hda` in [`test/parallel.cpp`][parallel.cpp]) and
+on one core shared in slices of 2048 expansions (the case `oversub-thread`).
+Second, the theorem does not need a consistent
 heuristic, since the reopenings are allowed. With a consistent one the
 sequential A$^*$ never reopens ([Theorem 2.13](02-best-first.md#thm-2-13)),
 while HDA$^*$ still may, and its search overhead counts the reopenings. When
@@ -576,6 +590,56 @@ stays in the outbox, and it is tried again when a further batch for that worker
 is ready or at the next flush. A worker whose flush has left something behind
 keeps polling its inbox (which empties the queues that the others are waiting
 on), and thus no worker waits for another.
+
+### More workers than cores
+
+A queue fills when its receiver does not poll, which with more workers than
+cores happens whenever the receiver waits for a core. Let two workers share one
+core, so that each runs while the other waits. The receiver drains its queue
+only while the sender is descheduled, and the sender refills it only while the
+receiver is; hence a turn of the scheduler moves at most one queue of messages
+(1024 in the mesh), whereas in a turn the sender generates for the receiver
+about one node per expansion. The rest piles up in the outbox of the sender in
+the order of generation, so that the nodes of least $f$ (among them those of an
+optimal path) wait behind the others. Meanwhile both workers go on expanding
+their own nodes, farther and farther above $C^*$ as long as no goal is found,
+and the loss of the order of $f$ grows with the run, beyond the search overhead
+of a late worker (which is bounded by what the others expand while it waits).
+On Korf's instance 42, whose A$^*$ expands 48448 nodes, HDA$^*$[Z] with two
+workers on one core went beyond 4 GB in each of five runs, the receiver getting
+1024 messages per turn, whereas on unbounded inboxes the same runs ended within
+a few times the expansions of A$^*$.
+
+We therefore hold back a worker by the outboxes it fills. While no push has
+been refused, each of the $p$ outboxes of a worker holds fewer than
+$\mathit{batch}$ messages, since it is pushed when it reaches
+$\mathit{batch}$; thus more than $p\,(\mathit{batch} - 1)$ messages sent and
+not yet pushed mean that a queue has refused some of them. HELD (lines 17 to
+20 of Algorithm 9.2), called before each selection, then flushes the outboxes
+and, if something is still left in them, makes the worker skip its expansion
+and poll again after a short wait. The backoff of that wait yields the core,
+which may thus go to the receiver. The test costs a subtraction and a
+comparison per turn of the loop, and on unbounded channels (e.g., the locked
+inboxes of PRA$^*$) it is compiled away; over MPI the sends never wait for
+the receiver ([§9.6](#sec-9-6)), and there is no hold. Moreover, every
+`flush_period` expansions DEFER (lines 21 to 23) yields the processor if
+another worker publishes a smaller $f$ and has not turned its loop since the
+previous call, i.e., if it waits for a core while it holds better nodes. This
+costs $p$ loads of the published values every `flush_period` expansions; with
+a core for each worker, the yield happens only when a worker spends that many
+expansions of another one on a single turn of its loop (e.g., on a large
+inbox), and it then returns at once.
+
+Neither HELD nor DEFER changes the nodes that are sent, the pruning or the
+counter of the mailbox. They only delay some expansions, [Theorem 9.4](#thm-9-4)
+holds for every order of the expansions, and [Proposition 9.8](#prop-9-8) below
+shows that no worker is held forever. With both, the runs above expand close to
+as many nodes as A$^*$. The class `OutboxHold` of
+[`SearchUtils.h`][SearchUtils.h] holds a worker in this way, and HD-LPA$^*$
+([Chapter 6](06-bounded-suboptimal.md#ch-6)), TDS, HDGBFS ([Chapter
+12](12-more-parallel-schemes.md#ch-12)) and HDMOA$^*$ ([Chapter
+17](17-multi-objective.md#ch-17)), whose workers exchange their nodes by the
+same mailbox, use it too.
 
 ### The mailbox and its counter
 
@@ -666,20 +730,23 @@ every message is eventually pushed and drained, and once the condition
 of (i) holds every worker returns. With the node limit, all the workers
 return after the first call of STOP.
 
-*Proof.* A worker sends only at line 35 of Algorithm 9.2 and in FLUSH, both
+*Proof.* A worker sends only at line 43 of Algorithm 9.2 and in FLUSH, both
 while it has work, hence while active. A passive worker has no node of $f < z$,
 since NEXT found none before QUIESCENT, and since $z$ never increases ([Lemma
 9.2](#lem-9-2)(i)) no node of its OPEN list becomes selectable again. Only a
 message can give it work, and draining one makes it active; thus Lemma 9.7
-applies. (i) A worker returns at line 14 when QUIESCENT reads $C = 0$, and then
+applies. (i) A worker returns at line 15 when QUIESCENT reads $C = 0$, and then
 by Lemma 9.7(iii) no worker is active, hence none has a node of $f < z$ or is
 expanding, and no message exists. (ii) A message left in an outbox by a full
 queue is tried again at the next FLUSH of its sender, which happens every
-`flush_period` expansions and at each call of QUIESCENT while the sender is
-active. The queue of the pair empties when its receiver polls, which it does at
-each iteration of its loop. Hence no message stays forever in an outbox or in a
-queue, and once the condition of (i) holds, Lemma 9.7(iv) makes each worker
-return. After STOP the loop of line 4 ends at its next test, and QUIESCENT
+`flush_period` expansions, at each call of HELD that finds more than $p\,
+(\mathit{batch} - 1)$ messages in the outboxes, and at each call of QUIESCENT
+while the sender is active. The queue of the pair empties when its receiver
+polls, which it does at each iteration of its loop, also while HELD keeps it
+from expanding (line 9). Hence no message stays forever in an outbox or in a
+queue; a held worker is released as soon as its receivers have polled and its
+flush has emptied the outboxes, so that no worker is held forever, and once the
+condition of (i) holds, Lemma 9.7(iv) makes each worker return. After STOP the loop of line 4 ends at its next test, and QUIESCENT
 returns true. $\square$
 
 Hence the end that [Theorem 9.4](#thm-9-4) assumes is detected correctly, i.e.,
@@ -1409,8 +1476,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:338`][HDAStar.h:338]
-  and `:353`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:358`][HDAStar.h:358]
+  and `:373`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1657,16 +1724,17 @@ hand-made projection.
 [Domain.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L408
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:215-268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L215-L268
-[HDAStar.h:338]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L338
+[HDAStar.h:232-285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L232-L285
+[HDAStar.h:358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L358
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:118-150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L118-L150
 [HDAStarMPI.h:120]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L120
 [HDAStarMPI.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L122
 [HDAStarMPI.h:14-31]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L14-L31
 [HDAStarMPI.h:437]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L437
+[parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:98-115]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L98-L115
+[SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:395-480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L395-L480
 [SlidingTile.h:420-431]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L420-L431

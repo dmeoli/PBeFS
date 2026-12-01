@@ -118,12 +118,14 @@ struct TDSOptions : public ParallelOptions , public DeepeningOptions {
  * Dist, as the CLOSED list of HDAStar, and each worker searches depth first
  * from its own stack; the nodes travel in batches, as in HDAStar, with the
  * outboxes flushed every flush_period expansions and before the worker
- * waits. An entry of the table is a node, kept from an iteration to the
- * next and marked with the iteration that last pushed it, so that the
- * table holds every state generated within the bounds, as the CLOSED list
- * of A*, and the node_limit (per worker) bounds it; with no replacement of
- * the entries, no subtree is searched twice in an iteration, which is the
- * case of a table large enough in Romein et al. (1999).
+ * waits, and a worker whose receiver has a full channel waits for it
+ * [see OutboxHold]. An entry of the table is a node, kept from an
+ * iteration to the next and marked with the iteration that last pushed it,
+ * so that the table holds every state generated within the bounds, as the
+ * CLOSED list of A*, and the node_limit (per worker) bounds it; with no
+ * replacement of the entries, no subtree is searched twice in an
+ * iteration, which is the case of a table large enough in Romein et al.
+ * (1999).
  *
  * The parents cross the workers, and the path is followed only after all
  * the workers have finished; its cost is that of its edges, recomputed
@@ -293,6 +295,7 @@ class TDS {
    f_sh = & sh;
    v_stack.clear();
    Mailbox & mail = *sh.mail;
+   f_hold.emplace( mail , f_id , f_a.f_options.batch );
    if( r )
     insert( *r , f_a.f_domain.hash( r->s ) );
    unsigned since_flush = 0;
@@ -301,6 +304,10 @@ class TDS {
     mail.poll( f_id , [ & ]( Msg && m ) {
      insert( m , f_a.f_domain.hash( m.s ) );
      } );
+    if( f_hold->held() ) {         // the channel of a receiver is full
+     backoff.pause();
+     continue;
+     }
     if( TNode * n = pop() ) {
      backoff.reset();
      expand( n );
@@ -373,7 +380,7 @@ class TDS {
      insert( Msg{ t , g , ht , n , ot , key } , f_a.f_domain.hash( t ) );
      return;
      }
-    f_sh->mail->send( f_id , dst , Msg{ t , g , ht , n , ot , key } );
+    f_hold->send( dst , Msg{ t , g , ht , n , ot , key } );
     ++f_st.sent;
     } );
    }
@@ -410,6 +417,7 @@ class TDS {
   const TDS & f_a;                              // the search
   unsigned f_id;                                // the index of the worker
   Dist f_dist;                                  // its distribution
+  std::optional< OutboxHold< Mailbox > > f_hold;  // its flow control
   Shared * f_sh = nullptr;                      // the iteration
   NodePool< TNode > f_pool;                     // its entries
   NodeTable< TNode > f_table;                   // its part of the table

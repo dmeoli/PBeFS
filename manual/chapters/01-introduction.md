@@ -955,7 +955,7 @@ returned.
 
 **Table 1.5.** The fields of `SearchOptions`
 ([`Solution.h:188`][Solution.h:188]) and of `ParallelParams`
-([`SearchUtils.h:98`][SearchUtils.h:98]): the name, the type, the
+([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -999,7 +999,7 @@ the states in batches of messages.
 ](../figures/introduction-executors.svg){#fig-1-8}
 
 Each search starts its workers through the function
-`run_workers( ex , p , f )` ([`SearchUtils.h:125`][SearchUtils.h:125]),
+`run_workers( ex , p , f )` ([`SearchUtils.h:128`][SearchUtils.h:128]),
 which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 
 **Algorithm 1.2** (Running the workers).
@@ -1017,7 +1017,7 @@ which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 ```
 
 Line 3 is the function `pin_worker( i )`
-([`SearchUtils.h:79`][SearchUtils.h:79]). If the environment variable
+([`SearchUtils.h:82`][SearchUtils.h:82]). If the environment variable
 `PBEFS_PIN` is set to a nonempty value other than `0`, it binds the
 thread to the $i$-th CPU (modulo their number) of the affinity mask of
 the process, where the system allows it, and otherwise it does nothing
@@ -1033,7 +1033,7 @@ search (the benchmarks of the library do not use it, and their times
 include that start).
 
 We give the parameters of the parallel searches in `ParallelParams`
-([`SearchUtils.h:98`][SearchUtils.h:98], Table 1.5). Besides the number of
+([`SearchUtils.h:101`][SearchUtils.h:101], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
 states packed in a message and the number of steps (expansions or evaluations)
 between two flushes of an outbox that is not full. Also, the seed is that of
@@ -1041,7 +1041,7 @@ the random draws of the searches that make some (the queues of the MultiQueue
 A$^*$ and of several branch-and-bound schemes), while a work distribution of
 HDA$^*$ takes a separate seed in its constructor. In turn, the options of the
 parallel graph searches are `ParallelOptions`
-([`HDAStar.h:125`][HDAStar.h:125]), which derives from both `SearchOptions` and
+([`HDAStar.h:142`][HDAStar.h:142]), which derives from both `SearchOptions` and
 `ParallelParams` and adds no field; hence, a node limit is per worker (the
 expected number of states is not used by the parallel searches), and the
 searches with further parameters derive their options from it (`PBNFOptions` in
@@ -1058,8 +1058,8 @@ which must count the messages in flight, is described in [Chapter
 
 Two more helpers of [`SearchUtils.h`][SearchUtils.h] serve the
 reproducibility of the experiments. First, `random_unit`
-([`SearchUtils.h:157`][SearchUtils.h:157]) and `random_below`
-([`SearchUtils.h:166`][SearchUtils.h:166]) draw a real number in $[0,
+([`SearchUtils.h:160`][SearchUtils.h:160]) and `random_below`
+([`SearchUtils.h:169`][SearchUtils.h:169]) draw a real number in $[0,
 1)$ and an integer in $[0, n)$ directly from the words of
 `std::mt19937_64`, whose sequence the C++ standard fixes, instead of
 through the distributions of `<random>`, which differ between standard
@@ -1093,7 +1093,7 @@ which the library draws, i.e., the costs of the cells of a grid (at most
 255), the weights and the profits of a random knapsack, and the worker
 to which a node is sent, unless the range of a knapsack is chosen close
 to $2^{64}$. Finally, `Stopwatch`
-([`SearchUtils.h:176`][SearchUtils.h:176]) is the wall clock
+([`SearchUtils.h:179`][SearchUtils.h:179]) is the wall clock
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
 
@@ -1304,7 +1304,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L682
 [Domain.h:705]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L705
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L125
+[HDAStar.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L142
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
@@ -1314,12 +1314,12 @@ returns the cost of A$^*$ on such grids.
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L125
-[SearchUtils.h:157]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L157
-[SearchUtils.h:166]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L166
-[SearchUtils.h:176]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L176
-[SearchUtils.h:79]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L79
-[SearchUtils.h:98]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L98
+[SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101
+[SearchUtils.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L128
+[SearchUtils.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L160
+[SearchUtils.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L169
+[SearchUtils.h:179]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L179
+[SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [Solution.h:153]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L153

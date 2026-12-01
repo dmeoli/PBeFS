@@ -562,8 +562,9 @@ class MOAStarPar {
 /** The search of the file header: the owner of a state is
  * \f$ \mathrm{mix}( \mathrm{hash}( s ) \oplus \mathit{seed} ) \bmod p \f$,
  * the paths travel in batches of batch messages, an outbox not yet full is
- * flushed every flush_period extractions and before the worker waits, and
- * each worker orders its OPEN by the lexicographic order of f in the order
+ * flushed every flush_period extractions and before the worker waits, a
+ * worker whose receiver has a full channel waits for it [see OutboxHold],
+ * and each worker orders its OPEN by the lexicographic order of f in the order
  * of the options. With lazy, the paths are checked only when extracted.
  * The labels of the parents cross the workers, and the paths are followed
  * only after all the workers have finished. */
@@ -793,7 +794,8 @@ class HDMOAStar {
  struct alignas( cache_line ) Worker {
 
   Worker( const HDMOAStar & a , Shared & s , unsigned i )
-   : f_a( a ) , f_sh( s ) , f_id( i ) , v_got( s.p , 0 ) {}
+   : f_a( a ) , f_sh( s ) , f_id( i ) ,
+     f_hold( s.mail , i , a.f_options.batch ) , v_got( s.p , 0 ) {}
 
   // the main loop
   void run( void ) {
@@ -828,6 +830,10 @@ class HDMOAStar {
     // the least f_1 of the labels of the worker, in OPEN or in its outboxes
     f_sh.low[ f_id ].value.store( std::min( top , f_pending ) ,
                                   std::memory_order_relaxed );
+    if( f_hold.held() ) {          // the channel of a receiver is full
+     backoff.pause();
+     continue;
+     }
     if( ! f_open.empty() ) {
      if( ! in_window( top ) ) {
       // a label of a smaller f_1 may still dominate this one: wait
@@ -959,8 +965,8 @@ class HDMOAStar {
     ++f_st.solutions;
     for( unsigned j = 0 ; j < f_sh.p ; ++j )
      if( j != f_id ) {
-      f_sh.mail.send( f_id , j , Msg{ r->state , it.f , Vec{} , nullptr ,
-                                      true , f_id } );
+      f_hold.send( j , Msg{ r->state , it.f , Vec{} , nullptr , true ,
+                            f_id } );
       ++f_st.sent;
       }
     return;
@@ -983,7 +989,7 @@ class HDMOAStar {
     if( dst == f_id )
      insert( m );
     else {
-     f_sh.mail.send( f_id , dst , m );
+     f_hold.send( dst , m );
      ++f_st.sent;
      f_pending = std::min( f_pending , Cost( g[ 0 ] + ht[ order[ 0 ] ] ) );
      ++f_sent;
@@ -994,6 +1000,7 @@ class HDMOAStar {
   const HDMOAStar & f_a;                        // the search
   Shared & f_sh;                                // the shared data
   unsigned f_id;                                // the index of the worker
+  OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< Rec > f_recs;                       // the records
   NodeTable< Rec > f_table{ 1024 };             // its states
   NodePool< Label > f_labels;                   // its labels

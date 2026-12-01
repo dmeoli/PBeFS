@@ -9,7 +9,8 @@ the overheads by which a parallel search is measured, the condition under which
 it may stop with an optimal path, the searches on a shared OPEN (SPA*, MQA*,
 the farm and PA*SE) and the searches for slow evaluations of the edges (ePA*SE,
 GePA*SE, A-ePA*SE, PwA* and MPLP). Then the hash-distributed search HDA*, its work
-distributions and its termination detection on MPI are in [chapter
+distributions, its flow control on bounded channels when the workers outnumber
+the cores and its termination detection on MPI are in [chapter
 9](https://dmeoli.github.io/PBeFS/manual/chapters/09-hash-distributed.html),
 and the distributions built from a sample of the instance and their automatic
 choice in [chapter

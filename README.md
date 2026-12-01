@@ -215,7 +215,11 @@ and its typical behavior.
   asynchronous one. With the option `outsource`, a worker whose next node is at
   least that much better than the next node of another worker lends it to that
   worker, which expands it at once while the node stays in the CLOSED list of
-  its owner.
+  its owner. When the workers outnumber the cores, a worker whose receiver has
+  a full channel expands nothing until the receiver has drained it
+  (`OutboxHold`, also in HD-LPA*, TDS, HDGBFS and HDMOA*), and one whose next
+  node is worse than that of a worker that has not run lately yields the
+  processor to it, so that the expansions above the optimum stay bounded.
 - The distributions of `AutoDistribution.h` are built from the structure of a
   `FeatureDomain`, as Jinnai and Fukunaga do for planning [[5]](#ref-5),
   [[141]](#ref-141), [[138]](#ref-138). A `FeatureModel` expands a sample of

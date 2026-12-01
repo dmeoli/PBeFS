@@ -92,8 +92,10 @@
  * read while its owner inserts, emptied by a restart in \f$ O( 1 ) \f$ by
  * its epochs, the nodes of the old table being kept in a list of free
  * nodes for the new one (the arena of the nodes has no epochs). The
- * messages are not coalesced in the outboxes, which the proofs allow, and
- * the audit is that of the search.
+ * messages are not coalesced in the outboxes, which the proofs allow, a
+ * worker whose receiver has a full channel waits for it, polling, before
+ * its next expansion [see OutboxHold], which changes only the order of the
+ * expansions, and the audit is that of the search.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -311,9 +313,9 @@ class HDLPAStar {
   f_s0 = domain.initial_state();
   f_s0_owner = f_dist.owner( f_s0 , f_p );
   f_t_owner = unsigned( ADS::splitmix64( f_options.seed ) % f_p );
+  f_mail = std::make_unique< Mailbox >( f_p , f_options.batch );
   for( unsigned i = 0 ; i < f_p ; ++i )
    v_w.push_back( std::make_unique< Worker >( *this , i ) );
-  f_mail = std::make_unique< Mailbox >( f_p , f_options.batch );
   f_kmin = std::make_unique< ADS::MinBoard< Cost > >(
                                             f_p , infinite_cost< Cost >() );
   f_window = ( f_p > 1 ) && ( f_options.window >= 0 );
@@ -562,7 +564,8 @@ class HDLPAStar {
 
   Worker( HDLPAStar & a , unsigned i )
    : f_a( a ) , f_id( i ) , f_dist( a.f_dist ) ,
-    f_table( 0 , ByState{ & a.f_domain } ) {}
+    f_table( 0 , ByState{ & a.f_domain } ) ,
+    f_hold( *a.f_mail , i , a.f_options.batch ) {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
@@ -1002,8 +1005,8 @@ class HDLPAStar {
    if( wake && ( b > old ) && ( f_phase == 1 ) )
     for( unsigned j = 0 ; j < f_a.f_p ; ++j )
      if( j != f_id ) {
-      f_a.f_mail->send( f_id , j , Msg{ t->state , Cost() , Cost() ,
-                                        nullptr , 0 , WAKE } );
+      f_hold.send( j , Msg{ t->state , Cost() , Cost() , nullptr , 0 ,
+                            WAKE } );
       ++f_st.wakes;
       ++f_st.sent;
       }
@@ -1015,7 +1018,7 @@ class HDLPAStar {
     receive( m );
     return;
     }
-   f_a.f_mail->send( f_id , to , m );
+   f_hold.send( to , m );
    ++f_st.sent;
    }
 
@@ -1080,12 +1083,17 @@ class HDLPAStar {
    unsigned since = 0;
    std::uint64_t spent = 0;
    ADS::Backoff backoff;
+   f_hold.restart();
    for( ; ; ) {
     v_in.clear();
     if( mail.poll( f_id , [ & ]( Msg && m ) { v_in.push_back( m ); } ) ) {
      active = true;
      for( const Msg & m : v_in )
       receive( m );
+     }
+    if( f_hold.held() ) {          // the channel of a receiver is full
+     backoff.pause();
+     continue;
      }
     if( active ) {
      const Cost b = f_a.f_B.load( std::memory_order_relaxed );
@@ -1164,6 +1172,7 @@ class HDLPAStar {
   double f_unit = 1;                            // least edge cost seen
   unsigned f_stall = 0;                         // held back in a row
   bool f_held = false;                          // by the window
+  OutboxHold< Mailbox > f_hold;                 // its flow control
   std::uint64_t f_hist[ 8 ] = {};               // heads by place
   int f_phase = 0;                              // the phase running
   };

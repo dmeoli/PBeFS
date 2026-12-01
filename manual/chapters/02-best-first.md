@@ -240,7 +240,7 @@ Of these searches, we implement A$^*$ ([`AStar.h`][AStar.h]), and it gets the
 algorithm of Dijkstra from it with a domain whose heuristic is zero. A wrapper
 of a `Domain` that returns 0 from `heuristic` and passes 0 as the heuristic of
 each successor is all that one needs; the tests use one (`Blind`,
-[`test/test.h:348`][test.h:348]) to check A$^*$ on the grids against the costs
+[`test/test.h:350`][test.h:350]) to check A$^*$ on the grids against the costs
 of Dijkstra (test `grid`). On a domain with unit costs the same wrapper gives a
 breadth-first search, up to the order of the ties within a layer. Also, the
 library has a breadth-first search as a search of its own, `BreadthFirst`, with
@@ -1004,7 +1004,7 @@ state is expanded at most once. $\square$
 For instance, one can check that a search whose initial state is a goal returns
 at line 10 of its first iteration, with `expanded` $= 1$, `generated` $= 0$ and
 `stored` $= 1$, a path of one state and the cost 0 (the edge cases checked by
-`check_astar_edges`, [`test/test.h:509`][test.h:509]). From the counters one
+`check_astar_edges`, [`test/test.h:511`][test.h:511]). From the counters one
 can derive the *effective branching factor* `generated / expanded`, the
 fraction of the successors that are duplicates and the rate of expansions per
 second; the number $I$ of the improvements is not counted on its own, but it
@@ -2396,7 +2396,7 @@ node is reopened.
 
 **Exercise 2.3** (`ctest -R PBeFS.grid`). Show that A$^*$ on a domain whose
 heuristic is zero is the algorithm of Dijkstra, and that the wrapper `Blind` of
-[`test/test.h:348`][test.h:348] gives it from any domain. On a grid with 4
+[`test/test.h:350`][test.h:350] gives it from any domain. On a grid with 4
 moves of unit cost, compare the cells expanded with $h = 0$ and with the
 Manhattan distance (cf. [Figure 2.6](02-best-first.md#fig-2-6)), and explain by
 [Theorem 2.15](02-best-first.md#thm-2-15) why the second never expands a cell
@@ -2443,7 +2443,7 @@ at least six moves from the goal of the 8-puzzle makes the search return
 `node_limit` with between 5 and $\max(4, 1) + 4 = 8$ stored nodes ([Proposition
 2.17](02-best-first.md#prop-2-17)). The test checks the edge cases of a start
 that is a goal, a start one move away and the node limit of 5
-(`check_astar_edges`, [`test/test.h:509`][test.h:509]).
+(`check_astar_edges`, [`test/test.h:511`][test.h:511]).
 
 **Exercise 2.9** (`ctest -R PBeFS.reopen`). Prove that the pointers
 `parent` of A$^*$ never form a cycle even when nodes are reopened
@@ -2555,6 +2555,6 @@ a path that is not optimal.
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
-[test.h:348]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L348
-[test.h:509]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L509
+[test.h:350]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L350
+[test.h:511]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L511
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

@@ -54,6 +54,21 @@
  * cross the workers, and the path is followed only after all the workers
  * have finished.
  *
+ * The channels of the mailbox may be bounded (the mesh of ADS is), and
+ * while a receiver does not run (more workers than cores) its channel
+ * fills: the rest of a batch stays in the outbox, and a sender that went
+ * on expanding would pile up there all the nodes it generates for that
+ * receiver, behind those refused, expanding ever farther above the
+ * optimum. A worker whose outboxes hold more messages than a push never
+ * refused leaves there flushes them and, if something is still left,
+ * expands nothing and polls again until the receivers have drained their
+ * channels [see OutboxHold]; and every flush_period expansions it yields
+ * the processor if a worker whose published f is smaller than its own has
+ * not turned its loop since the previous check, i.e., is waiting for a
+ * core. Both change only the order of the expansions, on which neither
+ * the optimality of \f$ z \f$ nor the end of the search depends, and a
+ * held worker still polls, so that no worker waits for another.
+ *
  * With a weight \f$ w > 1 \f$ [see SearchOptions and Weight.h] OPEN is
  * ordered by \f$ f' = g + w h \f$, the test of line 6 asks for a node of
  * \f$ f' < z \f$, and lines 12 and 20 prune the nodes of \f$ w f \geq z \f$
@@ -92,6 +107,8 @@
 #include <optional>
 
 #include <string>
+
+#include <thread>
 
 #include <type_traits>
 
@@ -323,15 +340,18 @@ class HDAStar {
 
  struct Shared {
 
-  Shared( unsigned np , std::size_t batch , const Stopwatch & c )
-   : p( np ) , mail( np , batch ) , clock( c ) , best( new Best[ np ] ) {}
+  Shared( unsigned np , std::size_t nb , const Stopwatch & c )
+   : p( np ) , batch( nb ) , mail( np , nb ) , clock( c ) ,
+     best( new Best[ np ] ) {}
 
-  // the best f of a worker, which it publishes when it lends nodes
+  // the best f of a worker and the turns of its loop, which it publishes
   struct alignas( cache_line ) Best {
    std::atomic< Cost > f{ infinite_cost< Cost >() };
+   std::atomic< std::uint64_t > beat{ 0 };
    };
 
   unsigned p;                                   // the number of workers
+  std::size_t batch;                            // messages in a batch
   Mailbox mail;                                 // the messages
   std::optional< Msg > root;                    // the root
   unsigned root_owner = 0;                      // its owner
@@ -353,7 +373,8 @@ class HDAStar {
  struct alignas( cache_line ) Worker {
 
   Worker( const HDAStar & a , Shared & s , unsigned i )
-   : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) {}
+   : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
+     f_hold( s.mail , i , s.batch ) {}
 
   // the main loop, with the rules of w [see Weight and UnitWeight]
   template< class W >
@@ -362,7 +383,9 @@ class HDAStar {
     insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
    unsigned since_flush = 0;
    ADS::Backoff backoff;
+   v_beat.assign( f_sh.p , 0 );
    while( ! f_sh.mail.stopped() ) {
+    f_sh.best[ f_id ].beat.store( ++f_beat , std::memory_order_relaxed );
     v_in.clear();
     f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
      v_in.push_back( std::move( m ) );
@@ -382,6 +405,12 @@ class HDAStar {
        insert( w , v_in[ k ] , v_hash[ k ] );
      }
 
+    // the channel of a receiver behind is full: wait for it, polling
+    if( f_hold.held() ) {
+     backoff.pause();
+     continue;
+     }
+
     if( NodeT * n = next( w ) ) {
      backoff.reset();
      if( ( f_a.f_options.outsource <= 0 ) || ! lend( n ) )
@@ -389,6 +418,7 @@ class HDAStar {
      if( ++since_flush >= f_a.f_options.flush_period ) {
       since_flush = 0;
       f_sh.mail.flush( f_id );
+      defer( n->g + n->h );
       }
      if( f_a.f_options.node_limit &&
          ( f_pool.size() >= f_a.f_options.node_limit ) ) {
@@ -406,9 +436,24 @@ class HDAStar {
     }
    }
 
+  // yields the processor if a worker whose published f is smaller than f
+  // has not run since the last call, flush_period expansions before: it
+  // is waiting for a core, which the yield may give it
+  void defer( Cost f ) {
+   bool behind = false;
+   for( unsigned j = 0 ; j < f_sh.p ; ++j ) {
+    const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
+    if( ( j != f_id ) && ( b == v_beat[ j ] ) &&
+        ( f_sh.best[ j ].f.load( std::memory_order_relaxed ) < f ) )
+     behind = true;
+    v_beat[ j ] = b;
+    }
+   if( behind )
+    std::this_thread::yield();
+   }
+
   // the best node of OPEN with f' < incumbent (any node, if anytime) not
-  // pruned, removed; nullptr if none; its f, or the infinity, published if
-  // the nodes are lent
+  // pruned, removed; nullptr if none; its f, or the infinity, published
   template< class W >
   NodeT * next( const W & w ) {
    NodeT * n = nullptr;
@@ -427,9 +472,8 @@ class HDAStar {
     n = e.node;
     break;
     }
-   if( f_a.f_options.outsource > 0 )
-    f_sh.best[ f_id ].f.store( n ? n->g + n->h : infinite_cost< Cost >() ,
-                               std::memory_order_relaxed );
+   f_sh.best[ f_id ].f.store( n ? n->g + n->h : infinite_cost< Cost >() ,
+                              std::memory_order_relaxed );
    return( n );
    }
 
@@ -458,8 +502,8 @@ class HDAStar {
     return( false );
    n->closed = true;
    n->expanded = true;
-   f_sh.mail.send( f_id , to , Msg{ n->state , n->g , n->h , n , n->op ,
-                                    n->key , true } );
+   f_hold.send( to , Msg{ n->state , n->g , n->h , n , n->op , n->key ,
+                          true } );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
    return( true );
@@ -519,7 +563,7 @@ class HDAStar {
              f_a.f_domain.hash( t ) );
      return;
      }
-    f_sh.mail.send( f_id , dst , Msg{ t , g , ht , n , ot , key } );
+    f_hold.send( dst , Msg{ t , g , ht , n , ot , key } );
     ++f_st.sent;
     } );
    }
@@ -557,11 +601,14 @@ class HDAStar {
   Shared & f_sh;                                // the shared data
   unsigned f_id;                                // the index of the worker
   Dist f_dist;                                  // its distribution
+  OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< NodeT > f_pool;                     // its nodes
   NodeTable< NodeT > f_table;                   // its CLOSED list
   Open f_open;                                  // its OPEN list
   std::vector< Msg > v_in;                      // the last inbox received
   std::vector< std::uint64_t > v_hash;          // the hashes of v_in
+  std::vector< std::uint64_t > v_beat;          // the turns seen by defer
+  std::uint64_t f_beat = 0;                     // the turns of its loop
   SearchStats f_st;                             // its counters
   };
 

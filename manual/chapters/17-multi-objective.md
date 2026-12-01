@@ -552,7 +552,7 @@ taken, and it shares the $F_i$ of that objective.
 ## 17.6 Hash-distributed multi-objective search {#sec-17-6}
 
 The second parallel search, `HDMOAStar< D , Executor >`
-([`ParallelMOAStar.h:573`][ParallelMOAStar.h:573]), divides the states
+([`ParallelMOAStar.h:574`][ParallelMOAStar.h:574]), divides the states
 instead of the orders. Each state belongs to the worker to which a function of
 its hash assigns it, as in HDA$^*$ ([§9.2](09-hash-distributed.md#sec-9-2)),
 and this owner keeps the labels of its states in its OPEN, by the
@@ -933,4 +933,4 @@ front by hand; then check it with the example.
 [ParallelMOAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h
 [ParallelMOAStar.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L135
 [ParallelMOAStar.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L199
-[ParallelMOAStar.h:573]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L573
+[ParallelMOAStar.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L574

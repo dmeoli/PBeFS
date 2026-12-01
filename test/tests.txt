@@ -130,6 +130,7 @@ pem-thread          -         the parallel external searches, 1 to 4 workers
 pgbfs-thread        -         KPGBFS, PUHF, SPUHF, OBAT, HDGBFS, 1 to 8 workers
 planning-thread     -         HDA*, SafePBNF and the others on SAS+ tasks
 moa-thread          -         LTMOA*-par, EMOA*-par, HDMOA*, 1 to 8 workers
+oversub-thread      -         HDA*, HD-LPA*, TDS, HDGBFS, workers on one core
 
 # the parallel searches on OpenMP
 hda-openmp          openmp    HDA* with every distribution, PRA*, lending
@@ -150,6 +151,7 @@ pase-openmp         openmp    PA*SE on OpenMP
 edge-openmp         openmp    the edge-based searches on OpenMP
 planning-openmp     openmp    HDA*, SafePBNF and the others on SAS+ tasks
 moa-openmp          openmp    the parallel multi-objective searches on OpenMP
+oversub-openmp      openmp    the workers on one core on OpenMP
 
 # the parallel searches on FastFlow
 hda-fastflow        fastflow  HDA* with every distribution, PRA*, lending
@@ -168,6 +170,7 @@ pase-fastflow       fastflow  PA*SE on FastFlow
 edge-fastflow       fastflow  the edge-based searches on FastFlow
 planning-fastflow   fastflow  HDA* and the farm on SAS+ tasks
 moa-fastflow        fastflow  the parallel multi-objective searches on FastFlow
+oversub-fastflow    fastflow  the workers on one core on FastFlow
 
 # the symbolic searches, with Sylvan
 sym-bfs             sylvan    BFS of the sets: the 8-puzzle, the pancakes

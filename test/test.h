@@ -33,6 +33,8 @@
 
 #include <cctype>
 
+#include <chrono>
+
 #include <compare>
 
 #include <cstring>
@@ -646,6 +648,119 @@ inline typename D::board_type random_walk( int n , std::uint64_t seed )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// one core shared by the workers of a parallel search, whatever the cores of
+// the machine: the expansion of a worker waits for the core, which the
+// worker that has it keeps for slice expansions in a row, or until it has
+// used the domain for nothing for idle microseconds (it waits, holds, or has
+// no work), as the scheduler of a core gives it to the threads in turn when
+// there are more workers than cores; the worker that gives the core away
+// takes it back only when no other worker waits for it
+
+class OneCore {
+
+ public:
+
+ OneCore( unsigned slice , unsigned idle ) : f_slice( slice ) ,
+                                              f_idle( idle ) {}
+
+ // the core taken by the calling thread, waiting for it
+ void enter( void ) {
+  const auto me = std::this_thread::get_id();
+  bool waits = false;
+  for( ; ; std::this_thread::sleep_for( std::chrono::microseconds( 10 ) ) ) {
+   std::lock_guard< std::mutex > lock( f_mutex );
+   const auto now = std::chrono::steady_clock::now();
+   if( f_owner == me ) {
+    if( ( f_count < f_slice ) || ( f_waiting == 0 ) ) {
+     f_count = f_count < f_slice ? f_count + 1 : 1;
+     f_last = now;
+     return;
+     }
+    f_owner = std::thread::id();               // the slice is over
+    f_left = me;
+    ++f_waiting;
+    waits = true;
+    continue;
+    }
+   const bool none = f_owner == std::thread::id();
+   if( ( none && ( ( f_left != me ) || ( f_waiting == 1 ) ) ) ||
+       ( ! none && ( now - f_last > f_idle ) ) ) {
+    f_owner = me;
+    f_count = 1;
+    f_last = now;
+    if( waits )
+     --f_waiting;
+    return;
+    }
+   if( ! waits ) {
+    ++f_waiting;
+    waits = true;
+    }
+   }
+  }
+
+ // the calling thread at work, which keeps the core if it has it
+ void touch( void ) {
+  const auto me = std::this_thread::get_id();
+  std::lock_guard< std::mutex > lock( f_mutex );
+  if( f_owner == me )
+   f_last = std::chrono::steady_clock::now();
+  }
+
+ private:
+
+ std::mutex f_mutex;
+ std::thread::id f_owner;                       // the worker on the core
+ std::thread::id f_left;                        // the last that gave it
+ unsigned f_count = 0;                          // its expansions in a row
+ unsigned f_waiting = 0;                        // the workers waiting
+ unsigned f_slice;
+ std::chrono::microseconds f_idle;
+ std::chrono::steady_clock::time_point f_last;  // its last expansion
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the Domain D whose expansions run on a OneCore: the successors of every
+// form wait for the core, a hash keeps it, and the rest is that of D
+
+template< class D >
+class OneCoreDomain : public D {
+
+ public:
+
+ OneCoreDomain( const D & d , OneCore & core ) : D( d ) , f_core( & core ) {}
+
+ template< class... A >
+  requires requires( const D & d , A &&... a ) {
+   d.for_each_successor( std::forward< A >( a )... );
+   }
+ void for_each_successor( A &&... a ) const {
+  f_core->enter();
+  D::for_each_successor( std::forward< A >( a )... );
+  }
+
+ template< class... A >
+  requires requires( const D & d , A &&... a ) {
+   d.for_each_tree_successor( std::forward< A >( a )... );
+   }
+ void for_each_tree_successor( A &&... a ) const {
+  f_core->enter();
+  D::for_each_tree_successor( std::forward< A >( a )... );
+  }
+
+ [[nodiscard]] std::uint64_t hash( const typename D::state_type & s ) const {
+  f_core->touch();
+  return( D::hash( s ) );
+  }
+
+ private:
+
+ OneCore * f_core;
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the 15-puzzle of a heavy case: the first n easy instances of Korf, or in
 // a light run [see light_run()] one walk of 50 moves, solved by A*
 
@@ -1216,6 +1331,10 @@ void test_planning_parallel( const std::string & );
 void test_lpa( const std::string & );
 template< class Executor >
 void test_hdlpa( const std::string & );
+
+// [see oversubscribed.cpp]
+template< class Executor >
+void test_oversubscribed( const std::string & );
 
 // [see distributions.cpp]
 void test_distributions( const std::string & );

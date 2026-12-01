@@ -52,6 +52,7 @@
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
  *     test bb-modes | bb-race | bb-checkpoint | bb-domains
  *     test moa | moa-thread | moa-openmp | moa-fastflow
+ *     test oversub-thread | oversub-openmp | oversub-fastflow
  *     test sym-bfs | sym-dijkstra | sym-astar | sym-sas | sym-pdb
  *     test sym-variants | sym-topk
  *     test sym-par-thread | sym-par-openmp | sym-par-fastflow (Sylvan)
@@ -251,6 +252,7 @@ static const std::vector< Case > cases = {
  { "bb-domains" , "-" , test_bb_domains } ,
  { "moa" , "-" , test_moa } ,
  { "moa-thread" , "-" , test_moa_thread } ,
+ { "oversub-thread" , "-" , test_oversubscribed< ADS::ThreadPool > } ,
  #ifdef PBEFS_HAS_OPENMP
   { "hda-openmp" , "openmp" , test_hda< ADS::OpenMPExecutor > } ,
   { "hdlpa-openmp" , "openmp" , test_hdlpa< ADS::OpenMPExecutor > } ,
@@ -285,6 +287,8 @@ static const std::vector< Case > cases = {
   { "pase-openmp" , "openmp" , test_pase< ADS::OpenMPExecutor > } ,
   { "edge-openmp" , "openmp" , test_edge_parallel< ADS::OpenMPExecutor > } ,
   { "moa-openmp" , "openmp" , test_moa_openmp } ,
+  { "oversub-openmp" , "openmp" ,
+    test_oversubscribed< ADS::OpenMPExecutor > } ,
   { "planning-openmp" , "openmp" ,
     test_planning_parallel< ADS::OpenMPExecutor > } ,
  #endif
@@ -324,6 +328,8 @@ static const std::vector< Case > cases = {
   { "bb-ivm-fastflow" , "fastflow" , test_bb_interval_fastflow } ,
   { "bb-throw-fastflow" , "fastflow" , test_bb_throw_fastflow } ,
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
+  { "oversub-fastflow" , "fastflow" ,
+    test_oversubscribed< ADS::FastFlowExecutor > } ,
  #endif
  #ifdef PBEFS_HAS_SYLVAN
   { "sym-bfs" , "sylvan" , test_sym_bfs } ,

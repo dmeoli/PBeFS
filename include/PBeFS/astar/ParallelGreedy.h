@@ -971,7 +971,8 @@ class ParallelGreedy {
  * the duplicate detection exact, but not the global order: a worker
  * expands the best node it owns, however bad, and HDGBFS is pathological
  * relative to GBFS in the sense of Kuroiwa and Fukunaga (ICAPS 2020). A
- * state reached again through a cheaper path is not reopened. */
+ * state reached again through a cheaper path is not reopened, and a worker
+ * whose receiver has a full channel waits for it [see OutboxHold]. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool >
@@ -1092,7 +1093,8 @@ class HDGBFS {
  struct alignas( cache_line ) Worker {
 
   Worker( const HDGBFS & a , Shared & s , unsigned i )
-   : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) {}
+   : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
+     f_hold( s.mail , i , a.f_options.batch ) {}
 
   void run( void ) {
    if( f_id == f_sh.root_owner )
@@ -1103,6 +1105,10 @@ class HDGBFS {
     f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
      insert( m , f_a.f_domain.hash( m.s ) );
      } );
+    if( f_hold.held() ) {          // the channel of a receiver is full
+     backoff.pause();
+     continue;
+     }
     if( ! f_open.empty() ) {
      backoff.reset();
      expand( f_open.pop().node );
@@ -1148,7 +1154,7 @@ class HDGBFS {
      insert( m , f_a.f_domain.hash( t ) );
      return;
      }
-    f_sh.mail.send( f_id , dst , m );
+    f_hold.send( dst , m );
     ++f_st.sent;
     } );
    }
@@ -1173,6 +1179,7 @@ class HDGBFS {
   Shared & f_sh;
   unsigned f_id;
   Dist f_dist;
+  OutboxHold< Mailbox > f_hold;
   NodePool< NodeT > f_pool;
   NodeTable< NodeT > f_table;
   ADS::DaryHeap< Item , Better > f_open;

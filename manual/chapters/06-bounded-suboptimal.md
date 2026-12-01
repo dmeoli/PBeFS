@@ -611,7 +611,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:403-424`][HDAStar.h:403-424]), and
+  $z$ prunes (the loop of [`HDAStar.h:458-478`][HDAStar.h:458-478]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -1800,7 +1800,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:839-851`][HDLPAStar.h:839-851]).
+state is then frozen ([`HDLPAStar.h:842-854`][HDLPAStar.h:842-854]).
 
 ### The interface
 
@@ -2046,10 +2046,13 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1088-1126`][HDLPAStar.h:1088-1126]). We remark that the window
+([`HDLPAStar.h:1076-1143`][HDLPAStar.h:1076-1143]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
-`waits`).
+`waits`). Before the window, a worker is held back also while a queue of
+the mailbox toward one of its receivers is full, as in HDA$^*$
+([§9.3](09-hash-distributed.md#sec-9-3)), since with more workers than cores
+its outboxes would otherwise grow while the receivers wait for a core.
 
 <a id="cor-6-29"></a>**Corollary 6.29** (The episodes). Under (H1), every
 episode of `HDLPAStar` that is not stopped by its budget ends with $B = d(t^*)$
@@ -2093,7 +2096,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1264-1302`][HDLPAStar.h:1264-1302]). A repair
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1273-1311`][HDLPAStar.h:1273-1311]). A repair
 that expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped
 and restarted; the workers check the expansions of all of them at each flush of
 their outboxes; before the first restart $\hat S$ is unknown, and no budget
@@ -2386,12 +2389,12 @@ heuristic is computed once per state stored.
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:403-424]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L403-L424
+[HDAStar.h:458-478]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L458-L478
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1088-1126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1088-L1126
-[HDLPAStar.h:1264-1302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1264-L1302
-[HDLPAStar.h:839-851]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L839-L851
+[HDLPAStar.h:1076-1143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1076-L1143
+[HDLPAStar.h:1273-1311]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1273-L1311
+[HDLPAStar.h:842-854]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L842-L854
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

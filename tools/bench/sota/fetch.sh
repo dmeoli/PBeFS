@@ -45,7 +45,7 @@
 #                                                                             #
 ###############################################################################
 
-set -eu
+set -Eeu
 WORK=$(realpath -m "$1")
 shift
 HERE=$(realpath "$(dirname "$0")")
@@ -248,7 +248,13 @@ build_pbefs() {
     t="$t AStarBenchMPI"
   # shellcheck disable=SC2086
   capped cmake --build "$b" -j "$JOBS" --target $t PDBBench
-  capped cmake --install "$b" --prefix "$WORK/pbefs-install"
+  # the package from a build of the library alone, since the install rules
+  # of the tools want all of them built
+  capped cmake -S "$src" -B "$WORK/pbefs-lib" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER="$CXX" -DPBEFS_BUILD_TESTS=OFF \
+    -DPBEFS_BUILD_EXAMPLES=OFF -DPBEFS_BUILD_TOOLS=OFF -DPBEFS_WITH_SYLVAN=OFF
+  capped cmake --build "$WORK/pbefs-lib" -j "$JOBS"
+  capped cmake --install "$WORK/pbefs-lib" --prefix "$WORK/pbefs-install"
   capped cmake -S "$DRV" -B "$WORK/build/drivers" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="$CXX" \
     -DCMAKE_PREFIX_PATH="$WORK/pbefs-install"

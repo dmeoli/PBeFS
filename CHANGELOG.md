@@ -1037,11 +1037,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1 core HDA*[Z] exhausted 4 GB on Korf #42, whose A* expands 48448
   nodes); a worker whose outboxes hold more than a push never refused
   leaves there now expands nothing, and polls, until a flush empties them
-  (OutboxHold, in SearchUtils.h), and a worker of HDAStar yields the
-  processor every flush_period expansions if a worker of smaller published
-  f has not run since the last check, both changing only the order of the
-  expansions; the case oversub-* runs them on one core shared in slices,
-  and test_hda the 15-puzzle with more workers than cores
+  (OutboxHold, in SearchUtils.h); a worker of HDAStar that sends a node
+  better than its next one pushes it at once and yields the processor until
+  the receiver has run (the 24-puzzle walk of cost 36, whose A* expands 37
+  nodes, took up to 610000 expansions), and every flush_period expansions
+  it yields while a worker of smaller published f has not run, all of which
+  changes only the order of the expansions; the case oversub-* runs them on
+  one core shared in slices, and test_hda the 15-puzzle with more workers
+  than cores
 - the comments of IDAStar (which refuses an anytime search only with a
   weight other than 1), of SymbolicModel::strengthen_from() (whose greedy
   choice of the pattern by size is not the one of SymBA*), of

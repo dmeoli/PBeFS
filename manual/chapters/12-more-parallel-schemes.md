@@ -718,7 +718,7 @@ combinations of synchronous and asynchronous sends and receives, and
 called APRA$^*$ the variant whose owner is given by an abstraction
 [[3]](Z-bibliography.md#ref-3). The library has the two synchronous
 halves, without the retraction. With `sync_send` the mailbox of `HDAStar`
-has batches of one node ([`HDAStar.h:289`][HDAStar.h:289]), and each node
+has batches of one node ([`HDAStar.h:295`][HDAStar.h:295]), and each node
 is therefore pushed to its owner as soon as it is generated; with the
 channels `LockedChannelsOf< Executor >` an inbox is a vector under the lock
 of the executor, which the receiver takes, waiting for it, to receive. The
@@ -739,7 +739,7 @@ worker publishes, before each expansion, the $f$ of the node that it is about
 to expand ($\infty$ when it has none). Then the worker $i$ that is about to
 expand $u$, not a goal, *lends* it to the worker $j$ whose published value is
 the least among those not smaller than $f(u) + \delta$, if there is one
-([`HDAStar.h:483-510`][HDAStar.h:483-510]); the published value of $j$ is
+([`HDAStar.h:528-555`][HDAStar.h:528-555]); the published value of $j$ is
 lowered to $f(u)$ by a compare-and-swap, and if $j$ has published another value
 meanwhile the node is not lent, but expanded by $i$. The borrower expands the
 node as soon as it receives it and sends its successors to their owners, while
@@ -788,7 +788,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:348`][HDAStar.h:348]). An idle worker
+a separate cache line ([`HDAStar.h:354`][HDAStar.h:354]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -2114,9 +2114,9 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:289]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L289
-[HDAStar.h:348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L348
-[HDAStar.h:483-510]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L483-L510
+[HDAStar.h:295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L295
+[HDAStar.h:354]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L354
+[HDAStar.h:528-555]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L528-L555
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h

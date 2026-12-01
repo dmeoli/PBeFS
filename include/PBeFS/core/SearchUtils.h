@@ -250,12 +250,14 @@ class OutboxHold {
  /// outboxes: the worker then expands nothing, and polls again; false once
  /// the mailbox has stopped
  [[nodiscard]] bool held( void ) {
-  if constexpr( ! Mailbox::Channels::bounded )
+  if constexpr( Mailbox::Channels::bounded ) {
+   if( ( f_handed - ( f_mail->sent( f_me ) - f_base ) <= f_hold ) ||
+       f_mail->stopped() )
+    return( false );
+   return( ! f_mail->flush( f_me ) );
+   }
+  else
    return( false );
-  if( ( f_handed - ( f_mail->sent( f_me ) - f_base ) <= f_hold ) ||
-      f_mail->stopped() )
-   return( false );
-  return( ! f_mail->flush( f_me ) );
   }
 
  /// the start of a new computation of the mailbox, with empty outboxes

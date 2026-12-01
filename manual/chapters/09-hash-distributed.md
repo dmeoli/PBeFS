@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:232-285`][HDAStar.h:232-285], where they come with their bodies,
+[`HDAStar.h:238-291`][HDAStar.h:238-291], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -294,9 +294,9 @@ whole, and the hashes of all its nodes are computed and their places in the
 closed list prefetched before the first lookup; the cache misses of the lookups
 thus overlap instead of following one another
 ([§3.8](03-data-structures.md#sec-3-8)), and the owners of the successors are
-computed from the key of the parent ([§9.5](#sec-9-5)). Lines 9 and 13, and
-the procedures HELD and DEFER, keep the workers in step when they outnumber the
-cores, as we explain in [§9.3](#sec-9-3).
+computed from the key of the parent ([§9.5](#sec-9-5)). Lines 9, 13 and 14,
+and the procedures HELD, DEFER and WAIT, keep the workers in step when they
+outnumber the cores, as we explain in [§9.3](#sec-9-3).
 
 **Algorithm 9.2** (The loop of a worker of HDA$^*$, as coded).
 
@@ -314,36 +314,41 @@ cores, as we explain in [§9.3](#sec-9-3).
 11        if u ≠ nil then
 12           EXPAND(u);  k ← k + 1
 13           if k = flush_period then k ← 0;  FLUSH(i);  DEFER(f(u))
-14           if i stores node_limit nodes then the limit is hit;  STOP()
-15        else if QUIESCENT(i) then return
-16        else wait a little
-17  function HELD(i)               ▷ i has sent m_i messages, pushed π_i
-18     if m_i − π_i ≤ p (batch − 1) or the mailbox is stopped then
-19        return false
-20     return not FLUSH(i)
-21  procedure DEFER(f)             ▷ f_j and τ_j published by worker j
-22     if some j ≠ i has f_j < f and the same τ_j as at the last DEFER
-23        then yield the processor
-24  function NEXT()                ▷ τ_i counts the turns of line 4
-25     while OPEN_i is not empty do
-26        (f, γ, u) ← the first entry of OPEN_i
-27        if it is stale then remove it;  continue
-28        if f ≥ z then break
-29        remove it;  f_i ← f;  return u
-30     f_i ← ∞;  return nil
-31  procedure EXPAND(u)
-32     close u
-33     if u is a goal then
-34        lock the goal record
-35        if g(u) < z then z ← g(u);  record u
-36        unlock the goal record;  return
-37     O ← the map of the successors to their owners, from the key of u
-38     for each successor v of u not reached by the inverse operator do
-39        g' ← g(u) + c(u, v)
-40        if g' + h(v) ≥ z then continue
-41        j ← the owner given by O(v)
-42        if j = i then INSERT(v, g', u)
-43        else SEND(i, j, (v, g', u))
+14           else if a node sent since the last FLUSH(i), to j, has a key
+                smaller than the first one of OPEN_i then FLUSH(i);  WAIT(j)
+15           if i stores node_limit nodes then the limit is hit;  STOP()
+16        else if QUIESCENT(i) then return
+17        else wait a little
+18  function HELD(i)               ▷ i has sent m_i messages, pushed π_i
+19     if m_i − π_i ≤ p (batch − 1) or the mailbox is stopped then
+20        return false
+21     return not FLUSH(i)
+22  procedure DEFER(f)             ▷ f_j and τ_j published by worker j
+23     S ← {j ≠ i : f_j < f and τ_j as at the last DEFER}
+24     while S ≠ ∅, at most 64 times, do
+25        yield the processor;  remove from S each j whose τ_j has changed
+26  procedure WAIT(j)
+27     while τ_j has not changed, at most 64 times, do yield the processor
+28  function NEXT()                ▷ τ_i counts the turns of line 4
+29     while OPEN_i is not empty do
+30        (f, γ, u) ← the first entry of OPEN_i
+31        if it is stale then remove it;  continue
+32        if f ≥ z then break
+33        remove it;  f_i ← f;  return u
+34     f_i ← ∞;  return nil
+35  procedure EXPAND(u)
+36     close u
+37     if u is a goal then
+38        lock the goal record
+39        if g(u) < z then z ← g(u);  record u
+40        unlock the goal record;  return
+41     O ← the map of the successors to their owners, from the key of u
+42     for each successor v of u not reached by the inverse operator do
+43        g' ← g(u) + c(u, v)
+44        if g' + h(v) ≥ z then continue
+45        j ← the owner given by O(v)
+46        if j = i then INSERT(v, g', u)
+47        else SEND(i, j, (v, g', u))
 ```
 
 In [Figure 9.2](#fig-9-2) we draw what the owner of a state does with the
@@ -614,27 +619,42 @@ We therefore hold back a worker by the outboxes it fills. While no push has
 been refused, each of the $p$ outboxes of a worker holds fewer than
 $\mathit{batch}$ messages, since it is pushed when it reaches
 $\mathit{batch}$; thus more than $p\,(\mathit{batch} - 1)$ messages sent and
-not yet pushed mean that a queue has refused some of them. HELD (lines 17 to
-20 of Algorithm 9.2), called before each selection, then flushes the outboxes
+not yet pushed mean that a queue has refused some of them. HELD (lines 18 to
+21 of Algorithm 9.2), called before each selection, then flushes the outboxes
 and, if something is still left in them, makes the worker skip its expansion
 and poll again after a short wait. The backoff of that wait yields the core,
 which may thus go to the receiver. The test costs a subtraction and a
 comparison per turn of the loop, and on unbounded channels (e.g., the locked
 inboxes of PRA$^*$) it is compiled away; over MPI the sends never wait for
-the receiver ([§9.6](#sec-9-6)), and there is no hold. Moreover, every
-`flush_period` expansions DEFER (lines 21 to 23) yields the processor if
-another worker publishes a smaller $f$ and has not turned its loop since the
-previous call, i.e., if it waits for a core while it holds better nodes. This
-costs $p$ loads of the published values every `flush_period` expansions; with
-a core for each worker, the yield happens only when a worker spends that many
-expansions of another one on a single turn of its loop (e.g., on a large
-inbox), and it then returns at once.
+the receiver ([§9.6](#sec-9-6)), and there is no hold.
 
-Neither HELD nor DEFER changes the nodes that are sent, the pruning or the
+The hold bounds the outboxes, but a worker may still expand far above $C^*$
+while the node that matters waits for its owner to run. A batch on the critical
+path of a search whose heuristic is nearly exact waits for the flush in any
+case, and on one core its owner runs only at the next turn. On a walk of the
+24-puzzle of cost 36, whose A$^*$ expands 37 nodes with the pattern databases
+of [Chapter 5](05-heuristics.md#ch-5), HDA$^*$[Z] with two workers expanded
+about 800 nodes in one run of a dry run of the benchmarks and 610000 in
+another. Hence, after an expansion that has sent a node of key smaller than
+that of the first entry of its OPEN list, a worker flushes at once and calls
+WAIT (lines 14, 26 and 27), which yields the processor until the receiver has
+turned its loop, at most 64 times, since meanwhile the worker could only
+expand worse nodes. On the 15-puzzle such an expansion is about one in a
+hundred, the layers of $f$ being wide, and with a core for each worker the
+receiver turns its loop within one of its own expansions. In the same way,
+every `flush_period` expansions DEFER (lines 22 to 25) yields the processor
+while another worker publishes a smaller $f$ and has not turned its loop since
+the previous call, i.e., while it waits for a core with better nodes. This
+costs $p$ loads of the published values every `flush_period` expansions; with
+a core for each worker it yields only when a worker spends that many
+expansions of another one on a single turn of its loop (e.g., on a large
+inbox), and the yield then returns at once.
+
+None of HELD, DEFER and WAIT changes the nodes that are sent, the pruning or the
 counter of the mailbox. They only delay some expansions, [Theorem 9.4](#thm-9-4)
 holds for every order of the expansions, and [Proposition 9.8](#prop-9-8) below
-shows that no worker is held forever. With both, the runs above expand close to
-as many nodes as A$^*$. The class `OutboxHold` of
+shows that no worker is held forever. With them, the runs on Korf's instance
+42 expand close to as many nodes as A$^*$. The class `OutboxHold` of
 [`SearchUtils.h`][SearchUtils.h] holds a worker in this way, and HD-LPA$^*$
 ([Chapter 6](06-bounded-suboptimal.md#ch-6)), TDS, HDGBFS ([Chapter
 12](12-more-parallel-schemes.md#ch-12)) and HDMOA$^*$ ([Chapter
@@ -730,12 +750,12 @@ every message is eventually pushed and drained, and once the condition
 of (i) holds every worker returns. With the node limit, all the workers
 return after the first call of STOP.
 
-*Proof.* A worker sends only at line 43 of Algorithm 9.2 and in FLUSH, both
+*Proof.* A worker sends only at line 47 of Algorithm 9.2 and in FLUSH, both
 while it has work, hence while active. A passive worker has no node of $f < z$,
 since NEXT found none before QUIESCENT, and since $z$ never increases ([Lemma
 9.2](#lem-9-2)(i)) no node of its OPEN list becomes selectable again. Only a
 message can give it work, and draining one makes it active; thus Lemma 9.7
-applies. (i) A worker returns at line 15 when QUIESCENT reads $C = 0$, and then
+applies. (i) A worker returns at line 16 when QUIESCENT reads $C = 0$, and then
 by Lemma 9.7(iii) no worker is active, hence none has a node of $f < z$ or is
 expanding, and no message exists. (ii) A message left in an outbox by a full
 queue is tried again at the next FLUSH of its sender, which happens every
@@ -1476,8 +1496,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:358`][HDAStar.h:358]
-  and `:373`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:364`][HDAStar.h:364]
+  and `:379`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1724,8 +1744,8 @@ hand-made projection.
 [Domain.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L408
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:232-285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L232-L285
-[HDAStar.h:358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L358
+[HDAStar.h:238-291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L238-L291
+[HDAStar.h:364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L364
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:118-150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L118-L150
 [HDAStarMPI.h:120]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L120

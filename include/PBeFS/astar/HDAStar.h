@@ -62,12 +62,16 @@
  * optimum. A worker whose outboxes hold more messages than a push never
  * refused leaves there flushes them and, if something is still left,
  * expands nothing and polls again until the receivers have drained their
- * channels [see OutboxHold]; and every flush_period expansions it yields
- * the processor if a worker whose published f is smaller than its own has
- * not turned its loop since the previous check, i.e., is waiting for a
- * core. Both change only the order of the expansions, on which neither
- * the optimality of \f$ z \f$ nor the end of the search depends, and a
- * held worker still polls, so that no worker waits for another.
+ * channels [see OutboxHold]. A worker that has sent a node of key smaller
+ * than that of its next one pushes its outboxes at once and yields the
+ * processor, up to 64 times, until the receiver has turned its loop, since
+ * meanwhile it would only expand worse nodes; and every flush_period
+ * expansions it yields the processor in the same way while a worker whose
+ * published f is smaller than its own has not turned its loop since the
+ * previous check, i.e., is waiting for a core. All this changes only the
+ * order of the expansions, on which neither the optimality of \f$ z \f$
+ * nor the end of the search depends, and a held or yielding worker still
+ * polls or returns to its loop, so that no worker waits for another.
  *
  * With a weight \f$ w > 1 \f$ [see SearchOptions and Weight.h] OPEN is
  * ordered by \f$ f' = g + w h \f$, the test of line 6 asks for a node of
@@ -97,6 +101,8 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+#include <algorithm>
 
 #include <atomic>
 
@@ -417,9 +423,15 @@ class HDAStar {
       expand( w , n );
      if( ++since_flush >= f_a.f_options.flush_period ) {
       since_flush = 0;
-      f_sh.mail.flush( f_id );
+      flush();
       defer( n->g + n->h );
       }
+     else
+      if( urgent( w ) ) {
+       const unsigned to = f_sent_to;
+       flush();
+       wait_for( to );
+       }
      if( f_a.f_options.node_limit &&
          ( f_pool.size() >= f_a.f_options.node_limit ) ) {
       f_sh.limit_hit.store( true );
@@ -436,20 +448,53 @@ class HDAStar {
     }
    }
 
-  // yields the processor if a worker whose published f is smaller than f
-  // has not run since the last call, flush_period expansions before: it
-  // is waiting for a core, which the yield may give it
+  // yields the processor, up to 64 times, until the worker j has turned its
+  // loop: the node just pushed to it is better than any of this worker
+  void wait_for( unsigned j ) {
+   const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
+   for( unsigned k = 0 ; ( k < 64 ) && ! f_sh.mail.stopped() &&
+                         ( f_sh.best[ j ].beat.load(
+                            std::memory_order_relaxed ) == b ) ; ++k )
+    std::this_thread::yield();
+   }
+
+  // the outboxes pushed
+  void flush( void ) {
+   f_sh.mail.flush( f_id );
+   f_sent_key = infinite_cost< double >();
+   }
+
+  // true if a node sent since the last flush has a key smaller than that of
+  // the first entry of OPEN, the next node to expand: left in its outbox,
+  // its owner would wait for it while this worker expands worse nodes
+  template< class W >
+  bool urgent( const W & w ) {
+   if( ( f_sent_key == infinite_cost< double >() ) || f_open.empty() )
+    return( false );
+   const OpenEntry< NodeT > e = f_open.top();
+   return( f_sent_key < double( w.key( e.g , e.node->h ) ) );
+   }
+
+  // yields the processor while a worker whose published f is smaller than
+  // f has not run since the last call, flush_period expansions before, up
+  // to 64 times: it is waiting for a core, which the yields may give it
   void defer( Cost f ) {
-   bool behind = false;
+   v_stalled.clear();
    for( unsigned j = 0 ; j < f_sh.p ; ++j ) {
     const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
     if( ( j != f_id ) && ( b == v_beat[ j ] ) &&
         ( f_sh.best[ j ].f.load( std::memory_order_relaxed ) < f ) )
-     behind = true;
+     v_stalled.push_back( j );
     v_beat[ j ] = b;
     }
-   if( behind )
+   for( unsigned k = 0 ; ( k < 64 ) && ! v_stalled.empty() &&
+                         ! f_sh.mail.stopped() ; ++k ) {
     std::this_thread::yield();
+    std::erase_if( v_stalled , [ & ]( unsigned j ) {
+     return( f_sh.best[ j ].beat.load( std::memory_order_relaxed ) !=
+             v_beat[ j ] );
+     } );
+    }
    }
 
   // the best node of OPEN with f' < incumbent (any node, if anytime) not
@@ -564,6 +609,10 @@ class HDAStar {
      return;
      }
     f_hold.send( dst , Msg{ t , g , ht , n , ot , key } );
+    if( const double k = double( w.key( g , ht ) ) ; k < f_sent_key ) {
+     f_sent_key = k;
+     f_sent_to = dst;
+     }
     ++f_st.sent;
     } );
    }
@@ -608,7 +657,11 @@ class HDAStar {
   std::vector< Msg > v_in;                      // the last inbox received
   std::vector< std::uint64_t > v_hash;          // the hashes of v_in
   std::vector< std::uint64_t > v_beat;          // the turns seen by defer
+  std::vector< unsigned > v_stalled;            // the workers it waits for
   std::uint64_t f_beat = 0;                     // the turns of its loop
+  // the least key sent since the last flush
+  double f_sent_key = infinite_cost< double >();
+  unsigned f_sent_to = 0;                       // the worker it went to
   SearchStats f_st;                             // its counters
   };
 

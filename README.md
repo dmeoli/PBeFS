@@ -175,9 +175,9 @@ most 2 apart in g (only 0 or 2 on a bipartite graph, such as the boards of the
 sliding-tile puzzles), and the domain declares it (the concept
 `SortedDDDDomain`, with the static member `unit_undirected`). CLOSED is a list
 of sorted runs per bucket in the code of Elias and Fano [[204]](#ref-204),
-about 25 bits per state of the 15-puzzle, and the path is traced back by
-looking up the neighbours of each state in the bucket of one less g, with no
-parent recorded. Among the buckets of the least f the search takes the one of
+3.2 to 3.6 bytes per state on the larger instances of Korf, and the path is
+traced back by looking up the neighbours of each state in the bucket of one
+less g, with no parent recorded. Among the buckets of the least f the search takes the one of
 largest g, which goes down towards the goal in the last layer as the A* that
 breaks ties by the largest g, merging the runs of a bucket taken again as a
 binary counter; in the layers below the last it expands exactly the states of

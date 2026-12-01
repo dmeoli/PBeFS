@@ -1321,9 +1321,12 @@ records of the bucket being moved to one vector for the sort; the children
 are appended to vectors of their buckets. $\square$
 
 For the 15-puzzle the rank is below $16! < 2^{45}$, and a run of $10^7$
-states takes about 25 bits per state, against the 32 bytes of a node and the
-16 of a slot of the table of A$^*$ ([§3.4](03-data-structures.md#sec-3-4));
-the frontier, i.e., OPEN, holds 9 bytes per record. With $p > 1$ workers the
+states takes about 25 bits per state for the code alone; on the 100 instances
+of Korf, the directories included, CLOSED takes from 3.2 to 3.6 bytes per
+state on the larger ones, against the 32 bytes of a node and the 16 of a slot
+of the table of A$^*$ ([§3.4](03-data-structures.md#sec-3-4)), while the
+frontier, i.e., OPEN, holds 9 bytes per record and is the larger part of the
+memory (on the instance 88, 0.9 GB of CLOSED and at most 2.9 GB of OPEN). With $p > 1$ workers the
 bucket is sorted by the parallel sort of the library on the `Executor`, cut
 into $p$ ranges of hashes at the changes of hash, and each worker drops the
 copies of its range, subtracts the runs and expands its states into buckets

@@ -4,7 +4,8 @@
 /** @file
  * Driver of the searches of Hash-Distributed-Astar (Jinnai and Fukunaga,
  * AAAI 2016 and JAIR 2017), whose repository has no main program: it runs
- * the sequential Astar or the threaded HDAstar of that code on one instance
+ * the sequential Astar or the threaded HDAstarComb of that code (HDAstar
+ * there calls ops(), which only the planning domain has) on one instance
  * of the 15-puzzle, of the 24-puzzle or of multiple sequence alignment, and
  * prints the cost, the expansions, the generations and the seconds of the
  * search alone (neither the reading of the instance nor that of the pattern
@@ -48,7 +49,7 @@
 #include <unistd.h>
 
 #include "astar.hpp"
-#include "hdastar.hpp"
+#include "hdastar_comb.hpp"
 #include "msa/msa.hpp"
 #include "tiles.hpp"
 #include "tiles24.hpp"
@@ -96,7 +97,8 @@ static int run( D & d , const std::string & algo , int threads , int dist ,
   s = new Astar< D >( d , 100 , 1.0 , 1000000 , closed );
  else if( algo == "hdastar" ) {
   d.set_dist_hash( dist );
-  s = new HDAstar< D >( d , threads , 1000000 , 10000000 , 0 , 0 , closed );
+  s = new HDAstarComb< D >( d , threads , 1000000 , 10000000 , 0 , 0 ,
+                            closed );
   }
  else {
   std::fprintf( stderr , "hda: unknown algo %s\n" , algo.c_str() );

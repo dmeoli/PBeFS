@@ -154,12 +154,12 @@ def node_mem_kb(node):
 def placement(args, cores):
     """the CPUs and the memory nodes of a run on cores cores: those of
     --node while they are enough, else the cores of --nodes in order"""
-    one = node_cores(args.node)
+    one = node_cores(args.node)[args.core_offset:]
     if cores <= len(one):
         return one[:cores], str(args.node), 'n%d' % args.node
     cpus = []
     for n in args.nodes:
-        cpus += node_cores(n)
+        cpus += node_cores(n)[args.core_offset if n == args.node else 0:]
     if cores > len(cpus):
         raise SystemExit('campaign: %d cores asked, %d on the nodes %s'
                          % (cores, len(cpus), args.nodes))
@@ -1017,6 +1017,8 @@ def main():
     a.add_argument('--pbefs', default='', help='build directory of PBeFS')
     a.add_argument('--out', default='', help='directory of the results')
     a.add_argument('--node', type=int, default=0)
+    a.add_argument('--core-offset', type=int, default=0,
+                   help='cores of --node left out, from its first one')
     a.add_argument('--nodes', default='0,1')
     a.add_argument('--threads', default='1,2,4,8,16,32,48,64,96')
     a.add_argument('--threads2', default='128,192')

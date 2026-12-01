@@ -615,6 +615,13 @@ using PBeFS_di_unipi_it::EdgeWork;
 using PBeFS_di_unipi_it::SlowDomain;
 using PBeFS_di_unipi_it::SlowEdgeDomain;
 
+// astar/SortedDDDAStar.h
+using PBeFS_di_unipi_it::SortedDDDAStar;
+using PBeFS_di_unipi_it::SortedDDDDomain;
+using PBeFS_di_unipi_it::SortedDDDOptions;
+using PBeFS_di_unipi_it::SortedDDDReport;
+using PBeFS_di_unipi_it::sorted_ddd_astar;
+
 // astar/Solution.h
 using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;

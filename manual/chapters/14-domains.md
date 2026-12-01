@@ -477,8 +477,17 @@ world in [Proposition 14.18](#prop-14-18). Finally, the perfect hash
 of the tiles $0, 1, \ldots, WH - 1$, i.e., the rank of the pattern databases
 of [Chapter 5](05-heuristics.md#ch-5) with all the $WH$ tiles. By [Lemma
 5.4](05-heuristics.md#lem-5-4) with $k = n = WH$ it is a bijection from the
-boards onto $[0, (WH)!)$, and it is given only up to 20 cells, since $20! <
-2^{64} < 21!$. Burns et al. [[3]](Z-bibliography.md#ref-3) used it as a work
+boards onto $[0, (WH)!)$, and it is one word only up to 20 cells, since $20!
+< 2^{64} < 21!$; above, it is the same rank on two words (`Word128`, below
+$25! < 2^{84}$ for the 24-puzzle), which does not make the puzzle a
+`PerfectHashDomain`. Its inverse `perfect_unhash( r )` rebuilds the board from
+the rank, and with the static members `unit_undirected` and `bipartite` (every
+move costs 1 and is undone by the opposite one, and the blank changes the
+colour of its cell, on a chessboard, at each move) the puzzle is a
+`SortedDDDDomain`, as are the Towers of Hanoi (the state is its own perfect
+hash, and the graph is not bipartite), the domains of the search with delayed
+duplicate detection by sorting of [§4.6](04-memory-bounded.md#sec-4-6). Burns
+et al. [[3]](Z-bibliography.md#ref-3) used it as a work
 distribution modulo $p$. As Jinnai and Fukunaga [[5]](Z-bibliography.md#ref-5)
 show, modulo $p$ it depends on very few tiles ([Proposition
 9.14](09-hash-distributed.md#prop-9-14)), and we keep it as the "poor"

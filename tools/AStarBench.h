@@ -76,6 +76,8 @@
 
 #include "PBeFS/astar/DDDAStar.h"
 
+#include "PBeFS/astar/SortedDDDAStar.h"
+
 #include "PBeFS/astar/DimacsGraph.h"
 
 #include "PBeFS/astar/Pancake.h"
@@ -185,6 +187,7 @@ inline std::map< std::string , std::string > opt = {
  { "minexp" , "32" } , { "nblock" , "" } , { "eps" , "1" } ,
  { "slow" , "0" } , { "expect" , "0" } , { "size" , "" } ,
  { "parts" , "64" } , { "dir" , "" } , { "origin" , "bottom" } ,
+ { "dive" , "1" } ,
  { "matrix" , "" } , { "metric" , "euclidean" } , { "gap" , "0" } ,
  { "plane" , "auto" } , { "weight" , "" } , { "dd" , "0" } ,
  { "anytime" , "0" } , { "schedule" , "" } , { "optimism" , "0" } ,

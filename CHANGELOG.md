@@ -81,6 +81,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the bits it makes vanish, KZ takes the starts GAZ and FAZ too, and
   FeatureGraph gives num_states()
 
+- SortedDDDAStar (SortedDDDAStar.h), the A* with delayed duplicate
+  detection by sorting, in memory: buckets ( g , h ) filled by appending the
+  perfect hash and the operator of each child, radix sorted when chosen, the
+  copies dropped in one scan and the states of CLOSED subtracted from the
+  three closed buckets of the same h and g - 2 , g - 1 , g (g - 2 and g on a
+  bipartite graph) where, with unit costs, opposite edges and a consistent
+  heuristic, an earlier copy can be; CLOSED as sorted runs of hashes in the
+  Elias-Fano code of ADS, the path traced back by looking up neighbours, the
+  bucket of largest g taken first in its layer (SortedDDDOptions::dive, the
+  runs of a bucket taken again merged as a binary counter), the expansions
+  of each layer and the bytes of OPEN and CLOSED in a SortedDDDReport, and
+  workers on ranges of hashes of a bucket sorted in parallel; the concept
+  SortedDDDDomain, with the static members unit_undirected and bipartite,
+  which SlidingTile (with perfect_unhash() and a perfect hash of two words
+  above 20 cells) and TowersOfHanoi declare; the test cases sddd-thread,
+  sddd-openmp and sddd-fastflow, the algorithm sddd of AStarBench and the mode
+  layers of PDBBench, which counts the expansions below and in the last
+  layer of A*, DDD-A*, PEM-A* and SortedDDDAStar
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

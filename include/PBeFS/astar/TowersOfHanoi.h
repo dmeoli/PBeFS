@@ -117,6 +117,12 @@ class TowersOfHanoi {
  using state_type = std::uint64_t;                    ///< the pegs
  using cost_type = int;                               ///< the cost type
 
+ /// the moves cost 1 and are undone by the opposite ones
+ static constexpr bool unit_undirected = true;
+ /// three moves of the smallest disk among three pegs make a cycle of odd
+ /// length
+ static constexpr bool bipartite = false;
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the start and the goal
 
@@ -194,6 +200,13 @@ class TowersOfHanoi {
 
  [[nodiscard]] static std::uint64_t perfect_hash( state_type s ) noexcept {
   return( s );
+  }
+
+ /// the state of perfect hash r
+
+ [[nodiscard]] static state_type perfect_unhash( std::uint64_t r ) noexcept
+ {
+  return( r );
   }
 
 /*-------------------------------- HELPERS ---------------------------------*/

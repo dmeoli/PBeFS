@@ -1,0 +1,66 @@
+# --------------------------------------------------------------------------- #
+#    Counts of the A* with delayed duplicate detection by sorting             #
+#                                                                             #
+#    When tools/bench/sddd.sh or this file change, or on request, the mode    #
+#    layers of PDBBench runs on the 100 instances of Korf, in four parts of   #
+#    25 per search, each part on a runner of its own: A* (plain and with the  #
+#    expansions per layer), DDD-A*, PEM-A* on 4 workers and SortedDDDAStar on #
+#    1 and on 4 workers, each run under 14 GB and 50 minutes. The lines go to #
+#    the artifact counts; they hold counts and bytes, which do not depend on  #
+#    the load of the runner, and no time.                                     #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Università di Pisa                              #
+# --------------------------------------------------------------------------- #
+name: Counts
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/bench/sddd.sh
+      - .github/workflows/counts.yml
+
+jobs:
+  layers:
+    name: ${{ matrix.algo }} p ${{ matrix.threads }} ${{ matrix.ids }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        ids: [1-25, 26-50, 51-75, 76-100]
+        algo: [astar, astar-layers, sddd, ddd]
+        threads: [1]
+        include:
+          - { ids: 1-25, algo: sddd, threads: 4 }
+          - { ids: 26-50, algo: sddd, threads: 4 }
+          - { ids: 51-75, algo: sddd, threads: 4 }
+          - { ids: 76-100, algo: sddd, threads: 4 }
+          - { ids: 1-25, algo: pema, threads: 4 }
+          - { ids: 26-50, algo: pema, threads: 4 }
+          - { ids: 51-75, algo: pema, threads: 4 }
+          - { ids: 76-100, algo: pema, threads: 4 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y time
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+                -DPBEFS_WITH_MPI=OFF -DPBEFS_WITH_FASTFLOW=OFF
+          cmake --build build -j 4 --target PDBBench
+      # the step stops before the job, so that the lines written are kept
+      - name: Counts
+        timeout-minutes: 330
+        run: |
+          MEM=14000000 TIME=3000 ALGOS=${{ matrix.algo }} \
+          THREADS=${{ matrix.threads }} \
+              tools/bench/sddd.sh out build ${{ matrix.ids }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: >-
+            counts-${{ matrix.algo }}-${{ matrix.threads }}-${{ matrix.ids }}
+          path: out/layers.csv

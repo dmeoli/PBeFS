@@ -19,6 +19,7 @@
  *     test msa | board | files
  *     test bidir | bidir-thread | bidir-openmp | bidir-fastflow
  *     test pem-thread | pem-openmp | pem-fastflow
+ *     test sddd-thread | sddd-openmp | sddd-fastflow
  *     test pdb | pdb-search
  *     test hda-thread | hda-openmp | hda-fastflow
  *     test farm-thread | farm-openmp | farm-fastflow
@@ -178,6 +179,7 @@ static const std::vector< Case > cases = {
  { "bidir" , "-" , test_bidirectional } ,
  { "bidir-thread" , "-" , test_bidirectional_parallel< ADS::ThreadPool > } ,
  { "pem-thread" , "-" , test_pem< ADS::ThreadPool > } ,
+ { "sddd-thread" , "-" , test_sorted_ddd< ADS::ThreadPool > } ,
  { "tiles24" , "-" , test_tiles24 } ,
  { "graph" , "-" , []( const std::string & ) { test_graph(); } } ,
  { "limits" , "-" , test_limits } ,
@@ -284,6 +286,7 @@ static const std::vector< Case > cases = {
   { "bidir-openmp" , "openmp" ,
     test_bidirectional_parallel< ADS::OpenMPExecutor > } ,
   { "pem-openmp" , "openmp" , test_pem< ADS::OpenMPExecutor > } ,
+  { "sddd-openmp" , "openmp" , test_sorted_ddd< ADS::OpenMPExecutor > } ,
   { "pgbfs-openmp" , "openmp" , test_pgbfs< ADS::OpenMPExecutor > } ,
   { "pase-openmp" , "openmp" , test_pase< ADS::OpenMPExecutor > } ,
   { "edge-openmp" , "openmp" , test_edge_parallel< ADS::OpenMPExecutor > } ,
@@ -307,6 +310,8 @@ static const std::vector< Case > cases = {
   { "bidir-fastflow" , "fastflow" ,
     test_bidirectional_parallel< ADS::FastFlowExecutor > } ,
   { "pem-fastflow" , "fastflow" , test_pem< ADS::FastFlowExecutor > } ,
+  { "sddd-fastflow" , "fastflow" ,
+    test_sorted_ddd< ADS::FastFlowExecutor > } ,
   { "pgbfs-fastflow" , "fastflow" ,
     test_pgbfs< ADS::FastFlowExecutor > } ,
   { "pase-fastflow" , "fastflow" , test_pase< ADS::FastFlowExecutor > } ,

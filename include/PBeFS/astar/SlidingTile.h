@@ -189,12 +189,14 @@ enum class TileRegions {
  * for the 15-puzzle. The state abstraction of AHDA* looks at the cells of
  * tiles 1, 2 and 3, and the nblocks of PBNF at those of the blank and of
  * tiles 1 and 2 [see Burns et al., JAIR 2010]. The perfect hash, the rank
- * of the permutation, is given only up to 20 cells, since 21! exceeds
- * \f$ 2^{64} \f$. For the greedy and the width-based searches the puzzle
- * has a second heuristic, the misplaced tiles, prefers the moves that lower
- * the Manhattan distance, and its goal features are the tiles in their
- * goal cells; for EPEA* it generates the successors of a given
- * \f$ \Delta f \f$ [see PartialExpansionDomain]. */
+ * of the permutation, is one word up to 20 cells and two words above, since
+ * 21! exceeds \f$ 2^{64} \f$, and perfect_unhash() inverts it; with the
+ * unit moves undone by the opposite ones and the bipartite graph of the
+ * boards, this is what SortedDDDAStar needs. For the greedy and the
+ * width-based searches the puzzle has a second heuristic, the misplaced
+ * tiles, prefers the moves that lower the Manhattan distance, and its goal
+ * features are the tiles in their goal cells; for EPEA* it generates the
+ * successors of a given \f$ \Delta f \f$ [see PartialExpansionDomain]. */
 
 template< int W , int H >
 class SlidingTile {
@@ -218,6 +220,14 @@ class SlidingTile {
                                         Word128 >;  ///< a packed board
  using cost_type = int;                    ///< the cost type
  using board_type = std::array< std::uint8_t , cells >;  ///< a board
+ using rank_type = std::conditional_t< cells <= 20 , std::uint64_t ,
+                                       Word128 >;  ///< a perfect hash
+
+ /// the moves cost 1 and are undone by the opposite ones
+ static constexpr bool unit_undirected = true;
+ /// the blank changes the colour of its cell, on a chessboard, at each
+ /// move, so that every cycle of moves is even
+ static constexpr bool bipartite = true;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
@@ -601,18 +611,37 @@ class SlidingTile {
 
  [[nodiscard]] std::uint64_t perfect_hash( state_type s ) const noexcept
   requires( cells <= 20 ) {
-  int pos[ cells ];
-  for( int c = 0 ; c < cells ; ++c )
-   pos[ tile( s , c ) ] = c;
-  std::uint64_t rank = 0;
+  return( rank_of( s ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the same rank above 20 cells, on two words, below \f$ 25! < 2^{84}
+ /// \f$ for the 24-puzzle; it does not make the puzzle a
+ /// PerfectHashDomain, whose hash is one word
+
+ [[nodiscard]] Word128 perfect_hash( state_type s ) const noexcept
+  requires( cells > 20 ) {
+  return( rank_of( s ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the board of rank r, the inverse of perfect_hash()
+
+ [[nodiscard]] static state_type perfect_unhash( rank_type r ) noexcept {
+  int digit[ cells ];
+  for( int k = cells - 1 ; k >= 0 ; --k )
+   digit[ k ] = int( div_mod( r , std::uint32_t( cells - k ) ) );
+  state_type s = 0;
   std::uint32_t used = 0;
   for( int k = 0 ; k < cells ; ++k ) {
-   const std::uint32_t below = used & ( ( 1u << pos[ k ] ) - 1u );
-   rank = rank * std::uint64_t( cells - k ) +
-          std::uint64_t( pos[ k ] - std::popcount( below ) );
-   used |= 1u << pos[ k ];
+   int c = 0;                                     // the digit[ k ]-th free
+   for( int free = digit[ k ] ; ; ++c )           // cell
+    if( ! ( used & ( 1u << c ) ) && ( free-- == 0 ) )
+     break;
+   used |= 1u << c;
+   s = s | ( state_type( std::uint64_t( k ) ) << ( bits * c ) );
    }
-  return( rank );
+  return( s );
   }
 
 /*----------------- FOR THE GREEDY AND THE WIDTH SEARCHES ------------------*/
@@ -809,6 +838,61 @@ class SlidingTile {
   int n = 0;
   int cell[ 4 ] = { 0 , 0 , 0 , 0 };
   };
+
+ // the rank of the permutation of the cells of the tiles of s, in mixed
+ // radix: the digit of tile k is its cell among those still free
+ [[nodiscard]] static rank_type rank_of( state_type s ) noexcept {
+  int pos[ cells ];
+  for( int c = 0 ; c < cells ; ++c )
+   pos[ tile( s , c ) ] = c;
+  rank_type r( 0 );
+  std::uint32_t used = 0;
+  for( int k = 0 ; k < cells ; ++k ) {
+   const std::uint32_t below = used & ( ( 1u << pos[ k ] ) - 1u );
+   r = mul_add( r , std::uint32_t( cells - k ) ,
+                std::uint32_t( pos[ k ] - std::popcount( below ) ) );
+   used |= 1u << pos[ k ];
+   }
+  return( r );
+  }
+
+ // r m + a, and r / m with r set to the quotient and the remainder
+ // returned, for m and a below 2^32, on one word and on two
+ [[nodiscard]] static std::uint64_t mul_add( std::uint64_t r ,
+                                             std::uint32_t m ,
+                                             std::uint32_t a ) noexcept {
+  return( r * m + a );
+  }
+
+ [[nodiscard]] static Word128 mul_add( Word128 r , std::uint32_t m ,
+                                       std::uint32_t a ) noexcept {
+  const std::uint64_t p0 = ( r.lo & 0xFFFFFFFFu ) * m + a;
+  const std::uint64_t p1 = ( r.lo >> 32 ) * m + ( p0 >> 32 );
+  return( Word128( ( p0 & 0xFFFFFFFFu ) | ( p1 << 32 ) ,
+                   r.hi * m + ( p1 >> 32 ) ) );
+  }
+
+ static std::uint64_t div_mod( std::uint64_t & r , std::uint32_t m )
+  noexcept {
+  const std::uint64_t q = r / m;
+  const std::uint64_t rem = r - q * m;
+  r = q;
+  return( rem );
+  }
+
+ static std::uint64_t div_mod( Word128 & r , std::uint32_t m ) noexcept {
+  std::uint64_t rem = 0;
+  std::uint64_t limb[ 4 ] = { r.hi >> 32 , r.hi & 0xFFFFFFFFu ,
+                              r.lo >> 32 , r.lo & 0xFFFFFFFFu };
+  for( auto & x : limb ) {
+   const std::uint64_t cur = ( rem << 32 ) | x;
+   x = cur / m;
+   rem = cur % m;
+   }
+  r = Word128( ( limb[ 2 ] << 32 ) | limb[ 3 ] ,
+               ( limb[ 0 ] << 32 ) | limb[ 1 ] );
+  return( rem );
+  }
 
  /// the bits of the field of a cell
  static constexpr std::uint64_t c_tile = ( std::uint64_t( 1 ) << bits ) - 1;

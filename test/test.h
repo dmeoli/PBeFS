@@ -165,6 +165,8 @@
 
 #include "PBeFS/astar/PEMSearch.h"
 
+#include "PBeFS/astar/SortedDDDAStar.h"
+
 #include "PBeFS/astar/SPAStar.h"
 #include "PBeFS/astar/MQAStar.h"
 
@@ -1411,6 +1413,8 @@ void test_bidirectional_parallel( const std::string & );
 // [see pem.cpp]
 template< class Executor >
 void test_pem( const std::string & );
+template< class Executor >
+void test_sorted_ddd( const std::string & );
 void test_idd( const std::string & );
 
 // [see greedy.cpp]

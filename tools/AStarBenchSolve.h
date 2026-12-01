@@ -862,6 +862,18 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    throw( std::invalid_argument( "ddd needs integer costs and states that"
                                  " are trivially copyable" ) );
   }
+ if( algo == "sddd" ) {
+  if constexpr( SortedDDDDomain< D > ) {
+   SortedDDDOptions x;
+   x.dive = opt[ "dive" ] != "0";
+   const unsigned p = unsigned( std::stoul( opt[ "threads" ] ) );
+   return( on_runtime( [ & ]< class E >() {
+    return( SortedDDDAStar< D , E >( d , p , o , x ).solve() );
+    } ) );
+   }
+  else
+   throw( std::invalid_argument( "sddd needs a SortedDDDDomain" ) );
+  }
  const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
                      : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
                                                : OpenKind::buckets;

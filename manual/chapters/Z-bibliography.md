@@ -407,3 +407,7 @@ given with its doi where it has one.
 <a id="ref-201"></a>[201] J. Seipp and M. Helmert, [*Counterexample-guided Cartesian abstraction refinement for classical planning*](https://doi.org/10.1613/jair.1.11217), Journal of Artificial Intelligence Research 62, 535-577, 2018.
 
 <a id="ref-202"></a>[202] J. Seipp and M. Helmert, [*Diverse and additive Cartesian abstraction heuristics*](https://doi.org/10.1609/icaps.v24i1.13639), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 289-297, 2014.
+
+<a id="ref-203"></a>[203] P. Ferragina, [*Pearls of Algorithm Engineering*](https://doi.org/10.1017/9781009128933), Cambridge University Press, 2023.
+
+<a id="ref-204"></a>[204] P. Elias, [*Efficient storage and retrieval by content and address of static files*](https://doi.org/10.1145/321812.321820), Journal of the ACM 21(2), 246-260, 1974.

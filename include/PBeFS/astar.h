@@ -29,6 +29,9 @@
  * - DDDAStar, the A* with delayed duplicate detection, whose OPEN and
  *   CLOSED lists are files on the disk [see DDDAStar.h];
  *
+ * - SortedDDDAStar, the A* with delayed duplicate detection by sorting, in
+ *   memory, whose CLOSED list is compressed [see SortedDDDAStar.h];
+ *
  * - SPAStar, Simple Parallel A*, with one OPEN list shared by the workers
  *   [see SPAStar.h];
  *
@@ -289,6 +292,8 @@
 #include "PBeFS/astar/SlidingTile.h"
 
 #include "PBeFS/astar/SlowDomain.h"
+
+#include "PBeFS/astar/SortedDDDAStar.h"
 
 #include "PBeFS/astar/SPAStar.h"
 

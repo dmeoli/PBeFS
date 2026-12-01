@@ -43,8 +43,9 @@
  *     --plane   <d> | 1/<k> | auto       the thickness of the hyperplanes
  *                                      of --dist HWD              (auto)
  *     --metric  euclidean | manhattan  the distances of tsp   (euclidean)
- *     --algo    astar | batch | ida | pida | ddd | bfs | dfs | spa | mqa |
- *               multi | hda | pra | tds | pbnf | psdd | bfpsdd | idpsdd |
+ *     --algo    astar | batch | ida | pida | ddd | sddd | bfs | dfs | spa |
+ *               mqa | multi | hda | pra | tds | pbnf | psdd | bfpsdd |
+ *               idpsdd |
  *               dynpsdd | pase | epase | pwa | mplp | farm | kbfs | awa |
  *               ara | optimistic | ios | focal | dps | lpa | ra | bidij |
  *               mm | mme | fmm | bae | nbs | dvcbs | gbfhs | bibfs | pnba |
@@ -87,6 +88,7 @@
  *     --pdbinfo 1 to print the tables of rubik on stderr     (0)
  *     --reverse 1 to search hanoi from the goal to the start  (0)
  *     --parts   <files of a bucket of ddd and pem*>        (64)
+ *     --dive    0 | 1   the bucket of largest g first in sddd (1)
  *     --dir     <directory of the files of ddd, pem*, idd>
  *                                                   (the temporary one)
  *     --edge    <least edge cost of the bidirectional bounds>

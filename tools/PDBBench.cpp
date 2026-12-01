@@ -10,11 +10,17 @@
  * the time of a lookup; in the mode search it solves instances of the
  * 15-puzzle or of the 24-puzzle by A*, IDA* or HDA* with the Manhattan
  * distance or with the tables, one line of comma-separated values per
- * run.
+ * run; in the mode layers it solves them with the Manhattan distance by
+ * A*, by the A* with delayed duplicate detection on the disk (ddd), by
+ * PEM-A* (pema) or by the A* with delayed duplicate detection by sorting
+ * (sddd), and prints the expansions below the last layer \f$ f = C^* \f$
+ * and in it, with the bytes of CLOSED and of OPEN of sddd: those of A*
+ * with astar-layers, by a Domain that records the g of every state
+ * generated, which doubles the memory of the search.
  *
  *     PDBBench [options]
  *
- *     --mode     search | table | iter (rubik only)        (search)
+ *     --mode     search | table | layers | iter (rubik)   (search)
  *     --puzzle   15 | 24 | rubik                           (15)
  *     --file     <instances>              korf100.txt, instances50.txt
  *     --walk     <moves of a random walk from the goal>    (none)
@@ -27,8 +33,11 @@
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
- *     --algo     astar | ida | hda                         (astar)
- *     --threads  <workers of HDA*>                         (1)
+ *     --algo     astar | ida | hda; astar | astar-layers | ddd | pema |
+ *                sddd in the mode layers                   (astar)
+ *     --threads  <workers of HDA*, pema and sddd>          (1)
+ *     --dive     0 | 1  the bucket of largest g first in sddd (1)
+ *     --dir      <directory of the files of ddd and pema>  (temporary)
  *     --limit    <nodes, expansions for IDA*, of a run>    (none)
  *     --samples  <random states of the mode table>        (1000000)
  *     --repeat   <runs of each instance>                   (1)
@@ -105,11 +114,15 @@
 
 #include "PBeFS/astar/AStar.h"
 
+#include "PBeFS/astar/DDDAStar.h"
+
 #include "PBeFS/astar/Distribution.h"
 
 #include "PBeFS/astar/HDAStar.h"
 
 #include "PBeFS/astar/IDAStar.h"
+
+#include "PBeFS/astar/PEMSearch.h"
 
 #include "PBeFS/astar/PatternDatabase.h"
 
@@ -118,6 +131,8 @@
 #include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/SlidingTile.h"
+
+#include "PBeFS/astar/SortedDDDAStar.h"
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- NAMESPACE AND USING ---------------------------*/
@@ -137,7 +152,8 @@ static std::map< std::string , std::string > opt = {
  { "blank" , "ignored" } , { "reflect" , "1" } , { "cache" , "" } ,
  { "build" , "0" } , { "algo" , "astar" } , { "threads" , "1" } ,
  { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } ,
- { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } };
+ { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } ,
+ { "dive" , "1" } , { "dir" , "" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -325,6 +341,136 @@ static void search( void )
  for( int id : parse_ids( opt[ "ids" ] , int( boards.size() ) ) )
   solve( id , SlidingTilePDB< W , H , Enc >( boards.at( std::size_t( id - 1 )
                                                        ) , pdb ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the Domain D, whose expansions it counts by f = g + h, g being the least
+// cost of the expansions that generated the state: that of A*, which with a
+// consistent heuristic expands each state with its least g
+
+template< class D >
+class LayerDomain : public D {
+
+ public:
+
+ using state_type = typename D::state_type;
+ using cost_type = typename D::cost_type;
+
+ explicit LayerDomain( const D & d ) : D( d ) , v_g( 0 , Hash{ this } ) {}
+
+ using D::for_each_successor;
+
+ template< class F >
+ void for_each_successor( state_type s , cost_type h , std::uint8_t op ,
+                          F && f ) const {
+  const cost_type g = enter( s , h );
+  D::for_each_successor( s , h , op , [ & ]( state_type t , cost_type c ,
+                                            cost_type ht , std::uint8_t o ) {
+   reach( t , g + c );
+   f( t , c , ht , o );
+   } );
+  }
+
+ [[nodiscard]] const std::vector< std::uint64_t > & layers( void ) const {
+  return( v_layers );
+  }
+
+ private:
+
+ struct Hash {
+  const D * d;
+  std::uint64_t operator()( const state_type & s ) const {
+   return( d->hash( s ) );
+   }
+  };
+
+ cost_type enter( state_type s , cost_type h ) const {
+  const cost_type * x = v_g.find( s );
+  const cost_type g = x ? *x : cost_type( 0 );
+  const std::size_t f = std::size_t( g + h );
+  if( f >= v_layers.size() )
+   v_layers.resize( f + 1 , 0 );
+  ++v_layers[ f ];
+  return( g );
+  }
+
+ void reach( state_type t , cost_type g ) const {
+  cost_type * x = v_g.find( t );
+  if( ! x )
+   v_g.insert( t , g );
+  else
+   if( g < *x )
+    *x = g;
+  }
+
+ mutable ADS::FlatHashTable< state_type , cost_type , Hash > v_g;
+ mutable std::vector< std::uint64_t > v_layers;
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the mode layers on the board W x H, with the Manhattan distance
+
+template< int W , int H >
+static void layers( void )
+{
+ using D = SlidingTile< W , H >;
+ const auto boards = instances< D >();
+ const std::string & a = opt[ "algo" ];
+ const unsigned p = unsigned( std::stoul( opt[ "threads" ] ) );
+ SearchOptions so;
+ so.node_limit = std::stoul( opt[ "limit" ] );
+ const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+ if( ( a != "astar" ) && ( a != "astar-layers" ) && ( a != "sddd" ) &&
+     ( a != "ddd" ) && ( a != "pema" ) )
+  throw( std::invalid_argument( "unknown search " + a ) );
+ for( int id : parse_ids( opt[ "ids" ] , int( boards.size() ) ) ) {
+  const D d( boards.at( std::size_t( id - 1 ) ) );
+  std::vector< std::uint64_t > lay;
+  SortedDDDReport rep;
+  Solution< typename D::state_type , int > s;
+  if( a == "astar" )
+   s = AStar< D >( d , so ).solve();
+  if( a == "astar-layers" ) {
+   const LayerDomain< D > ld( d );
+   const auto r = AStar< LayerDomain< D > >( ld , so ).solve();
+   s.status = r.status;
+   s.cost = r.cost;
+   s.path = r.path;
+   s.stats = r.stats;
+   lay = ld.layers();
+   }
+  if( a == "sddd" ) {
+   SortedDDDOptions o;
+   o.dive = opt[ "dive" ] != "0";
+   s = SortedDDDAStar< D >( d , p , so , o ).solve( rep );
+   lay = rep.layers;
+   }
+  if( a == "ddd" ) {
+   DDDOptions o;
+   o.directory = opt[ "dir" ];
+   s = ddd_astar( d , so , o );
+   }
+  if( a == "pema" ) {
+   PEMOptions o;
+   o.directory = opt[ "dir" ];
+   s = PEMSearch< D , PEMKind::astar >( d , p , so , o ).solve();
+   }
+  std::uint64_t below = 0;                      // the rest is the last
+  for( std::size_t f = 0 ; f < lay.size() ; ++f )
+   if( s.solved() && ( int( f ) < s.cost ) )
+    below += lay[ f ];
+  const std::uint64_t last = lay.empty() ? 0 : s.stats.expanded - below;
+  const bool path = ! s.solved() || ( path_cost( d , s.path ) == s.cost );
+  std::cout << id << ',' << a << ',' << p << ',' << opt[ "dive" ] << ','
+            << status[ int( s.status ) ] << ',' << s.cost << ','
+            << ( path ? "ok" : "bad" ) << ',' << s.stats.expanded << ','
+            << below << ',' << last << ',' << s.stats.generated << ','
+            << s.stats.duplicates << ',' << s.stats.stored << ','
+            << rep.closed_bytes << ',' << rep.peak_open_bytes << ','
+            << rep.peak_bytes << ',' << rep.runs << ',' << rep.merges
+            << std::endl;
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -667,6 +813,17 @@ int main( int argc , char * argv[] )
     std::cout << "instance,edges,enc,compress,twin,bytes,h0,bound,status,"
                  "cost,expanded,generated" << std::endl;
    rubik();
+   return( 0 );
+   }
+  if( opt[ "mode" ] == "layers" ) {
+   if( header )
+    std::cout << "instance,algo,threads,dive,status,cost,path,expanded,"
+                 "below,last,generated,duplicates,stored,closed_bytes,"
+                 "peak_open_bytes,peak_bytes,runs,merges" << std::endl;
+   if( opt[ "puzzle" ] == "24" )
+    layers< 5 , 5 >();
+   else
+    layers< 4 , 4 >();
    return( 0 );
    }
   if( header )

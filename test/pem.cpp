@@ -3,7 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The cases of the tester of PBeFS [see test.cpp] for the parallel external
- * MM and A* with immediate duplicate detection.
+ * MM, A* with immediate duplicate detection and A* with delayed duplicate
+ * detection by sorting, in memory.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -219,16 +220,223 @@ void test_idd( const std::string & data )
  check( threw , "A*-IDD refuses a table smaller than 8 blocks" );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a path 0 - 1 - ... - 9 with the goal 9, whose heuristic jumps by 2 from
+// the state 4 to the state 5, which SortedDDDAStar must refuse
+
+struct JumpLine {
+ using state_type = std::uint64_t;
+ using cost_type = int;
+ static constexpr bool unit_undirected = true;
+ state_type initial_state( void ) const { return( 0 ); }
+ bool is_goal( state_type s ) const { return( s == 9 ); }
+ int heuristic( state_type s ) const { return( s <= 4 ? 0 : 2 ); }
+ std::uint64_t hash( state_type s ) const { return( s ); }
+ std::uint64_t perfect_hash( state_type s ) const { return( s ); }
+ state_type perfect_unhash( std::uint64_t r ) const { return( r ); }
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  if( s > 0 )
+   f( s - 1 , 1 , heuristic( s - 1 ) );
+  if( s < 9 )
+   f( s + 1 , 1 , heuristic( s + 1 ) );
+  }
+ };
+
+// the g* of every state reachable from the start of d, by a breadth-first
+// search (the costs are 1)
+
+template< class D >
+static std::unordered_map< std::uint64_t , int > distances_from( const D & d )
+{
+ std::unordered_map< std::uint64_t , int > dist;
+ std::queue< std::uint64_t > q;
+ dist[ d.initial_state() ] = 0;
+ q.push( d.initial_state() );
+ while( ! q.empty() ) {
+  const auto s = q.front();
+  q.pop();
+  const int g = dist[ s ];
+  d.for_each_successor( s , d.heuristic( s ) ,
+                        [ & ]( std::uint64_t t , int , int ) {
+   if( dist.emplace( t , g + 1 ).second )
+    q.push( t );
+   } );
+  }
+ return( dist );
+ }
+
+// A* with delayed duplicate detection by sorting with 1 worker (in the
+// case of the threads only) and with 2 to 4 on the Executor: the locality
+// of the copies by brute force on the 8-puzzle (bipartite: copies 0 or 2
+// apart in g) and on the Towers of Hanoi (1 apart too); against the exact
+// distances of the 8-puzzle, with the expansions of each layer f < C* equal
+// to the states of g* + h = f, by diving and by the least g; Korf's easy
+// instances and walks of the 15-puzzle against A*, a walk of the 24-puzzle
+// (a perfect hash of two words); the node limit, the weight and the
+// inconsistent heuristic refused
+
+template< class Executor >
+void test_sorted_ddd( const std::string & data )
+{
+ const std::string rt = executor_name< Executor >();
+ const bool seq = std::is_same_v< Executor , ADS::ThreadPool >;
+ using S8 = SortedDDDAStar< EightPuzzle , Executor >;
+
+ if( seq ) {                                   // the locality of the copies
+  const EightPuzzle any( EightPuzzle::korf_goal() );
+  const auto dist = distances_from( any );
+  int bad = 0;
+  for( const auto & [ s , g ] : dist )
+   any.for_each_successor( s , 0 , [ & ]( std::uint64_t t , int , int ) {
+    const int gap = g + 1 - dist.at( t );       // a copy of t from s
+    bad += ( gap != 0 ) && ( gap != 2 );
+    } );
+  check( ( dist.size() == 181440 ) && ( bad == 0 ) , "the copies of a "
+         "state of the 8-puzzle have g* or g* + 2" );
+  const TowersOfHanoi< 5 > hanoi( 0 , 0x3FF );
+  const auto dh = distances_from( hanoi );
+  int odd = 0;
+  bad = 0;
+  for( const auto & [ s , g ] : dh )
+   hanoi.for_each_successor( s , 0 , [ & ]( std::uint64_t t , int , int ) {
+    const int gap = g + 1 - dh.at( t );
+    bad += ( gap < 0 ) || ( gap > 2 );
+    odd += gap == 1;
+    } );
+  check( ( dh.size() == 1024 ) && ( bad == 0 ) && ( odd > 0 ) , "the copies "
+         "of a state of the Towers of Hanoi have g* to g* + 2, g* + 1 too" );
+  }
+
+ // the 8-puzzle against the exact distances and the layers of g* + h
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ const std::size_t stride = light_run() ? 18144 : 6048;
+ for( unsigned p : case_workers( { 1 , 2 , 4 } , { 1 , 3 } ) ) {
+  if( ( p == 1 ) && ! seq )
+   continue;
+  std::size_t k = 0;
+  int wrong = 0 , layers = 0 , n = 0;
+  for( const auto & [ s , dst ] : dist ) {
+   if( ( k++ % stride ) != 0 )
+    continue;
+   ++n;
+   const EightPuzzle d( EightPuzzle::unpack( s ) );
+   const auto gs = distances_from( d );
+   std::vector< std::uint64_t > want( std::size_t( dst ) + 1 , 0 );
+   for( const auto & [ x , g ] : gs ) {
+    const int f = g + d.heuristic( x );
+    if( f < dst )
+     ++want[ std::size_t( f ) ];
+    }
+   for( bool dive : { true , false } ) {
+    SortedDDDOptions o;
+    o.dive = dive;
+    SortedDDDReport rep;
+    const auto r = S8( d , p , {} , o ).solve( rep );
+    if( ! ( r.solved() && ( r.cost == dst ) ) ) {
+     ++wrong;
+     check_solution( d , r , dst , "sorted DDD-A* 8-puzzle" );
+     }
+    for( int f = 0 ; f < dst ; ++f )
+     if( ( std::size_t( f ) < rep.layers.size() ? rep.layers[ f ] : 0 ) !=
+         want[ std::size_t( f ) ] )
+      ++layers;
+    if( r.stats.expanded > r.stats.stored )
+     ++wrong;
+    }
+   }
+  check( wrong == 0 , "sorted DDD-A* on " + std::to_string( n ) +
+         " states of the 8-puzzle, " + rt + " p " + std::to_string( p ) );
+  check( layers == 0 , "sorted DDD-A* expands the states of g* + h = f in "
+         "the layers f < C*, " + rt + " p " + std::to_string( p ) );
+  }
+
+ // the 15-puzzle and the 24-puzzle against A*
+ const auto inst = korf( data );
+ for( unsigned p : case_workers( { 1 , 2 , 4 } , { 1 , 2 } ) ) {
+  if( ( p == 1 ) && ! seq )
+   continue;
+  const std::string w = ", " + rt + " p " + std::to_string( p );
+  const std::size_t nk = light_run() ? 1 : 2;
+  for( std::size_t i = 0 ; i < nk ; ++i ) {
+   const auto & ki = inst[ easy_korf[ i ] - 1 ];
+   const FifteenPuzzle d( ki.board );
+   SortedDDDReport rep;
+   const auto r = SortedDDDAStar< FifteenPuzzle , Executor >( d , p )
+                  .solve( rep );
+   check_solution( d , r , ki.cost , "sorted DDD-A*, Korf #" +
+                   std::to_string( easy_korf[ i ] ) + w );
+   check( ( rep.closed_bytes > 0 ) && ( rep.peak_bytes >= rep.closed_bytes )
+          && ( rep.runs > 0 ) , "sorted DDD-A* reports its memory, Korf #" +
+          std::to_string( easy_korf[ i ] ) + w );
+   }
+  for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
+   const FifteenPuzzle d( random_walk< FifteenPuzzle >( 40 , seed ) );
+   check_solution( d , SortedDDDAStar< FifteenPuzzle , Executor >( d , p )
+                       .solve() , astar( d ).cost ,
+                   "sorted DDD-A*, 15-puzzle walk " + std::to_string( seed ) +
+                   w );
+   }
+  const TwentyFourPuzzle d24( random_walk< TwentyFourPuzzle >( 40 , 1 ) );
+  check_solution( d24 , SortedDDDAStar< TwentyFourPuzzle , Executor >( d24 ,
+                   p ).solve() , astar( d24 ).cost ,
+                  "sorted DDD-A*, 24-puzzle walk" + w );
+  const TowersOfHanoi< 6 > h( 0 , 0xFFF );
+  const auto rh = SortedDDDAStar< TowersOfHanoi< 6 > , Executor >( h , p )
+                  .solve();
+  check_solution( h , rh , astar( h ).cost , "sorted DDD-A*, Hanoi" + w );
+  check( ( rh.stats.expanded <= rh.stats.stored ) &&
+         ( rh.stats.stored <= 4096 ) , "sorted DDD-A* stores each state of "
+         "the Towers of Hanoi once" + w );
+  }
+
+ if( ! seq )
+  return;
+ const FifteenPuzzle hard( inst[ 0 ].board );
+ SearchOptions lim;
+ lim.node_limit = 1000;
+ check( SortedDDDAStar< FifteenPuzzle , Executor >( hard , 1 , lim ).solve()
+        .status == Status::node_limit , "sorted DDD-A* stops at the node "
+        "limit" );
+ bool threw = false;
+ try {
+  SearchOptions wo;
+  wo.weight = 2;
+  ( void ) SortedDDDAStar< FifteenPuzzle , Executor >( hard , 1 , wo );
+  }
+ catch( const std::invalid_argument & ) {
+  threw = true;
+  }
+ check( threw , "sorted DDD-A* refuses a weight" );
+ threw = false;
+ try {
+  ( void ) sorted_ddd_astar( JumpLine() );
+  }
+ catch( const std::logic_error & ) {
+  threw = true;
+  }
+ check( threw , "sorted DDD-A* refuses an inconsistent heuristic" );
+ static_assert( SortedDDDDomain< EightPuzzle > &&
+                SortedDDDDomain< TwentyFourPuzzle > &&
+                SortedDDDDomain< TowersOfHanoi< 4 > > &&
+                ! SortedDDDDomain< Grid< 4 > > );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- INSTANTIATIONS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
 template void test_pem< ADS::ThreadPool >( const std::string & );
+template void test_sorted_ddd< ADS::ThreadPool >( const std::string & );
 #ifdef PBEFS_HAS_OPENMP
  template void test_pem< ADS::OpenMPExecutor >( const std::string & );
+ template void test_sorted_ddd< ADS::OpenMPExecutor >(
+  const std::string & );
 #endif
 #ifdef PBEFS_HAS_FASTFLOW
  template void test_pem< ADS::FastFlowExecutor >( const std::string & );
+ template void test_sorted_ddd< ADS::FastFlowExecutor >(
+  const std::string & );
 #endif
 
 /*--------------------------------------------------------------------------*/

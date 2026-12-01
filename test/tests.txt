@@ -128,6 +128,7 @@ bounded-thread      -         the weighted and anytime parallel searches
 pida-thread         -         parallel IDA*, every rule and scheme, 1 to 4
 bidir-thread        -         the two directions on two workers
 pem-thread          -         the parallel external searches, 1 to 4 workers
+sddd-thread         -         sorted DDD-A* in memory, 1 to 4 workers
 pgbfs-thread        -         KPGBFS, PUHF, SPUHF, OBAT, HDGBFS, 1 to 8 workers
 planning-thread     -         HDA*, SafePBNF and the others on SAS+ tasks
 moa-thread          -         LTMOA*-par, EMOA*-par, HDMOA*, 1 to 8 workers
@@ -147,6 +148,7 @@ bounded-openmp      openmp    the weighted and anytime parallel searches
 pida-openmp         openmp    parallel IDA*, every rule and scheme, 1 to 4
 bidir-openmp        openmp    the two directions on two workers
 pem-openmp          openmp    the parallel external searches, 1 to 4 workers
+sddd-openmp         openmp    sorted DDD-A* in memory, 1 to 4 workers
 pgbfs-openmp        openmp    the parallel greedy searches on OpenMP
 pase-openmp         openmp    PA*SE on OpenMP
 edge-openmp         openmp    the edge-based searches on OpenMP
@@ -166,6 +168,7 @@ bounded-fastflow    fastflow  weighted and anytime HDA* and farm
 pida-fastflow       fastflow  parallel IDA*, every rule and scheme, 1 to 4
 bidir-fastflow      fastflow  the two directions on two workers
 pem-fastflow        fastflow  the parallel external searches, 1 to 4 workers
+sddd-fastflow       fastflow  sorted DDD-A* in memory, 1 to 4 workers
 pgbfs-fastflow      fastflow  the parallel greedy searches on FastFlow
 pase-fastflow       fastflow  PA*SE on FastFlow
 edge-fastflow       fastflow  the edge-based searches on FastFlow

@@ -162,6 +162,27 @@ Schrödl [[39]](#ref-39) with the hash-based delayed duplicate detection of Korf
 [[40]](#ref-40). Its memory is that of the largest file of a bucket instead of
 that of all the states, at the price of the time of the disk, and it needs
 integer costs, a consistent heuristic and states that are trivially copyable.
+`SortedDDDAStar.h` keeps the same buckets in memory and detects the duplicates
+by sorting rather than by hashing, since in a memory of two levels a sort costs
+a few sequential passes where a hash table costs a random access per node
+[[203]](#ref-203). The children of a bucket are appended, as the perfect hash
+of their state and their operator, to the buckets they belong to; a bucket,
+when chosen, is radix sorted, rid of its copies in one scan and of the states
+of CLOSED by looking up its hashes in only three closed buckets of the same h,
+those of g - 2, g - 1 and g. This holds when the edges cost 1 and have their
+opposites, which with a consistent heuristic puts the copies of a state at
+most 2 apart in g (only 0 or 2 on a bipartite graph, such as the boards of the
+sliding-tile puzzles), and the domain declares it (the concept
+`SortedDDDDomain`, with the static member `unit_undirected`). CLOSED is a list
+of sorted runs per bucket in the code of Elias and Fano [[204]](#ref-204),
+about 25 bits per state of the 15-puzzle, and the path is traced back by
+looking up the neighbours of each state in the bucket of one less g, with no
+parent recorded. Among the buckets of the least f the search takes the one of
+largest g, which goes down towards the goal in the last layer as the A* that
+breaks ties by the largest g, merging the runs of a bucket taken again as a
+binary counter; in the layers below the last it expands exactly the states of
+A*. With more than one worker the bucket is sorted in parallel and each worker
+takes a range of hashes.
 
 Two baselines complete the sequential side: `breadth_first( d )`
 (`BreadthFirst.h`), which ignores costs and heuristic and returns a path of
@@ -2010,3 +2031,7 @@ at the University of Pisa.
 <a id="ref-201"></a>[201] J. Seipp and M. Helmert, [*Counterexample-guided Cartesian abstraction refinement for classical planning*](https://doi.org/10.1613/jair.1.11217), Journal of Artificial Intelligence Research 62, 535-577, 2018.
 
 <a id="ref-202"></a>[202] J. Seipp and M. Helmert, [*Diverse and additive Cartesian abstraction heuristics*](https://doi.org/10.1609/icaps.v24i1.13639), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 289-297, 2014.
+
+<a id="ref-203"></a>[203] P. Ferragina, [*Pearls of Algorithm Engineering*](https://doi.org/10.1017/9781009128933), Cambridge University Press, 2023.
+
+<a id="ref-204"></a>[204] P. Elias, [*Efficient storage and retrieval by content and address of static files*](https://doi.org/10.1145/321812.321820), Journal of the ACM 21(2), 246-260, 1974.

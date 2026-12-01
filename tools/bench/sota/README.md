@@ -180,8 +180,15 @@ taken as done once appended to `sota.csv`. The work directory takes about
 
 The job `sota` of the CI builds every reference code and PBeFS as above,
 writes the small instances (`instances.py --small`), makes every run of the
-plan on 1 and 2 cores twice (`campaign.py smoke`), and fails if a run does
-not solve its instance, if two runs of an instance find different costs, or
-if a sequential run expands a different number of nodes when it is repeated;
-it then writes the tables, so that neither the builds nor the parsers can
-make the campaign fail.
+plan on 1 and 2 cores twice (`campaign.py smoke`), and fails if a
+sequential run does not solve its instance or expands a different number of
+nodes when it is repeated, if two sequential runs of an instance find
+different costs, if a run of PBeFS finds another cost or ends in an error,
+or if a variant of a code never solves an instance; it then writes the
+tables, so that neither the builds nor the parsers can make the campaign
+fail. A parallel run of a reference code that ends with another cost, or
+does not end, is reported without failing the job, since some of them do so
+on small instances (the HDA* of Jinnai and Fukunaga on 2 threads found the
+costs 40 to 46 on two random walks of the 24-puzzle of cost 36 and 40, and
+crashed once); the tables count such runs apart and leave them out of the
+medians.

@@ -278,11 +278,23 @@ def sota(out):
     if not rows:
         return
     timed = [r for r in rows if r['kind'] == 'time']
+    # the cost of each instance, from its sequential runs; a run that finds
+    # another one is counted apart and left out of the medians
+    best = {}
+    for r in timed:
+        if r['status'] == 'solved' and r['cores'] == '1':
+            best[(r['bench'], r['inst'])] = float(r['cost'])
     by = collections.defaultdict(list)       # run -> [ seconds ]
+    wrong = collections.Counter()
     for r in timed:
         if r['status'] == 'solved' and r['seconds']:
-            by[(r['bench'], r['code'], r['variant'], r['cores'],
-                r['inst'])].append(float(r['seconds']))
+            c = best.get((r['bench'], r['inst']))
+            k = (r['bench'], r['code'], r['variant'], r['cores'])
+            if c is not None and abs(float(r['cost']) - c) > \
+                    1e-6 * (1 + abs(c)):
+                wrong[k] += 1
+                continue
+            by[k + (r['inst'],)].append(float(r['seconds']))
     med = {k: statistics.median(v) for k, v in by.items()}
     for bench in sorted({r['bench'] for r in timed}):
         insts = {r['inst'] for r in timed if r['bench'] == bench}
@@ -292,15 +304,17 @@ def sota(out):
         cores = sorted({int(r['cores']) for r in timed
                         if r['bench'] == bench})
         print('### %s (%d instances)\n' % (bench, len(insts)))
-        print('Each cell: solved instances; median seconds; median of the '
+        print('Each row: the instances solved with the optimal cost, and '
+              'the runs that found another one (left out of the rest); '
+              'median seconds; median of the '
               'time over the time of PBeFS (%s, or its parallel variant of '
               'the same family, at the same cores); median speedup over the '
               'sequential search of the same code; the brackets give the '
               'interquartile interval over the instances.\n'
               % SOTA_SEQ.get(bench, 'astar'))
-        print('| code | variant | cores | solved | seconds | over PBeFS | '
-              'speedup |')
-        print('|---|---|---|---|---|---|---|')
+        print('| code | variant | cores | solved | wrong | seconds | '
+              'over PBeFS | speedup |')
+        print('|---|---|---|---|---|---|---|---|')
         for code, var in keys:
             for c in cores:
                 ks = [i for i in insts
@@ -335,9 +349,10 @@ def sota(out):
                         if s1 and med[(bench, code, var, str(c), i)] > 0:
                             sp.append(min(s1) /
                                       med[(bench, code, var, str(c), i)])
-                print('| %s | %s | %d | %d | %s | %s | %s |'
-                      % (code, var, c, len(ks), sota_cell(secs),
-                         sota_cell(ratio), sota_cell(sp)))
+                print('| %s | %s | %d | %d | %s | %s | %s | %s |'
+                      % (code, var, c, len(ks),
+                         wrong[(bench, code, var, str(c))] or '',
+                         sota_cell(secs), sota_cell(ratio), sota_cell(sp)))
         gaps = [(max(v) - min(v)) / max(v)
                 for k, v in by.items() if k[0] == bench and len(v) > 1 and
                 max(v) > 0]

@@ -970,7 +970,8 @@ def cmd_run(args, smoke=False, counts=False):
 # expand the same nodes; a parallel run that does not end (a timeout, the
 # memory) is reported but is not an error, since the parallel searches of
 # the reference codes, as those of PBeFS, can run away on an instance that
-# A* solves at once when one worker gets ahead of the others
+# A* solves at once when one worker gets ahead of the others, and so is a
+# parallel run of a reference code that ends with another cost or crashes
 
 def cmd_check(args):
     path = os.path.join(args.out, 'sota.csv')
@@ -978,6 +979,8 @@ def cmd_check(args):
         rows = list(csv.DictReader(f))
     bad = 0
     cost = collections.defaultdict(set)
+    ref = collections.defaultdict(set)
+    par = collections.defaultdict(list)
     exp = collections.defaultdict(set)
     solved = collections.Counter()
     for r in rows:
@@ -987,23 +990,38 @@ def cmd_check(args):
         if r['kind'] == 'count':
             continue
         if r['status'] != 'solved':
-            hard = r['status'] == 'error' or r['cores'] == '1'
-            print('%s %s: %s (exit %s)' % ('UNSOLVED' if hard else 'RUNAWAY',
-                                          r['id'], r['status'], r['exit']))
+            hard = r['cores'] == '1' or (r['code'] == 'pbefs' and
+                                         r['status'] == 'error')
+            tag = 'UNSOLVED' if hard else 'UNSOLVED-PARALLEL'
+            print('%s %s: %s (exit %s)' % (tag, r['id'], r['status'],
+                                          r['exit']))
             bad += hard
             continue
         solved[variant] += 1
-        if r['bench'] == 'movingai':
-            cost[key].add(round(float(r['cost']), 4))
+        c = round(float(r['cost']), 4 if r['bench'] == 'movingai' else 6)
+        cost[key].add(c)
+        if r['cores'] == '1' and r['kind'] == 'time':
+            ref[key].add(c)
         else:
-            cost[key].add(round(float(r['cost']), 6))
+            par[key].append((c, r))
         if r['cores'] == '1' and r['kind'] == 'time':
             exp[(r['bench'], r['code'], r['variant'], r['inst'])].add(
                 r['expanded'])
-    for k, v in sorted(cost.items()):
+    # the sequential runs agree, and a parallel run that finds another cost
+    # is an error of PBeFS, and a warning for the reference codes, whose
+    # parallel searches may stop before the optimum
+    for k, v in sorted(ref.items()):
         if len(v) != 1:
             print('COST %s %s: %s' % (k[0], k[1], sorted(v)))
             bad += 1
+    for k, v in sorted(par.items()):
+        for c, r in v:
+            if ref.get(k) and c not in ref[k]:
+                hard = r['code'] == 'pbefs'
+                print('%s %s: cost %s, sequential %s' % (
+                    'WRONG' if hard else 'SUBOPTIMAL', r['id'], c,
+                    sorted(ref[k])))
+                bad += hard
     for k, v in sorted(exp.items()):
         if len(v) != 1:
             print('NONDETERMINISTIC %s: %s' % ('|'.join(k), sorted(v)))

@@ -1,0 +1,233 @@
+#!/bin/bash
+###############################################################################
+#                                                                             #
+#   fetch.sh: the reference codes of the campaign, fetched and built         #
+#                                                                             #
+#   Usage:  fetch.sh <work> [<names>...]                                      #
+#                                                                             #
+#   Fetches each code of refs.txt (all, or those named) at its commit into    #
+#   <work>/src/<name>, copies it into <work>/build/<name>, where the few      #
+#   changes listed below are made to the copy, and compiles it there with     #
+#   commands of this script (never with the makefiles or the scripts of the   #
+#   code), the binaries going to <work>/bin. Every compilation runs under     #
+#   ulimit -v (BUILD_MEM kB, default 8000000) and timeout (BUILD_TIME,        #
+#   default 30m), JOBS at a time (default 4); CXX, CC and MPICXX name the     #
+#   compilers (g++, gcc, mpicxx) and FLAGS the optimization, the same for     #
+#   every code (default -O3 -march=native -DNDEBUG), to which each code adds  #
+#   only what it needs to compile. The searches of Burns et al. and of        #
+#   Jinnai and Fukunaga are linked with jemalloc, as in their papers, built   #
+#   from its release 5.3.0 in <work>/jemalloc. The log is <work>/build.log,   #
+#   and <work>/bin/VERSIONS lists the commits, the compilers and the flags.   #
+#                                                                             #
+#   The changes to the copies:                                                #
+#   - pbnf, pbnf-jinnai: the alarm of 120 s of tiles_search and grid_search   #
+#     is raised to 10^6 s (the campaign gives its own timeout to each run),   #
+#     as in the fork of Jinnai;                                               #
+#   - hda: dist_hash.hpp, missing from the repository, is added from          #
+#     drivers/shim, and the main program is drivers/hda.cc (threads) or       #
+#     drivers/hda_mpi.cc (MPI), main/ being missing too;                      #
+#   - search: the solver of the 15-puzzle is tiles/main_mdist.cc compiled     #
+#     with -DWIDTH=4 -DHEIGHT=4, as tiles/defs.sh gives;                      #
+#   - hog2: the main program is drivers/hog2.cpp, over the few sources of     #
+#     hog2 it needs.                                                          #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Università di Pisa                              #
+#                                                                             #
+###############################################################################
+
+set -eu
+WORK=$(realpath -m "$1")
+shift
+HERE=$(realpath "$(dirname "$0")")
+DRV=$HERE/drivers
+CXX=${CXX:-g++}
+CC=${CC:-gcc}
+MPICXX=${MPICXX:-mpicxx}
+FLAGS=${FLAGS:--O3 -march=native -DNDEBUG}
+JOBS=${JOBS:-4}
+BUILD_MEM=${BUILD_MEM:-8000000}
+BUILD_TIME=${BUILD_TIME:-30m}
+BIN=$WORK/bin
+LOG=$WORK/build.log
+mkdir -p "$WORK/src" "$WORK/build" "$BIN"
+export CXX CC MPICXX FLAGS BUILD_MEM BUILD_TIME LOG
+
+# the records of refs.txt: name, commit or sha256, url
+declare -A COMMIT URL
+name=
+while read -r a b _; do
+  case $a in
+    ''|'#'*) ;;
+    http*) URL[$name]=$a ;;
+    *) name=$a; COMMIT[$a]=$b ;;
+  esac
+done < "$HERE/refs.txt"
+NAMES=("$@")
+[ ${#NAMES[@]} -gt 0 ] ||
+  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances)
+
+say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
+
+# a command under the caps of a compilation, its output in the log
+capped() {
+  ( ulimit -v "$BUILD_MEM"; exec timeout "$BUILD_TIME" "$@" ) >> "$LOG" 2>&1
+  }
+export -f capped
+
+# compiles the sources (relative to the current directory) into objects of
+# the directory obj/, JOBS at a time: compile <compiler> <flags> -- <files>
+compile() {
+  local cc=$1 fl=$2
+  shift 3
+  mkdir -p obj
+  printf '%s\n' "$@" | xargs -P "$JOBS" -I{} bash -c \
+    'o=obj/$(echo "{}" | tr / _).o; [ -s "$o" ] ||
+     capped '"$cc"' '"$fl"' -c "{}" -o "$o" || { echo "failed: {}" >&2;
+     exit 255; }'
+  }
+
+# the source of a git code at its commit, in $WORK/src/<name>
+fetch_git() {
+  local n=$1 d=$WORK/src/$1
+  if [ -d "$d/.git" ] &&
+     [ "$(git -C "$d" rev-parse HEAD 2>/dev/null)" = "${COMMIT[$n]}" ]; then
+    return
+  fi
+  rm -rf "$d"
+  git init -q "$d"
+  git -C "$d" fetch -q --depth 1 "${URL[$n]}" "${COMMIT[$n]}"
+  git -C "$d" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  [ "$(git -C "$d" rev-parse HEAD)" = "${COMMIT[$n]}" ]
+  }
+
+# a fresh copy of the source of <name>, without its history
+fresh() {
+  rm -rf "$WORK/build/$1"
+  mkdir -p "$WORK/build/$1"
+  (cd "$WORK/src/$1" && tar --exclude=.git -cf - .) |
+    (cd "$WORK/build/$1" && tar -xf -)
+  }
+
+JE=$WORK/jemalloc
+JELINK="-L$JE/lib -Wl,-rpath,$JE/lib -ljemalloc"
+
+build_jemalloc() {
+  [ -s "$JE/lib/libjemalloc.so" ] && return
+  local t=$WORK/src/jemalloc-5.3.0.tar.bz2
+  [ -s "$t" ] || curl -sSfL -o "$t" "${URL[jemalloc]}"
+  echo "${COMMIT[jemalloc]}  $t" | sha256sum -c --quiet
+  rm -rf "$WORK/build/jemalloc"
+  mkdir -p "$WORK/build/jemalloc"
+  tar -xjf "$t" -C "$WORK/build/jemalloc" --strip-components 1
+  (cd "$WORK/build/jemalloc" &&
+     capped ./configure --prefix="$JE" --disable-stats --disable-doc \
+       --disable-cxx CC="$CC" &&
+     capped make -j "$JOBS" build_lib_shared &&
+     capped make install_lib_shared install_include)
+  }
+
+# PBNF and its fork: the library lockfree, the sources of the makefile and
+# the two solvers
+build_pbnf() {
+  local n=$1 b=$WORK/build/$1/src
+  fresh "$n"
+  cd "$b"
+  sed -i 's/timelimit = 120;/timelimit = 1000000;/' tiles_search.cc \
+    grid_search.cc
+  grep -q 'timelimit = 1000000;' tiles_search.cc
+  (cd lockfree && compile "$CC" "$FLAGS -w -Iinclude" -- src/mem.c \
+     src/queue.c src/prio_queue.c src/hashtbl.c src/ordlist_harris.c \
+     src/atomic_x86_64.c && capped ar crs liblockfree.a obj/*.o)
+  local src
+  src=$(sed -n '/^SRC=/,/^$/p' Makefile | tr -d '\\' | tr ' \t' '\n\n' |
+        grep '\.cc$')
+  # shellcheck disable=SC2086
+  compile "$CXX" "-std=gnu++98 $FLAGS -D_64_BIT_LONG -w -pthread" -- \
+    $src util/x86_64_atomic_int.cc
+  for p in tiles_search grid_search; do
+    capped "$CXX" -std=gnu++98 $FLAGS -D_64_BIT_LONG -w -pthread \
+      -o "$BIN/$n-$p" $p.cc obj/*.o lockfree/liblockfree.a $JELINK
+  done
+  cd - > /dev/null
+  }
+
+# Hash-Distributed-Astar: the threads and, with MPI, the processes
+build_hda() {
+  local b=$WORK/build/hda/src
+  fresh hda
+  cp "$DRV/shim/dist_hash.hpp" "$b/"
+  cd "$b"
+  local fl="-std=c++11 $FLAGS -w -pthread -include cassert -I$b"
+  compile "$CXX" "$fl" -- tiles.cc tiles24.cc msa/msa.cc utils.cc fatal.cc
+  capped "$CXX" $fl -o "$BIN/hda" "$DRV/hda.cc" obj/*.o $JELINK
+  if command -v "$MPICXX" > /dev/null; then
+    capped "$MPICXX" $fl -o "$BIN/hda-mpi" "$DRV/hda_mpi.cc" \
+      obj/tiles.cc.o obj/utils.cc.o obj/fatal.cc.o $JELINK
+  else
+    say "hda: no $MPICXX, hda-mpi not built"
+  fi
+  cd - > /dev/null
+  }
+
+# the search code of Burns et al. (SoCS 2012): the A* and IDA* of the
+# 15-puzzle with the Manhattan distance
+build_search() {
+  local b=$WORK/build/search
+  fresh search
+  cd "$b"
+  local fl="-std=c++11 $FLAGS -w -DWIDTH=4 -DHEIGHT=4"
+  compile "$CXX" "$fl" -- utils/fatal.cc utils/time.cc utils/datafile.cc \
+    utils/testing.cc utils/hash.cc utils/rand.cc utils/encode.cc \
+    utils/geom2d.cc utils/rank.cc utils/math.cc utils/mem.cc utils/fs.cc \
+    utils/str.cc structs/stn.cc rdb/rdb.cc search/search.cc \
+    search/anyprof/profile.cc tiles/tiles.cc tiles/mdist.cc tiles/pdb.cc \
+    tiles/main_mdist.cc
+  capped "$CXX" $fl -o "$BIN/search-15md" obj/*.o -lrt
+  cd - > /dev/null
+  }
+
+# hog2: the driver over the sources it needs
+build_hog2() {
+  local b=$WORK/build/hog2
+  fresh hog2
+  cd "$b"
+  local inc fl
+  inc=$(find . -type d \( -name .git -o -name demos -o \
+          -name apps -o -name deprecated -o -name tests -o -name web \
+          -o -name docs -o -name build \) -prune -o -type d -print |
+        sed 's/^/-I/' | tr '\n' ' ')
+  fl="-std=c++17 $FLAGS -w -pthread -DNO_OPENGL $inc"
+  # shellcheck disable=SC2086
+  compile "$CXX" "$fl" -- $(cat "$DRV/hog2.sources")
+  # shellcheck disable=SC2086
+  capped "$CXX" $fl -o "$BIN/hog2" "$DRV/hog2.cpp" obj/*.o
+  cd - > /dev/null
+  }
+
+for n in "${NAMES[@]}"; do
+  say "$n ${COMMIT[$n]}"
+  case $n in
+    jemalloc) build_jemalloc ;;
+    pbnf|pbnf-jinnai) fetch_git "$n"; build_jemalloc; build_pbnf "$n" ;;
+    hda) fetch_git hda; build_jemalloc; build_hda ;;
+    search) fetch_git search; build_search ;;
+    hog2) fetch_git hog2; build_hog2 ;;
+    instances) fetch_git instances ;;
+    *) say "unknown code $n"; exit 1 ;;
+  esac
+done
+
+{
+  echo "# $(date -Iseconds) on $(hostname)"
+  echo "# CXX $($CXX --version | head -1)"
+  echo "# MPICXX $($MPICXX --showme:version 2>/dev/null || echo none)"
+  echo "# FLAGS $FLAGS"
+  for n in "${!COMMIT[@]}"; do echo "$n ${COMMIT[$n]}"; done | sort
+} > "$BIN/VERSIONS"
+say "done: $(ls "$BIN" | tr '\n' ' ')"
+
+###############################################################################
+############################### End of fetch.sh ###############################
+###############################################################################

@@ -1,0 +1,19 @@
+# The reference codes of the campaign of tools/bench/sota, each at the
+# commit (or release) on which its build and its command lines were
+# checked: a line with the name, the commit (or the sha256 of the release
+# tarball) and the license, then an indented line with its URL. fetch.sh
+# fetches exactly these.
+pbnf         36e291c89fd95fd2578cdf61201ff983c2e21a68  MIT
+             https://github.com/eaburns/pbnf
+pbnf-jinnai  d197723e7499a91e2c15042de243ccab2cb0f9d5  none-stated
+             https://github.com/jinnaiyuu/Parallel-Best-First-Searches
+hda          142a6765123699a999c1b6414252bb30f8766c08  MIT
+             https://github.com/jinnaiyuu/Hash-Distributed-Astar
+search       3f9b846320444b52cf06e86f101d281ac8079afe  MIT
+             https://github.com/eaburns/search
+hog2         af9d42d06827e5bd96d093c17e4d98b5e4f99e79  MIT
+             https://github.com/MovingAILab/hog2
+instances    22c5395343ae7537e6d90bbea8e7e37cc8f8f929  MIT
+             https://github.com/jinnaiyuu/combinatorial_instances
+jemalloc     2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa
+             https://github.com/jemalloc/jemalloc/releases/download/5.3.0/jemalloc-5.3.0.tar.bz2

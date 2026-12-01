@@ -257,6 +257,13 @@ build_pbefs() {
   mkdir -p "$WORK/pdb/korf24"
   [ -s "$WORK/pdb/korf24/pat24.34891314.tab" ] ||
     capped "$BIN/korf24pdb" "$WORK/pdb/korf24" "$JOBS"
+  # the tables of PBeFS for the 24-puzzle and the cube, built once here so
+  # that no run of the campaign builds them
+  capped "$b/tools/PDBBench" --mode table --puzzle 24 --heur 6666 \
+    --enc nibble --blank minimized --reflect 1 --samples 1 \
+    --build "$JOBS" --cache "$WORK/pdb/pbefs" > /dev/null
+  capped "$b/tools/AStarBench" --domain rubik --size 1 --ids 1 --pdb korf \
+    --cache "$WORK/pdb/rubik" --algo ida > /dev/null
   }
 
 for n in "${NAMES[@]}"; do

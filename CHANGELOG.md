@@ -1247,7 +1247,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cell, which gave smaller (still admissible) tables: on 10^6 random
   states of the 15-puzzle the mean of the partition 5-5-5 rises from 39.93
   to 41.69 without the reflection (41.71 by a search written apart from
-  the library); a pattern of all the tiles but one leaves unreached the
+  the library), and IDA* with the tables 6-6-6-6 generates on the problems
+  1, 3, 4 and 5 of Table 2 of Felner, Korf and Hanan exactly their counts;
+  a pattern of all the tiles but one leaves unreached the
   placements of no solvable state, which get their Manhattan distance, and
   the version of the files of the tables is 2, so that the tables cached
   before are built again

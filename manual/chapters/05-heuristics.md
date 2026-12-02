@@ -2273,7 +2273,15 @@ same script solves, with IDA$^*$ and the partition 6-6-6-6, the ends of
 50 random walks of 150 moves of the blank from the goal, with at most
 $10^{10}$ expansions each. The README reports 49 of them solved, with
 optimal costs from 50 to 84, while the 50 instances used by Jinnai and
-Fukunaga [[5]](Z-bibliography.md#ref-5) are beyond such a limit.
+Fukunaga [[5]](Z-bibliography.md#ref-5) are beyond such a limit. These 50
+are those of Korf and Felner [[22]](Z-bibliography.md#ref-22), and with the
+blank minimized and the reflection IDA$^*$ (`PDBBench --puzzle 24 --heur
+6666 --blank minimized --algo ida`) generates on the problems 1, 3, 4 and 5
+of Table 2 of [[23]](Z-bibliography.md#ref-23) (lines 7, 9, 10 and 11 of
+`data/24-puzzle/instances50.txt`, of optimal costs 95, 97, 98 and 100)
+exactly the 2031102635, 21148144928, 10991471966 and 2899007625 nodes of
+that table, i.e., the same heuristic, the same order of the moves and the
+same count of the generated nodes as theirs.
 
 We measure the tables of [§5.13](05-heuristics.md#sec-5-13) to
 [§5.16](05-heuristics.md#sec-5-16) by `AStarBench` on the permutation puzzles

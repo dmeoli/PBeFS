@@ -1196,10 +1196,14 @@ Also, the tables of the 24-puzzle (6-6-6-6, 255 MB in 4 bits) are built and
 looked up as well. `SlidingTile` packs the boards of more than 16 cells, 5 bits
 per cell, into an integer of 128 bits (`Word128`). Then
 `SlidingTilePDB< 5 , 5 >` with IDA* is then the search of Korf and Felner
-[[22]](#ref-22) on that puzzle. However, the 50 instances of
+[[22]](#ref-22) on that puzzle: with the blank minimized and the reflection,
+IDA* generates on the problems 1, 3, 4 and 5 of Table 2 of [[23]](#ref-23)
+(lines 7, 9, 10 and 11 of `data/24-puzzle/instances50.txt`, of optimal costs
+95, 97, 98 and 100) exactly the 2031102635, 21148144928, 10991471966 and
+2899007625 nodes of that table. However, the 50 instances of
 `data/24-puzzle/instances50.txt` are beyond the reach of a benchmark, since
-IDA* solves only one of them within $10^9$ expansions (cost 82, with
-$6.5 \cdot 10^8$ expansions). `tools/bench/pdb.sh` therefore solves the 50
+with the blank ignored IDA* solves only one of them within $10^9$ expansions
+(cost 82, with $6.5 \cdot 10^8$ expansions). `tools/bench/pdb.sh` therefore solves the 50
 instances of `PDBBench --walk 150`, i.e., the ends of random walks of 150 moves
 of the blank from the goal (the $i$-th seeded by $i$), with at most $10^{10}$
 expansions each. Of them, 49 are solved, with optimal costs from 50 to 84 and

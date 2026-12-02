@@ -921,7 +921,9 @@ The examples of the layer, besides the knapsack, are the following: the trees
 of the Unbalanced Tree Search of Olivier et al. [[73]](#ref-73) (`UTS.h`, with
 the trees T1 to T3 of the benchmark); the maximum clique by the bound of a
 greedy coloring on bitsets, as in the algorithms of Tomita and Kameda and of
-San Segundo et al. [[74]](#ref-74) [[75]](#ref-75), with a reader of the graphs
+San Segundo et al. [[74]](#ref-74) [[75]](#ref-75), with the three initial
+numberings of the vertices of the study of Prosser [[206]](#ref-206), the
+Re-NUMBER of the coloring of MCS [[207]](#ref-207) and a reader of the graphs
 of the DIMACS challenges (`MaxClique.h`); the maximum common induced subgraph
 by the label classes of McSplit [[76]](#ref-76) (`MaxCommonSubgraph.h`); the
 subgraph isomorphism by forward checking (`SubgraphIsomorphism.h`); the
@@ -2170,3 +2172,7 @@ at the University of Pisa.
 <a id="ref-204"></a>[204] P. Elias, [*Efficient storage and retrieval by content and address of static files*](https://doi.org/10.1145/321812.321820), Journal of the ACM 21(2), 246-260, 1974.
 
 <a id="ref-205"></a>[205] E. W. Myers, [*An applicative random-access stack*](https://doi.org/10.1016/0020-0190(83)90106-0), Information Processing Letters 17(5), 241-248, 1983.
+
+<a id="ref-206"></a>[206] P. Prosser, [*Exact algorithms for maximum clique: a computational study*](https://doi.org/10.3390/a5040545), Algorithms 5(4), 545-587, 2012.
+
+<a id="ref-207"></a>[207] E. Tomita, Y. Sutani, T. Higashi, S. Takahashi and M. Wakatsuki, [*A simple and faster branch-and-bound algorithm for finding a maximum clique with computational experiments*](https://doi.org/10.1587/transinf.E96.D.1286), IEICE Transactions on Information and Systems E96-D(6), 1286-1298, 2013.

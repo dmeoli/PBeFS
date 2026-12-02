@@ -360,9 +360,9 @@ construction; hence, its profit $v$ is the value of a point of $X(n)$.
 $\square$
 
 A node whose weight exceeds the capacity is infeasible. The branching fixes the
-item $k$: the child that leaves it out is given first and the child that takes
-it last, the latter only if it fits. With ties, a depth-first search therefore
-goes on with the item taken, as the greedy order does. Both children get as
+item $k$: the child that takes it is given first, only if it fits, and the
+child that leaves it out last. With ties, a depth-first search therefore goes
+on with the item taken, as the greedy order does. Both children get as
 estimate the infinity of the maximization, i.e., the bound of their parent,
 unless with `explicit_children` they get their bound (or the same infinity if
 they are infeasible). Also, the item is then taken even when it does not fit,
@@ -414,7 +414,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1284`][BranchAndBound.h:1284], or the function
+([`BranchAndBound.h:1263`][BranchAndBound.h:1263], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -451,7 +451,7 @@ unless the caller gives others, [§13.11](#sec-13-11)).
 10           k ← the node of K of least bound
 11           βmin ← min(the least bound of Q, β(k))
 12           if z = ∞ or β(k) ≤ βmin + γ (z − βmin) then d ← k, from K
-13        push the nodes of K in Q
+13        push the nodes of K in Q, the last given first
 14     the nodes left in Q and d are leaves             ▷ open by a limit
 15     return z, its node, and the bound min(z, least bound of the leaves)
 16  procedure PROCESS(n)
@@ -497,7 +497,7 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1231`][BranchAndBound.h:1231]), which all the searches of
+([`BranchAndBound.h:1211`][BranchAndBound.h:1211]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
@@ -721,7 +721,10 @@ key, i.e., the bound with best-first and plunging, minus the depth with
 depth-first, the depth with breadth-first, and the estimate of the problem
 with best-estimate (the bound, if the problem gives no estimate). Among
 equal keys the deeper node comes first and then the last pushed, except with
-breadth-first, where the first pushed does ([§13.24](#sec-13-24)). [Figure 13.4](#fig-13-4) shows the five rules on
+breadth-first, where the first pushed does ([§13.24](#sec-13-24)); since the
+children of a node are pushed in the reverse of the order of the problem, among
+siblings of equal key the first given comes first (the last given with
+breadth-first). [Figure 13.4](#fig-13-4) shows the five rules on
 the example.
 
 ![Figure 13.4. The five selections on the example: in each tree
@@ -784,12 +787,17 @@ depth-first B&B (DFBnB) of the literature of heuristic search, i.e., a
 depth-first search that prunes each node whose bound is not less than
 the best value found so far. It is an *anytime* algorithm, since an
 incumbent is available (through `on_incumbent`) long before the search
-ends. Since the children of a node have the same depth and the ties are
-broken in favor of the last pushed, the child that a problem gives last
-to the sink is the first one extracted. Thus, a problem that wants its
-children tried by increasing bound, as DFBnB with sorted successors
-does, gives them by decreasing bound (the knapsack gives last the child
-that takes the item, which is the child of the greedy order). The version
+ends. Since the children of a node have the same depth, and PROCESS
+pushes them in the reverse of the order in which the problem gives them
+(line 13 of Algorithm 13.3), the child that a problem gives first to the
+sink is the first one extracted, as in the skeletons and the intervals,
+which take the children one at a time ([§13.14](#sec-13-14)
+and [§13.18](#sec-13-18)), and as in the DFBnB of the literature. Thus, a
+problem that wants its children tried by increasing bound, as DFBnB with
+sorted successors does, gives them by increasing bound (the knapsack gives
+first the child that takes the item, which is the child of the greedy
+order, and the lazy children of the maximum clique come by nonincreasing
+estimate). The version
 of DFBnB on the graph of a `Domain`, without a queue, is given in [Chapter
 4](04-memory-bounded.md#ch-4). Here, instead, the search works
 on any `BranchAndBound` problem, e.g., on the tree of the partial tours
@@ -851,8 +859,9 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1422`][BranchAndBound.h:1422]) the child $k$ of line 10 is
-the last of the children of least bound. The test of line 12 is
+([`BranchAndBound.h:1401`][BranchAndBound.h:1401]) the child $k$ of line 10 is
+the first given by the problem among the children of least bound. The test
+of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
 the values for a floating point type and in `long double` (which cannot
 overflow) for an integer one. The test is false when $\underline{\beta}$ is
@@ -4863,10 +4872,10 @@ the parallel searches meet the order of "expensive" nodes.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1231
-[BranchAndBound.h:1284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1284
+[BranchAndBound.h:1211]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1211
+[BranchAndBound.h:1263]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1263
 [BranchAndBound.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L139
-[BranchAndBound.h:1422]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1422
+[BranchAndBound.h:1401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1401
 [BranchAndBound.h:185]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L185
 [BranchAndBound.h:218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L218
 [BranchAndBound.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L241

@@ -150,6 +150,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against a search from the root, and section 13.12 of the manual states
   the rules of the events and proves the re-solve (the later sections of
   chapter 13 renumbered)
+- MaxClique numbers the vertices by decreasing degree, by decreasing degree
+  and then sum of the degrees of the neighbors, or in the smallest-last order
+  of least width (MaxClique::Order, BitGraph::by_degree_sum() and
+  by_min_width()), and with renumber recolors by the Re-NUMBER of MCS, the
+  incumbent coming from cutoff( z ) of its workers (make_worker()), so that
+  the sequential depth-first search with prune_level makes the calls to
+  expand of MCSa/BBMC and MCSb in the three styles of Prosser (2012);
+  BranchAndBoundBench --order and --renumber, the case bb-domains checks the
+  six counts of brock200_1 against the raw results of that study, and
+  section 13.19 of the manual says so
+
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,
@@ -974,6 +985,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and then the last pushed first, as in the textbook best-first search, in
   every queue of the searches by the bound (BasicBBOptions::ties_by_depth,
   false for the order of the pushes alone, as before)
+- the searches that keep their open nodes in queues push the children of a
+  node in the reverse of the order in which the evaluator gives them, so
+  that among siblings of equal key the first given is the first extracted,
+  as in the skeletons, the intervals and the DFBnB of the literature (before,
+  the depth-first search took the last one first, i.e., the vertex of least
+  color of MaxClique, against the order of its lazy children), and the
+  knapsack gives first the child that takes the item, which keeps its
+  searches as they were; the case bb-skel checks that the sequential
+  depth-first search evaluates the nodes of the stack stealing with one
+  worker, on the knapsack and on the cliques
+
 - the libraries are shared by default: CMake sets BUILD_SHARED_LIBS to ON
   when PBeFS is the top-level project (a parent project keeps its own, and
   OFF builds them static, as the Debian package does), the installed

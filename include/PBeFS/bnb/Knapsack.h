@@ -72,7 +72,8 @@ namespace PBeFS_di_unipi_it
  * fractional relaxation of Dantzig, the greedy completion of the node is
  * its feasible value, and it is branched on the item \f$ k \f$; a node
  * over the capacity is infeasible. The children get the bound of their
- * parent, and the item is taken only if it fits; with explicit_children,
+ * parent, the one that takes the item (that of the greedy order) first,
+ * and the item is taken only if it fits; with explicit_children,
  * they get their own bound, and the item is taken anyway, giving a child
  * that is found infeasible when it is evaluated if it does not fit. With
  * an integer type V the bound is rounded down, which is still a bound since
@@ -157,16 +158,16 @@ struct BasicKnapsack {
   node_type c = n;
   ++c.k;
   const bool fits = explicit_children || ( n.weight + w[ n.k ] <= cap );
-  node_type t = c;
-  const V bc = bound( c );
-  f( std::move( c ) , bc );
   if( fits ) {
+   node_type t = c;
    t.weight += w[ n.k ];
    t.profit += p[ n.k ];
    t.x[ n.k ] = 1;
    const V bt = bound( t );
    f( std::move( t ) , bt );
    }
+  const V bc = bound( c );
+  f( std::move( c ) , bc );
   }
 
  std::uint64_t hash( const node_type & n ) const {

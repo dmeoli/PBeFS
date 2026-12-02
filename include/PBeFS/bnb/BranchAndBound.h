@@ -1421,7 +1421,11 @@ std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
  * the feasible value v of the node n, and the leaves (n itself, or its
  * children pruned when generated) go to fr [see BBFrontier], n being moved
  * there if it is one; the feasible value of a child given with it [see
- * BBEvaluator] is offered before the child is pruned or pushed. */
+ * BBEvaluator] is offered before the child is pruned or pushed. The
+ * children that survive are given to push in the reverse of the order of
+ * the evaluator, so that, as the queues extract the last pushed among equal
+ * keys, the first child is the first extracted, as in the depth-first
+ * searches that take the children one at a time. */
 
 template< BranchAndBound P , class W , class Inc , class Improve ,
           class Push >
@@ -1444,6 +1448,7 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
  ++st.branched;
  const std::uint64_t g = st.generated;
  bool cut = false;
+ std::vector< std::pair< Node , V > > kids;   // the children that survive
  bb_cutoff< P >( w , inc() , o );
  bb_branch< P >( w , std::as_const( n ) ,
                  [ & ]( auto && c , V est ,
@@ -1459,8 +1464,10 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
             depth + 1 , BBLeafKind::pruned );
    return;
    }
-  push( std::move( m ) , *cb , depth + 1 );
+  kids.emplace_back( std::move( m ) , *cb );
   } );
+ for( auto k = kids.rbegin() ; k != kids.rend() ; ++k )
+  push( std::move( k->first ) , k->second , depth + 1 );
  if( st.generated == g ) {   // no children: its subtree is n, and its
   const bool f = BBValueTraits< V >::finite( fv );  // value is the least
   fr.add( std::move( n ) , f ? std::max( b , fv ) : b , depth , kind ,

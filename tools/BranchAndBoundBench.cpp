@@ -54,6 +54,9 @@
  *     --target  <value sought by decide>                   (none)
  *     --incumbent <value> | opt: the initial incumbent     (none)
  *     --prune   0 | 1: prune_level                         (0)
+ *     --order   degree | degree_sum | min_width: the numbering of the
+ *               vertices of the clique                     (degree)
+ *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
  *     --bound   1 | 2: the bound of the flowshop           (2)
  *     --branch  forward | backward | alternate | dynamic   (forward)
  *     --sort    0 | 1: the children of the flowshop sorted (0)
@@ -201,7 +204,8 @@ static std::map< std::string , std::string > opt = {
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
  { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
- { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } };
+ { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
+ { "order" , "degree" } , { "renumber" , "0" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -792,10 +796,18 @@ int main( int argc , char * argv[] )
        const bool file = ! opt[ "file" ].empty();
        if( ( ! file ) && ( f.size() != 2 ) )
         throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
+       const std::string & r = opt[ "order" ];
+       if( ( r != "degree" ) && ( r != "degree_sum" ) &&
+           ( r != "min_width" ) )
+        throw( std::invalid_argument( "unknown order " + r ) );
        MaxClique mc( file ? BitGraph::dimacs( opt[ "file" ] )
                           : BitGraph::random( std::stoul( f[ 0 ] ) ,
                                               std::stoul( f[ 1 ] ) ,
-                                              std::uint64_t( seed ) ) );
+                                              std::uint64_t( seed ) ) ,
+                     r == "min_width" ? MaxClique::Order::min_width :
+                     r == "degree_sum" ? MaxClique::Order::degree_sum :
+                     MaxClique::Order::degree );
+       mc.renumber = opt[ "renumber" ] != "0";
        mc.strict_children = ! opt[ "changes" ].empty();
        run( file ? opt[ "file" ] : instance , mc , std::nullopt ,
             std::uint64_t( seed ) );

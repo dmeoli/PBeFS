@@ -265,7 +265,36 @@ void test_bb_skeleton( const std::string & )
             "prune_level builds fewer children (" +
             std::to_string( s.stats.generated ) + " < " +
             std::to_string( gen0 ) + ")" );
+    if( ( p == 1 ) && ( r == BBRule::stack_stealing ) ) {
+     // the sequential depth-first search extracts the first child first
+     BasicBBOptions< int > q;
+     q.selection = Selection::depth_first;
+     q.prune_level = pl;
+     const auto t = branch_and_bound( mc , q );
+     check( ( t.value == best ) &&
+            ( t.stats.evaluated == s.stats.evaluated ) ,
+            "the sequential depth-first search evaluates the nodes of the "
+            "stack stealing with 1 worker (" +
+            std::to_string( t.stats.evaluated ) + " and " +
+            std::to_string( s.stats.evaluated ) + ")" +
+            ( pl ? " with prune_level" : "" ) + " on " + ex );
+     }
     }
+ for( const Knapsack & kp : small_knapsacks() ) {
+  BasicBBOptions< double > q;
+  q.selection = Selection::depth_first;
+  ParallelBBOptions o;
+  o.threads = 1;
+  const auto t = branch_and_bound( kp , q );
+  const auto s = SkeletonBranchAndBound< Knapsack , Executor >(
+                  kp , BBRule::stack_stealing , o ).solve();
+  check( ( t.value == s.value ) &&
+         ( t.stats.evaluated == s.stats.evaluated ) ,
+         "knapsack: the sequential depth-first search evaluates the nodes "
+         "of the stack stealing with 1 worker (" +
+         std::to_string( t.stats.evaluated ) + " and " +
+         std::to_string( s.stats.evaluated ) + ") on " + ex );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -649,6 +678,41 @@ long count_embeddings( const BitGraph & pa , const BitGraph & ta ,
  return( rec( 0 ) );
  }
 
+// the clique that counts the evaluations of the nodes with candidates,
+// i.e., the calls to expand of the algorithms of Prosser (2012), which
+// solve a child with no candidate without calling it
+
+struct ExpandCounted {
+
+ using value_type = int;
+ using node_type = MaxClique::node_type;
+ static constexpr Sense sense = Sense::maximize;
+
+ struct Worker {
+  MaxClique::Worker w;
+  std::uint64_t * expands;
+  void cutoff( int z ) { w.cutoff( z ); }
+  BasicEvaluation< int > evaluate( node_type & n ) const {
+   if( ! n.p.empty() )
+    ++*expands;
+   return( w.evaluate( n ) );
+   }
+  MaxClique::Cursor children( const node_type & n ) const {
+   return( w.children( n ) );
+   }
+  };
+
+ const MaxClique & mc;
+ std::uint64_t * expands;
+
+ node_type root( void ) const { return( mc.root() ); }
+
+ Worker make_worker( unsigned i ) const {
+  return( Worker{ mc.make_worker( i ) , expands } );
+  }
+
+ };  // end( struct( ExpandCounted ) )
+
 }  // end( namespace )
 
 void test_bb_domains( const std::string & data )
@@ -664,6 +728,22 @@ void test_bb_domains( const std::string & data )
   check( ( std::size_t( r.value ) == bron_kerbosch( g ) ) &&
          mc.check( *r.node ) , "max clique of a random graph " +
                                std::to_string( s ) );
+  // the three numberings, with and without the Re-NUMBER
+  for( const auto ord : { MaxClique::Order::degree ,
+                          MaxClique::Order::degree_sum ,
+                          MaxClique::Order::min_width } )
+   for( const bool rn : { false , true } ) {
+    MaxClique m( g , ord );
+    m.renumber = rn;
+    BasicBBOptions< int > q;
+    q.selection = Selection::depth_first;
+    q.prune_level = true;
+    const auto t = branch_and_bound( m , q );
+    check( ( std::size_t( t.value ) == bron_kerbosch( g ) ) &&
+           m.check( *t.node ) , "max clique of a random graph " +
+           std::to_string( s ) + ", numbering " +
+           std::to_string( int( ord ) ) + ( rn ? " with Re-NUMBER" : "" ) );
+    }
   }
  if( light_run() ) {
   const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
@@ -683,6 +763,34 @@ void test_bb_domains( const std::string & data )
   check( ( r.value == 21 ) && mc.check( *r.node ) ,
          "brock200_1 has a clique of 21 vertices (" +
          std::to_string( r.value ) + ")" );
+  // the calls to expand of MCSa/BBMC (styles 1, 3, 2) and MCSb of the
+  // raw results of Prosser (2012) on brock200_1, by the sequential
+  // depth-first search with prune_level from the incumbent 0
+  const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
+  const struct { MaxClique::Order o; bool rn; std::uint64_t calls; } pr[] = {
+   { MaxClique::Order::degree , false , 524723 } ,
+   { MaxClique::Order::degree_sum , false , 320219 } ,
+   { MaxClique::Order::min_width , false , 301726 } ,
+   { MaxClique::Order::degree , true , 245146 } ,
+   { MaxClique::Order::degree_sum , true , 267102 } ,
+   { MaxClique::Order::min_width , true , 257330 } };
+  for( const auto & x : pr ) {
+   MaxClique m( g , x.o );
+   m.renumber = x.rn;
+   std::uint64_t calls = 0;
+   const ExpandCounted ec{ m , & calls };
+   BasicBBOptions< int > q;
+   q.selection = Selection::depth_first;
+   q.prune_level = true;
+   q.incumbent = 0;
+   const auto t = branch_and_bound( ec , q );
+   check( ( t.value == 21 ) && ( calls + 1 >= x.calls ) &&
+          ( calls <= x.calls ) ,
+          "brock200_1, numbering " + std::to_string( int( x.o ) ) +
+          ( x.rn ? " with Re-NUMBER" : "" ) + ": " +
+          std::to_string( calls ) + " calls to expand, Prosser (2012) " +
+          std::to_string( x.calls ) );
+   }
   }
 
  // the common subgraphs: against the cliques of the modular product

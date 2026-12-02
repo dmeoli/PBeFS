@@ -24,9 +24,11 @@
  * tile of \f$ \pi \f$ holds, at cost 1; with the blank minimized, the
  * blank is part of the abstract state, the moves of the blank into a cell
  * that no tile of \f$ \pi \f$ holds cost 0 (they move a tile out of the
- * pattern), and the table keeps the least distance over the cells of the
- * blank. The table is filled by a breadth-first search backward from the
- * goal placement, by layers, each layer scanned in parallel by blocks:
+ * pattern), the abstract goal is the goal placement with the blank in its
+ * goal cell, and the table keeps the least distance over the cells of the
+ * blank, as in Korf and Felner (AIJ 2002) and Felner, Korf and Hanan (JAIR
+ * 2004). The table is filled by a breadth-first search backward from the
+ * goal, by layers, each layer scanned in parallel by blocks:
  *
  * \code{.unparsed}
  *  1  procedure BUILD-IGNORED(π)               ▷ the blank ignored
@@ -45,7 +47,8 @@
  *
  *  1  procedure BUILD-MINIMIZED(π)             ▷ the blank minimized
  *  2     S[r, b] ← unseen for each r and each cell b ∉ unrank(r)
- *  3     S[rank(goal(π)), b] ← current for each b ∉ goal(π)
+ *  3     S[rank(goal(π)), b] ← current for each b ∈ region(goal(π), β)
+ *                                   ▷ β the cell of the blank in the goal
  *  4     h[r] ← ∞ for each r;  h[rank(goal(π))] ← 0;  d ← 0
  *  5     loop
  *  6        for each (r, b) with S[r, b] = current do    ▷ in parallel
@@ -1095,7 +1098,7 @@ class PatternTable {
  static constexpr int cells = W * H;             ///< the cells
 
  /// the version of the format of the files
- static constexpr std::uint32_t file_version = 1;
+ static constexpr std::uint32_t file_version = 2;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the pattern, its rule, the parameter of Enc and the
@@ -1122,7 +1125,12 @@ class PatternTable {
  /// the exact distances of the placements of p, one byte each
  /** Runs the breadth-first search of BUILD-IGNORED or BUILD-MINIMIZED [see
   * the file header] on \p threads workers of Executor (all the cores if 0).
-  */
+  * With the blank minimized and all the tiles but one in p, the tile left
+  * out is the only one the blank can swap with for free, and a placement
+  * is not reached from the goal when both ways of putting the blank and
+  * that tile in its two free cells are unsolvable states of the puzzle;
+  * such a placement belongs to no solvable state, and it is given its
+  * Manhattan distance. */
 
  template< ADS::WorkerExecutor Executor = ADS::ThreadPool >
  [[nodiscard]] static std::vector< std::uint8_t > distances(
@@ -1132,10 +1140,20 @@ class PatternTable {
   auto h = rule == BlankRule::ignored
            ? distances_ignored< Executor >( p , threads )
            : distances_minimized< Executor >( p , threads );
-  for( std::uint8_t x : h )
-   if( x == c_unseen )
-    throw( std::logic_error( "PatternTable::distances: a placement is "
-                             "not reached" ) );
+  const bool one_out = ( rule == BlankRule::minimized ) &&
+                       ( p.size() == cells - 2 );
+  std::uint8_t c[ cells ];
+  for( std::uint64_t r = 0 ; r < h.size() ; ++r )
+   if( h[ r ] == c_unseen ) {
+    if( ! one_out )
+     throw( std::logic_error( "PatternTable::distances: a placement is "
+                              "not reached" ) );
+    p.unrank( r , c );                 // of no solvable state: Manhattan
+    int m = 0;
+    for( int i = 0 ; i < p.size() ; ++i )
+     m += Pattern::distance( c[ i ] , p.goal_cell( i ) );
+    h[ r ] = std::uint8_t( m );
+    }
   return( h );
   }
 
@@ -1581,11 +1599,15 @@ class PatternTable {
   std::uint32_t gocc = 0;
   for( int i = 0 ; i < k ; ++i )
    gocc |= std::uint32_t( 1 ) << g[ i ];
-  for( int b = 0 ; b < cells ; ++b )
-   if( ! ( ( gocc >> b ) & 1u ) ) {
-    const std::uint64_t i = index( pat.goal_rank() , gocc , b );
-    s[ i / 32 ] |= std::uint64_t( 1 ) << ( 2 * ( i % 32 ) );
-    }
+  int gb = 0;                                   // the cell of the blank
+  while( pat.goal()[ gb ] != 0 )
+   ++gb;
+  for( std::uint32_t q = Pattern::region( Pattern::c_full & ~gocc , gb ) ;
+       q ; q &= q - 1u ) {
+   const std::uint64_t i = index( pat.goal_rank() , gocc ,
+                                  std::countr_zero( q ) );
+   s[ i / 32 ] |= std::uint64_t( 1 ) << ( 2 * ( i % 32 ) );
+   }
   h[ pat.goal_rank() ] = 0;
 
   constexpr std::uint64_t lo = 0x5555555555555555ULL;

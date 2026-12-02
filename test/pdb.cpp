@@ -41,13 +41,27 @@ void test_pdb( const std::string & data )
     const auto h3 = Table::distances( pat , rule , 3 );
     const auto ref = abstract_distances( tiles , goal ,
                                          rule == BlankRule::minimized );
-    bool same = ( h1 == h3 ) && ( ref.size() == h1.size() );
+    bool same = ( h1 == h3 ) && ( ref.size() <= h1.size() );
     std::uint8_t p[ 9 ];
+    std::uint64_t none = 0;
     for( std::uint64_t r = 0 ; same && ( r < h1.size() ) ; ++r ) {
      pat.unrank( r , p );
      const std::vector< int > v( p , p + tiles.size() );
-     same = ( pat.rank( p ) == r ) && ( ref.at( v ) == h1[ r ] );
+     const auto it = ref.find( v );
+     if( it != ref.end() ) {
+      same = ( pat.rank( p ) == r ) && ( it->second == h1[ r ] );
+      continue;
+      }
+     int m = 0;                      // of no solvable state: Manhattan
+     for( std::size_t i = 0 ; i < tiles.size() ; ++i )
+      m += TilePattern< 3 , 3 >::distance( p[ i ] ,
+                                           pat.goal_cell( int( i ) ) );
+     ++none;
+     same = ( rule == BlankRule::minimized ) && ( tiles.size() == 7 ) &&
+            ( h1[ r ] == m );
      }
+    same = same && ( ( none > 0 ) == ( ( rule == BlankRule::minimized ) &&
+                                       ( tiles.size() == 7 ) ) );
     std::string name = "pattern {";
     for( int t : tiles )
      name += " " + std::to_string( t );
@@ -312,7 +326,9 @@ void test_pdb( const std::string & data )
   } );
  rejected( "truncated" , []( auto & b ) { b.resize( b.size() - 9 ); } );
  rejected( "empty" , []( auto & b ) { b.clear(); } );
- rejected( "of another version" , []( auto & b ) { b[ 8 ] = 2; } );
+ rejected( "of another version" , []( auto & b ) {
+  b[ 8 ] = char( T::file_version + 1 );
+  } );
  bool other = false;
  try {
   static_cast< void >( T::load( f , TilePattern< 3 , 3 >( { 1 , 2 , 3 , 5 } ) ,

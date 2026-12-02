@@ -1121,8 +1121,9 @@ databases of Korf and Felner [[22]](#ref-22) and of Felner, Korf and Hanan
 placement of the tiles of a pattern (ranked as a k-permutation of the cells),
 its distance from the goal in an abstraction that keeps only the tiles of the
 pattern. Here the blank is either ignored, in which case the table is
-consistent, or minimized over the cells it can reach for free, which gives a
-stronger but inconsistent table, as in [[22]](#ref-22). Each table is built by
+consistent, or kept in the abstraction, the goal having the blank in its cell,
+and minimized over the cells of the blank, which gives a stronger but
+inconsistent table, as in [[22]](#ref-22) and [[23]](#ref-23). Each table is built by
 a breadth-first search by layers on the workers of any runtime. `AdditivePDB`
 sums the tables of a partition of the tiles and takes the maximum with the
 reflection about the main diagonal, and `SlidingTilePDB` is `SlidingTile` with

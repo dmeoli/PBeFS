@@ -198,10 +198,10 @@ $\pi$ denotes a pattern, as in the literature of the pattern databases
 and in the comments of [`PatternDatabase.h`][PatternDatabase.h] (in
 Table 1.2 of [§1.4](01-introduction.md#sec-1-4) it denotes a path). In
 the library, `TilePattern`
-([`PatternDatabase.h:243`][PatternDatabase.h:243]) takes a pattern as
+([`PatternDatabase.h:246`][PatternDatabase.h:246]) takes a pattern as
 the list of its tiles, in a chosen order, and the board of the goal.
 Its constructor refuses a goal that is not a permutation of the cells
-([`PatternDatabase.h:289`][PatternDatabase.h:289]), an empty pattern or
+([`PatternDatabase.h:292`][PatternDatabase.h:292]), an empty pattern or
 one of more than $n - 2$ tiles (`:294`), and a tile outside $1, \ldots,
 n - 1$ (the blank, in particular) or a tile given twice (`:302`).
 
@@ -216,7 +216,7 @@ The *abstract space* of $\pi$ is a graph on the placements whose edges
 move one tile of $\pi$ to an adjacent cell, at cost 1. As
 [Figure 5.3](05-heuristics.md#fig-5-3) shows, the library builds it
 under two rules of the blank (`BlankRule`,
-[`PatternDatabase.h:204`][PatternDatabase.h:204]).
+[`PatternDatabase.h:207`][PatternDatabase.h:207]).
 
 * With the blank *ignored*, an abstract state is a placement, and each
   move of a tile of $\pi$ to an adjacent cell free of the other tiles
@@ -228,10 +228,13 @@ under two rules of the blank (`BlankRule`,
   no tile of $\pi$ holds costs 0 (it moves a tile out of the pattern),
   and a move of a tile of $\pi$ into the cell of the blank costs 1. The
   blank thus reaches at no cost each cell of its *region*, i.e., of
-  its connected component among the cells free of $\pi$, and the table
-  holds the least distance over the cells of the blank,
-  $d_\pi(p) = \min_b d_\pi(p, b)$; this is the rule of the disjoint
-  databases of [[22]](Z-bibliography.md#ref-22).
+  its connected component among the cells free of $\pi$. The goal of
+  this space is the goal placement with the blank in its cell $\beta$
+  of the goal board, and the table holds the least distance over the
+  cells of the blank, $d_\pi(p) = \min_b d_\pi(p, b)$; this is the
+  rule of the disjoint databases of [[22]](Z-bibliography.md#ref-22) and
+  [[23]](Z-bibliography.md#ref-23), whose breadth-first search starts
+  from the goal state with the blank in its place.
 
 ![Figure 5.3. The moves of the abstraction of
 $\pi = \{1, 2, 3\}$. (a) With the blank ignored, a tile of $\pi$ moves
@@ -410,14 +413,20 @@ layer $d = 254$, the last one whose successors could be coded, the
 construction returns the table if all its entries are set, and throws
 `std::logic_error` otherwise, i.e., if some placement is at a distance
 beyond 254 or not reached
-([`PatternDatabase.h:1504-1507`][PatternDatabase.h:1504-1507]); also,
+([`PatternDatabase.h:1522-1525`][PatternDatabase.h:1522-1525]); also,
 a placement still at 255 at the end makes `PatternTable::distances`
-throw ([`PatternDatabase.h:1137`][PatternDatabase.h:1137]). A pattern of
+throw ([`PatternDatabase.h:1149`][PatternDatabase.h:1149]). A pattern of
 $k = n - 1$ tiles, for which the abstraction would be the puzzle itself
 and only half of the placements would be reachable (Exercise 5.3), is
-refused by the constructor of `TilePattern`. For $k \le n - 2$ we do not
+refused by the constructor of `TilePattern`. For $k \le n - 3$ we do not
 prove that each placement is reachable, and the throw is the check of
-it; no table of the library comes near the distance 254.
+it; no table of the library comes near the distance 254. For $k = n - 2$
+with the blank minimized, the tile left out is the only one that the
+blank passes for free, and the abstract space is the puzzle itself: a
+placement whose two free cells hold the blank and that tile only in
+unsolvable states is not reached, it belongs to no state that a search
+meets, and `distances` gives it its Manhattan distance instead of
+throwing; with the blank ignored every placement is reached.
 
 With the blank minimized the states are the pairs $(p, b)$, with $b$
 coded by its index among the $n - k$ cells free of the pattern, and each
@@ -434,7 +443,7 @@ blank minimized).
 ```text
  1  procedure BUILD-MINIMIZED(π)             ▷ the blank minimized
  2     S[r, b] ← unseen for each r and each cell b ∉ unrank(r)
- 3     S[rank(goal(π)), b] ← current for each b ∉ goal(π)
+ 3     S[rank(goal(π)), b] ← current for each b ∈ region(goal(π), β)
  4     h[r] ← ∞ for each r;  h[rank(goal(π))] ← 0;  d ← 0
  5     loop
  6        for each (r, b) with S[r, b] = current do    ▷ in parallel
@@ -449,9 +458,13 @@ blank minimized).
 15        S ← S with current → old and next → current;  d ← d + 1
 ```
 
-Line 3 starts from the goal placement with the blank anywhere, since the
-backward search looks for the states from which the goal placement is
-reached, with the blank wherever it ends. Line 11 marks the whole region
+Line 3 starts from the goal state of the abstraction, the goal placement
+with the blank in the region of its goal cell $\beta$, since a path of the
+puzzle to its goal ends with the blank in $\beta$, and so does its
+projection. Starting from the goal placement with the blank anywhere would
+give a smaller table, still admissible, which on the 15-puzzle lowers the
+mean of the partition 5-5-5 without the reflection, on $10^6$ random states
+(`PDBBench --mode table`), from 41.69 to 39.93. Line 11 marks the whole region
 of the blank after the move, which contains the cell left by the tile,
 since the states of a region are at the same distance (the blank moves
 within it at no cost), and line 13 writes the table of the placements.
@@ -567,7 +580,7 @@ patterns to be disjoint and the abstract spaces to charge only the
 moves of their tiles; for this reason the blank belongs to no pattern,
 since a table that charged the moves of the blank would count each move
 twice, once for the blank and once for the tile. `AdditivePDB`
-([`PatternDatabase.h:1733`][PatternDatabase.h:1733]) refuses a tile in
+([`PatternDatabase.h:1755`][PatternDatabase.h:1755]) refuses a tile in
 two patterns, and `TilePattern` refuses the blank. Indeed, the
 Manhattan distance is the additive database of the $n - 1$ patterns of
 one tile each, and a partition into larger patterns dominates it
@@ -638,7 +651,7 @@ the position $r$ and $x_j$ the array of its nonzero excesses
 of the successor (the tile $x$ in the cell $b$, the blank in the cell
 that $x$ leaves), and line 18 restores it; thus, the same array serves
 all the successors of $s$. `SlidingTilePDB`
-([`PatternDatabase.h:1935`][PatternDatabase.h:1935]) is the domain
+([`PatternDatabase.h:1957`][PatternDatabase.h:1957]) is the domain
 `SlidingTile` whose heuristic is that of an `AdditivePDB`, and each
 search of the library runs on it unchanged. It calls H, or EXACT of
 [§5.9](05-heuristics.md#sec-5-9) with a relative encoding, only for the
@@ -732,8 +745,8 @@ forgets in which region the blank actually is, and the region that the
 true blank occupies after the move may be far from the one that
 realized the minimum before it; hence, the sum is admissible but usually
 not consistent. On the 8-puzzle with the goal of Korf and the partition
-4-4, the two ends of 18840 of its 241920 moves differ by more than one
-without the reflection, and of 16986 with it, as a computation of the
+4-4, the two ends of 18852 of its 241920 moves differ by more than one
+without the reflection, and of 16418 with it, as a computation of the
 tables written apart from the library gives (the test `pdb` prints the
 same counts as ordered pairs of a state and a successor, i.e., twice
 these numbers). A$^*$ stays optimal by reopening the closed nodes
@@ -828,29 +841,29 @@ distance of the tiles is computed from a table of $k n$ bytes, and the
 entries store the excess, or less. We list below the encodings of the
 library ([Figure 5.8](05-heuristics.md#fig-5-8)).
 
-* `ByteEntries` ([`PatternDatabase.h:526`][PatternDatabase.h:526]) stores
+* `ByteEntries` ([`PatternDatabase.h:529`][PatternDatabase.h:529]) stores
   $d_\pi$ in 8 bits per entry.
-* `NibbleEntries` ([`PatternDatabase.h:591`][PatternDatabase.h:591], the
+* `NibbleEntries` ([`PatternDatabase.h:594`][PatternDatabase.h:594], the
   default) stores $e_\pi$ in 4 bits per entry, saturated at 15; the value is
   $m_\pi + 2 e_\pi$. A saturated entry gives a smaller value, which is
   still admissible, and `clamped()` counts them (the test `pdb` checks
   that the tables of the 8-puzzle have none).
-* `Mod3Entries` ([`PatternDatabase.h:679`][PatternDatabase.h:679]) stores
+* `Mod3Entries` ([`PatternDatabase.h:682`][PatternDatabase.h:682]) stores
   $d_\pi \bmod 3$, five residues in a byte as the digits of a number in base 3
   ($3^5 = 243 \le 256$), i.e., $8 / 5 = 1.6$ bits per entry, after
   Breyer and Korf [[25]](Z-bibliography.md#ref-25).
-* `ParityBitEntries` ([`PatternDatabase.h:758`][PatternDatabase.h:758]) stores
+* `ParityBitEntries` ([`PatternDatabase.h:761`][PatternDatabase.h:761]) stores
   $\lfloor d_\pi / 2 \rfloor \bmod 2$, one bit per entry: with the
   parity of $d_\pi$, which is that of $m_\pi$, it gives
   $d_\pi \bmod 4$, as in the 1-bit encoding of Clausecker and
   Reinefeld [[27]](Z-bibliography.md#ref-27).
-* `MinNibbleEntries` ([`PatternDatabase.h:838`][PatternDatabase.h:838]) stores,
+* `MinNibbleEntries` ([`PatternDatabase.h:841`][PatternDatabase.h:841]) stores,
   for each group of $c$ consecutive ranks ($c$ a power of 2,
   `PDBOptions::compress`), the least excess of the group in 4 bits, i.e.,
   $4 / c$ bits per entry: the lossy max-compression of Felner et al.
   [[24]](Z-bibliography.md#ref-24), which here keeps the Manhattan
   distance of each placement exact.
-* `SparseEntries` ([`PatternDatabase.h:940`][PatternDatabase.h:940]) stores a
+* `SparseEntries` ([`PatternDatabase.h:943`][PatternDatabase.h:943]) stores a
   bit per entry that records whether its excess is nonzero, with a directory of
   rank and select of about $0.4$ bits per entry, and the nonzero excesses in 4
   bits each, in the order of their ranks; it is smaller than
@@ -944,11 +957,11 @@ lookups per table ([Proposition 5.13](05-heuristics.md#prop-5-13)).
 We remark that the argument needs adjacent placements to differ by
 exactly one, i.e., the blank ignored (the constructor of `PatternTable`
 refuses a relative encoding with the blank minimized,
-[`PatternDatabase.h:1110`][PatternDatabase.h:1110]). It also needs the
+[`PatternDatabase.h:1113`][PatternDatabase.h:1113]). It also needs the
 heuristic to be the sum of the tables, since from the maximum of two
 sums the change of one table cannot be told; for this reason
 `SlidingTilePDB` refuses a relative encoding with the reflection
-([`PatternDatabase.h:1958`][PatternDatabase.h:1958]).
+([`PatternDatabase.h:1980`][PatternDatabase.h:1980]).
 
 ![Figure 5.9. The value of a placement from its residues modulo 3,
 on the table of [Figure 5.5](05-heuristics.md#fig-5-5). (a) From
@@ -1056,7 +1069,7 @@ of $f$.
 Building the largest tables (the 24-puzzle, the partition 7-8 of the
 15-puzzle) is far more expensive than a search on them; hence, the
 tables are built once and saved. `PatternTable::save()`
-([`PatternDatabase.h:1288`][PatternDatabase.h:1288]) writes a table, in
+([`PatternDatabase.h:1306`][PatternDatabase.h:1306]) writes a table, in
 little-endian order, with a header (the magic `PBeFSPDB`, the version of
 the format, the board, the rule of the blank, the code of the encoding
 and its parameter, the tiles and the goal), the number of the entries,
@@ -1069,7 +1082,7 @@ file half written. Conversely, `load()` rejects, by throwing
 whose checksum differs, or that holds another table (another pattern,
 goal, rule or encoding). With a cache directory (`PDBOptions::cache`),
 `PatternTable::cached()`
-([`PatternDatabase.h:1379`][PatternDatabase.h:1379]) runs Algorithm 5.6,
+([`PatternDatabase.h:1397`][PatternDatabase.h:1397]) runs Algorithm 5.6,
 in which the *file* of a table is the name that `file_name()` derives
 from the board, the rule, the encoding, its parameter, the tiles and a
 checksum of the goal.
@@ -2517,23 +2530,23 @@ reversible, and the least distance of each group of the compressed tables.
 [Grid.h:865-868]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L865-L868
 [Pancake.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Pancake.h
 [PatternDatabase.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h
-[PatternDatabase.h:1110]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1110
-[PatternDatabase.h:1137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1137
-[PatternDatabase.h:1288]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1288
-[PatternDatabase.h:1379]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1379
-[PatternDatabase.h:1504-1507]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1504-L1507
-[PatternDatabase.h:1733]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1733
-[PatternDatabase.h:1935]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1935
-[PatternDatabase.h:1958]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1958
-[PatternDatabase.h:204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L204
-[PatternDatabase.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L243
-[PatternDatabase.h:289]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L289
-[PatternDatabase.h:526]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L526
-[PatternDatabase.h:591]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L591
-[PatternDatabase.h:679]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L679
-[PatternDatabase.h:758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L758
-[PatternDatabase.h:838]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L838
-[PatternDatabase.h:940]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L940
+[PatternDatabase.h:1113]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1113
+[PatternDatabase.h:1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1149
+[PatternDatabase.h:1306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1306
+[PatternDatabase.h:1397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1397
+[PatternDatabase.h:1522-1525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1522-L1525
+[PatternDatabase.h:1755]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1755
+[PatternDatabase.h:1957]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1957
+[PatternDatabase.h:1980]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1980
+[PatternDatabase.h:207]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L207
+[PatternDatabase.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L246
+[PatternDatabase.h:292]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L292
+[PatternDatabase.h:529]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L529
+[PatternDatabase.h:594]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L594
+[PatternDatabase.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L682
+[PatternDatabase.h:761]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L761
+[PatternDatabase.h:841]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L841
+[PatternDatabase.h:943]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L943
 [pdb.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/pdb.sh
 [PDBBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp

@@ -1234,6 +1234,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slow structures or a loaded machine reach between two expansions), and
   test_hda the 15-puzzle with more workers
   than cores
+- the pattern tables of the sliding-tile puzzles with the blank minimized
+  start their breadth-first search from the goal state with the blank in
+  its cell, as in Korf and Felner (AIJ 2002) and Felner, Korf and Hanan
+  (JAIR 2004), and no longer from the goal placement with the blank in any
+  cell, which gave smaller (still admissible) tables: on 10^6 random
+  states of the 15-puzzle the mean of the partition 5-5-5 rises from 39.93
+  to 41.69 without the reflection (41.71 by a search written apart from
+  the library); a pattern of all the tiles but one leaves unreached the
+  placements of no solvable state, which get their Manhattan distance, and
+  the version of the files of the tables is 2, so that the tables cached
+  before are built again
 - the comments of IDAStar (which refuses an anytime search only with a
   weight other than 1), of SymbolicModel::strengthen_from() (whose greedy
   choice of the pattern by size is not the one of SymBA*), of

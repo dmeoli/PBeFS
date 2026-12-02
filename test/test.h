@@ -1085,8 +1085,9 @@ inline GridBoard random_board( int w , int h , double p , std::uint64_t seed ,
 // the distances of the placements of the tiles pat of the 8-puzzle to
 // goal, by a breadth-first search of the abstraction written apart from
 // the library: on the placements alone (the blank ignored), or by a 0-1
-// search on the placements with the cell of the blank, keeping the least
-// distance over the cells of the blank (the blank minimized)
+// search on the placements with the cell of the blank, from the goal with
+// the blank in its cell, keeping the least distance over the cells of the
+// blank (the blank minimized)
 
 inline std::map< std::vector< int > , int > abstract_distances(
  const std::vector< int > & pat , const EightPuzzle::board_type & goal ,
@@ -1102,12 +1103,13 @@ inline std::map< std::vector< int > , int > abstract_distances(
     g.push_back( c );
  std::map< std::pair< std::vector< int > , int > , int > dist;
  std::deque< std::pair< std::vector< int > , int > > q;
- for( int b = 0 ; b < 9 ; ++b )
-  if( minimized && ( std::find( g.begin() , g.end() , b ) == g.end() ) ) {
-   dist[ { g , b } ] = 0;
-   q.push_back( { g , b } );
-   }
- if( ! minimized ) {
+ if( minimized ) {                       // the blank in its goal cell
+  const int b = int( std::find( goal.begin() , goal.end() , 0 ) -
+                     goal.begin() );
+  dist[ { g , b } ] = 0;
+  q.push_back( { g , b } );
+  }
+ else {
   dist[ { g , -1 } ] = 0;
   q.push_back( { g , -1 } );
   }

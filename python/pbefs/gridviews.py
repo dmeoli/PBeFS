@@ -10,8 +10,9 @@
 
 The colors follow the rules of :mod:`pbefs.palette`: a scale of the
 primary for g, the complement (the ochre) for the frontier, the gold for
-the current cell and the path, side_by_side() for the workers up to 4 and
-categorical() beyond.
+the current cell and the path, cased in the ink so that they read on
+every cell, side_by_side() for the workers up to 4 and categorical()
+beyond.
 """
 
 from __future__ import annotations
@@ -87,15 +88,19 @@ def _cells(grid, size, x0, y0, fill_of):
 
 
 def _path(grid, path, size, x0, y0, color, width=3):
+    """The path as a line of the color over a casing of the ink, so that
+    it reads on every cell."""
     pts = " ".join(
         f"{x0 + (x + 0.5) * size:.1f},{y0 + (y + 0.5) * size:.1f}"
         for x, y in path
     )
-    return (
-        f'<polyline points="{pts}" fill="none" stroke="{color}" '
-        f'stroke-width="{width}" stroke-linejoin="round" '
+    case = width + 2 * max(1.0, 0.3 * width)
+    line = (
+        f'<polyline points="{pts}" fill="none" stroke="{{}}" '
+        f'stroke-width="{{:.1f}}" stroke-linejoin="round" '
         f'stroke-linecap="round"/>'
     )
+    return line.format(colors()["ink"], case) + line.format(color, width)
 
 
 def _ends(grid, size, x0, y0, p):
@@ -166,7 +171,9 @@ def grid_race_svg(reps, j, k, count):
             x, y = grid.decode(r.ex_cells[min(e, r.n - 1)])
             out.append(
                 f'<rect x="{x0 + x * size:.1f}" y="{y0 + y * size:.1f}" '
-                f'width="{size:.1f}" height="{size:.1f}" fill="{p["gold"]}"/>'
+                f'width="{size:.1f}" height="{size:.1f}" '
+                f'fill="{p["gold"]}" stroke="{p["ink"]}" '
+                f'stroke-width="{max(1.0, size / 6):.1f}"/>'
             )
         out.append(_ends(grid, size, x0, y0, p))
         m = min(e, r.n - 1) + 1

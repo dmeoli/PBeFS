@@ -5,7 +5,10 @@ A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`
 or :class:`Grid`; :func:`astar` (weighted with a weight), :func:`dijkstra`,
 :func:`greedy`, :func:`idastar` and :func:`hda` run a search on it and
 return a :class:`Result`, whose ``trace`` holds the events recorded by the
-TraceRecorder of PBeFS, a NumPy array per field.
+TraceRecorder of PBeFS, a NumPy array per field. A :class:`Replanner`
+keeps an incremental search on a grid (LPA*, D* Lite, HD-LPA*, HD-D*
+Lite) between the changes of its cells and the moves of its robot, or runs
+A* from scratch at each of them, to compare with it.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ __all__ = [
     "EightPuzzle",
     "FifteenPuzzle",
     "Grid",
+    "Replanner",
     "Result",
     "Trace",
     "astar",
@@ -529,3 +533,62 @@ def hda(
     o = _options("hda", threads, dist, executor, slice, batch, cap, limit,
                  events=events)
     return _result(f"HDA*[{dist}]", domain, domain._run(o))
+
+
+INCREMENTAL = {
+    "astar": "A* from scratch",
+    "lpa": "LPA*",
+    "dstarlite": "D* Lite",
+    "hdlpa": "HD-LPA*",
+    "hddstarlite": "HD-D* Lite",
+}
+
+
+class Replanner:
+    """A search on a grid kept between its solves: ``lpa`` (LPA*, from the
+    start of the grid), ``dstarlite`` (D* Lite, from the robot), ``hdlpa``
+    and ``hddstarlite`` (the same with ``threads`` workers, where threads
+    can be started) repair the last search after the cells changed by
+    :meth:`set_cell` and the moves of :meth:`move_to`; ``astar`` runs A*
+    from the robot from scratch at each :meth:`solve`. The heuristic is the
+    distance with the moves of the grid, and a free cell may not get a cost
+    below the least of the grid, for which it was made. The trace of a
+    solve holds its events, the right-hand sides set by the repair
+    (``update``) included; the stats have the counters of the incremental
+    searches too (``under``, ``rescans``, ``delta``, ``restarts``)."""
+
+    def __init__(self, grid, algo: str = "dstarlite", threads: int = 4, *,
+                 batch: int = 1, cap: int = 1 << 20, limit: int = 0,
+                 events=None):
+        if algo not in INCREMENTAL:
+            raise ValueError(f"unknown incremental search {algo}")
+        o = _options(algo, threads, batch=batch, cap=cap, limit=limit,
+                     events=events)
+        o.block = grid.block
+        (sx, sy), (gx, gy) = grid.start, grid.goal
+        self.grid, self.algo, self.robot = grid, algo, tuple(grid.start)
+        self.name = INCREMENTAL[algo] + (
+            f" ({threads} workers)" if algo.startswith("hd") else ""
+        )
+        self._r = _core.make_replanner(grid.rows, sx, sy, gx, gy, grid.moves,
+                                       o)
+
+    def solve(self) -> Result:
+        """The shortest path with the cells as they are now, from the
+        start (LPA*, HD-LPA*) or from the robot."""
+        return _result(self.name, self.grid, self._r.solve())
+
+    def set_cell(self, cell, cost: int) -> None:
+        """Gives the cell (x, y) the cost (0 blocks it)."""
+        x, y = cell
+        self._r.set_cell(int(x), int(y), int(cost))
+
+    def move_to(self, cell) -> None:
+        """Moves the robot to the cell (x, y); LPA* and HD-LPA* keep their
+        start."""
+        x, y = cell
+        self._r.move_to(int(x), int(y))
+        self.robot = (int(x), int(y))
+
+    def __repr__(self):
+        return f"Replanner({self.name}, robot {self.robot})"

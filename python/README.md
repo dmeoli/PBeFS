@@ -2,8 +2,10 @@
 
 The Python interface of PBeFS, by nanobind: A*, IDA* and HDA* of the library
 on the sliding-tile puzzles and on grid maps, each returning its result with
-the trace of its events (the TraceRecorder of PBeFS) as NumPy arrays, and the
-widgets of the notebooks in `notebooks/`.
+the trace of its events (the TraceRecorder of PBeFS) as NumPy arrays, the
+incremental searches (LPA*, D* Lite, HD-LPA*, HD-D* Lite) kept by a
+`Replanner` between the changes of a grid, and the widgets of the notebooks
+in `notebooks/`.
 
 ```bash
 pip install .            # from the root of the repository

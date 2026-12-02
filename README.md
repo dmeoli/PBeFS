@@ -56,8 +56,11 @@ workers in turns on one thread (`InterleavedExecutor`), the same at every run.
 the 8-puzzle of figure 3.28 of Russell and Norvig, `search-grid.ipynb`
 Dijkstra's algorithm, A*, weighted A*, GBFS and IDA* on grid maps and a
 maze, `hda-distributions.ipynb` the work distributions of HDA* with 4 to 16
-workers, and `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
-the pattern databases 5-5-5 and 6-6-3.
+workers, `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
+the pattern databases 5-5-5 and 6-6-3, and `search-fog.ipynb` a robot that
+sees only the cells near it and replans with D* Lite (HD-D* Lite where
+threads can be started) and with A* from scratch, and walls added by a click
+that LPA* repairs.
 
 <img src="docs/images/8puzzle-race.gif" width="620"
      alt="A*, IDA* and HDA* on the 8-puzzle">
@@ -81,6 +84,13 @@ cells shaded by g and the frontier in the complement.
 
 HDA* with 4 workers and the distributions Z, A, H and P, each cell coloured by
 the worker that expands it.
+
+<img src="docs/images/fog-replanning.gif" width="760"
+     alt="A robot in the fog: D* Lite against A* from scratch">
+
+A robot that sees only the cells near it replans at every step: D* Lite
+expands the cells whose distance the walls just seen have changed, A* from
+scratch the whole region before the robot again.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

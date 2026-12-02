@@ -35,6 +35,9 @@ python -m pip download --quiet --no-deps --only-binary=:all: \
 rm -rf "$HERE/content"
 mkdir -p "$HERE/content"
 cp "$ROOT"/notebooks/*.ipynb "$HERE/content/"
+if [ -d "$ROOT/notebooks/traces" ]; then
+    cp -r "$ROOT/notebooks/traces" "$HERE/content/"
+fi
 cd "$HERE"
 python - "$wheel" <<'PY'
 import json, sys

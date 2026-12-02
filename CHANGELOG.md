@@ -22,7 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cells by the distributions of HDA*, the reading and writing of the
   traces of tools/TraceSearch, the widgets of the notebooks and their
   palette; the notebooks search-8puzzle, search-grid, hda-distributions and
-  search-15puzzle in notebooks/; the site of
+  search-15puzzle in notebooks/; the Replanner of pbefs, which keeps LPA*,
+  D* Lite, HD-LPA* and HD-D* Lite on a grid between the changes of its
+  cells and the moves of its robot (or runs A* from scratch at each), with
+  the right-hand sides of the repairs in the trace, pbefs.fog with the walk
+  of a robot in the fog and the board where a click adds a wall, and the
+  notebook search-fog; the site of
   JupyterLite in lite/ with the WebAssembly wheel built by pyodide-build,
   checked in a headless Chromium by lite/verify_browser.py and built by the
   workflow of the documentation; the environment of Binder in binder/

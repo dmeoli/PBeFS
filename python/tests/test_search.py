@@ -100,3 +100,47 @@ def test_15puzzle_pdb():
         assert p.heuristics([p.goal()]) == [0]
         costs.add(pbefs.astar(p, cap=1).cost)
     assert costs == {28}
+
+
+def test_replanner_walls():
+    g = pbefs.Grid.open(20, walls=[(x, 9) for x in range(3, 17)])
+    algos = ["lpa", "astar"] + (["hdlpa"] if pbefs.HAS_THREADS else [])
+    reps = [pbefs.Replanner(g, a, 3) for a in algos]
+    first = [r.solve() for r in reps]
+    assert all(abs(x.cost - first[0].cost) < 1e-9 for x in first)
+    walls = set()
+    for cell in [(10, 3), (2, 9), (17, 9), (0, 5), (10, 3)]:
+        cost = 1 if cell in walls else 0
+        (walls.discard if cost else walls.add)(cell)
+        for r in reps:
+            r.set_cell(cell, cost)
+        res = [r.solve() for r in reps]
+        assert all(x.status == res[1].status for x in res)
+        if res[1].solved:
+            assert all(abs(x.cost - res[1].cost) < 1e-9 for x in res)
+    lpa = reps[0].solve()
+    assert lpa.stats["expanded"] == 0  # nothing changed since
+    with pytest.raises(ValueError):
+        reps[0].move_to((1, 1))
+    with pytest.raises(ValueError):
+        reps[0].set_cell(g.goal, 0)
+
+
+def test_fog_walk():
+    from pbefs import fog
+
+    maze = pbefs.Grid.maze(21, seed=3, moves=8, loops=0.15)
+    algos = ["dstarlite", "astar"] + (
+        ["hddstarlite"] if pbefs.HAS_THREADS else []
+    )
+    w = fog.fog_walk(maze, algos, radius=2)
+    assert w.agree() and w.steps[-1].robot == maze.goal
+    assert w.steps[0].robot == maze.start
+    t = w.totals()
+    assert t[0] < t[1]  # D* Lite expands less than A* from scratch
+    back = fog.FogWalk.from_json(w.to_json())
+    assert back.totals() == t and len(back.steps) == len(w.steps)
+    for j in (0, len(w.steps)):
+        assert "<svg" in fog.fog_svg(w, j)
+    with pytest.raises(ValueError):
+        fog.fog_walk(maze, ["lpa"])

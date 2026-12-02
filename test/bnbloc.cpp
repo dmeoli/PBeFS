@@ -500,14 +500,15 @@ void test_bb_affinity( const std::string & )
                              ", tree of seed " + std::to_string( t.seed ) +
                              ex;
      // at most scan nodes of the queue or batch local ones looked at
-     // per extraction; some moves with one worker, while with more each
-     // worker may evaluate a single node of these small trees, and none of
-     // them move
+     // per extraction; some moves as soon as a worker evaluates two
+     // nodes, which happens when the nodes evaluated outnumber the workers
+     // (with more workers than that on these small trees each may evaluate
+     // a single node, and none of them move)
      const std::uint64_t ext = s.stats.evaluated +
                                s.stats.pruned_extracted;
      check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
             ( s.bound == opt ) && s.node && ( worst.load() <= opt ) &&
-            ( ( p > 1 ) || ( s.stats.moved > 0 ) ) &&
+            ( ( s.stats.evaluated <= p ) || ( s.stats.moved > 0 ) ) &&
             ( s.stats.scanned <= std::max( o.locality.locked_scan ,
                                            o.batch ) * ext ) &&
             ( ( v > 0 ) || ( s.stats.scanned == 0 ) ) &&

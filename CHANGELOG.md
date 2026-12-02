@@ -1222,6 +1222,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- AffinityBranchAndBound takes a node of the local queue only if one is
+  still within the window when the queue is scanned: the window was read
+  twice, the second time with the incumbent that another worker may have
+  lowered meanwhile, and with no node left in it the worker read past the
+  end of its queue (a heap-buffer-overflow under ASan, trails leaked and,
+  in the release builds, a crash in the release of a trail in about one
+  run of bb-affinity-thread in 300); the test of the affinity asks for
+  some moves whenever the nodes evaluated outnumber the workers
+
 - HDAStar, HDLPAStar, TDS, HDGBFS and HDMOAStar no longer run away when
   their workers outnumber the cores: on the bounded channels of the mailbox
   a receiver that does not run lets its channel fill, and the sender piled

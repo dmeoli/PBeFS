@@ -612,11 +612,15 @@ class AffinityBranchAndBound {
      continue;
      }
     if( ! v_local.empty() ) {
+     // pick() reads the window again, with the incumbent that another
+     // worker may have lowered since near(): no node may be left in it,
+     // and then the pool is looked at as if none had been
      const Value base = std::min( lb , f_sh.best_bound() );
-     if( near( lb , base ) ) {
-      leave();
-      return( raise( take( pick( base ) ) ) );
-      }
+     if( near( lb , base ) )
+      if( const std::size_t c = pick( base ) ; c < v_local.size() ) {
+       leave();
+       return( raise( take( c ) ) );
+       }
      }
     if( f_sh.feed && f_sh.feed->ready() ) {
      std::lock_guard< Lock > guard( f_sh.lock );

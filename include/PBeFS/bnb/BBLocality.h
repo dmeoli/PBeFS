@@ -190,20 +190,23 @@ inline double bb_near_bound( const BBTrail * a , const BBTrail * b )
  }
 
 /*--------------------------------------------------------------------------*/
-/// waits on cv, under lock, at most t for flag to be set
-/** Not a template, so that the waiting by time of the standard library is
- * instantiated where this header is compiled: an importer of the module of
- * PBeFS that instantiated it in a template would not see the operators of
- * std::chrono with g++ 15. */
 
-inline void wait_for_flag( std::condition_variable & cv ,
-                           std::unique_lock< std::mutex > & lock ,
-                           std::chrono::microseconds t ,
-                           const std::atomic< bool > & flag ) {
- cv.wait_for( lock , t , [ & ] {
-  return( flag.load( std::memory_order_relaxed ) );
-  } );
- }
+namespace detail {
+ /// waits on cv, under lock, at most t for flag to be set
+ /** Not a template, so that the waiting by time of the standard library is
+  * instantiated where this header is compiled: an importer of the module
+  * of PBeFS that instantiated it in a template would not see the operators
+  * of std::chrono with g++ 15. */
+
+ inline void wait_for_flag( std::condition_variable & cv ,
+                            std::unique_lock< std::mutex > & lock ,
+                            std::chrono::microseconds t ,
+                            const std::atomic< bool > & flag ) {
+  cv.wait_for( lock , t , [ & ] {
+   return( flag.load( std::memory_order_relaxed ) );
+   } );
+  }
+}  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS BBFeed ------------------------------*/
@@ -317,7 +320,7 @@ class BBFeed {
 
  void wait( std::chrono::microseconds t ) const {
   std::unique_lock< std::mutex > lock( f_m );
-  wait_for_flag( f_cv , lock , t , f_ready );
+  detail::wait_for_flag( f_cv , lock , t , f_ready );
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/

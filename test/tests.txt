@@ -88,7 +88,7 @@ bb-throw-thread     -         an evaluator that throws, every scheme and search
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
-bb-affinity-thread  -         the affinity, locality and feeds, 1 to 8 workers
+bb-affinity-thread  -         the affinity, locality and feeds, 1 to 16 workers
 bb-checkpoint       -         a search in segments, and resumed from a file
 bb-domains          -         cliques, subgraphs, QAPLIB, Taillard and UTS
 bb-inc              -         the incremental B&B against a search from the root

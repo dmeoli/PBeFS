@@ -480,7 +480,7 @@ void test_bb_affinity( const std::string & )
   t.eager = t.values = true;
   const long opt = tree_optimum( t , t.root() );
   for( const std::string scheme : { "shared" , "stealing" , "affinity" } )
-   for( const unsigned p : { 1u , 2u , 4u , 8u } )
+   for( const unsigned p : { 1u , 2u , 4u , 8u , 16u } )
     for( const int v : { 0 , 1 , 2 } ) {
      BasicParallelBBOptions< long > o;
      o.threads = p;

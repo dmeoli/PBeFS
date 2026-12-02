@@ -1203,12 +1203,12 @@ IDA* generates on the problems 1, 3, 4 and 5 of Table 2 of [[23]](#ref-23)
 2899007625 nodes of that table. However, the 50 instances of
 `data/24-puzzle/instances50.txt` are beyond the reach of a benchmark, since
 with the blank ignored IDA* solves only one of them within $10^9$ expansions
-(cost 82, with $6.5 \cdot 10^8$ expansions). `tools/bench/pdb.sh` therefore solves the 50
-instances of `PDBBench --walk 150`, i.e., the ends of random walks of 150 moves
-of the blank from the goal (the $i$-th seeded by $i$), with at most $10^{10}$
-expansions each. Of them, 49 are solved, with optimal costs from 50 to 84 and
-$4.7 \cdot 10^{10}$ expansions in all (the median being $3.5 \cdot 10^7$),
-while instance 36 exceeds the limit. In the following table these 49 instances
+(cost 82, with $6.5 \cdot 10^8$ expansions). `tools/bench/pdb.sh` therefore
+solves the 50 instances of `PDBBench --walk 150`, i.e., the ends of random
+walks of 150 moves of the blank from the goal (the $i$-th seeded by $i$), with
+at most $10^{10}$ expansions each. Of them, 49 are solved, with optimal costs
+from 50 to 84 and $4.7 \cdot 10^{10}$ expansions in all (the median being $3.5
+\cdot 10^7$), while instance 36 exceeds the limit. In the following table these 49 instances
 are grouped by their optimal cost ("optimal cost"). For each group one has the
 number of its instances ("instances") and the least, the mean and the largest
 number of nodes that IDA* expands on one of them.

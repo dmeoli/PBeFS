@@ -4234,7 +4234,7 @@ and `--unit` the hubs, `--mode` the mode, and `--prune` the option
 graph `brock200_1` with `prune_level`, the quadratic assignment `nug12` and the
 flowshop `ta001` with the two-machine bound, each with its optimum plus 1 as
 the initial incumbent, and the tree T1 of UTS in the mode `enumerate`. With the
-optimum given, by [Propositions 13.32](#prop-13-32) and [13.40](#prop-13-39)
+optimum given, by [Propositions 13.32](#prop-13-32) and [13.39](#prop-13-39)
 the nodes evaluated by the skeletons and by the intervals do not depend on the
 number of the workers, and the times measure only the exploration. We measure
 the time as for Table 13.4, and write the counter `recomputed` of each run

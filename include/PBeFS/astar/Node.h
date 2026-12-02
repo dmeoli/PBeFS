@@ -226,7 +226,11 @@ template< class NodeT >
 /// the states from the root to goal of the ReversibleDomain d, from goal
 /// backward: the parent of a state is its predecessor by the op of its
 /// node, whose node find( state ) gives, down to the root, whose op is
-/// no_op; throws std::logic_error if a node is missing
+/// no_op. The node of a state is the one of least g among its copies, if
+/// it has several (one per worker of HDAStar with a RandomDistribution),
+/// since the op of another copy may lead back to a state of the path.
+/// Throws std::logic_error if a node is missing or the walk comes back to
+/// a state, compared with a mark moved at the powers of 2 of the steps
 
 template< ReversibleDomain D , class NodeT , class Find >
 [[nodiscard]] std::vector< state_t< D > > trace_back( const D & d ,
@@ -234,8 +238,18 @@ template< ReversibleDomain D , class NodeT , class Find >
                                                       Find && find )
 {
  std::vector< state_t< D > > path{ goal->state };
+ state_t< D > mark = goal->state;     // moved at the steps 2^k
+ std::size_t power = 1 , lambda = 0;
  for( const NodeT * n = goal ; n->op != no_op ; ) {
   path.push_back( d.predecessor( n->state , n->op ) );
+  if( path.back() == mark )
+   throw( std::logic_error( "trace_back: the path comes back to a "
+                            "state" ) );
+  if( ++lambda == power ) {
+   mark = path.back();
+   power *= 2;
+   lambda = 0;
+   }
   n = find( path.back() );
   if( ! n )
    throw( std::logic_error( "trace_back: a state of the path has no "

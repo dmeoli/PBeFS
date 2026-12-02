@@ -754,14 +754,20 @@ flip). On such a domain the node of `AStar` and `HDAStar` is by default a
 example above), and `trace_back` rebuilds the path from the goal $t$ backward:
 the parent of a state $v \neq s_0$ is the predecessor of $v$ by the operator of
 its node, whose node is found again in CLOSED, down to $s_0$, whose operator is
-`no_op`. The walk visits exactly the nodes that the pointers would: a node gets
-its operator only together with its $g$ and with the parent that the pointer
-would record (line 10 of Algorithm 3.7), and the predecessor of $v$ by that
-operator is the state of that parent. Hence, the path is the one of
-`trace_path`, at the price of a lookup in CLOSED per state of the path, i.e.,
-of $O(d)$ lookups for a path of $d$ moves, once per search. The search tree is
-thus kept in a few bits of operator per node instead of in pointers of 64
-bits; `search_node_t` chooses the node of a domain, and the concept
+`no_op`. A node gets its operator only together with its $g$ and with the
+parent that the pointer would record (line 10 of Algorithm 3.7), and the
+predecessor of $v$ by that operator is the state of that parent, whose $g$ is
+then at most $g(v) - c$ and can only decrease afterwards (when it does, the
+walk follows the better path of the parent, which the pointer would not).
+When a state has several nodes, as in the workers of HDA$^*$ with an owner
+drawn at random ([§9.4](09-hash-distributed.md#sec-9-4)), the lookup takes
+the one of least $g$, since the operator of another one may lead back to a
+state already on the path; `trace_back` throws if the walk comes back to a
+state, which it finds in constant space by comparing each state with one
+marked at the steps $2^k$. The price is a lookup in CLOSED per state of the
+path, i.e., $O(d)$ lookups for a path of $d$ moves, once per search. The search
+tree is thus kept in a few bits of operator per node instead of in pointers of
+64 bits; `search_node_t` chooses the node of a domain, and the concept
 `ParentNode` (a node type with the field `parent`) selects, at compile time,
 the way of rebuilding the path in `path_to`, as well as the code of the two
 functions through which the searches write a node without knowing its type,

@@ -274,7 +274,8 @@ comment below on the lines that are not those of A$^*$.
   `ReversibleDomain` the node has no pointer and the message carries only
   the operator (24 bytes instead of 40 on the 15-puzzle):
   the path is then rebuilt backward by the predecessors, each state looked
-  up in CLOSED of the workers, again after they have returned
+  up in CLOSED of the workers, again after they have returned, and taken
+  from the one whose node has the least $g$ when more of them store it
   ([§3.7](03-data-structures.md#sec-3-7)).
 
 As the sequential search, HDA$^*$ skips the move back to the parent in an
@@ -1506,7 +1507,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:391`][HDAStar.h:391]
+  each worker is aligned to a cache line ([`HDAStar.h:395`][HDAStar.h:395]
   and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1755,7 +1756,7 @@ hand-made projection.
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
 [HDAStar.h:222-295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L222-L295
-[HDAStar.h:391]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L391
+[HDAStar.h:395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L395
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125

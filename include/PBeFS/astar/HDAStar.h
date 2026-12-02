@@ -358,13 +358,17 @@ class HDAStar {
    }
   st.sent_bytes = st.sent * sizeof( Msg );
   sol.improvements = std::move( sh.improvements );
-  // the node of a state in CLOSED of any worker, once they have finished
+  // the node of least g of a state in CLOSED of the workers, once they
+  // have finished, since a distribution with per_worker may leave a copy
+  // of it in more of them [see trace_back()]
   const auto find = [ & ]( const State & t ) -> const NodeT * {
    const std::uint64_t h = f_domain.hash( t );
+   const NodeT * best = nullptr;
    for( auto & x : w )
     if( const NodeT * n = x->f_table.find( t , h ) )
-     return( n );
-   return( nullptr );
+     if( ( ! best ) || ( n->g < best->g ) )
+      best = n;
+   return( best );
    };
   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain , [ & ]( const NodeT * goal ) {

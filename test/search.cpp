@@ -116,6 +116,52 @@ static void check_predecessors( const D & d , int n , unsigned seed ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the path rebuilt backward when a state has two nodes, as in two workers
+// of HDA* with a RandomDistribution: the root s and a copy of it reached
+// back from its successor u, whose op leads to u again; with the copy of
+// least g the path is s, u, with the other one trace_back() throws instead
+// of going round s, u for ever
+
+static void check_trace_back( void )
+{
+ using N = CompactNode< EightPuzzle::state_type , int >;
+ const EightPuzzle d( EightPuzzle::korf_goal() );
+ const auto s = d.initial_state();
+ std::vector< std::pair< EightPuzzle::state_type , std::uint8_t > > kids;
+ d.for_each_successor( s , d.heuristic( s ) , no_op ,
+                       [ & ]( const auto & t , int , int , std::uint8_t o ) {
+  kids.emplace_back( t , o );
+  } );
+ const auto u = kids.front().first;
+ std::uint8_t back = no_op;
+ d.for_each_successor( u , d.heuristic( u ) , no_op ,
+                       [ & ]( const auto & t , int , int , std::uint8_t o ) {
+  if( t == s )
+   back = o;
+  } );
+ const N root{ s , 0 , 0 , true , true , no_op , 0 };
+ const N copy{ s , 2 , 0 , true , true , back , 0 };
+ const N goal{ u , 1 , 0 , true , true , kids.front().second , 0 };
+ const auto least = [ & ]( const auto & t ) -> const N * {
+  return( t == s ? &root : ( t == u ? &goal : nullptr ) );
+  };
+ const auto stale = [ & ]( const auto & t ) -> const N * {
+  return( t == s ? &copy : ( t == u ? &goal : nullptr ) );
+  };
+ const auto path = trace_back( d , &goal , least );
+ check( ( path.size() == 2 ) && ( path[ 0 ] == s ) && ( path[ 1 ] == u ) ,
+        "trace_back: the path through the copy of least g" );
+ bool thrown = false;
+ try {
+  static_cast< void >( trace_back( d , &goal , stale ) );
+  }
+ catch( const std::logic_error & ) {
+  thrown = true;
+  }
+ check( thrown , "trace_back: a copy whose op leads back throws" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the layouts of A* on the reversible domains (the 8-puzzle, the 15-puzzle,
 // the grids, the pancakes) and on one that is not (the map of Romania)
 
@@ -126,6 +172,7 @@ void test_layout( const std::string & data )
                 ReversibleDomain< PancakePuzzle< 12 > > );
  static_assert( sizeof( CompactNode< FifteenPuzzle::state_type , int > ) <
                 sizeof( Node< FifteenPuzzle::state_type , int > ) );
+ check_trace_back();
  const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
  std::size_t k = 0;
  for( const auto & [ s , dst ] : dist )

@@ -179,9 +179,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BS* of Kwa (AIJ 1989) among the bidirectional searches of BiBestFirst
   (BiPriority::bs, bsstar(), AStarBench --algo bs): the priority f, the
   direction of fewer open nodes and the stopping rule of Pohl, on the
-  screening, trimming and nipping that BiFronts already does; on the
-  15-puzzle it expands within a few nodes of the BSStar of HOG2, and the
-  case bidir checks it with the other bidirectional searches
+  screening, trimming and nipping that BiFronts already does; on the 100
+  instances of Korf it expands 12141623 nodes on average, 1.2% more than
+  the BS* of Chen et al. (IJCAI 2017, Table 1), and the case bidir checks
+  it with the other bidirectional searches
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

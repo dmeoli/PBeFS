@@ -60,6 +60,7 @@
  *               vertices of the clique                     (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
  *     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
+ *     --kbranch binary | nary: the branching of the knapsack (binary)
  *     --bound   1 | 2: the bound of the flowshop           (2)
  *     --branch  forward | backward | alternate | dynamic (or
  *               min_branch) | max_sum | min_min: the flowshop (forward)
@@ -209,7 +210,8 @@ static std::map< std::string , std::string > opt = {
  { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
- { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } };
+ { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
+ { "kbranch" , "binary" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -691,6 +693,7 @@ static BasicKnapsack< V > random_knapsack(
                                        std::stol( f[ 2 ] ) ,
                                        std::uint64_t( seed ) );
  kp.martello_toth = opt[ "kbound" ] == "mt";
+ kp.nary = opt[ "kbranch" ] == "nary";
  return( kp );
  }
 
@@ -775,6 +778,7 @@ int main( int argc , char * argv[] )
                                                 std::size_t( seed ) , & z );
      kp.martello_toth = opt[ "kbound" ] == "mt";
      kp.explicit_children = ex;
+     kp.nary = opt[ "kbranch" ] == "nary";
      if( kp.optimum() != z )
       throw( std::runtime_error( "the optimum of the file is not that of "
                                  "the dynamic program" ) );

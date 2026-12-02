@@ -387,7 +387,13 @@ fraction that fills $\bar{r}$) and $P + p_c - (w_c - \bar{r}) \, p_{c-1} /
 w_{c-1}$ (the item $c$ taken, the item before it giving back what is missing),
 $P$ being the profit of the node and of the items before $c$; each term bounds
 the values of one of the two subproblems, and both are at most the bound of
-Dantzig. The branching is the
+Dantzig. With `nary`, a node has instead a child for each free item $i$ that
+fits, which takes $i$ and leaves out the free items before it, with its own
+bound as estimate; this is the tree of the subsets by their next item, which
+the skeletons of Archibald et al. [[67]](Z-bibliography.md#ref-67) search, and
+in which a chain of items left out is a single edge (each subset is still the
+node of exactly one path, so that (A1) holds). The branching of the binary tree
+is the
 following (`branch()` in [`Knapsack.h`][Knapsack.h]), where `sink` is the
 function of [§13.1](#sec-13-1) and $\infty$ is the infinity of the
 maximization, i.e., an estimate that leaves the child with the bound of its

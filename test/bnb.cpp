@@ -839,7 +839,8 @@ void test_bb_domains( const std::string & data )
   }
 
  // the bound U2 of Martello and Toth: between the optimum and the bound of
- // Dantzig at every node of a search, and the optimum by each selection
+ // Dantzig at the root, and the optimum by each selection, in the binary
+ // tree and in the tree of the subsets by their next item
  for( std::uint64_t h = 1 ; h <= 6 ; ++h ) {
   BasicKnapsack< long > k = BasicKnapsack< long >::random( int( h % 3 ) ,
                                                           30 , 200 , h );
@@ -855,20 +856,24 @@ void test_bb_domains( const std::string & data )
          std::to_string( ek.bound ) + " between the optimum " +
          std::to_string( opt ) + " and Dantzig " +
          std::to_string( ed.bound ) );
-  for( const Selection sel : { Selection::best_first ,
-                               Selection::depth_first ,
-                               Selection::breadth_first } ) {
-   BasicBBOptions< long > q;
-   q.selection = sel;
-   const auto r = branch_and_bound( k , q );
-   const auto rr = branch_and_bound( d , q );
-   check( ( r.value == opt ) && k.check( *r.node , r.value ) &&
-          ( rr.value == opt ) ,
-          "knapsack " + std::to_string( h ) + " with U2, selection " +
-          std::to_string( int( sel ) ) + ": " +
-          std::to_string( r.stats.evaluated ) + " evaluations, " +
-          std::to_string( rr.stats.evaluated ) + " with Dantzig" );
-   }
+  for( const bool nary : { false , true } )
+   for( const Selection sel : { Selection::best_first ,
+                                Selection::depth_first ,
+                                Selection::breadth_first } ) {
+    k.nary = nary;
+    d.nary = nary;
+    BasicBBOptions< long > q;
+    q.selection = sel;
+    const auto r = branch_and_bound( k , q );
+    const auto rr = branch_and_bound( d , q );
+    check( ( r.value == opt ) && k.check( *r.node , r.value ) &&
+           ( rr.value == opt ) && d.check( *rr.node , rr.value ) ,
+           "knapsack " + std::to_string( h ) + " with U2" +
+           ( nary ? ", the subsets by their next item" : "" ) +
+           ", selection " + std::to_string( int( sel ) ) + ": " +
+           std::to_string( r.stats.evaluated ) + " evaluations, " +
+           std::to_string( rr.stats.evaluated ) + " with Dantzig" );
+    }
   }
 
  // the common subgraphs: against the cliques of the modular product

@@ -82,7 +82,11 @@ namespace PBeFS_di_unipi_it
  * that is found infeasible when it is evaluated if it does not fit. With
  * an integer type V the bound is rounded down, which is still a bound since
  * the profits are integer, so that a node whose bound rounds down to the
- * incumbent is pruned. With martello_toth, the bound is the U2 of Martello
+ * incumbent is pruned. With nary, a node has instead a child for each item
+ * i not fixed that fits, which takes it and leaves out the items between
+ * the fixed ones and i, with its own bound as estimate: the tree of the
+ * subsets by their next item, in which a chain of items left out is one
+ * edge. With martello_toth, the bound is the U2 of Martello
  * and Toth (1977), the larger of those of the two subproblems that leave
  * out and that take the critical item, each relaxed as by Dantzig, which is
  * at most that of Dantzig. The nodes travel between the processes of MPI by
@@ -109,6 +113,7 @@ struct BasicKnapsack {
  long cap = 0;                    ///< the capacity
  bool explicit_children = false;  ///< own bounds, infeasible children
  bool martello_toth = false;      ///< the bound U2 of Martello and Toth
+ bool nary = false;               ///< a child for each next item taken
 
  node_type root( void ) const {
   node_type n;
@@ -170,9 +175,24 @@ struct BasicKnapsack {
  void branch( const node_type & n , F && f ) const {
   if( n.k == p.size() )
    return;
+  const V none = BBValueTraits< V >::infinity();
+  if( nary ) {
+   // the child of i takes the item i, leaves out the items k to i - 1 and
+   // fixes the items up to i, with its own bound as estimate
+   for( std::size_t i = n.k ; i < p.size() ; ++i )
+    if( n.weight + w[ i ] <= cap ) {
+     node_type t = n;
+     t.k = i + 1;
+     t.weight += w[ i ];
+     t.profit += p[ i ];
+     t.x[ i ] = 1;
+     const V bt = evaluate( t ).bound;
+     f( std::move( t ) , bt );
+     }
+   return;
+   }
   // the item k taken first and left out last, so that with ties a depth
   // first search goes on with the item taken, as the greedy order does
-  const V none = BBValueTraits< V >::infinity();
   const auto bound = [ & ]( node_type & x ) {
    if( ! explicit_children )
     return( none );

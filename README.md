@@ -1575,7 +1575,8 @@ options there, e.g., `--algo gbfs --eval lazy --queues best:0,pref:0 --boost
 1000` for the first phase of LAMA, or `--algo pgbfs --rule obat --sge 1`.
 `BranchAndBoundBench` does the same for each scheme of the branch-and-bound, on
 random 0-1 knapsacks or those of the files of Pisinger, by the bound of Dantzig
-or the $U_2$ of Martello and Toth [[210]](#ref-210)
+or the $U_2$ of Martello and Toth [[210]](#ref-210), in the binary tree or in the
+tree of the subsets by their next item
 (`include/PBeFS/bnb/Knapsack.h`), on the traveling
 salesperson problem (the tree of the partial tours, bounded by the minimum
 spanning tree) and on the domains of the layer (the trees of UTS, the DIMACS

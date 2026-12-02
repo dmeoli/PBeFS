@@ -275,6 +275,37 @@ void test_hda( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* on the InterleavedExecutor: the cases of test_hda(), and, on the
+// 15-puzzle, the same counters at every run, for 1 to 8 workers and slices
+// of 1 and 64 turns
+
+void test_hda_interleaved( const std::string & data )
+{
+ test_hda< InterleavedExecutor >( data );
+ const auto inst = korf( data );
+ const auto & ki = inst[ easy_korf[ 0 ] - 1 ];
+ const FifteenPuzzle d( ki.board );
+ const ZobristDistribution< FifteenPuzzle > z( d );
+ for( unsigned p : { 1u , 2u , 4u , 8u } )
+  for( unsigned slice : { 1u , 64u } ) {
+   const std::string tag = " p " + std::to_string( p ) + ", slice " +
+                           std::to_string( slice );
+   ParallelOptions o;
+   o.threads = p;
+   InterleavedExecutor ex( p , slice );
+   HDAStar< FifteenPuzzle , decltype( z ) , InterleavedExecutor > s( d , z ,
+                                                                    o );
+   s.set_executor( ex );
+   const auto a = s.solve();
+   const auto b = s.solve();
+   check_solution( d , a , ki.cost , "HDA*[Z] interleaved" + tag );
+   check( a.stats.expanded_by == b.stats.expanded_by ,
+          "HDA*[Z] interleaved, the same expansions per worker at every "
+          "run" + tag );
+   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // SPA* with 1 to 8 workers, on the given runtime
 
 template< class Executor >
@@ -533,6 +564,7 @@ void test_pase( const std::string & )
 /*--------------------------------------------------------------------------*/
 
 template void test_hda< ADS::ThreadPool >( const std::string & );
+template void test_hda< InterleavedExecutor >( const std::string & );
 template void test_spa< ADS::ThreadPool >( const std::string & );
 template void test_mqa< ADS::ThreadPool >( const std::string & );
 template void test_pbnf< ADS::ThreadPool >( const std::string & );

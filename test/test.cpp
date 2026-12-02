@@ -226,6 +226,7 @@ static const std::vector< Case > cases = {
  { "distributions" , "-" , test_distributions } ,
  { "hda-thread" , "-" , test_hda< ADS::ThreadPool > } ,
  { "hda-owners" , "-" , test_hda_owners } ,
+ { "hda-interleaved" , "-" , test_hda_interleaved } ,
  { "spa-thread" , "-" , test_spa< ADS::ThreadPool > } ,
  { "mqa-thread" , "-" , test_mqa< ADS::ThreadPool > } ,
  { "pbnf-thread" , "-" , test_pbnf< ADS::ThreadPool > } ,

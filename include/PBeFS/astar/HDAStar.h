@@ -52,7 +52,12 @@
  * \f$ f < z \f$ and no message is in transit, which is the condition of
  * the page "Parallel A*" for an optimal \f$ z \f$. The parents
  * cross the workers, and the path is followed only after all the workers
- * have finished.
+ * have finished. A worker is written as a loop of turns, each an
+ * iteration of the loop of line 4, so that on an InterleavedExecutor the
+ * workers take turns on the calling thread, the same at every run [see
+ * run_turns()]; there a worker held by its outboxes, or with nothing to
+ * expand, ends its turn instead of waiting, and the yields to a worker
+ * without a core are skipped.
  *
  * The channels of the mailbox may be bounded (the mesh of ADS is), and
  * while a receiver does not run (more workers than cores) its channel
@@ -345,11 +350,13 @@ class HDAStar {
 
   // the weight 1 known at compile time, so that A* pays nothing for it
   if( f_w.unit() )
-   run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() );
+   run_turns( f_ex , p , [ & ]( unsigned i ) {
+    return( w[ i ]->turn( UnitWeight< Cost >() ) );
     } );
   else
-   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } );
+   run_turns( f_ex , p , [ & ]( unsigned i ) {
+    return( w[ i ]->turn( f_w ) );
+    } );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -450,76 +457,88 @@ class HDAStar {
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
      f_hold( s.mail , i , s.batch ) , f_obs( o ) {}
 
-  // the main loop, with the rules of w [see Weight and UnitWeight]
+  // a turn of the main loop, with the rules of w [see Weight and
+  // UnitWeight]: false when the worker has ended
   template< class W >
-  void run( const W & w ) {
-   if( f_id == f_sh.root_owner )
-    insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
-   unsigned since_flush = 0;
-   ADS::Backoff backoff;
-   v_beat.assign( f_sh.p , 0 );
-   while( ! f_sh.mail.stopped() ) {
-    f_sh.best[ f_id ].beat.store( ++f_beat , std::memory_order_relaxed );
-    v_in.clear();
-    f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
-     v_in.push_back( std::move( m ) );
-     } );
-    if( const std::size_t n = v_in.size() ) {
-     // the hashes and the prefetches of the whole batch first, so that
-     // the cache misses of the lookups overlap
-     v_hash.resize( n );
-     for( std::size_t k = 0 ; k < n ; ++k ) {
-      v_hash[ k ] = f_a.f_domain.hash( v_in[ k ].s );
-      f_table.prefetch( v_hash[ k ] );
-      }
-     for( std::size_t k = 0 ; k < n ; ++k )
-      if( v_in[ k ].lent )
-       expand_lent( w , v_in[ k ] );
-      else
-       insert( w , v_in[ k ] , v_hash[ k ] );
-     }
-
-    f_open_peak = std::max( f_open_peak , f_open.size() );
-    // the channel of a receiver behind is full: wait for it, polling
-    if( f_hold.held() ) {
-     backoff.pause();
-     continue;
-     }
-
-    if( NodeT * n = next( w ) ) {
-     backoff.reset();
-     if( ( f_a.f_options.outsource <= 0 ) || ! lend( n ) )
-      expand( w , n );
-     if( ++since_flush >= f_a.f_options.flush_period ) {
-      since_flush = 0;
-      flush();
-      defer( n->g + n->h );
-      }
-     else
-      if( urgent( w ) ) {
-       const unsigned to = f_sent_to;
-       flush();
-       wait_for( to );
-       }
-     if( f_a.f_options.node_limit &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
-      f_sh.limit_hit.store( true );
-      f_sh.mail.stop();
-      }
-     continue;
-     }
-
-    // nothing to expand: send everything, and end if no worker has work
-    // and no message is in transit
-    if( f_sh.mail.quiescent( f_id ) )
-     return;
-    backoff.pause();
+  bool turn( const W & w ) {
+   if( ! f_started ) {
+    f_started = true;
+    if( f_id == f_sh.root_owner )
+     insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
+    v_beat.assign( f_sh.p , 0 );
     }
+   if( f_sh.mail.stopped() )
+    return( false );
+   f_sh.best[ f_id ].beat.store( ++f_beat , std::memory_order_relaxed );
+   v_in.clear();
+   f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
+    v_in.push_back( std::move( m ) );
+    } );
+   if( const std::size_t n = v_in.size() ) {
+    // the hashes and the prefetches of the whole batch first, so that
+    // the cache misses of the lookups overlap
+    v_hash.resize( n );
+    for( std::size_t k = 0 ; k < n ; ++k ) {
+     v_hash[ k ] = f_a.f_domain.hash( v_in[ k ].s );
+     f_table.prefetch( v_hash[ k ] );
+     }
+    for( std::size_t k = 0 ; k < n ; ++k )
+     if( v_in[ k ].lent )
+      expand_lent( w , v_in[ k ] );
+     else
+      insert( w , v_in[ k ] , v_hash[ k ] );
+    }
+
+   f_open_peak = std::max( f_open_peak , f_open.size() );
+   // the channel of a receiver behind is full: wait for it, polling
+   if( f_hold.held() ) {
+    pause();
+    return( true );
+    }
+
+   if( NodeT * n = next( w ) ) {
+    f_backoff.reset();
+    if( ( f_a.f_options.outsource <= 0 ) || ! lend( n ) )
+     expand( w , n );
+    if( ++f_since_flush >= f_a.f_options.flush_period ) {
+     f_since_flush = 0;
+     flush();
+     defer( n->g + n->h );
+     }
+    else
+     if( urgent( w ) ) {
+      const unsigned to = f_sent_to;
+      flush();
+      wait_for( to );
+      }
+    if( f_a.f_options.node_limit &&
+        ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     f_sh.limit_hit.store( true );
+     f_sh.mail.stop();
+     }
+    return( true );
+    }
+
+   // nothing to expand: send everything, and end if no worker has work
+   // and no message is in transit
+   if( f_sh.mail.quiescent( f_id ) )
+    return( false );
+   pause();
+   return( true );
+   }
+
+  // the wait of a worker with nothing to do: the backoff on threads,
+  // nothing in turns, where the next turn goes to another worker
+  void pause( void ) {
+   if constexpr( ! interleaved_executor< Executor > )
+    f_backoff.pause();
    }
 
   // yields the processor, up to 64 times, until the worker j has turned its
   // loop: the node just pushed to it is better than any of this worker
   void wait_for( unsigned j ) {
+   if constexpr( interleaved_executor< Executor > )
+    return;
    const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
    for( unsigned k = 0 ; ( k < 64 ) && ! f_sh.mail.stopped() &&
                          ( f_sh.best[ j ].beat.load(
@@ -548,6 +567,8 @@ class HDAStar {
   // f has not run since the last call, flush_period expansions before, up
   // to 64 times: it is waiting for a core, which the yields may give it
   void defer( Cost f ) {
+   if constexpr( interleaved_executor< Executor > )
+    return;
    v_stalled.clear();
    for( unsigned j = 0 ; j < f_sh.p ; ++j ) {
     const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
@@ -778,6 +799,9 @@ class HDAStar {
   std::vector< Msg > v_local;          // the successors kept by the worker
   std::vector< std::uint64_t > v_lhash;         // the hashes of v_local
   SearchStats f_st;                             // its counters
+  bool f_started = false;                       // its first turn made
+  unsigned f_since_flush = 0;                   // expansions since a flush
+  ADS::Backoff f_backoff;                       // its wait for work
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 

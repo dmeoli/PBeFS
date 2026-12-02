@@ -3,7 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the small helpers shared by the searches: a stopwatch,
- * the placement of the workers on the CPUs and their run on an executor,
+ * the placement of the workers on the CPUs and their run on an executor
+ * (or in turns on the calling thread),
  * the flow control of the workers on bounded channels and the random
  * numbers of the workers; the mixing of the bits of a word,
  * the backoff of the waiting workers, the placement on the CPUs, the
@@ -36,6 +37,8 @@
 #include <cstdint>
 
 #include <cstdlib>
+
+#include <stdexcept>
 
 #include <utility>
 
@@ -138,6 +141,108 @@ void run_workers( Executor * ex , unsigned p , F && f )
   Executor own( p );
   own.run( p , body );
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the executor that runs the workers of a search in turns on the calling
+/// thread, without starting any thread
+/** The workers of a search written as turns [see run_turns()] take the
+ * thread in the order of their indices, each for slice turns in a row (or
+ * until it returns), so that the run is the same at every execution, on a
+ * machine of one core and where no thread can be started (e.g.,
+ * WebAssembly without threads). The workers of a search not written as
+ * turns cannot share the thread: run() takes one worker only, as
+ * ADS::Sequential does, and throws std::logic_error for more. */
+
+class InterleavedExecutor {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// marks the executors on which run_turns() interleaves the turns
+ static constexpr bool interleaves = true;
+
+ /// the lock of the data shared by the workers, which never contend
+ struct lock_type {
+  void lock( void ) noexcept {}
+  void unlock( void ) noexcept {}
+  [[nodiscard]] bool try_lock( void ) noexcept { return( true ); }
+  };
+
+ /// constructor, taking the number of the workers (unused) and the turns
+ /// of a worker in a row (0 is 1)
+ explicit InterleavedExecutor( std::size_t = 1 , unsigned slice = 1 )
+  noexcept : f_slice( slice ? slice : 1 ) {}
+
+ /// the number of threads, 1
+ [[nodiscard]] static constexpr std::size_t concurrency( void ) {
+  return( 1 );
+  }
+
+ /// the calls f( 0 ) , ... , f( n - 1 ), in this order
+ template< class F >
+ static void bulk( std::size_t n , F && f ) {
+  for( std::size_t i = 0 ; i < n ; ++i )
+   f( i );
+  }
+
+ /// the call f( 0 ), if p = 1 (none if p = 0)
+ template< class F >
+ static void run( std::size_t p , F && f ) {
+  if( p > 1 )
+   throw( std::logic_error( "InterleavedExecutor::run: the workers of "
+                            "this search are not written as turns" ) );
+  if( p == 1 )
+   f( 0 );
+  }
+
+ /// the turns of a worker in a row
+ [[nodiscard]] unsigned slice( void ) const noexcept { return( f_slice ); }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ unsigned f_slice;                         ///< the turns of a worker in a row
+
+ };  // end( class( InterleavedExecutor ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if the turns of the workers on Executor are interleaved on the
+/// calling thread [see InterleavedExecutor]
+
+template< class Executor >
+inline constexpr bool interleaved_executor =
+ requires { requires Executor::interleaves; };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// runs the workers 0 , ... , p - 1 of a search written as turns
+/** turn( i ) makes a turn of the loop of the worker i and returns false
+ * when the worker has ended. On an InterleavedExecutor the workers that
+ * have not ended make their turns in the order of their indices, slice
+ * turns each [see InterleavedExecutor]; on any other executor each worker
+ * calls turn( i ) until it returns false, on a thread of its own [see
+ * run_workers()]. */
+
+template< ADS::WorkerExecutor Executor , class T >
+void run_turns( Executor * ex , unsigned p , T && turn )
+{
+ if constexpr( interleaved_executor< Executor > ) {
+  const unsigned k = ex ? ex->slice() : 1;
+  std::vector< char > live( p , 1 );
+  for( unsigned left = p ; left > 0 ; )
+   for( unsigned i = 0 ; i < p ; ++i )
+    for( unsigned j = 0 ; live[ i ] && ( j < k ) ; ++j )
+     if( ! turn( i ) ) {
+      live[ i ] = 0;
+      --left;
+      }
+  }
+ else
+  run_workers( ex , p , [ & turn ]( unsigned i ) {
+   while( turn( i ) ) {}
+   } );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

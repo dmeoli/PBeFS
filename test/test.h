@@ -1390,6 +1390,7 @@ void test_pdb_failure( const std::string & );
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );
+void test_hda_interleaved( const std::string & );
 template< class Executor >
 void test_spa( const std::string & );
 template< class Executor >

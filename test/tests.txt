@@ -120,6 +120,7 @@ bb-inc-fastflow     fastflow  the incremental B&B on FastFlow
 # the parallel searches on the C++ threads
 distributions       -         the automatic and hand-made ones, planning too
 hda-thread          -         HDA* with every distribution, PRA*, lending
+hda-interleaved     -         HDA* in turns on one thread, the same at every run
 hdlpa-thread        -         HD-LPA* and HD-D* Lite, 1 to 8 workers
 hda-owners          -         the owners of HDA* on the 15-puzzle, by counting
 spa-thread          -         SPA*, 1 to 8 workers

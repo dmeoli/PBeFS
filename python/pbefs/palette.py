@@ -177,14 +177,17 @@ def categorical(n: int, mode: str = "light", primary: str = PRIMARY) -> list:
     """n colors for categories: the primary, then, one at a time, the
     rotation of the primary (or a tint or a shade of it, at 3:1 on the
     canvas) farthest from those chosen in OKLab, in normal vision and
-    under protanopia and deuteranopia [see cvd_distance()], a rotation
-    taken again only when all have been taken; the complement, which is
-    the gold of the details, is left out."""
+    under protanopia and deuteranopia [see cvd_distance()], preferring in
+    this order a distance of at least 8 (times 100), a hue 20 degrees from
+    those chosen and a rotation not yet taken; the rotations whose hue is
+    within 40 degrees of the gold or of the ochre (the counter-colors of
+    the details and of a baseline) are left out."""
     p = palette(primary, mode)
     canvas, ink = hex2rgb(p["canvas"]), hex2rgb(p["ink"])
     pool = []  # (rotation, color)
+    away = [_hue(p["gold"]), _hue(p["ochre"])]
     for k in ROTATIONS:
-        if k in ("complement", "tetrad-b"):
+        if min(_hue_gap(_hue(p[k]), h) for h in away) < 40:
             continue
         c = hex2rgb(p[k])
         for v in (
@@ -197,10 +200,14 @@ def categorical(n: int, mode: str = "light", primary: str = PRIMARY) -> list:
                 pool.append((k, rgb2hex(v)))
     out, used = [p["primary"]], set()
     while len(out) < n and pool:
-        fresh = [x for x in pool if x[0] not in used] or pool
-        best = max(
-            fresh, key=lambda x: (cvd_distance(out + [x[1]]), -pool.index(x))
-        )
+        hues = [_hue(c) for c in out]
+
+        def score(x):
+            d = cvd_distance(out + [x[1]])
+            gap = min(_hue_gap(_hue(x[1]), h) for h in hues)
+            return (d >= 8, gap >= 20, x[0] not in used, d, -pool.index(x))
+
+        best = max(pool, key=score)
         out.append(best[1])
         used.add(best[0])
         pool.remove(best)
@@ -297,6 +304,19 @@ def _simulate(c: RGB, kind: str) -> RGB:
         12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
         for x in out
     )
+
+
+def _hue(c: str) -> float:
+    """The hue of c in OKLCh, in degrees."""
+    import math
+
+    _, a, b = oklab(hex2rgb(c))
+    return math.degrees(math.atan2(b, a)) % 360
+
+
+def _hue_gap(x: float, y: float) -> float:
+    d = abs(x - y) % 360
+    return min(d, 360 - d)
 
 
 def cvd_distance(colors) -> float:

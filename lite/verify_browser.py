@@ -10,7 +10,9 @@ With --lab NAME [NAME ...] it also opens those notebooks in the JupyterLite
 application, runs all their cells in its kernel, checks that no cell fails
 and that the players respond to Step and Play, and saves a screenshot of
 each player in lite/_screenshots; with --gif it also steps the players
-frame by frame and writes an animated GIF of each one (Pillow needed).
+frame by frame and writes an animated GIF of each one that plays once and
+holds its last frame (Pillow needed), checking in Chromium that it stops
+there. It also checks that Play stops on the last frame of each player.
 
 Setup:
     pip install playwright nbformat pillow
@@ -98,30 +100,102 @@ async def run_cell(page, code):
     )
 
 
-async def record_gif(page, player, path, frames, delay):
-    """Steps the player frame by frame from the start and writes a GIF."""
+async def readout(player):
+    return int(await player.locator(".widget-readout").first.inner_text())
+
+
+async def record_gif(page, player, path, timing, settle):
+    """Steps the player from the first frame to the last and writes a GIF
+    that plays once (no loop extension), timing being the durations in
+    milliseconds of the first frame, of the others and of the last."""
     from PIL import Image
 
     await player.get_by_role("button", name="Reset").click()
     await page.wait_for_timeout(800)
-    images = []
-    for _ in range(frames):
-        png = await player.locator(".widget-html").last.screenshot()
+    view = player.locator(".widget-html svg").last
+    images, shown = [], -1
+    while True:
+        await page.wait_for_timeout(settle)
+        png = await view.screenshot()
         images.append(Image.open(io.BytesIO(png)).convert("RGB"))
+        now = await readout(player)
+        if now == shown:
+            images.pop()
+            break
+        shown = now
         await player.get_by_role("button", name="Step").click()
-        await page.wait_for_timeout(350)
+    # one palette for all the frames, from 8 of them spread over the run,
+    # so that the frames differ only where the picture changes
+    picks = [images[k * (len(images) - 1) // 7] for k in range(8)]
+    h = images[0].height
+    strip = Image.new("RGB", (images[0].width, len(picks) * h))
+    for k, im in enumerate(picks):
+        strip.paste(im, (0, k * h))
+    ref = strip.quantize(colors=128, method=Image.Quantize.MEDIANCUT)
     quant = [
-        im.quantize(colors=64, method=Image.Quantize.MEDIANCUT)
-        for im in images
+        im.quantize(palette=ref, dither=Image.Dither.NONE) for im in images
     ]
+    first, mid, last = timing
+    durations = [first] + [mid] * (len(quant) - 2) + [last]
     quant[0].save(
         path,
         save_all=True,
         append_images=quant[1:],
-        duration=delay,
-        loop=0,
+        duration=durations[: len(quant)],
         optimize=True,
     )
+    return images[-1], sum(durations[: len(quant)])
+
+
+async def check_gif_once(browser, path, last, total):
+    """Problems if the GIF has a loop extension, or if in Chromium it does
+    not stop on its last frame."""
+    import base64
+
+    from PIL import Image, ImageChops
+
+    problems = []
+    with Image.open(path) as im:
+        if "loop" in im.info:
+            problems.append(f"{path.name}: loop extension {im.info['loop']}")
+    page = await browser.new_page(
+        viewport={"width": last.width + 40, "height": last.height + 40}
+    )
+    data = base64.b64encode(path.read_bytes()).decode()
+    await page.set_content(
+        f'<body style="margin:0"><img id="g" src="data:image/gif;base64,'
+        f'{data}"></body>'
+    )
+    await page.wait_for_timeout(total + 1500)
+    a = await page.locator("#g").screenshot()
+    await page.wait_for_timeout(2500)
+    b = await page.locator("#g").screenshot()
+    await page.close()
+    a = Image.open(io.BytesIO(a)).convert("RGB")
+    b = Image.open(io.BytesIO(b)).convert("RGB")
+    if ImageChops.difference(a, b).getbbox():
+        problems.append(f"{path.name}: still changing after {total} ms")
+    diff = ImageChops.difference(a.resize(last.size), last)
+    if max(diff.convert("L").getextrema()) > 96:
+        problems.append(f"{path.name}: does not stop on its last frame")
+    return problems
+
+
+async def check_play_stops(page, player, seconds):
+    """Problems if Play from the first frame does not stop on the last."""
+    await player.get_by_role("button", name="Reset").click()
+    await page.wait_for_timeout(500)
+    await player.get_by_role("button", name="Play").click()
+    await page.wait_for_timeout(int(1000 * seconds) + 2000)
+    end = await readout(player)
+    await player.get_by_role("button", name="Step").click()
+    await page.wait_for_timeout(500)
+    after = await readout(player)
+    label = await player.locator(".widget-toggle-button").first.inner_text()
+    if end != after or "Play" not in label:
+        return [f"Play did not stop on the last frame ({end}, {after}, "
+                f"{label.strip()!r})"]
+    return []
 
 
 async def check_lab(browser, name, gif):
@@ -163,7 +237,7 @@ async def check_lab(browser, name, gif):
             await player.locator(".widget-readout").first.inner_text()
         )
         await player.get_by_role("button", name="Play").click()
-        await page.wait_for_timeout(3000)
+        await page.wait_for_timeout(4000)
         await player.get_by_role("button", name="Pause").click()
         played = int(
             await player.locator(".widget-readout").first.inner_text()
@@ -174,13 +248,22 @@ async def check_lab(browser, name, gif):
             )
         await player.screenshot(path=str(SHOTS / f"{name}-player-{i}.png"))
         if gif:
-            await record_gif(
+            # the path: 1 s per move; the race: 3 s on the start, then
+            # 110 ms per frame; both hold their last frame
+            path_gif = i == 0
+            gif_file = SHOTS / f"{name}-player-{i}.gif"
+            last, total = await record_gif(
                 page,
                 player,
-                SHOTS / f"{name}-player-{i}.gif",
-                frames=28 if i == 0 else 60,
-                delay=350 if i == 0 else 160,
+                gif_file,
+                (2000, 1000, 4000) if path_gif else (3000, 110, 6000),
+                600 if path_gif else 250,
             )
+            problems += await check_gif_once(page.context.browser, gif_file,
+                                             last, total)
+            print(f"  {gif_file.name}: {gif_file.stat().st_size} bytes, "
+                  f"{total / 1000:.1f} s")
+        problems += await check_play_stops(page, player, 30 if i == 0 else 14)
     figures = page.locator(".jp-OutputArea-output img")
     for i in range(await figures.count()):
         await figures.nth(i).screenshot(

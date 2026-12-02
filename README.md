@@ -58,7 +58,11 @@ three searches side by side, the frame of the board of HDA* coloured by the
 worker that expands it, and the solution path of A*.
 
 ![A*, IDA* and HDA* on the 8-puzzle](docs/images/8puzzle-race.gif)
+
 ![The solution path of A*](docs/images/8puzzle-path.gif)
+
+The animations play once and stop on their last frame; clicking one opens it
+alone, which plays it again.
 
 ## The search problem
 

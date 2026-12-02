@@ -264,10 +264,64 @@ def _svg(parts, max_width=None):
 # players
 
 
-def path_player(result, speed=2.0):
-    """The solution path of a search on a puzzle, one move per step."""
+_MOVES = {-1: "L", 1: "R"}
+
+
+def _moves(states, side):
+    """The moves of the blank along a path of boards (U, D, L, R)."""
+    out = []
+    for a, b in zip(states, states[1:]):
+        d = list(b).index(0) - list(a).index(0)
+        out.append({-side: "U", side: "D"}.get(d, _MOVES.get(d, "?")))
+    return out
+
+
+def path_svg(result, i, previous=None, duration=0.3):
+    """Frame i of the path of a search: the board, the move counter, the
+    cost and the moves of the blank, the current one in gold."""
+    p = colors()
     states = result.path or [result.domain.tiles]
     side = result.domain.side
+    last = len(states) - 1
+    body, w, h = board_svg(
+        states[i],
+        side,
+        previous,
+        cell=96,
+        outline=p["gold"] if i == last else None,
+        duration=duration,
+    )
+    W, H, x0 = 760, h + 48, 380
+    out = [f'<g transform="translate(36,24)">{body}</g>']
+
+    def text(x, y, s, size=20, fill=None, weight="normal", anchor="start"):
+        out.append(
+            f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" '
+            f'text-anchor="{anchor}" fill="{fill or p["ink"]}">{escape(s)}</text>'
+        )
+
+    text(x0, 52, f"{result.algorithm}, solution path", 24, weight="bold")
+    text(x0, 92, f"move {i} of {last}")
+    text(x0, 122, f"path cost {result.cost:g}, g = {i}")
+    text(x0, 152, f"{result.stats['expanded']} nodes expanded", 18, p["muted"])
+    moves = _moves(states, side)
+    per = 13
+    for k, m in enumerate(moves):
+        x, y = x0 + (k % per) * 26, 200 + (k // per) * 34
+        if k == i - 1:
+            out.append(
+                f'<rect x="{x - 3}" y="{y - 22}" width="24" height="30" rx="4" '
+                f'fill="{p["gold"]}" fill-opacity="{pal.alpha(1):.3f}"/>'
+            )
+        fill = p["ink"] if k < i else p["muted"]
+        text(x + 9, y, m, 20, fill, "bold" if k == i - 1 else "normal", "middle")
+    text(x0, H - 20, "moves of the blank: U, D, L, R", 15, p["muted"])
+    return svg_page("".join(out), W, H, W)
+
+
+def path_player(result, speed=1.0):
+    """The solution path of a search on a puzzle, one move per step."""
+    states = result.path or [result.domain.tiles]
 
     def render(player, i):
         prev = (
@@ -275,17 +329,7 @@ def path_player(result, speed=2.0):
             if player.shown is not None and abs(player.shown - i) == 1
             else None
         )
-        body = board_svg(
-            states[i],
-            side,
-            prev,
-            outline=colors()["gold"] if i == len(states) - 1 else None,
-        )
-        cap = (
-            f"{result.algorithm}: move {i} of {len(states) - 1}, cost {result.cost:g}, "
-            f"{result.stats['expanded']} nodes expanded"
-        )
-        return _svg([body]) + f"<div>{escape(cap)}</div>"
+        return path_svg(result, i, prev)
 
     return Player(states, render, speed)
 
@@ -327,76 +371,141 @@ class _Replay:
         ]
         self.closed = np.arange(1, len(ex) + 1)
         self.n = len(ex)
+        # the expansions of each worker so far, at each expansion
+        self.count_by = np.cumsum(
+            np.eye(self.workers, dtype=np.int64)[self.worker], axis=0
+        )
 
     def board(self, k):
         return self.result.domain.decode(self.ids[min(k, self.n - 1)])
 
 
-def race_player(results, frames=200, speed=4.0, heat=True):
+def race_svg(reps, j, k, count, heat=True):
+    """Frame j of a race of searches, k expansions per frame: the boards
+    over the whole width, the counters of each search, and a bar per
+    search of its expansions so far, split by worker for a parallel
+    search; the frame of a board is the color of the worker that expands
+    it, gold once the search has ended."""
+    p = colors()
+    mode = _MODE["mode"]
+    side = reps[0].result.domain.side
+    W, col = 960, 960 / len(reps)
+    cell = 76
+    bw = side * cell + 4
+    out = []
+
+    def text(x, y, s, size=17, fill=None, weight="normal", anchor="middle"):
+        out.append(
+            f'<text x="{x:.0f}" y="{y:.0f}" font-size="{size}" '
+            f'font-weight="{weight}" text-anchor="{anchor}" '
+            f'fill="{fill or p["ink"]}">{escape(s)}</text>'
+        )
+
+    e = j * k
+    top = max(r.n for r in reps)
+    for c, r in enumerate(reps):
+        res, done = r.result, e >= r.n
+        m = min(e, r.n - 1)
+        if done:
+            tiles = res.path[-1] if res.path else r.board(r.n - 1)
+            outline = p["gold"]
+        else:
+            tiles = r.board(e)
+            outline = (
+                pal.categorical(r.workers, mode)[r.worker[e]]
+                if r.workers > 1
+                else None
+            )
+        body, _, _ = board_svg(tiles, side, cell=cell, heat=heat)
+        x0 = c * col + (col - bw) / 2
+        out.append(f'<g transform="translate({x0:.0f},48)">{body}</g>')
+        if outline:
+            out.append(
+                f'<rect x="{x0 + 2:.0f}" y="50" width="{bw - 4}" '
+                f'height="{bw - 4}" rx="5" fill="none" stroke="{outline}" '
+                f'stroke-width="6"/>'
+            )
+        cx = c * col + col / 2
+        text(cx, 34, res.algorithm, 22, weight="bold")
+        y = 48 + bw + 30
+        text(cx, y, f"expanded {m + 1}" + (", done" if done else ""))
+        text(cx, y + 24, f"g {r.g[m]:g}, h {r.h[m]:g}, f {r.f[m]:g}")
+        text(
+            cx,
+            y + 48,
+            f"OPEN {r.open[m]}" if r.has_open else f"bound {r.bound[m]:g}",
+            fill=p["muted"],
+        )
+    # the bars of the expansions so far
+    y0 = 48 + bw + 104
+    text(24, y0, "expansions", 15, p["muted"], anchor="start")
+    x1, x2 = 140, 760
+    for c, r in enumerate(reps):
+        y = y0 + 16 + c * 36
+        m = min(e, r.n - 1) + 1
+        text(24, y + 19, r.result.algorithm, 17, anchor="start")
+        if r.workers > 1:
+            cs = pal.categorical(r.workers, mode)
+            by = r.count_by[m - 1]
+            x = x1
+            for wk in range(r.workers):
+                wd = (x2 - x1) * by[wk] / top
+                out.append(
+                    f'<rect x="{x:.1f}" y="{y}" width="{wd:.1f}" height="24" '
+                    f'fill="{cs[wk]}"/>'
+                )
+                x += wd
+            label = f"{m}  ({' / '.join(str(int(v)) for v in by)})"
+        else:
+            color = series_colors([r.result.algorithm])[r.result.algorithm]
+            wd = (x2 - x1) * m / top
+            out.append(
+                f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="24" '
+                f'fill="{color}"/>'
+            )
+            x = x1 + wd
+            label = str(m)
+        text(x + 10, y + 19, label, 17, anchor="start")
+    # the legend of the workers
+    yl = y0 + 16 + len(reps) * 36 + 30
+    multi = [r for r in reps if r.workers > 1]
+    x = 24
+    if multi:
+        text(x, yl, f"workers of {multi[0].result.algorithm}:", 15,
+             p["muted"], anchor="start")
+        x += 175
+        for wk, c in enumerate(pal.categorical(multi[0].workers, mode)):
+            out.append(
+                f'<rect x="{x}" y="{yl - 14}" width="16" height="16" '
+                f'fill="{c}"/>'
+            )
+            text(x + 22, yl, str(wk), 15, anchor="start")
+            x += 52
+    text(
+        W - 24,
+        yl,
+        f"frame {j} of {count - 1}, {k} expansions per frame",
+        15,
+        p["muted"],
+        anchor="end",
+    )
+    return svg_page("".join(out), W, yl + 16, W)
+
+
+def race_player(results, frames=100, speed=8.0, heat=True):
     """The searches of results side by side: frame j shows, for each, the
     state of its expansion j * k (k chosen so that the longest search takes
-    the given number of frames), framed by the color of the worker that
-    expanded it for HDA*, and, once a search has ended, its goal framed in
-    gold."""
+    the given number of frames), with its counters and a bar of its
+    expansions so far [see race_svg()]."""
     reps = [_Replay(r) for r in results]
     longest = max(r.n for r in reps)
     k = max(1, -(-longest // frames))
     count = -(-longest // k) + 1
-    p = colors()
-    side = results[0].domain.side
-
-    def render(player, j):
-        parts, caps = [], []
-        for r in reps:
-            e = j * k
-            done = e >= r.n
-            res = r.result
-            if done:
-                tiles = res.path[-1] if res.path else r.board(r.n - 1)
-                outline = p["gold"]
-            else:
-                tiles = r.board(e)
-                outline = (
-                    pal.categorical(r.workers, _MODE["mode"])[r.worker[e]]
-                    if r.workers > 1
-                    else None
-                )
-            parts.append(
-                board_svg(
-                    tiles,
-                    side,
-                    outline=outline,
-                    heat=heat,
-                    label=res.algorithm,
-                )
-            )
-            m = min(e, r.n - 1)
-            frontier = (
-                f"OPEN {r.open[m]}" if r.has_open else f"bound {r.bound[m]:g}"
-            )
-            caps.append(
-                f"<td style='padding:0 10px'><b>{escape(res.algorithm)}</b><br>"
-                f"expanded {m + 1}"
-                + (" (done)" if done else "")
-                + f"<br>g {r.g[m]:g}, h {r.h[m]:g}, f {r.f[m]:g}<br>{frontier}</td>"
-            )
-        legend = ""
-        multi = [r for r in reps if r.workers > 1]
-        if multi:
-            cs = pal.categorical(multi[0].workers, _MODE["mode"])
-            legend = "workers: " + " ".join(
-                f"<span style='display:inline-block;width:10px;height:10px;background:{c};"
-                f"margin:0 3px 0 8px'></span>{i}"
-                for i, c in enumerate(cs)
-            )
-        return (
-            _svg(parts)
-            + f"<table style='color:{p['ink']}'><tr>{''.join(caps)}</tr></table>"
-            + f"<div style='color:{p['muted']}'>frame {j} of {count - 1}, "
-            f"{k} expansions per frame. {legend}</div>"
-        )
-
-    return Player(list(range(count)), render, speed)
+    return Player(
+        list(range(count)),
+        lambda player, j: race_svg(reps, j, k, count, heat),
+        speed,
+    )
 
 
 # ______________________________________________________________________________

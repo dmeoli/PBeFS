@@ -1180,13 +1180,13 @@ over those of the row.
 | 7-8, no reflection | ignored | 1 bit | 72 MB | 137386424 | 11.3 |
 | 7-8, max-compressed by 8 | ignored | min | 36 MB | 119574805 | 13.0 |
 | 7-8 | ignored | 4 bits | 288 MB | 43587167 | 35.7 |
-| 5-5-5 | minimized | 4 bits | 786 KB | 59968561 | 26.0 |
-| 7-8 | minimized | 4 bits | 288 MB | 2019506 | 771 |
+| 5-5-5 | minimized | 4 bits | 786 KB | 16554795 | 94.1 |
+| 7-8 | minimized | 4 bits | 288 MB | 684051 | 2276 |
 
 The rule of the blank weighs more than the size of the patterns. With the blank
-minimized, the partition 7-8 expands about 20000 nodes per instance, i.e., 21
-times fewer than with the blank ignored, at the price of about 6000
-reexpansions over the 100 instances. The encodings in 1 bit and modulo 3,
+minimized, the partition 7-8 expands about 6800 nodes per instance, i.e., 64
+times fewer than with the blank ignored, at the price of 1625 reexpansions over
+the 100 instances. The encodings in 1 bit and modulo 3,
 however, need the blank ignored and no reflection. Nevertheless, the default of
 `PDBOptions` is the blank ignored, which each encoding accepts and which keeps
 the heuristic consistent; hence, the sequential A* never expands a node twice;

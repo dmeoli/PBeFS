@@ -2256,13 +2256,19 @@ heuristic.
 | 7-8, no reflection | ignored | 1 bit | 72 MB | 137386424 | 11.3 |
 | 7-8, max-compressed by 8 | ignored | min | 36 MB | 119574805 | 13.0 |
 | 7-8 | ignored | 4 bits | 288 MB | 43587167 | 35.7 |
-| 5-5-5 | minimized | 4 bits | 786 KB | 59968561 | 26.0 |
-| 7-8 | minimized | 4 bits | 288 MB | 2019506 | 771 |
+| 5-5-5 | minimized | 4 bits | 786 KB | 16554795 | 94.1 |
+| 7-8 | minimized | 4 bits | 288 MB | 684051 | 2276 |
 
 In these runs the rule of the blank weighs more than the size of the patterns:
-with the blank minimized the partition 7-8 expands about 20000 nodes
-per instance, 21 times fewer than with the blank ignored, at the price
-of about 6000 reexpansions over the 100 instances. On the 24-puzzle the
+with the blank minimized the partition 7-8 expands about 6800 nodes
+per instance, 64 times fewer than with the blank ignored, at the price
+of 1625 reexpansions over the 100 instances (and 5-5-5 minimized expands
+16554795 nodes with 46554 reexpansions, 16 times fewer than 5-5-5 ignored).
+The means of the tables on $4 \cdot 10^6$ random states, with the
+reflection, are 42.20 (5-5-5), 43.01 (6-6-3) and 45.72 (7-8) with the blank
+minimized, against the 41.56, 42.92 and 45.63 that Felner, Korf and Hanan
+[[23]](Z-bibliography.md#ref-23) report on 1000 random instances (Table 1),
+and 38.80, 39.37 and 40.90 with the blank ignored. On the 24-puzzle the
 same script solves, with IDA$^*$ and the partition 6-6-6-6, the ends of
 50 random walks of 150 moves of the blank from the goal, with at most
 $10^{10}$ expansions each. The README reports 49 of them solved, with

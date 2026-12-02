@@ -53,13 +53,30 @@ native wheel, on Binder, on Colab and in the browser through JupyterLite
 (`lite/`), where the library is compiled to WebAssembly and HDA* runs its
 workers in turns on one thread (`InterleavedExecutor`), the same at every run.
 `notebooks/search-8puzzle.ipynb` compares A*, IDA* and HDA* with 4 workers on
-the 8-puzzle of figure 3.28 of Russell and Norvig; below, the expansions of the
-three searches side by side, the frame of the board of HDA* coloured by the
-worker that expands it, and the solution path of A*.
+the 8-puzzle of figure 3.28 of Russell and Norvig, `search-grid.ipynb`
+Dijkstra's algorithm, A*, weighted A*, GBFS and IDA* on grid maps and a
+maze, `hda-distributions.ipynb` the work distributions of HDA* with 4 to 16
+workers, and `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
+the pattern databases 5-5-5 and 6-6-3.
 
 ![A*, IDA* and HDA* on the 8-puzzle](docs/images/8puzzle-race.gif)
 
+The expansions of A*, IDA* and HDA* on the 8-puzzle, the frame of the board of
+HDA* coloured by the worker that expands it.
+
 ![The solution path of A*](docs/images/8puzzle-path.gif)
+
+The solution path of A* on the 8-puzzle, with the moves of the blank.
+
+![Dijkstra, A* and weighted A* on a grid](docs/images/grid-race.gif)
+
+Dijkstra's algorithm, A* and weighted A* on a grid with a wall, the cells
+shaded by g and the frontier in the complement.
+
+![The distributions of HDA* on a grid](docs/images/hda-distributions.gif)
+
+HDA* with 4 workers and the distributions Z, A, H and P, each cell coloured by
+the worker that expands it.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

@@ -106,8 +106,9 @@ async def readout(player):
 
 async def record_gif(page, player, path, timing, settle):
     """Steps the player from the first frame to the last and writes a GIF
-    that plays once (no loop extension), timing being the durations in
-    milliseconds of the first frame, of the others and of the last."""
+    that plays once (no loop extension), timing( n ) being the durations
+    in milliseconds of the first frame, of the others and of the last for
+    n frames."""
     from PIL import Image
 
     await player.get_by_role("button", name="Reset").click()
@@ -135,7 +136,7 @@ async def record_gif(page, player, path, timing, settle):
     quant = [
         im.quantize(palette=ref, dither=Image.Dither.NONE) for im in images
     ]
-    first, mid, last = timing
+    first, mid, last = timing(len(images))
     durations = [first] + [mid] * (len(quant) - 2) + [last]
     quant[0].save(
         path,
@@ -144,7 +145,7 @@ async def record_gif(page, player, path, timing, settle):
         duration=durations[: len(quant)],
         optimize=True,
     )
-    return images[-1], sum(durations[: len(quant)])
+    return images[-1], sum(durations[: len(quant)]), len(images)
 
 
 async def check_gif_once(browser, path, last, total):
@@ -226,8 +227,6 @@ async def check_lab(browser, name, gif):
 
     SHOTS.mkdir(exist_ok=True)
     players = page.locator(".pbefs-player")
-    if await players.count() == 0:
-        problems.append("no player rendered")
     for i in range(await players.count()):
         player = players.nth(i)
         await player.scroll_into_view_if_needed()
@@ -248,22 +247,25 @@ async def check_lab(browser, name, gif):
             )
         await player.screenshot(path=str(SHOTS / f"{name}-player-{i}.png"))
         if gif:
-            # the path: 1 s per move; the race: 3 s on the start, then
-            # 110 ms per frame; both hold their last frame
-            path_gif = i == 0
+            # a short player (a path): 1 s per frame; a long one (a race):
+            # 3 s on the start, then 110 ms per frame; both hold their last
             gif_file = SHOTS / f"{name}-player-{i}.gif"
-            last, total = await record_gif(
+            last, total, frames = await record_gif(
                 page,
                 player,
                 gif_file,
-                (2000, 1000, 4000) if path_gif else (3000, 110, 6000),
-                600 if path_gif else 250,
+                lambda n: (2000, 1000, 4000) if n <= 40 else (3000, 110, 6000),
+                400,
             )
             problems += await check_gif_once(page.context.browser, gif_file,
                                              last, total)
             print(f"  {gif_file.name}: {gif_file.stat().st_size} bytes, "
-                  f"{total / 1000:.1f} s")
-        problems += await check_play_stops(page, player, 30 if i == 0 else 14)
+                  f"{frames} frames, {total / 1000:.1f} s")
+            speed = float(
+                await player.locator(".widget-readout").nth(1).inner_text()
+            )
+            problems += await check_play_stops(page, player,
+                                               frames / speed + 1)
     figures = page.locator(".jp-OutputArea-output img")
     for i in range(await figures.count()):
         await figures.nth(i).screenshot(

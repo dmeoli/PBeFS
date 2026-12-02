@@ -14,10 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every run and where no thread can be started (WebAssembly); the worker of
   HDAStar is written as turns, and the test hda-interleaved
 - pbefs, the Python package of python/ (nanobind, scikit-build-core, from
-  pyproject.toml): A*, IDA* and HDA* on the sliding-tile puzzles and on grid
-  maps with the events of their TraceRecorder as NumPy arrays, the reading
-  and writing of the traces of tools/TraceSearch, the widgets of the
-  notebooks and their palette; notebooks/search-8puzzle.ipynb; the site of
+  pyproject.toml): A* (weighted, or Dijkstra's algorithm with the heuristic
+  zero), IDA*, GBFS and HDA* on the sliding-tile puzzles (with the pattern
+  databases 5-5-5 and 6-6-3 of the 15-puzzle) and on grid maps and mazes,
+  with the events of their TraceRecorder as NumPy arrays and the owners of
+  the cells by the distributions of HDA*, the reading and writing of the
+  traces of tools/TraceSearch, the widgets of the notebooks and their
+  palette; the notebooks search-8puzzle, search-grid, hda-distributions and
+  search-15puzzle in notebooks/; the site of
   JupyterLite in lite/ with the WebAssembly wheel built by pyodide-build,
   checked in a headless Chromium by lite/verify_browser.py and built by the
   workflow of the documentation; the environment of Binder in binder/

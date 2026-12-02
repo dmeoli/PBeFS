@@ -2,9 +2,10 @@
 and each returns its result with the trace of its events.
 
 A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`
-or :class:`Grid`; :func:`astar`, :func:`idastar` and :func:`hda` run a
-search on it and return a :class:`Result`, whose ``trace`` holds the
-events recorded by the TraceRecorder of PBeFS, a NumPy array per field.
+or :class:`Grid`; :func:`astar` (weighted with a weight), :func:`dijkstra`,
+:func:`greedy`, :func:`idastar` and :func:`hda` run a search on it and
+return a :class:`Result`, whose ``trace`` holds the events recorded by the
+TraceRecorder of PBeFS, a NumPy array per field.
 """
 
 from __future__ import annotations
@@ -22,16 +23,20 @@ __all__ = [
     "Result",
     "Trace",
     "astar",
+    "dijkstra",
+    "greedy",
     "idastar",
     "hda",
     "random_grid",
     "read_trace",
     "FIG_3_28",
     "HAS_THREADS",
+    "HAS_PDB",
     "EVENT_KINDS",
 ]
 
 HAS_THREADS: bool = _core.HAS_THREADS
+HAS_PDB: bool = _core.HAS_PDB
 EVENT_KINDS: list[str] = list(_core.EVENT_KINDS)
 
 # the start of figure 3.28 of Russell and Norvig (3rd edition), cost 26,
@@ -40,7 +45,11 @@ FIG_3_28 = (7, 2, 4, 5, 0, 6, 8, 3, 1)
 
 
 class _Puzzle:
-    """A sliding-tile puzzle of side ``side``, the blank 0, cell by cell."""
+    """A sliding-tile puzzle of side ``side``, the blank 0, cell by cell,
+    with the heuristic ``h1`` (misplaced tiles), ``h2`` (Manhattan
+    distance), ``zero`` and, for the 15-puzzle, the additive pattern
+    databases ``555`` and ``663`` (built at their first use, on one
+    thread; not in the WebAssembly wheel, see :data:`HAS_PDB`)."""
 
     side = 0
 
@@ -56,21 +65,56 @@ class _Puzzle:
     def goal(self) -> tuple:
         return tuple(range(self.side * self.side))
 
+    def with_heuristic(self, heuristic: str):
+        """The same puzzle with another heuristic."""
+        return type(self)(self.tiles, heuristic)
+
     def decode(self, state_id: int) -> tuple:
         """The tiles of a state of the trace, 4 bits per cell."""
         s = int(state_id)
         return tuple((s >> (4 * c)) & 15 for c in range(self.side * self.side))
+
+    def heuristics(self, boards) -> list:
+        """The heuristic of the puzzle on each of the boards."""
+        f = (
+            _core.heuristics_8puzzle
+            if self.side == 3
+            else _core.heuristics_15puzzle
+        )
+        return list(f([list(b) for b in boards], self.heuristic))
+
+    def walk(self, moves: int, seed: int = 1) -> tuple:
+        """The board after the given random moves of the blank from the
+        goal, never undoing the previous move."""
+        import random
+
+        rnd, n = random.Random(seed), self.side
+        b, blank, last = list(self.goal()), 0, -1
+        for _ in range(moves):
+            r, c = divmod(blank, n)
+            nxt = [
+                blank + d
+                for d, ok in (
+                    (-n, r > 0), (n, r < n - 1), (-1, c > 0), (1, c < n - 1)
+                )
+                if ok and blank + d != last
+            ]
+            to = rnd.choice(nxt)
+            b[blank], b[to] = b[to], b[blank]
+            last, blank = blank, to
+        return tuple(b)
 
     def _run(self, options):
         f = _core.run_8puzzle if self.side == 3 else _core.run_15puzzle
         return f(list(self.tiles), self.heuristic, options)
 
     def __repr__(self):
-        return f"{type(self).__name__}({self.tiles}, heuristic={self.heuristic!r})"
+        name = type(self).__name__
+        return f"{name}({self.tiles}, heuristic={self.heuristic!r})"
 
 
 class EightPuzzle(_Puzzle):
-    """The 8-puzzle, with h1 (misplaced tiles) or h2 (Manhattan distance)."""
+    """The 8-puzzle."""
 
     side = 3
 
@@ -79,28 +123,49 @@ class EightPuzzle(_Puzzle):
 
 
 class FifteenPuzzle(_Puzzle):
-    """The 15-puzzle, with h1 or h2."""
+    """The 15-puzzle."""
 
     side = 4
 
 
 class Grid:
     """A grid map, a string per row: ``#`` or ``@`` blocked, a digit the
-    cost of the cell, any other character cost 1; ``moves`` is 4 or 8."""
+    cost of the cell, any other character cost 1; ``moves`` is 4 or 8, the
+    heuristic ``h`` (the distance with those moves, Manhattan or octile)
+    or ``zero``, and ``block`` the side of the blocks of the abstraction
+    of AZH (the distribution A of HDA*)."""
 
-    def __init__(self, rows, start, goal, moves: int = 8):
+    def __init__(self, rows, start, goal, moves: int = 8, heuristic: str = "h",
+                 block: int = 4):
         self.rows = [str(r) for r in rows]
         self.width, self.height = len(self.rows[0]), len(self.rows)
         self.start, self.goal, self.moves = tuple(start), tuple(goal), moves
+        self.heuristic, self.block = heuristic, block
+
+    def with_heuristic(self, heuristic: str):
+        """The same grid with another heuristic."""
+        return Grid(self.rows, self.start, self.goal, self.moves, heuristic,
+                    self.block)
 
     def decode(self, state_id: int) -> tuple:
         """The cell (x, y) of a state of the trace."""
         s = int(state_id)
         return s % self.width, s // self.width
 
+    def blocked(self, x: int, y: int) -> bool:
+        return self.rows[y][x] in "#@"
+
+    def owners(self, dist: str, p: int) -> np.ndarray:
+        """The worker among p that owns each cell by the distribution dist
+        of HDA* (Z, A, H or P), as a height x width array, -1 if blocked."""
+        o = _core.grid_owners(self.rows, self.moves, dist, p, self.block)
+        return np.asarray(o, dtype=int).reshape(self.height, self.width)
+
     def _run(self, options):
         (sx, sy), (gx, gy) = self.start, self.goal
-        return _core.run_grid(self.rows, sx, sy, gx, gy, self.moves, options)
+        options.block = self.block
+        return _core.run_grid(self.rows, sx, sy, gx, gy, self.moves,
+                              self.heuristic, options)
 
     @classmethod
     def random(
@@ -114,6 +179,49 @@ class Grid:
             (side - 1, side - 1),
             moves,
         )
+
+    @classmethod
+    def open(cls, side: int = 32, moves: int = 8, walls=()):
+        """A free grid, from the bottom-left corner to the top-right one,
+        with the given walls, each a cell (x, y) blocked."""
+        rows = [["."] * side for _ in range(side)]
+        for x, y in walls:
+            rows[y][x] = "#"
+        return cls(["".join(r) for r in rows], (0, side - 1), (side - 1, 0),
+                   moves)
+
+    @classmethod
+    def maze(cls, side: int = 31, seed: int = 1, moves: int = 4,
+             loops: float = 0.05):
+        """A maze of odd side carved by a depth-first search from the
+        top-left corner, with a fraction ``loops`` of its walls removed, from
+        the top-left to the bottom-right corner."""
+        import random
+
+        rnd = random.Random(seed)
+        side += 1 - side % 2
+        g = [["#"] * side for _ in range(side)]
+        stack, g[1][1] = [(1, 1)], "."
+        while stack:
+            x, y = stack[-1]
+            nxt = [
+                (x + dx, y + dy)
+                for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2))
+                if 0 < x + dx < side - 1 and 0 < y + dy < side - 1
+                and g[y + dy][x + dx] == "#"
+            ]
+            if not nxt:
+                stack.pop()
+                continue
+            nx, ny = rnd.choice(nxt)
+            g[(y + ny) // 2][(x + nx) // 2] = g[ny][nx] = "."
+            stack.append((nx, ny))
+        for y in range(1, side - 1):
+            for x in range(1, side - 1):
+                if g[y][x] == "#" and (x + y) % 2 and rnd.random() < loops:
+                    g[y][x] = "."
+        return cls(["".join(r) for r in g], (1, 1), (side - 2, side - 2),
+                   moves)
 
 
 def random_grid(
@@ -335,19 +443,21 @@ class Result:
         _write_jsonl(self, out)
 
 
-def _options(
-    algo,
-    threads=1,
-    dist="Z",
-    executor="interleaved",
-    slice=1,
-    batch=1,
-    cap=1 << 20,
-    limit=0,
-):
+def _mask(events) -> int:
+    if events is None:
+        return (1 << len(EVENT_KINDS)) - 1
+    m = 0
+    for e in events:
+        m |= 1 << EVENT_KINDS.index(e)
+    return m
+
+
+def _options(algo, threads=1, dist="Z", executor="interleaved", slice=1,
+             batch=1, cap=1 << 20, limit=0, weight=1.0, events=None):
     o = _core.RunOptions()
     o.algo, o.threads, o.dist, o.executor = algo, threads, dist, executor
     o.slice, o.batch, o.cap, o.limit = slice, batch, cap, limit
+    o.weight, o.mask = float(weight), _mask(events)
     return o
 
 
@@ -366,18 +476,35 @@ def _result(name, domain, r) -> Result:
     )
 
 
-def astar(domain, *, cap: int = 1 << 20, limit: int = 0) -> Result:
-    """A* on the domain."""
-    return _result(
-        "A*", domain, domain._run(_options("astar", cap=cap, limit=limit))
-    )
+def astar(domain, *, weight: float = 1.0, cap: int = 1 << 20, limit: int = 0,
+          events=None) -> Result:
+    """A* on the domain; with a weight w > 1, weighted A* (OPEN ordered by
+    g + w h), whose path costs at most w times the optimum. ``events``
+    restricts the kinds recorded (e.g. ``["expand"]``)."""
+    name = "A*" if weight == 1 else f"wA* (w = {weight:g})"
+    o = _options("astar", cap=cap, limit=limit, weight=weight, events=events)
+    return _result(name, domain, domain._run(o))
 
 
-def idastar(domain, *, cap: int = 1 << 20, limit: int = 0) -> Result:
+def dijkstra(domain, *, cap: int = 1 << 20, limit: int = 0,
+             events=None) -> Result:
+    """Dijkstra's algorithm: A* on the domain with the heuristic zero."""
+    o = _options("astar", cap=cap, limit=limit, events=events)
+    return _result("Dijkstra", domain, domain.with_heuristic("zero")._run(o))
+
+
+def greedy(domain, *, limit: int = 0) -> Result:
+    """Greedy best-first search (GBFS, OPEN ordered by h). GreedySearch of
+    PBeFS calls no observer, so that the result has no trace."""
+    o = _options("greedy", limit=limit)
+    return _result("GBFS", domain, domain._run(o))
+
+
+def idastar(domain, *, cap: int = 1 << 20, limit: int = 0,
+            events=None) -> Result:
     """IDA* on the domain."""
-    return _result(
-        "IDA*", domain, domain._run(_options("idastar", cap=cap, limit=limit))
-    )
+    o = _options("idastar", cap=cap, limit=limit, events=events)
+    return _result("IDA*", domain, domain._run(o))
 
 
 def hda(
@@ -390,11 +517,13 @@ def hda(
     batch: int = 1,
     cap: int = 1 << 20,
     limit: int = 0,
+    events=None,
 ) -> Result:
     """HDA* with ``threads`` workers and the distribution ``dist``: Z
     (Zobrist), A (abstract Zobrist), H (hash of the state) or P (perfect
     hash). On the executor ``interleaved`` the workers take turns on one
     thread, ``slice`` turns each, the same at every run; ``threads`` runs
     them on threads, where they are available."""
-    o = _options("hda", threads, dist, executor, slice, batch, cap, limit)
+    o = _options("hda", threads, dist, executor, slice, batch, cap, limit,
+                 events=events)
     return _result(f"HDA*[{dist}]", domain, domain._run(o))

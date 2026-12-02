@@ -68,3 +68,34 @@ def test_errors():
         pbefs.EightPuzzle((1, 2, 3))
     with pytest.raises(ValueError):
         pbefs.hda(pbefs.EightPuzzle(heuristic="h1"), 2, dist="Z")
+
+
+def test_grid_searches():
+    g = pbefs.Grid.open(24, walls=[(x, 5) for x in range(4, 20)])
+    d, a, w = pbefs.dijkstra(g), pbefs.astar(g), pbefs.astar(g, weight=2)
+    assert d.solved and abs(d.cost - a.cost) < 1e-9
+    assert a.cost <= w.cost <= 2 * a.cost + 1e-9
+    assert d.stats["expanded"] >= a.stats["expanded"]
+    gb = pbefs.greedy(g)
+    assert gb.solved and len(gb.trace) == 0
+    m = pbefs.Grid.maze(21, seed=1)
+    assert pbefs.astar(m).solved
+
+
+def test_owners():
+    g = pbefs.Grid.random(16)
+    for dist in "ZAHP":
+        o = g.owners(dist, 4)
+        assert o.shape == (16, 16)
+        assert set(o[o >= 0].tolist()) <= {0, 1, 2, 3}
+        assert (o < 0).sum() == sum(r.count("#") for r in g.rows)
+
+
+def test_15puzzle_pdb():
+    start = pbefs.FifteenPuzzle().walk(40, seed=1)
+    costs = set()
+    for h in ("h1", "h2") + (("555",) if pbefs.HAS_PDB else ()):
+        p = pbefs.FifteenPuzzle(start, h)
+        assert p.heuristics([p.goal()]) == [0]
+        costs.add(pbefs.astar(p, cap=1).cost)
+    assert costs == {28}

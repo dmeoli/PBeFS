@@ -2,10 +2,13 @@
 /*----------------------------- File core.cpp ------------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * The Python module pbefs._core, by nanobind: it runs A*, IDA* and HDA* of
- * PBeFS on the sliding-tile puzzles and on the grid, with a TraceRecorder,
- * and returns the result of the search with its events as NumPy arrays,
- * one per field of TraceRecord.
+ * The Python module pbefs._core, by nanobind: it runs A* (weighted, or
+ * Dijkstra's algorithm with the heuristic zero), IDA*, the greedy search
+ * and HDA* of PBeFS on the sliding-tile puzzles (with the pattern
+ * databases of the 15-puzzle) and on the grid, with a TraceRecorder, and
+ * returns the result of the search with its events as NumPy arrays, one
+ * per field of TraceRecord. A Domain is built by with_tiles() or
+ * with_grid(), and run() instantiates each search once per Domain.
  *
  * HDA* runs its workers on threads (executor "threads") or in turns on the
  * calling thread (executor "interleaved", see InterleavedExecutor), which
@@ -25,6 +28,10 @@
 /*--------------------------------------------------------------------------*/
 
 #include <cstdint>
+
+#include <map>
+
+#include <memory>
 
 #include <stdexcept>
 
@@ -46,11 +53,17 @@
 
 #include "PBeFS/astar/Distribution.h"
 
+#include "PBeFS/astar/GreedySearch.h"
+
 #include "PBeFS/astar/Grid.h"
 
 #include "PBeFS/astar/HDAStar.h"
 
 #include "PBeFS/astar/IDAStar.h"
+
+#ifndef __EMSCRIPTEN__
+ #include "PBeFS/astar/PatternDatabase.h"
+#endif
 
 #include "PBeFS/astar/SlidingTile.h"
 
@@ -106,6 +119,42 @@ class MisplacedTiles {
 
  P f_base;                                       // the puzzle
  state_type f_goal;                              // the goal, packed
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the Domain D with the heuristic 0, on which A* is Dijkstra's algorithm
+
+template< class D >
+class Zero {
+
+ public:
+
+ using state_type = state_t< D >;
+ using cost_type = cost_t< D >;
+
+ explicit Zero( const D & d ) : f_d( d ) {}
+
+ state_type initial_state( void ) const { return( f_d.initial_state() ); }
+
+ bool is_goal( const state_type & s ) const { return( f_d.is_goal( s ) ); }
+
+ std::uint64_t hash( const state_type & s ) const { return( f_d.hash( s ) ); }
+
+ cost_type heuristic( const state_type & ) const { return( 0 ); }
+
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type , F && f ) const {
+  f_d.for_each_successor( s , f_d.heuristic( s ) ,
+                          [ & ]( const state_type & t , cost_type c ,
+                                 cost_type ) {
+   f( t , c , cost_type( 0 ) );
+   } );
+  }
+
+ private:
+
+ const D & f_d;                                  // the Domain
 
  };
 
@@ -179,7 +228,7 @@ class OrderedRecorder {
 // the options of a run, from Python
 
 struct RunOptions {
- std::string algo = "astar";            // astar, idastar or hda
+ std::string algo = "astar";            // astar, idastar, greedy or hda
  unsigned threads = 1;                  // the workers of HDA*
  std::string dist = "Z";                // Z, A, H or P
  std::string executor = "interleaved";  // interleaved or threads
@@ -187,6 +236,9 @@ struct RunOptions {
  std::size_t batch = 1;                 // nodes in a message
  std::size_t cap = 1 << 20;             // events recorded, 0 none
  std::size_t limit = 0;                 // nodes stored, 0 none
+ double weight = 1;                     // the weight of A*
+ std::uint32_t mask = trace_all;        // the kinds of events recorded
+ int block = 4;                         // the blocks of the grid (AZH)
  };
 
 /*--------------------------------------------------------------------------*/
@@ -298,7 +350,7 @@ template< class D , class Dist >
 static nb::dict run_hda( const D & d , const RunOptions & o ,
                          const ParallelOptions & po )
 {
- Recorder rec( StateId() , o.cap );
+ Recorder rec( StateId() , o.cap , o.mask );
  const Dist z( d );
  if( o.executor == "interleaved" ) {
   using R = OrderedRecorder;
@@ -335,8 +387,9 @@ static nb::dict run( const D & d , const RunOptions & o )
  po.batch = o.batch;
  po.flush_period = 1;
  po.node_limit = o.limit;
+ po.weight = o.weight;
  if( o.algo == "astar" ) {
-  Recorder rec( StateId() , o.cap );
+  Recorder rec( StateId() , o.cap , o.mask );
   OrderedRecorder obs( rec );
   AStar< D , default_open_t< D > , OrderedRecorder > s( d , po );
   s.set_observer( obs );
@@ -344,12 +397,22 @@ static nb::dict run( const D & d , const RunOptions & o )
   return( result_dict< D >( sol , rec , obs.ordered() ) );
   }
  if( o.algo == "idastar" ) {
-  Recorder rec( StateId() , o.cap );
+  Recorder rec( StateId() , o.cap , o.mask );
   OrderedRecorder obs( rec );
   IDAStar< D , OrderedRecorder > s( d , po );
   s.set_observer( obs );
   const auto sol = solve( s );
   return( result_dict< D >( sol , rec , obs.ordered() ) );
+  }
+ if( o.algo == "greedy" ) {
+  // GreedySearch calls no observer: the counters and the path only
+  Recorder rec( StateId() , o.cap , o.mask );
+  rec.on_start( 1 );
+  GreedyOptions go;
+  go.node_limit = o.limit;
+  GreedySearch< D > s( d , go );
+  const auto sol = solve( s );
+  return( result_dict< D >( sol , rec , {} ) );
   }
  if( o.algo == "hda" ) {
   if( o.dist == "H" )
@@ -369,12 +432,36 @@ static nb::dict run( const D & d , const RunOptions & o )
  throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
  }
 
+#ifndef __EMSCRIPTEN__
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// a sliding-tile puzzle P from the tiles, with the heuristic h
+// the additive pattern database of the partition named (555 or 663) of
+// the 15-puzzle, built once on the calling thread and kept
 
-template< class P >
-static nb::dict run_tiles( const std::vector< int > & tiles ,
-                           const std::string & h , const RunOptions & o )
+static const AdditivePDB< 4 , 4 > & pdb15( const std::string & name )
+{
+ static std::map< std::string , std::unique_ptr< AdditivePDB< 4 , 4 > > >
+  built;
+ auto & p = built[ name ];
+ if( ! p ) {
+  PDBOptions po;
+  po.threads = 1;
+  nb::gil_scoped_release unlocked;
+  p = std::make_unique< AdditivePDB< 4 , 4 > >(
+   AdditivePDB< 4 , 4 >::make< InterleavedExecutor >(
+    name == "555" ? partition_15_5_5_5() : partition_15_6_6_3() ,
+    FifteenPuzzle::korf_goal() , po ) );
+  }
+ return( *p );
+ }
+#endif
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// calls f on the sliding-tile puzzle P of the tiles with the heuristic h:
+// h1, h2 (Manhattan), zero, and for the 15-puzzle 555 and 663
+
+template< class P , class F >
+static auto with_tiles( const std::vector< int > & tiles ,
+                        const std::string & h , F && f )
 {
  typename P::board_type b{};
  if( tiles.size() != b.size() )
@@ -383,19 +470,53 @@ static nb::dict run_tiles( const std::vector< int > & tiles ,
  for( std::size_t c = 0 ; c < b.size() ; ++c )
   b[ c ] = std::uint8_t( tiles[ c ] );
  if( h == "h1" )
-  return( run( MisplacedTiles< P >( b ) , o ) );
+  return( f( MisplacedTiles< P >( b ) ) );
  if( h == "h2" )
-  return( run( P( b ) , o ) );
- throw( std::invalid_argument( "the puzzles take h1 and h2" ) );
+  return( f( P( b ) ) );
+ if( h == "zero" ) {
+  const P d( b );
+  return( f( Zero< P >( d ) ) );
+  }
+ #ifndef __EMSCRIPTEN__
+  if constexpr( P::cells == 16 )
+   if( ( h == "555" ) || ( h == "663" ) )
+    return( f( SlidingTilePDB< 4 , 4 >( b , pdb15( h ) ) ) );
+ #endif
+ throw( std::invalid_argument( "unknown heuristic " + h ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the grid of the rows ('#' or '@' blocked, a digit its cost, any other
-// character cost 1), from ( sx , sy ) to ( gx , gy ) with 4 or 8 moves
+// the search of o on the puzzle P of the tiles with the heuristic h
 
-static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
-                          int sy , int gx , int gy , int moves ,
-                          const RunOptions & o )
+template< class P >
+static nb::dict run_tiles( const std::vector< int > & tiles ,
+                           const std::string & h , const RunOptions & o )
+{
+ return( with_tiles< P >( tiles , h , [ & ]( const auto & d ) {
+  return( run( d , o ) );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic h of each board of the puzzle P
+
+template< class P >
+static std::vector< double > heuristics(
+ const std::vector< std::vector< int > > & boards , const std::string & h )
+{
+ std::vector< double > out;
+ for( const auto & b : boards )
+  out.push_back( with_tiles< P >( b , h , []( const auto & d ) {
+   return( double( d.heuristic( d.initial_state() ) ) );
+   } ) );
+ return( out );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the map of the rows ('#' or '@' blocked, a digit its cost, any other
+// character cost 1)
+
+static GridMap grid_map( const std::vector< std::string > & rows )
 {
  const int hgt = int( rows.size() );
  const int wid = hgt ? int( rows[ 0 ].size() ) : 0;
@@ -409,10 +530,93 @@ static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
                        : ( c >= '1' ) && ( c <= '9' ) ? c - '0' : 1 );
    }
   }
+ return( m );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// calls f on the grid of the map m from ( sx , sy ) to ( gx , gy ) with 4
+// or 8 moves, blocks of side block (AZH), and the heuristic h (h, the
+// distance with the moves, or zero)
+
+template< class F >
+static auto with_grid( const GridMap & m , int sx , int sy , int gx , int gy ,
+                       int moves , const std::string & h , int block ,
+                       F && f )
+{
+ const auto go = [ & ]( const auto & g ) {
+  if( h == "h" )
+   return( f( g ) );
+  if( h == "zero" )
+   return( f( Zero< std::remove_cvref_t< decltype( g ) > >( g ) ) );
+  throw( std::invalid_argument( "the grid takes the heuristics h and "
+                                "zero" ) );
+  };
  if( moves == 4 )
-  return( run( Grid< 4 >( m , sx , sy , gx , gy ) , o ) );
+  return( go( Grid< 4 >( m , sx , sy , gx , gy , block ) ) );
  if( moves == 8 )
-  return( run( Grid< 8 >( m , sx , sy , gx , gy ) , o ) );
+  return( go( Grid< 8 >( m , sx , sy , gx , gy , block ) ) );
+ throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search of o on a grid [see with_grid()]
+
+static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
+                          int sy , int gx , int gy , int moves ,
+                          const std::string & h , const RunOptions & o )
+{
+ const GridMap m = grid_map( rows );
+ return( with_grid( m , sx , sy , gx , gy , moves , h , o.block ,
+                    [ & ]( const auto & d ) { return( run( d , o ) ); } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the owner among p workers of each cell of the grid by the distribution
+// dist (Z, A, H or P), row by row, -1 for a blocked cell
+
+static std::vector< int > grid_owners(
+ const std::vector< std::string > & rows , int moves ,
+ const std::string & dist , unsigned p , int block )
+{
+ const GridMap m = grid_map( rows );
+ const int w = m.width() , hh = m.height();
+ int sx = -1 , sy = 0;
+ for( int k = 0 ; ( k < w * hh ) && ( sx < 0 ) ; ++k )
+  if( m.cost( k % w , k / w ) ) {
+   sx = k % w;
+   sy = k / w;
+   }
+ if( sx < 0 )
+  throw( std::invalid_argument( "the grid has no free cell" ) );
+ const auto owners = [ & ]( const auto & g ) {
+  using G = std::remove_cvref_t< decltype( g ) >;
+  std::vector< int > out( std::size_t( w ) * hh , -1 );
+  const auto fill = [ & ]( const auto & z ) {
+   for( int y = 0 ; y < hh ; ++y )
+    for( int x = 0 ; x < w ; ++x )
+     if( m.cost( x , y ) )
+      out[ std::size_t( y ) * w + x ] = int( z.owner(
+       state_t< G >( std::size_t( y ) * w + x ) , p ) );
+   };
+  if( dist == "Z" )
+   fill( ZobristDistribution< G >( g ) );
+  else
+   if( dist == "A" )
+    fill( AbstractZobristDistribution< G >( g ) );
+   else
+    if( dist == "H" )
+     fill( StateHashDistribution< G >( g ) );
+    else
+     if( dist == "P" )
+      fill( PerfectHashDistribution< G >( g ) );
+     else
+      throw( std::invalid_argument( "unknown distribution " + dist ) );
+  return( out );
+  };
+ if( moves == 4 )
+  return( owners( Grid< 4 >( m , sx , sy , sx , sy , block ) ) );
+ if( moves == 8 )
+  return( owners( Grid< 8 >( m , sx , sy , sx , sy , block ) ) );
  throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
  }
 
@@ -448,15 +652,25 @@ NB_MODULE( _core , m )
   .def_rw( "slice" , &RunOptions::slice )
   .def_rw( "batch" , &RunOptions::batch )
   .def_rw( "cap" , &RunOptions::cap )
-  .def_rw( "limit" , &RunOptions::limit );
+  .def_rw( "limit" , &RunOptions::limit )
+  .def_rw( "weight" , &RunOptions::weight )
+  .def_rw( "mask" , &RunOptions::mask )
+  .def_rw( "block" , &RunOptions::block );
 
  m.def( "run_8puzzle" , &run_tiles< EightPuzzle > , nb::arg( "tiles" ) ,
-        nb::arg( "heuristic" ) , nb::arg( "options" )  );
+        nb::arg( "heuristic" ) , nb::arg( "options" ) );
  m.def( "run_15puzzle" , &run_tiles< FifteenPuzzle > , nb::arg( "tiles" ) ,
-        nb::arg( "heuristic" ) , nb::arg( "options" )  );
+        nb::arg( "heuristic" ) , nb::arg( "options" ) );
  m.def( "run_grid" , &run_grid , nb::arg( "rows" ) , nb::arg( "sx" ) ,
         nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
-        nb::arg( "moves" ) , nb::arg( "options" )  );
+        nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
+ m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) ,
+        nb::arg( "moves" ) , nb::arg( "dist" ) , nb::arg( "p" ) ,
+        nb::arg( "block" ) );
+ m.def( "heuristics_8puzzle" , &heuristics< EightPuzzle > ,
+        nb::arg( "boards" ) , nb::arg( "heuristic" ) );
+ m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,
+        nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "random_grid" , &random_grid , nb::arg( "width" ) ,
         nb::arg( "height" ) , nb::arg( "p" ) , nb::arg( "seed" ) );
 
@@ -464,10 +678,14 @@ NB_MODULE( _core , m )
  for( unsigned e = 0 ; e <= unsigned( TraceEvent::prune ) ; ++e )
   kinds.append( trace_name( TraceEvent( e ) ) );
  m.attr( "EVENT_KINDS" ) = kinds;
+ // the pattern databases need the ADS of a later commit in WebAssembly,
+ // whose words have 32 bits
  #ifdef __EMSCRIPTEN__
   m.attr( "HAS_THREADS" ) = false;
+  m.attr( "HAS_PDB" ) = false;
  #else
   m.attr( "HAS_THREADS" ) = true;
+  m.attr( "HAS_PDB" ) = true;
  #endif
  }
 

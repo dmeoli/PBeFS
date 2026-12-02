@@ -814,8 +814,8 @@ ends. Since the children of a node have the same depth, and PROCESS
 pushes them in the reverse of the order in which the problem gives them
 (line 13 of Algorithm 13.3), the child that a problem gives first to the
 sink is the first one extracted, as in the skeletons and the intervals,
-which take the children one at a time ([§13.14](#sec-13-14)
-and [§13.18](#sec-13-18)), and as in the DFBnB of the literature. Thus, a
+which take the children one at a time ([§13.15](#sec-13-15)
+and [§13.19](#sec-13-19)), and as in the DFBnB of the literature. Thus, a
 problem that wants its children tried by increasing bound, as DFBnB with
 sorted successors does, gives them by increasing bound (the knapsack gives
 first the child that takes the item, which is the child of the greedy
@@ -3875,7 +3875,7 @@ to a class $j$, $i < j < k$, in which it has none, if there are such $i$ and $j$
 (the least $i$, then the least $j$), and the class $k$ is closed; this is the
 Re-NUMBER of MCS [[207]](Z-bibliography.md#ref-207), whose classes keep their
 vertices in the order of entry. Since a class is still an independent set,
-Lemma 13.38 holds with it. The algorithms of Prosser count as a node each call
+Lemma 13.41 holds with it. The algorithms of Prosser count as a node each call
 of their recursion, which solves a child with no candidate without calling it,
 and start from the incumbent 0; with the sequential depth-first search,
 `prune_level` and the incumbent 0, the nodes we evaluate with a nonempty $P$

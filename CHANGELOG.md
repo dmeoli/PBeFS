@@ -159,7 +159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expand of MCSa/BBMC and MCSb in the three styles of Prosser (2012);
   BranchAndBoundBench --order and --renumber, the case bb-domains checks the
   six counts of brock200_1 against the raw results of that study, and
-  section 13.19 of the manual says so
+  section 13.20 of the manual says so
 - Flowshop chooses the direction of each node by the rules MaxSum and MinMin
   of Gmys et al. (2020) besides their MinBranch (dynamic), evaluates at once
   the only completion of a node with one job left, as the code of those
@@ -173,7 +173,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   most the nodes of its sequential search); BranchAndBoundBench --branch max_sum and min_min,
   --kbound and --file for the knapsack, the case bb-domains checks the rules
   against the enumeration, U2 between the optimum and the bound of Dantzig
-  and the reader on a file it writes, and sections 13.2 and 13.19 of the
+  and the reader on a file it writes, and sections 13.2 and 13.20 of the
   manual say so
 
 - the symbolic searches, on sets of states represented by the binary

@@ -1072,8 +1072,9 @@ same expansions.
 
 ## 3.13 Benchmark {#sec-3-13}
 
-> **Status — planned.** The table of this section is not yet produced
-> by the tables of the manual.
+> **Status — under development.** The counts of memory and of the
+> caches quoted below are measured; the table of the times is not yet
+> produced by the tables of the manual.
 
 The script [`tools/bench/structures.sh`][structures.sh] runs
 [`tools/AStarBench`][AStarBench] from three builds of the library, one per set
@@ -1085,13 +1086,28 @@ blocked and 4 and 8 moves. We solve each instance by the sequential A$^*$ (with
 both OPEN lists on the 15-puzzle) and by the parallel searches (by default
 HDA$^*$ with the Zobrist distribution, whose structures are those of each
 worker, and SPA$^*$, whose CLOSED is shared) on 1, 2, 4, 8 and 16 threads,
-twice with each set, and the sets take turns, so that a drift of the machine
-falls on all of them; each run is a separate process, pinned to the cores and
-the memory of one node, and the two runs of a set are its A/A. As in
+twice (by default) with each set, and the sets take turns, so that a drift of
+the machine falls on all of them; each run is a separate process, pinned to the
+cores and the memory of one node, and the two runs of a set are its A/A. As in
 [§2.16](02-best-first.md#sec-2-16), the clock is that of `solve()`, which
 includes neither the reading of the instance nor the construction of the
 domain. Since the expansions are the same for the three sets but for the last
 layer, the comparison is one of time and of memory per node.
+
+The same script gives also counts that do not depend on the load of the
+machine, i.e., the peak resident memory of each run and, with `GRIND=1`, the
+instructions and the misses of the data caches of the sequential A$^*$ as
+simulated by cachegrind for a core of AMD Zen 4, which `structures.py --counts`
+sums over the instances. Their tables are in the README (section "The data
+structures"), from which we quote the main figures. On the 100 instances of
+Korf, the default set stores a node in about 47 bytes, against 75 with Boost
+and 83 with the standard library, and on random grids of 10000 cells a side in
+35 to 44 bytes against 64 to 84. Per expansion, it has 1.3 to 1.9 times fewer
+misses of the first level than Boost and 2.3 to 4.7 times fewer than the
+standard library. However, it executes fewer instructions than Boost only with
+the bucket queue on the 15-puzzle (36% fewer): it executes about as many on the
+grids with 4 moves, about 6% more with its heap on the 15-puzzle, and 11% to
+23% more on the grids with 8 moves.
 
 ## 3.14 Notes and references {#sec-3-14}
 

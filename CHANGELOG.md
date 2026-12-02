@@ -896,6 +896,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- tools/bench/structures.sh ends each line with the peak resident memory of
+  the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI
+  maps (MAPS), the repetitions (REPS), a limit per run (TLIM) and the NUMA
+  node alone in place of the cores, writes the columns that AStarBench has
+  gained since (layout, bytes, sent_bytes), and with GRIND=1 runs A* under
+  cachegrind, also from the goal of each instance; structures.py --counts
+  gives the counts that do not depend on the load (bytes per node,
+  expansions, instructions and misses per expansion, less those of the runs
+  from the goal), whose tables for the three sets are in the README (The
+  data structures) and are quoted in the manual (section 3.13)
 - AStar and HDAStar take by default the nodes of search_node_t and the
   places of 8 bytes, with a last template parameter ClosedSlots (wide for
   the layout of before); the messages of HDAStar carry the operator instead

@@ -3,7 +3,7 @@
 #                                                                             #
 #   structures.py: the tables of A* on the sets of data structures            #
 #                                                                             #
-#   Usage:  structures.py <out of structures.sh> [--html]                     #
+#   Usage:  structures.py <out of structures.sh> [--html] [--counts]          #
 #                                                                             #
 #   For each problem, size and search it gives (sequential A*, then each      #
 #   parallel search by its number of threads), set by set (ADS, std and       #
@@ -16,7 +16,15 @@
 #   process of its own: on each row the median over its instances, and at the #
 #   end the median and the 90th percentile over all the pairs. With --html    #
 #   the table is HTML, a problem and a size spanning their rows, as in the    #
-#   README; otherwise it is Markdown.                                         #
+#   README; otherwise it is Markdown. With --counts it gives instead the      #
+#   counts that do not depend on the load of the machine, on the instances    #
+#   that every set solves: the instances solved by the set, the nodes that    #
+#   A* stores, the bytes per stored node of the counter bytes and of the peak #
+#   resident memory of the process, the largest peak, the nodes expanded and  #
+#   generated, the instances on which the expansions differ from those of     #
+#   ADS and, from a campaign with GRIND=1, the instructions and the misses of #
+#   the first and of the last level of the data cache per expansion, less     #
+#   those of the runs from the goal.                                          #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -37,8 +45,12 @@ PARALLEL = {'hda': 'HDA*', 'spa': 'SPA*', 'pbnf': 'SafePBNF', 'pase': 'PA*SE',
 def problem(r):
     """the problem of a row, and the key that orders the sizes"""
     if r['domain'] == 'tiles15':
+        if r['size'] == 'all':
+            return '15-puzzle', 'the 100 of Korf', 1e10
         return '15-puzzle', 'about %s nodes' % r['size'], float(r['size'])
     moves = r['domain'][-1]
+    if not r['size'].isdigit():
+        return 'Moving AI map, %s moves' % moves, r['size'].split('@')[0], 0
     side = int(r['size'])
     return ('grid, %s moves' % moves, '%d x %d' % (side, side), side)
 
@@ -64,16 +76,77 @@ def fmt(x):
     return '%.2f' % x
 
 
+def counts(out):
+    """the table of the counts that do not depend on the load"""
+    with open(out + '/structures.csv') as f:
+        rows = [r for r in csv.DictReader(f) if r['status'] == 'solved']
+    grind = bool(rows) and rows[0].get('Ir') not in (None, '')
+    events = ['Ir', 'D1mr', 'D1mw', 'DLmr', 'DLmw']
+    base = collections.defaultdict(list)   # the runs from the goal
+    for r in rows:
+        if r['rep'] == 'base':
+            base[(r['set'], r['domain'], problem(r)[1], r['open'])].append(
+                [float(r[c]) for c in events])
+    base = {k: [statistics.mean(c) for c in zip(*v)] for k, v in base.items()}
+    runs = collections.defaultdict(dict)   # ( p , size , search ) -> set
+    for r in rows:
+        if r['rep'] == 'base':
+            continue
+        p, size, order = problem(r)
+        runs[(p, order, size) + search(r)].setdefault(
+            r['set'], {}).setdefault((r['size'], r['instance']), r)
+    print('| problem | size | search | set | solved | stored | bytes/node | '
+          'RSS/node | peak RSS MB | expanded | generated | exp. differ |' +
+          (' Ir/exp | D1 miss/exp | LL miss/exp |' if grind else ''))
+    print('|---|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|' +
+          ('--:|--:|--:|' if grind else ''))
+    for key in sorted(runs):
+        g = runs[key]
+        if 'ads' not in g:
+            continue
+        both = set.intersection(*(set(g[s]) for s in g))
+        for s, label in SETS:
+            if s not in g:
+                continue
+            rs = [g[s][i] for i in both]
+            tot = lambda c: sum(float(r[c]) for r in rs)
+            st = tot('stored')
+            if not rs or st == 0:
+                continue
+            differ = sum(g[s][i]['expanded'] != g['ads'][i]['expanded']
+                         for i in both)
+            cells = [key[0], key[2], key[4], label, '%d' % len(g[s]),
+                     '%.3g' % st, '%.1f' % (tot('bytes') / st),
+                     '%.1f' % (1024 * tot('rss_kb') / st),
+                     '%.0f' % (max(float(r['rss_kb']) for r in rs) / 1024),
+                     '%.4g' % tot('expanded'), '%.4g' % tot('generated'),
+                     '%d' % differ]
+            if grind:
+                # the counts less those of the run from the goal
+                net = dict(zip(events, (tot(c) for c in events)))
+                for r in rs:
+                    b = base.get((s, r['domain'], key[2], r['open']),
+                                 [0] * len(events))
+                    for c, x in zip(events, b):
+                        net[c] -= x
+                e = tot('expanded')
+                cells += ['%.0f' % (net['Ir'] / e),
+                          '%.2f' % ((net['D1mr'] + net['D1mw']) / e),
+                          '%.2f' % ((net['DLmr'] + net['DLmw']) / e)]
+            print('| ' + ' | '.join(cells) + ' |')
+
+
 def main(out, html):
     with open(out + '/structures.csv') as f:
-        rows = [r for r in csv.DictReader(f) if r['status'] != 'node_limit']
+        rows = [r for r in csv.DictReader(f)
+                if r['status'] != 'node_limit' and r['rep'] != 'base']
     secs = collections.defaultdict(list)    # run -> seconds of the reps
     nodes = {}                              # run -> expanded
     cost = collections.defaultdict(set)     # instance -> costs of the sets
     for r in rows:
         p, size, order = problem(r)
-        inst = (p, size, r['domain'], r['instance'])
-        run = (p, size, order, search(r), r['set'], r['instance'])
+        inst = (p, size, r['domain'], r['size'], r['instance'])
+        run = (p, size, order, search(r), r['set'], r['size'], r['instance'])
         secs[run].append(float(r['seconds']))
         nodes[run] = int(r['expanded'])
         cost[inst].add(r['cost'])
@@ -82,9 +155,10 @@ def main(out, html):
     gaps = [abs(s[0] - s[1]) / statistics.mean(s) for s in secs.values()
             if len(s) == 2 and statistics.mean(s) > 0]
     groups = collections.defaultdict(dict)   # ( p , size , search ) -> set
-    for (p, size, order, se, s, inst), t in secs.items():
-        groups[(p, order, size, se[0], se[1])].setdefault(s, {})[inst] = (
-            statistics.mean(t), nodes[(p, size, order, se, s, inst)],
+    for (p, size, order, se, s, sz, inst), t in secs.items():
+        groups[(p, order, size, se[0], se[1])].setdefault(s, {})[
+            (sz, inst)] = (
+            statistics.mean(t), nodes[(p, size, order, se, s, sz, inst)],
             abs(t[0] - t[1]) / statistics.mean(t)
             if len(t) == 2 and statistics.mean(t) > 0 else None)
 
@@ -154,4 +228,7 @@ def main(out, html):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], '--html' in sys.argv[2:])
+    if '--counts' in sys.argv[2:]:
+        counts(sys.argv[1])
+    else:
+        main(sys.argv[1], '--html' in sys.argv[2:])

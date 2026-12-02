@@ -983,6 +983,95 @@ Also, the arcs of an explicit graph are kept in a list per node or in the
 there to measure the searches against them (`tools/bench/structures.sh`), and
 the B&B does not depend on the set.
 
+Since the searches do not change with the set, the sets can also be compared on
+counts that do not depend on the load of the machine. For each run,
+`structures.sh` gives the peak resident memory and, with `GRIND=1`, the counts
+of the cache simulator of Valgrind, which `structures.py --counts` sums over
+the instances; the times, measured by the same script on a machine at rest, are
+not given here. The first table below gives the memory per stored node on the
+largest instances that we ran, i.e., the 100 instances of Korf [[7]](#ref-7),
+three random grids of 10000 by 10000 cells with 4 and with 8 moves (35% of the
+cells blocked), and the last three scenarios of the map `Berlin_0_512` of
+Moving AI [[15]](#ref-15) (512 by 512 cells, 8 moves). For each set, "counter"
+is the counter `bytes` of the solutions and "RSS" the peak resident memory of
+the processes (from `/usr/bin/time`), both summed over the instances and
+divided by the stored nodes. Note that RSS also includes the program, the
+instance and, on the grids, the map (with ADS, its `GridGraph`), which weigh on
+the small searches of `Berlin_0_512`. Also, with std the counter is an estimate
+(a node of a list per entry and a pointer per bucket of `std::unordered_map`),
+while with ADS and Boost it is the memory allocated.
+
+| problem | search | counter ADS | std | Boost | RSS ADS | std | Boost |
+|---|---|--:|--:|--:|--:|--:|--:|
+| 15-puzzle, Korf | A* | 47.0 | 83.3 | 75.3 | 50.8 | 93.4 | 100.1 |
+| 15-puzzle, Korf | HDA*, 8 threads | 49.4 | 83.6 | 71.0 | 52.0 | 94.2 | 87.6 |
+| grid 10000, 4 moves | A* | 35.2 | 74.9 | 64.2 | 59.1 | 97.2 | 101.5 |
+| grid 10000, 8 moves | A* | 44.1 | 84.0 | 67.4 | 62.6 | 102.9 | 92.9 |
+| `Berlin_0_512` | A* | 62.9 | 94.0 | 87.2 | 175.8 | 214.9 | 214.9 |
+
+The second table gives the instructions (Ir) and the misses of the data cache
+at the first and at the last level (D1 and LL, reads and writes together) per
+expansion of A*. These are simulated by cachegrind (Valgrind 3.22) for a core
+of AMD Zen 4, with 32 KB and 8 ways at the first level, 32 MB and 16 ways at
+the last and lines of 64 bytes; thus, they are not the counts of a real
+processor, since the simulator models neither its prefetchers nor its TLB. As
+the simulation is about an order of magnitude slower than the program, the
+instances are smaller: the 10 instances of Korf that A* solves in about $10^5$
+expansions, three random grids of 2000 by 2000 cells, and the hardest scenario
+of `Berlin_0_512`. From the counts of each run, `structures.py` subtracts those
+of a run whose start is its goal (on the same map, or from the goal of the
+15-puzzle), i.e., the start of the process, the reading of the instance and the
+construction of the domain and of the empty structures. OPEN is the bucket
+queue on integer costs, which std and Boost replace by their heap, and the heap
+otherwise.
+
+| problem | OPEN | Ir ADS | std | Boost | D1 ADS | std | Boost | LL ADS | std | Boost |
+|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 15-puzzle, Korf | buckets | 828 | 2227 | 1294 | 5.91 | 27.9 | 11.0 | 1.91 | 2.86 | 3.29 |
+| 15-puzzle, Korf | heap | 1356 | 2190 | 1285 | 6.90 | 27.9 | 11.0 | 1.90 | 2.86 | 3.29 |
+| grid 2000, 4 moves | buckets | 956 | 1426 | 946 | 4.79 | 15.2 | 6.33 | 0.84 | 1.26 | 1.34 |
+| grid 2000, 8 moves | heap | 1625 | 1849 | 1463 | 9.13 | 22.8 | 13.2 | 0.99 | 1.91 | 2.18 |
+| `Berlin_0_512` | heap | 3107 | 2793 | 2521 | 14.9 | 34.0 | 19.9 | 1.21 | 1.86 | 1.39 |
+
+On the 15-puzzle, ADS stores a node in about 47 bytes, against 75 with Boost
+and 83 with std. Its counter is close to its RSS, since its arena and its table
+touch only the pages they fill. On the grids of 10000 cells a side the ratio is
+about the same (35 to 44 bytes against 64 to 84), and HDA* keeps it on the
+15-puzzle. On the instance 88 of Korf, the hardest, the peak RSS of A* is 22.9
+GiB with ADS, 38.7 GiB with std and 50.2 GiB with Boost, whose RSS exceeds its
+counter by a third. HDA* ran out of the 64 GiB of address space given to each
+run on the instances 17 and 49 with all three sets and on 82 with ADS, and with
+std it did not solve 88 within the 2 hours given to a run. This is presumably
+because its search overhead depends on how its threads are scheduled on a
+loaded machine: e.g., on the instance 66 it expanded 546, 251 and 97 million
+nodes with ADS, std and Boost, against 72 million of A*. Hence, its row is on
+the 96 instances that it solved with the three sets. Also, on searches of fewer
+than about $10^5$ nodes the counter of ADS may exceed those of the others,
+since its arena counts its chunks of $2^{16}$ nodes whole (e.g., 173 bytes per
+node against 91 with std on the last three scenarios of `den520d`, of about
+14000 nodes each); however, the pages that the arena does not touch are not
+resident, and RSS is the same as with std.
+
+In the second table, ADS has the fewest misses on all the rows: at the first
+level, from 1.3 to 1.9 times fewer than Boost and from 2.3 to 4.7 times fewer
+than std, and at the last level from 13% (on `Berlin_0_512`, against Boost) to
+2.2 times fewer. With the bucket queue on the 15-puzzle it also executes 36%
+fewer instructions than Boost. It is fair to remark, however, that ADS does not
+execute fewer instructions everywhere. Its 4-ary heap executes about 6% more
+than that of Boost on the 15-puzzle. Also, A* with ADS executes about as many
+instructions as with Boost on the grids with 4 moves, but 11% (random grids) to
+23% (`Berlin_0_512`) more on those with 8 moves (on `Berlin_0_512` even 11%
+more than with std); we have not broken this difference down by structure.
+Finally, the expansions differ between the sets only by the ties of OPEN. They
+are the same on the grids with 8 moves and on the maps, and the totals of A* on
+the 100 instances of Korf differ by less than 0.4%, although on a single
+instance they may differ by up to 9% (e.g., 81.7 to 89.4 million on the
+instance 17). Instead, those of HDA* change from run to run with all the sets,
+since its order of expansion depends on the arrival of its messages. All the
+programs were built by g++ 13.3 in Release (`-O3`), with Boost 1.83 and ADS at
+`PBEFS_ADS_COMMIT`, and run on Linux on an AMD EPYC 9654 (the counts of
+cachegrind being those of its model of the caches, not of this processor).
+
 ## Pattern databases
 
 `PatternDatabase.h` gives the sliding-tile puzzles the additive pattern
@@ -1231,8 +1320,12 @@ where the following options apply.
 - `PBEFS_WITH_OPENMP`, `PBEFS_WITH_MPI` and `PBEFS_WITH_FASTFLOW` (all `ON` by
   default) can exclude a runtime.
 - `PBEFS_STRUCTURES` chooses the data structures of A*: `ads` (the default),
-  `std`, or `boost`, which needs Boost 1.81 or later; the makefiles take it
-  from `PBeFSSTRUCT`.
+  `std`, or `boost`, which needs Boost 1.81 or later. Each set is a build of
+  its own, in a directory of its own (e.g., `cmake -S PBeFS -B build-std
+  -DCMAKE_BUILD_TYPE=Release -DPBEFS_STRUCTURES=std`). The makefiles take the
+  set from `PBeFSSTRUCT` (e.g., `make PBeFSSTRUCT=boost`, and empty or `ads`
+  for ADS), after a `make clean` whenever it changes, since make does not
+  rebuild the objects when only the set changes.
 - `PBEFS_WITH_HIGHWAY` (`ON` by default) lets an ADS downloaded by CMake
   prefetch through [Google Highway](https://github.com/google/highway) if it is
   found, without which a prefetch does nothing; the makefiles take Highway,
@@ -1452,11 +1545,13 @@ pinned to the i-th CPU of the affinity mask of the process (as given, e.g., by
 usually needed for the timings to be repeatable.
 
 Also, `tools/bench/structures.sh` runs sequential A*, and HDA* and SPA* on 1 to
-16 threads, of four builds, one per set of data structures, on instances of
-growing size (the 15-puzzle in bands of the instances of Korf, and random grids
-of growing side). Then `tools/bench/structures.py` makes the tables of the
-comparison. In both campaigns (`campaign.sh` and `structures.sh`) each run is a
-separate process, pinned with its workers to given cores of one NUMA node and
+16 threads, of three builds, one per set of data structures, on instances of
+growing size (the 15-puzzle in bands of the instances of Korf, random grids of
+growing side and, if given, maps of Moving AI). Then
+`tools/bench/structures.py` makes the tables of the comparison, and with
+`--counts` that of the counts that do not depend on the load (cf. "The data
+structures"). In both campaigns (`campaign.sh` and `structures.sh`) each run is
+a separate process, pinned with its workers to given cores of one NUMA node and
 with its memory on that node. Each run that the tables compare is made twice,
 in two processes. Hence, the gap between the two (the A/A noise, which
 `tables.py` and `structures.py` report with each table) measures how far two

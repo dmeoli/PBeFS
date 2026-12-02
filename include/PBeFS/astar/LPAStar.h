@@ -879,8 +879,9 @@ class LPAStar {
      if( x < v->rhs ) {
       v->rhs = x;
       v->parent = u;
+      const auto w = v;              // no binding captured under OpenMP
       observe( [ & ]( Observer & o ) {
-       o.on_update( 0u , v->state , v->g , v->rhs );
+       o.on_update( 0u , w->state , w->g , w->rhs );
        } );
       enqueue( v );
       }

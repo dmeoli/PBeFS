@@ -851,11 +851,11 @@ using PBeFS_di_unipi_it::observes;
 
 // core/SearchUtils.h
 using PBeFS_di_unipi_it::InterleavedExecutor;
+using PBeFS_di_unipi_it::InterleavesTurns;
 using PBeFS_di_unipi_it::OutboxHold;
 using PBeFS_di_unipi_it::ParallelParams;
 using PBeFS_di_unipi_it::Stopwatch;
 using PBeFS_di_unipi_it::cache_line;
-using PBeFS_di_unipi_it::interleaved_executor;
 using PBeFS_di_unipi_it::pin_worker;
 using PBeFS_di_unipi_it::prefetch;
 using PBeFS_di_unipi_it::random_below;

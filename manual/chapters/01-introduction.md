@@ -1115,7 +1115,7 @@ on which the notebooks of the library run, see below), and the counters
 of a parallel search can be compared across executions and platforms. In
 turns, a worker whose outboxes are held, or that has nothing to expand,
 ends its turn instead of waiting, and the yields to a worker without a
-core are skipped. The concept `interleaved_executor< E >` tells whether
+core are skipped. The concept `InterleavesTurns< E >` tells whether
 the turns are interleaved on `E`; `InterleavedExecutor::run( p , f )`
 takes one worker only, as a search whose workers are not written as
 turns cannot share the thread. With a slice of 1 the workers advance

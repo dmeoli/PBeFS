@@ -209,12 +209,11 @@ class InterleavedExecutor {
  };  // end( class( InterleavedExecutor ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// true if the turns of the workers on Executor are interleaved on the
+/// an Executor on which the turns of the workers are interleaved on the
 /// calling thread [see InterleavedExecutor]
 
 template< class Executor >
-inline constexpr bool interleaved_executor =
- requires { requires Executor::interleaves; };
+concept InterleavesTurns = Executor::interleaves;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers 0 , ... , p - 1 of a search written as turns
@@ -228,7 +227,7 @@ inline constexpr bool interleaved_executor =
 template< ADS::WorkerExecutor Executor , class T >
 void run_turns( Executor * ex , unsigned p , T && turn )
 {
- if constexpr( interleaved_executor< Executor > ) {
+ if constexpr( InterleavesTurns< Executor > ) {
   const unsigned k = ex ? ex->slice() : 1;
   std::vector< char > live( p , 1 );
   for( unsigned left = p ; left > 0 ; )

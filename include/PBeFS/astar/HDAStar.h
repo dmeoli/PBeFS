@@ -530,14 +530,14 @@ class HDAStar {
   // the wait of a worker with nothing to do: the backoff on threads,
   // nothing in turns, where the next turn goes to another worker
   void pause( void ) {
-   if constexpr( ! interleaved_executor< Executor > )
+   if constexpr( ! InterleavesTurns< Executor > )
     f_backoff.pause();
    }
 
   // yields the processor, up to 64 times, until the worker j has turned its
   // loop: the node just pushed to it is better than any of this worker
   void wait_for( unsigned j ) {
-   if constexpr( interleaved_executor< Executor > )
+   if constexpr( InterleavesTurns< Executor > )
     return;
    const auto b = f_sh.best[ j ].beat.load( std::memory_order_relaxed );
    for( unsigned k = 0 ; ( k < 64 ) && ! f_sh.mail.stopped() &&
@@ -567,7 +567,7 @@ class HDAStar {
   // f has not run since the last call, flush_period expansions before, up
   // to 64 times: it is waiting for a core, which the yields may give it
   void defer( Cost f ) {
-   if constexpr( interleaved_executor< Executor > )
+   if constexpr( InterleavesTurns< Executor > )
     return;
    v_stalled.clear();
    for( unsigned j = 0 ; j < f_sh.p ; ++j ) {

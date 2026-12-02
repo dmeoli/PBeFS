@@ -39,11 +39,6 @@ HERE = pathlib.Path(__file__).resolve().parent
 CONTENT = HERE.parent / "notebooks"
 SHOTS = HERE / "_screenshots"
 PORT = 8766
-# the width in pixels of the GIF of each player (notebook, index), the one
-# at which the README shows it: the boards of the 8-puzzle are drawn large
-# in the notebook, the grids side by side need the room for 4 panels
-GIF_WIDTH = {("search-8puzzle", 0): 420, ("search-8puzzle", 1): 540}
-GIF_DEFAULT_WIDTH = 680
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.6/full/pyodide.js"
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">
@@ -109,12 +104,11 @@ async def readout(player):
     return int(await player.locator(".widget-readout").first.inner_text())
 
 
-async def record_gif(page, player, path, timing, settle, width):
+async def record_gif(page, player, path, timing, settle):
     """Steps the player from the first frame to the last and writes a GIF
-    of the given width that plays once (no loop extension), timing( n )
-    being the durations in milliseconds of the first frame, of the others
-    and of the last for n frames; the frames are captured at twice the
-    resolution of the page and reduced, so that the text stays sharp."""
+    that plays once (no loop extension), timing( n ) being the durations
+    in milliseconds of the first frame, of the others and of the last for
+    n frames."""
     from PIL import Image
 
     await player.get_by_role("button", name="Reset").click()
@@ -124,9 +118,7 @@ async def record_gif(page, player, path, timing, settle, width):
     while True:
         await page.wait_for_timeout(settle)
         png = await view.screenshot()
-        im = Image.open(io.BytesIO(png)).convert("RGB")
-        height = round(im.height * width / im.width)
-        images.append(im.resize((width, height), Image.Resampling.LANCZOS))
+        images.append(Image.open(io.BytesIO(png)).convert("RGB"))
         now = await readout(player)
         if now == shown:
             images.pop()
@@ -140,7 +132,7 @@ async def record_gif(page, player, path, timing, settle, width):
     strip = Image.new("RGB", (images[0].width, len(picks) * h))
     for k, im in enumerate(picks):
         strip.paste(im, (0, k * h))
-    ref = strip.quantize(colors=48, method=Image.Quantize.MEDIANCUT)
+    ref = strip.quantize(colors=128, method=Image.Quantize.MEDIANCUT)
     quant = [
         im.quantize(palette=ref, dither=Image.Dither.NONE) for im in images
     ]
@@ -209,9 +201,7 @@ async def check_play_stops(page, player, seconds):
 
 async def check_lab(browser, name, gif):
     problems = []
-    page = await browser.new_page(
-        viewport={"width": 1280, "height": 1000}, device_scale_factor=2
-    )
+    page = await browser.new_page(viewport={"width": 1280, "height": 1000})
     page.on("pageerror", lambda e: print("PAGEERROR:", e))
     await page.goto(
         f"http://127.0.0.1:{PORT}/lab/index.html?path={name}.ipynb"
@@ -266,7 +256,6 @@ async def check_lab(browser, name, gif):
                 gif_file,
                 lambda n: (2000, 1000, 4000) if n <= 40 else (3000, 110, 6000),
                 400,
-                GIF_WIDTH.get((name, i), GIF_DEFAULT_WIDTH),
             )
             problems += await check_gif_once(page.context.browser, gif_file,
                                              last, total)

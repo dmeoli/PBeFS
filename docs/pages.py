@@ -56,8 +56,9 @@ def links(text, page, source='README.md'):
     """the links of a Markdown file of the repository (the README, by
     default) for the page: the citations [n] to the targets of the
     references, the design note and the theory to their pages, the headers
-    to their pages of the API reference, the images to their raw files and
-    the other files of the repository on GitHub"""
+    to their pages of the API reference, the images (in Markdown or in an
+    <img>) to their raw files and the other files of the repository on
+    GitHub"""
     up = '../' * page.count('/')
     text = re.sub(r'\[\[(\d+)\]\]\((?:(?:\.\./)*README\.md)?#(ref-\d+)\)',
                   r'{ref}`[\1] <\2>`', text)
@@ -86,6 +87,10 @@ def links(text, page, source='README.md'):
         else:
             base = TREE if target.endswith('/') else BLOB
         return '%s(%s%s)' % (m.group(1), base, full)
+    text = re.sub(r'(<img src=")([^":]+)"',
+                  lambda m: '%s%s%s"' % (m.group(1), RAW, os.path.normpath(
+                      os.path.join(os.path.dirname(source), m.group(2)))),
+                  text)
     return re.sub(r'(\]|\]\s)\(([^)]+)\)', fix, text)
 
 

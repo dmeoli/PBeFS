@@ -59,21 +59,25 @@ maze, `hda-distributions.ipynb` the work distributions of HDA* with 4 to 16
 workers, and `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
 the pattern databases 5-5-5 and 6-6-3.
 
-![A*, IDA* and HDA* on the 8-puzzle](docs/images/8puzzle-race.gif)
+<img src="docs/images/8puzzle-race.gif" width="620"
+     alt="A*, IDA* and HDA* on the 8-puzzle">
 
 The expansions of A*, IDA* and HDA* on the 8-puzzle, the frame of the board of
 HDA* coloured by the worker that expands it.
 
-![The solution path of A*](docs/images/8puzzle-path.gif)
+<img src="docs/images/8puzzle-path.gif" width="480"
+     alt="The solution path of A*">
 
 The solution path of A* on the 8-puzzle, with the moves of the blank.
 
-![Dijkstra, A*, weighted A* and GBFS on a grid](docs/images/grid-race.gif)
+<img src="docs/images/grid-race.gif" width="760"
+     alt="Dijkstra, A*, weighted A* and GBFS on a grid">
 
 Dijkstra's algorithm, A*, weighted A* and GBFS on a grid with a wall, the
 cells shaded by g and the frontier in the complement.
 
-![The distributions of HDA* on a grid](docs/images/hda-distributions.gif)
+<img src="docs/images/hda-distributions.gif" width="760"
+     alt="The distributions of HDA* on a grid">
 
 HDA* with 4 workers and the distributions Z, A, H and P, each cell coloured by
 the worker that expands it.

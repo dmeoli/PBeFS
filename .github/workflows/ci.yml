@@ -543,6 +543,7 @@ jobs:
   sota:
     name: Linux state of the art (dry run)
     runs-on: ubuntu-24.04
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
@@ -552,7 +553,7 @@ jobs:
                                   numactl
       - name: Reference codes and PBeFS
         run: |
-          JOBS=3 BUILD_MEM=12000000 BUILD_TIME=90m \
+          JOBS=4 BUILD_MEM=12000000 BUILD_TIME=270m \
             tools/bench/sota/fetch.sh "$RUNNER_TEMP/sota" ||
             { tail -80 "$RUNNER_TEMP/sota/build.log"; exit 1; }
           cat "$RUNNER_TEMP/sota/bin/VERSIONS"

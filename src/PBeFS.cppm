@@ -57,6 +57,8 @@ export namespace PBeFS_di_unipi_it
 // astar/AStar.h
 using PBeFS_di_unipi_it::AStar;
 using PBeFS_di_unipi_it::astar;
+using PBeFS_di_unipi_it::default_open_t;
+using PBeFS_di_unipi_it::search_open_t;
 
 // astar/AbstractionPDB.h
 using PBeFS_di_unipi_it::AbstractSpace;
@@ -419,6 +421,7 @@ using PBeFS_di_unipi_it::search_node_t;
 using PBeFS_di_unipi_it::set_parent;
 using PBeFS_di_unipi_it::trace_back;
 using PBeFS_di_unipi_it::trace_path;
+using PBeFS_di_unipi_it::with_parent_state;
 
 // astar/NodeTable.h
 using PBeFS_di_unipi_it::ClosedSlots;
@@ -840,16 +843,34 @@ using PBeFS_di_unipi_it::SubgraphIsomorphism;
 using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
 
+// core/SearchObserver.h
+using PBeFS_di_unipi_it::NullObserver;
+using PBeFS_di_unipi_it::ObserverSlot;
+using PBeFS_di_unipi_it::observer_ref;
+using PBeFS_di_unipi_it::observes;
+
 // core/SearchUtils.h
+using PBeFS_di_unipi_it::InterleavedExecutor;
 using PBeFS_di_unipi_it::OutboxHold;
 using PBeFS_di_unipi_it::ParallelParams;
 using PBeFS_di_unipi_it::Stopwatch;
 using PBeFS_di_unipi_it::cache_line;
+using PBeFS_di_unipi_it::interleaved_executor;
 using PBeFS_di_unipi_it::pin_worker;
 using PBeFS_di_unipi_it::prefetch;
 using PBeFS_di_unipi_it::random_below;
 using PBeFS_di_unipi_it::random_unit;
+using PBeFS_di_unipi_it::run_turns;
 using PBeFS_di_unipi_it::run_workers;
+
+// core/TraceRecorder.h
+using PBeFS_di_unipi_it::TraceEvent;
+using PBeFS_di_unipi_it::TraceNoId;
+using PBeFS_di_unipi_it::TraceRecord;
+using PBeFS_di_unipi_it::TraceRecorder;
+using PBeFS_di_unipi_it::trace_all;
+using PBeFS_di_unipi_it::trace_bit;
+using PBeFS_di_unipi_it::trace_name;
 
 // symbolic/Bdd.h
 #if defined( PBEFS_HAS_SYLVAN )

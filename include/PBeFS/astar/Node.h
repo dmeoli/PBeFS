@@ -309,6 +309,26 @@ void set_parent( NodeT & n , NodeT * parent , std::uint8_t op ) noexcept
  n.op = op;
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// calls f( p ) with p the address of the state of the parent of n along
+/// the path of its g, nullptr for the root: the state of the parent node,
+/// or for a node without the pointer the predecessor of its state by its
+/// operator, which is the one of the parent [see trace_back()]
+
+template< class D , class NodeT , class F >
+void with_parent_state( const D & d , const NodeT & n , F && f )
+{
+ if constexpr( ParentNode< NodeT > )
+  f( n.parent ? & n.parent->state : nullptr );
+ else
+  if( n.op == no_op )
+   f( static_cast< const state_t< D > * >( nullptr ) );
+  else {
+   const state_t< D > p = d.predecessor( n.state , n.op );
+   f( & p );
+   }
+ }
+
 /*--------------------------------------------------------------------------*/
 
 }  // end( namespace PBeFS_di_unipi_it )

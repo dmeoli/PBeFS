@@ -1713,7 +1713,7 @@ Also, `--sample` sets the expansions of the sample (32768) and `--cost` the
 cost $c$ of a message (1). We offer the constructions on the domains that are
 an `AbstractFeatureDomain` or a `FeatureGroupDomain` (the puzzles, the grids
 and the planning tasks), and run on the C++ threads or over MPI
-([`tools/AStarBenchSolve.h:473-560`][AStarBenchSolve.h:473-560]). Each run
+([`tools/AStarBenchSolve.h:475-555`][AStarBenchSolve.h:475-555]). Each run
 prints the estimates of its distribution on the sample (the columns `estCO`,
 `estLB`, `sparsity` and `effesti`) next to the measured `CO`, `LB` and
 `LBstored` (the storage balance), and, with `--so 1`, the search overhead `SO`
@@ -1934,7 +1934,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
-[AStarBenchSolve.h:473-560]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L473-L560
+[AStarBenchSolve.h:475-555]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L475-L555
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
 [AutoDistribution.h:1021]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1021
 [AutoDistribution.h:1060-1117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1060-L1117

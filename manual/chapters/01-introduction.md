@@ -1132,8 +1132,8 @@ We draw the chapters of the book and their dependencies in
   parallel searches), and the incremental searches LPA$^*$, D$^*$ Lite and
   their hash-distributed versions.
 * [Chapter 7](07-bidirectional.md#ch-7) gives the front-to-end
-  bidirectional searches (the bidirectional Dijkstra, MM, fMM, BAE$^*$, NBS,
-  DVCBS, GBFHS), the two directions on two workers, and the parallel
+  bidirectional searches (the bidirectional Dijkstra, MM, fMM, BAE$^*$, BS$^*$,
+  NBS, DVCBS, GBFHS), the two directions on two workers, and the parallel
   searches on external memory.
 * [Chapter 8](08-shared-memory.md#ch-8) gives the parallel searches on a
   shared OPEN (SPA$^*$, the MultiQueue A$^*$, the farm and PA$^*$SE).

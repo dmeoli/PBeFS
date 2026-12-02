@@ -6,7 +6,7 @@ The front-to-end bidirectional searches of the library are treated in [chapter
 fronts, their meeting and the lower bounds that stop a search are in [sections
 7.2 and
 7.3](https://dmeoli.github.io/PBeFS/manual/chapters/07-bidirectional.html#sec-7-2),
-while the bidirectional Dijkstra, MM, MMe, fMM and BAE* are in [section
+while the bidirectional Dijkstra, MM, MMe, fMM, BAE* and BS* are in [section
 7.4](https://dmeoli.github.io/PBeFS/manual/chapters/07-bidirectional.html#sec-7-4).
 Then NBS and the must-expand graph are in [section
 7.5](https://dmeoli.github.io/PBeFS/manual/chapters/07-bidirectional.html#sec-7-5),

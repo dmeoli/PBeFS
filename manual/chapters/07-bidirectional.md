@@ -256,7 +256,7 @@ we write for any search that detects the meetings at once and reopens a node
 reached by a cheaper path. In what follows, a search *closes a node unexpanded*
 when it pops a node whose $f$ in the direction of the pop is not smaller than
 $U$, which all the searches do (e.g.,
-[`BiBestFirst.h:342`][BiBestFirst.h:342]); a *step* of a search is an expansion
+[`BiBestFirst.h:357`][BiBestFirst.h:357]); a *step* of a search is an expansion
 or such a closure.
 
 <a id="lem-7-2"></a>**Lemma 7.2** (Values of $g$ and of $U$). At any time, each
@@ -475,7 +475,7 @@ search over the pairs of open nodes. We remark that the bounds of Theorem 7.5
 are lower bounds on $C^*$ only while $U > C^*$: once $U = C^*$ they may exceed
 $C^*$; this is harmless, since they then only stop the search.
 
-## 7.4 One node at a time: MM, fMM, BAE$^*$ and the bidirectional Dijkstra's algorithm {#sec-7-4}
+## 7.4 One node at a time: MM, fMM, BAE$^*$, BS$^*$ and the bidirectional Dijkstra's algorithm {#sec-7-4}
 
 At each step, the class template `BiBestFirst< D , P >`
 ([`BiBestFirst.h`][BiBestFirst.h]) expands the node of least priority in the
@@ -486,15 +486,20 @@ direction chosen, with a priority among
 ```
 
 i.e., for a node $n$ open in $D$, respectively,
-$$\begin{gathered} g_D(n), \quad \max\{f_D(n), 2 g_D(n)\}, \quad \max\{f_D(n), 2 g_D(n) + \varepsilon\}, \\ \max\{f_D(n), g_D(n) / p_D\}, \quad b_D(n) = f_D(n) + g_D(n) - h_{\bar D}(n), \end{gathered}$$
+$$\begin{gathered} g_D(n), \quad \max\{f_D(n), 2 g_D(n)\}, \quad \max\{f_D(n), 2 g_D(n) + \varepsilon\}, \\ \max\{f_D(n), g_D(n) / p_D\}, \quad b_D(n) = f_D(n) + g_D(n) - h_{\bar D}(n), \quad f_D(n), \end{gathered}$$
 for the bidirectional Dijkstra's algorithm, MM of Holte et al.
 [[61]](Z-bibliography.md#ref-61), [[81]](Z-bibliography.md#ref-81), its variant
 MMe of Sharon et al. [[82]](Z-bibliography.md#ref-82), the fractional MM of
 Shaham et al. [[83]](Z-bibliography.md#ref-83), with $p_F = p$ and $p_B = 1 -
-p$, and BAE$^*$ of Sadhukhan [[88]](Z-bibliography.md#ref-88) as defined by
-Alcázar et al. [[89]](Z-bibliography.md#ref-89). The priority of BAE$^*$ adds
-to $f$ the error $g_D - h_{\bar D}$ of the heuristic of the other direction at
-the node. Its declarations, without the bodies, are
+p$, BAE$^*$ of Sadhukhan [[88]](Z-bibliography.md#ref-88) as defined by
+Alcázar et al. [[89]](Z-bibliography.md#ref-89), and BS$^*$ of Kwa
+[[90]](Z-bibliography.md#ref-90). The priority of BAE$^*$ adds to $f$ the error
+$g_D - h_{\bar D}$ of the heuristic of the other direction at the node, while
+BS$^*$ is the bidirectional A$^*$ of Pohl [[91]](Z-bibliography.md#ref-91)
+with the prunings of Kwa: the nodes of $f_D \ge U$ are neither stored
+(screening) nor expanded (trimming), and with consistent heuristics a node
+closed in one direction is not opened in the other (nipping,
+[§7.2](#sec-7-2)). Its declarations, without the bodies, are
 
 ```cpp
 template< BidirectionalDomain D , BiPriority P >
@@ -511,16 +516,16 @@ template< BidirectionalDomain D >
  const D & domain , const BidirectionalOptions & options = {} );
 ```
 
-and the same for `mme`, `fmm` (whose $p$ is `options.fraction`), `bae` and
-`bidijkstra`. In particular, `bidijkstra` is `BiBestFirst< BlindDomain< D > ,
-BiPriority::dijkstra >`, i.e., the MM$_0$ of [[61]](Z-bibliography.md#ref-61),
-which ignores the heuristics. The constructor throws `std::invalid_argument`
+and the same for `mme`, `fmm` (whose $p$ is `options.fraction`), `bae`,
+`bsstar` and `bidijkstra`. In particular, `bidijkstra` is
+`BiBestFirst< BlindDomain< D > , BiPriority::dijkstra >`, i.e., the MM$_0$ of
+[[61]](Z-bibliography.md#ref-61), which ignores the heuristics. The constructor throws `std::invalid_argument`
 for BAE$^*$ when `consistent` is false, and for fMM when the fraction is not in
 $(0, 1)$; the key is real for fMM, whose $g / p$ is not an integer, and of the
 cost type otherwise.
 
 **Algorithm 7.1** (The searches one node at a time, the pseudocode of the
-header [`BiBestFirst.h:29-40`][BiBestFirst.h:29-40]).
+header [`BiBestFirst.h:31-42`][BiBestFirst.h:31-42]).
 
 ```text
  1  procedure BiBestFirst(s, t)
@@ -538,17 +543,18 @@ Here OPEN$_D$ is the open list of $D$ by $\mathrm{pr}_D$, whose stale entries
 are dropped at the top, and the expansion of line 7 is that of [§7.2](#sec-7-2)
 (we write $g_F(m) + g_B(m)$ where the header writes $g_D(m) + g_{\bar D}(m)$);
 a node of $f_D(n) \ge U$ is closed unexpanded. The bound of line 4 is
-$$\begin{gathered} g_{\min F} + g_{\min B} + \varepsilon \ \text{(Dijkstra)}, \qquad \max\{C, f_{\min F}, f_{\min B}, g_{\min F} + g_{\min B} + \varepsilon\} \ \text{(MM, MMe, fMM)}, \\ \lceil (b_{\min F} + b_{\min B}) / 2 \rceil \ \text{(BAE}^*\text{)}, \end{gathered}$$
+$$\begin{gathered} g_{\min F} + g_{\min B} + \varepsilon \ \text{(Dijkstra)}, \qquad \max\{C, f_{\min F}, f_{\min B}, g_{\min F} + g_{\min B} + \varepsilon\} \ \text{(MM, MMe, fMM)}, \\ \lceil (b_{\min F} + b_{\min B}) / 2 \rceil \ \text{(BAE}^*\text{)}, \qquad \max\{f_{\min F}, f_{\min B}\} \ \text{(BS}^*\text{)}, \end{gathered}$$
 where $C$ is the least priority of the two open lists (section 4 of
 [[81]](Z-bibliography.md#ref-81)), and the ceiling applies to integer costs
 only, and with `all_bounds` it is the largest of the bounds of Theorem 7.5 that
 hold. For `SideChoice::automatic`, the direction of line 5 is, for MM, MMe, fMM
 and Dijkstra's algorithm, the one of least priority (the forward one on a tie,
 unless the top of the backward list has a smaller $g$), which is
-`SideChoice::priority`, and for BAE$^*$ it is the alternation of the two, as in
-its definition and in PEM-BAE$^*$ [[57]](Z-bibliography.md#ref-57). The choices
-`alternate` and `cardinality` (the direction with fewer open nodes, the
-criterion of Pohl [[91]](Z-bibliography.md#ref-91)) are available to all the
+`SideChoice::priority`, for BAE$^*$ it is the alternation of the two, as in
+its definition and in PEM-BAE$^*$ [[57]](Z-bibliography.md#ref-57), and for
+BS$^*$ it is `cardinality`, the direction with fewer open nodes (the forward
+one on a tie), the criterion of Pohl [[91]](Z-bibliography.md#ref-91) that BS$^*$
+adopts. The choices `alternate` and `cardinality` are available to all the
 priorities.
 
 <a id="thm-7-7"></a>**Theorem 7.7** (Correctness, and the meeting in the
@@ -559,11 +565,12 @@ choice of the direction by priority, MM expands no node with $g_D(n) > C^*/2$,
 MMe none with $2 g_D(n) + \varepsilon > C^*$, and fMM($p$) none with $g_F(n) >
 p\, C^*$ or $g_B(n) > (1 - p)\, C^*$.
 
-*Proof.* The priorities of the five searches satisfy [Lemma 7.4](#lem-7-4);
+*Proof.* The priorities of the six searches satisfy [Lemma 7.4](#lem-7-4);
 hence (H) holds under the flag `consistent`, and with it Lemma 7.3. Each bound
 is one of those of Theorem 7.5 (the bound $C$ of MM, MMe and fMM is the bound
-3, and that of BAE$^*$ the bound 4, which needs consistency), and Theorem 7.6
-gives the first claim. For the second, let $n$ be expanded in $D$: if $U > C^*$
+3, that of BAE$^*$ the bound 4, which needs consistency, and that of BS$^*$ the
+larger of the two bounds 1), and Theorem 7.6 gives the first claim. For the
+second, let $n$ be expanded in $D$: if $U > C^*$
 at that time, with the direction of least priority one has $\mathrm{pr}_D(n) =
 C \le C^*$ by Theorem 7.5, and if $U \le C^*$, then $U = C^*$, and since the
 search did not stop at line 4, $C \le \mathrm{LB} < U = C^*$. In both cases
@@ -606,8 +613,9 @@ For each direction, the search keeps the open list by priority and, for the
 bounds, up to five further lazy queues: by $f$, by $g$, by the priority of MMe,
 by $b$ and by $\delta = g - h_{\bar D}$. Each of them is kept only when the
 bound of the algorithm (or, with `all_bounds`, one that holds) needs it; e.g.,
-MM keeps the queues by $f$ and by $g$, and the bidirectional Dijkstra's
-algorithm none. A node is pushed in each queue kept when its $g$ changes, and
+MM keeps the queues by $f$ and by $g$, while the bidirectional Dijkstra's
+algorithm and BS$^*$, whose bounds are read at the tops of the open lists,
+keep none. A node is pushed in each queue kept when its $g$ changes, and
 the least key of a queue is read after dropping its stale entries. Hence each
 bound costs as much as the open list, i.e., an amortized $O(1)$ per entry on
 the bucket queue ([Proposition 3.5](03-data-structures.md#prop-3-5)) and
@@ -1622,8 +1630,8 @@ consistent, but not on this graph.
 <!-- the links to the sources, written by srclinks.py -->
 
 [BiBestFirst.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h
-[BiBestFirst.h:29-40]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h#L29-L40
-[BiBestFirst.h:342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h#L342
+[BiBestFirst.h:31-42]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h#L31-L42
+[BiBestFirst.h:357]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h#L357
 [bidirectional.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bidirectional.cpp
 [Bidirectional.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h
 [Bidirectional.h:191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L191

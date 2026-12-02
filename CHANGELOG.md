@@ -176,6 +176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the reader on a file it writes, and sections 13.2 and 13.20 of the
   manual say so
 
+- BS* of Kwa (AIJ 1989) among the bidirectional searches of BiBestFirst
+  (BiPriority::bs, bsstar(), AStarBench --algo bs): the priority f, the
+  direction of fewer open nodes and the stopping rule of Pohl, on the
+  screening, trimming and nipping that BiFronts already does; on the
+  15-puzzle it expands within a few nodes of the BSStar of HOG2, and the
+  case bidir checks it with the other bidirectional searches
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by
   find_package(sylvan) or downloaded at the commit PBEFS_SYLVAN_COMMIT,

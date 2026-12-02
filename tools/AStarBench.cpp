@@ -48,11 +48,11 @@
  *               idpsdd |
  *               dynpsdd | pase | epase | pwa | mplp | farm | kbfs | awa |
  *               ara | optimistic | ios | focal | dps | lpa | ra | bidij |
- *               mm | mme | fmm | bae | nbs | dvcbs | gbfhs | bibfs | pnba |
- *               pdij | pmm | pbae | pema | pemra | pemm | pembae | idd |
- *               gbfs | ehc | lama | iw | siw | bfws | pgbfs | hdgbfs |
- *               pea | epea | fringe | rbfs | beam | lrta | hpa | hdlpa |
- *               dstarlite | hddstarlite | sym-bfs | sym-dijkstra |
+ *               mm | mme | fmm | bae | bs | nbs | dvcbs | gbfhs | bibfs |
+ *               pnba | pdij | pmm | pbae | pema | pemra | pemm | pembae |
+ *               idd | gbfs | ehc | lama | iw | siw | bfws | pgbfs |
+ *               hdgbfs | pea | epea | fringe | rbfs | beam | lrta | hpa |
+ *               hdlpa | dstarlite | hddstarlite | sym-bfs | sym-dijkstra |
  *               sym-bdda                                   (astar)
  *     --weight  <weight w of the heuristic, or bound; inf for GBFS; that
  *               of batch and of the A* of dynpsdd>

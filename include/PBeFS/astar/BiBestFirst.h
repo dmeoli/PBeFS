@@ -6,8 +6,9 @@
  * bidirectional searches that expand one node at a time, the one of least
  * priority in the direction chosen: the bidirectional Dijkstra's algorithm,
  * MM of Holte et al. (AAAI 2016), its variant MMe of Sharon et al. (SoCS
- * 2016), the fractional MM, fMM( p ), of Shaham et al. (SoCS 2017), and
- * BAE* of Sadhukhan (2013), as defined by Alcázar et al. (AAAI 2020).
+ * 2016), the fractional MM, fMM( p ), of Shaham et al. (SoCS 2017),
+ * BAE* of Sadhukhan (2013), as defined by Alcázar et al. (AAAI 2020), and
+ * BS* of Kwa (AIJ 1989).
  *
  * With the notation of the page "Bidirectional search" of the
  * documentation, for a node n open in the direction D (F or B, \f$ \bar D
@@ -24,7 +25,8 @@
  * \f[ b_D( n ) = f_D( n ) + g_D( n ) - h_{\bar D}( n ) \f]
  *
  * for BAE*, the f of the node plus the error \f$ g_D - h_{\bar D} \f$ of
- * the heuristic of the other direction at it. The search is
+ * the heuristic of the other direction at it, and \f$ \mathrm{pr}_D( n ) =
+ * f_D( n ) \f$ for BS*. The search is
  *
  * \code{.unparsed}
  *  1  procedure BiBestFirst(s, t)
@@ -46,15 +48,22 @@
  * [see Holte et al., AIJ 2017, section 4], and \f$ ( b_{\min F} +
  * b_{\min B} ) / 2 \f$ for BAE*, rounded up with integer costs, which is a
  * bound only if both heuristics are consistent [see Alcázar et al., AAAI
- * 2020]. With BidirectionalOptions::all_bounds the bound is the largest of
- * all of them that hold under the heuristics, with also \f$ f_{\min F} +
+ * 2020], and \f$ \max\{ f_{\min F} , f_{\min B} \} \f$ for BS*, the
+ * stopping rule of Pohl (1971) that holds with admissible heuristics.
+ * With BidirectionalOptions::all_bounds the bound is the largest of all of
+ * them that hold under the heuristics, with also \f$ f_{\min F} +
  * d_{\min B} \f$ and \f$ d_{\min F} + f_{\min B} \f$, \f$ d_D = g_D -
  * h_{\bar D} \f$, under consistent heuristics (the individual bounds of
  * Alcázar et al.). The direction of MM, MMe, fMM
  * and Dijkstra's algorithm is the one of least priority, the forward one on
  * a tie unless the backward top has a smaller g; BAE* alternates the two,
- * as in its definition and in PEM-BAE* [see Siag et al., ECAI 2024]; the
- * other choices of SideChoice are available to every algorithm.
+ * as in its definition and in PEM-BAE* [see Siag et al., ECAI 2024]; BS*
+ * expands in the direction of fewer open nodes, the forward one on a tie
+ * (the cardinality criterion of Pohl, as in BS*); the other choices of
+ * SideChoice are available to every algorithm. The trimming and the
+ * screening of BS* are the test of line 7 and the nodes of \f$ f \geq U
+ * \f$ that BiFronts does not store, and its nipping is that of BiFronts
+ * with consistent heuristics [see Bidirectional.h].
  *
  * With SideChoice::priority (their default), MM never expands a node with
  * \f$ g_D( n ) > C^* / 2 \f$, and fMM( p ) none with
@@ -111,7 +120,8 @@ enum class BiPriority {
  mm ,         ///< max( f , 2 g ), MM
  mme ,        ///< max( f , 2 g + epsilon ), MMe
  fmm ,        ///< max( f , g / p ) and max( f , g / ( 1 - p ) ), fMM( p )
- bae          ///< f + g - h of the other direction, BAE*
+ bae ,        ///< f + g - h of the other direction, BAE*
+ bs           ///< f, BS*
  };
 //! [bidirectional-sig-bipriority]
 
@@ -198,7 +208,8 @@ class BiBestFirst {
      side( search.f_options.side ) {
    if( side == SideChoice::automatic )
     side = P == BiPriority::bae ? SideChoice::alternate
-                                : SideChoice::priority;
+           : P == BiPriority::bs ? SideChoice::cardinality
+                                 : SideChoice::priority;
    }
 
   static constexpr bool mm_like( void ) {
@@ -220,6 +231,8 @@ class BiBestFirst {
                                        : 1 - s.f_options.fraction;
     return( std::max( double( g + h ) , double( g ) / p ) );
     }
+   else if constexpr( P == BiPriority::bs )
+    return( Cost( g + h ) );
    else
     return( Cost( 2 * g + h - n->h[ 1 - d ] ) );
    }
@@ -264,6 +277,8 @@ class BiBestFirst {
                              eps );
    else if constexpr( P == BiPriority::bae )
     lb = half_up( Cost( kf ) , Cost( kb ) );
+   else if constexpr( P == BiPriority::bs )
+    lb = std::max( Cost( kf ) , Cost( kb ) );
    else {
     if constexpr( P == BiPriority::fmm ) {
      const double c = std::min( kf , kb );
@@ -411,6 +426,16 @@ template< BidirectionalDomain D >
  const D & domain , const BidirectionalOptions & options = {} )
 {
  return( BiBestFirst< D , BiPriority::bae >( domain , options ).solve() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// searches a Domain with BS*
+
+template< BidirectionalDomain D >
+[[nodiscard]] Solution< state_t< D > , cost_t< D > > bsstar(
+ const D & domain , const BidirectionalOptions & options = {} )
+{
+ return( BiBestFirst< D , BiPriority::bs >( domain , options ).solve() );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -106,6 +106,7 @@ static void check_bidirectional( const D & d , cost_t< D > expected ,
  one( "fMM(0.25)" , fmm( d , q ) );
  if( o.consistent )
   one( "BAE*" , bae( d , o ) );
+ one( "BS*" , bsstar( d , o ) );
  one( "NBS" , nbs( d , o ) );
  one( "DVCBS" , dvcbs( d , o ) );
  if constexpr( std::is_integral_v< cost_t< D > > ) {

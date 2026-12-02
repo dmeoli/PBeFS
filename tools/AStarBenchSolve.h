@@ -356,6 +356,8 @@ inline Solution< state_t< D > , cost_t< D > > solve_bidirectional(
    return( fmm( d , b ) );
   if( algo == "bae" )
    return( bae( d , b ) );
+  if( algo == "bs" )
+   return( bsstar( d , b ) );
   if( algo == "nbs" )
    return( nbs( d , b ) );
   if( algo == "dvcbs" )

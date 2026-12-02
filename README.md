@@ -529,9 +529,12 @@ documentation. `BiBestFirst.h` expands one node at a time, the one of least
 priority. It gives the bidirectional Dijkstra's algorithm, MM of Holte et al.
 [[61]](#ref-61), [[81]](#ref-81), which never expands a node beyond half of the
 optimal cost, MMe [[82]](#ref-82), the fractional MM of Shaham et al.
-[[83]](#ref-83), which meets at a given fraction of it, and BAE*
+[[83]](#ref-83), which meets at a given fraction of it, BAE*
 [[88]](#ref-88), [[89]](#ref-89), which adds to f the error of the heuristic of
-the other direction and needs consistent heuristics. `NBS.h` is the
+the other direction and needs consistent heuristics, and BS* of Kwa
+[[90]](#ref-90), the bidirectional A* that expands in the direction of fewer
+open nodes and stops when the incumbent is not larger than the least f of
+either direction. `NBS.h` is the
 Near-Optimal Bidirectional Search of Chen et al. [[85]](#ref-85), which expands
 both ends of a pair of least lower bound, and hence at most twice the minimum
 vertex cover of the must-expand graph of Eckerle et al. [[84]](#ref-84).

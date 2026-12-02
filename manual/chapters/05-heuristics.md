@@ -114,7 +114,7 @@ following heuristics, most of which are the exact costs of a relaxation.
   the cell and the goal; with 8 moves, the *octile* distance $\max(\Delta x,
   \Delta y) + (\sqrt{2} - 1)\min(\Delta x, \Delta y)$, the cost of the
   path with as many diagonal moves as possible. Both are multiplied by
-  the least cost of a cell ([`Grid.h:865-868`][Grid.h:865-868]), since a move
+  the least cost of a cell ([`Grid.h:900-903`][Grid.h:900-903]), since a move
   pays the cost of the cell it leaves, times $\sqrt{2}$ on a diagonal. Both are
   consistent by [Proposition 5.2](05-heuristics.md#prop-5-2), being the
   exact distances of the relaxation in which no cell is a wall, each
@@ -1166,7 +1166,7 @@ one may try.
   probably very hard for any optimal search. If an instance seems never
   to be solved, one should check that it is solvable at all:
   `SlidingTile` refuses a start whose permutation has the wrong parity
-  ([`SlidingTile.h:242`][SlidingTile.h:242]), while on a grid A$^*$ proves the
+  ([`SlidingTile.h:252`][SlidingTile.h:252]), while on a grid A$^*$ proves the
   absence of a path only after exhausting the component of the start.
 * *Time per expansion.* The rate of expansions (`expanded / seconds`)
   falls when the heuristic is costly: a lookup of a table much larger
@@ -2278,10 +2278,10 @@ are those of Korf and Felner [[22]](Z-bibliography.md#ref-22), and with the
 blank minimized and the reflection IDA$^*$ (`PDBBench --puzzle 24 --heur
 6666 --blank minimized --algo ida`) generates on the problems 1, 3, 4 and 5
 of Table 2 of [[23]](Z-bibliography.md#ref-23) (lines 7, 9, 10 and 11 of
-`data/24-puzzle/instances50.txt`, of optimal costs 95, 97, 98 and 100)
-exactly the 2031102635, 21148144928, 10991471966 and 2899007625 nodes of
-that table, i.e., the same heuristic, the same order of the moves and the
-same count of the generated nodes as theirs.
+[`data/24-puzzle/instances50.txt`][instances50.txt], of optimal costs 95, 97,
+98 and 100) exactly the 2031102635, 21148144928, 10991471966 and 2899007625
+nodes of that table, i.e., the same heuristic, the same order of the moves and
+the same count of the generated nodes as theirs.
 
 We measure the tables of [§5.13](05-heuristics.md#sec-5-13) to
 [§5.16](05-heuristics.md#sec-5-16) by `AStarBench` on the permutation puzzles
@@ -2541,7 +2541,8 @@ reversible, and the least distance of each group of the compressed tables.
 [AbstractionPDB.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L500
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
-[Grid.h:865-868]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L865-L868
+[Grid.h:900-903]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L900-L903
+[instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [Pancake.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Pancake.h
 [PatternDatabase.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h
 [PatternDatabase.h:1113]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1113
@@ -2571,7 +2572,7 @@ reversible, and the least distance of each group of the compressed tables.
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:242]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L242
+[SlidingTile.h:252]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L252
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [TopSpin.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TopSpin.h
 [TowersOfHanoi.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TowersOfHanoi.h

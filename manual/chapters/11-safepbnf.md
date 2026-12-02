@@ -116,14 +116,14 @@ below). Figure 11.1 gives the picture on a grid; in the library, three domains
 model the concept, as follows (one can of course add the three members to any
 other `Domain` that has a "natural" abstraction).
 
-* `Grid< Moves >` ([`Grid.h:731-757`][Grid.h:731-757]): the nblocks are the
+* `Grid< Moves >` ([`Grid.h:766-792`][Grid.h:766-792]): the nblocks are the
   rectangles of `nblock_width()` $\times$ `nblock_height()` cells given by the
   `GridNBlocks` of the constructor (squares of $s \times s$ cells, $s = 20$, by
   default, and 20 in `AStarBench`; `GridNBlocks::coarse` gives a number of
   nblocks per side instead), and the abstract successors of a block are the 4
   blocks next to it with 4 moves, and the 8 blocks around it with 8 moves,
   since a diagonal move may cross a corner of a block.
-* `SlidingTile< W , H >` ([`SlidingTile.h:539-575`][SlidingTile.h:539-575]):
+* `SlidingTile< W , H >` ([`SlidingTile.h:549-585`][SlidingTile.h:549-585]):
   the nblock of a board is the triple of the cells of the blank and of the
   tiles 1 and 2, which is the abstraction used by Burns et al. for the
   15-puzzle ([[3]](Z-bibliography.md#ref-3), section 4.4, p. 712); its ids are
@@ -1605,7 +1605,7 @@ called under the lock of the graph, as SETHOT does?
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:281]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L281
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
-[Grid.h:731-757]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L731-L757
+[Grid.h:766-792]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L766-L792
 [NBlockMap.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h
 [NBlockMap.h:114-142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L114-L142
 [NBlockMap.h:15-16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L15-L16
@@ -1631,6 +1631,6 @@ called under the lock of the graph, as SETHOT does?
 [SafePBNF.h:729-802]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L729-L802
 [SafePBNF.h:820]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L820
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:539-575]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L539-L575
+[SlidingTile.h:549-585]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L549-L585
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h
 [VacuumWorld.h:176-197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h#L176-L197

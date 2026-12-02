@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:222-295`][HDAStar.h:222-295], where they come with their bodies,
+[`HDAStar.h:245-318`][HDAStar.h:245-318], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -175,7 +175,7 @@ in [`Domain.h`][Domain.h]).
 * `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
-On the sliding-tile puzzles ([`SlidingTile.h:407-492`][SlidingTile.h:407-492])
+On the sliding-tile puzzles ([`SlidingTile.h:417-502`][SlidingTile.h:417-502])
 a feature is a pair (tile, cell), i.e., the index $t \cdot n + c$ for the tile
 $t \ne 0$ in the cell $c$ of a board of $n$ cells. An abstract feature is a
 pair (tile, half of the board), the half being the top rows or the bottom rows,
@@ -1068,7 +1068,7 @@ $p = 8$.
 <a id="prop-9-14"></a>**Proposition 9.14** (The perfect hash modulo
 $p$). Let the board have $n$ cells, let $\mathrm{pos}(k)$ be the cell of
 tile $k$ (the blank being tile 0), and let the rank be the one of
-[`SlidingTile.h:602-615`][SlidingTile.h:602-615], i.e.,
+[`SlidingTile.h:615-636`][SlidingTile.h:615-636], i.e.,
 $$\mathrm{rank}(s) = \sum_{k=0}^{n-1} d_k \, (n - 1 - k)!, \qquad d_k =
 |\{\, j > k : \mathrm{pos}(j) < \mathrm{pos}(k) \,\}|.$$
 If $m$ is the least integer with $p \mid m!$, then $\mathrm{rank}(s)
@@ -1250,7 +1250,7 @@ state being expanded, whose key is stored in its node). Both cells are found
 without locating the blanks. The packed states $s$ and $t$ differ only in the
 fields of the cells $b$ and $c$, both of which hold $k$ in $s \oplus t$, and
 therefore two counts of trailing zeros of $s \oplus t$ give them
-([`SlidingTile.h:432-443`][SlidingTile.h:432-443]). In [Figure 9.8](#fig-9-8)
+([`SlidingTile.h:442-453`][SlidingTile.h:442-453]). In [Figure 9.8](#fig-9-8)
 we draw the update for a move inside a half of the board and for one across the
 middle line.
 
@@ -1507,7 +1507,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:395`][HDAStar.h:395]
+  each worker is aligned to a cache line ([`HDAStar.h:421`][HDAStar.h:421]
   and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1755,8 +1755,8 @@ hand-made projection.
 [Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:222-295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L222-L295
-[HDAStar.h:395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L395
+[HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
+[HDAStar.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L421
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
@@ -1767,8 +1767,8 @@ hand-made projection.
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:407-492]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L407-L492
-[SlidingTile.h:432-443]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L432-L443
-[SlidingTile.h:602-615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L602-L615
+[SlidingTile.h:417-502]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L417-L502
+[SlidingTile.h:442-453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L442-L453
+[SlidingTile.h:615-636]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L615-L636
 [sota]: https://github.com/dmeoli/PBeFS/tree/main/tools/bench/sota
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

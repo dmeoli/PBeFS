@@ -211,7 +211,7 @@ This is the DTG of SAS+ (Bäckström and Nebel
 [[133]](Z-bibliography.md#ref-133)); section 6 of
 [[5]](Z-bibliography.md#ref-5) defines it as a directed graph, and the
 constructions of the paper and of the library use its undirected form. On the
-sliding-tile puzzles ([`SlidingTile.h:448-474`][SlidingTile.h:448-474]) the
+sliding-tile puzzles ([`SlidingTile.h:458-484`][SlidingTile.h:458-484]) the
 group of the feature "tile $t$ in cell $c$" is the tile $t$, and the ground
 transitions are the moves of $t$ between two adjacent cells, one per ordered
 pair of cells; hence the DTG of a tile is the grid graph of the board, each of
@@ -637,12 +637,12 @@ The estimates have measured counterparts in the `SearchStats` of a run
 ([§8.2](08-shared-memory.md#sec-8-2)). Here `communication_overhead()` is the
 CO of [Definition 8.2](08-shared-memory.md#def-8-2), and `load_balance()` the
 LB of [Definition 8.3](08-shared-memory.md#def-8-3) on the expansions of each
-worker. Also, `storage_balance()` ([`Solution.h:126`][Solution.h:126]) is the
+worker. Also, `storage_balance()` ([`Solution.h:128`][Solution.h:128]) is the
 same ratio on the nodes stored by each worker at the end (`stored_by`, the
 states that it owns and has received), which is the LB of equation (3) of
 [[5]](Z-bibliography.md#ref-5), measured on all the states generated instead of
 those of $f < C^*$. Finally, `search_overhead( sequential )`
-([`Solution.h:139`][Solution.h:139]) is the SO of [Definition
+([`Solution.h:141`][Solution.h:141]) is the SO of [Definition
 8.1](08-shared-memory.md#def-8-1), $\mathrm{expanded} / \mathrm{sequential} -
 1$, given the expansions of a sequential run (and 0 if they are 0). Like
 `load_balance()`, the storage balance returns 1 when the vector is empty or all
@@ -1659,7 +1659,7 @@ As for the sliding-tile puzzles, the projections compared by Jinnai and
 Fukunaga (footnote 4 of section 3.1.4, footnote 6 of section 3.2 and Figure 8
 of [[5]](Z-bibliography.md#ref-5), and [[141]](Z-bibliography.md#ref-141)) are
 given by `SlidingTile::tile_abstraction()`
-([`SlidingTile.h:505-527`][SlidingTile.h:505-527]). For a `TileRegions` and a
+([`SlidingTile.h:515-537`][SlidingTile.h:515-537]). For a `TileRegions` and a
 list of tiles, it returns the table of a `FeatureAbstraction`:
 
 ```cpp
@@ -1672,7 +1672,7 @@ enum class TileRegions { single , pair , line , block , half , quad , cross ,
 The abstract feature of "tile $t$ in cell $c$" is the pair of $t$ and of the
 region of $c$ for the tiles of the list (all if it is empty), and the other
 tiles are ignored. The following table gives the regions
-([`SlidingTile.h:856-887`][SlidingTile.h:856-887]): its first column is the
+([`SlidingTile.h:932-963`][SlidingTile.h:932-963]): its first column is the
 value of `TileRegions`, and the second the regions into which that value splits
 the cells of a board of $W \times H$ cells.
 
@@ -1713,7 +1713,7 @@ Also, `--sample` sets the expansions of the sample (32768) and `--cost` the
 cost $c$ of a message (1). We offer the constructions on the domains that are
 an `AbstractFeatureDomain` or a `FeatureGroupDomain` (the puzzles, the grids
 and the planning tasks), and run on the C++ threads or over MPI
-([`tools/AStarBenchSolve.h:475-555`][AStarBenchSolve.h:475-555]). Each run
+([`tools/AStarBenchSolve.h:500-587`][AStarBenchSolve.h:500-587]). Each run
 prints the estimates of its distribution on the sample (the columns `estCO`,
 `estLB`, `sparsity` and `effesti`) next to the measured `CO`, `LB` and
 `LBstored` (the storage balance), and, with `--so 1`, the search overhead `SO`
@@ -1934,7 +1934,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
-[AStarBenchSolve.h:475-555]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L475-L555
+[AStarBenchSolve.h:500-587]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L500-L587
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
 [AutoDistribution.h:1021]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1021
 [AutoDistribution.h:1060-1117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1060-L1117
@@ -1968,10 +1968,10 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:250-275]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L250-L275
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:448-474]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L448-L474
-[SlidingTile.h:505-527]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L505-L527
-[SlidingTile.h:856-887]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L856-L887
+[SlidingTile.h:458-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L458-L484
+[SlidingTile.h:515-537]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L515-L537
+[SlidingTile.h:932-963]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L932-L963
 [Solution.cpp:42-65]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L42-L65
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L126
-[Solution.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L139
+[Solution.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L128
+[Solution.h:141]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L141

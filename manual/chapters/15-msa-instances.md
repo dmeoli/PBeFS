@@ -750,7 +750,7 @@ program.
 ### The puzzles by the cells of their tiles
 
 `SlidingTile< W , H >::read_positions( in )`
-([`SlidingTile.h:763`][SlidingTile.h:763]) reads the format of Burns et al.
+([`SlidingTile.h:784`][SlidingTile.h:784]) reads the format of Burns et al.
 [[3]](Z-bibliography.md#ref-3), with the cells counted row by row: the height
 and the width, the words `starting positions for each tile:`, the cell of each
 tile from the blank (the tile 0) on, the words `goal positions:` and the goal
@@ -763,7 +763,7 @@ the refusal of a board of another size and of a repeated cell.
 
 ### The boards of Burns et al.
 
-`GridBoard::read( in , from_bottom )` ([`Grid.h:196`][Grid.h:196], the `struct
+`GridBoard::read( in , from_bottom )` ([`Grid.h:198`][Grid.h:198], the `struct
 GridBoard`) reads a pathfinding instance in the format of Burns et al.
 [[3]](Z-bibliography.md#ref-3). Such a file gives the height $H$ and the width
 $W$, the word `Board:`, $H$ lines of $W$ characters (`#` a blocked cell, any
@@ -994,7 +994,7 @@ the sample.
 [files.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp
 [fromkorf8.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/fromkorf8.txt
 [grid]: https://github.com/dmeoli/PBeFS/tree/main/data/grid
-[Grid.h:196]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L196
+[Grid.h:198]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L198
 [instances100.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances100.txt
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [korf10.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/rubik/korf10.txt
@@ -1017,7 +1017,7 @@ the sample.
 [SequenceAlignment.h:457]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L457
 [SequenceAlignment.h:573]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L573
 [SequenceAlignment.h:642]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceAlignment.h#L642
-[SlidingTile.h:763]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L763
+[SlidingTile.h:784]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L784
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py
 [toh20.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/hanoi/toh20.txt
 [TravelingSalesman.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L142

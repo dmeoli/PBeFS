@@ -887,7 +887,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:158`][Solution.h:158]), whose fields are those of
+([`Solution.h:160`][Solution.h:160]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
@@ -904,7 +904,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:158`][Solution.h:158]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:160`][Solution.h:160]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -919,7 +919,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:193`][Solution.h:193]), in Table 1.5. The first is a limit on the
+([`Solution.h:195`][Solution.h:195]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -954,8 +954,8 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:193`][Solution.h:193]) and of `ParallelParams`
-([`SearchUtils.h:98`][SearchUtils.h:98]): the name, the type, the
+([`Solution.h:195`][Solution.h:195]) and of `ParallelParams`
+([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -1320,11 +1320,10 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L169
 [SearchUtils.h:179]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L179
 [SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
-[SearchUtils.h:98]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L98
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:158]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L158
-[Solution.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L193
+[Solution.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L160
+[Solution.h:195]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L195
 [Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

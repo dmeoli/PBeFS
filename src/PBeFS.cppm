@@ -72,18 +72,22 @@ using PBeFS_di_unipi_it::AnytimeOptions;
 using PBeFS_di_unipi_it::anytime_astar;
 
 // astar/AutoDistribution.h
+using PBeFS_di_unipi_it::CodedKernel;
 using PBeFS_di_unipi_it::CutObjective;
 using PBeFS_di_unipi_it::DistributionEstimate;
 using PBeFS_di_unipi_it::FeatureGraph;
 using PBeFS_di_unipi_it::FeatureModel;
 using PBeFS_di_unipi_it::Gf2Basis;
+using PBeFS_di_unipi_it::LinearEstimate;
 using PBeFS_di_unipi_it::auto_distribution;
 using PBeFS_di_unipi_it::auto_distribution_names;
+using PBeFS_di_unipi_it::coded_kernel;
 using PBeFS_di_unipi_it::dynamic_state_abstraction;
 using PBeFS_di_unipi_it::fluency_abstraction;
 using PBeFS_di_unipi_it::greedy_abstraction;
 using PBeFS_di_unipi_it::kernel_selection_table;
 using PBeFS_di_unipi_it::kernel_table;
+using PBeFS_di_unipi_it::linear_estimate;
 using PBeFS_di_unipi_it::make_distribution;
 using PBeFS_di_unipi_it::operator_table;
 using PBeFS_di_unipi_it::sparsest_cut_abstraction;

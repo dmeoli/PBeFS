@@ -44,17 +44,10 @@ def colors() -> dict:
 
 
 def series_colors(names) -> dict:
-    """A color per search: A* in deep violet against IDA* in ochre (the
-    baseline), the others by the categorical colors of the palette."""
-    p = colors()
-    fixed = {"A*": p["deep"], "IDA*": p["ochre"]}
-    rest = iter(pal.categorical(len(names) + 2, _MODE["mode"])[1:])
-    out = {}
-    for n in names:
-        out[n] = fixed.get(n) or next(
-            c for c in rest if c not in fixed.values()
-        )
-    return out
+    """A color per search, for searches whose marks sit side by side
+    (bars at one abscissa, lines): the primary and its complement in turn
+    [see palette.side_by_side()]."""
+    return dict(zip(names, pal.side_by_side(len(names), _MODE["mode"])))
 
 
 def svg_page(body: str, width: float, height: float, max_width: float) -> str:
@@ -412,7 +405,7 @@ def race_svg(reps, j, k, count, heat=True):
         else:
             tiles = r.board(e)
             outline = (
-                pal.categorical(r.workers, mode)[r.worker[e]]
+                pal.side_by_side(r.workers, mode)[r.worker[e]]
                 if r.workers > 1
                 else None
             )
@@ -420,16 +413,23 @@ def race_svg(reps, j, k, count, heat=True):
         x0 = c * col + (col - bw) / 2
         out.append(f'<g transform="translate({x0:.0f},48)">{body}</g>')
         if outline:
+            # the gold of the goal thicker than the frame of a worker
+            sw = 9 if done else 5
             out.append(
-                f'<rect x="{x0 + 2:.0f}" y="50" width="{bw - 4}" '
-                f'height="{bw - 4}" rx="5" fill="none" stroke="{outline}" '
-                f'stroke-width="6"/>'
+                f'<rect x="{x0 + sw / 2:.1f}" y="{48 + sw / 2:.1f}" '
+                f'width="{bw - sw}" height="{bw - sw}" rx="5" fill="none" '
+                f'stroke="{outline}" stroke-width="{sw}"/>'
             )
         cx = c * col + col / 2
         text(cx, 34, res.algorithm, 22, weight="bold")
         y = 48 + bw + 30
         text(cx, y, f"expanded {m + 1}" + (", done" if done else ""))
-        text(cx, y + 24, f"g {r.g[m]:g}, h {r.h[m]:g}, f {r.f[m]:g}")
+        if done and res.solved:
+            # the goal, whose g is the cost (IDA* ends at a parent of it)
+            g, h = res.cost, 0
+        else:
+            g, h = r.g[m], r.h[m]
+        text(cx, y + 24, f"g {g:g}, h {h:g}, f {g + h:g}")
         text(
             cx,
             y + 48,
@@ -440,12 +440,13 @@ def race_svg(reps, j, k, count, heat=True):
     y0 = 48 + bw + 104
     text(24, y0, "expansions", 15, p["muted"], anchor="start")
     x1, x2 = 140, 760
+    bars = pal.stacked(len(reps), mode)  # bars one above the other
     for c, r in enumerate(reps):
         y = y0 + 16 + c * 36
         m = min(e, r.n - 1) + 1
         text(24, y + 19, r.result.algorithm, 17, anchor="start")
         if r.workers > 1:
-            cs = pal.categorical(r.workers, mode)
+            cs = pal.side_by_side(r.workers, mode)
             by = r.count_by[m - 1]
             x = x1
             for wk in range(r.workers):
@@ -457,7 +458,7 @@ def race_svg(reps, j, k, count, heat=True):
                 x += wd
             label = f"{m}  ({' / '.join(str(int(v)) for v in by)})"
         else:
-            color = series_colors([r.result.algorithm])[r.result.algorithm]
+            color = bars[c]
             wd = (x2 - x1) * m / top
             out.append(
                 f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="24" '
@@ -474,7 +475,7 @@ def race_svg(reps, j, k, count, heat=True):
         text(x, yl, f"workers of {multi[0].result.algorithm}:", 15,
              p["muted"], anchor="start")
         x += 175
-        for wk, c in enumerate(pal.categorical(multi[0].workers, mode)):
+        for wk, c in enumerate(pal.side_by_side(multi[0].workers, mode)):
             out.append(
                 f'<rect x="{x}" y="{yl - 14}" width="16" height="16" '
                 f'fill="{c}"/>'
@@ -529,7 +530,8 @@ def depth_chart(results, ax=None):
         depths = np.arange(g.max() + 1)
         x = depths + (i - (len(results) - 1) / 2) * width
         if r.trace.workers > 1:
-            cs = pal.categorical(r.trace.workers, _MODE["mode"])
+            # the workers stacked one above the other: a scale
+            cs = pal.stacked(r.trace.workers, _MODE["mode"])
             bottom = np.zeros(len(depths))
             for wk in range(r.trace.workers):
                 c = np.bincount(g[e["worker"] == wk], minlength=len(depths))

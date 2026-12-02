@@ -6,10 +6,15 @@ and every color for text moved in lightness until it reaches 4.5:1 on the
 canvas (3:1 for the colors of graphics only).
 
 The roles in the figures: the tints of the primary for sequential data
-(g, h, f, depth, density), the gold only on small details (the current
-node, the solution path, the incumbent), the rotations of the primary for
-categories (the workers of a parallel search), the ochre and the deep
-violet for a comparison of two.
+(g, h, f, depth, density); the gold only on small details (the current
+node, the solution path, the incumbent); for categories, the place of
+their marks decides: things side by side (the segments of a bar, the bars
+at one abscissa, the workers of a parallel search) alternate the primary
+and its complement, the ochre, so that neighbours differ
+[see side_by_side()], while things stacked one above the other (the bars
+of a list, the layers of a stacked bar) are a scale of the primary
+[see stacked()]; categorical() gives the rotations of the primary, for
+more categories than these tell apart.
 """
 
 from __future__ import annotations
@@ -214,6 +219,49 @@ def categorical(n: int, mode: str = "light", primary: str = PRIMARY) -> list:
     return out
 
 
+def side_by_side(
+    n: int, mode: str = "light", primary: str = PRIMARY
+) -> list:
+    """n colors for things that sit side by side (the segments of a bar,
+    the workers of a search, the groups of bars at one abscissa): the
+    primary and its complement on the artist's wheel alternate, so that
+    neighbours differ, and their tints tell apart the ones beyond the
+    first two (primary, complement, light primary, light complement, and
+    so on). The complement is the ochre of the palette, not the gold,
+    which stays the counter-color of the details."""
+    p = palette(primary, mode)
+    canvas = hex2rgb(p["canvas"])
+    hues = (hex2rgb(p["primary"]), hex2rgb(p["ochre"]))
+    out = []
+    for k in range(n):
+        c = hues[k % 2]
+        step = k // 2
+        if step:
+            c = mix(c, pct(step), canvas)
+        out.append(rgb2hex(c))
+    return out
+
+
+def stacked(n: int, mode: str = "light", primary: str = PRIMARY) -> list:
+    """n colors for things stacked one above the other (the bars of a
+    list, the layers of a stacked bar): a scale of the primary from a
+    shade of it (towards the ink) to a tint (towards the canvas), the one
+    of most contrast with the canvas first."""
+    p = palette(primary, mode)
+    canvas, ink = hex2rgb(p["canvas"]), hex2rgb(p["ink"])
+    base = hex2rgb(p["primary"])
+    lo, hi = -1.0, 1.5  # a shade of the primary, then its tints
+    out = []
+    for k in range(n):
+        t = lo + (hi - lo) * k / max(1, n - 1) if n > 1 else 0.0
+        if t < 0:
+            c = mix(base, 1 - (1 - pct(1)) * -t, ink)
+        else:
+            c = mix(base, pct(t), canvas) if t > 0 else base
+        out.append(rgb2hex(c))
+    return out
+
+
 def alpha(k: float) -> float:
     """The opacity phi^-k of the accents in gold (k from 1 to 5)."""
     return pct(k)
@@ -225,9 +273,12 @@ def css(mode: str = "light", primary: str = PRIMARY) -> str:
     return ":root {" + " ".join(f"--{k}: {v};" for k, v in p.items()) + "}"
 
 
-def mpl_style(mode: str = "light", primary: str = PRIMARY) -> dict:
-    """The rcParams of matplotlib for the palette: canvas, ink, the
-    categorical cycle and the sequential colormap ``pbefs``."""
+def mpl_style(
+    mode: str = "light", primary: str = PRIMARY, stack: bool = False
+) -> dict:
+    """The rcParams of matplotlib for the palette: canvas, ink, the cycle
+    of side_by_side(), or of stacked() with stack, and the sequential
+    colormap ``pbefs``."""
     p = palette(primary, mode)
     from cycler import cycler
 
@@ -245,12 +296,16 @@ def mpl_style(mode: str = "light", primary: str = PRIMARY) -> dict:
         "axes.spines.top": False,
         "axes.spines.right": False,
         "legend.frameon": False,
-        "axes.prop_cycle": cycler(color=categorical(6, mode, primary)),
+        "axes.prop_cycle": cycler(
+            color=(stacked if stack else side_by_side)(6, mode, primary)
+        ),
         "image.cmap": "pbefs",
     }
 
 
-def use_matplotlib(mode: str = "light", primary: str = PRIMARY) -> None:
+def use_matplotlib(
+    mode: str = "light", primary: str = PRIMARY, stack: bool = False
+) -> None:
     """Registers the colormap ``pbefs`` (the scale of the primary) and sets
     the rcParams of :func:`mpl_style`."""
     import matplotlib as mpl
@@ -262,7 +317,7 @@ def use_matplotlib(mode: str = "light", primary: str = PRIMARY) -> None:
     if "pbefs" in mpl.colormaps:
         mpl.colormaps.unregister("pbefs")
     mpl.colormaps.register(cmap, name="pbefs")
-    mpl.rcParams.update(mpl_style(mode, primary))
+    mpl.rcParams.update(mpl_style(mode, primary, stack))
 
 
 # the matrices of Machado, Oliveira and Fernandes (2009), severity 1, on

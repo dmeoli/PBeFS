@@ -2524,7 +2524,7 @@ consistent.
 cells form two parts, such that the cell of the transition of an
 entrance is in one part and the start in the other, and show that
 HPA$^*$ fails on a query that A$^*$ solves ([Proposition
-4.29](#prop-4-32) (iii)). How does the test allow for such failures?
+4.32](#prop-4-32) (iii)). How does the test allow for such failures?
 
 **Exercise 4.21** (`ctest -R PBeFS.hpa`). Show that a query whose start
 and goal are in the same cluster of an empty map is answered at the
@@ -2536,7 +2536,7 @@ abstract path is cheaper than the path inside the cluster.
 that breadth-first search returns Arad, Sibiu, Fagaras, Bucharest, of
 cost 450, while the cost-bounded depth-first search with the bound 450
 may return a path of cost between 418 and 450 ([Proposition
-4.31](#prop-4-34)); which path does it return with the straight-line
+4.34](#prop-4-34)); which path does it return with the straight-line
 distance and the order of the roads of the test?
 
 **Exercise 4.23** (`ctest -R PBeFS.rubik`). Prove that skipping, after a

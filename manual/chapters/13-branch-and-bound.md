@@ -2992,7 +2992,7 @@ under its lock, and an answer only by its thief. Hence, no open node is lost or
 taken twice, and the moves keep the nodes in the wider open set. Also, the
 nodes are processed by PROCESS (lines 13 and 16, the test at generation
 included), and the node of a task given as a path is the spawned node by [Lemma
-13.27](#lem-13-30); the first claim follows. Each open node belongs to a task
+13.30](#lem-13-30); the first claim follows. Each open node belongs to a task
 not finished, since a child of a frame belongs to the task being searched, and
 a task in a pool or in an answer is one. Now, $\pi$ is raised before a task is
 published (in a pool, or in an answer, whose flag is set after the raise), and
@@ -3064,7 +3064,7 @@ same outcome). So does the set of its children that are generated. As for
 `prune_level`, its cut is made in the order of the cursor of a frame, which all
 the takers of a child (lines 9 to 13 and 17) read in turn, and therefore it
 falls on the same child. By the first part of the proof of [Proposition
-13.28](#prop-13-31), each child that survives its generation is processed
+13.31](#prop-13-31), each child that survives its generation is processed
 exactly once, by some worker, and each node that is evaluated is branched
 exactly when it survives its evaluation; hence, the set is defined by the tree.
 The evaluations of a rebuild are counted in `recomputed`, not in `evaluated`.
@@ -3682,7 +3682,7 @@ hence, Algorithm 13.19 satisfies the conclusions of [Theorem
 forward only at line 8, past the subtree of a node that is a leaf of the tree,
 or infeasible, or pruned at its evaluation or at its generation, all of whose
 elements are therefore covered as in [Lemma 13.4](#lem-13-4) (by [Lemma
-13.33](#lem-13-37) the leaves it skips are exactly those of the subtree, and
+13.37](#lem-13-37) the leaves it skips are exactly those of the subtree, and
 the remaining ones of the interval come after it). A steal takes the lock of
 the victim, cuts its interval at $m$ with $a_v < m < b_v$, and releases the
 lock; the thief, whose interval is empty and which no other worker can take
@@ -3975,7 +3975,7 @@ accepts if and only if it is an embedding. $\square$
 
 Hence, in the mode `enumerate` the counter `solutions` is the number of the
 embeddings, each of which is a distinct node of the tree (cf. [Proposition
-13.26](#prop-13-29)). The test `bb-domains` checks six pairs of random graphs
+13.29](#prop-13-29)). The test `bb-domains` checks six pairs of random graphs
 (patterns of 4 or 5 vertices, targets of 9, two of the pairs induced) by the
 sequential search, the shared queue, the depth-bounded skeleton and the stack
 stealing. In it, the count has to be that of an enumeration of all the
@@ -4484,7 +4484,7 @@ empty. The test runs clusters of 1, 2 and 4 processes with a `need_work` of
 
 **Exercise 13.19** (`ctest -R PBeFS.bb-ivm-thread`). On the radix $(4, 3, 2,
 1)$ of the permutations of four elements, compute by the arithmetic of [Lemma
-13.33](#lem-13-37) the half of the interval $[N(0, 2, 1, 0), N(4, 0, 0, 0))$
+13.37](#lem-13-37) the half of the interval $[N(0, 2, 1, 0), N(4, 0, 0, 0))$
 and the first leaf of the second half; list the ancestors that the thief
 recomputes, and check that each of them has its first leaf before the cut. The
 test checks that, with the optimum given, the nodes evaluated with 1 to 8

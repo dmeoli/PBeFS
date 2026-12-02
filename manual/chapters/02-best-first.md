@@ -2148,7 +2148,7 @@ the goal test at the generation and the duplicates of the code. We remark that
 it needs the novelty to be taken with respect to all the states generated
 before, the pruned ones included, which the table gives, since a pruned state
 adds no tuple. The size of IW$(k)$ is that of [Proposition
-4.19](04-memory-bounded.md#prop-4-22), which we restate in terms of features.
+4.22](04-memory-bounded.md#prop-4-22), which we restate in terms of features.
 
 <a id="prop-2-33"></a>**Proposition 2.33** (The size of IW$(k)$). With
 $n$ features, IW$(k)$ keeps at most $1 + \sum_{j=1}^{k} \binom{n}{j}$

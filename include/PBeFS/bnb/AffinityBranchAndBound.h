@@ -27,8 +27,10 @@
  *  3     in parallel, on each worker i = 0, ..., p − 1 do
  *  4        d ← nil
  *  5        loop
- *  6           if d ≠ nil then n ← d;  d ← nil
- *  7           else n ← NEXT(i);  if n = nil then return
+ *  6           if d ≠ nil and its bound is at most b + w, b as at line 14,
+ *                 then n ← d
+ *  7           else move d, if any, to Q;  n ← NEXT(i)
+ *                 if n = nil then return
  *  8           if a limit is reached then n is a leaf (open); stop; return
  *  9           K ← PROCESS(n);  ℓ_i ← n;  d ← DIVE(K)
  * 10           put the nodes of K but d in L_i
@@ -46,17 +48,18 @@
  * \endcode
  *
  * A worker evaluates therefore a node within \f$ w \f$ of the least bound
- * of the nodes it can see, i.e., of its own and of those of the pool,
- * and a node of another worker is out of its sight only if it is within
- * \f$ w \f$ of the best of that worker, which evaluates it before any other
- * of its own; with \f$ w = 0 \f$ and without the selection by locality the
- * search is the shared queue in which each worker keeps the ties of its
- * best bound. The pool gives the best nodes to the idle workers, which the
- * work stealing reaches only by the randomness of its victims, and the
- * search ends, as the shared one does, when the pool is empty and no
- * worker holds a node, which a counter under the lock tells. The incumbent
- * is shared; the counter sent of the statistics holds the nodes moved to
- * the pool.
+ * of the nodes it can see, i.e., of its own and of those of the pool, the
+ * dive included, which with \f$ w = 0 \f$ it takes only if no node it
+ * sees has a lower bound, and a node of another worker is out of its sight
+ * only if it is within \f$ w \f$ of the best of that worker, which
+ * evaluates it before any other of its own; with \f$ w = 0 \f$ and
+ * without the selection by locality the search is the shared queue in
+ * which each worker keeps the ties of its best bound. The pool gives the
+ * best nodes to the idle workers, which the work stealing reaches only by
+ * the randomness of its victims, and the search ends, as the shared one
+ * does, when the pool is empty and no worker holds a node, which a counter
+ * under the lock tells. The incumbent is shared; the counter sent of the
+ * statistics holds the nodes moved to the pool.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -119,11 +122,13 @@ namespace PBeFS_di_unipi_it
  * BBLocalOptions::select, and the one of least bound (the last pushed on
  * ties) otherwise. A worker that waits makes the others hand half of their
  * nodes, the farthest from their last ones, to the pool. The selection is
- * best-first (with plunging, the child of the dive is kept by the worker,
- * as in the shared queue), the incumbent is shared, and the search ends
- * when the pool is empty and no worker holds a node; with a BBFeed [see
- * set_feed()] it also takes the nodes that the caller hands to it while it
- * runs, and it does not end before the feed is closed. */
+ * best-first (with depth-first or plunging, the child of the dive, chosen
+ * with the least bound the worker sees, is evaluated next if it is within
+ * the window, and goes to the pool otherwise), the incumbent is shared,
+ * and the search ends when the pool is empty and no worker holds a node;
+ * with a BBFeed [see set_feed()] it also takes the nodes that the caller
+ * hands to it while it runs, and it does not end before the feed is
+ * closed. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class AffinityBranchAndBound {
@@ -399,8 +404,10 @@ class AffinityBranchAndBound {
       }
      }
 
-    const std::size_t k = detail::bb_dive( v_kids , local_best() , inc() ,
-                                           o );
+    const std::size_t k = detail::bb_dive( v_kids ,
+                                           std::min( local_best() ,
+                                                     f_sh.best_bound() ) ,
+                                           inc() , o );
     for( std::size_t j = 0 ; j < v_kids.size() ; ++j ) {
      // the trail before the node is moved into the entry
      BBTrailPtr kt = f_track ? bb_trail( it->t , v_kids[ j ].depth ,
@@ -567,13 +574,16 @@ class AffinityBranchAndBound {
                                   f_a.f_options.on_bound );
    }
 
-  // the next node: the dive, the best local one within the window, or
-  // one of the pool; none when the search is over
+  // the next node: the dive if it is within the window, the best local one
+  // within the window, or one of the pool; none when the search is over
   std::optional< Entry > next( void ) {
    if( f_dive ) {
     std::optional< Entry > e( std::move( f_dive ) );
     f_dive.reset();
-    return( raise( std::move( *e ) ) );
+    if( near( e->bound , std::min( local_best() , f_sh.best_bound() ) ) )
+     return( raise( std::move( *e ) ) );
+    v_local.push_back( std::move( *e ) );   // out of the window: to the pool
+    hand( false );
     }
    const auto & o = f_a.f_options;
    ADS::Backoff backoff;

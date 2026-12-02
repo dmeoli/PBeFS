@@ -874,8 +874,9 @@ still best-first when the window is 0 and, by default, not applied to a queue
 under a lock, where looking at the candidates would make the other workers
 wait. In the affinity scheme
 (`AffinityBranchAndBound`) each worker keeps the children within the window
-in a small queue of its own and hands the others to a pool shared by all, from
-which it takes a node when the pool holds a better one; it keeps the locality
+in a small queue of its own, dives only into a child within it, and hands the
+others to a pool shared by all, from which it takes a node when the pool holds
+a better one; it keeps the locality
 of the work stealing and the order of the shared queue. An evaluator that
 evaluates the children as soon as it generates them gives their feasible
 values with them, which the incumbent takes at once rather than at their

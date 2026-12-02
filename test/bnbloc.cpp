@@ -40,6 +40,8 @@
 
 #include <type_traits>
 
+#include <utility>
+
 #include <vector>
 
 #include "PBeFS/bnb/AffinityBranchAndBound.h"
@@ -147,6 +149,31 @@ struct PathTree {
   if( n.path.size() != n.n.depth )
    throw( std::logic_error( "PathTree::move_cost: a moved-from node" ) );
   return( n.path.empty() ? 1 : 1 + double( n.path.back() ) );
+  }
+ };
+
+/*--------------------------------------------------------------------------*/
+// a random tree, with its children given with their bounds, that records
+// the bound of each node it evaluates, in the order of the evaluations
+
+struct RecordTree {
+ using value_type = long;
+ using node_type = RandomTree::node_type;
+ static constexpr Sense sense = Sense::minimize;
+
+ RandomTree t;                            // the tree
+ std::vector< long > * seen;              // the bounds evaluated
+
+ node_type root( void ) const { return( t.root() ); }
+
+ BasicEvaluation< long > evaluate( node_type & n ) const {
+  seen->push_back( n.bound );
+  return( t.evaluate( n ) );
+  }
+
+ template< class F >
+ void branch( const node_type & n , F && f ) const {
+  t.branch( n , std::forward< F >( f ) );
   }
  };
 
@@ -441,7 +468,8 @@ void test_bb_feed( void )
 // the parallel searches with the selection by locality and the count of
 // the moves, and the affinity with its windows, on the trees, the
 // knapsacks and the cliques; the bounds passed to on_bound bound the
-// optimum
+// optimum, and with one worker the affinity evaluates, its dives included,
+// only nodes within the window of the least open bound
 
 template< class Executor >
 void test_bb_affinity( const std::string & )
@@ -506,6 +534,36 @@ void test_bb_affinity( const std::string & )
    check( d.value == opt , "affinity with plunging on the knapsack" + ex );
    }
   }
+ // with one worker every open node is in its sight, and each node it
+ // evaluates, the dives included, has a bound of at most w above the least
+ // open one, which no later evaluation goes below (the bounds of the
+ // children are at least that of their parent)
+ for( const RandomTree & t0 : small_trees() )
+  for( const Selection sel : { Selection::best_first , Selection::plunging ,
+                               Selection::depth_first } )
+   for( const long a : { 0L , 2L } ) {
+    std::vector< long > seen;
+    RecordTree rt{ t0 , & seen };
+    rt.t.eager = rt.t.values = true;
+    BasicParallelBBOptions< long > o;
+    o.threads = 1;
+    o.selection = sel;
+    o.locality.abs = a;
+    const auto s = solve_by< Executor >( "affinity" , rt , o );
+    long over = 0;
+    for( std::size_t i = seen.size() , j = seen.size() ; i-- > 0 ; ) {
+     if( j < seen.size() )
+      over = std::max( over , seen[ i ] - seen[ j ] );
+     if( ( j == seen.size() ) || ( seen[ i ] < seen[ j ] ) )
+      j = i;
+     }
+    check( ( s.value == tree_optimum( rt.t , rt.t.root() ) ) &&
+           ( over <= a ) , "affinity with selection " +
+           std::to_string( int( sel ) ) + " and window " +
+           std::to_string( a ) + ": bounds up to " + std::to_string( over ) +
+           " above a later one, tree of seed " + std::to_string( t0.seed ) +
+           ex );
+    }
  // the move costs of the problem read before the children are moved
  for( const RandomTree & t0 : small_trees() ) {
   PathTree pt{ t0 };

@@ -111,8 +111,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them, 1 by default, in a queue under a lock, looked at only by a worker
   that finds it free) in the sequential search, the shared queue and the
   new scheme affinity (AffinityBranchAndBound, BBScheme::affinity), whose
-  workers keep the children within the window in a local queue and hand the
-  others, and half of them to an idle worker, to a shared pool; the feasible
+  workers keep the children within the window in a local queue, dive only
+  into a child within it, and hand the others, and half of them to an idle
+  worker, to a shared pool; the feasible
   value of a child given with it by an evaluator that evaluates the children
   at once (sink( c , e , v ) or BBChild::feasible), offered to the incumbent
   at the generation; the option shared_bound, a bound of every node read at

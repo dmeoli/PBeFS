@@ -4308,6 +4308,11 @@ worker keeps at most `batch` of its children, those within the window of the
 least bound it sees, in a local queue that no other worker reads, and hands
 the others to a pool under a lock, from which it takes a node only when the
 pool holds one whose bound is better than its own by more than the window.
+With depth-first or plunging, DIVE chooses the child with the least bound
+$b$ that the worker sees, as the shared queue does with the least bound of its
+queue, and the worker evaluates it next only if its bound is at most $b + w$
+at that moment (line 6), i.e., under the same test as the nodes it extracts;
+otherwise the child goes to the pool (line 7), as line 12 would move it there.
 
 **Algorithm 13.19** (The affinity).
 
@@ -4317,8 +4322,10 @@ pool holds one whose bound is better than its own by more than the window.
  3     in parallel, on each worker i = 0, ..., p − 1 do
  4        d ← nil
  5        loop
- 6           if d ≠ nil then n ← d;  d ← nil
- 7           else n ← NEXT(i);  if n = nil then return
+ 6           if d ≠ nil and its bound is at most b + w, b as at line 14,
+                then n ← d
+ 7           else move d, if any, to Q;  n ← NEXT(i)
+                if n = nil then return
  8           if a limit is reached then n is a leaf (open); stop; return
  9           K ← PROCESS(n);  ℓ_i ← n;  d ← DIVE(K)
 10           put the nodes of K but d in L_i
@@ -4353,21 +4360,33 @@ node that worker evaluates or dives into.
 and the nodes being evaluated, and each of them is in one place at a time,
 since a node moves between a local queue and the pool only under the lock;
 hence, the invariant of [Lemma 13.4](#lem-13-4) holds over their union by the
-same induction, PROCESS being that of Algorithm 13.3. A worker leaves the
+same induction, PROCESS being that of Algorithm 13.3, and a dive moved to the
+pool at line 7 only changes the place of an open node. A worker leaves the
 count of the busy ones only when it holds no node, and joins it, under the
 lock, when it takes one from the pool; therefore, $Q = \emptyset$ with no busy
 worker means that no node is open, and the search ends only then, or when
 every node of the pool and of a local queue can be pruned (lines 6 and 17 of
 Algorithm 13.3, applied to each queue), or at a limit. Each iteration that
 does not end processes one node, and the finiteness follows as in [Theorem
-13.5](#thm-13-5). The bound of the extractions is that of lines 15 and 17,
-and line 12 leaves in a local queue only nodes within $w$ of its least bound.
-$\square$
+13.5](#thm-13-5). A node is evaluated after line 6, which takes the dive
+only if its bound is at most $b + w$, or after NEXT, whose lines 15 and 17
+apply the same test with the same $b$ (the dive, if any, being then in the
+pool); and line 12 leaves in a local queue only nodes within $w$ of its least
+bound. $\square$
 
 With $w = 0$ and without the selection by locality, a worker keeps only the
 ties of its least bound, and the order is that of the shared queue in which
-each worker evaluates first the ties of its own subtree; with $w > 0$
-[Proposition 13.44](#prop-13-44) bounds the extra evaluations in the same way.
+each worker evaluates first the ties of its own subtree. With one worker every
+open node is in its sight, $b$ is the least open bound, and [Proposition
+13.44](#prop-13-44) holds for the affinity as it stands, the dives included;
+the test `bb-affinity` checks the bound $b + w$ of the evaluations with
+depth-first and plunging on the random trees, where a dive taken without the test of line 6 had a bound up to 10
+above that of a node evaluated after it, with $w = 0$. With more workers the
+bound $b + w$ is relative to the nodes in sight, which need not include the
+one holding an optimal element (see below). With $w = 0$ a worker dives only
+into a child that no node in its sight beats, so that plunging gives the order
+of best-first with the ties broken toward the dive, whereas the sequential
+search and the shared queue dive within the fraction `plunge_gap` of the gap.
 The hand-over of half of the local queue to a waiting worker plays the role of
 the steal, with the difference that the nodes handed over are the farthest
 from the last node of the donor, and that they go to the pool, where the next

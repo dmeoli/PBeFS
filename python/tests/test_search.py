@@ -77,7 +77,8 @@ def test_grid_searches():
     assert a.cost <= w.cost <= 2 * a.cost + 1e-9
     assert d.stats["expanded"] >= a.stats["expanded"]
     gb = pbefs.greedy(g)
-    assert gb.solved and len(gb.trace) == 0
+    assert gb.solved
+    assert gb.trace.of("expand")["id"].size == gb.stats["expanded"]
     m = pbefs.Grid.maze(21, seed=1)
     assert pbefs.astar(m).solved
 
@@ -94,7 +95,7 @@ def test_owners():
 def test_15puzzle_pdb():
     start = pbefs.FifteenPuzzle().walk(40, seed=1)
     costs = set()
-    for h in ("h1", "h2") + (("555",) if pbefs.HAS_PDB else ()):
+    for h in ("h1", "h2", "555"):
         p = pbefs.FifteenPuzzle(start, h)
         assert p.heuristics([p.goal()]) == [0]
         costs.add(pbefs.astar(p, cap=1).cost)

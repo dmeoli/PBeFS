@@ -31,12 +31,10 @@ __all__ = [
     "read_trace",
     "FIG_3_28",
     "HAS_THREADS",
-    "HAS_PDB",
     "EVENT_KINDS",
 ]
 
 HAS_THREADS: bool = _core.HAS_THREADS
-HAS_PDB: bool = _core.HAS_PDB
 EVENT_KINDS: list[str] = list(_core.EVENT_KINDS)
 
 # the start of figure 3.28 of Russell and Norvig (3rd edition), cost 26,
@@ -49,7 +47,7 @@ class _Puzzle:
     with the heuristic ``h1`` (misplaced tiles), ``h2`` (Manhattan
     distance), ``zero`` and, for the 15-puzzle, the additive pattern
     databases ``555`` and ``663`` (built at their first use, on one
-    thread; not in the WebAssembly wheel, see :data:`HAS_PDB`)."""
+    thread)."""
 
     side = 0
 
@@ -289,6 +287,7 @@ _FIELDS = {
     "message": ("to", "size"),
     "threshold": ("g",),
     "solution": ("g",),
+    "update": ("id", "g", "rhs"),
 }
 
 
@@ -324,6 +323,9 @@ def _write_jsonl(result, out) -> None:
                 e[f] = int(a["other"][i])
             elif f == "size":
                 e[f] = int(a["size"][i])
+            elif f == "rhs":
+                v = float(a["f"][i])
+                e[f] = int(v) if v.is_integer() else v
             else:
                 v = float(a[f][i])
                 e[f] = int(v) if v.is_integer() else v
@@ -384,7 +386,7 @@ def read_trace(lines, domain, algorithm: str = "recorded") -> "Result":
         g = e.get("g", e.get("bound", 0))
         cols["g"].append(float("nan") if g is None else g)
         cols["h"].append(e.get("h", 0) or 0)
-        cols["f"].append(e.get("f", 0) or 0)
+        cols["f"].append(e.get("f", e.get("rhs", 0)) or 0)
         cols["other"].append(
             e.get(
                 "to",
@@ -494,8 +496,8 @@ def dijkstra(domain, *, cap: int = 1 << 20, limit: int = 0,
 
 
 def greedy(domain, *, limit: int = 0) -> Result:
-    """Greedy best-first search (GBFS, OPEN ordered by h). GreedySearch of
-    PBeFS calls no observer, so that the result has no trace."""
+    """Greedy best-first search (GBFS, OPEN ordered by h); its trace has
+    no events of OPEN, whose queues GreedySearch does not show."""
     o = _options("greedy", limit=limit)
     return _result("GBFS", domain, domain._run(o))
 

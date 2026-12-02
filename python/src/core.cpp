@@ -61,9 +61,7 @@
 
 #include "PBeFS/astar/IDAStar.h"
 
-#ifndef __EMSCRIPTEN__
- #include "PBeFS/astar/PatternDatabase.h"
-#endif
+#include "PBeFS/astar/PatternDatabase.h"
 
 #include "PBeFS/astar/SlidingTile.h"
 
@@ -204,6 +202,7 @@ class OrderedRecorder {
  PBEFS_FORWARD( on_message )
  PBEFS_FORWARD( on_threshold )
  PBEFS_FORWARD( on_solution )
+ PBEFS_FORWARD( on_update )
 
 #undef PBEFS_FORWARD
 
@@ -356,7 +355,8 @@ static nb::dict run_hda( const D & d , const RunOptions & o ,
   using R = OrderedRecorder;
   R obs( rec );
   InterleavedExecutor ex( po.threads , o.slice );
-  HDAStar< D , Dist , InterleavedExecutor , default_open_t< D > , R > s(
+  HDAStar< D , Dist , InterleavedExecutor , search_open_t< D > ,
+           ADS::ChannelsOf< InterleavedExecutor > , ClosedSlots::index , R > s(
    d , z , po );
   s.set_executor( ex );
   s.set_observer( obs );
@@ -365,8 +365,9 @@ static nb::dict run_hda( const D & d , const RunOptions & o ,
   }
  #ifndef __EMSCRIPTEN__
   if( o.executor == "threads" ) {
-   HDAStar< D , Dist , ADS::ThreadPool , default_open_t< D > , Recorder > s(
-    d , z , po );
+   HDAStar< D , Dist , ADS::ThreadPool , search_open_t< D > ,
+            ADS::ChannelsOf< ADS::ThreadPool > , ClosedSlots::index ,
+            Recorder > s( d , z , po );
    s.set_observer( rec );
    const auto sol = solve( s );
    return( result_dict< D >( sol , rec , rec.merged() ) );
@@ -391,7 +392,8 @@ static nb::dict run( const D & d , const RunOptions & o )
  if( o.algo == "astar" ) {
   Recorder rec( StateId() , o.cap , o.mask );
   OrderedRecorder obs( rec );
-  AStar< D , default_open_t< D > , OrderedRecorder > s( d , po );
+  AStar< D , search_open_t< D > , ClosedSlots::index , OrderedRecorder > s(
+   d , po );
   s.set_observer( obs );
   const auto sol = solve( s );
   return( result_dict< D >( sol , rec , obs.ordered() ) );
@@ -405,14 +407,14 @@ static nb::dict run( const D & d , const RunOptions & o )
   return( result_dict< D >( sol , rec , obs.ordered() ) );
   }
  if( o.algo == "greedy" ) {
-  // GreedySearch calls no observer: the counters and the path only
   Recorder rec( StateId() , o.cap , o.mask );
-  rec.on_start( 1 );
+  OrderedRecorder obs( rec );
   GreedyOptions go;
   go.node_limit = o.limit;
-  GreedySearch< D > s( d , go );
+  GreedySearch< D , OrderedRecorder > s( d , go );
+  s.set_observer( obs );
   const auto sol = solve( s );
-  return( result_dict< D >( sol , rec , {} ) );
+  return( result_dict< D >( sol , rec , obs.ordered() ) );
   }
  if( o.algo == "hda" ) {
   if( o.dist == "H" )
@@ -432,7 +434,6 @@ static nb::dict run( const D & d , const RunOptions & o )
  throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
  }
 
-#ifndef __EMSCRIPTEN__
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the additive pattern database of the partition named (555 or 663) of
 // the 15-puzzle, built once on the calling thread and kept
@@ -453,7 +454,6 @@ static const AdditivePDB< 4 , 4 > & pdb15( const std::string & name )
   }
  return( *p );
  }
-#endif
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // calls f on the sliding-tile puzzle P of the tiles with the heuristic h:
@@ -477,11 +477,9 @@ static auto with_tiles( const std::vector< int > & tiles ,
   const P d( b );
   return( f( Zero< P >( d ) ) );
   }
- #ifndef __EMSCRIPTEN__
-  if constexpr( P::cells == 16 )
-   if( ( h == "555" ) || ( h == "663" ) )
-    return( f( SlidingTilePDB< 4 , 4 >( b , pdb15( h ) ) ) );
- #endif
+ if constexpr( P::cells == 16 )
+  if( ( h == "555" ) || ( h == "663" ) )
+   return( f( SlidingTilePDB< 4 , 4 >( b , pdb15( h ) ) ) );
  throw( std::invalid_argument( "unknown heuristic " + h ) );
  }
 
@@ -675,17 +673,13 @@ NB_MODULE( _core , m )
         nb::arg( "height" ) , nb::arg( "p" ) , nb::arg( "seed" ) );
 
  nb::list kinds;
- for( unsigned e = 0 ; e <= unsigned( TraceEvent::prune ) ; ++e )
+ for( unsigned e = 0 ; e <= unsigned( TraceEvent::update ) ; ++e )
   kinds.append( trace_name( TraceEvent( e ) ) );
  m.attr( "EVENT_KINDS" ) = kinds;
- // the pattern databases need the ADS of a later commit in WebAssembly,
- // whose words have 32 bits
  #ifdef __EMSCRIPTEN__
   m.attr( "HAS_THREADS" ) = false;
-  m.attr( "HAS_PDB" ) = false;
  #else
   m.attr( "HAS_THREADS" ) = true;
-  m.attr( "HAS_PDB" ) = true;
  #endif
  }
 

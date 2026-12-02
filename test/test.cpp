@@ -286,6 +286,7 @@ static const std::vector< Case > cases = {
  { "moa-thread" , "-" , test_moa_thread } ,
  { "oversub-thread" , "-" , test_oversubscribed< ADS::ThreadPool > } ,
  { "observer" , "-" , test_observer } ,
+ { "observer-more" , "-" , test_observer_more } ,
  { "observer-thread" , "-" , test_observer_parallel< ADS::ThreadPool > } ,
  #ifdef PBEFS_HAS_OPENMP
   { "hda-openmp" , "openmp" , test_hda< ADS::OpenMPExecutor > } ,

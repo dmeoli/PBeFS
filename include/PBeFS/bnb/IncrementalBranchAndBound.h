@@ -147,9 +147,13 @@ struct BBRepairStats {
  * given [see BBScheme] on the Executor (whose workers also run the repair).
  * The options are those of the searches, with keep_frontier set and
  * keep_open_only cleared, and their incumbent is used by the first search
- * only. */
+ * only. Observer is called at the events of each search [see
+ * SearchObserver.h], for the schemes that call one [see
+ * parallel_branch_and_bound()]: those of a search after a repair start
+ * from the subtrees that it reopens. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class IncrementalBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -198,6 +202,11 @@ class IncrementalBranchAndBound {
  /// outlive the object; without it, a repair on several workers builds one
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// sets the threshold of the restart: with BBRepair::per_leaf, the search
@@ -251,8 +260,9 @@ class IncrementalBranchAndBound {
   const bool seeds_given = seeds.has_value();
   SolutionT sol;
   try {
-   sol = parallel_branch_and_bound< P , Executor >( f_p , f_scheme , o ,
-                                                    std::move( seeds ) );
+   sol = parallel_branch_and_bound< P , Executor , Observer >(
+          f_p , f_scheme , o , std::move( seeds ) , nullptr ,
+          & f_obs.get( "IncrementalBranchAndBound" ) );
    }
   catch( ... ) {                      // the tree is lost: from the root
    f_solved = false;
@@ -437,6 +447,7 @@ class IncrementalBranchAndBound {
  BBScheme f_scheme;                             ///< the scheme
  BBRepair f_repair;                             ///< the repair
  Executor * f_ex = nullptr;                     ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  double f_restart = 1;                          ///< the restart threshold
  std::uint64_t f_root = 1;    ///< evaluated by the last search from the root
  bool f_solved = false;                         ///< a tree is kept

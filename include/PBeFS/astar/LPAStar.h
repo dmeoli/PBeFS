@@ -125,6 +125,8 @@
 
 #include "PBeFS/astar/Solution.h"
 
+#include "PBeFS/core/SearchObserver.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
@@ -488,10 +490,15 @@ class RobotDomain {
  * is LPAHeap (the default) or, for integer costs, LPABuckets. The costs
  * of the edges must be positive, and with real costs the keys of line 5
  * are compared by lpa_below(). The constructor throws
- * std::invalid_argument if the options give a weight other than 1. */
+ * std::invalid_argument if the options give a weight other than 1.
+ * Observer is called at the events of each solve() [see SearchObserver.h]:
+ * the expansions, with the g that they give, the generations, and the
+ * right-hand sides set by UPDATEVERTEX and by the expansions; the changes
+ * told between two solve() are seen in the events of the next one. */
 
 template< PredecessorDomain D ,
-          template< class , class > class Queue = LPAHeap >
+          template< class , class > class Queue = LPAHeap ,
+          class Observer = NullObserver >
 class LPAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -521,6 +528,11 @@ class LPAStar {
   enqueue( f_start );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing the last
  /// search after the changes told
@@ -528,6 +540,10 @@ class LPAStar {
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
   SolutionT sol;
+  if constexpr( observes< Observer > ) {
+   f_run = & f_obs.get( "LPAStar" );
+   f_run->on_start( 1 );
+   }
   compute();
   if( f_limit_hit )
    sol.status = Status::node_limit;
@@ -558,6 +574,10 @@ class LPAStar {
   f_st.seconds = clock.seconds();
   sol.stats = f_st;
   f_st = SearchStats();
+  if constexpr( observes< Observer > ) {
+   f_run->on_finish();
+   f_run = nullptr;
+   }
   return( sol );
   }
 
@@ -673,6 +693,14 @@ class LPAStar {
 
  using Key = LPAKey< Cost >;
 
+ // calls f on the observer while a solve() runs
+ template< class F >
+ void observe( F && f ) {
+  if constexpr( observes< Observer > )
+   if( f_run )
+    f( *f_run );
+  }
+
  /// a state with its g, rhs, h and parent, the key it was last pushed in
  /// U with, its g before the solve() and whether it is in U and a goal
  struct LNode {
@@ -780,6 +808,9 @@ class LPAStar {
      }
     } );
    }
+  observe( [ & ]( Observer & o ) {
+   o.on_update( 0u , n->state , n->g , n->rhs );
+   } );
   enqueue( n );
   }
 
@@ -829,7 +860,17 @@ class LPAStar {
     v_succ.push_back( { node( t , ht ) , c } );
     } );
    f_st.generated += v_succ.size();
-   if( u->g > u->rhs ) {                       // overconsistent
+   const bool over = u->g > u->rhs;
+   observe( [ & ]( Observer & o ) {         // with the g that it takes
+    const Cost gu = over ? u->rhs : infinite_cost< Cost >();
+    const Cost hu = heur( u );
+    o.on_expand( 0u , u->state , gu , hu , add_cost( gu , hu ) ,
+                 u->parent ? & u->parent->state : nullptr );
+    for( auto [ v , c ] : v_succ )
+     o.on_generate( 0u , v->state , & u->state , add_cost( gu , c ) ,
+                    heur( v ) );
+    } );
+   if( over ) {                                 // overconsistent
     set_g( u , u->rhs );
     for( auto [ v , c ] : v_succ ) {
      if( v == f_start )
@@ -838,6 +879,9 @@ class LPAStar {
      if( x < v->rhs ) {
       v->rhs = x;
       v->parent = u;
+      observe( [ & ]( Observer & o ) {
+       o.on_update( 0u , v->state , v->g , v->rhs );
+       } );
       enqueue( v );
       }
      }
@@ -875,6 +919,8 @@ class LPAStar {
  Cost f_km = Cost( 0 );                              ///< k_m
  std::uint32_t f_hv = 0;                             ///< version of h
  bool f_limit_hit = false;                           ///< the limit is hit
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ Observer * f_run = nullptr;               ///< the observer of a solve()
 
  };  // end( class( LPAStar ) )
 
@@ -889,9 +935,12 @@ class LPAStar {
  * with the current costs, which the caller changes in D and tells as to
  * LPAStar, with the edges of D; move_to( r ) moves the robot to r, which
  * adds the estimate of the move to \f$ k_m \f$ and makes r the target of
- * the search. The heuristic of D must be pairwise [see RobotDomain]. */
+ * the search. The heuristic of D must be pairwise [see RobotDomain].
+ * Observer is called as by LPAStar, the states being those of D [see
+ * RobotDomain]. */
 
-template< class D , template< class , class > class Queue = LPAHeap >
+template< class D , template< class , class > class Queue = LPAHeap ,
+          class Observer = NullObserver >
  requires PredecessorDomain< D > && PairwiseDomain< D >
 class DStarLite {
 
@@ -907,6 +956,10 @@ class DStarLite {
  DStarLite( D & d , const State & goal , const State & robot ,
             const SearchOptions & options = {} )
   : f_r( d , goal , robot ) , f_lpa( f_r , options ) {}
+
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_lpa.set_observer( o ); }
 
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot
@@ -970,7 +1023,7 @@ class DStarLite {
  private:
 
  RobotDomain< D > f_r;                             ///< the search space
- LPAStar< RobotDomain< D > , Queue > f_lpa;        ///< the search
+ LPAStar< RobotDomain< D > , Queue , Observer > f_lpa;  ///< the search
 
  };  // end( class( DStarLite ) )
 

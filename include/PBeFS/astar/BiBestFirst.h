@@ -133,7 +133,8 @@ enum class BiPriority {
  * std::invalid_argument if BidirectionalOptions::consistent is false, and
  * fMM if the fraction is not in ( 0 , 1 ). */
 
-template< BidirectionalDomain D , BiPriority P >
+template< BidirectionalDomain D , BiPriority P ,
+          class Observer = NullObserver >
 class BiBestFirst {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -165,6 +166,12 @@ class BiBestFirst {
                                  "in ( 0 , 1 )" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the observer of the searches, which must outlive them [see
+ /// BiFronts]
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -191,7 +198,7 @@ class BiBestFirst {
   const BiBestFirst & s;                ///< the search
   bool all;                             ///< all the bounds
   bool need[ 5 ];                       ///< which bound queues are kept
-  BiFronts< D > fr;                     ///< the two fronts
+  BiFronts< D , Observer > fr;          ///< the two fronts
   Queue open[ 2 ];                      ///< by priority
   CostQueue aux[ 5 ][ 2 ];              ///< by f, g, pr of MMe, b, d
   SideChoice side;                      ///< the choice of the direction
@@ -204,7 +211,8 @@ class BiBestFirst {
            all && search.f_options.consistent && ( P != BiPriority::bae ) ,
            all && search.f_options.consistent } ,
      fr( search.f_domain , search.f_options ,
-         ( P == BiPriority::bae ) || need[ by_d ] ) ,
+         ( P == BiPriority::bae ) || need[ by_d ] ,
+         & search.f_obs.get( "BiBestFirst" ) ) ,
      side( search.f_options.side ) {
    if( side == SideChoice::automatic )
     side = P == BiPriority::bae ? SideChoice::alternate
@@ -370,6 +378,7 @@ class BiBestFirst {
 
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( BiBestFirst ) )
 

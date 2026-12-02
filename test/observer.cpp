@@ -18,6 +18,8 @@
 
 #include "test.h"
 
+#include "PBeFS/bnb/IncrementalBranchAndBound.h"
+
 #include "PBeFS/core/TraceRecorder.h"
 
 /*--------------------------------------------------------------------------*/
@@ -109,7 +111,8 @@ static std::vector< std::string > trace_lines( const R & r )
 template< class D >
 static void check_astar( const D & d , const std::string & name )
 {
- using A = AStar< D , default_open_t< D > , Recorder< D > >;
+ using A = AStar< D , search_open_t< D > , ClosedSlots::index ,
+                  Recorder< D > >;
  const auto plain = AStar< D >( d ).solve();
  Recorder< D > rec( HashId< D >{ & d } , 0 );
  A a( d );
@@ -166,8 +169,8 @@ void test_observer( const std::string & data )
   o.drop_duplicates = true;
   const auto plain = AStar< FifteenPuzzle >( f15 , o ).solve();
   Recorder< FifteenPuzzle > rec( HashId< FifteenPuzzle >{ & f15 } , 0 );
-  AStar< FifteenPuzzle , default_open_t< FifteenPuzzle > ,
-         Recorder< FifteenPuzzle > > a( f15 , o );
+  AStar< FifteenPuzzle , search_open_t< FifteenPuzzle > ,
+         ClosedSlots::index , Recorder< FifteenPuzzle > > a( f15 , o );
   a.set_observer( rec );
   const auto obs = a.solve();
   check( ( plain.cost == obs.cost ) && same_stats( plain.stats , obs.stats ) ,
@@ -207,8 +210,8 @@ void test_observer( const std::string & data )
   Recorder< EightPuzzle > cap( HashId< EightPuzzle >{ & e8 } , 100 );
   Recorder< EightPuzzle > smp( HashId< EightPuzzle >{ & e8 } , 0 ,
                                trace_bit( TraceEvent::expand ) , 7 );
-  using A = AStar< EightPuzzle , default_open_t< EightPuzzle > ,
-                   Recorder< EightPuzzle > >;
+  using A = AStar< EightPuzzle , search_open_t< EightPuzzle > ,
+                   ClosedSlots::index , Recorder< EightPuzzle > >;
   A a( e8 );
   a.set_observer( all );
   const auto s0 = a.solve();
@@ -235,8 +238,8 @@ void test_observer( const std::string & data )
   }
 
  {  // the observer is required by a recorder
-  AStar< EightPuzzle , default_open_t< EightPuzzle > ,
-         Recorder< EightPuzzle > > a( e8 );
+  AStar< EightPuzzle , search_open_t< EightPuzzle > ,
+         ClosedSlots::index , Recorder< EightPuzzle > > a( e8 );
   bool thrown = false;
   try {
    static_cast< void >( a.solve() );
@@ -324,8 +327,9 @@ void test_observer_parallel( const std::string & data )
   {
    const ZobristDistribution< F > z( f15 );
    R15 rec( HashId< F >{ & f15 } , 0 );
-   HDAStar< F , ZobristDistribution< F > , Executor , default_open_t< F > ,
-            R15 > h( f15 , z , o );
+   HDAStar< F , ZobristDistribution< F > , Executor , search_open_t< F > ,
+            ADS::ChannelsOf< Executor > , ClosedSlots::index , R15 > h(
+    f15 , z , o );
    h.set_observer( rec );
    const auto sol = h.solve();
    check_solution( f15 , sol , c15 , "HDA* with the recorder" + tag );
@@ -414,6 +418,111 @@ void test_observer_parallel( const std::string & data )
           std::string( dist ? "distributed" : "shared" ) +
           " B&B with the recorder" + tag );
    }
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the observers of GBFS, of LPA* and HD-LPA*, of the bidirectional searches
+// (NBS and BS*, a direction per worker) and of the affinity and the
+// incremental B&B: the same search as with no observer, and events that
+// agree with the counters
+
+void test_observer_more( const std::string & data )
+{
+ static_cast< void >( data );
+ const EightPuzzle e8( walk8( { 1 , 2 , 5 , 4 , 3 , 6 , 7 , 8 , 5 , 2 , 1 ,
+                                0 , 3 , 4 , 7 , 6 } ) );
+ {  // GBFS, eager and lazy
+  for( const auto ev : { GreedyEvaluation::eager , GreedyEvaluation::lazy } ) {
+   GreedyOptions go;
+   go.evaluation = ev;
+   const auto plain = GreedySearch< EightPuzzle >( e8 , go ).solve();
+   Recorder< EightPuzzle > rec( HashId< EightPuzzle >{ & e8 } , 0 );
+   GreedySearch< EightPuzzle , Recorder< EightPuzzle > > s( e8 , go );
+   s.set_observer( rec );
+   const auto sol = s.solve();
+   const std::string name = ev == GreedyEvaluation::eager ? "GBFS eager"
+                                                          : "GBFS lazy";
+   check( ( plain.cost == sol.cost ) && same_stats( plain.stats ,
+                                                     sol.stats ) ,
+          name + ": the same search with the recorder" );
+   check_events( rec , sol.stats , true , false , name );
+   }
+  }
+ {  // LPA* and HD-LPA* on a grid, twice
+  using G = Grid< 4 >;
+  auto m = GridMap::random( 60 , 40 , 0.2 , 1 , 5 );
+  G g( m , 0 , 39 , 59 , 39 );
+  const auto plain = LPAStar< G >( g ).solve();
+  Recorder< G > rec( HashId< G >{ & g } , 0 );
+  LPAStar< G , LPAHeap , Recorder< G > > l( g );
+  l.set_observer( rec );
+  const auto a = l.solve();
+  check( ( plain.cost == a.cost ) &&
+         ( rec.count( TraceEvent::expand , 1 ) == a.stats.expanded ) &&
+         ( rec.count( TraceEvent::update , 1 ) > 0 ) ,
+         "LPA*: the same search, an expansion event per expansion and "
+         "the updates" );
+  const auto b = l.solve();
+  check( ( b.cost == a.cost ) &&
+         ( rec.count( TraceEvent::expand , 1 ) == b.stats.expanded ) ,
+         "LPA*: the events of the second solve() only" );
+  HDLPAOptions ho;
+  ho.threads = 2;
+  const StateHashDistribution< G > z( g );
+  TraceRecorder< HashId< G > > hr( HashId< G >{ & g } , 0 );
+  HDLPAStar< G , StateHashDistribution< G > , ADS::ThreadPool ,
+             LPADefaultQueue , Recorder< G > > h( g , z , ho );
+  h.set_observer( hr );
+  const auto c = h.solve();
+  bool per = ( hr.workers() == 2 ) && ( c.stats.expanded_by.size() == 2 );
+  for( unsigned i = 0 ; per && ( i < 2 ) ; ++i )
+   per = hr.count( TraceEvent::expand , i ) == c.stats.expanded_by[ i ];
+  check( ( c.cost == plain.cost ) && per &&
+         ( hr.count( TraceEvent::message , 2 ) == c.stats.sent ) ,
+         "HD-LPA* 2 workers: the expansions per worker and a message for "
+         "each one sent" );
+  }
+ {  // NBS and BS*, the directions as the workers 0 and 1
+  const auto check_bi = [ & ]( const auto & plain , auto && s ,
+                               const std::string & name ) {
+   Recorder< EightPuzzle > rec( HashId< EightPuzzle >{ & e8 } , 0 );
+   s.set_observer( rec );
+   const auto sol = s.solve();
+   check( ( plain.cost == sol.cost ) && same_stats( plain.stats ,
+                                                     sol.stats ) ,
+          name + ": the same search with the recorder" );
+   check_events( rec , sol.stats , true , true , name );
+   };
+  check_bi( NBS< EightPuzzle >( e8 ).solve() ,
+            NBS< EightPuzzle , Recorder< EightPuzzle > >( e8 ) , "NBS" );
+  check_bi( BiBestFirst< EightPuzzle , BiPriority::bs >( e8 ).solve() ,
+            BiBestFirst< EightPuzzle , BiPriority::bs ,
+                         Recorder< EightPuzzle > >( e8 ) , "BS*" );
+  }
+ {  // the affinity and the incremental B&B on the knapsack
+  const auto kp = Knapsack::random( 1 , 40 , 1000 , 7 );
+  BasicParallelBBOptions< bb_value_t< Knapsack > > bo;
+  bo.threads = 2;
+  TraceRecorder< KnapsackId > rec( KnapsackId{} , 0 );
+  AffinityBranchAndBound< Knapsack , ADS::ThreadPool ,
+                          TraceRecorder< KnapsackId > > a( kp , bo );
+  a.set_observer( rec );
+  const auto sol = a.solve();
+  const unsigned nw = rec.workers();
+  check( ( sol.value == kp.optimum() ) && ( nw == 2 ) &&
+         ( rec.count( TraceEvent::evaluate , nw ) == sol.stats.evaluated ) &&
+         ( rec.count( TraceEvent::branch , nw ) == sol.stats.branched ) ,
+         "affinity B&B with the recorder" );
+  TraceRecorder< KnapsackId > ir( KnapsackId{} , 0 );
+  IncrementalBranchAndBound< Knapsack , ADS::ThreadPool ,
+                             TraceRecorder< KnapsackId > > inc( kp );
+  inc.set_observer( ir );
+  const auto s1 = inc.solve();
+  check( ( s1.value == kp.optimum() ) &&
+         ( ir.count( TraceEvent::evaluate , ir.workers() ) ==
+           s1.stats.evaluated ) ,
+         "incremental B&B with the recorder" );
   }
  }
 

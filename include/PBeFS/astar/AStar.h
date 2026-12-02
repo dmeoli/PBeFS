@@ -139,15 +139,26 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the OPEN list of the searches of D by default: BucketOpenList for
-/// integer costs, HeapOpenList otherwise [see OpenList.h], to be named
-/// when a later template parameter, e.g., the observer, is given
+/// the OPEN list by default of the searches of D whose nodes point to
+/// their parents (SPAStar, FarmAStar, SafePBNF): BucketOpenList for integer
+/// costs, HeapOpenList otherwise [see OpenList.h], to be named when a later
+/// template parameter, e.g., the observer, is given
 
 template< Domain D >
 using default_open_t = std::conditional_t<
  std::is_integral_v< cost_t< D > > ,
  BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
  HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the OPEN list by default of AStar and HDAStar, of the nodes of
+/// search_node_t< D > [see Node.h], to be named as default_open_t
+
+template< Domain D >
+using search_open_t = std::conditional_t<
+ std::is_integral_v< cost_t< D > > ,
+ BucketOpenList< search_node_t< D > > ,
+ HeapOpenList< search_node_t< D > > >;
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS AStar -------------------------------*/

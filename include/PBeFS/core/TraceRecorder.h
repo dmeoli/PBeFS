@@ -92,7 +92,8 @@ enum class TraceEvent : std::uint8_t {
                 ///< incumbent
  evaluate ,     ///< a node of B&B evaluated
  branch ,       ///< a node of B&B branched
- prune          ///< a node of B&B pruned
+ prune ,        ///< a node of B&B pruned
+ update         ///< the right-hand side of a state set by a repair
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -106,7 +107,7 @@ enum class TraceEvent : std::uint8_t {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the mask of all the event kinds
 
-inline constexpr std::uint32_t trace_all = ( std::uint32_t( 1 ) << 11 ) - 1;
+inline constexpr std::uint32_t trace_all = ( std::uint32_t( 1 ) << 12 ) - 1;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the name of the event kind e in a trace
@@ -116,7 +117,7 @@ inline constexpr std::uint32_t trace_all = ( std::uint32_t( 1 ) << 11 ) - 1;
  constexpr const char * names[] = { "expand" , "generate" , "duplicate" ,
                                     "push" , "pop" , "message" ,
                                     "threshold" , "solution" , "evaluate" ,
-                                    "branch" , "prune" };
+                                    "branch" , "prune" , "update" };
  return( names[ unsigned( e ) ] );
  }
 
@@ -133,6 +134,7 @@ inline constexpr std::uint32_t trace_all = ( std::uint32_t( 1 ) << 11 ) - 1;
  * - open_push, open_pop: size the entries of OPEN after the event;
  * - message: other the worker that receives, size the nodes;
  * - threshold: g the threshold;
+ * - update: id and g of the state, f its right-hand side;
  * - solution: g the cost or the value;
  * - evaluate, branch, prune: g the bound, other the depth, id the id of
  *   the node (not for prune), size the children (for branch). */
@@ -268,6 +270,16 @@ class TraceRecorder {
   if( TraceRecord * r = slot( i , TraceEvent::message ) ) {
    r->other = j;
    r->size = n;
+   }
+  }
+
+ /// [see SearchObserver.h]
+ template< class S , class C >
+ void on_update( unsigned i , const S & s , C g , C rhs ) {
+  if( TraceRecord * r = slot( i , TraceEvent::update ) ) {
+   r->id = id_of( s );
+   r->g = value( g );
+   r->f = value( rhs );
    }
   }
 
@@ -433,6 +445,9 @@ class TraceRecorder {
    case( TraceEvent::branch ):
     id( "id" , r.id ); num( "bound" , r.g ); out << ",\"depth\":" << r.other
                                                  << ",\"size\":" << r.size;
+    break;
+   case( TraceEvent::update ):
+    id( "id" , r.id ); num( "g" , r.g ); num( "rhs" , r.f );
     break;
    case( TraceEvent::prune ):
     num( "bound" , r.g ); out << ",\"depth\":" << r.other;

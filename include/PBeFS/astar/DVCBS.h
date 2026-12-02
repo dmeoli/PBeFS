@@ -81,7 +81,7 @@ namespace PBeFS_di_unipi_it
  * whose \f$ f \f$ is not smaller than \f$ U \f$ when its turn comes is
  * closed without being expanded. */
 
-template< BidirectionalDomain D >
+template< BidirectionalDomain D , class Observer = NullObserver >
 class DVCBS {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -101,6 +101,12 @@ class DVCBS {
  explicit DVCBS( const D & domain ,
                  const BidirectionalOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the observer of the searches, which must outlive them [see
+ /// BiFronts]
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -129,14 +135,15 @@ class DVCBS {
  struct Run {
 
   const DVCBS & s;                      ///< the search
-  BiFronts< D > fr;                     ///< the two fronts
+  BiFronts< D , Observer > fr;          ///< the two fronts
   Queue waiting[ 2 ];                   ///< by f
   std::map< Cost , Cluster > ready[ 2 ];   ///< the clusters, by g
   Cost lb = 0;                          ///< the lower bound LB
   std::vector< NodeT * > batch;         ///< the cluster being expanded
 
   explicit Run( const DVCBS & search )
-   : s( search ) , fr( search.f_domain , search.f_options , false ) {}
+   : s( search ) , fr( search.f_domain , search.f_options , false ,
+          & search.f_obs.get( "DVCBS" ) ) {}
 
   // pushes n in waiting_d; with old its previous g there, it leaves its
   // cluster if it was ready
@@ -328,6 +335,7 @@ class DVCBS {
 
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( DVCBS ) )
 

@@ -294,11 +294,16 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * as edge_changed() and goal_changed() do. The costs of
  * the edges must be positive, and with real costs the keys are compared
  * with that of \f$ t^* \f$ by lpa_below(). The constructor throws
- * std::invalid_argument if the options give a weight other than 1. */
+ * std::invalid_argument if the options give a weight other than 1.
+ * Observer is called at the events of each solve() as by LPAStar [see
+ * SearchObserver.h], with the index of the worker, and at the messages to
+ * another worker; the right-hand sides set are those of the rescans and of
+ * the messages that lower them. */
 
 template< PredecessorDomain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          template< class , class > class Queue = LPADefaultQueue >
+          template< class , class > class Queue = LPADefaultQueue ,
+          class Observer = NullObserver >
 class HDLPAStar {
 
  static_assert( ! requires { Dist::per_worker; } ,
@@ -344,6 +349,11 @@ class HDLPAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing or
  /// restarting the last search after the changes told
@@ -364,11 +374,19 @@ class HDLPAStar {
    }
   v_events.clear();
 
+  if constexpr( observes< Observer > ) {
+   f_run = & f_obs.get( "HDLPAStar" );
+   f_run->on_start( f_p );
+   }
   std::barrier sync( std::ptrdiff_t( f_p ) , Step{ this } );
   f_sync = & sync;
   f_stage = Stage::events;
   run_workers( f_ex , f_p , [ & ]( unsigned i ) { v_w[ i ]->episode(); } );
   f_sync = nullptr;
+  if constexpr( observes< Observer > ) {
+   f_run->on_finish();
+   f_run = nullptr;
+   }
   if( ! f_audit_error.empty() )
    throw( std::logic_error( "HDLPAStar::solve: " + f_audit_error ) );
 
@@ -993,6 +1011,14 @@ class HDLPAStar {
    }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+  // calls f on the observer while a solve() runs
+  template< class F >
+  void observe( F && f ) {
+   if constexpr( observes< Observer > )
+    if( f_a.f_run )
+     f( *f_a.f_run );
+   }
+
   // RESCAN [see line 19]
   void rescan( LNode * v ) {
    ++f_st.rescans;
@@ -1010,6 +1036,10 @@ class HDLPAStar {
       v->par = wn;
       }
      } );
+   observe( [ & ]( Observer & o ) {
+    o.on_update( f_id , v->state , v->g.load( std::memory_order_relaxed ) ,
+                 v->rhs );
+    } );
    requeue( v );
    }
 
@@ -1021,6 +1051,10 @@ class HDLPAStar {
      if( ( m.v != f_a.f_s0 ) && ( m.x < n->rhs ) ) {
       n->rhs = m.x;
       n->par = m.u;
+      observe( [ & ]( Observer & o ) {
+       o.on_update( f_id , n->state ,
+                    n->g.load( std::memory_order_relaxed ) , n->rhs );
+       } );
       requeue( n );
       }
      break;
@@ -1081,6 +1115,7 @@ class HDLPAStar {
     return;
     }
    ++f_st.sent;
+   observe( [ & ]( Observer & o ) { o.on_message( f_id , to , 1 ); } );
    if constexpr( c_coalescing )
     if( ( m.kind == RELAX ) && f_a.f_options.coalesce ) {
      f_hold.send( to , m , []( Msg & p , const Msg & x ) {
@@ -1107,6 +1142,12 @@ class HDLPAStar {
    const auto owner = successor_owners< D >( f_dist , u->state , u->key ,
                                              p );
    const Cost g = u->g.load( std::memory_order_relaxed );
+   observe( [ & ]( Observer & o ) {         // with the g that it takes
+    const Cost gu = g > u->rhs ? u->rhs : infinite_cost< Cost >();
+    const Cost hu = heur( u );
+    o.on_expand( f_id , u->state , gu , hu , add_cost( gu , hu ) ,
+                 u->par ? & u->par->state : nullptr );
+    } );
    if( g > u->rhs ) {                            // overconsistent
     const Cost gu = u->rhs;
     set_g( u , gu );
@@ -1519,6 +1560,8 @@ class HDLPAStar {
  const Dist & f_dist;                    ///< the work distribution
  HDLPAOptions f_options;                               ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ Observer * f_run = nullptr;               ///< the observer of a solve()
  unsigned f_p = 1;                                     ///< the workers
  State f_s0{};                                         ///< the start
  unsigned f_s0_owner = 0;                              ///< its owner
@@ -1572,7 +1615,8 @@ class HDLPAStar {
 
 template< class D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          template< class , class > class Queue = LPADefaultQueue >
+          template< class , class > class Queue = LPADefaultQueue ,
+          class Observer = NullObserver >
  requires PredecessorDomain< D > && PairwiseDomain< D >
 class HDDStarLite {
 
@@ -1592,6 +1636,10 @@ class HDDStarLite {
  /// sets the Executor that runs the workers [see HDLPAStar]
 
  void set_executor( Executor & ex ) noexcept { f_s.set_executor( ex ); }
+
+ /// sets the observer of the searches [see HDLPAStar]
+
+ void set_observer( Observer & o ) noexcept { f_s.set_observer( o ); }
 
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot
@@ -1666,7 +1714,7 @@ class HDDStarLite {
  private:
 
  RobotDomain< D > f_r;                                  ///< the space
- HDLPAStar< RobotDomain< D > , Dist , Executor , Queue > f_s;
+ HDLPAStar< RobotDomain< D > , Dist , Executor , Queue , Observer > f_s;
                                                         ///< the search
 
  };  // end( class( HDDStarLite ) )

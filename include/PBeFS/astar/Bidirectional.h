@@ -96,6 +96,8 @@
 
 #include "PBeFS/astar/Solution.h"
 
+#include "PBeFS/core/SearchObserver.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
@@ -325,9 +327,12 @@ class BiQueue {
  * nodes it selects, and finish() at the end. The counters: expanded and
  * expanded_by (forward, backward), generated, duplicates (states reached
  * again with a g not smaller), reexpanded, and stored, the nodes in the
- * table. */
+ * table. The observer given to the constructor, if any, is called at the
+ * events of the search [see SearchObserver.h] but those of OPEN, the
+ * forward direction as the worker 0 and the backward one as the worker 1,
+ * a solution being reported at each fall of U. */
 
-template< BidirectionalDomain D >
+template< BidirectionalDomain D , class Observer = NullObserver >
 class BiFronts {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -346,12 +351,12 @@ class BiFronts {
  /// needs both its heuristics from its creation
 
  BiFronts( const D & domain , const BidirectionalOptions & options ,
-           bool both_h )
+           bool both_h , Observer * obs = nullptr )
   : f_d( domain ) , f_o( options ) , f_both( both_h ) ,
     f_table( options.expected_nodes
              ? NodeTable< NodeT >::slots_for( options.expected_nodes )
              : 1024 ) ,
-    f_eps( epsilon_of( domain , options ) ) {
+    f_eps( epsilon_of( domain , options ) ) , f_obs( obs ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "BiFronts: no weight" ) );
   }
@@ -369,9 +374,13 @@ class BiFronts {
                     Cost( f_d.backward_heuristic( t ) ) );
   f_root[ 0 ] = a;
   f_root[ 1 ] = b;
+  if constexpr( observes< Observer > )
+   if( f_obs )
+    f_obs->on_start( 2 );
   if( ( a->g[ 1 ] < inf() ) ) {
    U = Cost( 0 );
    meet = a;
+   observe( [ & ]( Observer & o ) { o.on_solution( 0u , U ); } );
    }
   open_node( a , forward_side );
   push( forward_side , a );
@@ -396,6 +405,11 @@ class BiFronts {
   if( n->flags & ( 4u << d ) )
    ++st.reexpanded;
   n->flags = std::uint8_t( n->flags | ( 4u << d ) );
+  observe( [ & ]( Observer & o ) {
+   const Cost gd = n->g[ d ] , hd = n->h[ d ];
+   o.on_expand( d , n->state , gd , hd , add( gd , hd ) ,
+                n->parent[ d ] ? & n->parent[ d ]->state : nullptr );
+   } );
   f_kids.clear();
   const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t op ) {
@@ -411,6 +425,9 @@ class BiFronts {
   const Cost gn = n->g[ d ];
   for( const Kid & k : f_kids ) {
    const Cost g = gn + k.c;
+   observe( [ & ]( Observer & o ) {
+    o.on_generate( d , k.s , & n->state , g , k.h );
+    } );
    if( ( g >= U ) || ( g + k.h >= U ) )      // no cheaper path through it
     continue;
    auto [ m , fresh ] = f_table.find_or_insert( k.s , k.hash , [ & ] {
@@ -427,6 +444,7 @@ class BiFronts {
     old = m->g[ d ];
     if( ! cheaper( g , m->g[ d ] ) ) {
      ++st.duplicates;
+     observe( [ & ]( Observer & o ) { o.on_duplicate( d , k.s , g ); } );
      continue;
      }
     if( m->g[ d ] == inf() )
@@ -438,6 +456,7 @@ class BiFronts {
     if( m->g[ o ] < inf() && ( g + m->g[ o ] < U ) ) {
      U = g + m->g[ o ];
      meet = m;
+     observe( [ & ]( Observer & x ) { x.on_solution( d , U ); } );
      }
     }
    if( f_o.consistent && m->closed( o ) )      // every path through m is
@@ -516,6 +535,9 @@ class BiFronts {
   st.stored_by = { st.stored };
   st.seconds = seconds;
   sol.stats = st;
+  if constexpr( observes< Observer > )
+   if( f_obs )
+    f_obs->on_finish();
   return( sol );
   }
 
@@ -622,6 +644,15 @@ class BiFronts {
  std::uint64_t f_exp[ 2 ] = { 0 , 0 };             ///< expansions by side
  std::size_t f_open[ 2 ] = { 0 , 0 };              ///< open nodes by side
  std::vector< Kid > f_kids;                        ///< the generated ones
+ Observer * f_obs;                                 ///< the observer, if any
+
+ // calls f on the observer, if any
+ template< class F >
+ void observe( F && f ) {
+  if constexpr( observes< Observer > )
+   if( f_obs )
+    f( *f_obs );
+  }
 
  };  // end( class( BiFronts ) )
 

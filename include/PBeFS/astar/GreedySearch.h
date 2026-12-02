@@ -141,6 +141,8 @@
 
 #include "PBeFS/astar/Solution.h"
 
+#include "PBeFS/core/SearchObserver.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 #include "ADS/priority/DaryHeap.h"
@@ -736,9 +738,13 @@ class HeuristicCache {
  * evaluated is the number of states whose heuristics were computed (the
  * cached ones excluded [see HeuristicCache]); without a DeferredDomain,
  * lazy evaluation counts as evaluated only the states it selects, although
- * the Domain computes h for all the successors it generates. */
+ * the Domain computes h for all the successors it generates. Observer is
+ * called at the events of the search [see SearchObserver.h] but those of
+ * OPEN, whose queues it does not see, the key of an expansion being h,
+ * or \f$ g + w h \f$ with a finite weight; the lazy search generates the
+ * successors with their h if it is known, 0 otherwise. */
 
-template< Domain D >
+template< Domain D , class Observer = NullObserver >
 class GreedySearch {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -773,13 +779,23 @@ class GreedySearch {
 
  void set_cache( HeuristicCache< D > * cache ) noexcept { f_cache = cache; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
-  if( f_options.evaluation == GreedyEvaluation::lazy )
-   return( solve_lazy() );
-  return( solve_eager() );
+  Observer & obs = f_obs.get( "GreedySearch" );
+  obs.on_start( 1 );
+  SolutionT sol = f_options.evaluation == GreedyEvaluation::lazy
+                  ? solve_lazy( obs ) : solve_eager( obs );
+  if( sol.solved() )
+   obs.on_solution( 0 , sol.cost );
+  obs.on_finish();
+  return( sol );
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
@@ -964,9 +980,17 @@ class GreedySearch {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the key of OPEN of a node of g and h: h, or g + w h with a finite w
+ Cost key( Cost g , Cost h ) const {
+  if( std::isinf( f_options.weight ) )
+   return( h );
+  return( Cost( double( g ) + f_options.weight * double( h ) ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the search with eager evaluation
 
- SolutionT solve_eager( void ) const {
+ SolutionT solve_eager( Observer & obs ) const {
   Stopwatch clock;
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -1000,6 +1024,9 @@ class GreedySearch {
    if( n->expanded )
     ++st.reexpanded;
    n->expanded = true;
+   if constexpr( observes< Observer > )
+    obs.on_expand( 0 , n->state , n->g , n->h , key( n->g , n->h ) ,
+                   n->parent ? & n->parent->state : nullptr );
    if( ( ! f_options.goal_at_generation ) && f_domain.is_goal( n->state ) ) {
     goal = n;
     break;
@@ -1008,6 +1035,8 @@ class GreedySearch {
    children( r , n , st );
    for( const Kid & k : r.kids ) {
     const Cost g = n->g + k.c;
+    if constexpr( observes< Observer > )
+     obs.on_generate( 0 , k.s , & n->state , g , k.h );
     if( pruned( g , k.h ) )
      continue;
     const std::uint64_t hash = f_domain.hash( k.s );
@@ -1042,8 +1071,10 @@ class GreedySearch {
      values( r , m );
      r.open_e.push( Eager{ m , g } , r.hv.data() , g , k.preferred );
      }
-    else
+    else {
      ++st.duplicates;
+     obs.on_duplicate( 0 , k.s , g );
+     }
     }
    if( goal )
     break;
@@ -1061,7 +1092,7 @@ class GreedySearch {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the search with lazy evaluation
 
- SolutionT solve_lazy( void ) const {
+ SolutionT solve_lazy( Observer & obs ) const {
   Stopwatch clock;
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -1099,8 +1130,10 @@ class GreedySearch {
      values( r , n );
      expand = true;
      }
-    else
+    else {
      ++st.duplicates;
+     obs.on_duplicate( 0 , cur.state , cur.g );
+     }
 
    if( expand ) {
     n->closed = true;
@@ -1108,6 +1141,9 @@ class GreedySearch {
     if( n->expanded )
      ++st.reexpanded;
     n->expanded = true;
+    if constexpr( observes< Observer > )
+     obs.on_expand( 0 , n->state , n->g , n->h , key( n->g , n->h ) ,
+                    n->parent ? & n->parent->state : nullptr );
     if( progress( r ) )
      r.open_l.boost();
     if( f_domain.is_goal( n->state ) ) {
@@ -1117,6 +1153,8 @@ class GreedySearch {
     lazy_children( r , n , st );
     for( const Kid & k : r.kids ) {
      const Cost g = n->g + k.c;
+     if constexpr( observes< Observer > )
+      obs.on_generate( 0 , k.s , & n->state , g , k.h );
      if( pruned( g , Cost( 0 ) ) )     // by f when it is evaluated
       continue;
      r.records.push_back( Lazy{ n , k.s , g , k.h , k.op ,
@@ -1164,6 +1202,7 @@ class GreedySearch {
  std::size_t f_m;                                    ///< the heuristics
  HeuristicCache< D > * f_cache = nullptr;            ///< the cache, if any
  bool f_preferred = false;                           ///< the preferred
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
                                                      ///< successors matter
 
  };  // end( class( GreedySearch ) )

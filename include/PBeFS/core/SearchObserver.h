@@ -44,6 +44,12 @@
  *   worker j;
  * - on_threshold( i , b ), when an iterative-deepening search starts the
  *   iteration of threshold b;
+ * - on_update( i , s , g , rhs ), when an incremental search (LPA*, D*
+ *   Lite and their distributed versions) sets the right-hand side of s to
+ *   rhs, s having \f$ g \f$: a step of the repair, after which s is
+ *   inconsistent if \f$ g \neq \mathit{rhs} \f$; their expansions give
+ *   g the value it takes, rhs (overconsistent) or \f$ \infty \f$
+ *   (underconsistent);
  * - on_solution( i , c ), when the worker i finds a goal of cost c that
  *   lowers the incumbent (with a weight, or with PA*SE, the goal
  *   accepted).
@@ -130,6 +136,9 @@ struct NullObserver {
 
  template< class C >
  void on_threshold( unsigned , C ) noexcept {}
+
+ template< class S , class C >
+ void on_update( unsigned , const S & , C , C ) noexcept {}
 
  template< class C >
  void on_solution( unsigned , C ) noexcept {}

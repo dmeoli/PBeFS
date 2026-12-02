@@ -128,9 +128,12 @@ namespace PBeFS_di_unipi_it
  * and the search ends when the pool is empty and no worker holds a node;
  * with a BBFeed [see set_feed()] it also takes the nodes that the caller
  * hands to it while it runs, and it does not end before the feed is
- * closed. */
+ * closed. Observer is called at the events of the search [see
+ * SearchObserver.h], OPEN being the pool (the local queues of the workers
+ * are not seen), the starting nodes being pushed by the worker 0. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class AffinityBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -168,6 +171,11 @@ class AffinityBranchAndBound {
  /// for none [see BBFeed and BranchAndBoundSearch::set_feed()]
 
  void set_feed( Feed * feed ) noexcept { f_feed = feed; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, or from the nodes of the feed if one
@@ -211,19 +219,23 @@ class AffinityBranchAndBound {
   const Value inf = BBValueTraits< Value >::infinity();
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "AffinityBranchAndBound" );
+  obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   Shared sh( start , p , f_feed , f_options.ties_by_depth );
   const bool track = f_options.locality.select || f_options.locality.count;
-  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
+  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) ) {
    sh.q.push( std::move( l.node ) , l.bound , l.depth , l.bound ,
               track ? bb_trail( nullptr , l.depth ) : nullptr );
+   obs.on_open_push( 0 , sh.q.size() );
+   }
   sh.sync();
   sh.max_open = sh.q.size();
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock , obs );
   std::exception_ptr error;
   std::mutex error_m;
   run_workers( f_ex , p , [ & ]( unsigned i ) {
@@ -272,6 +284,7 @@ class AffinityBranchAndBound {
   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -361,11 +374,12 @@ class AffinityBranchAndBound {
  struct alignas( cache_line ) Worker {
 
   Worker( const AffinityBranchAndBound & a , Shared & s , unsigned i ,
-          const Stopwatch & c )
+          const Stopwatch & c , Observer & obs )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_fr( a.f_options ) ,
      f_track( a.f_options.locality.select || a.f_options.locality.count ) ,
-     f_cap( std::max( a.f_options.batch , std::size_t( 1 ) ) ) {}
+     f_cap( std::max( a.f_options.batch , std::size_t( 1 ) ) ) ,
+     f_obs( obs ) {}
 
   // the main loop
   void run( void ) {
@@ -395,7 +409,7 @@ class AffinityBranchAndBound {
                                               unsigned d ) {
                               v_kids.push_back( Item{ std::move( c ) , b ,
                                                       d } );
-                              } , o , f_st , f_fr );
+                              } , o , f_st , f_fr , f_obs , f_id );
     if( f_st.evaluated != before ) {   // not a node pruned when extracted
      f_sh.evaluated.fetch_add( 1 );
      if( f_track ) {
@@ -545,9 +559,11 @@ class AffinityBranchAndBound {
    std::optional< Value > bound;      // read for on_bound
    {
     std::lock_guard< Lock > guard( f_sh.lock );
-    for( Entry & e : v_out )
+    for( Entry & e : v_out ) {
      f_sh.q.push( std::move( e.node ) , e.bound , e.depth , e.bound ,
                   std::move( e.t ) );
+     f_obs.on_open_push( f_id , f_sh.q.size() );
+     }
     f_st.sent += v_out.size();
     f_sh.max_open = std::max( f_sh.max_open , f_sh.q.size() );
     f_sh.sync();
@@ -696,6 +712,7 @@ class AffinityBranchAndBound {
                        } , o.locality.locked_scan , f_last.get() , & t ,
                        & f_st.scanned ) :
      f_sh.q.pop( & t );
+    f_obs.on_open_pop( f_id , f_sh.q.size() );
     f_sh.sync();
     if( o.on_bound )
      f_sh.held[ f_id ] = std::min( { f_sh.held[ f_id ] , f_fr.low ,
@@ -736,6 +753,7 @@ class AffinityBranchAndBound {
   std::vector< Entry > v_keep;                  // the nodes kept by hand()
   // the move costs of the local nodes, with their indices, in hand()
   std::vector< std::pair< double , std::size_t > > v_far;
+  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -744,6 +762,7 @@ class AffinityBranchAndBound {
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
  Feed * f_feed = nullptr;                     ///< the feed, if any
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( AffinityBranchAndBound ) )
 

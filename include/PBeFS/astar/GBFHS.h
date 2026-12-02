@@ -94,7 +94,7 @@ namespace PBeFS_di_unipi_it
 /// with integer costs
 /** The counters of the Solution are those of BiFronts. */
 
-template< BidirectionalDomain D >
+template< BidirectionalDomain D , class Observer = NullObserver >
  requires std::is_integral_v< cost_t< D > >
 class GBFHS {
 
@@ -116,6 +116,12 @@ class GBFHS {
                  const BidirectionalOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the observer of the searches, which must outlive them [see
+ /// BiFronts]
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -136,7 +142,7 @@ class GBFHS {
  struct Run {
 
   const GBFHS & s;                      ///< the search
-  BiFronts< D > fr;                     ///< the two fronts
+  BiFronts< D , Observer > fr;          ///< the two fronts
   Queue waiting[ 2 ];                   ///< by f, those above f_Lim
   Queue ready[ 2 ];                     ///< by f, those within f_Lim
   Queue deep[ 2 ];                      ///< by g, those beyond g_Lim
@@ -146,7 +152,8 @@ class GBFHS {
   bool first = true;                    ///< no split done yet
 
   explicit Run( const GBFHS & search )
-   : s( search ) , fr( search.f_domain , search.f_options , false ) ,
+   : s( search ) , fr( search.f_domain , search.f_options , false ,
+          & search.f_obs.get( "GBFHS" ) ) ,
      eps( std::max( Cost( 0 ) , fr.epsilon() ) ) {}
 
   void push( unsigned d , NodeT * n ) {
@@ -253,6 +260,7 @@ class GBFHS {
 
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( GBFHS ) )
 

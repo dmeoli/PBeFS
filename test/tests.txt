@@ -200,6 +200,7 @@ sym-par-fastflow    sylvan+fastflow  the same on FastFlow
 
 # the observers of the searches
 observer            -         the trace of A*, IDA* and B&B, its cap and mask
+observer-more       -         the trace of GBFS, LPA*, HD-LPA*, NBS, BS*, B&B
 observer-thread     -         the trace of the parallel searches, 1 to 4
 observer-openmp     openmp    the trace of the parallel searches on OpenMP
 observer-fastflow   fastflow  the trace of HDA*, PA*SE, farm, B&B on FastFlow

@@ -295,7 +295,7 @@ static TraceRecorder< Id > recorder( Id id )
   std::istringstream in( opt[ "events" ] );
   for( std::string k ; std::getline( in , k , ',' ) ; ) {
    bool known = false;
-   for( unsigned e = 0 ; e <= unsigned( TraceEvent::prune ) ; ++e )
+   for( unsigned e = 0 ; e <= unsigned( TraceEvent::update ) ; ++e )
     if( k == trace_name( TraceEvent( e ) ) ) {
      mask |= trace_bit( TraceEvent( e ) );
      known = true;
@@ -405,7 +405,8 @@ static void run( const D & d )
   };
  Solution< state_t< D > , cost_t< D > > sol;
  if( a == "astar" )
-  sol = solve( AStar< D , Open , R >( d , o ) );
+  sol = solve( AStar< D , search_open_t< D > , ClosedSlots::index , R >(
+                d , o ) );
  else
   if( a == "idastar" )
    sol = solve( IDAStar< D , R >( d , o ) );
@@ -416,7 +417,9 @@ static void run( const D & d )
     if( a == "hda" ) {
      const StateHashDistribution< D > z( d );
      sol = solve( HDAStar< D , StateHashDistribution< D > , ADS::ThreadPool ,
-                           Open , R >( d , z , o ) );
+                           search_open_t< D > ,
+                           ADS::ChannelsOf< ADS::ThreadPool > ,
+                           ClosedSlots::index , R >( d , z , o ) );
      }
     else
      if( a == "farm" )

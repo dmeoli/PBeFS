@@ -90,7 +90,7 @@ namespace PBeFS_di_unipi_it
  * whose \f$ f \f$ is not smaller than \f$ U \f$ when its turn comes is
  * closed without being expanded. */
 
-template< BidirectionalDomain D >
+template< BidirectionalDomain D , class Observer = NullObserver >
 class NBS {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -109,6 +109,12 @@ class NBS {
 
  explicit NBS( const D & domain , const BidirectionalOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the observer of the searches, which must outlive them [see
+ /// BiFronts]
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -147,13 +153,14 @@ class NBS {
  struct Run {
 
   const NBS & s;                        ///< the search
-  BiFronts< D > fr;                     ///< the two fronts
+  BiFronts< D , Observer > fr;          ///< the two fronts
   Queue waiting[ 2 ];                   ///< by f
   ReadyQueue ready[ 2 ];                ///< by g, then f
   Cost clb = 0;                         ///< the lower bound C_lb
 
   explicit Run( const NBS & search )
-   : s( search ) , fr( search.f_domain , search.f_options , false ) {}
+   : s( search ) , fr( search.f_domain , search.f_options , false ,
+          & search.f_obs.get( "NBS" ) ) {}
 
   // pushes n in waiting_d
   void push( unsigned d , NodeT * n ) {
@@ -251,6 +258,7 @@ class NBS {
 
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( NBS ) )
 

@@ -130,9 +130,12 @@ namespace detail {
 /// the feed while it runs if one is given [see BBFeed]; throws
 /// std::invalid_argument for the scheme multiqueue if the values are not
 /// atomic with no lock [see MultiQueueValue], and for a feed given to a race
-/// or to a scheme other than sequential, shared and affinity
+/// or to a scheme other than sequential, shared and affinity; the observer,
+/// if given, is that of the schemes sequential, shared, distributed and
+/// affinity [see SearchObserver.h], the other ones calling none
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 [[nodiscard]] BBSolution< typename P::node_type , bb_value_t< P > >
  parallel_branch_and_bound( const P & problem , BBScheme s ,
                             const BasicParallelBBOptions< bb_value_t< P > > &
@@ -141,7 +144,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
                              typename P::node_type , bb_value_t< P > > > >
                              seeds = std::nullopt ,
                             BBFeed< typename P::node_type ,
-                                    bb_value_t< P > > * feed = nullptr )
+                                    bb_value_t< P > > * feed = nullptr ,
+                            Observer * obs = nullptr )
 {
  if( feed && ( ( ! o.race.empty() ) ||
                ( ( s != BBScheme::sequential ) && ( s != BBScheme::shared ) &&
@@ -160,6 +164,10 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
  const auto solve = [ & ]( auto && b ) {
   if constexpr( requires { b.set_feed( feed ); } )
    b.set_feed( feed );
+  if constexpr( observes< Observer > &&
+                requires { b.set_observer( *obs ); } )
+   if( obs )
+    b.set_observer( *obs );
   return( seeds ? b.solve( std::move( *seeds ) ) : b.solve() );
   };
  const auto skeleton = [ & ]( BBRule r ) {
@@ -167,12 +175,13 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
   };
  switch( s ) {
   case( BBScheme::sequential ):
-   return( solve( BranchAndBoundSearch< P >( problem , o ) ) );
+   return( solve( BranchAndBoundSearch< P , Observer >( problem , o ) ) );
   case( BBScheme::shared ):
-   return( solve( SharedBranchAndBound< P , Executor >( problem , o ) ) );
+   return( solve( SharedBranchAndBound< P , Executor , Observer >( problem ,
+                                                                   o ) ) );
   case( BBScheme::distributed ):
-   return( solve( DistributedBranchAndBound< P , Executor >( problem ,
-                                                             o ) ) );
+   return( solve( DistributedBranchAndBound< P , Executor , Observer >(
+                   problem , o ) ) );
   case( BBScheme::deterministic ):
    return( solve( DeterministicBranchAndBound< P , Executor >( problem ,
                                                                o ) ) );
@@ -195,7 +204,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
   case( BBScheme::ordered ):
    return( skeleton( BBRule::ordered ) );
   case( BBScheme::affinity ):
-   return( solve( AffinityBranchAndBound< P , Executor >( problem , o ) ) );
+   return( solve( AffinityBranchAndBound< P , Executor , Observer >( problem ,
+                                                                     o ) ) );
   default:
    return( solve( StealingBranchAndBound< P , Executor >( problem , o ) ) );
   }

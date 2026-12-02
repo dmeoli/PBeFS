@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of
-  HDAStar is written as turns, and the test hda-interleaved
+  HDAStar is written as turns, its flow control and its yields included,
+  and the test hda-interleaved; section 1.6 of the manual
 - pbefs, the Python package of python/ (nanobind, scikit-build-core, from
   pyproject.toml): A* (weighted, or Dijkstra's algorithm with the heuristic
   zero), IDA*, GBFS and HDA* on the sliding-tile puzzles (with the pattern
@@ -266,17 +267,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual, with the searches, their proofs and the domains
 - the observers of the searches: an observer as the last template parameter
   of AStar, IDAStar, SPAStar, HDAStar, SafePBNF, PASE, FarmAStar,
-  BranchAndBoundSearch, SharedBranchAndBound and DistributedBranchAndBound,
-  given by set_observer() and called at the expansions, generations,
-  duplicates, pushes and pops of OPEN, messages, thresholds, incumbents and
-  the evaluations, branchings and prunings of the B&B, with NullObserver
-  by default (SearchObserver.h); TraceRecorder, which records the events in
-  a buffer per worker with a cap, a mask and a sampling period and writes
-  them as JSON lines (TraceRecorder.h); default_open_t; tools/TraceSearch,
-  the trace of a search on the 8-puzzle, the 15-puzzle, a grid, the n
-  queens, Rubik's cube or the knapsack, closed by a line with the result,
-  the path, the counters and the instance; the tests observer and
-  observer-thread, -openmp and -fastflow
+  GreedySearch, LPAStar, DStarLite, HDLPAStar, HDDStarLite, BiBestFirst
+  (BS* included), NBS, DVCBS, GBFHS, BranchAndBoundSearch,
+  SharedBranchAndBound, DistributedBranchAndBound, AffinityBranchAndBound
+  and IncrementalBranchAndBound (and of parallel_branch_and_bound() for the
+  schemes sequential, shared, distributed and affinity), given by
+  set_observer() and called at the expansions (with the state of the
+  parent along the path of g, with_parent_state() for the nodes without
+  the pointer), generations, duplicates, pushes and pops of OPEN, messages,
+  thresholds, incumbents, the right-hand sides set by the repairs of the
+  incremental searches, and the evaluations, branchings and prunings of the
+  B&B, the two directions of a bidirectional search as the workers 0 and 1,
+  with NullObserver by default (SearchObserver.h); TraceRecorder, which
+  records the events in a buffer per worker with a cap, a mask and a
+  sampling period and writes them as JSON lines (TraceRecorder.h);
+  default_open_t and search_open_t; tools/TraceSearch, the trace of a
+  search on the 8-puzzle, the 15-puzzle, a grid, the n queens, Rubik's
+  cube, the Towers of Hanoi, the pancakes, TopSpin or the knapsack, closed
+  by a line with the result, the path, the counters and the instance; the
+  tests observer, observer-more and observer-thread, -openmp and -fastflow;
+  section 1.6 of the manual
 - SequenceAlignment, the optimal alignment of up to 16 protein sequences as
   a shortest path in the lattice of their positions, with the sum-of-pairs
   cost 17 - S of the PAM250 scores S (or of a matrix read by read_scores),

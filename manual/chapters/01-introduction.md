@@ -1097,6 +1097,80 @@ to $2^{64}$. Finally, `Stopwatch`
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
 
+### Workers in turns
+
+The workers of HDA$^*$ are written as *turns*: a worker is the loop of
+Algorithm 9.1, and a turn is one iteration of it (the messages received
+inserted, then at most one expansion), which returns false when the
+worker has ended. The function `run_turns( ex , p , turn )` of
+[`SearchUtils.h`][SearchUtils.h] runs such workers; on an executor of
+threads it is RUNWORKERS of Algorithm 1.2 with the body
+`while turn(i) do nothing`, so that the search is the same as before,
+while on an `InterleavedExecutor` it starts no thread at all: the workers
+that have not ended take the calling thread in the order of their
+indices, `slice` turns each, until all of them have ended. Hence, the run
+of the $p$ workers is the same at every execution, on a machine of one
+core and where no thread can be started (the WebAssembly of the browsers,
+on which the notebooks of the library run, see below), and the counters
+of a parallel search can be compared across executions and platforms. In
+turns, a worker whose outboxes are held, or that has nothing to expand,
+ends its turn instead of waiting, and the yields to a worker without a
+core are skipped. The concept `interleaved_executor< E >` tells whether
+the turns are interleaved on `E`; `InterleavedExecutor::run( p , f )`
+takes one worker only, as a search whose workers are not written as
+turns cannot share the thread. With a slice of 1 the workers advance
+together, one expansion each per round, so that their loads are equal
+whenever all of them have work; with larger slices a worker runs ahead
+of the others, as a thread does when it gets a core first.
+
+### Observing a search
+
+The searches take an *observer* as their last template parameter,
+`NullObserver` by default, given to a search by `set_observer( o )` as
+the executor is by `set_executor( ex )`
+([`SearchObserver.h`][SearchObserver.h]). A search calls the hooks of its
+observer at its events, each with the index of the worker: the expansion
+of a state with its $g$, its $h$, the key of OPEN and the state of its
+parent along the path of $g$ (computed by `with_parent_state` of
+[`Node.h`][Node.h] for the nodes without the pointer), its generation, a
+duplicate, a push in OPEN or a pop from it with the size of OPEN, the
+nodes handed to another worker, the threshold of an iteration of IDA$^*$,
+a goal that lowers the incumbent, the right-hand side set by a step of
+the repair of LPA$^*$, D$^*$ Lite, HD-LPA$^*$ and HD-D$^*$ Lite, and for
+the branch-and-bound the evaluation, the branching and the pruning of a
+node. The bidirectional searches report the forward direction as the
+worker 0 and the backward one as the worker 1. The hooks of
+`NullObserver` are empty, and a search holds it in an `ObserverSlot` that
+takes no room, so that a search without an observer costs what it did
+before the hooks; `observes< O >` and `observer_ref< O >` are the type
+traits with which a search keeps its observer.
+
+`TraceRecorder` ([`TraceRecorder.h`][TraceRecorder.h]) is the observer
+that records the events (`TraceRecord`, of the kinds of `TraceEvent`) in
+a buffer per worker, so that it takes no lock, with a cap on their
+number, a mask of their kinds (`trace_bit`, `trace_all`, `trace_name`)
+and a sampling period, and writes them as JSON lines; the time of an
+event is its index among those of its worker, so that the trace of a
+sequential search is the same at every run, and the states are written by
+an id given by a function of the recorder (`TraceNoId` gives none).
+[`tools/TraceSearch`][TraceSearch] records the trace of a search chosen on the
+puzzles, a grid, the queens, Rubik's cube, the Towers of Hanoi, the pancakes,
+TopSpin or the knapsack. Since the OPEN lists of `AStar` and `HDAStar`
+are of the nodes of `search_node_t< D >`, a program that names the
+observer of one of them names its OPEN list too, `search_open_t< D >`.
+
+The Python package `pbefs` (in the directory python of the repository)
+is a binding of the library by nanobind: it runs A$^*$ (weighted, or
+Dijkstra's algorithm with the heuristic zero), IDA$^*$, GBFS and
+HDA$^*$ on the sliding-tile
+puzzles (with the pattern databases 5-5-5 and 6-6-3 of the 15-puzzle) and
+on grid maps, and returns the result of a search with the events of its
+`TraceRecorder` as NumPy arrays. The notebooks (in the directory
+notebooks) replay those traces with widgets; they run in Jupyter with a native
+wheel, on Binder, on Colab, and in the browser through JupyterLite, where
+the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
+`InterleavedExecutor` (the directory lite builds the site).
+
 ## 1.7 The plan of the book {#sec-1-7}
 
 We draw the chapters of the book and their dependencies in
@@ -1313,6 +1387,7 @@ returns the cost of A$^*$ on such grids.
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
+[SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101
 [SearchUtils.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L128
@@ -1328,3 +1403,5 @@ returns the cost of A$^*$ on such grids.
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
+[TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h
+[TraceSearch]: https://github.com/dmeoli/PBeFS/blob/main/tools/TraceSearch.cpp

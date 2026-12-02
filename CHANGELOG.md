@@ -268,10 +268,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the observers of the searches: an observer as the last template parameter
   of AStar, IDAStar, SPAStar, HDAStar, SafePBNF, PASE, FarmAStar,
   GreedySearch, LPAStar, DStarLite, HDLPAStar, HDDStarLite, BiBestFirst
-  (BS* included), NBS, DVCBS, GBFHS, BranchAndBoundSearch,
-  SharedBranchAndBound, DistributedBranchAndBound, AffinityBranchAndBound
-  and IncrementalBranchAndBound (and of parallel_branch_and_bound() for the
-  schemes sequential, shared, distributed and affinity), given by
+  (BS* included), NBS, DVCBS, GBFHS, ParallelBidirectional and of every
+  scheme of the B&B (BranchAndBoundSearch, SharedBranchAndBound,
+  DistributedBranchAndBound, AffinityBranchAndBound,
+  StealingBranchAndBound, MultiQueueBranchAndBound,
+  DeterministicBranchAndBound, SelfSplitBranchAndBound,
+  SkeletonBranchAndBound, through parallel_branch_and_bound() too, and
+  IncrementalBranchAndBound), NestedObserver for a search run inside
+  another one, given by
   set_observer() and called at the expansions (with the state of the
   parent along the path of g, with_parent_state() for the nodes without
   the pointer), generations, duplicates, pushes and pops of OPEN, messages,

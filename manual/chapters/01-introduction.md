@@ -1138,8 +1138,15 @@ nodes handed to another worker, the threshold of an iteration of IDA$^*$,
 a goal that lowers the incumbent, the right-hand side set by a step of
 the repair of LPA$^*$, D$^*$ Lite, HD-LPA$^*$ and HD-D$^*$ Lite, and for
 the branch-and-bound the evaluation, the branching and the pruning of a
-node. The bidirectional searches report the forward direction as the
-worker 0 and the backward one as the worker 1. The hooks of
+node. The bidirectional searches, the one on two workers included,
+report the forward direction as the worker 0 and the backward one as the
+worker 1; the branch-and-bound schemes whose queues are private to their
+workers (stealing, multiqueue, deterministic, the skeletons) report the
+evaluations, the branchings (but the skeletons, which take the children
+one at a time) and the prunings, not their queues, and the self-splitting
+one gives its observer to the search of each worker through a
+`NestedObserver`, which passes it every hook but `on_start()` and
+`on_finish()`. The hooks of
 `NullObserver` are empty, and a search holds it in an `ObserverSlot` that
 takes no room, so that a search without an observer costs what it did
 before the hooks; `observes< O >` and `observer_ref< O >` are the type

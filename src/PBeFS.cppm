@@ -844,6 +844,7 @@ using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
 
 // core/SearchObserver.h
+using PBeFS_di_unipi_it::NestedObserver;
 using PBeFS_di_unipi_it::NullObserver;
 using PBeFS_di_unipi_it::ObserverSlot;
 using PBeFS_di_unipi_it::observer_ref;

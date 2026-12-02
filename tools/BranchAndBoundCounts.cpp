@@ -14,7 +14,8 @@
  *
  * The textbook search keeps the open nodes in a binary heap by the bound,
  * the deeper first on ties and then the first (fifo) or the last (lifo)
- * pushed, and updates the incumbent as soon as an evaluation gives a
+ * pushed, the children of a node pushed in the reverse of the order of the
+ * problem, as the searches of the library push them, and updates the incumbent as soon as an evaluation gives a
  * feasible value, of the node extracted (lazy) or of a child generated
  * (eager). One line of comma-separated values is printed per run:
  *
@@ -298,6 +299,7 @@ Row textbook( const P & p , bool eager , bool fifo ,
     continue;
    }
   ++r.processed;
+  std::vector< E > kids;   // pushed in the reverse of the order given
   detail::bb_branch< P >( self , std::as_const( x.n ) ,
                           [ & ]( auto && c , V est ,
                                   std::optional< V > = {} ) {
@@ -314,9 +316,13 @@ Row textbook( const P & p , bool eager , bool fifo ,
     }
    if( cb >= cut() )
     return;
-   push( E{ cb , x.depth + 1 , seq++ , std::move( m ) , ev ,
-            bb_trail( x.t , x.depth + 1 ) } );
+   kids.push_back( E{ cb , x.depth + 1 , 0 , std::move( m ) , ev ,
+                      bb_trail( x.t , x.depth + 1 ) } );
    } );
+  for( auto k = kids.rbegin() ; k != kids.rend() ; ++k ) {
+   k->seq = seq++;
+   push( std::move( *k ) );
+   }
   }
  r.value = double( detail::bb_signed< P >( z ) );
  return( r );

@@ -4614,7 +4614,7 @@ pushed nodes of the least bound; they differ when the children have bounds of
 their own, as with the eager evaluation, and then the deeper first goes on
 toward the leaves and finds the feasible values earlier. On the cliques of
 Table 13.6 with the eager evaluation, the order of the pushes alone evaluates
-1668, 1661 and 2082 nodes, against the 1616, 1659 and 1812 of the order by
+1794, 1655 and 2106 nodes, against the 1612, 1647 and 1836 of the order by
 the depth, which are those of the textbook search.
 
 ### The selection by locality
@@ -4882,7 +4882,9 @@ problem is wrapped so that each child is evaluated when generated.
 `BranchAndBoundCounts`, each cell being the evaluations and, after the slash,
 the moves, summed over the instances of the problem (6 knapsacks, 3 cliques,
 3 flowshops and 9 random trees, of the three families given by default);
-`textbook` is the textbook search, `pushes` the order of the pushes alone
+`textbook` is the textbook search (which, as the library, pushes the children
+of a node in the reverse of the order of the problem), `pushes` the order of
+the pushes alone
 (`ties_by_depth = false`) with the values of the children offered at their
 extraction, `library`
 the sequential search with its defaults, and `w = 0` and `gap 0.25` the
@@ -4893,27 +4895,28 @@ $\omega_r = 0.25$.
 |---|---|---:|---:|---:|---:|---:|
 | knapsack | lazy | 2509 / 16723 | 2509 / 15761 | 2509 / 16723 | 2509 / 14079 | 2509 / 11255 |
 | knapsack | eager | 2509 / 13964 | 2509 / 12680 | 2509 / 13964 | 2509 / 11322 | 2509 / 8364 |
-| clique | lazy | 651 / 1877 | 668 / 1863 | 651 / 1877 | 643 / 1745 | 678 / 1767 |
-| clique | eager | 5087 / 458 | 5411 / 465 | 5087 / 458 | 5491 / 462 | 6322 / 560 |
-| flowshop | lazy | 80072 / 210545 | 80072 / 196265 | 80072 / 210545 | 80072 / 206899 | 80072 / 206743 |
-| flowshop | eager | 551253 / 210545 | 551253 / 196265 | 551253 / 210545 | 551253 / 206899 | 551253 / 206743 |
-| tree | lazy | 222 / 369 | 222 / 369 | 222 / 369 | 222 / 366 | 242 / 406 |
-| tree | eager | 331 / 256 | 349 / 276 | 331 / 256 | 331 / 256 | 353 / 280 |
+| clique | lazy | 646 / 1867 | 668 / 1863 | 646 / 1867 | 645 / 1769 | 649 / 1641 |
+| clique | eager | 5095 / 460 | 5555 / 503 | 5095 / 460 | 5980 / 562 | 6268 / 566 |
+| flowshop | lazy | 80072 / 210681 | 80072 / 196251 | 80072 / 210681 | 80072 / 207172 | 80072 / 206514 |
+| flowshop | eager | 551253 / 210681 | 551253 / 196251 | 551253 / 210681 | 551253 / 207172 | 551253 / 206514 |
+| tree | lazy | 316 / 543 | 316 / 543 | 316 / 543 | 316 / 543 | 316 / 543 |
+| tree | eager | 259 / 182 | 307 / 240 | 259 / 182 | 259 / 179 | 259 / 179 |
 
 The library evaluates exactly the nodes of the textbook search, instance by
 instance, once the ties go by the depth and the values of the children are
 offered at their generation, whereas the order of the pushes with the values
-at the extraction evaluates 6% more nodes on the cliques with the eager
-evaluation and, on one of the random trees whose values are
-multiples of 8, 37 nodes against 19 (the moves differ also because the order
-of the pushes alone keeps the dives that follow the last child). The selection
+at the extraction evaluates 9% more nodes on the cliques with the eager
+evaluation and, on one of the random trees, 35 nodes against 13 (the moves
+differ also because the order of the pushes alone keeps the dives that follow
+the last child pushed, i.e., the first given). The selection
 by locality with $w = 0$ removes 10% to 20% of the moves on the knapsacks and
 leaves the evaluations unchanged there, while on the cliques with the eager
-evaluation it evaluates 8% more nodes, since breaking the ties of the bound by
+evaluation it evaluates 17% more nodes, since breaking the ties of the bound by
 the distance rather than by the depth delays the feasible values (these are
 the ties at $z^*$ of [Proposition 13.47](#prop-13-47)); with
 $\omega_r = 0.25$ it removes 33% to 40% of the moves of the knapsacks at no
-cost in evaluations, and costs 4% to 24% more evaluations on the cliques. The
+cost in evaluations, and costs 0.5% (lazy) to 23% (eager) more evaluations on
+the cliques. The
 parallel counts, with several seeds of the work stealing and of the affinity,
 are written by the same tool with `--threads` and `--seeds`, and with
 `--work` each evaluation first performs a loop of the given steps, so that

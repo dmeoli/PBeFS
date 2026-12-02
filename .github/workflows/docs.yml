@@ -7,10 +7,12 @@
 #    design note and the CHANGELOG, and whose API reference docs/apiref.py    #
 #    writes from the XML of Doxygen, as a tree of layers, groups, headers     #
 #    and classes; in its directory doxygen, the site of Doxygen with          #
-#    doxygen-awesome-css, whose Topics hold the same tree; and, in its        #
-#    directory manual, the site of the manual [see manual/MAINTENANCE.md].    #
-#    A warning of Doxygen or of Sphinx fails the build. Every branch builds   #
-#    the site, and only main publishes it.                                    #
+#    doxygen-awesome-css, whose Topics hold the same tree; in its directory   #
+#    manual, the site of the manual [see manual/MAINTENANCE.md]; and, in its  #
+#    directory lite, the site of JupyterLite of the notebooks, with the       #
+#    WebAssembly wheel of pbefs built by pyodide-build. A warning of Doxygen  #
+#    or of Sphinx fails the build, a failure of the site of JupyterLite does  #
+#    not. Every branch builds the site, and only main publishes it.           #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -89,6 +91,19 @@ jobs:
           make -C manual/build html
           cp -r manual-site build-docs/html/manual
           test -s build-docs/html/manual/index.html
+      # the Python of Pyodide 314.0.6, the one of the kernel of JupyterLite
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: the site of JupyterLite
+        continue-on-error: true
+        run: |
+          export PYODIDE_XBUILDENV_PATH="$RUNNER_TEMP/xbuildenv"
+          python -m pip install pyodide-build -r lite/requirements-lite.txt
+          pyodide xbuildenv install 314.0.6
+          pyodide xbuildenv install-emscripten
+          . "$PYODIDE_XBUILDENV_PATH/314.0.6/emsdk/emsdk_env.sh"
+          bash lite/build.sh "$PWD/build-docs/html/lite"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build-docs/html

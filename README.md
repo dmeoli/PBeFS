@@ -8,6 +8,9 @@
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-20-blue)](https://en.cppreference.com/w/cpp/20)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://github.com/dmeoli/PBeFS/actions/workflows/ci.yml)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/dmeoli/PBeFS/main?urlpath=lab/tree/notebooks/search-8puzzle.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dmeoli/PBeFS/blob/main/notebooks/search-8puzzle.ipynb)
+[![JupyterLite](https://jupyterlite.rtfd.io/en/latest/_static/badge.svg)](https://dmeoli.github.io/PBeFS/lite/lab/index.html?path=search-8puzzle.ipynb)
 
 PBeFS is a C++20 library for the sequential and parallel best-first search of
 two kinds of problems. The first is the A* search [[9]](#ref-9) of an implicit
@@ -39,6 +42,23 @@ proofs, their pseudocode and their code. Its Markdown sources are in
 [`manual/`](manual/), and it is built into a PDF,
 [`manual/PBeFS-manual.pdf`](manual/PBeFS-manual.pdf), also attached to each
 release, and into the web site <https://dmeoli.github.io/PBeFS/manual/>.
+
+## Notebooks
+
+The notebooks of `notebooks/` run the searches of the library from Python,
+through the package `pbefs` of `python/` (a binding by nanobind that returns
+the result of a search with the events of its `TraceRecorder`), and replay
+them with widgets of ipywidgets. The same notebook runs in Jupyter with the
+native wheel, on Binder, on Colab and in the browser through JupyterLite
+(`lite/`), where the library is compiled to WebAssembly and HDA* runs its
+workers in turns on one thread (`InterleavedExecutor`), the same at every run.
+`notebooks/search-8puzzle.ipynb` compares A*, IDA* and HDA* with 4 workers on
+the 8-puzzle of figure 3.28 of Russell and Norvig; below, the expansions of the
+three searches side by side, the frame of the board of HDA* coloured by the
+worker that expands it, and the solution path of A*.
+
+![A*, IDA* and HDA* on the 8-puzzle](docs/images/8puzzle-race.gif)
+![The solution path of A*](docs/images/8puzzle-path.gif)
 
 ## The search problem
 

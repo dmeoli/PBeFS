@@ -1,0 +1,476 @@
+/*--------------------------------------------------------------------------*/
+/*----------------------------- File core.cpp ------------------------------*/
+/*--------------------------------------------------------------------------*/
+/** @file
+ * The Python module pbefs._core, by nanobind: it runs A*, IDA* and HDA* of
+ * PBeFS on the sliding-tile puzzles and on the grid, with a TraceRecorder,
+ * and returns the result of the search with its events as NumPy arrays,
+ * one per field of TraceRecord.
+ *
+ * HDA* runs its workers on threads (executor "threads") or in turns on the
+ * calling thread (executor "interleaved", see InterleavedExecutor), which
+ * is the same at every run and the only one where no thread can be
+ * started, e.g., in WebAssembly. On the interleaved executor the events
+ * are returned in the order in which the workers made them; on threads, in
+ * the order of TraceRecorder::merged().
+ *
+ * \author Donato Meoli \n
+ *         Dipartimento di Informatica \n
+ *         Università di Pisa \n
+ *
+ * \copyright &copy; by Donato Meoli
+ */
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- INCLUDES --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+#include <cstdint>
+
+#include <stdexcept>
+
+#include <string>
+
+#include <utility>
+
+#include <vector>
+
+#include <nanobind/nanobind.h>
+
+#include <nanobind/ndarray.h>
+
+#include <nanobind/stl/string.h>
+
+#include <nanobind/stl/vector.h>
+
+#include "PBeFS/astar/AStar.h"
+
+#include "PBeFS/astar/Distribution.h"
+
+#include "PBeFS/astar/Grid.h"
+
+#include "PBeFS/astar/HDAStar.h"
+
+#include "PBeFS/astar/IDAStar.h"
+
+#include "PBeFS/astar/SlidingTile.h"
+
+#include "PBeFS/core/TraceRecorder.h"
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- NAMESPACE AND USING ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace nb = nanobind;
+
+using namespace PBeFS_di_unipi_it;
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------------- TYPES ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+// a sliding-tile puzzle with h1, the number of the tiles out of their goal
+// cell (the same as in tools/TraceSearch.cpp)
+
+template< class P >
+class MisplacedTiles {
+
+ public:
+
+ using state_type = typename P::state_type;
+ using cost_type = int;
+
+ explicit MisplacedTiles( const typename P::board_type & start )
+  : f_base( start ) , f_goal( P::pack( P::korf_goal() ) ) {}
+
+ state_type initial_state( void ) const { return( f_base.initial_state() ); }
+
+ bool is_goal( state_type s ) const { return( f_base.is_goal( s ) ); }
+
+ std::uint64_t hash( state_type s ) const { return( f_base.hash( s ) ); }
+
+ int heuristic( state_type s ) const {
+  int h = 0;
+  for( int c = 0 ; c < P::cells ; ++c )
+   if( const int t = P::tile( s , c ) ; t && ( t != P::tile( f_goal , c ) ) )
+    ++h;
+  return( h );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  f_base.for_each_successor( s , 0 , [ & ]( state_type t , int c , int ) {
+   f( t , c , heuristic( t ) );
+   } );
+  }
+
+ private:
+
+ P f_base;                                       // the puzzle
+ state_type f_goal;                              // the goal, packed
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the id of a state in the trace: the state itself, a word for the puzzles
+// (4 bits per cell, cell 0 in the lowest bits) and the index y w + x of a
+// cell of the grid
+
+struct StateId {
+ template< class S >
+ std::uint64_t operator()( const S & s ) const {
+  return( std::uint64_t( s ) );
+  }
+ };
+
+using Recorder = TraceRecorder< StateId >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// an observer that forwards every hook to a Recorder and, the workers
+// running on one thread, keeps the worker of each event recorded in the
+// order of the calls
+
+class OrderedRecorder {
+
+ public:
+
+ explicit OrderedRecorder( Recorder & r ) : f_r( r ) {}
+
+ void on_start( unsigned p ) { f_r.on_start( p ); v_order.clear(); }
+
+ void on_finish( void ) { f_r.on_finish(); }
+
+#define PBEFS_FORWARD( hook )                                    \
+ template< class... A >                                          \
+ void hook( unsigned i , A &&... a ) {                           \
+  const std::size_t n = f_r.events( i ).size();                  \
+  f_r.hook( i , std::forward< A >( a )... );                     \
+  if( f_r.events( i ).size() > n )                               \
+   v_order.push_back( std::uint32_t( i ) );                      \
+  }
+
+ PBEFS_FORWARD( on_expand )
+ PBEFS_FORWARD( on_generate )
+ PBEFS_FORWARD( on_duplicate )
+ PBEFS_FORWARD( on_open_push )
+ PBEFS_FORWARD( on_open_pop )
+ PBEFS_FORWARD( on_message )
+ PBEFS_FORWARD( on_threshold )
+ PBEFS_FORWARD( on_solution )
+
+#undef PBEFS_FORWARD
+
+ // the events recorded, in the order of the calls
+ std::vector< TraceRecord > ordered( void ) const {
+  std::vector< std::size_t > next( f_r.workers() , 0 );
+  std::vector< TraceRecord > all;
+  all.reserve( v_order.size() );
+  for( const std::uint32_t i : v_order )
+   all.push_back( f_r.events( i )[ next[ i ]++ ] );
+  return( all );
+  }
+
+ private:
+
+ Recorder & f_r;
+ std::vector< std::uint32_t > v_order;
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the options of a run, from Python
+
+struct RunOptions {
+ std::string algo = "astar";            // astar, idastar or hda
+ unsigned threads = 1;                  // the workers of HDA*
+ std::string dist = "Z";                // Z, A, H or P
+ std::string executor = "interleaved";  // interleaved or threads
+ unsigned slice = 1;                    // turns of a worker in a row
+ std::size_t batch = 1;                 // nodes in a message
+ std::size_t cap = 1 << 20;             // events recorded, 0 none
+ std::size_t limit = 0;                 // nodes stored, 0 none
+ };
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+// a vector as a NumPy array that owns it
+
+template< class T >
+static nb::ndarray< nb::numpy , T , nb::ndim< 1 > > to_numpy(
+ std::vector< T > && v )
+{
+ auto * p = new std::vector< T >( std::move( v ) );
+ nb::capsule owner( p , []( void * q ) noexcept {
+  delete static_cast< std::vector< T > * >( q );
+  } );
+ return( nb::ndarray< nb::numpy , T , nb::ndim< 1 > >( p->data() ,
+                                                      { p->size() } ,
+                                                      owner ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the events as a dict of NumPy arrays, one per field
+
+static nb::dict events_dict( const std::vector< TraceRecord > & ev )
+{
+ const std::size_t n = ev.size();
+ std::vector< std::uint8_t > kind( n );
+ std::vector< std::uint32_t > worker( n ) , other( n );
+ std::vector< std::uint64_t > step( n ) , id( n ) , parent( n ) , size( n );
+ std::vector< double > g( n ) , h( n ) , f( n );
+ for( std::size_t k = 0 ; k < n ; ++k ) {
+  const TraceRecord & r = ev[ k ];
+  kind[ k ] = std::uint8_t( r.type );
+  worker[ k ] = r.worker;
+  other[ k ] = r.other;
+  step[ k ] = r.step;
+  id[ k ] = r.id;
+  parent[ k ] = r.parent;
+  size[ k ] = r.size;
+  g[ k ] = r.g;
+  h[ k ] = r.h;
+  f[ k ] = r.f;
+  }
+ nb::dict d;
+ d[ "kind" ] = to_numpy( std::move( kind ) );
+ d[ "worker" ] = to_numpy( std::move( worker ) );
+ d[ "step" ] = to_numpy( std::move( step ) );
+ d[ "id" ] = to_numpy( std::move( id ) );
+ d[ "parent" ] = to_numpy( std::move( parent ) );
+ d[ "size" ] = to_numpy( std::move( size ) );
+ d[ "g" ] = to_numpy( std::move( g ) );
+ d[ "h" ] = to_numpy( std::move( h ) );
+ d[ "f" ] = to_numpy( std::move( f ) );
+ d[ "other" ] = to_numpy( std::move( other ) );
+ return( d );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the result of a search as a dict
+
+template< class D >
+static nb::dict result_dict( const Solution< state_t< D > ,
+                                             cost_t< D > > & sol ,
+                             const Recorder & rec ,
+                             std::vector< TraceRecord > && ev )
+{
+ nb::dict d;
+ d[ "status" ] = sol.solved() ? "solved"
+                 : sol.status == Status::unsolvable ? "unsolvable" : "limit";
+ d[ "cost" ] = double( sol.cost );
+ std::vector< std::uint64_t > path;
+ for( const auto & s : sol.path )
+  path.push_back( std::uint64_t( s ) );
+ d[ "path" ] = path;
+ const SearchStats & st = sol.stats;
+ nb::dict s;
+ s[ "expanded" ] = st.expanded;
+ s[ "reexpanded" ] = st.reexpanded;
+ s[ "generated" ] = st.generated;
+ s[ "duplicates" ] = st.duplicates;
+ s[ "sent" ] = st.sent;
+ s[ "messages" ] = st.messages;
+ s[ "stored" ] = st.stored;
+ s[ "iterations" ] = st.iterations;
+ s[ "seconds" ] = st.seconds;
+ s[ "expanded_by" ] = st.expanded_by;
+ s[ "stored_by" ] = st.stored_by;
+ d[ "stats" ] = s;
+ d[ "workers" ] = rec.workers();
+ d[ "dropped" ] = rec.dropped();
+ d[ "events" ] = events_dict( ev );
+ return( d );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the solution of the search s, the GIL released meanwhile
+
+template< class S >
+static auto solve( S & s )
+{
+ nb::gil_scoped_release unlocked;
+ return( s.solve() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* of D with the distribution Dist on the executor of o
+
+template< class D , class Dist >
+static nb::dict run_hda( const D & d , const RunOptions & o ,
+                         const ParallelOptions & po )
+{
+ Recorder rec( StateId() , o.cap );
+ const Dist z( d );
+ if( o.executor == "interleaved" ) {
+  using R = OrderedRecorder;
+  R obs( rec );
+  InterleavedExecutor ex( po.threads , o.slice );
+  HDAStar< D , Dist , InterleavedExecutor , default_open_t< D > , R > s(
+   d , z , po );
+  s.set_executor( ex );
+  s.set_observer( obs );
+  const auto sol = solve( s );
+  return( result_dict< D >( sol , rec , obs.ordered() ) );
+  }
+ #ifndef __EMSCRIPTEN__
+  if( o.executor == "threads" ) {
+   HDAStar< D , Dist , ADS::ThreadPool , default_open_t< D > , Recorder > s(
+    d , z , po );
+   s.set_observer( rec );
+   const auto sol = solve( s );
+   return( result_dict< D >( sol , rec , rec.merged() ) );
+   }
+ #endif
+ throw( std::invalid_argument( "unknown or unavailable executor " +
+                               o.executor ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search o.algo on the Domain d
+
+template< class D >
+static nb::dict run( const D & d , const RunOptions & o )
+{
+ ParallelOptions po;
+ po.threads = o.threads;
+ po.batch = o.batch;
+ po.flush_period = 1;
+ po.node_limit = o.limit;
+ if( o.algo == "astar" ) {
+  Recorder rec( StateId() , o.cap );
+  OrderedRecorder obs( rec );
+  AStar< D , default_open_t< D > , OrderedRecorder > s( d , po );
+  s.set_observer( obs );
+  const auto sol = solve( s );
+  return( result_dict< D >( sol , rec , obs.ordered() ) );
+  }
+ if( o.algo == "idastar" ) {
+  Recorder rec( StateId() , o.cap );
+  OrderedRecorder obs( rec );
+  IDAStar< D , OrderedRecorder > s( d , po );
+  s.set_observer( obs );
+  const auto sol = solve( s );
+  return( result_dict< D >( sol , rec , obs.ordered() ) );
+  }
+ if( o.algo == "hda" ) {
+  if( o.dist == "H" )
+   return( run_hda< D , StateHashDistribution< D > >( d , o , po ) );
+  if constexpr( FeatureDomain< D > )
+   if( o.dist == "Z" )
+    return( run_hda< D , ZobristDistribution< D > >( d , o , po ) );
+  if constexpr( AbstractFeatureDomain< D > )
+   if( o.dist == "A" )
+    return( run_hda< D , AbstractZobristDistribution< D > >( d , o , po ) );
+  if constexpr( PerfectHashDomain< D > )
+   if( o.dist == "P" )
+    return( run_hda< D , PerfectHashDistribution< D > >( d , o , po ) );
+  throw( std::invalid_argument( "the distribution " + o.dist +
+                                " does not apply to this domain" ) );
+  }
+ throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a sliding-tile puzzle P from the tiles, with the heuristic h
+
+template< class P >
+static nb::dict run_tiles( const std::vector< int > & tiles ,
+                           const std::string & h , const RunOptions & o )
+{
+ typename P::board_type b{};
+ if( tiles.size() != b.size() )
+  throw( std::invalid_argument( "the board has " + std::to_string(
+                                b.size() ) + " cells" ) );
+ for( std::size_t c = 0 ; c < b.size() ; ++c )
+  b[ c ] = std::uint8_t( tiles[ c ] );
+ if( h == "h1" )
+  return( run( MisplacedTiles< P >( b ) , o ) );
+ if( h == "h2" )
+  return( run( P( b ) , o ) );
+ throw( std::invalid_argument( "the puzzles take h1 and h2" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the grid of the rows ('#' or '@' blocked, a digit its cost, any other
+// character cost 1), from ( sx , sy ) to ( gx , gy ) with 4 or 8 moves
+
+static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
+                          int sy , int gx , int gy , int moves ,
+                          const RunOptions & o )
+{
+ const int hgt = int( rows.size() );
+ const int wid = hgt ? int( rows[ 0 ].size() ) : 0;
+ GridMap m( wid , hgt );
+ for( int y = 0 ; y < hgt ; ++y ) {
+  if( int( rows[ y ].size() ) != wid )
+   throw( std::invalid_argument( "the rows of the grid differ in length" ) );
+  for( int x = 0 ; x < wid ; ++x ) {
+   const char c = rows[ y ][ x ];
+   m.set_cost( x , y , ( c == '#' ) || ( c == '@' ) ? 0
+                       : ( c >= '1' ) && ( c <= '9' ) ? c - '0' : 1 );
+   }
+  }
+ if( moves == 4 )
+  return( run( Grid< 4 >( m , sx , sy , gx , gy ) , o ) );
+ if( moves == 8 )
+  return( run( Grid< 8 >( m , sx , sy , gx , gy ) , o ) );
+ throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a random map of PBeFS: the rows, '.' free and '#' blocked
+
+static std::vector< std::string > random_grid( int w , int h , double p ,
+                                               std::uint64_t seed )
+{
+ const GridMap m = GridMap::random( w , h , p , seed );
+ std::vector< std::string > rows( h , std::string( w , '.' ) );
+ for( int y = 0 ; y < h ; ++y )
+  for( int x = 0 ; x < w ; ++x )
+   if( ! m.cost( x , y ) )
+    rows[ y ][ x ] = '#';
+ return( rows );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------------- MODULE ---------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+NB_MODULE( _core , m )
+{
+ m.doc() = "The searches of PBeFS, with their traces";
+
+ nb::class_< RunOptions >( m , "RunOptions" )
+  .def( nb::init<>() )
+  .def_rw( "algo" , &RunOptions::algo )
+  .def_rw( "threads" , &RunOptions::threads )
+  .def_rw( "dist" , &RunOptions::dist )
+  .def_rw( "executor" , &RunOptions::executor )
+  .def_rw( "slice" , &RunOptions::slice )
+  .def_rw( "batch" , &RunOptions::batch )
+  .def_rw( "cap" , &RunOptions::cap )
+  .def_rw( "limit" , &RunOptions::limit );
+
+ m.def( "run_8puzzle" , &run_tiles< EightPuzzle > , nb::arg( "tiles" ) ,
+        nb::arg( "heuristic" ) , nb::arg( "options" )  );
+ m.def( "run_15puzzle" , &run_tiles< FifteenPuzzle > , nb::arg( "tiles" ) ,
+        nb::arg( "heuristic" ) , nb::arg( "options" )  );
+ m.def( "run_grid" , &run_grid , nb::arg( "rows" ) , nb::arg( "sx" ) ,
+        nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
+        nb::arg( "moves" ) , nb::arg( "options" )  );
+ m.def( "random_grid" , &random_grid , nb::arg( "width" ) ,
+        nb::arg( "height" ) , nb::arg( "p" ) , nb::arg( "seed" ) );
+
+ nb::list kinds;
+ for( unsigned e = 0 ; e <= unsigned( TraceEvent::prune ) ; ++e )
+  kinds.append( trace_name( TraceEvent( e ) ) );
+ m.attr( "EVENT_KINDS" ) = kinds;
+ #ifdef __EMSCRIPTEN__
+  m.attr( "HAS_THREADS" ) = false;
+ #else
+  m.attr( "HAS_THREADS" ) = true;
+ #endif
+ }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- End File core.cpp ----------------------------*/
+/*--------------------------------------------------------------------------*/

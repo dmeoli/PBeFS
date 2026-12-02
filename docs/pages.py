@@ -29,6 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'generated')
 BLOB = 'https://github.com/dmeoli/PBeFS/blob/main/'
 TREE = 'https://github.com/dmeoli/PBeFS/tree/main/'
+RAW = 'https://raw.githubusercontent.com/dmeoli/PBeFS/main/'
 
 # the sections of the README and the page each one goes to; the sections
 # not listed here go to the home page
@@ -55,8 +56,8 @@ def links(text, page, source='README.md'):
     """the links of a Markdown file of the repository (the README, by
     default) for the page: the citations [n] to the targets of the
     references, the design note and the theory to their pages, the headers
-    to their pages of the API reference, the other files of the repository
-    on GitHub"""
+    to their pages of the API reference, the images to their raw files and
+    the other files of the repository on GitHub"""
     up = '../' * page.count('/')
     text = re.sub(r'\[\[(\d+)\]\]\((?:(?:\.\./)*README\.md)?#(ref-\d+)\)',
                   r'{ref}`[\1] <\2>`', text)
@@ -80,7 +81,10 @@ def links(text, page, source='README.md'):
             return '%s(%s../api/%s/header_%s_%s_h.rst)' % (
                 m.group(1), up, header.group(1), header.group(1),
                 header.group(2))
-        base = TREE if target.endswith('/') else BLOB
+        if re.search(r'\.(png|gif|svg|jpg)$', full):
+            base = RAW
+        else:
+            base = TREE if target.endswith('/') else BLOB
         return '%s(%s%s)' % (m.group(1), base, full)
     return re.sub(r'(\]|\]\s)\(([^)]+)\)', fix, text)
 

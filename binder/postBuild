@@ -1,0 +1,4 @@
+#!/bin/bash
+# Builds and installs pbefs from the repository (its C++ is compiled here).
+set -euo pipefail
+python -m pip install --no-deps .

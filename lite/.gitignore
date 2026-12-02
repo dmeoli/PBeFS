@@ -1,0 +1,7 @@
+_output/
+_screenshots/
+content/
+pypi/
+pbefs-*.whl
+jupyter_lite_config.json
+.jupyterlite.doit.db

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.4", "setuptools-scm>=8"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "pbefs"
+dynamic = ["version"]
+description = "Python interface of PBeFS: the searches with their traces, for notebooks"
+readme = "python/README.md"
+license = "LGPL-3.0-or-later"
+requires-python = ">=3.9"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+notebooks = ["ipywidgets>=8", "matplotlib"]
+
+[project.urls]
+Homepage = "https://github.com/dmeoli/PBeFS"
+
+[tool.scikit-build]
+cmake.source-dir = "python"
+wheel.packages = ["python/pbefs"]
+install.components = ["python"]
+build.targets = ["_core"]
+sdist.exclude = ["data", "docs", "packaging", "notebooks", "lite"]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.setuptools_scm"
+
+[tool.setuptools_scm]
+tag_regex = '^v?(?P<version>[0-9][^+]*)$'
+fallback_version = "0.0.0"

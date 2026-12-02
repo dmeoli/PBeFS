@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- InterleavedExecutor and run_turns(): the workers of a search written as
+  turns take turns on the calling thread, slice turns each, the same at
+  every run and where no thread can be started (WebAssembly); the worker of
+  HDAStar is written as turns, and the test hda-interleaved
+- pbefs, the Python package of python/ (nanobind, scikit-build-core, from
+  pyproject.toml): A*, IDA* and HDA* on the sliding-tile puzzles and on grid
+  maps with the events of their TraceRecorder as NumPy arrays, the reading
+  and writing of the traces of tools/TraceSearch, the widgets of the
+  notebooks and their palette; notebooks/search-8puzzle.ipynb; the site of
+  JupyterLite in lite/ with the WebAssembly wheel built by pyodide-build,
+  checked in a headless Chromium by lite/verify_browser.py and built by the
+  workflow of the documentation; the environment of Binder in binder/
 - the tables of the pattern databases of any abstraction stored modulo 3, five
   residues in a byte (Mod3Table, on the TritArray of ADS), with the value of a
   rank found from the residues alone by a descent to a goal

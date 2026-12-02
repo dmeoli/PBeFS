@@ -124,6 +124,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of integer bounds with ties, and the tool BranchAndBoundCounts, which
   counts the evaluations and the moves against a textbook best-first search;
   the cases bb-local and bb-affinity-thread, -openmp and -fastflow
+- BranchAndBoundBench --help, which prints the options and runs nothing,
+  --algo affinity among them, and the options --locality-select,
+  --locality-count, --locality-abs, --locality-gap, --locality-scan and
+  --locality-locked-scan (the fields of BBLocalOptions) and --ties_by_depth,
+  with the defaults of the library, so that the timings compare the
+  selection by locality too
 
 - the incremental Branch-and-Bound: IncrementalBranchAndBound keeps the
   leaves of its searches and, after a batch of typed modifications of the

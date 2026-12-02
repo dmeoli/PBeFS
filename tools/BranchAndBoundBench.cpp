@@ -33,8 +33,8 @@
  *     --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
  *     --algo    sequential | shared | distributed | deterministic |
  *               selfsplit | stealing | multiqueue | depthbounded |
- *               budget | stackstealing | ordered | farm | ivm
- *               (sequential), or mpi | hub with MPI
+ *               budget | stackstealing | ordered | farm | ivm |
+ *               affinity (sequential), or mpi | hub with MPI
  *     --runtime thread | openmp | fastflow                 (thread)
  *     --select  best_first | depth_first | breadth_first |
  *               best_estimate | plunging                   (best_first)
@@ -56,6 +56,14 @@
  *     --target  <value sought by decide>                   (none)
  *     --incumbent <value> | opt: the initial incumbent     (none)
  *     --prune   0 | 1: prune_level                         (0)
+ *     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
+ *     --locality-select 0 | 1: the selection by locality    (0)
+ *     --locality-count 0 | 1: the move costs counted       (0)
+ *     --locality-abs <the absolute part of the window>     (0)
+ *     --locality-gap <the part of the window relative to the gap>
+ *                                                          (0)
+ *     --locality-scan <the most nodes looked at>           (16)
+ *     --locality-locked-scan <... in a queue under a lock> (1)
  *     --order   degree | degree_sum | min_width: the numbering of the
  *               vertices of the clique                     (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
@@ -75,6 +83,7 @@
  *     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
  *               flowshop), the incremental B&B against the root (none)
  *     --header  print the header line
+ *     --help    print this usage and exit, running nothing
  *
  * The knapsack of class 0, 1 or 2 of Pisinger (uncorrelated, weakly and
  * strongly correlated) has n items of weight at most r and the capacity
@@ -91,8 +100,15 @@
  * largest evaluations of a worker over their mean, and CO the nodes sent
  * to another worker over those generated. With --slow, each evaluation
  * does the busy work of SlowDomain [see SlowDomain.h] first, as a bound
- * computed by an expensive relaxation would. In the column algo, SelfSplit
- * with --share 1 is selfsplit-shared, and with --dive 0 selfsplit-nodive.
+ * computed by an expensive relaxation would. With --locality-select (and
+ * --locality-abs, --locality-gap, --locality-scan, --locality-locked-scan)
+ * the sequential search, shared and affinity choose the open nodes by their
+ * move cost within the window of BBLocalOptions, and with --locality-count
+ * they count the moves, as
+ * BranchAndBoundCounts does [see BBLocality.h]; --ties_by_depth 0 breaks
+ * the ties of the keys by the order of the pushes alone. In the column
+ * algo, SelfSplit with --share 1 is selfsplit-shared, and with --dive 0
+ * selfsplit-nodive.
  * With --mode enumerate, cost is the number of the feasible nodes (the
  * nodes of a tree of UTS, the embeddings of a subgraph), and the last
  * column, recomputed, holds the evaluations that rebuild the nodes of the
@@ -195,6 +211,77 @@ using namespace PBeFS_di_unipi_it;
 /*----------------------- TYPES AND GLOBAL VARIABLES -----------------------*/
 /*--------------------------------------------------------------------------*/
 
+// the usage that --help prints, the options of the comment above
+static const char * const c_usage = R"(Usage:
+    BranchAndBoundBench [options]
+
+    --domain  knapsack | tsp | uts | clique | qap | flowshop | sip |
+              mcs                                        (knapsack)
+    --size    <class>:<n>:<r> (knapsack) | <n> (tsp) | t1 | t2 | t3 |
+              geo:<shape>:<b>:<g>:<seed> | bin:<b>:<m>:<q>:<seed> (uts)
+              | <np>:<pp>:<nt>:<pt> (sip, mcs: sizes and percents of
+              the edges of the two random graphs) | <n>:<pct> (clique
+              without --file) | <n>:<m> (a random flowshop)
+    --file    <file of a DIMACS graph or of QAPLIB> (clique, qap), or
+              of the instances of Pisinger (knapsack, --ids the
+              instances in it, with values long)
+    --values  double | long     the values of the knapsack (double)
+    --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
+    --algo    sequential | shared | distributed | deterministic |
+              selfsplit | stealing | multiqueue | depthbounded |
+              budget | stackstealing | ordered | farm | ivm |
+              affinity (sequential), or mpi | hub with MPI
+    --runtime thread | openmp | fastflow                 (thread)
+    --select  best_first | depth_first | breadth_first |
+              best_estimate | plunging                   (best_first)
+    --threads <p>                                        (1)
+    --batch   <nodes per message>                        (16)
+    --flush   <evaluations between flushes>              (1)
+    --round   <nodes per round of the deterministic B&B> (0, 1 each)
+    --split   <open nodes per worker of SelfSplit>       (0, i.e., 4)
+    --dive    0 | 1: the dive that ends the SelfSplit sampling     (1)
+    --share   0 | 1: the incumbent shared by the SelfSplit workers (0)
+    --spawn   <spawn depth of depthbounded and ordered>  (2)
+    --budget  <backtracks of budget>                     (10000)
+    --stealall 0 | 1: a steal takes all of a level      (0)
+    --discrepancy 0 | 1: ordered by discrepancy          (1)
+    --indexed 0 | 1: the tasks as paths                  (0)
+    --race    <selection,...>: the settings of a race    (none)
+    --racenodes <evaluations of each racer>              (0, 100 p)
+    --mode    optimize | decide | enumerate              (optimize)
+    --target  <value sought by decide>                   (none)
+    --incumbent <value> | opt: the initial incumbent     (none)
+    --prune   0 | 1: prune_level                         (0)
+    --ties_by_depth 0 | 1: the deeper first on equal keys (1)
+    --locality-select 0 | 1: the selection by locality    (0)
+    --locality-count 0 | 1: the move costs counted       (0)
+    --locality-abs <the absolute part of the window>     (0)
+    --locality-gap <the part of the window relative to the gap>
+                                                         (0)
+    --locality-scan <the most nodes looked at>           (16)
+    --locality-locked-scan <... in a queue under a lock> (1)
+    --order   degree | degree_sum | min_width: the numbering of the
+              vertices of the clique                     (degree)
+    --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
+    --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
+    --kbranch binary | nary: the branching of the knapsack (binary)
+    --bound   1 | 2: the bound of the flowshop           (2)
+    --branch  forward | backward | alternate | dynamic (or
+              min_branch) | max_sum | min_min: the flowshop (forward)
+    --sort    0 | 1: the children of the flowshop sorted (0)
+    --checkpoint <file>: segments with checkpoints       (none)
+    --every   <evaluations of a segment>                 (100000)
+    --cluster <processes of a cluster of hub>            (4)
+    --unit    <evaluations of a unit of work of hub>     (32)
+    --limit   <evaluated nodes>                          (none)
+    --slow    <iterations of busy work per evaluation>   (0)
+    --repeat  <runs of each instance>                    (1)
+    --changes <b>:<k>: b batches of k random changes (knapsack, clique,
+              flowshop), the incremental B&B against the root (none)
+    --header  print the header line
+    --help    print this usage and exit, running nothing
+)";
+
 // the options of the command line, by name
 static std::map< std::string , std::string > opt = {
  { "domain" , "knapsack" } , { "size" , "" } , { "ids" , "1" } ,
@@ -211,7 +298,10 @@ static std::map< std::string , std::string > opt = {
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
- { "kbranch" , "binary" } };
+ { "kbranch" , "binary" } , { "ties_by_depth" , "1" } ,
+ { "locality-select" , "0" } , { "locality-count" , "0" } ,
+ { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
+ { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -398,6 +488,13 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  o.discrepancy = opt[ "discrepancy" ] != "0";
  o.indexed = opt[ "indexed" ] != "0";
  o.prune_level = opt[ "prune" ] != "0";
+ o.ties_by_depth = opt[ "ties_by_depth" ] != "0";
+ o.locality.select = opt[ "locality-select" ] != "0";
+ o.locality.count = opt[ "locality-count" ] != "0";
+ o.locality.abs = V( std::stod( opt[ "locality-abs" ] ) );
+ o.locality.gap = std::stod( opt[ "locality-gap" ] );
+ o.locality.scan = std::stoul( opt[ "locality-scan" ] );
+ o.locality.locked_scan = std::stoul( opt[ "locality-locked-scan" ] );
  o.race_nodes = std::stoul( opt[ "racenodes" ] );
  if( ! opt[ "race" ].empty() ) {
   std::istringstream in( opt[ "race" ] );
@@ -744,6 +841,14 @@ int main( int argc , char * argv[] )
    if( a == "--header" ) {
     header = true;
     continue;
+    }
+   if( ( a == "--help" ) || ( a == "-h" ) ) {   // the usage, and no run
+    if( rank == 0 )
+     std::cout << c_usage;
+    #ifdef PBEFS_BENCH_MPI
+     MPI_Finalize();
+    #endif
+    return( 0 );
     }
    if( ( a.rfind( "--" , 0 ) != 0 ) || ! opt.count( a.substr( 2 ) ) ||
        ( i + 1 >= argc ) )

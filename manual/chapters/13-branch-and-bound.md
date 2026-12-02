@@ -4229,8 +4229,14 @@ of graphs of the sizes given by `--size`. With `--algo` one chooses the scheme
 the master, hubs and workers). Then `--indexed`, `--spawn`, `--budget`,
 `--stealall` and `--discrepancy` set the options of the skeletons, `--race` and
 `--racenodes` the race, `--checkpoint` and `--every` the segments, `--cluster`
-and `--unit` the hubs, `--mode` the mode, and `--prune` the option
-`prune_level`. In Table 13.5 there is one part per problem: the clique of the
+and `--unit` the hubs, `--mode` the mode, `--prune` the option
+`prune_level`, and `--ties_by_depth` the option `ties_by_depth`; with
+`--algo affinity` it measures the affinity of [§13.24](#sec-13-24), and
+`--locality-select`, `--locality-count`, `--locality-abs`,
+`--locality-gap`, `--locality-scan` and `--locality-locked-scan` set the
+fields `select`, `count`, `abs`, `gap`, `scan` and `locked_scan` of
+`BBLocalOptions` for it, for the shared queue and for the sequential search
+(their defaults are those of the library); `--help` prints the options. In Table 13.5 there is one part per problem: the clique of the
 graph `brock200_1` with `prune_level`, the quadratic assignment `nug12` and the
 flowshop `ta001` with the two-machine bound, each with its optimum plus 1 as
 the initial incumbent, and the tree T1 of UTS in the mode `enumerate`. With the

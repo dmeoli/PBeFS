@@ -827,6 +827,16 @@ void test_bb_domains( const std::string & data )
           ( z == long( kk[ h - 1 ].optimum() ) ) && ( r.value == z ) ,
           "the instance " + std::to_string( h ) + " of a file of Pisinger" );
    }
+  {
+   // equal ratios: the larger profit first
+   std::ofstream out( file , std::ios::app );
+   out << "knapPI_9_4_100_7\nn 4\nc 9\nz 9\ntime 0.00\n1,2,4,0\n"
+          "2,5,5,0\n3,3,6,0\n4,1,2,0\n-----\n\n";
+   }
+  const auto t = BasicKnapsack< long >::pisinger( file , 7 );
+  check( ( t.p == std::vector< long >{ 5 , 3 , 2 , 1 } ) &&
+         ( t.w == std::vector< long >{ 5 , 6 , 4 , 2 } ) ,
+         "the items of Pisinger by ratio, the larger profit first on ties" );
   bool thrown = false;
   try {
    ( void ) BasicKnapsack< long >::pisinger( file , 3 );

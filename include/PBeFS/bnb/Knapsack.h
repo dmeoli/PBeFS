@@ -425,8 +425,8 @@ struct BasicKnapsack {
  // the instance h (from 1) of a file of the instances of Pisinger
  // (knapPI_<type>_<n>_<R>.csv: for each one its name ending with _<h>, the
  // lines "n", "c", "z" and "time", the items "<i>,<p>,<w>,<x>" and a line
- // of dashes), with the items sorted by decreasing ratio, the file order on
- // ties; if z is not null, *z is the optimum that the file gives; throws
+ // of dashes), with the items sorted by decreasing ratio, the larger profit
+ // first on ties (then the file order); if z is not null, *z is the optimum that the file gives; throws
  // std::runtime_error if the file or the instance cannot be read
  static BasicKnapsack pisinger( const std::string & file , std::size_t h ,
                                 long * z = nullptr ) {
@@ -467,7 +467,9 @@ struct BasicKnapsack {
                                std::to_string( h ) + " in " + file ) );
    std::stable_sort( it.begin() , it.end() ,
                      []( const auto & a , const auto & b ) {
-                      return( a.first * b.second > b.first * a.second );
+                      const long l = a.first * b.second ,
+                                 r = b.first * a.second;
+                      return( l != r ? l > r : a.first > b.first );
                       } );
    BasicKnapsack kp;
    for( const auto & [ pi , wi ] : it ) {

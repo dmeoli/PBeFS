@@ -379,7 +379,14 @@ in $[1, R]$), weakly correlated ($p_j$ uniform in $[w_j - R/10, w_j + R/10]$,
 at least 1) and strongly correlated ($p_j = w_j + R/10$), with $w_j$ uniform in
 $[1, R]$ and the capacity half of the total weight, and `pisinger( file , h
 )` reads the instance $h$ of a file of the instances of Pisinger (`knapPI_<type>_<n>_<R>.csv`,
-whose optimum it also gives). With `martello_toth`, the bound is the $U_2$ of
+whose optimum it also gives), with the items sorted by decreasing ratio and the
+larger profit first on ties. On the instances of the classes 11 to 16 (the
+spanner and other "hard" classes, many of whose items share a ratio) the order
+within the ties changes the tree: with the file order on ties, the tree of the
+subsets below takes 44458 evaluations on `knapPI_11_50_1000_40`, with the
+larger profit first 7516, as many as the knapsack of the skeletons of Archibald
+et al. [[67]](Z-bibliography.md#ref-67), which orders its items so. With
+`martello_toth`, the bound is the $U_2$ of
 Martello and Toth [[210]](Z-bibliography.md#ref-210): with $c$ the critical item
 and $\bar{r}$ the capacity left by the items before it, it is the larger of
 $P + \bar{r} \, p_{c+1} / w_{c+1}$ (the item $c$ left out, the next one in the

@@ -20,7 +20,7 @@
  *     test bidir | bidir-thread | bidir-openmp | bidir-fastflow
  *     test pem-thread | pem-openmp | pem-fastflow
  *     test sddd-thread | sddd-openmp | sddd-fastflow
- *     test pdb | pdb-search
+ *     test pdb | pdb-search | pdb-failure
  *     test hda-thread | hda-openmp | hda-fastflow
  *     test farm-thread | farm-openmp | farm-fastflow
  *     test spa-thread | spa-openmp
@@ -216,6 +216,7 @@ static const std::vector< Case > cases = {
  { "manual" , "-" , test_manual } ,
  { "pdb" , "-" , test_pdb } ,
  { "pdb-search" , "-" , test_pdb_search } ,
+ { "pdb-failure" , "-" , test_pdb_failure } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

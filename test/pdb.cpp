@@ -456,6 +456,46 @@ void test_pdb_search( const std::string & data )
   }
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables built when an allocation fails: a pool of workers that cannot
+// be made, or a worker that runs out of memory, ends the build with
+// std::bad_alloc in the caller, with every thread joined, and a build after
+// it gives the same table
+
+void test_pdb_failure( const std::string & )
+{
+ const TilePattern< 3 , 3 > pat( { 1 , 2 , 3 , 4 } );
+ using Table = PatternTable< 3 , 3 , ByteEntries >;
+ for( BlankRule rule : { BlankRule::ignored , BlankRule::minimized } ) {
+  const std::string r = rule == BlankRule::ignored ? "ignored" : "minimized";
+  const auto ref = Table::distances( pat , rule , 3 );
+  FailingPool::reset();
+  const auto again = Table::distances< FailingPool >( pat , rule , 3 );
+  const int pools = FailingPool::made , runs = FailingPool::runs;
+  check( ( again == ref ) && ( pools > 1 ) && ( runs >= pools ) ,
+         "blank " + r + ": the table on the pool of the failures" );
+  for( const bool in_run : { false , true } )
+   for( const int k : { 1 , 2 , pools } ) {
+    if( in_run )
+     FailingPool::reset( 0 , k );
+    else
+     FailingPool::reset( k , 0 );
+    bool threw = false;
+    try {
+     static_cast< void >( Table::distances< FailingPool >( pat , rule , 3 ) );
+     }
+    catch( const std::bad_alloc & ) {
+     threw = true;
+     }
+    check( threw , "blank " + r + ": std::bad_alloc from the " +
+           ( in_run ? "run " : "pool " ) + std::to_string( k ) );
+    }
+  FailingPool::reset();
+  check( Table::distances< FailingPool >( pat , rule , 3 ) == ref ,
+         "blank " + r + ": the table built again after the failures" );
+  }
+ }
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- End File pdb.cpp ----------------------------*/
 /*--------------------------------------------------------------------------*/

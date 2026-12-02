@@ -1001,8 +1001,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the expansion, their slots prefetched as those of the nodes received;
   the BucketOpenList of ADS prefetches at each pop the node of the next
   top(); finish_solution() takes the function that rebuilds the path
-- ADS is pinned at d97f7d86 (PBEFS_ADS_COMMIT), for the places of 8 bytes
-  of PointerTable and ZeroPageAllocator
+- ADS is pinned at d1048058 (PBEFS_ADS_COMMIT), for the places of 8 bytes
+  of PointerTable and ZeroPageAllocator and for the constructor of
+  ThreadPool that joins the threads it started when one cannot start
 - the open nodes of the branch-and-bound whose keys tie go the deeper first,
   and then the last pushed first, as in the textbook best-first search, in
   every queue of the searches by the bound (BasicBBOptions::ties_by_depth,
@@ -1230,6 +1231,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the release builds, a crash in the release of a trail in about one
   run of bb-affinity-thread in 300); the test of the affinity asks for
   some moves whenever the nodes evaluated outnumber the workers
+
+- the tables of the pattern databases whose workers cannot be started
+  (e.g., under a limit of the address space that their stacks exceed) end
+  with the exception of std::thread in the caller, where the pool of ADS
+  destroyed its threads joinable and the process ended in std::terminate
+  ("terminate called without an active exception", the cases pdb-search
+  and rubik-pdb under ulimit -v); the case pdb-failure, and the case
+  abstraction for abstract_distances(), make the pool or a worker of the
+  construction fail on a test executor (FailingPool) and check the
+  std::bad_alloc in the caller and the table built again after it
 
 - HDAStar, HDLPAStar, TDS, HDGBFS and HDMOAStar no longer run away when
   their workers outnumber the cores: on the bounded channels of the mailbox

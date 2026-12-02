@@ -1442,7 +1442,13 @@ Here `WorkerExecutor` is the concept of the executors of the workers and
 remark that the construction holds at the same time the $N$ bytes of the
 distances and the $N B / 8$ bytes of the packed table, into which the
 constructor of `AbstractionTable` copies them; this peak, larger than the
-table, decides whether a table can be built on a machine.
+table, decides whether a table can be built on a machine. When it does not
+fit, or the workers cannot be started (e.g., under a limit of the address
+space that their stacks exceed), the construction ends with the exception
+of the allocation (`std::bad_alloc`, or the `std::system_error` of a thread
+that does not start) in the caller, every worker started having been
+joined, for the tables of the sliding-tile puzzles as for these (the test
+`pdb-failure`, and `abstraction` for `abstract_distances()`).
 
 ## 5.14 Ranking the k-permutations {#sec-5-14}
 

@@ -346,6 +346,41 @@ inline void check_solution( const D & d , const S & sol ,
  }
 
 /*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS FailingPool ----------------------------*/
+/*--------------------------------------------------------------------------*/
+// the ThreadPool of ADS with an allocation that fails on demand: the pool
+// made as the fail_new-th throws std::bad_alloc once its threads run, and
+// the fail_run-th call of run() throws it from its last worker, after the
+// work of that worker (counts from 1, 0 for never); reset() clears them
+
+struct FailingPool : ADS::ThreadPool {
+
+ static inline int made = 0 , runs = 0 , fail_new = 0 , fail_run = 0;
+
+ static void reset( int n = 0 , int r = 0 ) {
+  made = runs = 0;
+  fail_new = n;
+  fail_run = r;
+  }
+
+ explicit FailingPool( std::size_t p ) : ADS::ThreadPool( p ) {
+  if( ++made == fail_new )
+   throw( std::bad_alloc() );
+  }
+
+ template< class F >
+ void run( std::size_t p , F && f ) {
+  const bool fail = ( ++runs == fail_run );
+  ADS::ThreadPool::run( p , [ & ]( std::size_t i ) {
+   f( i );
+   if( fail && ( i + 1 == p ) )
+    throw( std::bad_alloc() );
+   } );
+  }
+
+ };
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS Blind -------------------------------*/
 /*--------------------------------------------------------------------------*/
 // a Domain with the heuristic of D replaced by 0: A* becomes Dijkstra
@@ -1350,6 +1385,7 @@ void test_reopen( void );
 // [see pdb.cpp]
 void test_pdb( const std::string & );
 void test_pdb_search( const std::string & );
+void test_pdb_failure( const std::string & );
 
 // [see parallel.cpp]
 template< class Executor >

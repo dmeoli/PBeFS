@@ -36,6 +36,7 @@ weighted-wrapper    -         weighted A* by a wrapper, cost within w C*
 domains             -         the example domains: states, heuristics, answers
 pdb                 -         the pattern databases, their encodings and files
 pdb-search          -         A*, HDA* and SPA* with the pattern databases
+pdb-failure         -         tables whose allocation fails: std::bad_alloc
 permutation         -         the lex, tree and Myrvold-Ruskey rankings
 abstraction         -         the tables of abstract spaces, files and cache
 pancake             -         the pancakes, burned too, gaps and tables

@@ -233,6 +233,21 @@ void test_abstraction( const std::string & )
 
  const ChordSpace small{ 200 , 5 , 1 , false };
  const auto h = abstract_distances< ADS::ThreadPool >( small , 2 );
+ for( const bool in_run : { false , true } ) {
+  FailingPool::reset( in_run ? 0 : 1 , in_run ? 1 : 0 );
+  threw = false;
+  try {
+   static_cast< void >( abstract_distances< FailingPool >( small , 2 ) );
+   }
+  catch( const std::bad_alloc & ) {
+   threw = true;
+   }
+  check( threw , std::string( "std::bad_alloc from the " ) +
+         ( in_run ? "run" : "pool" ) + " of the abstract distances" );
+  }
+ FailingPool::reset();
+ check( abstract_distances< FailingPool >( small , 2 ) == h ,
+        "the abstract distances built again after the failures" );
  const AbstractionTable< 8 > t8( h );
  const AbstractionTable< 4 > t4( h );
  bool ok = true;

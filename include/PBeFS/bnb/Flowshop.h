@@ -212,9 +212,10 @@ struct Flowshop {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the optimal makespan of the instance ta<id> of Taillard (1993), as
- /// proven by the list of Taillard (updated in 2015) and by Gmys et al.
- /// (2020, 2022), or -1 for the twelve instances still open (ta051, ta054,
- /// ta055, ta059, ta060, ta081, ta085 to ta089 and ta102) or out of range
+ /// proven by the list of bounds that Taillard keeps on his web page and by
+ /// Gmys et al. (2020, 2022), or -1 for the twelve instances still open
+ /// (ta051, ta054, ta055, ta059, ta060, ta081, ta085 to ta089 and ta102) or
+ /// out of range
 
  static int taillard_optimum( int id ) {
   static const int opt[ 120 ] = {

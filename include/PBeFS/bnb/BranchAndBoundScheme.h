@@ -131,8 +131,7 @@ namespace detail {
 /// std::invalid_argument for the scheme multiqueue if the values are not
 /// atomic with no lock [see MultiQueueValue], and for a feed given to a race
 /// or to a scheme other than sequential, shared and affinity; the observer,
-/// if given, is that of the schemes sequential, shared, distributed and
-/// affinity [see SearchObserver.h], the other ones calling none
+/// if given, is that of the search of the scheme [see SearchObserver.h]
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
@@ -171,7 +170,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
   return( seeds ? b.solve( std::move( *seeds ) ) : b.solve() );
   };
  const auto skeleton = [ & ]( BBRule r ) {
-  return( solve( SkeletonBranchAndBound< P , Executor >( problem , r , o ) ) );
+  return( solve( SkeletonBranchAndBound< P , Executor , Observer >(
+                  problem , r , o ) ) );
   };
  switch( s ) {
   case( BBScheme::sequential ):
@@ -183,14 +183,15 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
    return( solve( DistributedBranchAndBound< P , Executor , Observer >(
                    problem , o ) ) );
   case( BBScheme::deterministic ):
-   return( solve( DeterministicBranchAndBound< P , Executor >( problem ,
-                                                               o ) ) );
+   return( solve( DeterministicBranchAndBound< P , Executor , Observer >(
+                   problem , o ) ) );
   case( BBScheme::selfsplit ):
-   return( solve( SelfSplitBranchAndBound< P , Executor >( problem , o ) ) );
+   return( solve( SelfSplitBranchAndBound< P , Executor , Observer >( problem ,
+                                                                      o ) ) );
   case( BBScheme::multiqueue ):
    if constexpr( MultiQueueValue< bb_value_t< P > > )
-    return( solve( MultiQueueBranchAndBound< P , Executor >( problem ,
-                                                             o ) ) );
+    return( solve( MultiQueueBranchAndBound< P , Executor , Observer >(
+                    problem , o ) ) );
    else
     throw( std::invalid_argument( "parallel_branch_and_bound: the scheme "
                                   "multiqueue needs values atomic with no "
@@ -207,7 +208,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
    return( solve( AffinityBranchAndBound< P , Executor , Observer >( problem ,
                                                                      o ) ) );
   default:
-   return( solve( StealingBranchAndBound< P , Executor >( problem , o ) ) );
+   return( solve( StealingBranchAndBound< P , Executor , Observer >( problem ,
+                                                                     o ) ) );
   }
  }
 

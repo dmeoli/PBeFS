@@ -113,9 +113,13 @@ namespace PBeFS_di_unipi_it
  * no worker holds a node nor works on one, which the frontier tells; the
  * counter sent of the statistics holds the steals. The nodes have to be
  * copyable with moves that do not throw, since a steal moves them to the
- * thief. */
+ * thief.
+ * Observer is called at the evaluations, the branchings, the prunings and
+ * the incumbents [see SearchObserver.h], with the index of the worker; the
+ * deques are not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class StealingBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -146,6 +150,11 @@ class StealingBranchAndBound {
  /// there are workers
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
@@ -189,6 +198,8 @@ class StealingBranchAndBound {
   const Value inf = BBValueTraits< Value >::infinity();
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "StealingBranchAndBound" );
+  obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   Shared sh( p , start , f_options.seed );
@@ -237,6 +248,7 @@ class StealingBranchAndBound {
   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -314,7 +326,9 @@ class StealingBranchAndBound {
                                               unsigned d ) {
                               v_kids.push_back( Item{ std::move( c ) , b ,
                                                       d } );
-                              } , o , f_st , f_fr );
+                              } , o , f_st , f_fr ,
+                             f_a.f_obs.get( "StealingBranchAndBound" ) ,
+                             f_id );
     if( f_st.evaluated != before ) {   // not a node pruned when extracted
      f_sh.evaluated.fetch_add( 1 );
      if( f_track ) {
@@ -453,6 +467,7 @@ class StealingBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( StealingBranchAndBound ) )
 

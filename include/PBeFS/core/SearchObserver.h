@@ -96,6 +96,8 @@
 
 #include <type_traits>
 
+#include <utility>
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -210,6 +212,57 @@ class ObserverSlot< NullObserver > {
   }
 
  };  // end( class( ObserverSlot< NullObserver > ) )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS NestedObserver --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the observer O of a search seen by a search that the first one runs
+/// inside it (a part of its work, on one of its workers): every hook is
+/// passed to O but on_start() and on_finish(), which belong to the outer
+/// search, so that the inner one neither restarts nor ends the observer
+
+template< class O >
+class NestedObserver {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// constructor, taking the observer of the outer search
+ explicit NestedObserver( O & o ) noexcept : f_o( & o ) {}
+
+ /// nothing: the outer search has started the observer
+ void on_start( unsigned ) noexcept {}
+
+ /// nothing: the outer search ends the observer
+ void on_finish( void ) noexcept {}
+
+#define PBEFS_NESTED( hook )                                   \
+ template< class... A >                                        \
+ void hook( A &&... a ) { f_o->hook( std::forward< A >( a )... ); }
+
+ PBEFS_NESTED( on_expand )
+ PBEFS_NESTED( on_generate )
+ PBEFS_NESTED( on_duplicate )
+ PBEFS_NESTED( on_open_push )
+ PBEFS_NESTED( on_open_pop )
+ PBEFS_NESTED( on_message )
+ PBEFS_NESTED( on_threshold )
+ PBEFS_NESTED( on_update )
+ PBEFS_NESTED( on_solution )
+ PBEFS_NESTED( on_evaluate )
+ PBEFS_NESTED( on_branch )
+ PBEFS_NESTED( on_prune )
+
+#undef PBEFS_NESTED
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ O * f_o;                                         ///< the outer observer
+
+ };  // end( class( NestedObserver ) )
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- TYPES AND CONSTANTS ---------------------------*/

@@ -119,9 +119,13 @@ namespace PBeFS_di_unipi_it
  * round old. The node limit is exact, the last round being shortened to
  * it, while the time limit is checked between two rounds and therefore
  * makes the end depend on the timing. A dive is not taken, the plunging
- * selection extracting the nodes by their bound as best-first does. */
+ * selection extracting the nodes by their bound as best-first does.
+ * Observer is called at the evaluations, the branchings, the prunings and
+ * the incumbents of the slots [see SearchObserver.h], with the index of the
+ * worker that evaluates the slot; the queue is not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class DeterministicBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -152,6 +156,11 @@ class DeterministicBranchAndBound {
  /// there are workers
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
@@ -194,6 +203,8 @@ class DeterministicBranchAndBound {
   const unsigned p = o.threads;
   const std::size_t round = o.round ? o.round : p;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "DeterministicBranchAndBound" );
+  obs.on_start( p );
 
   BBQueue< Node , Value > q( o.selection );
   SolutionT sol;
@@ -309,7 +320,7 @@ class DeterministicBranchAndBound {
                                [ & ]( Node && c , Value b , unsigned d ) {
                                 s.kids.push_back( Item{ std::move( c ) , b ,
                                                         d } );
-                                } , o , s.st , s.fr );
+                                } , o , s.st , s.fr , obs , i );
       }
      catch( ... ) {
       std::lock_guard< std::mutex > guard( error_m );
@@ -325,6 +336,7 @@ class DeterministicBranchAndBound {
   fr.add( q , BBLeafKind::open );       // left open by a limit
   detail::bb_finish< P >( sol , inc , fr , limit , late , o );
   st.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -349,6 +361,7 @@ class DeterministicBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( DeterministicBranchAndBound ) )
 

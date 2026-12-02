@@ -126,9 +126,13 @@ namespace PBeFS_di_unipi_it
  * them, read at each extraction, at the price of the determinism: the
  * value is still the optimum, but the nodes evaluated, and the node of the
  * optimum among equal values, depend on the timing. As in the deterministic
- * search, the time limit makes the end depend on the timing. */
+ * search, the time limit makes the end depend on the timing.
+ * Observer is called at the events of the sampling, by the worker 0, and at
+ * those of the search of each worker on its part, with its index [see
+ * SearchObserver.h and NestedObserver]. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class SelfSplitBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -162,6 +166,11 @@ class SelfSplitBranchAndBound {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
 
@@ -193,6 +202,8 @@ class SelfSplitBranchAndBound {
   const unsigned p = o.threads;
   const bool sample = p > 1;        // one worker has nothing to split
   Stopwatch clock;
+  Observer & obs = f_obs.get( "SelfSplitBranchAndBound" );
+  obs.on_start( p );
 
   // the sampling, by the evaluator of the worker 0
   SolutionT sol;
@@ -245,7 +256,7 @@ class SelfSplitBranchAndBound {
                              [ & ]( Node && c , Value b , unsigned d ) {
                               kids.push_back( Item{ std::move( c ) , b ,
                                                     d } );
-                              } , o , st , fr );
+                              } , o , st , fr , obs , 0u );
     for( Item & k : kids )
      push( std::move( k ) );
     }
@@ -269,7 +280,7 @@ class SelfSplitBranchAndBound {
                               [ & ]( Node && c , Value b , unsigned dp ) {
                                kids.push_back( Item{ std::move( c ) , b ,
                                                      dp } );
-                               } , o , st , none );
+                               } , o , st , none , obs , 0u );
      if( kids.empty() )
       break;
      std::size_t c = 0;
@@ -354,8 +365,10 @@ class SelfSplitBranchAndBound {
      return( o.shared_incumbent ? o.shared_incumbent()
                                 : detail::bb_signed< P >( Tr::infinity() ) );
      };
-    out[ i ] = BranchAndBoundSearch< P >( f_p , wo , i ).solve(
-                                                  std::move( part[ i ] ) );
+    NestedObserver< Observer > nested( obs );
+    BranchAndBoundSearch< P , NestedObserver< Observer > > b( f_p , wo , i );
+    b.set_observer( nested );
+    out[ i ] = b.solve( std::move( part[ i ] ) );
     }
    catch( ... ) {
     std::lock_guard< std::mutex > guard( m );
@@ -407,6 +420,7 @@ class SelfSplitBranchAndBound {
                                                    : inf;
   sol.closed_bound = detail::bb_signed< P >( closed );
   st.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -423,6 +437,7 @@ class SelfSplitBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( SelfSplitBranchAndBound ) )
 

@@ -127,9 +127,13 @@ concept MultiQueueValue = std::numeric_limits< V >::is_specialized &&
  * the pseudocode above]. The values have to be arithmetic and atomic with
  * no lock [see MultiQueueValue], since the least key of each queue is read
  * with no lock, and the nodes default constructible, since the buffers of
- * the queues are arrays. */
+ * the queues are arrays.
+ * Observer is called at the evaluations, the branchings, the prunings and
+ * the incumbents [see SearchObserver.h], with the index of the worker; the
+ * queues are not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
  requires MultiQueueValue< bb_value_t< P > >
 class MultiQueueBranchAndBound {
 
@@ -161,6 +165,11 @@ class MultiQueueBranchAndBound {
  /// there are workers
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
@@ -198,6 +207,8 @@ class MultiQueueBranchAndBound {
   const Value inf = BBValueTraits< Value >::infinity();
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "MultiQueueBranchAndBound" );
+  obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   Shared sh( p , start , f_options.seed );
@@ -246,6 +257,7 @@ class MultiQueueBranchAndBound {
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
                           sh.time.load() , f_options );
   sol.stats.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -332,7 +344,8 @@ class MultiQueueBranchAndBound {
                              improve , [ & ]( Node && c , Value b ,
                                               unsigned d ) {
                               kids.push_back( Item{ std::move( c ) , b , d } );
-                              } , o , f_st , f_fr );
+                              } , o , f_st , f_fr ,
+                             f_a.f_obs.get( "MultiQueueBranchAndBound" ) , i );
     if( o.node_limit && ( f_st.evaluated != before ) )
      f_sh.evaluated.fetch_add( 1 );
 
@@ -383,6 +396,7 @@ class MultiQueueBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( MultiQueueBranchAndBound ) )
 

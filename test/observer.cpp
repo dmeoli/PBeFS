@@ -423,8 +423,8 @@ void test_observer_parallel( const std::string & data )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the observers of GBFS, of LPA* and HD-LPA*, of the bidirectional searches
-// (NBS and BS*, a direction per worker) and of the affinity and the
-// incremental B&B: the same search as with no observer, and events that
+// (NBS, BS*, PNBA* and the parallel MM, a direction per worker) and of the
+// B&B of every scheme: the same search as with no observer, and events that
 // agree with the counters
 
 void test_observer_more( const std::string & data )
@@ -523,6 +523,53 @@ void test_observer_more( const std::string & data )
          ( ir.count( TraceEvent::evaluate , ir.workers() ) ==
            s1.stats.evaluated ) ,
          "incremental B&B with the recorder" );
+  // the other schemes, by parallel_branch_and_bound(): an evaluation event
+  // per evaluation, and a branching event per branching but for the
+  // skeletons, which take the children one at a time
+  for( const BBScheme sc : { BBScheme::stealing , BBScheme::multiqueue ,
+                             BBScheme::deterministic , BBScheme::selfsplit ,
+                             BBScheme::depth_bounded , BBScheme::budget ,
+                             BBScheme::stack_stealing ,
+                             BBScheme::ordered } ) {
+   TraceRecorder< KnapsackId > sr( KnapsackId{} , 0 );
+   const auto x = parallel_branch_and_bound< Knapsack , ADS::ThreadPool ,
+                                             TraceRecorder< KnapsackId > >(
+                   kp , sc , bo , std::nullopt , nullptr , & sr );
+   const unsigned n = sr.workers();
+   const bool skel = ( sc == BBScheme::depth_bounded ) ||
+                     ( sc == BBScheme::budget ) ||
+                     ( sc == BBScheme::stack_stealing ) ||
+                     ( sc == BBScheme::ordered );
+   check( ( x.value == kp.optimum() ) && ( n == 2 ) &&
+          ( sr.count( TraceEvent::evaluate , n ) == x.stats.evaluated ) &&
+          ( skel || ( sr.count( TraceEvent::branch , n ) ==
+                      x.stats.branched ) ) ,
+          "B&B " + std::string( bb_scheme_name( sc ) ) +
+          " with the recorder (" + std::to_string( sr.size() ) +
+          " events)" );
+   }
+  }
+ {  // PNBA* and the parallel MM, a direction per worker
+  BidirectionalOptions po;
+  po.consistent = true;
+  const auto check_pbi = [ & ]( const auto & plain , auto && s ,
+                                const std::string & name ) {
+   Recorder< EightPuzzle > rec( HashId< EightPuzzle >{ & e8 } , 0 );
+   s.set_observer( rec );
+   const auto sol = s.solve();
+   check( plain.cost == sol.cost , name + ": the same cost" );
+   check_events( rec , sol.stats , true , true , name );
+   };
+  check_pbi( NBS< EightPuzzle >( e8 ).solve() ,
+             ParallelBidirectional< EightPuzzle , ParallelBiKind::nba ,
+                                    ADS::ThreadPool ,
+                                    Recorder< EightPuzzle > >( e8 , po ) ,
+             "PNBA*" );
+  check_pbi( NBS< EightPuzzle >( e8 ).solve() ,
+             ParallelBidirectional< EightPuzzle , ParallelBiKind::mm ,
+                                    ADS::ThreadPool ,
+                                    Recorder< EightPuzzle > >( e8 , po ) ,
+             "parallel MM" );
   }
  }
 

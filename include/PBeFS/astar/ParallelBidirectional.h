@@ -99,10 +99,13 @@ enum class ParallelBiKind {
 /*--------------------------------------------------------------------------*/
 /// the two directions of a bidirectional search on two workers
 /** The counters of the Solution: expanded_by and stored_by have one entry
- * per direction; the others are those of BiFronts. */
+ * per direction; the others are those of BiFronts. Observer is called as
+ * by BiFronts [see SearchObserver.h], the worker of a direction being its
+ * index (0 forward, 1 backward), and a solution at each fall of U. */
 
 template< BidirectionalDomain D , ParallelBiKind K ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class ParallelBidirectional {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -134,12 +137,19 @@ class ParallelBidirectional {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
   Shared sh( *this );
+  sh.obs = & f_obs.get( "ParallelBidirectional" );
+  sh.obs->on_start( 2 );
   Worker w[ 2 ] = { Worker( sh , forward_side ) ,
                     Worker( sh , backward_side ) };
   sh.start( w );
@@ -173,6 +183,7 @@ class ParallelBidirectional {
    else
     sol.status = Status::unsolvable;
   st.seconds = clock.seconds();
+  sh.obs->on_finish();
   return( sol );
   }
 
@@ -246,6 +257,7 @@ class ParallelBidirectional {
   std::atomic< bool > stop{ false };
   std::atomic< bool > full{ false };
   Mins mins[ 2 ];
+  Observer * obs = nullptr;        ///< the observer
 
   explicit Shared( const ParallelBidirectional & search )
    : s( search ) , eps( epsilon_of() ) ,
@@ -260,14 +272,16 @@ class ParallelBidirectional {
     return( Cost( 0 ) );
    }
 
-  // lowers U to c through m
-  void offer( Cost c , NodeT * m ) {
+  // lowers U to c through m, found by the worker d
+  void offer( Cost c , NodeT * m , unsigned d ) {
    if( c >= U.load() )
     return;
    std::lock_guard< std::mutex > guard( lock );
    if( c < U.load() ) {
     U.store( c );
     meet = m;
+    if constexpr( observes< Observer > )
+     obs->on_solution( d , c );
     }
    }
 
@@ -303,6 +317,8 @@ class ParallelBidirectional {
    if( ! fresh ) {
     U.store( Cost( 0 ) );
     meet = b;
+    if constexpr( observes< Observer > )
+     obs->on_solution( 0u , Cost( 0 ) );
     return;
     }
    w[ 0 ].push( a );
@@ -413,6 +429,10 @@ class ParallelBidirectional {
    if( n->expanded[ d ] )
     ++st.reexpanded;
    n->expanded[ d ] = 1;
+   if constexpr( observes< Observer > )
+    sh->obs->on_expand( d , n->state , n->g[ d ] , n->h[ d ] , key( n ) ,
+                        n->parent[ d ] ? & n->parent[ d ]->state
+                                       : nullptr );
    kids.clear();
    const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
                            std::uint8_t op ) {
@@ -427,6 +447,8 @@ class ParallelBidirectional {
    st.generated += kids.size();
    for( const Kid & k : kids ) {
     const Cost g = n->g[ d ] + k.c;
+    if constexpr( observes< Observer > )
+     sh->obs->on_generate( d , k.s , & n->state , g , k.h );
     const Cost u = sh->U.load();
     if( ( g >= u ) || ( g + k.h >= u ) )
      continue;
@@ -434,6 +456,8 @@ class ParallelBidirectional {
     if( ! fresh ) {
      if( ! cheaper( g , m->g[ d ] ) ) {
       ++st.duplicates;
+      if constexpr( observes< Observer > )
+       sh->obs->on_duplicate( d , k.s , g );
       continue;
       }
      if constexpr( K != ParallelBiKind::bae )   // BAE* has both h from
@@ -446,7 +470,7 @@ class ParallelBidirectional {
      }
     const Cost go = load( m , o );         // after the store of g_D
     if( go < inf() )
-     sh->offer( g + go , m );
+     sh->offer( g + go , m , d );
     if( is_closed( m , o ) )               // every path through m known
      continue;
     push( m );
@@ -494,6 +518,7 @@ class ParallelBidirectional {
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( ParallelBidirectional ) )
 

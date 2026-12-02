@@ -148,9 +148,8 @@ struct BBRepairStats {
  * The options are those of the searches, with keep_frontier set and
  * keep_open_only cleared, and their incumbent is used by the first search
  * only. Observer is called at the events of each search [see
- * SearchObserver.h], for the schemes that call one [see
- * parallel_branch_and_bound()]: those of a search after a repair start
- * from the subtrees that it reopens. */
+ * SearchObserver.h and parallel_branch_and_bound()]: those of a search
+ * after a repair start from the subtrees that it reopens. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >

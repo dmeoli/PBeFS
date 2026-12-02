@@ -157,9 +157,13 @@ enum class BBRule {
  * is not used, the order being depth-first, and with prune_level the lazy
  * children pruned when generated end their siblings [see BBOptions]. The
  * counter sent of the statistics holds the tasks that moved between the
- * workers, and messages the successful steals. */
+ * workers, and messages the successful steals.
+ * Observer is called at the evaluations, the prunings and the incumbents
+ * [see SearchObserver.h], with the index of the worker; the branchings,
+ * whose children are taken one at a time, and the tasks are not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver >
 class SkeletonBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -192,6 +196,11 @@ class SkeletonBranchAndBound {
  /// there are workers
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the observer of the searches, which must outlive them
+
+ void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, returning the Solution
@@ -315,6 +324,8 @@ class SkeletonBranchAndBound {
   const Options & o = f_options;
   const unsigned p = o.threads;
   Stopwatch clock;
+  Observer & obs = f_obs.get( "SkeletonBranchAndBound" );
+  obs.on_start( p );
   Shared sh( p , o.incumbent ? detail::bb_signed< P >( *o.incumbent ) :
                                inf );
   sh.starts = detail::bb_starts( f_p , std::move( seeds ) );
@@ -362,6 +373,7 @@ class SkeletonBranchAndBound {
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
                           sh.time.load() , o );
   sol.stats.seconds = clock.seconds();
+  obs.on_finish();
   return( sol );
   }
 
@@ -540,7 +552,9 @@ class SkeletonBranchAndBound {
                                     depth , f_w , [ & ] { return( inc() ); } ,
                                     [ & ]( Value v , const Node & x ) {
                                      return( improve( v , x ) );
-                                     } , o , f_st , f_fr , kind );
+                                     } , o , f_st , f_fr , kind , nullptr ,
+                                    f_a.f_obs.get( "SkeletonBranchAndBound" ) ,
+                                    f_id );
    if( f_st.evaluated != e )
     f_sh.evaluated.fetch_add( 1 , std::memory_order_relaxed );
    if( ! b )
@@ -859,6 +873,7 @@ class SkeletonBranchAndBound {
  BBRule f_rule;                                       ///< the rule
  Options f_options;                                   ///< the options
  Executor * f_ex = nullptr;                           ///< given, or nullptr
+ [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( SkeletonBranchAndBound ) )
 

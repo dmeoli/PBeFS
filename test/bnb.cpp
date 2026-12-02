@@ -37,6 +37,8 @@
 
 #include <filesystem>
 
+#include <fstream>
+
 #include <functional>
 
 #include <iostream>
@@ -765,10 +767,12 @@ void test_bb_domains( const std::string & data )
          std::to_string( r.value ) + ")" );
   // the calls to expand of MCSa/BBMC (styles 1, 3, 2) and MCSb of the
   // raw results of Prosser (2012) on brock200_1, by the sequential
-  // depth-first search with prune_level from the incumbent 0
+  // depth-first search with prune_level from the incumbent 0; in the
+  // style 1 one child fewer is evaluated, since a child takes the bound of
+  // its parent when it is less than its own estimate
   const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
   const struct { MaxClique::Order o; bool rn; std::uint64_t calls; } pr[] = {
-   { MaxClique::Order::degree , false , 524723 } ,
+   { MaxClique::Order::degree , false , 524723 - 1 } ,
    { MaxClique::Order::degree_sum , false , 320219 } ,
    { MaxClique::Order::min_width , false , 301726 } ,
    { MaxClique::Order::degree , true , 245146 } ,
@@ -784,12 +788,86 @@ void test_bb_domains( const std::string & data )
    q.prune_level = true;
    q.incumbent = 0;
    const auto t = branch_and_bound( ec , q );
-   check( ( t.value == 21 ) && ( calls + 1 >= x.calls ) &&
-          ( calls <= x.calls ) ,
+   check( ( t.value == 21 ) && ( calls == x.calls ) ,
           "brock200_1, numbering " + std::to_string( int( x.o ) ) +
           ( x.rn ? " with Re-NUMBER" : "" ) + ": " +
-          std::to_string( calls ) + " calls to expand, Prosser (2012) " +
+          std::to_string( calls ) + " calls to expand, expected " +
           std::to_string( x.calls ) );
+   }
+  }
+
+ // the instances of Pisinger: two random knapsacks written in the format
+ // of his files, read back with their items sorted and their optima
+ {
+  const std::string file = ( std::filesystem::temp_directory_path() /
+                             ( "pbefs-knapPI-" + std::to_string(
+                                 std::random_device{}() ) + ".csv" ) )
+                           .string();
+  std::vector< Knapsack > kk;
+  {
+   std::ofstream out( file );
+   for( std::uint64_t h = 1 ; h <= 2 ; ++h ) {
+    const Knapsack k = Knapsack::random( int( h ) , 20 , 100 , h );
+    kk.push_back( k );
+    out << "knapPI_9_20_100_" << h << "\nn 20\nc " << k.cap << "\nz "
+        << k.optimum() << "\ntime 0.00\n";
+    for( std::size_t i = k.p.size() ; i-- > 0 ; )
+     out << ( 20 - i ) << ',' << k.p[ i ] << ',' << k.w[ i ] << ",0\n";
+    out << "-----\n\n";
+    }
+   }
+  for( std::size_t h = 1 ; h <= 2 ; ++h ) {
+   long z = -1;
+   const auto k = BasicKnapsack< long >::pisinger( file , h , & z );
+   bool sorted = true;
+   for( std::size_t i = 1 ; i < k.p.size() ; ++i )
+    sorted = sorted && ( k.p[ i - 1 ] * k.w[ i ] >= k.p[ i ] * k.w[ i - 1 ] );
+   const auto r = branch_and_bound( k );
+   check( ( k.p.size() == 20 ) && sorted && ( k.cap == kk[ h - 1 ].cap ) &&
+          ( z == long( kk[ h - 1 ].optimum() ) ) && ( r.value == z ) ,
+          "the instance " + std::to_string( h ) + " of a file of Pisinger" );
+   }
+  bool thrown = false;
+  try {
+   ( void ) BasicKnapsack< long >::pisinger( file , 3 );
+   }
+  catch( const std::runtime_error & ) {
+   thrown = true;
+   }
+  check( thrown , "no instance 3 in the file of Pisinger" );
+  std::filesystem::remove( file );
+  }
+
+ // the bound U2 of Martello and Toth: between the optimum and the bound of
+ // Dantzig at every node of a search, and the optimum by each selection
+ for( std::uint64_t h = 1 ; h <= 6 ; ++h ) {
+  BasicKnapsack< long > k = BasicKnapsack< long >::random( int( h % 3 ) ,
+                                                          30 , 200 , h );
+  const long opt = k.optimum();
+  BasicKnapsack< long > d = k;
+  k.martello_toth = true;
+  auto root = k.root();
+  auto rd = d.root();
+  const auto ek = k.evaluate( root );
+  const auto ed = d.evaluate( rd );
+  check( ( ek.bound <= ed.bound ) && ( ek.bound >= opt ) ,
+         "knapsack " + std::to_string( h ) + ": U2 " +
+         std::to_string( ek.bound ) + " between the optimum " +
+         std::to_string( opt ) + " and Dantzig " +
+         std::to_string( ed.bound ) );
+  for( const Selection sel : { Selection::best_first ,
+                               Selection::depth_first ,
+                               Selection::breadth_first } ) {
+   BasicBBOptions< long > q;
+   q.selection = sel;
+   const auto r = branch_and_bound( k , q );
+   const auto rr = branch_and_bound( d , q );
+   check( ( r.value == opt ) && k.check( *r.node , r.value ) &&
+          ( rr.value == opt ) ,
+          "knapsack " + std::to_string( h ) + " with U2, selection " +
+          std::to_string( int( sel ) ) + ": " +
+          std::to_string( r.stats.evaluated ) + " evaluations, " +
+          std::to_string( rr.stats.evaluated ) + " with Dantzig" );
    }
   }
 
@@ -871,7 +949,9 @@ void test_bb_domains( const std::string & data )
    for( const auto br : { Flowshop::Branching::forward ,
                           Flowshop::Branching::backward ,
                           Flowshop::Branching::alternate ,
-                          Flowshop::Branching::dynamic } ) {
+                          Flowshop::Branching::dynamic ,
+                          Flowshop::Branching::max_sum ,
+                          Flowshop::Branching::min_min } ) {
     f.bound = bd;
     f.branching = br;
     const auto r = parallel_branch_and_bound( f , BBScheme::shared ,

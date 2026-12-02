@@ -24,14 +24,20 @@
  * \f$ \sum_{k < i < l} p_{ij} \f$ on \f$ U \f$, started at \f$ f_k \f$ and
  * \f$ f_l \f$ and followed by \f$ b_k \f$ and \f$ b_l \f$, which the
  * order of Johnson for the pair (computed once on all the jobs) solves
- * exactly. A complete sequence is feasible, of its makespan.
+ * exactly. A complete sequence is feasible, of its makespan, and so is a
+ * node with one job left, whose only completion is evaluated at once.
  *
  * The children of a node append a job of \f$ U \f$ to \f$ \sigma_1 \f$
  * (forward), or prepend it to \f$ \sigma_2 \f$ (backward); the direction is
- * fixed, alternates with the depth, or (dynamic) is the one with the fewer
- * children whose bound is below the incumbent, the larger sum of their
- * bounds on ties, which needs the bounds of all the children of both
- * directions. The bound of each child is computed when the node is
+ * fixed, alternates with the depth, or is chosen at each node on the
+ * bounds of the children of both directions by one of the rules of Gmys et
+ * al. (2020): MinBranch (dynamic), the direction with the fewer children
+ * whose bound is below the incumbent, the larger sum of their bounds on
+ * ties, the forward one on ties again; MaxSum, the larger sum of the
+ * bounds, the forward one on ties; MinMin, the direction in which the least
+ * bound of the children of both directions occurs fewer times, then the
+ * one with the more children pruned by the incumbent, the backward one on
+ * ties. The bound of each child is computed when the node is
  * branched, and is its estimate; its evaluation does not compute it again.
  * The children come by increasing job, or, with sort_children, by
  * increasing bound (the job on ties). make_worker( i ) gives an evaluator
@@ -101,7 +107,8 @@ struct Flowshop {
  enum class Bound { one_machine , two_machine };
 
  /// the direction of the children of a node
- enum class Branching { forward , backward , alternate , dynamic };
+ enum class Branching { forward , backward , alternate , dynamic , max_sum ,
+                        min_min };
 
  /// a node: the sequence, whose first l1 jobs are the head and whose last
  /// l2 the tail, the times of the head and of the tail on each machine,
@@ -204,14 +211,29 @@ struct Flowshop {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the optimal makespans of the instances ta001 to ta030
+ /// the optimal makespan of the instance ta<id> of Taillard (1993), as
+ /// proven by the list of Taillard (updated in 2015) and by Gmys et al.
+ /// (2020, 2022), or -1 for the twelve instances still open (ta051, ta054,
+ /// ta055, ta059, ta060, ta081, ta085 to ta089 and ta102) or out of range
 
  static int taillard_optimum( int id ) {
-  static const int opt[ 30 ] = {
+  static const int opt[ 120 ] = {
    1278 , 1359 , 1081 , 1293 , 1235 , 1195 , 1234 , 1206 , 1230 , 1108 ,
    1582 , 1659 , 1496 , 1377 , 1419 , 1397 , 1484 , 1538 , 1593 , 1591 ,
-   2297 , 2099 , 2326 , 2223 , 2291 , 2226 , 2273 , 2200 , 2237 , 2178 };
-  return( ( id >= 1 ) && ( id <= 30 ) ? opt[ id - 1 ] : -1 );
+   2297 , 2099 , 2326 , 2223 , 2291 , 2226 , 2273 , 2200 , 2237 , 2178 ,
+   2724 , 2834 , 2621 , 2751 , 2863 , 2829 , 2725 , 2683 , 2552 , 2782 ,
+   2991 , 2867 , 2839 , 3063 , 2976 , 3006 , 3093 , 3037 , 2897 , 3065 ,
+   -1 , 3699 , 3640 , -1 , -1 , 3679 , 3704 , 3691 , -1 , -1 ,
+   5493 , 5268 , 5175 , 5014 , 5250 , 5135 , 5246 , 5094 , 5448 , 5322 ,
+   5770 , 5349 , 5676 , 5781 , 5467 , 5303 , 5595 , 5617 , 5871 , 5845 ,
+   -1 , 6183 , 6252 , 6254 , -1 , -1 , -1 , -1 , -1 , 6404 ,
+   10862 , 10480 , 10922 , 10889 , 10524 , 10329 , 10854 , 10730 , 10438 ,
+   10675 ,
+   11158 , -1 , 11281 , 11275 , 11259 , 11176 , 11337 , 11301 , 11146 ,
+   11284 ,
+   26040 , 26500 , 26371 , 26456 , 26334 , 26469 , 26389 , 26560 , 26005 ,
+   26457 };
+  return( ( id >= 1 ) && ( id <= 120 ) ? opt[ id - 1 ] : -1 );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -278,6 +300,8 @@ struct Flowshop {
  [[nodiscard]] int lower_bound( const node_type & x ) const {
   if( x.l1 + x.l2 == n )
    return( makespan( x ) );
+  if( x.l1 + x.l2 + 1 == n )
+   return( makespan( make_child( x , x.l1 , true ) ) );
   std::vector< int > f( x.front ) , b( x.back );
   if( x.l1 == 0 )
    f = head;
@@ -450,17 +474,36 @@ struct Flowshop {
    }
   auto f = children_of( x , true );
   auto b = children_of( x , false );
-  const auto score = [ & ]( const std::vector< node_type > & v ) {
-   long alive = 0 , sum = 0;
-   for( const auto & c : v ) {
-    alive += c.lb < ub;
-    sum += c.lb;
+  long af = 0 , ab = 0 , sf = 0 , sb = 0;   // alive, sums of the bounds
+  int least = INT_MAX;
+  for( const auto & c : f ) {
+   af += c.lb < ub;
+   sf += c.lb;
+   least = std::min( least , c.lb );
+   }
+  for( const auto & c : b ) {
+   ab += c.lb < ub;
+   sb += c.lb;
+   least = std::min( least , c.lb );
+   }
+  bool fw = true;
+  if( branching == Branching::max_sum )
+   fw = sf >= sb;
+  else
+   if( branching == Branching::min_min ) {
+    long mf = 0 , mb = 0;
+    for( const auto & c : f )
+     mf += c.lb == least;
+    for( const auto & c : b )
+     mb += c.lb == least;
+    fw = mf != mb ? mf < mb : ( long( f.size() ) - af ) >
+                              ( long( b.size() ) - ab );
     }
-   return( std::pair( alive , - sum ) );
-   };
-  if( score( b ) < score( f ) )
-   return( std::pair( false , std::move( b ) ) );
-  return( std::pair( true , std::move( f ) ) );
+   else
+    fw = ( af != ab ) ? af < ab : sf >= sb;
+  if( fw )
+   return( std::pair( true , std::move( f ) ) );
+  return( std::pair( false , std::move( b ) ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -477,7 +520,7 @@ struct Flowshop {
    BasicEvaluation< int > e;
    e.bound = x.lb >= 0 ? x.lb : f->lower_bound( x );
    x.lb = e.bound;
-   if( x.l1 + x.l2 == f->n )
+   if( x.l1 + x.l2 + 1 >= f->n )
     e.feasible = e.bound;
    return( e );
    }
@@ -563,7 +606,9 @@ struct Flowshop {
  [[nodiscard]] std::optional< BBChild< node_type , int > > child(
                                                      const node_type & x ,
                                                      std::size_t k ) const {
-  if( branching == Branching::dynamic )
+  if( ( branching != Branching::forward ) &&
+      ( branching != Branching::backward ) &&
+      ( branching != Branching::alternate ) )
    throw( std::logic_error( "Flowshop::child: dynamic branching" ) );
   if( k >= std::size_t( n - x.l1 - x.l2 ) )
    return( std::nullopt );

@@ -417,3 +417,9 @@ given with its doi where it has one.
 <a id="ref-206"></a>[206] P. Prosser, [*Exact algorithms for maximum clique: a computational study*](https://doi.org/10.3390/a5040545), Algorithms 5(4), 545-587, 2012.
 
 <a id="ref-207"></a>[207] E. Tomita, Y. Sutani, T. Higashi, S. Takahashi and M. Wakatsuki, [*A simple and faster branch-and-bound algorithm for finding a maximum clique with computational experiments*](https://doi.org/10.1587/transinf.E96.D.1286), IEICE Transactions on Information and Systems E96-D(6), 1286-1298, 2013.
+
+<a id="ref-208"></a>[208] J. Gmys, M. Mezmaz, N. Melab and D. Tuyttens, [*A computationally efficient branch-and-bound algorithm for the permutation flow-shop scheduling problem*](https://doi.org/10.1016/j.ejor.2020.01.039), European Journal of Operational Research 284(3), 814-833, 2020.
+
+<a id="ref-209"></a>[209] J. Gmys, [*Exactly solving hard permutation flowshop scheduling problems on peta-scale GPU-accelerated supercomputers*](https://doi.org/10.1287/ijoc.2022.1193), INFORMS Journal on Computing 34(5), 2502-2522, 2022.
+
+<a id="ref-210"></a>[210] S. Martello and P. Toth, [*An upper bound for the zero-one knapsack problem and a branch and bound algorithm*](https://doi.org/10.1016/0377-2217(77)90024-8), European Journal of Operational Research 1(3), 169-175, 1977.

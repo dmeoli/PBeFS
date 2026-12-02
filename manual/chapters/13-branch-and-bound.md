@@ -377,7 +377,17 @@ function `random()` draws an instance of one of the classes of
 Pisinger [[148]](Z-bibliography.md#ref-148), i.e., uncorrelated ($p_j$ uniform
 in $[1, R]$), weakly correlated ($p_j$ uniform in $[w_j - R/10, w_j + R/10]$,
 at least 1) and strongly correlated ($p_j = w_j + R/10$), with $w_j$ uniform in
-$[1, R]$ and the capacity half of the total weight. The branching is the
+$[1, R]$ and the capacity half of the total weight, and `pisinger( file , h
+)` reads the instance $h$ of a file of the instances of Pisinger (`knapPI_<type>_<n>_<R>.csv`,
+whose optimum it also gives). With `martello_toth`, the bound is the $U_2$ of
+Martello and Toth [[210]](Z-bibliography.md#ref-210): with $c$ the critical item
+and $\bar{r}$ the capacity left by the items before it, it is the larger of
+$P + \bar{r} \, p_{c+1} / w_{c+1}$ (the item $c$ left out, the next one in the
+fraction that fills $\bar{r}$) and $P + p_c - (w_c - \bar{r}) \, p_{c-1} /
+w_{c-1}$ (the item $c$ taken, the item before it giving back what is missing),
+$P$ being the profit of the node and of the items before $c$; each term bounds
+the values of one of the two subproblems, and both are at most the bound of
+Dantzig. The branching is the
 following (`branch()` in [`Knapsack.h`][Knapsack.h]), where `sink` is the
 function of [§13.1](#sec-13-1) and $\infty$ is the infinity of the
 maximization, i.e., an estimate that leaves the child with the bound of its
@@ -389,10 +399,10 @@ parent ([§13.2](#sec-13-2)).
 1  procedure BRANCH(u, sink)
 2     if k = n then return                       ▷ every item is fixed
 3     c ← u with the item k left out, and k + 1 items fixed
-4     sink(c, the bound of c if explicit_children, else ∞)
-5     if explicit_children or W(u) + w_k ≤ C then
-6        t ← c with the item k taken:  W(t) ← W(u) + w_k;  P(t) ← P(u) + p_k
-7        sink(t, the bound of t if explicit_children and t fits, else ∞)
+4     if explicit_children or W(u) + w_k ≤ C then
+5        t ← c with the item k taken:  W(t) ← W(u) + w_k;  P(t) ← P(u) + p_k
+6        sink(t, the bound of t if explicit_children and t fits, else ∞)
+7     sink(c, the bound of c if explicit_children, else ∞)
 ```
 
 The example of the chapter has the four items of [Figure 13.1](#fig-13-1) and
@@ -579,7 +589,7 @@ minimization of the negated profits.
 
 *Proof.* (A1) Let $x \in X(u)$ with $k < n$. If $x_k = 0$, then $x \in X(c)$,
 and if $x_k = 1$, then $W(u) + w_k \le \sum_j w_j x_j \le C$, and hence the
-child $t$ is generated at line 5 of Algorithm 13.2 and $x \in X(t)$. (A2) If
+child $t$ is generated at lines 4 to 6 of Algorithm 13.2 and $x \in X(t)$. (A2) If
 $W(u) > C$, then $X(u) = \emptyset$ and the node is reported infeasible.
 Otherwise, the bound of Algorithm 13.1 is at least the profit of each $x \in
 X(u)$ by [Lemma 13.1](#lem-13-1), and so is its floor for an integer type,
@@ -3834,10 +3844,34 @@ and Kerbosch with a pivot [[175]](Z-bibliography.md#ref-175). That of the graph
 `brock200_1` of the DIMACS challenge, found by the stack stealing with
 `prune_level` and 4 workers, has to have the size 21; a light run leaves out
 the last random graph and this search, and only reads the file of `brock200_1`
-and counts its edges. According to the changelog of the library, on
-`brock200_1` the lazy children with `prune_level` build 693899 children against
-7445660, with the same 524730 nodes evaluated; we have not measured these
-counts again.
+and counts its edges. On `brock200_1`, the stack stealing with one worker and
+`prune_level` builds 693899 children and evaluates 524730 nodes.
+
+The constructor takes the initial numbering of the vertices (`Order`): by
+decreasing degree (`degree`, the default), by decreasing degree and then sum of
+the degrees of the neighbors (`degree_sum`), or in the smallest-last order of
+least width (`min_width`), in which the vertex of least degree in the graph left
+(the lower number first on ties) is removed until none is left and the vertices
+are numbered in the reverse order of removal. These are the styles 1, 3 and 2
+of the study of Prosser [[206]](Z-bibliography.md#ref-206), and our coloring,
+in the order of the numbering at every node, is that of his MCSa and BBMC. With
+`renumber`, a vertex that opens a class $k > z - |C|$, $z$ being the incumbent
+that the searches give to the evaluator of each worker by `cutoff( z )`, is
+moved to a class $i < k - 1$ in which it has a single neighbor $w$, which moves
+to a class $j$, $i < j < k$, in which it has none, if there are such $i$ and $j$
+(the least $i$, then the least $j$), and the class $k$ is closed; this is the
+Re-NUMBER of MCS [[207]](Z-bibliography.md#ref-207), whose classes keep their
+vertices in the order of entry. Since a class is still an independent set,
+Lemma 13.38 holds with it. The algorithms of Prosser count as a node each call
+of their recursion, which solves a child with no candidate without calling it,
+and start from the incumbent 0; with the sequential depth-first search,
+`prune_level` and the incumbent 0, the nodes we evaluate with a nonempty $P$
+are his calls, and the test `bb-domains` checks the six counts of `brock200_1`
+of his raw results (`MCSa` and `MCSb` in the three styles: 524723, 320219,
+301726, 245146, 267102 and 257330). We evaluate one node fewer in the style 1,
+since a child takes the bound of its parent when it is less than its own
+estimate, which happens once after the incumbent improves within the subtree of
+the parent.
 
 ### The maximum common subgraph
 
@@ -4027,9 +4061,16 @@ feasible, with its makespan as value, and the field `bound` chooses the bound
 According to the field `branching`, the children of a node append a job of $U$
 to $\sigma_1$ (forward) or prepend it to $\sigma_2$ (backward). The direction
 is fixed (`forward`, the default, or `backward`), alternates with the depth
-(`alternate`), or is the one with the fewer children whose bound is below the
-incumbent, the larger sum of their bounds on ties (`dynamic`); the latter needs
-the bounds of all the children of both directions. We compute the bound of each
+(`alternate`), or is chosen at each node, on the bounds of the children of both
+directions, by one of the rules of Gmys et
+al. [[208]](Z-bibliography.md#ref-208): `dynamic` (their MinBranch) takes the
+direction with the fewer children whose bound is below the incumbent, the larger
+sum of their bounds on ties and the forward one on ties again, `max_sum` the
+larger sum of the bounds (the forward one on ties), and `min_min` the
+direction in which the least bound of all these children occurs fewer times,
+then the one with more children pruned by the incumbent, and the backward one
+on ties. A node with one job left has a single completion, which its bound
+evaluates (it is feasible, with that makespan as value). We compute the bound of each
 child when the node is branched, and use it as its estimate, which its
 evaluation does not compute again. The children come by increasing job, or,
 with `sort_children`, by increasing bound (the job on ties). Furthermore,
@@ -4040,7 +4081,10 @@ branching, whose tree depends on the incumbent ([§13.15](#sec-13-15)); `arity(
 d )` is $n - d$. Finally, `Flowshop::taillard( id )` builds the instances
 `ta001` to `ta120` of Taillard [[80]](Z-bibliography.md#ref-80) from their
 seeds, by the generator of the paper, and `taillard_optimum( id )` gives the
-optimal makespans of `ta001` to `ta030` (the value $-1$ for the others).
+proven optimal makespans of the list of Taillard (updated in 2015) and of Gmys
+et al. [[208]](Z-bibliography.md#ref-208) [[209]](Z-bibliography.md#ref-209),
+i.e., of all the instances but `ta051`, `ta054`, `ta055`, `ta059`, `ta060`,
+`ta081`, `ta085` to `ta089` and `ta102`, still open (the value $-1$ for these).
 
 <a id="lem-13-45"></a>**Lemma 13.45** (The one-machine bound). For every
 completion of the head and of the tail of a node, the makespan is at least the

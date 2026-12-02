@@ -26,7 +26,9 @@
  *               | <np>:<pp>:<nt>:<pt> (sip, mcs: sizes and percents of
  *               the edges of the two random graphs) | <n>:<pct> (clique
  *               without --file) | <n>:<m> (a random flowshop)
- *     --file    <file of a DIMACS graph or of QAPLIB> (clique, qap)
+ *     --file    <file of a DIMACS graph or of QAPLIB> (clique, qap), or
+ *               of the instances of Pisinger (knapsack, --ids the
+ *               instances in it, with values long)
  *     --values  double | long     the values of the knapsack (double)
  *     --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
  *     --algo    sequential | shared | distributed | deterministic |
@@ -57,8 +59,10 @@
  *     --order   degree | degree_sum | min_width: the numbering of the
  *               vertices of the clique                     (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
+ *     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
  *     --bound   1 | 2: the bound of the flowshop           (2)
- *     --branch  forward | backward | alternate | dynamic   (forward)
+ *     --branch  forward | backward | alternate | dynamic (or
+ *               min_branch) | max_sum | min_min: the flowshop (forward)
  *     --sort    0 | 1: the children of the flowshop sorted (0)
  *     --checkpoint <file>: segments with checkpoints       (none)
  *     --every   <evaluations of a segment>                 (100000)
@@ -205,7 +209,7 @@ static std::map< std::string , std::string > opt = {
  { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
- { "order" , "degree" } , { "renumber" , "0" } };
+ { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -682,10 +686,12 @@ template< class V >
 static BasicKnapsack< V > random_knapsack(
                               const std::vector< std::string > & f , int seed )
 {
- return( BasicKnapsack< V >::random( std::stoi( f[ 0 ] ) ,
-                                     std::stoul( f[ 1 ] ) ,
-                                     std::stol( f[ 2 ] ) ,
-                                     std::uint64_t( seed ) ) );
+ auto kp = BasicKnapsack< V >::random( std::stoi( f[ 0 ] ) ,
+                                       std::stoul( f[ 1 ] ) ,
+                                       std::stol( f[ 2 ] ) ,
+                                       std::uint64_t( seed ) );
+ kp.martello_toth = opt[ "kbound" ] == "mt";
+ return( kp );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -762,22 +768,37 @@ int main( int argc , char * argv[] )
   for( int seed : parse_ids( opt[ "ids" ] ) ) {
    const std::string instance = opt[ "size" ] + "/" + std::to_string( seed );
    if( d == "knapsack" ) {
-    if( f.size() != 3 )
-     throw( std::invalid_argument( "--size wants <class>:<n>:<r>" ) );
     const bool ex = ! opt[ "changes" ].empty();
-    if( opt[ "values" ] == "double" ) {
-     auto kp = random_knapsack< double >( f , seed );
+    if( ! opt[ "file" ].empty() ) {
+     long z;
+     auto kp = BasicKnapsack< long >::pisinger( opt[ "file" ] ,
+                                                std::size_t( seed ) , & z );
+     kp.martello_toth = opt[ "kbound" ] == "mt";
      kp.explicit_children = ex;
-     run( instance , kp , std::nullopt , std::uint64_t( seed ) );
+     if( kp.optimum() != z )
+      throw( std::runtime_error( "the optimum of the file is not that of "
+                                 "the dynamic program" ) );
+     run( opt[ "file" ] + "/" + std::to_string( seed ) , kp ,
+          std::optional< long >( z ) , std::uint64_t( seed ) );
      }
     else
-     if( opt[ "values" ] == "long" ) {
-      auto kp = random_knapsack< long >( f , seed );
-      kp.explicit_children = ex;
-      run( instance , kp , std::nullopt , std::uint64_t( seed ) );
-      }
+     if( f.size() != 3 )
+      throw( std::invalid_argument( "--size wants <class>:<n>:<r>" ) );
      else
-      throw( std::invalid_argument( "unknown values " + opt[ "values" ] ) );
+      if( opt[ "values" ] == "double" ) {
+       auto kp = random_knapsack< double >( f , seed );
+       kp.explicit_children = ex;
+       run( instance , kp , std::nullopt , std::uint64_t( seed ) );
+       }
+      else
+       if( opt[ "values" ] == "long" ) {
+        auto kp = random_knapsack< long >( f , seed );
+        kp.explicit_children = ex;
+        run( instance , kp , std::nullopt , std::uint64_t( seed ) );
+        }
+       else
+        throw( std::invalid_argument( "unknown values " +
+                                      opt[ "values" ] ) );
     }
    else
     if( d == "tsp" ) {
@@ -824,10 +845,17 @@ int main( int argc , char * argv[] )
          fs.bound = opt[ "bound" ] == "1" ? Flowshop::Bound::one_machine
                                           : Flowshop::Bound::two_machine;
          const std::string & b = opt[ "branch" ];
+         if( ( b != "forward" ) && ( b != "backward" ) &&
+             ( b != "alternate" ) && ( b != "dynamic" ) &&
+             ( b != "min_branch" ) && ( b != "max_sum" ) &&
+             ( b != "min_min" ) )
+          throw( std::invalid_argument( "unknown branching " + b ) );
          fs.branching = b == "backward" ? Flowshop::Branching::backward :
                         b == "alternate" ? Flowshop::Branching::alternate :
-                        b == "dynamic" ? Flowshop::Branching::dynamic :
-                        Flowshop::Branching::forward;
+                        b == "max_sum" ? Flowshop::Branching::max_sum :
+                        b == "min_min" ? Flowshop::Branching::min_min :
+                        b == "forward" ? Flowshop::Branching::forward :
+                        Flowshop::Branching::dynamic;
          fs.sort_children = opt[ "sort" ] != "0";
          const int best = Flowshop::taillard_optimum( seed );
          char name[ 8 ];

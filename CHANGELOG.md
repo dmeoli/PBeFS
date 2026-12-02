@@ -160,6 +160,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   BranchAndBoundBench --order and --renumber, the case bb-domains checks the
   six counts of brock200_1 against the raw results of that study, and
   section 13.19 of the manual says so
+- Flowshop chooses the direction of each node by the rules MaxSum and MinMin
+  of Gmys et al. (2020) besides their MinBranch (dynamic), evaluates at once
+  the only completion of a node with one job left, as the code of those
+  authors does, and taillard_optimum() gives the proven optima of ta001 to
+  ta120 (the twelve open instances excepted); BasicKnapsack has the bound U2
+  of Martello and Toth (martello_toth) and reads the files of the instances
+  of Pisinger (pisinger()); BranchAndBoundBench --branch max_sum and min_min,
+  --kbound and --file for the knapsack, the case bb-domains checks the rules
+  against the enumeration, U2 between the optimum and the bound of Dantzig
+  and the reader on a file it writes, and sections 13.2 and 13.19 of the
+  manual say so
 
 - the symbolic searches, on sets of states represented by the binary
   decision diagrams of Sylvan, an optional dependency (found by

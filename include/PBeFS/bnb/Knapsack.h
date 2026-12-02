@@ -40,6 +40,8 @@
 
 #include <iterator>
 
+#include <fstream>
+
 #include <limits>
 
 #include <optional>
@@ -47,6 +49,8 @@
 #include <random>
 
 #include <stdexcept>
+
+#include <string>
 
 #include <type_traits>
 
@@ -78,7 +82,10 @@ namespace PBeFS_di_unipi_it
  * that is found infeasible when it is evaluated if it does not fit. With
  * an integer type V the bound is rounded down, which is still a bound since
  * the profits are integer, so that a node whose bound rounds down to the
- * incumbent is pruned. The nodes travel between the processes of MPI by
+ * incumbent is pruned. With martello_toth, the bound is the U2 of Martello
+ * and Toth (1977), the larger of those of the two subproblems that leave
+ * out and that take the critical item, each relaxed as by Dantzig, which is
+ * at most that of Dantzig. The nodes travel between the processes of MPI by
  * serialize() and deserialize(). set_capacity() and set_profit() change
  * the data and return the typed modifications that tell an incremental
  * search what changed [see IncrementalBranchAndBound]. */
@@ -101,6 +108,7 @@ struct BasicKnapsack {
  std::vector< long > w;           ///< the weights
  long cap = 0;                    ///< the capacity
  bool explicit_children = false;  ///< own bounds, infeasible children
+ bool martello_toth = false;      ///< the bound U2 of Martello and Toth
 
  node_type root( void ) const {
   node_type n;
@@ -132,8 +140,24 @@ struct BasicKnapsack {
    r -= w[ j ];
    b += double( p[ j ] );
    }
-  if( j < p.size() )
-   b += double( p[ j ] ) * double( r ) / double( w[ j ] );
+  if( martello_toth && ( j < p.size() ) ) {
+   // U2: the critical item left out, the next one in the fraction that
+   // fills r, or taken, the one before it giving back what it lacks
+   double u0 = b , u1 = - std::numeric_limits< double >::infinity();
+   if( j + 1 < p.size() )
+    u0 += double( p[ j + 1 ] ) * double( r ) / double( w[ j + 1 ] );
+   if( j > n.k )
+    u1 = b + double( p[ j ] ) - double( w[ j ] - r ) *
+         double( p[ j - 1 ] ) / double( w[ j - 1 ] );
+   if constexpr( std::is_integral_v< V > ) {
+    u0 = std::floor( u0 );
+    u1 = std::floor( u1 );
+    }
+   b = std::max( u0 , u1 );
+   }
+  else
+   if( j < p.size() )
+    b += double( p[ j ] ) * double( r ) / double( w[ j ] );
   if constexpr( std::is_integral_v< V > )
    e.bound = V( std::floor( b ) );
   else
@@ -146,7 +170,7 @@ struct BasicKnapsack {
  void branch( const node_type & n , F && f ) const {
   if( n.k == p.size() )
    return;
-  // the item k left out first and taken last, so that with ties a depth
+  // the item k taken first and left out last, so that with ties a depth
   // first search goes on with the item taken, as the greedy order does
   const V none = BBValueTraits< V >::infinity();
   const auto bound = [ & ]( node_type & x ) {
@@ -376,6 +400,67 @@ struct BasicKnapsack {
    std::move( e.begin() , e.end() , std::back_inserter( ev ) );
    }
   return( ev );
+  }
+
+ // the instance h (from 1) of a file of the instances of Pisinger
+ // (knapPI_<type>_<n>_<R>.csv: for each one its name ending with _<h>, the
+ // lines "n", "c", "z" and "time", the items "<i>,<p>,<w>,<x>" and a line
+ // of dashes), with the items sorted by decreasing ratio, the file order on
+ // ties; if z is not null, *z is the optimum that the file gives; throws
+ // std::runtime_error if the file or the instance cannot be read
+ static BasicKnapsack pisinger( const std::string & file , std::size_t h ,
+                                long * z = nullptr ) {
+  std::ifstream in( file );
+  if( ! in )
+   throw( std::runtime_error( "BasicKnapsack::pisinger: cannot read " +
+                              file ) );
+  const std::string tag = "_" + std::to_string( h );
+  std::string line;
+  while( std::getline( in , line ) ) {
+   if( ! line.empty() && ( line.back() == '\r' ) )
+    line.pop_back();
+   if( ( line.size() <= tag.size() ) ||
+       ( line.compare( line.size() - tag.size() , tag.size() , tag ) != 0 ) ||
+       ( line.find( ',' ) != std::string::npos ) )
+    continue;
+   long n = -1 , c = -1 , zz = -1;
+   std::vector< std::pair< long , long > > it;
+   while( std::getline( in , line ) && ( line.rfind( "---" , 0 ) != 0 ) ) {
+    if( line.rfind( "n " , 0 ) == 0 )
+     n = std::stol( line.substr( 2 ) );
+    else
+     if( line.rfind( "c " , 0 ) == 0 )
+      c = std::stol( line.substr( 2 ) );
+     else
+      if( line.rfind( "z " , 0 ) == 0 )
+       zz = std::stol( line.substr( 2 ) );
+      else
+       if( line.find( ',' ) != std::string::npos ) {
+        const std::size_t a = line.find( ',' ) ,
+                          b = line.find( ',' , a + 1 );
+        it.emplace_back( std::stol( line.substr( a + 1 , b - a - 1 ) ) ,
+                         std::stol( line.substr( b + 1 ) ) );
+        }
+    }
+   if( ( n < 0 ) || ( c < 0 ) || ( long( it.size() ) != n ) )
+    throw( std::runtime_error( "BasicKnapsack::pisinger: bad instance " +
+                               std::to_string( h ) + " in " + file ) );
+   std::stable_sort( it.begin() , it.end() ,
+                     []( const auto & a , const auto & b ) {
+                      return( a.first * b.second > b.first * a.second );
+                      } );
+   BasicKnapsack kp;
+   for( const auto & [ pi , wi ] : it ) {
+    kp.p.push_back( pi );
+    kp.w.push_back( wi );
+    }
+   kp.cap = c;
+   if( z )
+    *z = zz;
+   return( kp );
+   }
+  throw( std::runtime_error( "BasicKnapsack::pisinger: no instance " +
+                             std::to_string( h ) + " in " + file ) );
   }
 
  // true if n is a node of value v: its greedy completion fits and gives v

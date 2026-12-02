@@ -191,3 +191,6 @@ arxiv:2609.11944	Asynchronous Parallel Search for Exact Multi-Objective Shortest
 10.1016/0020-0190(83)90106-0	An applicative random-access stack
 10.3390/a5040545	Exact Algorithms for Maximum Clique: A Computational Study
 10.1587/transinf.E96.D.1286	A Simple and Faster Branch-and-Bound Algorithm for Finding a Maximum Clique with Computational Experiments
+10.1016/j.ejor.2020.01.039	A computationally efficient Branch-and-Bound algorithm for the permutation flow-shop scheduling problem
+10.1287/ijoc.2022.1193	Exactly Solving Hard Permutation Flowshop Scheduling Problems on Peta-Scale GPU-Accelerated Supercomputers
+10.1016/0377-2217(77)90024-8	An upper bound for the zero-one knapsack problem and a branch and bound algorithm

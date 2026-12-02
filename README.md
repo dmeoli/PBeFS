@@ -931,8 +931,9 @@ quadratic assignment by the bound of Gilmore and Lawler [[77]](#ref-77), with a
 reader of QAPLIB [[78]](#ref-78) (`QAP.h`); and the permutation flowshop by the
 one-machine and two-machine bounds of Lageweg, Lenstra and Rinnooy Kan
 [[79]](#ref-79), with the branching of the head, of the tail, alternated or
-chosen at each node, and the instances of Taillard [[80]](#ref-80) generated
-from their seeds (`Flowshop.h`). The design is discussed in
+chosen at each node by the rules of Gmys et al. [[208]](#ref-208), and the
+instances of Taillard [[80]](#ref-80) generated from their seeds with their
+proven optima (`Flowshop.h`). The design is discussed in
 [docs/branch-and-bound.md](docs/branch-and-bound.md). Tests check the variants
 on the 0-1 knapsack against the dynamic program, and the domains against
 references outside the library (e.g., the size of the trees of UTS by a plain
@@ -1573,7 +1574,9 @@ Also, the greedy and the other searches of the section on them have their
 options there, e.g., `--algo gbfs --eval lazy --queues best:0,pref:0 --boost
 1000` for the first phase of LAMA, or `--algo pgbfs --rule obat --sge 1`.
 `BranchAndBoundBench` does the same for each scheme of the branch-and-bound, on
-random 0-1 knapsacks (`include/PBeFS/bnb/Knapsack.h`), on the traveling
+random 0-1 knapsacks or those of the files of Pisinger, by the bound of Dantzig
+or the $U_2$ of Martello and Toth [[210]](#ref-210)
+(`include/PBeFS/bnb/Knapsack.h`), on the traveling
 salesperson problem (the tree of the partial tours, bounded by the minimum
 spanning tree) and on the domains of the layer (the trees of UTS, the DIMACS
 graphs in `data/dimacs`, the instances of QAPLIB in `data/qaplib`, those of
@@ -2176,3 +2179,9 @@ at the University of Pisa.
 <a id="ref-206"></a>[206] P. Prosser, [*Exact algorithms for maximum clique: a computational study*](https://doi.org/10.3390/a5040545), Algorithms 5(4), 545-587, 2012.
 
 <a id="ref-207"></a>[207] E. Tomita, Y. Sutani, T. Higashi, S. Takahashi and M. Wakatsuki, [*A simple and faster branch-and-bound algorithm for finding a maximum clique with computational experiments*](https://doi.org/10.1587/transinf.E96.D.1286), IEICE Transactions on Information and Systems E96-D(6), 1286-1298, 2013.
+
+<a id="ref-208"></a>[208] J. Gmys, M. Mezmaz, N. Melab and D. Tuyttens, [*A computationally efficient branch-and-bound algorithm for the permutation flow-shop scheduling problem*](https://doi.org/10.1016/j.ejor.2020.01.039), European Journal of Operational Research 284(3), 814-833, 2020.
+
+<a id="ref-209"></a>[209] J. Gmys, [*Exactly solving hard permutation flowshop scheduling problems on peta-scale GPU-accelerated supercomputers*](https://doi.org/10.1287/ijoc.2022.1193), INFORMS Journal on Computing 34(5), 2502-2522, 2022.
+
+<a id="ref-210"></a>[210] S. Martello and P. Toth, [*An upper bound for the zero-one knapsack problem and a branch and bound algorithm*](https://doi.org/10.1016/0377-2217(77)90024-8), European Journal of Operational Research 1(3), 169-175, 1977.

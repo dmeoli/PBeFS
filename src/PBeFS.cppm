@@ -108,6 +108,7 @@ using PBeFS_di_unipi_it::BiBestFirst;
 using PBeFS_di_unipi_it::BiPriority;
 using PBeFS_di_unipi_it::bae;
 using PBeFS_di_unipi_it::bidijkstra;
+using PBeFS_di_unipi_it::bsstar;
 using PBeFS_di_unipi_it::fmm;
 using PBeFS_di_unipi_it::mm;
 using PBeFS_di_unipi_it::mme;
@@ -692,12 +693,24 @@ using PBeFS_di_unipi_it::NodeTable;
 using PBeFS_di_unipi_it::BucketOpenList;
 using PBeFS_di_unipi_it::HeapOpenList;
 
+// bnb/AffinityBranchAndBound.h
+using PBeFS_di_unipi_it::AffinityBranchAndBound;
+
 // bnb/BBCheckpoint.h
 using PBeFS_di_unipi_it::BBCheckpoint;
 using PBeFS_di_unipi_it::SerializableBranchAndBound;
 using PBeFS_di_unipi_it::bb_read_checkpoint;
 using PBeFS_di_unipi_it::bb_write_checkpoint;
 using PBeFS_di_unipi_it::checkpointed_branch_and_bound;
+
+// bnb/BBLocality.h
+using PBeFS_di_unipi_it::BBFeed;
+using PBeFS_di_unipi_it::BBTrail;
+using PBeFS_di_unipi_it::BBTrailPtr;
+using PBeFS_di_unipi_it::bb_distance;
+using PBeFS_di_unipi_it::bb_meet;
+using PBeFS_di_unipi_it::bb_near_bound;
+using PBeFS_di_unipi_it::bb_trail;
 
 // bnb/BBModifications.h
 using PBeFS_di_unipi_it::BBBatch;
@@ -718,6 +731,7 @@ using PBeFS_di_unipi_it::BBCursor;
 using PBeFS_di_unipi_it::BBEvaluator;
 using PBeFS_di_unipi_it::BBLeaf;
 using PBeFS_di_unipi_it::BBLeafKind;
+using PBeFS_di_unipi_it::BBLocalOptions;
 using PBeFS_di_unipi_it::BBMode;
 using PBeFS_di_unipi_it::BBOptions;
 using PBeFS_di_unipi_it::BBQueue;
@@ -805,6 +819,9 @@ using PBeFS_di_unipi_it::linear_assignment;
 
 // bnb/RacingBranchAndBound.h
 using PBeFS_di_unipi_it::racing_branch_and_bound;
+
+// bnb/RandomTree.h
+using PBeFS_di_unipi_it::RandomTree;
 
 // bnb/SelfSplitBranchAndBound.h
 using PBeFS_di_unipi_it::SelfSplitBranchAndBound;

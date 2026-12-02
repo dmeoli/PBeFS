@@ -26,9 +26,9 @@
  * checkpoints [see BBCheckpoint.h] or keep its tree and search again only
  * what a batch of typed modifications of the problem reopens [see
  * IncrementalBranchAndBound.h and BBModifications.h], and the
- * master-hub-worker search over MPI is MPIHubBranchAndBound.h. Knapsack, UTS, MaxClique,
- * MaxCommonSubgraph, SubgraphIsomorphism, QAP and Flowshop are problems to
- * try them on.
+ * master-hub-worker search over MPI is MPIHubBranchAndBound.h. Knapsack,
+ * UTS, MaxClique, MaxCommonSubgraph, SubgraphIsomorphism, QAP, Flowshop
+ * and RandomTree are problems to try them on.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -89,6 +89,8 @@
 #include "PBeFS/bnb/QAP.h"
 
 #include "PBeFS/bnb/Flowshop.h"
+
+#include "PBeFS/bnb/RandomTree.h"
 
 /*--------------------------------------------------------------------------*/
 

@@ -27,8 +27,8 @@ from dataclasses import dataclass, field
 
 from . import EVENT_KINDS, GraphReplanner, Grid
 from . import palette as pal
-from .gridviews import _cells, _path, _text
-from .widgets import Player, _MODE, colors, svg_page
+from .gridviews import _cells, _legend, _path, _text
+from .widgets import Player, _MODE, colors, incremental_colors, svg_page
 
 EXPAND = EVENT_KINDS.index("expand")
 UPDATE = EVENT_KINDS.index("update")
@@ -178,7 +178,7 @@ def fog_svg(walk: FogWalk, j: int) -> str:
     W, col = 960, 960 / n
     size = min((col - 24) / g.width, 320 / g.height)
     pw, ph = size * g.width, size * g.height
-    hues = pal.side_by_side(n, mode)
+    hues = incremental_colors(walk.names, mode)
     bars = pal.stacked(n, mode)
     fog, wall, free = p["ink-t5"], p["ink-t1"], p["canvas"]
     hidden = p["ink-t3"]  # the walls never seen, on the last frame
@@ -258,17 +258,12 @@ def fog_svg(walk: FogWalk, j: int) -> str:
         _text(out, p, x1 + wd + 8, y + 16, str(sofar[c]), 15,
               anchor="start")
     yl = y0 + n * 30 + 22
-    x = 24
     legend = [(f"expanded by {walk.names[c]}", hues[c]) for c in range(n)]
     legend += [("rhs set only", _tint(hues[0], 3, p))]
     if len(sight) < g.width * g.height:
         legend += [("fog", fog), ("wall seen", wall)]
     legend += [("planned path", p["gold"])]
-    for label, cc in legend:
-        out.append(f'<rect x="{x}" y="{yl - 12}" width="14" height="14" '
-                   f'fill="{cc}"/>')
-        _text(out, p, x + 20, yl, label, 13, p["muted"], anchor="start")
-        x += 34 + 7 * len(label)
+    yl = _legend(out, p, legend, yl, W)
     if summary:
         t = walk.totals()
         line = (f"{len(walk.steps)} plans, "
@@ -300,7 +295,7 @@ def wall_editor(grid: Grid, algos=("lpa", "astar"), threads: int = 4):
     mode = _MODE["mode"]
     reps = [GraphReplanner(grid, a, threads, events=["expand", "update"])
             for a in algos]
-    hues = pal.side_by_side(len(reps), mode)
+    hues = incremental_colors([r.name for r in reps], mode)
     walls = {(x, y) for y in range(grid.height) for x in range(grid.width)
              if grid.blocked(x, y)}
     totals = [0] * len(reps)

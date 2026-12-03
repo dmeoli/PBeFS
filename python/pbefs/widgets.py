@@ -22,7 +22,7 @@ from html import escape
 
 import numpy as np
 
-from . import EVENT_KINDS
+from . import EVENT_KINDS, INCREMENTAL
 from . import palette as pal
 
 _ids = itertools.count()
@@ -48,6 +48,41 @@ def series_colors(names) -> dict:
     (bars at one abscissa, lines): the primary and its complement in turn
     [see palette.side_by_side()]."""
     return dict(zip(names, pal.side_by_side(len(names), _MODE["mode"])))
+
+
+def family_colors(families, order=(), mode: str | None = None) -> list:
+    """A color per search, for searches side by side that belong to
+    families (e.g., the incremental ones and A* from scratch): the
+    families take the primary and its complement, those of ``order`` first
+    and the others in the order of their first appearance, and the
+    searches of a family the hue of the family, the later ones in its
+    tints, so that the contrast that matters is the one between families
+    [see palette.side_by_side()]."""
+    p = pal.palette(mode=mode or _MODE["mode"])
+    canvas = pal.hex2rgb(p["canvas"])
+    hues = (pal.hex2rgb(p["primary"]), pal.hex2rgb(p["ochre"]))
+    order, seen, out = list(order), {}, []
+    for f in families:
+        if f not in order:
+            order.append(f)
+        k = order.index(f)
+        c = hues[k % 2]
+        if k >= 2:
+            c = pal.mix(c, pal.pct(k // 2), canvas)
+        step = seen.get(f, 0)
+        seen[f] = step + 1
+        out.append(pal.rgb2hex(pal.mix(c, pal.pct(step), canvas)
+                               if step else c))
+    return out
+
+
+def incremental_colors(names, mode: str | None = None) -> list:
+    """The colors of incremental searches side by side with A* from
+    scratch, given their names: the incremental ones the primary and its
+    tints, A* from scratch the complement [see family_colors()]."""
+    return family_colors(["scratch" if n == INCREMENTAL["astar"]
+                          else "incremental" for n in names],
+                         ("incremental", "scratch"), mode)
 
 
 def svg_page(body: str, width: float, height: float, max_width: float) -> str:

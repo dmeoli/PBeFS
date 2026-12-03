@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 
 from . import EVENT_KINDS, Graph, GraphReplanner
 from . import palette as pal
-from .gridviews import _path, _text
-from .widgets import Player, _MODE, colors, svg_page
+from .gridviews import _legend, _path, _text
+from .widgets import Player, _MODE, colors, incremental_colors, svg_page
 
 EXPAND = EVENT_KINDS.index("expand")
 UPDATE = EVENT_KINDS.index("update")
@@ -327,7 +327,7 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
     W, col = 960, 960 / n
     size = min((col - 24) / c.width, 300 / c.height)
     pw, ph = size * c.width, size * c.height
-    hues = pal.side_by_side(n, mode)
+    hues = incremental_colors(day.names, mode)
     bars = pal.stacked(n, mode)
     lev = level_colors(mode)
     pos = c.graph.positions
@@ -406,18 +406,10 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
         _text(out, p, x1 + wd + 8, y + 16, str(sofar[k]), 15,
               anchor="start")
     yl = y0 + n * 30 + 22
-    x = 24
     legend = [(f"traffic {LEVELS[i]}", lev[i]) for i in range(4)]
     legend += [(f"expanded by {day.names[k]}", hues[k]) for k in range(n)]
     legend += [("rhs set only", _tint(hues[0], 3, p)), ("route", p["gold"])]
-    for label, cc in legend:
-        if x + 34 + 7 * len(label) > W:
-            x, yl = 24, yl + 22
-        out.append(f'<rect x="{x}" y="{yl - 12}" width="14" height="14" '
-                   f'fill="{cc}"/>')
-        _text(out, p, x + 20, yl, label, 13, p["muted"], anchor="start")
-        x += 34 + 7 * len(label)
-    yl += 30
+    yl = _legend(out, p, legend, yl, W) + 30
     if summary:
         for kind, (m, mean) in day.by_kind().items():
             line = (f"{kind}, {m} changes: " + ", ".join(

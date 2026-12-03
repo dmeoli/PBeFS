@@ -87,6 +87,21 @@ def _cells(grid, size, x0, y0, fill_of):
     return "".join(out)
 
 
+def _legend(out, p, entries, y, width, x0=24):
+    """Draws the legend entries (label, color) from x0 at the baseline y,
+    going to a new row where the next one would pass width, and returns
+    the baseline of the last row."""
+    x = x0
+    for label, color in entries:
+        if x > x0 and x + 34 + 7 * len(label) > width:
+            x, y = x0, y + 22
+        out.append(f'<rect x="{x}" y="{y - 12}" width="14" height="14" '
+                   f'fill="{color}"/>')
+        _text(out, p, x + 20, y, label, 13, p["muted"], anchor="start")
+        x += 34 + 7 * len(label)
+    return y
+
+
 def _path(grid, path, size, x0, y0, color, width=3):
     """The path as a line of the color over a casing of the ink, so that
     it reads on every cell."""

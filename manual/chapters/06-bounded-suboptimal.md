@@ -1392,15 +1392,27 @@ Two domains of the library are event domains: the first, `DynamicGraph< Cost >`
 \ldots, n - 1$ whose arcs change their costs (`set_cost( e , c )`, the arcs
 being numbered in the order of `add_edge()`), whose nodes are blocked and freed
 (`set_blocked()`, an arc with a blocked end being absent) and whose goals
-change (`set_goal()`). Its heuristic is the Manhattan distance to the nearest
-goal times `set_scale()` if the nodes have positions (`set_position()`), or a
-value per node given by `set_heuristic()`. Since an incremental search computes
-the $h$ of a state once, a set of goals that changes under the Manhattan
-distances needs the fixed set of `set_heuristic_goals()`, i.e., the union of
-the goals of all the searches; hence $h$ stays consistent, and 0 on the goals
-of each search. The function `grid( w , h , c )` builds a four-connected
-gridworld, while `gridworld( w , block , gen )` and `perturb( frac , blocks ,
-gen )` build the gridworlds of the experiments of Koenig, Likhachev and Furcy
+change (`set_goal()`). Its heuristic is the distance to the nearest goal times
+`set_scale()` if the nodes have positions (`set_position()`), or a value per
+node given by `set_heuristic()`; the distance between columns and rows that
+differ by $a$ and $b$ is $\max\{a, b\} + (r - 1) \min\{a, b\}$, where $r$,
+given by `set_diagonal()`, is the cost of a diagonal step over a straight one,
+i.e., 2 for the Manhattan distance (the default) and $\sqrt{2}$ for the octile
+one. Since an incremental search computes the $h$ of a state once, a set of
+goals that changes under these distances needs the fixed set of
+`set_heuristic_goals()`, i.e., the union of the goals of all the searches;
+hence $h$ stays consistent, and 0 on the goals of each search. The function
+`grid( w , h , c )` builds a four-connected gridworld, and `grid( m , moves ,
+s , cut_corners )` the gridworld of the cells of a map `m` (a `GridMap`, or
+any type with its `width()`, `height()`, `cost( x , y )` and `min_cost()`)
+with 4 or 8 moves, whose arcs cost as the moves of `Grid` below (the cost of
+the cell left, times $\sqrt{2}$ to a corner, $\infty$ to a blocked cell or
+through one) and whose heuristic is that of `Grid`; after a change of the
+cost of a cell of `m`, `set_cell( m , x , y )` sets the costs of the arcs that
+the cell can change, so that the change reaches the searches as changes of
+arcs (with 8 moves, `Cost` is a floating type). `gridworld( w , block , gen )`
+and `perturb( frac , blocks , gen )` build the gridworlds of the experiments
+of Koenig, Likhachev and Furcy
 (cf. [[54]](Z-bibliography.md#ref-54), section 7) and their changes. These have
 $51 \times 51$ cells, and either the arcs of cost 1 or 2 are drawn uniformly
 and a fraction of them is redrawn after each search (their figure 8), or the
@@ -1469,7 +1481,14 @@ by its net direction and dropped if it changes nothing; a state blocked and
 freed, or a goal added and removed, cancel; and the moves of the target become
 one. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
 these events; hence an episode is, for the caller, a batch of changes on the
-domain followed by `solve()` on each search attached to it.
+domain followed by `solve()` on each search attached to it. The
+`GraphReplanner` of the Python package keeps one of these searches on a
+`DynamicGraph` in this way, given by its arcs or by the cells of a grid:
+the notebook search-traffic draws, for a city whose traffic raises and
+lowers the costs of its roads, the crossings that LPA$^*$ repairs after
+each change against the search of A$^*$ from scratch, and the notebook
+search-fog the cells that D$^*$ Lite repairs for a robot that sees only the
+walls near it (see [§1.6](01-introduction.md#sec-1-6)).
 
 ### Lifelong planning A*
 

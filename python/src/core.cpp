@@ -10,11 +10,15 @@
  * per field of TraceRecord. A Domain is built by with_tiles() or
  * with_grid(), and run() instantiates each search once per Domain.
  *
- * A Replanner keeps an incremental search on a grid between its solves:
- * LPA* and D* Lite and, where threads can be started, HD-LPA* and HD-D*
- * Lite, or A* from scratch at every solve, to compare with them; the cells
- * are changed by set_cell(), the robot of D* Lite (the start of A*) is
- * moved by move_to(), and each solve returns the events of that solve, the
+ * A GraphReplanner keeps an incremental search on a DynamicGraph between
+ * its solves: LPA* and D* Lite and, where threads can be started, HD-LPA*
+ * and HD-D* Lite, or A* from scratch at every solve, to compare with them.
+ * The graph is given by its arcs, whose costs set_cost() changes and whose
+ * nodes set_blocked() blocks and frees, or by the cells of a grid with 4
+ * or 8 moves, whose costs set_cell() changes (DynamicGraph::grid()), with
+ * integer costs (GraphReplanner) but on a grid with 8 moves (real costs,
+ * GraphReplannerReal); the robot of D* Lite (the start of A*) is moved by
+ * move_to(), and each solve returns the events of that solve, the
  * right-hand sides set by the repairs included.
  *
  * HDA* runs its workers on threads (executor "threads") or in turns on the
@@ -40,6 +44,8 @@
 
 #include <memory>
 
+#include <optional>
+
 #include <stdexcept>
 
 #include <string>
@@ -54,13 +60,13 @@
 
 #include <nanobind/stl/string.h>
 
-#include <nanobind/stl/unique_ptr.h>
-
 #include <nanobind/stl/vector.h>
 
 #include "PBeFS/astar/AStar.h"
 
 #include "PBeFS/astar/Distribution.h"
+
+#include "PBeFS/astar/DynamicGraph.h"
 
 #include "PBeFS/astar/GreedySearch.h"
 
@@ -399,10 +405,9 @@ static nb::dict run_hda( const D & d , const RunOptions & o ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the search o.algo on the Domain d
+// the options of the searches of PBeFS from those of a run
 
-template< class D >
-static nb::dict run( const D & d , const RunOptions & o )
+static ParallelOptions parallel_options( const RunOptions & o )
 {
  ParallelOptions po;
  po.threads = o.threads;
@@ -410,15 +415,33 @@ static nb::dict run( const D & d , const RunOptions & o )
  po.flush_period = 1;
  po.node_limit = o.limit;
  po.weight = o.weight;
- if( o.algo == "astar" ) {
-  Recorder rec( StateId() , o.cap , o.mask );
-  OrderedRecorder obs( rec );
-  AStar< D , search_open_t< D > , ClosedSlots::index , OrderedRecorder > s(
-   d , po );
-  s.set_observer( obs );
-  const auto sol = solve( s );
-  return( result_dict< D >( sol , rec , obs.ordered() ) );
-  }
+ return( po );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// A* (weighted by o.weight) on the Domain d
+
+template< class D >
+static nb::dict run_astar( const D & d , const RunOptions & o )
+{
+ Recorder rec( StateId() , o.cap , o.mask );
+ OrderedRecorder obs( rec );
+ AStar< D , search_open_t< D > , ClosedSlots::index , OrderedRecorder > s(
+  d , parallel_options( o ) );
+ s.set_observer( obs );
+ const auto sol = solve( s );
+ return( result_dict< D >( sol , rec , obs.ordered() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search o.algo on the Domain d
+
+template< class D >
+static nb::dict run( const D & d , const RunOptions & o )
+{
+ const ParallelOptions po = parallel_options( o );
+ if( o.algo == "astar" )
+  return( run_astar( d , o ) );
  if( o.algo == "idastar" ) {
   Recorder rec( StateId() , o.cap , o.mask );
   OrderedRecorder obs( rec );
@@ -655,36 +678,18 @@ static std::vector< std::string > random_grid( int w , int h , double p ,
  }
 
 /*--------------------------------------------------------------------------*/
-/*------------------------------- REPLANNERS -------------------------------*/
+/*------------------------------ REPLANNING --------------------------------*/
 /*--------------------------------------------------------------------------*/
-// a search on a grid kept between its solve() [see the head of the file]
+// an incremental search on a DynamicGraph of costs Cost kept between its
+// solve() [see the head of the file], the search o.algo being astar, lpa,
+// dstarlite, hdlpa or hddstarlite (the last two with o.threads workers);
+// the costs are integers but on a grid with 8 moves, where they are reals
 
-class Replanner {
+template< class Cost >
+class GraphReplanner {
 
- public:
-
- virtual ~Replanner() = default;
-
- // the shortest path with the cells as they are now, from the start (LPA*,
- // HD-LPA*) or from the robot (A*, D* Lite, HD-D* Lite)
- virtual nb::dict solve( void ) = 0;
-
- // gives the cell ( x , y ) the cost c, 0 for blocked
- virtual void set_cell( int x , int y , int c ) = 0;
-
- // moves the robot to the cell ( x , y )
- virtual void move_to( int x , int y ) = 0;
-
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the Replanner on a grid of M moves, the search o.algo being astar, lpa,
-// dstarlite, hdlpa or hddstarlite (the last two with o.threads workers)
-
-template< int M >
-class GridReplanner : public Replanner {
-
- using G = Grid< M >;
+ using G = DynamicGraph< Cost >;
+ using S = state_t< G >;
  using LPA = LPAStar< G , LPAHeap , OrderedRecorder >;
  using DSL = DStarLite< G , LPAHeap , OrderedRecorder >;
  #ifndef __EMSCRIPTEN__
@@ -697,50 +702,56 @@ class GridReplanner : public Replanner {
 
  public:
 
- GridReplanner( const std::vector< std::string > & rows , int sx , int sy ,
-                int gx , int gy , const RunOptions & o )
-  : f_map( grid_map( rows ) ) , f_g( f_map , sx , sy , gx , gy , o.block ) ,
-    f_o( o ) , f_sx( sx ) , f_sy( sy ) , f_gx( gx ) , f_gy( gy ) ,
-    f_rx( sx ) , f_ry( sy ) , f_rec( StateId() , o.cap , o.mask ) ,
-    f_obs( f_rec ) {
-  SearchOptions so;
-  so.node_limit = o.limit;
-  if( o.algo == "lpa" ) {
-   f_lpa = std::make_unique< LPA >( f_g , so );
-   f_lpa->set_observer( f_obs );
-   return;
+ // the graph of the nodes at the positions ( xs[ i ] , ys[ i ] ) and of the
+ // arcs ( tails[ e ] , heads[ e ] ) of costs costs[ e ], from start to
+ // goal, its heuristic the Manhattan distance times scale; each arc must
+ // cost at least scale times the Manhattan distance of its ends, so that
+ // the heuristic is consistent
+ GraphReplanner( const std::vector< int > & xs ,
+                 const std::vector< int > & ys ,
+                 const std::vector< std::uint32_t > & tails ,
+                 const std::vector< std::uint32_t > & heads ,
+                 const std::vector< int > & costs , std::uint32_t start ,
+                 std::uint32_t goal , int scale , const RunOptions & o )
+  : f_g( xs.size() , start ) , f_o( o ) , f_goal( goal ) , f_robot( start ) ,
+    f_rec( StateId() , o.cap , o.mask ) , f_obs( f_rec ) {
+  const std::size_t n = xs.size();
+  if( ( ys.size() != n ) || ( heads.size() != tails.size() ) ||
+      ( costs.size() != tails.size() ) || ( goal >= n ) || ( scale < 0 ) )
+   throw( std::invalid_argument( "GraphReplanner: bad graph" ) );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   f_g.set_position( S( i ) , xs[ i ] , ys[ i ] );
+  f_g.set_scale( scale );
+  for( std::size_t e = 0 ; e < tails.size() ; ++e ) {
+   if( ( tails[ e ] >= n ) || ( heads[ e ] >= n ) )
+    throw( std::invalid_argument( "GraphReplanner: bad arc" ) );
+   f_g.add_edge( tails[ e ] , heads[ e ] , 0 );
+   check_cost( e , costs[ e ] );
+   f_g.set_cost( e , costs[ e ] );
    }
-  if( o.algo == "dstarlite" ) {
-   f_dsl = std::make_unique< DSL >( f_g , f_g.goal_state() ,
-                                    f_g.initial_state() , so );
-   f_dsl->set_observer( f_obs );
-   return;
-   }
-  #ifndef __EMSCRIPTEN__
-   HDLPAOptions ho;
-   ho.threads = o.threads;
-   ho.batch = o.batch;
-   ho.node_limit = o.limit;
-   if( ( o.algo == "hdlpa" ) || ( o.algo == "hddstarlite" ) )
-    f_dist = std::make_unique< Dist >( f_g );
-   if( o.algo == "hdlpa" ) {
-    f_hd = std::make_unique< HDLPA >( f_g , *f_dist , ho );
-    f_hd->set_observer( f_rec );
-    return;
-    }
-   if( o.algo == "hddstarlite" ) {
-    f_hdd = std::make_unique< HDDSL >( f_g , *f_dist , f_g.goal_state() ,
-                                       f_g.initial_state() , ho );
-    f_hdd->set_observer( f_rec );
-    return;
-    }
-  #endif
-  if( o.algo != "astar" )
-   throw( std::invalid_argument( "unknown or unavailable incremental "
-                                 "search " + o.algo ) );
+  start_search( o );
   }
 
- nb::dict solve( void ) override {
+ // the grid of the rows ('.' or a digit free, '#' blocked) with 4 or 8
+ // moves from ( sx , sy ) to ( gx , gy ) [see DynamicGraph::grid()], a
+ // free cell not costing less than the least of the rows afterwards, for
+ // which the heuristic was made
+ GraphReplanner( const std::vector< std::string > & rows , int sx , int sy ,
+                 int gx , int gy , int moves , const RunOptions & o )
+  : f_map( grid_map( rows ) ) ,
+    f_g( G::grid( *f_map , moves , cell( sx , sy ) ) ) , f_o( o ) ,
+    f_goal( cell( gx , gy ) ) , f_robot( cell( sx , sy ) ) ,
+    f_rec( StateId() , o.cap , o.mask ) , f_obs( f_rec ) {
+  if( ! f_map->cost( sx , sy ) || ! f_map->cost( gx , gy ) )
+   throw( std::invalid_argument( "GraphReplanner: the start or the goal "
+                                 "is blocked or out of the grid" ) );
+  f_min = f_map->min_cost();
+  start_search( o );
+  }
+
+ // the shortest path with the graph as it is now, from the start (LPA*,
+ // HD-LPA*) or from the robot (A*, D* Lite, HD-D* Lite)
+ nb::dict solve( void ) {
   if( f_lpa ) {
    f_lpa->take_events( f_g );
    const auto sol = ::solve( *f_lpa );
@@ -763,33 +774,65 @@ class GridReplanner : public Replanner {
     return( result_dict< G >( sol , f_rec , f_rec.merged() ) );
     }
   #endif
-  f_g.drain_events( []( const auto & ) {} );     // A* reads the map anew
-  const G a( f_map , f_rx , f_ry , f_gx , f_gy , f_o.block );
+  f_g.drain_events( []( const auto & ) {} );     // A* reads the graph anew
   RunOptions o = f_o;
   o.algo = "astar";
-  return( run( a , o ) );
+  return( run_astar( f_g , o ) );
   }
 
- void set_cell( int x , int y , int c ) override {
-  if( ( x < 0 ) || ( y < 0 ) || ( x >= f_map.width() ) ||
-      ( y >= f_map.height() ) || ( c < 0 ) || ( c > 9 ) )
+ // gives the arc e of a graph the cost c
+ void set_cost( std::size_t e , int c ) {
+  if( f_map )
+   throw( std::invalid_argument( "set_cost: the cells of a grid change by "
+                                 "set_cell" ) );
+  if( e >= f_g.edges() )
+   throw( std::invalid_argument( "set_cost: no such arc" ) );
+  check_cost( e , c );
+  f_g.set_cost( e , c );
+  }
+
+ // the cost of the arc e of a graph as it was set (also while an end is
+ // blocked)
+ int cost( std::size_t e ) const {
+  if( f_map || ( e >= f_g.edges() ) )
+   throw( std::invalid_argument( "cost: no such arc" ) );
+  return( v_cost[ e ] );
+  }
+
+ // blocks the node s of a graph (b true) or frees it
+ void set_blocked( std::uint32_t s , bool b ) {
+  if( f_map )
+   throw( std::invalid_argument( "set_blocked: the cells of a grid change "
+                                 "by set_cell" ) );
+  if( s >= f_g.size() )
+   throw( std::invalid_argument( "set_blocked: no such node" ) );
+  if( b && fixed( s ) )
+   throw( std::invalid_argument( "set_blocked: the start, the goal or "
+                                 "the robot cannot be blocked" ) );
+  f_g.set_blocked( s , b );
+  }
+
+ // gives the cell ( x , y ) of a grid the cost c, 0 for blocked
+ void set_cell( int x , int y , int c ) {
+  if( ! f_map )
+   throw( std::invalid_argument( "set_cell: not a grid" ) );
+  if( ( x < 0 ) || ( y < 0 ) || ( x >= f_map->width() ) ||
+      ( y >= f_map->height() ) || ( c < 0 ) || ( c > 9 ) )
    throw( std::invalid_argument( "set_cell: a cell or a cost out of range" ) );
-  if( ( c == 0 ) && ( ( ( x == f_sx ) && ( y == f_sy ) ) ||
-                      ( ( x == f_gx ) && ( y == f_gy ) ) ||
-                      ( ( x == f_rx ) && ( y == f_ry ) ) ) )
+  if( ( c == 0 ) && fixed( cell( x , y ) ) )
    throw( std::invalid_argument( "set_cell: the start, the goal or the "
                                  "robot cannot be blocked" ) );
-  if( ( c != 0 ) && ( c < f_map.min_cost() ) )
+  if( ( c != 0 ) && ( c < f_min ) )
    throw( std::invalid_argument( "set_cell: a cost below the least of the "
-                                 "map, for which the heuristic was made" ) );
-  const int old = f_map.cost( x , y );
-  if( old == c )
+                                 "grid, for which the heuristic was made" ) );
+  if( f_map->cost( x , y ) == c )
    return;
-  f_map.set_cost( x , y , c );
-  f_g.cell_changed( x , y , old );
+  f_map->set_cost( x , y , c );
+  f_g.set_cell( *f_map , x , y );
   }
 
- void move_to( int x , int y ) override {
+ // moves the robot to the node s
+ void move_to( std::uint32_t s ) {
   if( f_lpa
       #ifndef __EMSCRIPTEN__
        || f_hd
@@ -797,28 +840,98 @@ class GridReplanner : public Replanner {
       )
    throw( std::invalid_argument( "move_to: LPA* and HD-LPA* keep their "
                                  "start" ) );
-  if( ( x < 0 ) || ( y < 0 ) || ( x >= f_map.width() ) ||
-      ( y >= f_map.height() ) || ! f_map.cost( x , y ) )
-   throw( std::invalid_argument( "move_to: a cell out of the map or "
-                                 "blocked" ) );
-  f_rx = x;
-  f_ry = y;
-  const auto r = state_t< G >( std::size_t( y ) * f_map.width() + x );
-  if( f_dsl )
-   f_dsl->move_to( r );
+  if( ( s >= f_g.size() ) || f_g.blocked( s ) ||
+      ( f_map && ! f_map->cost( int( s % unsigned( f_map->width() ) ) ,
+                                int( s / unsigned( f_map->width() ) ) ) ) )
+   throw( std::invalid_argument( "move_to: no such node, or blocked" ) );
+  f_robot = s;
+  if( f_dsl ) {
+   f_dsl->move_to( S( s ) );
+   return;
+   }
   #ifndef __EMSCRIPTEN__
-   if( f_hdd )
-    f_hdd->move_to( r );
+   if( f_hdd ) {
+    f_hdd->move_to( S( s ) );
+    return;
+    }
   #endif
+  f_g.set_start( S( s ) );                       // A* starts from the robot
   }
+
+ // the number of arcs
+ std::size_t edges( void ) const { return( f_g.edges() ); }
 
  private:
 
- GridMap f_map;                                  // the cells, as now
- G f_g;                                          // the grid on f_map
+ // the node of the cell ( x , y ) of the rows, checked in the constructor
+ S cell( int x , int y ) const {
+  return( S( std::size_t( y ) * std::size_t( f_map->width() ) +
+             std::size_t( x ) ) );
+  }
+
+ // whether s is the start, the goal or the robot, never blocked
+ bool fixed( S s ) const {
+  return( ( s == f_g.initial_state() ) || ( s == f_goal ) ||
+          ( s == f_robot ) );
+  }
+
+ // makes the goal and the search o.algo
+ void start_search( const RunOptions & o ) {
+  f_g.set_goal( f_goal , true );
+  f_g.drain_events( []( const auto & ) {} );
+  SearchOptions so;
+  so.node_limit = o.limit;
+  if( o.algo == "lpa" ) {
+   f_lpa = std::make_unique< LPA >( f_g , so );
+   f_lpa->set_observer( f_obs );
+   return;
+   }
+  if( o.algo == "dstarlite" ) {
+   f_dsl = std::make_unique< DSL >( f_g , f_goal , f_robot , so );
+   f_dsl->set_observer( f_obs );
+   return;
+   }
+  #ifndef __EMSCRIPTEN__
+   HDLPAOptions ho;
+   ho.threads = o.threads;
+   ho.batch = o.batch;
+   ho.node_limit = o.limit;
+   if( ( o.algo == "hdlpa" ) || ( o.algo == "hddstarlite" ) )
+    f_dist = std::make_unique< Dist >( f_g );
+   if( o.algo == "hdlpa" ) {
+    f_hd = std::make_unique< HDLPA >( f_g , *f_dist , ho );
+    f_hd->set_observer( f_rec );
+    return;
+    }
+   if( o.algo == "hddstarlite" ) {
+    f_hdd = std::make_unique< HDDSL >( f_g , *f_dist , f_goal , f_robot ,
+                                       ho );
+    f_hdd->set_observer( f_rec );
+    return;
+    }
+  #endif
+  if( o.algo != "astar" )
+   throw( std::invalid_argument( "unknown or unavailable incremental "
+                                 "search " + o.algo ) );
+  }
+
+ // throws if the arc e cannot cost c: below scale times the Manhattan
+ // distance of its ends the heuristic would not be consistent
+ void check_cost( std::size_t e , int c ) {
+  if( c < f_g.pairwise_heuristic( f_g.tail( e ) , f_g.head( e ) ) )
+   throw( std::invalid_argument( "set_cost: a cost below the scale times "
+                                 "the distance of the ends of the arc" ) );
+  if( v_cost.size() <= e )
+   v_cost.resize( e + 1 );
+  v_cost[ e ] = c;
+  }
+
+ std::optional< GridMap > f_map;                 // the cells of a grid
+ G f_g;                                          // the graph, as now
  RunOptions f_o;                                 // the options
- int f_sx , f_sy , f_gx , f_gy;                  // the start and the goal
- int f_rx , f_ry;                                // the robot
+ S f_goal , f_robot;                             // the goal and the robot
+ int f_min = 0;                                  // the least cell cost
+ std::vector< int > v_cost;                      // the costs set
  Recorder f_rec;                                 // the events of a solve
  OrderedRecorder f_obs;                          // f_rec on one thread
  std::unique_ptr< LPA > f_lpa;
@@ -831,20 +944,36 @@ class GridReplanner : public Replanner {
 
  };
 
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the Replanner of o.algo on the grid of the rows with 4 or 8 moves
+/*--------------------------------------------------------------------------*/
+// binds the GraphReplanner of costs Cost under the name
 
-static std::unique_ptr< Replanner > make_replanner(
- const std::vector< std::string > & rows , int sx , int sy , int gx , int gy ,
- int moves , const RunOptions & o )
+template< class Cost >
+static void bind_replanner( nb::module_ & m , const char * name )
 {
- if( moves == 4 )
-  return( std::make_unique< GridReplanner< 4 > >( rows , sx , sy , gx , gy ,
-                                                  o ) );
- if( moves == 8 )
-  return( std::make_unique< GridReplanner< 8 > >( rows , sx , sy , gx , gy ,
-                                                  o ) );
- throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
+ using R = GraphReplanner< Cost >;
+ nb::class_< R >( m , name )
+  .def( nb::init< const std::vector< int > & , const std::vector< int > & ,
+                  const std::vector< std::uint32_t > & ,
+                  const std::vector< std::uint32_t > & ,
+                  const std::vector< int > & , std::uint32_t , std::uint32_t ,
+                  int , const RunOptions & >() ,
+        nb::arg( "xs" ) , nb::arg( "ys" ) , nb::arg( "tails" ) ,
+        nb::arg( "heads" ) , nb::arg( "costs" ) , nb::arg( "start" ) ,
+        nb::arg( "goal" ) , nb::arg( "scale" ) , nb::arg( "options" ) )
+  .def( nb::init< const std::vector< std::string > & , int , int , int , int ,
+                  int , const RunOptions & >() ,
+        nb::arg( "rows" ) , nb::arg( "sx" ) , nb::arg( "sy" ) ,
+        nb::arg( "gx" ) , nb::arg( "gy" ) , nb::arg( "moves" ) ,
+        nb::arg( "options" ) )
+  .def( "solve" , &R::solve )
+  .def( "set_cost" , &R::set_cost , nb::arg( "arc" ) , nb::arg( "cost" ) )
+  .def( "cost" , &R::cost , nb::arg( "arc" ) )
+  .def( "set_blocked" , &R::set_blocked , nb::arg( "node" ) ,
+        nb::arg( "blocked" ) )
+  .def( "set_cell" , &R::set_cell , nb::arg( "x" ) , nb::arg( "y" ) ,
+        nb::arg( "cost" ) )
+  .def( "move_to" , &R::move_to , nb::arg( "node" ) )
+  .def( "edges" , &R::edges );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -883,16 +1012,8 @@ NB_MODULE( _core , m )
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
- nb::class_< Replanner >( m , "Replanner" )
-  .def( "solve" , &Replanner::solve )
-  .def( "set_cell" , &Replanner::set_cell , nb::arg( "x" ) , nb::arg( "y" ) ,
-        nb::arg( "cost" ) )
-  .def( "move_to" , &Replanner::move_to , nb::arg( "x" ) , nb::arg( "y" ) );
- m.def( "make_replanner" , &make_replanner , nb::arg( "rows" ) ,
-        nb::arg( "sx" ) , nb::arg( "sy" ) , nb::arg( "gx" ) ,
-        nb::arg( "gy" ) , nb::arg( "moves" ) , nb::arg( "options" ) );
- m.def( "random_grid" , &random_grid , nb::arg( "width" ) ,
-        nb::arg( "height" ) , nb::arg( "p" ) , nb::arg( "seed" ) );
+ bind_replanner< int >( m , "GraphReplanner" );
+ bind_replanner< double >( m , "GraphReplannerReal" );
 
  nb::list kinds;
  for( unsigned e = 0 ; e <= unsigned( TraceEvent::update ) ; ++e )

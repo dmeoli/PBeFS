@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
-from . import EVENT_KINDS, Grid, Replanner
+from . import EVENT_KINDS, GraphReplanner, Grid
 from . import palette as pal
 from .gridviews import _cells, _path, _text
 from .widgets import Player, _MODE, colors, svg_page
@@ -120,7 +120,7 @@ def fog_walk(grid: Grid, algos=("dstarlite", "astar"), radius: int = 2,
                          "wall_editor()")
     rows = [r.replace("#", ".").replace("@", ".") for r in grid.rows]
     belief = Grid(rows, grid.start, grid.goal, grid.moves, "h", grid.block)
-    reps = [Replanner(belief, a, threads, events=["expand", "update"])
+    reps = [GraphReplanner(belief, a, threads, events=["expand", "update"])
             for a in algos]
     walk = FogWalk(grid, radius, [r.name for r in reps])
     known, robot = set(), tuple(grid.start)
@@ -298,7 +298,7 @@ def wall_editor(grid: Grid, algos=("lpa", "astar"), threads: int = 4):
 
     p = colors()
     mode = _MODE["mode"]
-    reps = [Replanner(grid, a, threads, events=["expand", "update"])
+    reps = [GraphReplanner(grid, a, threads, events=["expand", "update"])
             for a in algos]
     hues = pal.side_by_side(len(reps), mode)
     walls = {(x, y) for y in range(grid.height) for x in range(grid.width)

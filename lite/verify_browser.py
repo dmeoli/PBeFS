@@ -41,8 +41,12 @@ SHOTS = HERE / "_screenshots"
 PORT = 8766
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.6/full/pyodide.js"
 # the durations in ms of the first frame, of the others and of the last of
-# the GIFs of a notebook whose frames are not expansions (a plan per frame)
-TIMING = {"search-fog": (2500, 600, 6000)}
+# the GIFs of a notebook whose frames are not expansions (a plan or a change
+# per frame)
+TIMING = {
+    "search-fog": (2500, 600, 6000),
+    "search-traffic": (2500, 1100, 7000),
+}
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">
 <script src="{pyodide}"></script></head><body><script>

@@ -266,6 +266,73 @@ static void check_grid_events( GridCost cost , bool cut ,
   check( bad == 0 , "LPA* told by the events, 11 rounds against A*," + t );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the gridworld of DynamicGraph::grid() on a random map, with or without
+// corner cutting, against the Grid of the same map: the same moves at the
+// same costs and the same heuristic before and after each round of changes
+// of the cells, told to the graph by set_cell(), and LPA* on the graph
+// against A* from scratch on the Grid
+
+template< int Moves >
+static void check_graph_grid( bool cut , std::uint64_t seed )
+{
+ using G = Grid< Moves >;
+ using C = cost_t< G >;
+ using D = DynamicGraph< C >;
+ const int w = 40 , h = 30;
+ auto m = GridMap::random( w , h , 0.2 , seed , 5 );
+ G g( m , 0 , h - 1 , w - 1 , h - 1 , 100 , {} , GridCost::cells , cut );
+ D d = D::grid( m , Moves , std::uint32_t( ( h - 1 ) * w ) , cut );
+ d.set_goal( std::uint32_t( h * w - 1 ) , true );
+ d.drain_events( []( const auto & ) {} );
+ LPAStar< D > lpa( d );
+ const auto same = []( C x , C y ) {
+  return( ( x == y ) || same_cost( x , y ) );
+  };
+ int wrong = 0 , bad = 0;
+ std::mt19937_64 rng( seed );
+ for( int round = 0 ; round <= 10 ; ++round ) {
+  if( round > 0 )
+   for( int k = 0 ; k < 25 ; ++k ) {
+    const int x = int( rng() % w ) , y = int( rng() % h );
+    if( ( y == h - 1 ) && ( ( x == 0 ) || ( x == w - 1 ) ) )
+     continue;
+    const int old = m.cost( x , y );
+    m.set_cost( x , y , rng() % 4 ? 1 + int( rng() % 5 ) : 0 );  // 1 to 5
+    g.cell_changed( x , y , old );
+    d.set_cell( m , x , y );
+    }
+  g.drain_events( []( const auto & ) {} );
+  const auto a = grid_moves( g , w , h ) , b = grid_moves( d , w , h );
+  if( a.size() != b.size() )
+   ++wrong;
+  else
+   for( auto i = a.cbegin() , j = b.cbegin() ; i != a.cend() ; ++i , ++j )
+    if( ( i->first != j->first ) || ! same( i->second , j->second ) ) {
+     ++wrong;
+     break;
+     }
+  for( std::uint32_t s = 0 ; s < std::uint32_t( w * h ) ; ++s )
+   if( ! same( g.heuristic( s ) , d.heuristic( s ) ) ) {
+    ++wrong;
+    break;
+    }
+  lpa.take_events( d );
+  const auto sol = lpa.solve();
+  const auto ref = astar( g );
+  if( ( sol.solved() != ref.solved() ) ||
+      ( ref.solved() && ! same_cost( sol.cost , ref.cost ) ) ||
+      ! same_as_astar( d , sol ) )
+   ++bad;
+  }
+ const std::string t = " grid " + std::to_string( Moves ) +
+                       ( cut ? ", corners cut" : "" ) + ", seed " +
+                       std::to_string( seed );
+ check( wrong == 0 , "DynamicGraph::grid() and set_cell(): the moves and "
+        "the heuristic of Grid," + t );
+ check( bad == 0 , "LPA* on DynamicGraph::grid(), 11 rounds against A* on "
+        "Grid," + t );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // LPA* in the gridworlds of figures 8 and 9 of Koenig, Likhachev and Furcy
 // (AIJ 2004): 51 x 51 cells, 0.6 percent of the arcs given a cost of 1 or
 // 2, or 8 cells blocked and 8 freed in a world of 20 percent of them
@@ -533,6 +600,11 @@ void test_lpa( const std::string & )
    check_grid_events< 8 >( cost , false , seed );
    check_grid_events< 8 >( cost , true , seed );
    }
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  check_graph_grid< 4 >( false , seed );
+  check_graph_grid< 8 >( false , seed );
+  check_graph_grid< 8 >( true , seed );
+  }
  check_lpa_paper( false );
  check_lpa_paper( true );
  check_lpa_digraphs();

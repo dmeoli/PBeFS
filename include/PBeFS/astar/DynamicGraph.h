@@ -34,8 +34,10 @@
 #include <cstdint>
 
 #include <cstdlib>
+#include <numbers>
 
 #include <stdexcept>
+#include <type_traits>
 
 #include <utility>
 
@@ -64,14 +66,15 @@ namespace PBeFS_di_unipi_it
 /** The nodes are \f$ 0 , \ldots , n - 1 \f$, the arcs are numbered in the
  * order in which they are added, and an arc costs its own cost unless one
  * of its ends is blocked, when it is absent (of cost \f$ \infty \f$). The
- * heuristic is the Manhattan distance to the nearest goal times scale() if
- * the nodes have positions, given by set_position(), and a value per node
+ * heuristic is the distance to the nearest goal times scale() if the nodes
+ * have positions, given by set_position(), the Manhattan distance or, with
+ * set_diagonal(), the octile one, and a value per node
  * otherwise (0 unless set_heuristic() gives it); since an incremental
  * search computes the h of a state once, a goal set changing under the
  * Manhattan distances asks for the fixed set of set_heuristic_goals(), the
  * union of the goals of every search, so that h stays consistent and 0 on
  * the goals of each of them. pairwise_heuristic() is
- * the Manhattan distance between two nodes times scale(). Every change of
+ * the distance between two nodes times scale(). Every change of
  * set_cost(), set_blocked() and set_goal() is recorded, coalesced per arc
  * and per goal, and drain_events() hands the net changes to an incremental
  * search [see EventDomain]. The same changes, and set_start(), are told
@@ -79,9 +82,10 @@ namespace PBeFS_di_unipi_it
  * typed modifications [see Modifications.h], coalesced within a batch
  * (ADS::batch( g )); with ADS::NoObservers, the default, the graph has no
  * subject and no code for them. grid() builds the four-connected
- * gridworlds with arcs both ways between adjacent cells, gridworld() and
- * perturb() those of the experiments of Koenig, Likhachev and Furcy and
- * their changes. */
+ * gridworlds with arcs both ways between adjacent cells, or the gridworld
+ * of the cells of a map with 4 or 8 moves, whose changed cells set_cell()
+ * turns into changes of arcs, and gridworld() and perturb() build those
+ * of the experiments of Koenig, Likhachev and Furcy and their changes. */
 
 template< class Cost = int , class Obs = ADS::NoObservers >
 class DynamicGraph {
@@ -119,18 +123,46 @@ class DynamicGraph {
  [[nodiscard]] static DynamicGraph grid( int w , int h , Cost c ,
                                          state_type s = 0 ) {
   DynamicGraph g( std::size_t( w ) * std::size_t( h ) , s );
-  static constexpr int dx[ 4 ] = { 0 , -1 , 1 , 0 };
-  static constexpr int dy[ 4 ] = { -1 , 0 , 0 , 1 };
-  for( int y = 0 ; y < h ; ++y )
-   for( int x = 0 ; x < w ; ++x ) {
-    const state_type u = state_type( y * w + x );
-    g.set_position( u , x , y );
-    for( int k = 0 ; k < 4 ; ++k ) {
-     const int nx = x + dx[ k ] , ny = y + dy[ k ];
-     if( ( nx >= 0 ) && ( ny >= 0 ) && ( nx < w ) && ( ny < h ) )
-      g.add_edge( u , state_type( ny * w + nx ) , c );
-     }
-    }
+  g.add_grid( w , h , 4 , [ & ]( int , int , int , int ) { return( c ); } );
+  return( g );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the gridworld of the cells of the map m with 4 or 8 moves
+ /** The map has width(), height(), the cost( x , y ) of a cell (0 if it is
+  * blocked or out of the map) and min_cost(), as a GridMap [see Grid.h].
+  * The cell ( x , y ) is the node \f$ y w + x \f$ at the position
+  * ( x , y ), and an arc goes from each cell to each adjacent one, added
+  * up, left, right and down, then to the corners with 8 moves, for each
+  * cell in increasing order; it costs as the move of GridAdjacency, i.e.,
+  * the cost of the cell it leaves, times \f$ \sqrt{2} \f$ to a corner,
+  * and \f$ \infty \f$ if an end is blocked or if it goes to a corner
+  * cutting a blocked cell, unless cut_corners. The scale is min_cost() and
+  * the diagonal \f$ \sqrt{2} \f$ with 8 moves, so that the heuristic is
+  * that of Grid; the start is s, and there is no goal. A cell of m changed
+  * afterwards is told by set_cell(). With 8 moves, Cost must be a floating
+  * type. */
+
+ template< class Map >
+ [[nodiscard]] static DynamicGraph grid( const Map & m , int moves ,
+                                         state_type s = 0 ,
+                                         bool cut_corners = false ) {
+  if( ( moves != 4 ) && ( moves != 8 ) )
+   throw( std::invalid_argument( "DynamicGraph::grid: 4 or 8 moves" ) );
+  if( ( moves == 8 ) && ! std::is_floating_point_v< Cost > )
+   throw( std::invalid_argument( "DynamicGraph::grid: 8 moves need a "
+                                 "floating cost" ) );
+  const int w = m.width() , h = m.height();
+  DynamicGraph g( std::size_t( w ) * std::size_t( h ) , s );
+  g.f_w = w;
+  g.f_moves = moves;
+  g.f_cut = cut_corners;
+  g.add_grid( w , h , moves , [ & ]( int x , int y , int u , int v ) {
+   return( g.move_cost( m , x , y , u , v ) );
+   } );
+  g.set_scale( Cost( m.min_cost() ) );
+  if( moves == 8 )
+   g.set_diagonal( Cost( std::numbers::sqrt2 ) );
   return( g );
   }
 
@@ -209,6 +241,57 @@ class DynamicGraph {
   const Cost from = cost( e );
   v_cost[ e ] = c;
   changed( e , from );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the cell ( x , y ) of the map m of grid() changed
+ /** Sets, with set_cost(), the costs of the arcs out of the cell, into it
+  * and, with 8 moves and no corner cutting, of the moves to a corner that
+  * cut it, as they are with the map as it is now; only those whose cost
+  * changes are recorded. The cost of a free cell must not be below the
+  * min_cost() of the map grid() was built from, for which the heuristic
+  * was made. */
+
+ template< class Map >
+ void set_cell( const Map & m , int x , int y ) {
+  if( ( f_moves == 0 ) || ( m.width() != f_w ) ||
+      ( std::size_t( m.width() ) * std::size_t( m.height() ) != size() ) )
+   throw( std::invalid_argument( "DynamicGraph::set_cell: not the map of "
+                                 "the grid" ) );
+  const auto node = [ & ]( int a , int b ) {
+   return( state_type( std::size_t( b ) * std::size_t( f_w ) +
+                       std::size_t( a ) ) );
+   };
+  const auto update = [ & ]( std::size_t e ) {
+   const int tx = int( v_tail[ e ] % state_type( f_w ) ) ,
+             ty = int( v_tail[ e ] / state_type( f_w ) ) ,
+             hx = int( v_head[ e ] % state_type( f_w ) ) ,
+             hy = int( v_head[ e ] / state_type( f_w ) );
+   const Cost c = move_cost( m , tx , ty , hx , hy );
+   if( c != v_cost[ e ] )
+    set_cost( e , c );
+   };
+  const state_type u = node( x , y );
+  for( const std::size_t e : v_out[ u ] )
+   update( e );
+  for( const std::size_t e : v_in[ u ] )
+   update( e );
+  if( ( f_moves == 4 ) || f_cut )
+   return;
+  for( const int a : { -1 , 1 } )               // the corners that cut it
+   for( const int b : { -1 , 1 } ) {
+    const int ax = x + a , by = y + b;
+    if( ( ax < 0 ) || ( by < 0 ) || ( ax >= f_w ) ||
+        ( std::size_t( by ) * std::size_t( f_w ) >= size() ) )
+     continue;
+    const state_type p = node( ax , y ) , q = node( x , by );
+    for( const std::size_t e : v_out[ p ] )
+     if( v_head[ e ] == q )
+      update( e );
+    for( const std::size_t e : v_out[ q ] )
+     if( v_head[ e ] == p )
+      update( e );
+    }
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -291,7 +374,7 @@ class DynamicGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// gives the node s the position ( x , y ) of the Manhattan distances
+ /// gives the node s the position ( x , y ) of the distances
 
  void set_position( state_type s , int x , int y ) {
   if( v_x.empty() ) {
@@ -302,9 +385,15 @@ class DynamicGraph {
   v_y[ s ] = y;
   }
 
- /// the factor of the Manhattan distances, 1 by default
+ /// the factor of the distances, 1 by default
 
  void set_scale( Cost c ) { f_scale = c; }
+
+ /// the cost of a diagonal step over that of a straight one in the
+ /// distances: 2 by default, i.e., the Manhattan distance, and
+ /// \f$ \sqrt{2} \f$ for the octile distance of the moves to a corner
+
+ void set_diagonal( Cost r ) { f_diag = r; }
 
  /// makes s the start, told as TargetMoved: the robot of D* Lite moves,
  /// which DStarLite and HDDStarLite repair, while the forward searches
@@ -319,7 +408,7 @@ class DynamicGraph {
   f_start = s;
   }
 
- /// the Manhattan distances to the nodes t instead of the goals
+ /// the distances to the nodes t instead of the goals
 
  void set_heuristic_goals( std::vector< state_type > t ) {
   v_href = std::move( t );
@@ -349,8 +438,7 @@ class DynamicGraph {
   return( ADS::splitmix64( s ) );
   }
 
- /// the Manhattan distance to the nearest goal times the scale, or the
- /// value given
+ /// the distance to the nearest goal times the scale, or the value given
 
  [[nodiscard]] Cost heuristic( state_type s ) const noexcept {
   if( v_x.empty() )
@@ -362,15 +450,21 @@ class DynamicGraph {
   return( best );
   }
 
- /// the Manhattan distance between s and t times the scale, 0 if the
- /// nodes have no position
+ /// the distance between s and t times the scale, 0 if the nodes have
+ /// no position: \f$ ( \max\{ a , b \} + ( r - 1 ) \min\{ a , b \} )
+ /// \sigma \f$, \f$ a \f$ and \f$ b \f$ being the differences of the
+ /// columns and of the rows, \f$ r \f$ the diagonal and \f$ \sigma \f$
+ /// the scale
 
  [[nodiscard]] Cost pairwise_heuristic( state_type s , state_type t ) const
   noexcept {
   if( v_x.empty() )
    return( Cost( 0 ) );
-  return( Cost( f_scale * Cost( std::abs( v_x[ s ] - v_x[ t ] ) +
-                                std::abs( v_y[ s ] - v_y[ t ] ) ) ) );
+  const int a = std::abs( v_x[ s ] - v_x[ t ] ) ,
+            b = std::abs( v_y[ s ] - v_y[ t ] );
+  return( Cost( ( Cost( std::max( a , b ) ) +
+                  ( f_diag - Cost( 1 ) ) * Cost( std::min( a , b ) ) ) *
+                f_scale ) );
   }
 
  /// calls f( v , c , h( v ) ) for each arc ( s , v ) present, of cost c
@@ -480,9 +574,48 @@ class DynamicGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // adds the arcs of the gridworld of w by h cells with the given moves
+ // [see grid()], cost( x , y , u , v ) being the cost of the arc from
+ // ( x , y ) to ( u , v ), and gives each cell its position
+ template< class C >
+ void add_grid( int w , int h , int moves , C && cost ) {
+  static constexpr int dx[ 8 ] = { 0 , -1 , 1 , 0 , -1 , 1 , -1 , 1 };
+  static constexpr int dy[ 8 ] = { -1 , 0 , 0 , 1 , -1 , -1 , 1 , 1 };
+  for( int y = 0 ; y < h ; ++y )
+   for( int x = 0 ; x < w ; ++x ) {
+    const state_type u = state_type( y * w + x );
+    set_position( u , x , y );
+    for( int k = 0 ; k < moves ; ++k ) {
+     const int nx = x + dx[ k ] , ny = y + dy[ k ];
+     if( ( nx >= 0 ) && ( ny >= 0 ) && ( nx < w ) && ( ny < h ) )
+      add_edge( u , state_type( ny * w + nx ) , cost( x , y , nx , ny ) );
+     }
+    }
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the cost of the move from the cell ( x , y ) of m to the adjacent cell
+ // ( u , v ) [see grid()]
+ template< class Map >
+ Cost move_cost( const Map & m , int x , int y , int u , int v ) const {
+  const int c = m.cost( x , y );
+  if( ( c == 0 ) || ( m.cost( u , v ) == 0 ) )
+   return( infinite_cost< Cost >() );
+  if( ( u == x ) || ( v == y ) )
+   return( Cost( c ) );
+  if( ! f_cut && ( ( m.cost( u , y ) == 0 ) || ( m.cost( x , v ) == 0 ) ) )
+   return( infinite_cost< Cost >() );
+  return( Cost( Cost( c ) * std::numbers::sqrt2 ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
  state_type f_start;                                   ///< the start
- Cost f_scale = Cost( 1 );                     ///< of the Manhattan distance
+ Cost f_scale = Cost( 1 );                         ///< of the distances
+ Cost f_diag = Cost( 2 );                          ///< a diagonal step
+ int f_w = 0;                                  ///< the columns of grid()
+ int f_moves = 0;                              ///< the moves of grid()
+ bool f_cut = false;                           ///< grid() cuts corners
  std::vector< state_type > v_tail;                     ///< the tails
  std::vector< state_type > v_head;                     ///< the heads
  std::vector< Cost > v_cost;                           ///< the costs

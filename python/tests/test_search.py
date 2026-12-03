@@ -105,7 +105,7 @@ def test_15puzzle_pdb():
 def test_replanner_walls():
     g = pbefs.Grid.open(20, walls=[(x, 9) for x in range(3, 17)])
     algos = ["lpa", "astar"] + (["hdlpa"] if pbefs.HAS_THREADS else [])
-    reps = [pbefs.Replanner(g, a, 3) for a in algos]
+    reps = [pbefs.GraphReplanner(g, a, 3) for a in algos]
     first = [r.solve() for r in reps]
     assert all(abs(x.cost - first[0].cost) < 1e-9 for x in first)
     walls = set()
@@ -144,3 +144,61 @@ def test_fog_walk():
         assert "<svg" in fog.fog_svg(w, j)
     with pytest.raises(ValueError):
         fog.fog_walk(maze, ["lpa"])
+
+
+def test_graph_replanner():
+    # a ring of 6 nodes, both ways, from 0 to 3: two routes of cost 30
+    pos = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)]
+    arcs = []
+    for u in range(6):
+        v = (u + 1) % 6
+        arcs += [(u, v, 10), (v, u, 10)]
+    g = pbefs.Graph(pos, arcs, 0, 3, scale=10)
+    algos = ["lpa", "astar"] + (["hdlpa"] if pbefs.HAS_THREADS else [])
+    reps = [pbefs.GraphReplanner(g, a, 2) for a in algos]
+    assert all(r.solve().cost == 30 for r in reps)
+    for arc, cost in [(0, 50), (11, 50), (0, 10), (6, 40)]:
+        for r in reps:
+            r.set_cost(arc, cost)
+        res = [r.solve() for r in reps]
+        assert len({x.cost for x in res}) == 1 and res[0].path[0] == 0
+    for r in reps:
+        r.set_blocked(1)
+    res = [r.solve() for r in reps]
+    assert {x.cost for x in res} == {70} and res[0].path == [0, 5, 4, 3]
+    assert reps[0].solve().stats["expanded"] == 0  # nothing changed since
+    assert reps[0].cost(6) == 40
+    with pytest.raises(ValueError):
+        reps[0].set_cost(0, 5)  # below the scale times the distance
+    with pytest.raises(ValueError):
+        reps[0].set_blocked(3)  # the goal
+    with pytest.raises(ValueError):
+        reps[0].move_to(5)  # LPA* keeps its start
+    with pytest.raises(ValueError):
+        pbefs.Graph(pos, [(0, 2, 10)], 0, 3, scale=10)
+
+
+def test_traffic_day():
+    from pbefs import traffic
+
+    city = traffic.City.generate(12, 8, seed=2)
+    algos = ["lpa", "astar"] + (["hdlpa"] if pbefs.HAS_THREADS else [])
+    day = traffic.traffic_day(city, algos, ticks=20, seed=3)
+    assert day.agree() and len(day.ticks) == 21
+    t = day.totals()
+    assert t[0] < t[1]  # LPA* expands less than A* from scratch
+    kinds = day.by_kind()
+    assert set(kinds) <= set(traffic.KINDS)
+    if "raised elsewhere" in kinds:
+        mean = kinds["raised elsewhere"][1]
+        assert mean[0] < mean[1]
+    back = traffic.TrafficDay.from_json(day.to_json())
+    assert back.totals() == t and back.by_kind() == kinds
+    for j in (0, 5, len(day.ticks)):
+        assert "<svg" in traffic.traffic_svg(day, j)
+    drive = traffic.traffic_day(city, ["dstarlite", "astar"], ticks=80,
+                                seed=4, drive=True)
+    assert drive.agree()
+    assert all(x.paths[1][0] == x.car for x in drive.ticks)
+    with pytest.raises(ValueError):
+        traffic.traffic_day(city, ["lpa"], drive=True)

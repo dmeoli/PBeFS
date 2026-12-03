@@ -1172,19 +1172,24 @@ Dijkstra's algorithm with the heuristic zero), IDA$^*$, GBFS and
 HDA$^*$ on the sliding-tile
 puzzles (with the pattern databases 5-5-5 and 6-6-3 of the 15-puzzle) and
 on grid maps, and returns the result of a search with the events of its
-`TraceRecorder` as NumPy arrays; its `Replanner` keeps an incremental
-search on a grid (`LPAStar`, `DStarLite` and, where threads can be
-started, `HDLPAStar` and `HDDStarLite`) between the changes of the cells
-and the moves of a robot, or runs A$^*$ from scratch at each of them, and
-the trace of each solve holds the right-hand sides set by the repair
-(the events `update`). The notebooks (in the directory
+`TraceRecorder` as NumPy arrays; its `GraphReplanner` keeps an
+incremental search on a `DynamicGraph` (`LPAStar`, `DStarLite` and, where
+threads can be started, `HDLPAStar` and `HDDStarLite`) between the changes
+of the costs of the arcs, of the blocked nodes, of the cells of a grid
+(`DynamicGraph::grid()` and `set_cell()`) and of the place of a robot, or
+runs A$^*$ from scratch at each of them, and the trace of each solve holds
+the right-hand sides set by the repair (the events `update`). The
+notebooks (in the directory
 notebooks) replay those traces with widgets; they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
 the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
 `InterleavedExecutor` (the directory lite builds the site); the notebook
 search-fog walks a robot that sees only the cells near it, replanning
 with D$^*$ Lite and with A$^*$ from scratch, and lets one add walls by a
-click, which LPA$^*$ repairs (see [§6.8](06-bounded-suboptimal.md#sec-6-8)).
+click, which LPA$^*$ repairs, and the notebook search-traffic finds the
+route of a car again after each change of the traffic of a city, by
+LPA$^*$, by D$^*$ Lite for a car that drives and by A$^*$ from scratch
+(see [§6.8](06-bounded-suboptimal.md#sec-6-8)).
 
 ## 1.7 The plan of the book {#sec-1-7}
 

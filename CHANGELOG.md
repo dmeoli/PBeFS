@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
+  cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
+  Grid and with its heuristic, and set_cell( m , x , y ), which turns a
+  change of a cell of the map into the changes of the arcs it alters, so
+  that an incremental search on the graph is told it as on the Grid;
+  set_diagonal(), the octile distances of the positions besides the
+  Manhattan ones; the test of the grids against Grid in incremental.cpp,
+  and section 6.8 of the manual
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of
@@ -22,12 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cells by the distributions of HDA*, the reading and writing of the
   traces of tools/TraceSearch, the widgets of the notebooks and their
   palette; the notebooks search-8puzzle, search-grid, hda-distributions and
-  search-15puzzle in notebooks/; the Replanner of pbefs, which keeps LPA*,
-  D* Lite, HD-LPA* and HD-D* Lite on a grid between the changes of its
-  cells and the moves of its robot (or runs A* from scratch at each), with
-  the right-hand sides of the repairs in the trace, pbefs.fog with the walk
-  of a robot in the fog and the board where a click adds a wall, and the
-  notebook search-fog; the site of
+  search-15puzzle in notebooks/; the GraphReplanner of pbefs, which keeps
+  LPA*, D* Lite, HD-LPA* and HD-D* Lite on a DynamicGraph between the
+  changes of the costs of its arcs (EdgeCostRaised, EdgeCostLowered), of
+  its blocked nodes, of the cells of a grid and of the place of its robot
+  (or runs A* from scratch at each), with the right-hand sides of the
+  repairs in the trace, pbefs.fog with the walk of a robot in the fog and
+  the board where a click adds a wall, pbefs.traffic with a city whose
+  traffic raises and lowers the costs of its roads, a car still or driving
+  and the buttons that change the traffic, and the notebooks search-fog and
+  search-traffic, the latter with a day of HD-LPA* recorded in
+  notebooks/traces for the browser; the site of
   JupyterLite in lite/ with the WebAssembly wheel built by pyodide-build,
   checked in a headless Chromium by lite/verify_browser.py and built by the
   workflow of the documentation; the environment of Binder in binder/

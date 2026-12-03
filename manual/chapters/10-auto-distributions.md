@@ -124,7 +124,7 @@ of the table, `identity( n )` maps each feature to itself, and `table()`
 returns $R[x] = R'[A(x)]$ for each feature $x$, with $R'$ a table of random
 words drawn from the seed. For a feature that the projection ignores (whose
 abstract feature is the constant `no_abstract_feature` of
-[`Domain.h:334`][Domain.h:334]), $R[x] = 0$. Unlike the distributions of
+[`Domain.h:307`][Domain.h:307]), $R[x] = 0$. Unlike the distributions of
 [Chapter 9](09-hash-distributed.md#ch-9), whose name is a static method, a
 table distribution has its name as a member, since it depends on the
 construction.
@@ -180,12 +180,12 @@ Each construction reads the structure of the moves, and two refinements of the
 sample.
 
 <a id="def-10-2"></a>**Definition 10.2** (Feature groups and ground
-transitions). A `FeatureGroupDomain` ([`Domain.h:238`][Domain.h:238]) maps each
+transitions). A `FeatureGroupDomain` ([`Domain.h:211`][Domain.h:211]) maps each
 feature $i$ to a *group* `feature_group( i )` among the `num_feature_groups()`
 groups, the features of a group being mutually exclusive, as the values of a
 variable of SAS+ (an *atom group*): a move that deletes a feature of a group
 adds another one of the same group. A `FeatureTransitionDomain`
-([`Domain.h:255`][Domain.h:255]) lists its ground transitions:
+([`Domain.h:228`][Domain.h:228]) lists its ground transitions:
 `for_each_feature_transition( f )` calls `f( i , j )` for each ground operator
 and each feature $i$ that it deletes and $j$ that it adds in the same group. We
 call *domain transition graph* (DTG) of a group the undirected graph on its
@@ -1962,9 +1962,9 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Distribution.h:335-402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335-L402
 [distributions.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/distributions.cpp
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L238
-[Domain.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L255
-[Domain.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L334
+[Domain.h:211]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L211
+[Domain.h:228]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L228
+[Domain.h:307]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L307
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:250-275]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L250-L275
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h

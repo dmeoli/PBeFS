@@ -92,9 +92,11 @@ namespace PBeFS_di_unipi_it
  * at most that of Dantzig. The nodes travel between the processes of MPI by
  * serialize() and deserialize(). set_capacity() and set_profit() change
  * the data and return the typed modifications that tell an incremental
- * search what changed [see IncrementalBranchAndBound]. */
+ * search what changed [see IncrementalBranchAndBound], which they also
+ * tell to the observers of subject(), a subject of the policy Obs of ADS
+ * (none with ADS::NoObservers, the default, at no cost). */
 
-template< class V = double >
+template< class V = double , class Obs = ADS::NoObservers >
 struct BasicKnapsack {
 
  using value_type = V;            ///< the type of the values
@@ -361,6 +363,7 @@ struct BasicKnapsack {
                    } } );
    }
   cap = c;
+  detail::bb_tell( f_sub , ev );
   return( ev );
   }
 
@@ -394,6 +397,7 @@ struct BasicKnapsack {
                    n.profit += p[ i ];
                  } } );
   p[ j ] = pj;
+  detail::bb_tell( f_sub , ev );
   return( ev );
   }
 
@@ -496,6 +500,25 @@ struct BasicKnapsack {
   return( ( wt == n.weight ) && ( pt == n.profit ) && ( wt <= cap ) &&
           ( V( greedy( n ) ) == v ) );
   }
+
+ public:
+
+ /// the events of the problem, which set_capacity() and set_profit() also
+ /// tell to the observers of subject()
+ using modifications = BBModifications< node_type , V >;
+
+ /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]
+ using Subject = typename ADS::mod::SubjectMember< Obs ,
+                                                   modifications >::Subject;
+
+ /// the subject, to attach the observers (e.g., an incremental search)
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+ private:
+
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Obs , modifications > f_sub;
 
  };  // end( struct( BasicKnapsack ) )
 

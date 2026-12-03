@@ -33,6 +33,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the random graphs with each bound, from the initial clique too, and the
   nodes of brock200_1; section 13.20 of the manual, with Lemma 13.42 (the
   later statements of chapter 13 renumbered)
+- core/ModelEvents.h, the events of a model for the searches attached to it:
+  the events of an observable Domain (EdgeCostRaised, EdgeCostLowered,
+  StateBlocked, StateFreed, GoalAdded, GoalRemoved, TargetMoved, with
+  EdgeCostChanged and GoalChanged, before in astar/Modifications.h and
+  astar/Domain.h, which include it) and their class for a search,
+  search_effects_v< E > of the bits of SearchEffect (bounds kept, bounds
+  that may drop, incumbent dropped, data only, forget), declared by an
+  event or following from its effects of ADS; the events of a B&B problem
+  declare their effects, role and class, and BBBatch::restricting() reads
+  it; sections 6.8 and 13.12 of the manual
+- BBModifications< Node , V >, the list of ADS of the events of a B&B
+  problem, of which BBModification is the variant; BasicKnapsack< V , Obs >,
+  BasicMaxClique< Obs > and BasicFlowshop< Obs > (Knapsack, MaxClique and
+  Flowshop their instances with ADS::NoObservers, at no cost) hold a
+  subject of ADS whose observers their setters tell, and
+  IncrementalBranchAndBound is such an observer, with an on() for each
+  event that never throws; BBRestartPolicy, the recompute policy of ADS of
+  its restart from the root, which set_policy() replaces, and the choice of
+  an episode of HDLPAStar as a recompute policy of ADS, with the same
+  decisions as before; section 13.12 of the manual
+
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of
@@ -1075,6 +1096,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default; 0, the bucket of least g), and the workflow Counts runs the
   sorted DDD-A* both ways on one worker and, on request, only the jobs that
   its input only names (algo-threads-dive)
+- DomainSubject is ADS::mod::SubjectMember, and the coalescing of the
+  events of an observable Domain within a batch and the merging of the
+  changes of the objective in BBBatch are written on ADS::mod::coalesceByKey;
+  BBBatch keeps the events told and coalesces them when it is read. ADS is
+  pinned on this branch at the head of its branch block-modifications,
+  whose consolidation holder Pending (online coalescing with early cutoff),
+  union of the effects at the close of a batch and order by role will
+  replace, in BBBatch and in the queue of the LPA* family between two
+  searches, the coalescing at the read, and give BBBatch::restricting() and
+  the choice of an episode the effects of a batch in O(1), as local changes
+
 - tools/bench/structures.sh ends each line with the peak resident memory of
   the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI
   maps (MAPS), the repetitions (REPS), a limit per run (TLIM) and the NUMA

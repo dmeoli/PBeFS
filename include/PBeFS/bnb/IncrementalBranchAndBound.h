@@ -41,7 +41,9 @@
  * the search at line 12 is evaluated only on the subtrees of S, the leaves
  * of C staying closed, unless S has more leaves than ρ times the nodes E
  * evaluated by the last search from the root [see set_restart()], in which
- * case line 11 restarts from the root with the incumbent z₀; with BBRepair::per_batch, line 5 is
+ * case line 11 restarts from the root with the incumbent z₀ (the test of
+ * line 11 is that of a recompute policy of ADS, BBRestartPolicy by default,
+ * which set_policy() replaces); with BBRepair::per_batch, line 5 is
  * instead the rule of Proposition 13.24 of the manual applied to the whole
  * batch (the bounds and the infeasible leaves all kept after a batch of
  * restrictions, all forgotten otherwise), line 6 is skipped and there is
@@ -135,13 +137,40 @@ struct BBRepairStats {
  };
 //! [branch-and-bound-sig-incremental]
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the restart of a re-solve, a recompute policy of ADS [see
+/// ADS::ReoptPolicy]: from the root when the leaves to give back, the
+/// events of the statistics, are more than rho times the nodes evaluated
+/// by the last search from the root, their size; 0 never restarts
+
+struct BBRestartPolicy {
+ double rho = 1;                ///< the leaves per node of the root search
+
+ /// whether to search from the root
+ [[nodiscard]] bool scratch( const ADS::ReoptStats & s ) const {
+  return( ( rho > 0 ) &&
+          ( double( s.events ) > rho * double( std::max< std::size_t >(
+                                                s.size , 1 ) ) ) );
+  }
+
+ /// never: a search is not stopped
+ [[nodiscard]] bool abandon( const ADS::ReoptStats & , double ) const {
+  return( false );
+  }
+
+ /// nothing: the policy keeps no history
+ void record( int , double ) const {}
+ };
+
 /*--------------------------------------------------------------------------*/
 /*-------------------- CLASS IncrementalBranchAndBound ---------------------*/
 /*--------------------------------------------------------------------------*/
 /// the B&B of a problem whose data change, repairing the tree it keeps
 /** The problem must outlive the object, and the caller changes its data
  * between two calls of solve(), telling each change by on() [see
- * BBModifications.h]: the first solve() searches from the root, and each
+ * BBModifications.h], or attaching the object to the subject of ADS of the
+ * problem, whose setters then tell it (e.g., kp.subject().attach( inc )
+ * for a BasicKnapsack< double , ADS::Dynamic<> > kp): the first solve() searches from the root, and each
  * of the next ones repairs the kept tree by the events told since the last
  * one and searches the subtrees that the repair reopens, by the scheme
  * given [see BBScheme] on the Executor (whose workers also run the repair).
@@ -152,7 +181,8 @@ struct BBRepairStats {
  * after a repair start from the subtrees that it reopens. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Observer = NullObserver >
+          class Observer = NullObserver ,
+          ADS::ReoptPolicy Policy = BBRestartPolicy >
 class IncrementalBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -214,13 +244,41 @@ class IncrementalBranchAndBound {
  /// the last search from the root, which evaluates each of them at least
  /// once if their bound is unknown; 0 never restarts, and 1 is the default
 
- void set_restart( double r ) noexcept { f_restart = r; }
+ void set_restart( double r ) noexcept requires requires { Policy::rho; } {
+  f_policy.rho = r;
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the recompute policy of the re-solves, which decides the restart
+ /// from the root with BBRepair::per_leaf [see BBRestartPolicy]
+
+ void set_policy( const Policy & p ) { f_policy = p; }
+
+ /// the recompute policy
+
+ [[nodiscard]] Policy & policy( void ) noexcept { return( f_policy ); }
 
 /*-------------------------------- TELLING ---------------------------------*/
  /// tells the modification e of the data of the problem, which acts at the
  /// next solve()
 
  void on( Modification e ) { f_batch.told( std::move( e ) ); }
+
+ /// tells the event e, as an observer of a subject of ADS whose events
+ /// are BBModifications [see ADS::mod::SubjectMember]: it acts at the next
+ /// solve(), which searches from the root if it could not be kept
+
+ template< class E >
+  requires ADS::mod::contains_v< E , BBModifications< Node , Value > >
+ void on( const E & e ) noexcept {
+  try {
+   f_batch.told( Modification( e ) );
+   }
+  catch( ... ) {                      // the tree is lost: from the root
+   f_solved = false;
+   f_batch.clear();
+   }
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches from the root the first time, and after that repairs the kept
@@ -244,8 +302,10 @@ class IncrementalBranchAndBound {
    o.incumbent.reset();
    if( Tr::finite( z0 ) )
     o.incumbent = detail::bb_signed< P >( z0 );
-   if( ( f_repair == BBRepair::per_leaf ) && ( f_restart > 0 ) &&
-       ( double( seeds->size() ) > f_restart * double( f_root ) ) ) {
+   ADS::ReoptStats rs;
+   rs.events = seeds->size();
+   rs.size = std::size_t( f_root );
+   if( ( f_repair == BBRepair::per_leaf ) && f_policy.scratch( rs ) ) {
     seeds.reset();                    // from the root, with z0
     closed.clear();
     low = inf;
@@ -271,6 +331,9 @@ class IncrementalBranchAndBound {
   f_solved = true;
   if( ! seeds_given )
    f_root = std::max< std::uint64_t >( sol.stats.evaluated , 1 );
+  if( seeds_given || f_rs.restarted )
+   f_policy.record( seeds_given ? ADS::Reopt::WARM : ADS::Reopt::SCRATCH ,
+                    double( sol.stats.evaluated ) );
 
   // the new tree: the closed leaves and those of the search
   v_tree = std::move( closed );
@@ -447,7 +510,7 @@ class IncrementalBranchAndBound {
  BBRepair f_repair;                             ///< the repair
  Executor * f_ex = nullptr;                     ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
- double f_restart = 1;                          ///< the restart threshold
+ Policy f_policy;                                ///< of the restart
  std::uint64_t f_root = 1;    ///< evaluated by the last search from the root
  bool f_solved = false;                         ///< a tree is kept
  std::vector< Leaf > v_tree;    ///< the kept tree, in the minimization

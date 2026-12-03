@@ -62,6 +62,26 @@
  * again. The rules are those of Proposition 13.24 of the manual applied to
  * each leaf rather than to the whole tree, and section 13.12 proves them.
  *
+ * Each event has the static effects and role of the events of ADS [see
+ * ADS/Modification.h] and its class for a search [see search_effects_v in
+ * core/ModelEvents.h], which is that of the table above:
+ *
+ * \code{.unparsed}
+ *  event                effects        role      class for a search
+ *  RegionRestricted     shrinks        Erase     bounds kept, incumbent
+ *  RegionEnlarged       grows          Insert    bounds may drop
+ *  ObjectiveChanged     up, down       Change    bounds may drop, incumbent
+ *  BoundsInvalidated    all            Replace   bounds may drop, forget
+ *  IncumbentInvalidated up             Erase     bounds kept, incumbent
+ *  IncumbentRevalued    up, down       Change    bounds kept
+ *  NodesUpdated         none           Other     bounds kept, data only
+ * \endcode
+ *
+ * so that a problem tells them through a subject of ADS to the
+ * incremental search attached to it [see IncrementalBranchAndBound], and
+ * a batch keeps the bounds and the infeasible leaves when none of its
+ * events may drop the bounds [see BBBatch::restricting()].
+ *
  * Within a batch the events act on each leaf in the order in which they
  * were told, so that the batch acts as their composition, which the
  * repair computes in one pass over the leaves; before that, BBBatch drops
@@ -69,7 +89,10 @@
  * node drops the RegionRestricted, RegionEnlarged, ObjectiveChanged and
  * BoundsInvalidated told before it, and two ObjectiveChanged of every
  * node told one after the other become one, whose correction is the sum of
- * theirs. The incumbent, a single item, is updated as each event is told.
+ * theirs, by the coalescing by key of ADS. The incumbent, a single item,
+ * is updated as each event is told; for this reason a batch of ADS hands
+ * the events of a problem over as they were told, and BBBatch coalesces
+ * them.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -95,6 +118,8 @@
 
 #include <optional>
 
+#include <span>
+
 #include <type_traits>
 
 #include <utility>
@@ -104,6 +129,8 @@
 #include <vector>
 
 #include "PBeFS/bnb/BranchAndBound.h"
+
+#include "PBeFS/core/ModelEvents.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -133,6 +160,10 @@ using BBNodeValue = std::function< std::optional< V >( const Node & ) >;
 
 template< class Node , class V = double >
 struct BBRegionRestricted {
+ static constexpr unsigned effects = ADS::mod::effect::shrinks;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Erase;
+ static constexpr unsigned search_effects = SearchEffect::bounds_kept |
+                                           SearchEffect::incumbent_dropped;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  };
 
@@ -148,6 +179,9 @@ struct BBRegionRestricted {
 
 template< class Node , class V = double >
 struct BBRegionEnlarged {
+ static constexpr unsigned effects = ADS::mod::effect::grows;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Insert;
+ static constexpr unsigned search_effects = SearchEffect::bounds_may_drop;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  /// a bound of the new subset from the one held, if known
  std::function< std::optional< V >( const Node & , V ) > bound;
@@ -162,6 +196,11 @@ struct BBRegionEnlarged {
 
 template< class Node , class V = double >
 struct BBObjectiveChanged {
+ static constexpr unsigned effects = ADS::mod::effect::up |
+                                    ADS::mod::effect::down;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Change;
+ static constexpr unsigned search_effects = SearchEffect::bounds_may_drop |
+                                           SearchEffect::incumbent_dropped;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  BBNodeValue< Node , V > correction;            ///< the bound on the change
  };
@@ -170,18 +209,31 @@ struct BBObjectiveChanged {
 
 template< class Node , class V = double >
 struct BBBoundsInvalidated {
+ static constexpr unsigned effects = ADS::mod::effect::all;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Replace;
+ static constexpr unsigned search_effects = SearchEffect::bounds_may_drop |
+                                           SearchEffect::forget;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  };
 
 /// the incumbent is no longer feasible
 
-struct BBIncumbentInvalidated {};
+struct BBIncumbentInvalidated {
+ static constexpr unsigned effects = ADS::mod::effect::up;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Erase;
+ static constexpr unsigned search_effects = SearchEffect::bounds_kept |
+                                           SearchEffect::incumbent_dropped;
+ };
 
 /// the incumbent is still feasible, of the given value (in the sense of the
 /// problem)
 
 template< class V = double >
 struct BBIncumbentRevalued {
+ static constexpr unsigned effects = ADS::mod::effect::up |
+                                    ADS::mod::effect::down;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Change;
+ static constexpr unsigned search_effects = SearchEffect::bounds_kept;
  V value;                                       ///< its new value
  };
 
@@ -189,20 +241,106 @@ struct BBIncumbentRevalued {
 
 template< class Node >
 struct BBNodesUpdated {
+ static constexpr unsigned effects = 0u;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Other;
+ static constexpr unsigned search_effects = SearchEffect::bounds_kept |
+                                           SearchEffect::data_only;
  std::function< void( Node & ) > update;        ///< the update of a node
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// a modification of a B&B problem with nodes Node and values V
+/// the modifications of a B&B problem with nodes Node and values V
 
 template< class Node , class V = double >
-using BBModification = std::variant< BBRegionRestricted< Node , V > ,
-                                     BBRegionEnlarged< Node , V > ,
-                                     BBObjectiveChanged< Node , V > ,
-                                     BBBoundsInvalidated< Node , V > ,
-                                     BBIncumbentInvalidated ,
-                                     BBIncumbentRevalued< V > ,
-                                     BBNodesUpdated< Node > >;
+using BBModifications = ADS::mod::list< BBRegionRestricted< Node , V > ,
+                                        BBRegionEnlarged< Node , V > ,
+                                        BBObjectiveChanged< Node , V > ,
+                                        BBBoundsInvalidated< Node , V > ,
+                                        BBIncumbentInvalidated ,
+                                        BBIncumbentRevalued< V > ,
+                                        BBNodesUpdated< Node > >;
+
+/// one of the BBModifications, the variant of ADS of their list
+
+template< class Node , class V = double >
+using BBModification = ADS::mod::variant_t< BBModifications< Node , V > >;
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- THE COALESCING ------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the events B told in a batch without those that a later one makes
+ /// useless [see the file header]: the restrictions, enlargements,
+ /// changes of the objective and invalidations of the bounds before the
+ /// last BoundsInvalidated of every node, and each run of consecutive
+ /// ObjectiveChanged of every node merged into one by coalesceByKey(),
+ /// the key of each being the number of its run, whose correction is the
+ /// sum of theirs
+
+ template< class Node , class V >
+ std::vector< BBModification< Node , V > > bb_coalesce(
+  const std::vector< BBModification< Node , V > > & B ) {
+  using M = BBModification< Node , V >;
+  using Inv = BBBoundsInvalidated< Node , V >;
+  using Obj = BBObjectiveChanged< Node , V >;
+  const auto erased = []( const M & x ) {
+   return( std::holds_alternative< BBRegionRestricted< Node , V > >( x ) ||
+           std::holds_alternative< BBRegionEnlarged< Node , V > >( x ) ||
+           std::holds_alternative< Obj >( x ) ||
+           std::holds_alternative< Inv >( x ) );
+   };
+  std::size_t cut = 0;                  // the last Inv of every node
+  for( std::size_t i = 0 ; i < B.size() ; ++i )
+   if( const auto * x = std::get_if< Inv >( & B[ i ] ) ; x && ! x->affects )
+    cut = i;
+  std::vector< M > kept;
+  kept.reserve( B.size() );
+  for( std::size_t i = 0 ; i < B.size() ; ++i )
+   if( ( i >= cut ) || ! erased( B[ i ] ) )
+    kept.push_back( B[ i ] );
+  std::size_t run = 0;
+  const auto key = [ & run ]( const M & x ) -> std::optional< std::size_t > {
+   if( const auto * o = std::get_if< Obj >( & x ) ; o && ! o->affects )
+    return( run );
+   ++run;
+   return( std::nullopt );
+   };
+  const auto compose = []( const M & y , const M & x ) -> std::optional< M > {
+   Obj a = std::get< Obj >( y );
+   const Obj & b = std::get< Obj >( x );
+   if( a.correction && b.correction )
+    a.correction = [ c = std::move( a.correction ) ,
+                     d = b.correction ]( const Node & n )
+                     -> std::optional< V > {
+     const std::optional< V > p = c( n );
+     if( ! p )
+      return( std::nullopt );
+     const std::optional< V > q = d( n );
+     if( ! q )
+      return( std::nullopt );
+     return( V( *p + *q ) );
+     };
+   else
+    a.correction = nullptr;
+   return( M( std::move( a ) ) );
+   };
+  return( ADS::mod::coalesceByKey< BBModifications< Node , V > >(
+           std::span< const M >( kept ) , key , compose ) );
+  }
+
+ /// tells each event of ev to the holder of a subject s [see
+ /// ADS::mod::SubjectMember], which discards them at compile time when
+ /// nobody may want them
+
+ template< class S , class M >
+ void bb_tell( S & s , const std::vector< M > & ev ) {
+  for( const auto & e : ev )
+   std::visit( [ & ]( const auto & x ) { s.tell( x ); } , e );
+  }
+
+}  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS BBBatch ------------------------------*/
@@ -298,8 +436,13 @@ class BBBatch {
 
  /// the events of the batch, after the coalescing
 
- [[nodiscard]] const std::vector< Modification > & events( void ) const
-  noexcept { return( v_ev ); }
+ [[nodiscard]] const std::vector< Modification > & events( void ) const {
+  if( f_dirty ) {
+   v_ev = detail::bb_coalesce< Node , Value >( v_raw );
+   f_dirty = false;
+   }
+  return( v_ev );
+  }
 
  /// the events told, before the coalescing
 
@@ -311,11 +454,11 @@ class BBBatch {
  /// incumbent and updates of the nodes
 
  [[nodiscard]] bool restricting( void ) const {
-  for( const auto & e : v_ev )
-   if( ! ( std::holds_alternative< BBRegionRestricted< Node , Value > >( e ) ||
-           std::holds_alternative< BBIncumbentInvalidated >( e ) ||
-           std::holds_alternative< BBIncumbentRevalued< Value > >( e ) ||
-           std::holds_alternative< BBNodesUpdated< Node > >( e ) ) )
+  constexpr unsigned lose = SearchEffect::bounds_may_drop |
+                            SearchEffect::forget;
+  for( const auto & e : events() )
+   if( std::visit( []< class E >( const E & ) {
+        return( ( search_effects_v< E > & lose ) != 0 ); } , e ) )
     return( false );
   return( true );
   }
@@ -327,7 +470,7 @@ class BBBatch {
   using Tr = BBValueTraits< Value >;
   const Value inf = Tr::infinity();
   Effect f;
-  for( const auto & e : v_ev )
+  for( const auto & e : events() )
    std::visit( [ & ]( const auto & x ) {
     using E = std::decay_t< decltype( x ) >;
     if constexpr( std::is_same_v< E , BBNodesUpdated< Node > > ) {
@@ -398,7 +541,7 @@ class BBBatch {
  /// applies the NodesUpdated of the batch, in their order, to the leaf l
 
  void update( Leaf & l ) const {
-  for( const auto & e : v_ev )
+  for( const auto & e : events() )
    if( const auto * x = std::get_if< BBNodesUpdated< Node > >( & e ) ;
        x && x->update )
     x->update( l.node );
@@ -408,7 +551,9 @@ class BBBatch {
  /// forgets the events, keeping the incumbent
 
  void clear( void ) noexcept {
+  v_raw.clear();
   v_ev.clear();
+  f_dirty = false;
   f_told = 0;
   }
 
@@ -424,45 +569,19 @@ class BBBatch {
    }
   }
 
- // adds e to the batch, dropping or merging what it makes useless
+ // adds e to the batch
  void push( Modification && e ) {
   ++f_told;
-  using Inv = BBBoundsInvalidated< Node , Value >;
-  using Obj = BBObjectiveChanged< Node , Value >;
-  if( const auto * x = std::get_if< Inv >( & e ) ; x && ! x->affects )
-   std::erase_if( v_ev , []( const Modification & y ) {
-    return( std::holds_alternative< BBRegionRestricted< Node ,
-                                                        Value > >( y ) ||
-            std::holds_alternative< BBRegionEnlarged< Node , Value > >( y ) ||
-            std::holds_alternative< Obj >( y ) ||
-            std::holds_alternative< Inv >( y ) );
-    } );
-  if( auto * x = std::get_if< Obj >( & e ) ; x && ! x->affects &&
-      ! v_ev.empty() )
-   if( auto * y = std::get_if< Obj >( & v_ev.back() ) ; y && ! y->affects ) {
-    if( y->correction && x->correction )
-     y->correction = [ a = std::move( y->correction ) ,
-                       b = std::move( x->correction ) ]( const Node & n )
-                       -> std::optional< Value > {
-      const std::optional< Value > c = a( n );
-      if( ! c )
-       return( std::nullopt );
-      const std::optional< Value > d = b( n );
-      if( ! d )
-       return( std::nullopt );
-      return( Value( *c + *d ) );
-      };
-    else
-     y->correction = nullptr;
-    return;
-    }
-  v_ev.push_back( std::move( e ) );
+  v_raw.push_back( std::move( e ) );
+  f_dirty = true;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
- std::vector< Modification > v_ev;              ///< the events
- std::size_t f_told = 0;                        ///< ... told, before merging
+ std::vector< Modification > v_raw;             ///< the events told
+ mutable std::vector< Modification > v_ev;      ///< ... coalesced
+ mutable bool f_dirty = false;                  ///< v_ev to compute again
+ std::size_t f_told = 0;                        ///< the events told
  Value f_z = BBValueTraits< Value >::infinity();  ///< the incumbent value
  std::optional< Node > f_node;                  ///< ... and its node
 
@@ -471,6 +590,37 @@ class BBBatch {
 /*--------------------------------------------------------------------------*/
 
 }  // end( namespace PBeFS_di_unipi_it )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------- THE COALESCING OF A BATCH ------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// \cond
+
+namespace ADS::mod
+{
+
+/// the net effect of a batch of ADS of the events of a B&B problem [see
+/// BBModifications.h]: the events as told, since the incumbent follows each
+/// of them (a change of the objective that a later invalidation of the
+/// bounds makes useless still drops it), and BBBatch coalesces them as
+/// they arrive
+
+template< class Node , class V >
+struct coalesce_traits< PBeFS_di_unipi_it::BBModifications< Node , V > > {
+
+ using Var = PBeFS_di_unipi_it::BBModification< Node , V >;  ///< an event
+
+ /// the events B
+ static std::vector< Var > coalesce( std::span< const Var > B ) {
+  return( std::vector< Var >( B.begin() , B.end() ) );
+  }
+
+ };  // end( struct( coalesce_traits ) )
+
+}  // end( namespace ADS::mod )
+
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 

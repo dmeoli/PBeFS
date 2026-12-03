@@ -1435,7 +1435,8 @@ smallest cost of the map when the grid was built.
 The events above are pulled by the search. The same changes are also pushed, at
 the moment they are made, to the searches attached to an *observable* domain,
 through the subjects of the typed modifications of ADS, as
-typed events declared in [`Modifications.h`][Modifications.h]:
+typed events declared in [`ModelEvents.h`][ModelEvents.h], with the static
+effects and role of the events of ADS:
 
 ```cpp
 template< class State , class Cost >
@@ -1466,20 +1467,32 @@ search backward of D$^*$ Lite moves its target and adds $h(a, b)$ to $k_m$,
 while the forward searches keep the start they were built with.
 
 `DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >` hold the subject of the
-policy `Obs` of ADS in a `DomainSubject`, which a copy of the domain does not
-copy (the copy has no observers), and tell a change of cost by `tell_edge()`,
-which builds the event of its direction. With `ADS::NoObservers`, the default, the subject is an
-empty member and the test that guards each event is false at compile time, so
-that the domain compiles to its code without observers. With
-`ADS::Dynamic<>`, `subject().attach( s )` attaches a search, and a change that
-nobody wants costs the test of a mask. A batch, `auto b = ADS::batch( g )`,
-collects the events until its end and then sends their net effect by the
-coalescing of Ramalingam and Reps [[144]](Z-bibliography.md#ref-144), which
-the specialization of `ADS::mod::coalesce_traits` for the list above gives: the changes of one edge
-become one, from the cost before the first to the cost after the last, typed
-by its net direction and dropped if it changes nothing; a state blocked and
-freed, or a goal added and removed, cancel; and the moves of the target become
-one. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
+policy `Obs` of ADS in a `DomainSubject` ([`Modifications.h`][Modifications.h]),
+the `ADS::mod::SubjectMember` of that policy, which a copy of the domain does
+not copy (the copy has no observers), and tell a change of cost by
+`tell_edge()`, which builds the event of its direction. With
+`ADS::NoObservers`, the default, the subject is an empty member and the test
+that guards each event is false at compile time, so that the domain compiles
+to its code without observers. With `ADS::Dynamic<>`,
+`subject().attach( s )` attaches a search, and a change that nobody wants
+costs the test of a mask. A batch, `auto b = ADS::batch( g )`, collects the
+events until its end and then sends their net effect by the coalescing of
+Ramalingam and Reps [[144]](Z-bibliography.md#ref-144), which the
+specialization of `ADS::mod::coalesce_traits` for the list above writes on
+`ADS::mod::coalesceByKey()` (the key of an event being its edge, its state,
+its goal or the target): the changes of one edge become one, from the cost
+before the first to the cost after the last, typed by its net direction and
+dropped if it changes nothing; a state blocked and freed, or a goal added and
+removed, cancel; and the moves of the target become one.
+
+The class of an event for a search, `search_effects_v< E >`, is a set of the
+bits of `SearchEffect`: `bounds_kept` (the lower bounds held by a search stay
+valid), `bounds_may_drop`, `incumbent_dropped` (the solution kept may become
+worse or infeasible), `data_only` and `forget`. An event may declare it;
+otherwise it follows from its effects, so that a rise of a cost keeps the
+lower bounds and may drop the incumbent, and a fall may drop the lower bounds
+and keeps the incumbent feasible. The events of the branch-and-bound declare
+theirs (section 13.12), and the repairs of both read it. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
 these events; hence an episode is, for the caller, a batch of changes on the
 domain followed by `solve()` on each search attached to it. The
 `GraphReplanner` of the Python package keeps one of these searches on a
@@ -1872,7 +1885,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:903-915`][HDLPAStar.h:903-915]).
+state is then frozen ([`HDLPAStar.h:949-961`][HDLPAStar.h:949-961]).
 
 ### The interface
 
@@ -2118,7 +2131,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1152-1219`][HDLPAStar.h:1152-1219]). We remark that the window
+([`HDLPAStar.h:1198-1265`][HDLPAStar.h:1198-1265]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2205,11 +2218,14 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1359-1397`][HDLPAStar.h:1359-1397]). A repair
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1443-1480`][HDLPAStar.h:1443-1480]). A repair
 that expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped
 and restarted; the workers check the expansions of all of them at each flush of
 their outboxes; before the first restart $\hat S$ is unknown, and no budget
-applies.
+applies. The choice is a recompute policy of ADS (the concept
+`ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as the
+events and $\hat S$ as the work of a computation from scratch, its
+`abandon()` is the budget, and its `record()` of a restart updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2501,13 +2517,14 @@ heuristic is computed once per state stored.
 [HDAStar.h:561-581]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L561-L581
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1152-1219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1152-L1219
-[HDLPAStar.h:1359-1397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1359-L1397
-[HDLPAStar.h:903-915]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L903-L915
+[HDLPAStar.h:1198-1265]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1198-L1265
+[HDLPAStar.h:1443-1480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1443-L1480
+[HDLPAStar.h:949-961]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L949-L961
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h
 [LPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/LPAStar.h
+[ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
 [Modifications.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Modifications.h
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h

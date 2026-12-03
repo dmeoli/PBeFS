@@ -338,6 +338,85 @@ void check_clique_cover( void )
         "strict children" );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// an incremental B&B attached to the subject of the problem q, of the
+// policy ADS::Dynamic<>, against one told the events that the setters
+// return: the same values, bounds, evaluations and leaves after each batch,
+// the batches of ADS of the odd rounds coalesced; the class of the events
+
+template< class Q , class Change >
+void check_observed( Q & q , const BasicParallelBBOptions< bb_value_t< Q > >
+                     & o , std::size_t rounds , std::uint64_t seed ,
+                     const std::string & name , Change && change )
+{
+ using Inc = IncrementalBranchAndBound< Q , ADS::ThreadPool >;
+ Inc told( q , o ) , seen( q , o );
+ q.subject().attach( seen );
+ std::mt19937_64 gen( seed );
+ bool same = true;
+ for( std::size_t r = 0 ; r <= rounds ; ++r ) {
+  if( r > 0 ) {
+   std::vector< typename Q::Modification > ev;
+   if( r % 2 ) {
+    auto b = ADS::batch( q );
+    ev = change( gen );
+    }
+   else
+    ev = change( gen );
+   for( const auto & e : ev )
+    told.on( e );
+   }
+  const auto x = told.solve();
+  const auto y = seen.solve();
+  same = same && ( x.value == y.value ) && ( x.bound == y.bound ) &&
+         ( x.stats.evaluated == y.stats.evaluated ) &&
+         ( told.size() == seen.size() );
+  }
+ check( same , name + ": an incremental B&B attached to the subject of the "
+        "problem, " + std::to_string( rounds ) + " batches" );
+ }
+
+static void check_subjects( void )
+{
+ using N = Knapsack::node_type;
+ static_assert( ( search_effects_v< BBRegionRestricted< N > > &
+                  SearchEffect::bounds_kept ) &&
+                ( search_effects_v< BBRegionEnlarged< N > > &
+                  SearchEffect::bounds_may_drop ) &&
+                ( search_effects_v< BBBoundsInvalidated< N > > &
+                  SearchEffect::forget ) &&
+                ( search_effects_v< BBNodesUpdated< N > > &
+                  SearchEffect::data_only ) &&
+                ( search_effects_v< EdgeCostRaised< int , int > > ==
+                  ( SearchEffect::bounds_kept |
+                    SearchEffect::incumbent_dropped ) ) &&
+                ( search_effects_v< EdgeCostLowered< int , int > > ==
+                  SearchEffect::bounds_may_drop ) ,
+                "the class of the events for a search" );
+ static_assert( std::is_empty_v< ADS::mod::SubjectMember< ADS::NoObservers ,
+                Knapsack::modifications > > , "no subject, no cost" );
+ ParallelBBOptions o;
+ o.threads = 1;
+ BasicKnapsack< double , ADS::Dynamic<> > kp =
+  BasicKnapsack< double , ADS::Dynamic<> >::random( 1 , 30 , 100 , 5 );
+ kp.explicit_children = true;
+ check_observed( kp , o , 6 , 5 , "knapsack" , [ & ]( auto & g ) {
+  return( kp.random_changes( g , 2 ) );
+  } );
+ BasicParallelBBOptions< int > oi;
+ oi.threads = 1;
+ BasicMaxClique< ADS::Dynamic<> > mc( BitGraph::random( 50 , 50 , 6 ) );
+ mc.strict_children = true;
+ check_observed( mc , oi , 5 , 6 , "clique" , [ & ]( auto & g ) {
+  return( mc.random_changes( g , 80 ) );
+  } );
+ BasicFlowshop< ADS::Dynamic<> > f = BasicFlowshop< ADS::Dynamic<> >::random(
+                                      7 , 4 , 7 );
+ check_observed( f , oi , 5 , 7 , "flowshop" , [ & ]( auto & g ) {
+  return( f.random_changes( g , 2 ) );
+  } );
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -350,6 +429,7 @@ void test_bb_incremental( const std::string & )
 {
  check_batch();
  check_clique_cover();
+ check_subjects();
  std::uint64_t seed = 11;
  for( const Selection sel : { Selection::best_first , Selection::depth_first ,
                               Selection::plunging } )

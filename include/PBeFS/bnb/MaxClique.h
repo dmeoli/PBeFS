@@ -590,13 +590,17 @@ inline BitGraph BitGraph::by_color_sort( std::vector< std::size_t > & order ,
  }
 
 /*--------------------------------------------------------------------------*/
-/*---------------------------- CLASS MaxClique -----------------------------*/
+/*-------------------------- CLASS BasicMaxClique --------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the maximum clique of a graph, by the bound of a greedy coloring, or of
 /// a partial coloring enlarged by the infra-chromatic or the partial
-/// maximum satisfiability reasoning [see Bound]
+/// maximum satisfiability reasoning [see Bound]; the events of
+/// remove_edge() are also told to the observers of subject(), a subject of
+/// the policy Obs of ADS (none with ADS::NoObservers, the default, at no
+/// cost)
 
-struct MaxClique {
+template< class Obs = ADS::NoObservers >
+struct BasicMaxClique {
 
  using value_type = int;          ///< the type of the values
 
@@ -636,10 +640,10 @@ struct MaxClique {
  std::size_t start_moves = 1000;   ///< ... the moves of its local search
  std::uint64_t start_seed = 1;     ///< ... and its seed
 
- MaxClique( void ) = default;
+ BasicMaxClique( void ) = default;
 
  /// the problem of the graph h, renumbered in the order o
- explicit MaxClique( const BitGraph & h , Order o = Order::degree )
+ explicit BasicMaxClique( const BitGraph & h , Order o = Order::degree )
   : g( o == Order::min_width ? h.by_min_width( label ) :
        o == Order::degree_sum ? h.by_degree_sum( label ) :
        o == Order::color_sort ? h.by_color_sort( label ) :
@@ -761,7 +765,7 @@ struct MaxClique {
  /// the children of an evaluated node, the last colored first; the cursor
  /// refers to the node, which must outlive it
  struct Cursor {
-  const MaxClique * mc;
+  const BasicMaxClique * mc;
   const node_type * n;
   BitSet p;
   std::size_t k;
@@ -799,7 +803,7 @@ struct MaxClique {
  /// the evaluator of a worker, which colors with the incumbent of
  /// cutoff( z ) [see evaluate( n , z )]
  struct Worker {
-  const MaxClique * mc;
+  const BasicMaxClique * mc;
   int z = 0;
   void cutoff( int v ) { z = v; }
   BasicEvaluation< int > evaluate( node_type & n ) const {
@@ -854,6 +858,7 @@ struct MaxClique {
                    };
                   return( in( u ) && in( v ) );
                   } } );
+  detail::bb_tell( f_sub , ev );
   return( ev );
   }
 
@@ -1116,7 +1121,30 @@ struct MaxClique {
   return( false );
   }
 
- };  // end( struct( MaxClique ) )
+ public:
+
+ /// the events of the problem, which remove_edge() also tells to the observers of
+ /// subject()
+ using modifications = BBModifications< node_type , int >;
+
+ /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]
+ using Subject = typename ADS::mod::SubjectMember< Obs ,
+                                                   modifications >::Subject;
+
+ /// the subject, to attach the observers (e.g., an incremental search)
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+ private:
+
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Obs , modifications > f_sub;
+
+ };  // end( struct( BasicMaxClique ) )
+
+/// the problem with no subject, as most callers use it
+
+using MaxClique = BasicMaxClique<>;
 
 /*--------------------------------------------------------------------------*/
 

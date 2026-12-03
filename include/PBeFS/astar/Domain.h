@@ -45,6 +45,8 @@
 
 #include <vector>
 
+#include "PBeFS/core/ModelEvents.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
@@ -56,37 +58,8 @@ namespace PBeFS_di_unipi_it
 {
 
 /*--------------------------------------------------------------------------*/
-/*--------------------------------- EVENTS ---------------------------------*/
+/*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the cost of the edge ( u , v ) changed from from to to
-/** An absent edge costs \f$ \infty \f$ [see infinite_cost()], so that an
- * edge that appears is a change from \f$ \infty \f$ and one that
- * disappears a change to \f$ \infty \f$, and a state blocked or freed is
- * the change of each edge into it and out of it [see Ramalingam and Reps,
- * TR 1087, 1992, footnote 1]. The old cost is in the event because the
- * Domain no longer knows it, and because the repair of an incremental
- * search treats a decrease in \f$ O( 1 ) \f$ and an increase only when the
- * edge was the one of the parent [see figure 7 of Koenig, Likhachev and
- * Furcy, AIJ 2004]. */
-
-template< class State , class Cost >
-struct EdgeCostChanged {
- State u;                                         ///< the tail
- State v;                                         ///< the head
- Cost from;                                       ///< the cost before
- Cost to;                                         ///< the cost after
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the state t became a goal (added) or stopped being one
-
-template< class State >
-struct GoalChanged {
- State t;                                         ///< the state
- bool added;                                      ///< whether now a goal
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the direction of the changes of costs that a Domain makes: an
 /// incremental search compiles out the repair of the direction that never
 /// happens

@@ -417,10 +417,10 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:725`][Domain.h:725]). Its argument
+template `for_each_child` ([`Domain.h:698`][Domain.h:698]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
-`no_op` (the value 255, [`Domain.h:340`][Domain.h:340]) is the operator
+`no_op` (the value 255, [`Domain.h:313`][Domain.h:313]) is the operator
 of $s_0$, which no move generated. When the problem knows its operators
 (the refinement `OperatorDomain` of [§1.5](#sec-1-5)), the procedure
 passes to each successor its operator and skips the move back to the
@@ -456,7 +456,7 @@ over MPI.
 
 All the searches of the library are class or function templates over the
 problem, which is a type satisfying the C++20 concept `Domain` of
-[`Domain.h:169`][Domain.h:169] or one of its refinements. Since all the
+[`Domain.h:142`][Domain.h:142] or one of its refinements. Since all the
 calls are resolved at compile time, the inner loop of a search pays no
 virtual call, which is one of the choices of a "fast" implementation
 recommended by Burns et al. [[4]](Z-bibliography.md#ref-4). A refinement
@@ -468,7 +468,7 @@ that use them are drawn in [Figure 1.5](#fig-1-5).
 
 ### The concept Domain
 
-A type `D` is a `Domain` ([`Domain.h:169`][Domain.h:169]) if it has
+A type `D` is a `Domain` ([`Domain.h:142`][Domain.h:142]) if it has
 
 * a regular `state_type`, i.e., one that is copyable and compared with
   `==`, and an arithmetic `cost_type`, the type of $g$, $h$ and the edge
@@ -594,25 +594,25 @@ the states into *nblocks*, and PA$^*$SE ([Chapter
 pairwise heuristic proves independent. In the order of
 [Figure 1.5](#fig-1-5), the refinements are the following.
 
-* `FeatureDomain` ([`Domain.h:193`][Domain.h:193]) describes a state as a set
+* `FeatureDomain` ([`Domain.h:166`][Domain.h:166]) describes a state as a set
   of propositions taken from a universe of `num_features()` features, and
   `for_each_feature( s , f )` calls `f( i )` for each feature $i$ that
   holds in $s$; the Zobrist hashing of HDA$^*$[Z] needs no more than this
   [[2]](Z-bibliography.md#ref-2).
-* `IncrementalFeatureDomain` ([`Domain.h:209`][Domain.h:209]) also gives, by
+* `IncrementalFeatureDomain` ([`Domain.h:182`][Domain.h:182]) also gives, by
   `for_each_feature_change( s , t , f )`, the features that hold in
   exactly one of $s$ and its successor $t$; the Zobrist key of $t$ is then
   computed from that of $s$ in as many lookups as the features that the
   move changes ([Proposition 9.15](09-hash-distributed.md#prop-9-15)).
-* `AbstractFeatureDomain` ([`Domain.h:221`][Domain.h:221]) adds a projection
+* `AbstractFeatureDomain` ([`Domain.h:194`][Domain.h:194]) adds a projection
   `abstract_feature( i )` of the features onto `num_abstract_features()`
   abstract ones, the projection of the Abstract Zobrist hashing of
   HDA$^*$[AZ] [[5]](Z-bibliography.md#ref-5).
-* `AbstractStateDomain` ([`Domain.h:267`][Domain.h:267]) maps a state to an
+* `AbstractStateDomain` ([`Domain.h:240`][Domain.h:240]) maps a state to an
   abstract state, coded as an integer by `abstract_state( s )`, which AHDA$^*$
   uses to keep the successors of a state on the same worker
   [[3]](Z-bibliography.md#ref-3).
-* `NBlockDomain` ([`Domain.h:281`][Domain.h:281]) partitions the state space by
+* `NBlockDomain` ([`Domain.h:254`][Domain.h:254]) partitions the state space by
   an abstraction into `num_nblocks()` nblocks, `nblock( s )` being the
   nblock of $s$, and enumerates by `for_each_nblock_successor( b , f )` the
   abstract successors of the nblock $b$, i.e., its duplicate detection
@@ -620,15 +620,15 @@ pairwise heuristic proves independent. In the order of
   [[3]](Z-bibliography.md#ref-3); the two conditions that the
   abstraction must satisfy are those of
   [Definition 11.1](11-safepbnf.md#def-11-1).
-* `PairwiseDomain` ([`Domain.h:295`][Domain.h:295]) gives a heuristic
+* `PairwiseDomain` ([`Domain.h:268`][Domain.h:268]) gives a heuristic
   `pairwise_heuristic( s , t )` between any two states, which must be
   forward-backward consistent, as PA$^*$SE
   [[6]](Z-bibliography.md#ref-6) requires.
-* `OperatorDomain` ([`Domain.h:356`][Domain.h:356]) knows the operator by which
+* `OperatorDomain` ([`Domain.h:329`][Domain.h:329]) knows the operator by which
   a state was generated: its second `for_each_successor( s , h_s , op , f )`
   skips the successor reached by the inverse of `op`, and passes to `f` the
   operator of each successor ([Lemma 1.8](#lem-1-8)).
-* `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]) gives an injective map
+* `PerfectHashDomain` ([`Domain.h:401`][Domain.h:401]) gives an injective map
   `perfect_hash( s )` of the states into the integers, which the work
   distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
   reduces modulo $p$ (see [Chapter 3](03-data-structures.md#ch-3) for
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:702`][Domain.h:702]), which is an empty type when `D` is not
+([`Domain.h:675`][Domain.h:675]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -1385,18 +1385,18 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L169
-[Domain.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L193
-[Domain.h:209]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L209
-[Domain.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L221
-[Domain.h:267]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L267
-[Domain.h:281]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L281
-[Domain.h:295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L295
-[Domain.h:340]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L340
-[Domain.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L356
-[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
-[Domain.h:702]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L702
-[Domain.h:725]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L725
+[Domain.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L142
+[Domain.h:166]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L166
+[Domain.h:182]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L182
+[Domain.h:194]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L194
+[Domain.h:240]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L240
+[Domain.h:254]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L254
+[Domain.h:268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L268
+[Domain.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L313
+[Domain.h:329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L329
+[Domain.h:401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L401
+[Domain.h:675]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L675
+[Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

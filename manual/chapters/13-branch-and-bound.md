@@ -2367,7 +2367,30 @@ rules. The class `BBBatch` keeps the events and computes this composition,
 applying all of them to a leaf in one pass over the tree when the next search
 starts. Before that, as in the combining of Ramalingam and
 Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
-makes useless and merges those that compose into one.
+makes useless and merges those that compose into one, the merging being the
+coalescing by key of ADS (`ADS::mod::coalesceByKey()`, the key of a
+`BBObjectiveChanged` of all the nodes being the run of such events it belongs
+to).
+
+Each event has the static effects and role of the events of ADS and its class
+for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
+13.2: `BBRegionRestricted` keeps the bounds and may drop the incumbent, a
+`BBRegionEnlarged` or a `BBObjectiveChanged` may drop the bounds (the second
+also the incumbent), a `BBBoundsInvalidated` forgets them, the events of the
+incumbent keep the bounds, and `BBNodesUpdated` changes only data; hence
+`BBBatch::restricting()`, the case (ii) of [Proposition 13.24](#prop-13-24),
+is a batch none of whose events may drop the bounds. Their list is
+`BBModifications< Node , V >`, and `BBModification` is its variant. A problem
+may hold a subject of ADS of that list, as the domains of section 6.8 do:
+`BasicKnapsack< V , Obs >`, `BasicMaxClique< Obs >` and `BasicFlowshop< Obs >`
+(of which `Knapsack`, `MaxClique` and `Flowshop` are the instances without
+observers, at no cost) tell the events that their setters return to the
+observers of `subject()`, and `IncrementalBranchAndBound` is such an observer
+(`kp.subject().attach( inc )`), with an `on()` for each event that never
+throws (the kept tree is dropped, and the next search is from the root, if an
+event cannot be kept). Since the incumbent follows each event as it is
+reported, a batch of ADS hands these events over as they were told, and
+`BBBatch` coalesces them.
 
 <a id="prop-13-26"></a>**Proposition 13.26** (The coalescing). A
 `BBBoundsInvalidated` of all the nodes may drop the events (M1) to (M4)
@@ -2425,7 +2448,10 @@ their ancestors. For this reason, line 11 restarts from the root, with the
 incumbent $z_0$, when $S$ has more leaves than $\rho$ times the nodes $E$
 evaluated by the last search from the root ($\rho$ is set by `set_restart()`,
 1 by default, and 0 never restarts), much as an incremental search of a graph
-falls back to a search from scratch when "too much" changes. We remark that
+falls back to a search from scratch when "too much" changes. The test of
+line 11 is that of a recompute policy of ADS (the concept `ADS::ReoptPolicy`),
+`BBRestartPolicy` by default, whose events are the leaves of $S$ and whose
+size is $E$; `set_policy()` replaces it. We remark that
 the test is (arguably) a rather crude guess, since neither cost is known in
 advance. Also, `repair_stats()` gives the counters of the last repair
 (`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown
@@ -5128,6 +5154,7 @@ the parallel searches meet the order of "expensive" nodes.
 [Knapsack.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Knapsack.h
 [MaxClique.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MaxClique.h
 [MaxCommonSubgraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MaxCommonSubgraph.h
+[ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [MPIBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h#L107
 [MPIBranchAndBound.h:175]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h#L175

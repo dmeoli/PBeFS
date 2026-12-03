@@ -60,7 +60,7 @@ ASB_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,open,'
                'status,cost,expanded,reexpanded,generated,duplicates,sent,'
                'messages,stored,LB,CO,seconds,weight,bound,paths,evaluated,'
                'iterations,LBstored,SO,estCO,estLB,sparsity,effesti,'
-               'chosen').split(',')
+               'chosen,layout,bytes,sent_bytes').split(',')
 PDB_COLUMNS = ('instance,heur,enc,compress,blank,reflect,algo,threads,status,'
                'cost,expanded,reexpanded,generated,seconds').split(',')
 PREFIX = ('id,bench,code,variant,inst,cores,place,rep,kind,host,exit,wall,'
@@ -211,7 +211,13 @@ def last_csv(text, columns):
 
 
 def p_astarbench(text):
-    return last_csv(text, ASB_COLUMNS)
+    """the last row of AStarBench by the header it prints, so that a column
+    it adds does not lose the row; the columns it does not print stay
+    empty, and those not in ASB_COLUMNS are left out"""
+    head = next((line for line in reversed(text.splitlines())
+                 if line.startswith('domain,instance,')), None)
+    r = last_csv(text, head.split(',') if head else ASB_COLUMNS)
+    return r and {k: v for k, v in r.items() if k in ASB_COLUMNS}
 
 
 def p_pdbbench(text):

@@ -64,12 +64,19 @@ void test_astar( const std::string & data )
 // A* on d in both layouts [see NodeLayout] and both OPEN lists: the cost
 // cost, the path valid, rebuilt backward with the compact one, the same
 // expansions, successors, duplicates and nodes, the compact one in fewer
-// bytes
+// bytes when its nodes or its places of CLOSED are smaller (the nodes of a
+// Domain that is not reversible keep the parent, and the structures of the
+// standard library and of Boost have one table for both places), and in as
+// many otherwise
 
 template< class D >
 static void check_layouts( const D & d , cost_t< D > cost ,
                            const std::string & what )
 {
+ using NodeT = Node< state_t< D > , cost_t< D > >;
+ constexpr bool smaller = ReversibleDomain< D > ||
+  ( ! std::is_same_v< closed_table_t< NodeT , ClosedSlots::index > ,
+                      closed_table_t< NodeT , ClosedSlots::wide > > );
  for( OpenKind k : { OpenKind::buckets , OpenKind::heap } ) {
   const std::string tag = what + ( k == OpenKind::heap ? ", heap" : "" );
   const auto c = astar( d , k , {} , NodeLayout::compact );
@@ -81,8 +88,11 @@ static void check_layouts( const D & d , cost_t< D > cost ,
          ( c.stats.duplicates == w.stats.duplicates ) &&
          ( c.stats.stored == w.stats.stored ) ,
          tag + ": the same counts in both layouts" );
-  check( ( c.stats.bytes > 0 ) && ( c.stats.bytes < w.stats.bytes ) ,
-         tag + ": fewer bytes in the compact layout" );
+  check( ( c.stats.bytes > 0 ) &&
+         ( smaller ? c.stats.bytes < w.stats.bytes
+                   : c.stats.bytes == w.stats.bytes ) ,
+         tag + ( smaller ? ": fewer bytes in the compact layout"
+                         : ": as many bytes in both layouts" ) );
   }
  }
 

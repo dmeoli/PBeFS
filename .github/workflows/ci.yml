@@ -339,6 +339,7 @@ jobs:
             flags: -fsanitize=address,undefined -fno-omit-frame-pointer
             cflags: -fsanitize=address,undefined -fno-omit-frame-pointer
             tests: -E mpi
+            jobs: 1
           # TSan on the searches of the C++ threads and of FastFlow: the
           # OpenMP runtime of gcc is not instrumented, and would give false
           # positives
@@ -348,6 +349,7 @@ jobs:
             flags: -fsanitize=thread
             cflags: -fsanitize=thread -Wno-tsan
             tests: -R "thread|fastflow|limits"
+            jobs: 2
     steps:
       - uses: actions/checkout@v4
       - name: Configure
@@ -357,10 +359,12 @@ jobs:
           -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           -DCMAKE_C_FLAGS="${{ matrix.cflags }}"
           -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.flags }}"
-      # two units at a time: one of the tester takes up to 7 GB under the
-      # sanitizers, and the runner has 16 GB
+      # one unit at a time under ASan and UBSan, two under TSan: the units
+      # of the tester take up to 7 GB under ASan and UBSan and more since
+      # the round, and two of them at once exhaust the 16 GB of the runner,
+      # which then loses its connection
       - name: Build
-        run: cmake --build build -j 2
+        run: cmake --build build -j ${{ matrix.jobs }}
       - name: Test
         env:
           # the lock-free queues of FastFlow and a leak of its blocking mode

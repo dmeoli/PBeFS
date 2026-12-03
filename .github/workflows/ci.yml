@@ -528,8 +528,10 @@ jobs:
       - name: Install
         shell: bash
         run: |
-          # all the targets, since the install rules of the Lace that
-          # Sylvan downloads take libraries the module does not link
+          # all the targets but the tests, which take longer than the job
+          # on a runner of 2 cores, since the install rules of the Lace
+          # that Sylvan downloads take libraries the module does not link
+          cmake -S . -B build -DPBEFS_BUILD_TESTS=OFF
           cmake --build build
           cmake --install build
           test -f inst/include/PBeFS/modules/PBeFS.cppm

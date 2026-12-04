@@ -13,11 +13,12 @@ the compact layout and of the sorted DDD-A*.
                     DDD-A* (largest and least g)
     memory_chart    the bytes of each search, with its expansions
 
-A state gives the peg of each disk, 0 the smallest. The disks, stacked, take
-a scale of the primary, the largest the darkest; the disk just moved is
-gold, cased in the ink. The heuristics, a bar each, are stacked too, and
-the distance that remains is the gold mark across them. In the summary and
-in the charts the A* searches take the primary and the sorted DDD-A* the
+A state gives the peg of each disk, 0 the smallest. A frame has a panel per
+heuristic, as the views of the other games; the disks, stacked, take a
+scale of the primary, the largest the darkest, and the disk just moved is
+gold, cased in the ink. The bars of the heuristics are stacked too, and
+the moves that remain are a gold tick on each. In the summary and in the
+charts the A* searches take the primary and the sorted DDD-A* the
 complement, their variants the tints [see :mod:`pbefs.palette`].
 """
 
@@ -125,98 +126,113 @@ def _pegs(out, p, pegs, disks, x0, y0, w, h, moving=None):
         _text(out, p, cx, base + 26, f"peg {q}", 13, p["muted"])
 
 
-def _summary(out, p, s: HanoiStudy, W):
-    """The expansions of A* with each heuristic, and the bytes of the
-    searches compared, with what the sorted DDD-A* saves."""
-    y = 60
-    _text(out, p, 24, y, "A*: states expanded with each heuristic", 17,
-          weight="bold", anchor="start")
-    exp = [int(r.stats["expanded"]) for r in s.by_heuristic]
-    bars = pal.stacked(len(exp), _MODE["mode"])
-    top = max(exp)
-    for k, (n, e) in enumerate(zip(s.names, exp)):
-        yy = y + 22 + 30 * k
-        _text(out, p, 24, yy + 16, n, 15, anchor="start")
-        wd = (W - 400) * e / top
-        out.append(f'<rect x="220" y="{yy}" width="{wd:.1f}" height="20" '
-                   f'fill="{bars[k]}"/>')
-        _text(out, p, 228 + wd, yy + 16, f"{e}", 15, anchor="start")
-    y += 22 + 30 * len(exp) + 40
-    if s.by_memory:
-        _text(out, p, 24, y, f"memory with {s.names[1]}: bytes (and states "
-              "expanded)", 17, weight="bold", anchor="start")
-        cols = _families([r.algorithm for r in s.by_memory])
-        mem = [_bytes(r) for r in s.by_memory]
-        top = max(mem)
-        for k, r in enumerate(s.by_memory):
-            yy = y + 22 + 30 * k
-            _text(out, p, 24, yy + 16, r.algorithm, 15, anchor="start")
-            wd = (W - 460) * mem[k] / top
-            out.append(f'<rect x="250" y="{yy}" width="{wd:.1f}" '
-                       f'height="20" fill="{cols[k]}"/>')
-            _text(out, p, 258 + wd, yy + 16,
-                  f"{_human(mem[k])} ({int(r.stats['expanded'])})", 15,
-                  anchor="start")
-        y += 22 + 30 * len(mem) + 16
-        wide, compact, ddd = mem[0], mem[1], mem[2]
-        _text(out, p, 24, y + 10,
-              f"the compact layout takes {compact / wide:.0%} of the wide "
-              f"one, the sorted DDD-A* (largest g) {ddd / compact:.0%} of "
-              "the compact A*,", 15, anchor="start")
-        _text(out, p, 24, y + 32,
-              "expanding the same layers f below the optimum; with the "
-              "least g it expands the whole last layer", 15, anchor="start")
-        y += 50
-    return y
+def _bar_rows(out, p, names, values, colors_, top, y0, mark=None,
+              fmt=str, x1=None):
+    """A bar per row from y0, the name on the left and the value on the
+    right; mark, if given, is a gold tick at that value on every row, and
+    the value is written beyond both the bar and the tick; the bars start
+    at x1, by default where the longest name ends."""
+    x1, x2 = x1 or max(190, 40 + 8 * max(len(n) for n in names)), 760
+    for k, (n, v) in enumerate(zip(names, values)):
+        y = y0 + k * 30
+        _text(out, p, 24, y + 16, n, 15, anchor="start")
+        wd = (x2 - x1) * v / top
+        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
+                   f'fill="{colors_[k]}"/>')
+        end = wd
+        if mark is not None:
+            xm = x1 + (x2 - x1) * mark / top
+            for color, width in ((p["ink"], 6), (p["gold"], 3)):
+                out.append(f'<line x1="{xm:.1f}" y1="{y - 3}" x2="{xm:.1f}" '
+                           f'y2="{y + 23}" stroke="{color}" '
+                           f'stroke-width="{width}"/>')
+            end = max(wd, xm - x1 + 4)
+        _text(out, p, x1 + end + 8, y + 16, fmt(v), 15, anchor="start")
+    return y0 + len(values) * 30
 
 
 def hanoi_svg(s: HanoiStudy, j: int) -> str:
-    """Move j of the solution (the summary after the last one): the pegs,
-    the disk just moved in gold, and, on the right, the heuristics of the
-    state against the moves that remain."""
-    p, W = colors(), 960
-    out = []
-    if j > s.moves:
-        y = _summary(out, p, s, W)
-        _text(out, p, W - 24, y + 14,
-              f"{s.hanoi.disks} disks: {s.moves} moves, the least of "
-              f"Frame-Stewart ({frame_stewart(s.hanoi.disks)})", 14,
-              p["muted"], anchor="end")
-        return svg_page("".join(out), W, y + 30, W)
-    pegs = s.path[j]
+    """Move j of the solution (the summary after the last one): a panel per
+    heuristic over the whole width, the pegs with the disk just moved in
+    gold; under the panels the heuristic of the state and the expansions
+    of A* with it, and a bar per heuristic of its value on the state
+    (stacked, a scale) against the moves that remain (the gold tick); the
+    summary gives the expansions of A* with each heuristic and the memory
+    of the searches."""
+    p, mode = colors(), _MODE["mode"]
+    n, W = len(s.names), 960
+    col = W / n
+    summary = j > s.moves
+    jj = min(j, s.moves)
+    pegs = s.path[jj]
     moving = None
-    if j > 0:
-        diff = [d for d in range(s.hanoi.disks) if s.path[j - 1][d] != pegs[d]]
-        moving = diff[0] if diff else None
-    _text(out, p, 24, 34, f"move {j} of {s.moves}", 20, weight="bold",
-          anchor="start")
-    _pegs(out, p, pegs, s.hanoi.disks, 16, 50, 560, 300, moving)
-    x0, x1 = 610, W - 24
-    left = s.moves - j
-    _text(out, p, x0, 34, "the heuristics of this state", 17,
-          weight="bold", anchor="start")
-    bars = pal.stacked(len(s.names), _MODE["mode"])
-    scale = (x1 - x0 - 120) / max(1, s.moves)
-    for k, n in enumerate(s.names):
-        y = 70 + 52 * k
-        h = s.values[k][j]
-        _text(out, p, x0, y + 15, n, 15, anchor="start")
-        out.append(f'<rect x="{x0 + 110}" y="{y}" width="{h * scale:.1f}" '
-                   f'height="22" fill="{bars[k]}"/>')
-        _text(out, p, x0 + 116 + h * scale, y + 16, f"{h:g}", 14,
-              anchor="start")
-    xm = x0 + 110 + left * scale
-    ys, ye = 60, 70 + 52 * len(s.names) - 18
-    out.append(f'<line x1="{xm:.1f}" y1="{ys}" x2="{xm:.1f}" y2="{ye}" '
-               f'stroke="{p["ink"]}" stroke-width="6"/>')
-    out.append(f'<line x1="{xm:.1f}" y1="{ys}" x2="{xm:.1f}" y2="{ye}" '
-               f'stroke="{p["gold"]}" stroke-width="3"/>')
-    _text(out, p, xm, ye + 18, f"{left} moves left", 13, p["muted"])
-    yl = _legend(out, p, [("disks, smallest to largest",
-                           pal.stacked(3, _MODE["mode"])[1]),
-                          ("the disk just moved, the moves left",
-                           p["gold"])], 412, W)
-    return svg_page("".join(out), W, yl + 18, W)
+    if 0 < j <= s.moves:
+        moving = next(d for d in range(s.hanoi.disks)
+                      if s.path[j - 1][d] != pegs[d])
+    exp = [int(r.stats["expanded"]) for r in s.by_heuristic]
+    left = s.moves - jj
+    out = []
+    pw, ph, y0 = col - 24, 190, 44
+    for k in range(n):
+        x0 = k * col + 12
+        _text(out, p, k * col + col / 2, 30, f"A*, {s.names[k]}", 20,
+              weight="bold")
+        _pegs(out, p, pegs, s.hanoi.disks, x0, y0, pw, ph, moving)
+        y = y0 + ph + 60
+        h = s.values[k][jj]
+        if summary:
+            _text(out, p, k * col + col / 2, y,
+                  f"{exp[k]} expansions, {s.moves} moves")
+            _text(out, p, k * col + col / 2, y + 22,
+                  f"h of the start {s.values[k][0]:g} of {s.moves}",
+                  fill=p["muted"])
+        else:
+            _text(out, p, k * col + col / 2, y,
+                  f"this move: h = {h:g}, {left} moves left")
+            _text(out, p, k * col + col / 2, y + 22,
+                  f"A* expands {exp[k]} states with it", fill=p["muted"])
+    y = y0 + ph + 60 + 48
+    bars = pal.stacked(n, mode)
+    legend = [("disks, the largest the darkest", pal.stacked(3, mode)[1])]
+    if summary:
+        heur = [f"A*, {m}" for m in s.names]
+        names = [r.algorithm for r in s.by_memory]
+        x1 = max(190, 40 + 8 * max(len(m) for m in heur + names))
+        y = _bar_rows(out, p, heur, exp, bars, max(exp), y, x1=x1)
+        if s.by_memory:
+            mem = [_bytes(r) for r in s.by_memory]
+            y = _bar_rows(out, p, names, mem, _families(names), max(mem),
+                          y + 16, fmt=_human, x1=x1)
+            legend += [("A*", _families(["A*"])[0]),
+                       ("sorted DDD-A*", _families(["sorted"])[0])]
+    else:
+        y = _bar_rows(out, p, [f"h, {m}" for m in s.names],
+                      [s.values[k][jj] for k in range(n)], bars,
+                      max(1, s.moves), y, mark=left, fmt=lambda v: f"{v:g}")
+        legend += [("the disk just moved, the moves left", p["gold"])]
+    yl = _legend(out, p, legend, y + 22, W) + 30
+    if summary:
+        if s.by_memory:
+            mem = [_bytes(r) for r in s.by_memory]
+            for line in (
+                    f"the compact layout takes {mem[1] / mem[0]:.0%} of the "
+                    f"bytes of the wide one, the sorted DDD-A* with the "
+                    f"largest g {mem[2] / mem[1]:.0%} of the compact A*,",
+                    "expanding the same layers f below the optimum; with "
+                    "the least g it expands the whole last layer"):
+                _text(out, p, 24, yl, line, 14, anchor="start")
+                yl += 22
+        line = (f"{s.hanoi.disks} disks: {s.moves} moves, the least of "
+                f"Frame-Stewart ({frame_stewart(s.hanoi.disks)})")
+    else:
+        if moving is None:
+            line = f"the start: {s.hanoi.disks} disks on the peg 0"
+        else:
+            line = (f"move {j} of {s.moves}: the disk {moving + 1} from the "
+                    f"peg {s.path[j - 1][moving]} to the peg "
+                    f"{pegs[moving]}")
+    _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
+    return svg_page("".join(out), W, yl + 14, W)
 
 
 def hanoi_player(s: HanoiStudy, speed: float = 1.5):

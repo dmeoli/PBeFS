@@ -125,10 +125,11 @@ in gold at the end.
 <img src="docs/images/hanoi.gif" width="760"
      alt="The Towers of Hanoi with four pegs, heuristics and memory">
 
-The 33 moves of 8 disks on four pegs, with the pattern databases of the
-4 smallest and of the 4 largest disks, and the larger of two such sums,
-against the moves that remain; at the end, the states that A* expands with
-each heuristic and the bytes of A* and of the sorted DDD-A*.
+The 33 moves of 8 disks on four pegs, a panel per heuristic of A* (blind,
+the pattern databases of the 4 smallest and of the 4 largest disks, and the
+larger of two such sums), each with its value on the state against the
+moves that remain; at the end, the states that A* expands with each
+heuristic and the bytes of A* and of the sorted DDD-A*.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

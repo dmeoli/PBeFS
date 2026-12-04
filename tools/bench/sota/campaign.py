@@ -94,7 +94,76 @@ ESTIMATE = {
     ('msa', 'pbefs'): 60.0, ('msa', 'hda'): 120.0,
     ('movingai', 'pbefs'): 0.05, ('movingai', 'hog2'): 0.05,
     ('rubik', 'pbefs'): 2037.0,
+    ('korf100-ddd', 'pbefs'): 6.0, ('lpaworld', 'pbefs'): 2.0,
+    ('clique', 'pbefs'): 120.0, ('clique', 'clisat'): 60.0,
+    ('bnb', 'pbefs'): 30.0, ('bnb-inc', 'pbefs'): 60.0,
 }
+
+
+# the DIMACS graphs of the maximum clique, as in the tables of CliSAT (San
+# Segundo et al., EJOR 2023) and of the papers it compares with, with the
+# timeout of a run in seconds (the hard ones get more)
+CLIQUES = {
+    'brock200_1': 600, 'brock200_2': 600, 'brock200_3': 600,
+    'brock200_4': 600, 'brock400_1': 7200, 'brock400_2': 7200,
+    'brock400_3': 7200, 'brock400_4': 7200, 'C125.9': 600,
+    'gen200_p0.9_44': 3600, 'gen200_p0.9_55': 3600, 'hamming8-4': 600,
+    'hamming10-2': 600, 'johnson16-2-4': 600, 'keller4': 600,
+    'keller5': 7200, 'MANN_a27': 600, 'MANN_a45': 7200,
+    'p_hat300-3': 3600, 'p_hat500-2': 3600, 'p_hat500-3': 7200,
+    'p_hat700-2': 3600, 'sanr200_0.7': 600, 'sanr200_0.9': 3600,
+    'sanr400_0.5': 3600,
+}
+
+
+def bnb_problems(small):
+    """the problems of the B&B schemes: (benchmark, busy work per
+    evaluation, options of BranchAndBoundBench, instance)"""
+    if small:
+        return [('bnb-knapsack', '0', ['--domain', 'knapsack', '--size',
+                                       '2:30:1000', '--ids', '1'],
+                 '2:30:1000/1')]
+    out = []
+    for k in (3, 8, 13):
+        out.append(('bnb-knapsack', '0', ['--domain', 'knapsack', '--size',
+                                          '2:90:1000', '--ids', str(k)],
+                    '2:90:1000/%d' % k))
+    for k in (2, 3, 4):
+        out.append(('bnb-tsp', '0', ['--domain', 'tsp', '--size', '24',
+                                     '--ids', str(k)], '24/%d' % k))
+    for k in (1, 2, 3):
+        out.append(('bnb-flowshop', '0', ['--domain', 'flowshop', '--bound',
+                                          '2', '--ids', str(k)],
+                    'ta%03d' % k))
+    for k in (1, 2, 3):
+        out.append(('bnb-knapsack-slow', '10000',
+                    ['--domain', 'knapsack', '--size', '2:50:1000',
+                     '--ids', str(k)], '2:50:1000/%d' % k))
+    return out
+
+
+def bnb_changes(small):
+    """the problems of the incremental B&B: (benchmark, options of
+    BranchAndBoundBench with --changes, instance)"""
+    if small:
+        return [('bnb-inc-knapsack', ['--domain', 'knapsack', '--size',
+                                      '2:30:1000', '--ids', '1',
+                                      '--changes', '3:2'], '2:30:1000/1')]
+    out = []
+    for k in range(1, 11):
+        out.append(('bnb-inc-knapsack', ['--domain', 'knapsack', '--size',
+                                         '2:90:1000', '--ids', str(k),
+                                         '--changes', '20:5'],
+                    '2:90:1000/%d' % k))
+        out.append(('bnb-inc-clique', ['--domain', 'clique', '--size',
+                                       '150:50', '--ids', str(k),
+                                       '--changes', '20:5'],
+                    '150:50/%d' % k))
+        out.append(('bnb-inc-flowshop', ['--domain', 'flowshop', '--size',
+                                         '12:5', '--ids', str(k),
+                                         '--changes', '20:5'],
+                    '12:5/%d' % k))
+    return out
 
 
 class Run:
@@ -309,9 +378,136 @@ def p_hda_mpi(text):
     return r
 
 
+LPA_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,'
+               'policy,freeze,episode,status,cost,expanded,reexpanded,under,'
+               'generated,sent,messages,relaxes,invalidates,wakes,rescans,'
+               'remote_reads,phases,restarts,delta,stored,waits,seconds,'
+               'merged,critical,astar_cost,ok').split(',')
+
+
+def p_lpaworld(text):
+    """the episodes of --domain lpaworld of AStarBench, one line each: the
+    sums over the episodes after the first (the replanning) of the
+    expansions, generations, messages and seconds, the first episode (the
+    search from scratch of every code) apart in evaluated; the cost is the
+    sum of the costs of all the episodes, which every code must find the
+    same, and the status solved only if every episode is solved and, where
+    the run checks them, agrees with A* from scratch"""
+    eps = []
+    for line in text.splitlines():
+        f = next(csv.reader([line]), [])
+        if len(f) == len(LPA_COLUMNS) and f[0] == 'lpaworld':
+            eps.append(dict(zip(LPA_COLUMNS, f)))
+    if not eps:
+        return None
+
+    def tot(k, rows):
+        return sum(float(r[k] or 0) for r in rows)
+
+    later = [r for r in eps if r['episode'] != '0']
+    ok = all(r['status'] == 'solved' and r['ok'] != '0' for r in eps)
+    first = eps[0]
+    return {'domain': 'lpaworld', 'instance': first['instance'],
+            'algo': first['algo'], 'runtime': first['runtime'],
+            'dist': first['dist'], 'threads': first['threads'],
+            'status': 'solved' if ok else 'wrong',
+            'cost': '%g' % tot('cost', eps),
+            'expanded': '%d' % tot('expanded', later),
+            'reexpanded': '%d' % tot('reexpanded', later),
+            'generated': '%d' % tot('generated', later),
+            'sent': '%d' % tot('sent', later),
+            'messages': '%d' % tot('messages', later),
+            'evaluated': first['expanded'],
+            'iterations': str(len(later)),
+            'seconds': '%.6f' % tot('seconds', later)}
+
+
+BBC_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,repair,cost,'
+               'evaluated,branched,generated,seeds,closed,leaves,'
+               'restart').split(',')
+
+
+def p_bbchanges(text):
+    """the batches of --changes of BranchAndBoundBench, three lines each
+    (repair leaf, repair batch, root): the evaluations of the incremental
+    repair (leaf, by the rule of each event) summed over the batches after
+    the first search in expanded, those of the searches from the root of
+    the changed instances in evaluated, the restarts in iterations; the
+    cost is the sum of the optimal values of the batches, and the status
+    solved only if the repair finds the value of the root at every batch"""
+    rows = []
+    for line in text.splitlines():
+        f = next(csv.reader([line]), [])
+        if len(f) == len(BBC_COLUMNS) and f[7] in ('leaf', 'batch',
+                                                    'root'):
+            rows.append(dict(zip(BBC_COLUMNS, f)))
+    if not rows:
+        return None
+    by = collections.defaultdict(dict)
+    for r in rows:
+        by[int(r['batch'])][r['repair']] = r
+    later = [b for b in sorted(by) if b > 0]
+
+    def same(b):
+        if 'leaf' not in by[b] or 'root' not in by[b]:
+            return False
+        x, y = float(by[b]['leaf']['cost']), float(by[b]['root']['cost'])
+        return abs(x - y) <= 1e-6 * (1 + abs(y))
+
+    first = rows[0]
+    return {'domain': first['domain'], 'instance': first['instance'],
+            'algo': first['algo'], 'runtime': first['runtime'],
+            'dist': first['dist'], 'threads': first['threads'],
+            'status': ('solved' if later and all(same(b) for b in later)
+                       else 'wrong'),
+            'cost': '%g' % sum(float(by[b]['root']['cost']) for b in later
+                               if 'root' in by[b]),
+            'expanded': '%d' % sum(int(by[b]['leaf']['evaluated'])
+                                   for b in later if 'leaf' in by[b]),
+            'evaluated': '%d' % sum(int(by[b]['root']['evaluated'])
+                                    for b in later if 'root' in by[b]),
+            'iterations': '%d' % sum(int(by[b]['leaf']['restart'] or 0)
+                                     for b in later if 'leaf' in by[b])}
+
+
+BBB_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,open,'
+               'status,cost,expanded,reexpanded,generated,duplicates,sent,'
+               'messages,stored,LB,CO,seconds,recomputed').split(',')
+
+
+def p_bbbench(text):
+    """the line of BranchAndBoundBench, whose columns are the first ones of
+    AStarBench (expanded the nodes evaluated, reexpanded those branched)
+    and the evaluations recomputed"""
+    r = last_csv(text, BBB_COLUMNS)
+    if r is None:
+        return None
+    r['evaluated'] = r.pop('recomputed')
+    return r
+
+
+def p_clisat(text):
+    """the line omega: ts(s): tp(s): tr(s): steps: of CliSAT (San Segundo
+    et al., EJOR 2023): the clique number, the seconds of the search and of
+    the preprocessing (its ordering and its initial heuristic, which the
+    seconds of BranchAndBoundBench include as well) and its recursive
+    calls, as the nodes"""
+    m = re.search(r'omega:\s*(\d+)\s+ts\(s\):\s*(\S+)\s+tp\(s\):\s*(\S+)'
+                  r'.*?steps:\s*(\d+)', text)
+    if not m:
+        return None
+    lim = re.search(r'TIME_LIMIT:\s*(\S+)', text)
+    ts, tp = float(m.group(2)), float(m.group(3))
+    out = lim is not None and ts >= 0.999 * float(lim.group(1))
+    return {'status': 'timeout' if out else 'solved', 'cost': m.group(1),
+            'expanded': m.group(4), 'seconds': '%.6f' % (ts + tp)}
+
+
 PARSERS = {'astarbench': p_astarbench, 'pdbbench': p_pdbbench,
            'sota': p_sota, 'pbnf': p_pbnf, 'search': p_search,
-           'hda-mpi': p_hda_mpi}
+           'hda-mpi': p_hda_mpi, 'lpaworld': p_lpaworld,
+           'bbbench': p_bbbench, 'bbchanges': p_bbchanges,
+           'clisat': p_clisat}
 
 
 def parse_perf(path):
@@ -386,6 +582,7 @@ def plan(args):
     K = instances('korf100', [12, 42, 79] if small
                   else list(range(1, 101)))
     closed15 = 1000003 if small else 512927357
+    ddd = os.path.join(W, 'ddd-files')
     to = 3600 * ts
     for i in K:
         burns = os.path.join(kb, str(i))
@@ -406,6 +603,22 @@ def plan(args):
             ('hda', 'astar', [bins + '/hda', 'tiles', korf, str(i), 'astar',
                               '1', '0', str(closed15)], 'sota', None),
         ]
+        # the layout of the nodes and of CLOSED: compact (the default) and
+        # wide, the nodes with the pointer to the parent and CLOSED in
+        # places of 16 bytes (the column bytes, and maxrss_kb)
+        seq.append(('pbefs', 'astar-wide', a + ['--algo', 'astar',
+                    '--layout', 'wide'], 'astarbench', None))
+        # A* with delayed duplicate detection: DDD-A* (External A* with the
+        # detection by hashing, the files on disk) and the sorted DDD-A*,
+        # in memory, taking first the bucket of largest g or of least g
+        ext = [
+            ('pbefs', 'ddd', a + ['--algo', 'ddd', '--dir', ddd],
+             'astarbench', None),
+            ('pbefs', 'sddd', a + ['--algo', 'sddd', '--dive', '1'],
+             'astarbench', None),
+            ('pbefs', 'sddd-least', a + ['--algo', 'sddd', '--dive', '0'],
+             'astarbench', None),
+        ]
         ida = [
             ('pbefs', 'ida', a + ['--algo', 'ida'], 'astarbench', None),
             ('search', 'idastar', [bins + '/search-15md', 'idastar'],
@@ -420,6 +633,9 @@ def plan(args):
             for code, var, argv, p, sin in ida:
                 add(Run('korf100', code, var, i, 1, argv, p, to, sin,
                         rep=rep, family='korf100-ida'))
+            for code, var, argv, p, sin in ext:
+                add(Run('korf100', code, var, i, 1, argv, p, to, sin,
+                        rep=rep, family='korf100-ddd'))
 
         def par(t):
             c = str(closed15 // t)
@@ -428,6 +644,11 @@ def plan(args):
                                         '--threads', str(t)], 'astarbench',
                  None, False),
                 ('pbefs', 'hda-AZ', a + ['--algo', 'hda', '--dist', 'AZ',
+                                         '--threads', str(t)], 'astarbench',
+                 None, False),
+                # the code of GF(2) on a sample of the instance (CZHDA*),
+                # which trades the messages (CO) for the balance (LB)
+                ('pbefs', 'hda-CZ', a + ['--algo', 'hda', '--dist', 'CZ',
                                          '--threads', str(t)], 'astarbench',
                  None, False),
                 ('pbefs', 'safepbnf', a + ['--algo', 'pbnf', '--threads',
@@ -465,6 +686,16 @@ def plan(args):
                     ('pbefs', 'pida', a + ['--algo', 'pida', '--threads',
                                            str(t)], 'astarbench', None,
                      False),
+                    ('pbefs', 'hda-Z-wide', a + ['--algo', 'hda', '--dist',
+                                                 'Z', '--layout', 'wide',
+                                                 '--threads', str(t)],
+                     'astarbench', None, False),
+                    ('pbefs', 'pema', a + ['--algo', 'pema', '--dir', ddd,
+                                           '--threads', str(t)],
+                     'astarbench', None, False),
+                    ('pbefs', 'sddd', a + ['--algo', 'sddd', '--threads',
+                                           str(t)], 'astarbench', None,
+                     False),
                     ('pbnf', 'hdastar-P',
                      [bins + '/pbnf-tiles_search', 'hdastar-32-%d' % t],
                      'pbnf', burns, False),
@@ -486,7 +717,9 @@ def plan(args):
         for t in TALL:
             for rep in reps:
                 for code, var, argv, p, sin, mpi in par(t):
-                    fam = 'korf100-ida' if 'pida' in var else 'korf100'
+                    fam = ('korf100-ida' if 'pida' in var else
+                           'korf100-ddd' if var in ('pema', 'sddd') else
+                           'korf100')
                     add(Run('korf100', code, var, i, t, argv, p, to, sin,
                             mpi=mpi, rep=rep, family=fam))
 
@@ -555,6 +788,9 @@ def plan(args):
                          'astarbench', None),
                         ('pbefs', 'hda-AZ', a + ['--algo', 'hda', '--dist',
                                                  'AZ', '--threads', str(t)],
+                         'astarbench', None),
+                        ('pbefs', 'hda-CZ', a + ['--algo', 'hda', '--dist',
+                                                 'CZ', '--threads', str(t)],
                          'astarbench', None),
                         ('pbefs', 'safepbnf', a + ['--algo', 'pbnf',
                                                    '--threads', str(t)],
@@ -682,6 +918,126 @@ def plan(args):
                     add(Run('rubik', 'pbefs', 'pida', k, t,
                             r + ['--algo', 'pida', '--threads', str(t)],
                             'astarbench', to, rep=rep))
+
+    # --- the incremental searches, the gridworlds of Koenig et al. ---
+    # the worlds of figures 8 and 9 of Koenig, Likhachev and Furcy (AIJ
+    # 2004): 51 x 51 cells, 0.6 percent of the arcs redrawn per episode
+    # (lpa-fig8), or 8 cells blocked and 8 freed per episode in a world of
+    # 20 percent of them blocked (lpa-fig9), the start fixed (the protocol
+    # of LPA*); and the world of figure 9 with the robot that walks one step
+    # per episode (lpa-robot, the protocol of D* Lite); each run is one
+    # world and all its episodes, against A* from scratch at each episode
+    side = 21 if small else 51
+    eps = 10 if small else 100
+    W8 = instances('lpaworld', [1, 2] if small else list(range(1, 101)))
+    to = 1800 * ts
+    worlds = (('lpa-fig8', ['--size', '%d:0' % side, '--change', '0.006'],
+               False),
+              ('lpa-fig9', ['--size', '%d:0.2' % side, '--flips', '8'],
+               False),
+              ('lpa-robot', ['--size', '%d:0.2' % side, '--flips', '8',
+                             '--robot', '1'], True))
+    for b, wo, robot in worlds:
+        seqs = ('astar', 'dstarlite') if robot else ('astar', 'lpa',
+                                                     'dstarlite')
+        pars = ('hda', 'hddstarlite') if robot else ('hda', 'hdlpa')
+        for i in W8:
+            a = [asb, '--domain', 'lpaworld', '--ids', str(i),
+                 '--episodes', str(eps), '--check', '0'] + wo
+            for rep in reps:
+                for v in seqs:
+                    add(Run(b, 'pbefs', v, i, 1, a + ['--algo', v],
+                            'lpaworld', to, rep=rep, family='lpaworld'))
+                for t in TKEY:
+                    for v in pars:
+                        add(Run(b, 'pbefs', v, i, t, a + [
+                            '--algo', v, '--threads', str(t)], 'lpaworld',
+                            to, rep=rep, family='lpaworld'))
+
+    # --- the maximum clique, the DIMACS graphs of the papers ---
+    # the bounds of MaxClique (the greedy coloring, the infra-chromatic one
+    # of BBMCX, the maximum satisfiability of IncMaxCLQ and MoMC, the
+    # filtering of CliSAT), each without and with the initial clique, in
+    # the depth-first search with prune_level that the papers make, and
+    # against CliSAT (its release, with its two orderings and its initial
+    # heuristic, only with --clisat: a binary, see README.md)
+    bbb = os.path.join(B, 'tools', 'BranchAndBoundBench')
+    cq = os.path.join(inst, 'dimacs-clique')
+    clisat = os.path.join(bins, 'CliSAT')
+    names = (['brock200_1'] if small else list(CLIQUES))
+    if 'clique' in sel:
+        names = [n for k, n in enumerate(names, 1)
+                 if k in ids(sel['clique'])]
+    for n in names:
+        f = (os.path.join(SRC, 'data', 'dimacs', n + '.clq') if small
+             else os.path.join(cq, n + '.clq'))
+        to = (300 if small else CLIQUES.get(n, 3600)) * ts
+        a = [bbb, '--domain', 'clique', '--file', f, '--algo',
+             'sequential', '--select', 'depth_first', '--prune', '1']
+        for rep in reps:
+            for bound in ('coloring', 'infra', 'maxsat', 'clisat'):
+                for start in ('0', '1'):
+                    v = bound + ('-start' if start == '1' else '')
+                    add(Run('clique', 'pbefs', v, n, 1, a + [
+                        '--clique-bound', bound, '--clique-start', start],
+                        'bbbench', to, rep=rep, family='clique'))
+            if args.clisat:
+                for order, v in (('1', 'deg-sort'), ('2', 'color-sort')):
+                    add(Run('clique', 'clisat', v, n, 1,
+                            [clisat, f, str(int(to)), order, '1'], 'clisat',
+                            to, rep=rep, family='clique'))
+            for t in TKEY:
+                add(Run('clique', 'pbefs', 'maxsat-start', n, t,
+                        [bbb, '--domain', 'clique', '--file', f, '--algo',
+                         'stealing', '--select', 'depth_first',
+                         '--clique-bound', 'maxsat', '--clique-start', '1',
+                         '--threads', str(t)], 'bbbench', to, rep=rep,
+                        family='clique'))
+
+    # --- the B&B schemes on the problems of BranchAndBoundBench ---
+    # the sequential search and the schemes shared, stealing and affinity,
+    # and the selection by locality (window of the least bound, -local, and
+    # of 25 percent of the gap, -local25), on the instances of the reduced
+    # campaign; the slow knapsack makes each evaluation expensive, as a
+    # bound by a relaxation would
+    to = 600 * ts
+    for b, slow, o, n in bnb_problems(small):
+        a = [bbb] + o + ['--slow', slow]
+        for rep in reps:
+            add(Run(b, 'pbefs', 'sequential', n, 1, a + [
+                '--algo', 'sequential'], 'bbbench', to, rep=rep,
+                family='bnb'))
+            for t in TALL:
+                for v, x in (('shared', []), ('stealing', []),
+                             ('affinity', [])):
+                    add(Run(b, 'pbefs', v, n, t, a + [
+                        '--algo', v, '--threads', str(t)] + x,
+                        'bbbench', to, rep=rep, family='bnb'))
+                if t in big(t):
+                    for v, x in (('shared-local',
+                                  ['--locality-select', '1']),
+                                 ('affinity-local',
+                                  ['--locality-select', '1']),
+                                 ('affinity-local25',
+                                  ['--locality-select', '1',
+                                   '--locality-gap', '0.25'])):
+                        add(Run(b, 'pbefs', v, n, t, a + [
+                            '--algo', v.split('-')[0], '--threads',
+                            str(t)] + x, 'bbbench', to, rep=rep,
+                            family='bnb'))
+
+    # --- the incremental B&B: batches of random changes ---
+    # each run changes the instance by --changes b:k and repairs the search
+    # after each batch (IncrementalBranchAndBound), against the search from
+    # the root of each changed instance, which BranchAndBoundBench makes in
+    # the same process: the evaluations of both (counts, no time)
+    for b, o, n in bnb_changes(small):
+        for rep in (1,):
+            for v, t in (('sequential', 1), ('stealing', 2 if small else
+                                             max(TKEY))):
+                add(Run(b, 'pbefs', v, n, t, [bbb] + o + [
+                    '--algo', v, '--threads', str(t)], 'bbchanges',
+                    600 * ts, rep=rep, family='bnb-inc', kind='count'))
 
     # the placement of each run, and the extra repetition with perf stat at
     # the cores of --perf-threads
@@ -927,6 +1283,8 @@ def cmd_run(args, smoke=False, counts=False):
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, stop)
     os.makedirs(args.out, exist_ok=True)
+    # the files of the buckets of DDD-A* and PEM-A*
+    os.makedirs(os.path.join(args.work, 'ddd-files'), exist_ok=True)
     runs = plan(args)
     if counts:
         runs = [r for r in runs if r.kind == 'count']
@@ -1006,6 +1364,11 @@ def cmd_check(args):
         variant = (r['bench'], r['code'], r['variant'])
         solved[variant] += 0
         if r['kind'] == 'count':
+            # the incremental B&B: the repair finds the value of the root
+            if r['bench'].startswith('bnb-inc') and r['status'] != 'solved':
+                print('WRONG %s: %s (exit %s)' % (r['id'], r['status'],
+                                                  r['exit']))
+                bad += 1
             continue
         if r['status'] != 'solved':
             hard = r['cores'] == '1' or (r['code'] == 'pbefs' and
@@ -1045,7 +1408,7 @@ def cmd_check(args):
             print('NONDETERMINISTIC %s: %s' % ('|'.join(k), sorted(v)))
             bad += 1
     for k, v in sorted(solved.items()):
-        if v == 0 and k[0] != 'rubik':
+        if v == 0 and k[0] != 'rubik' and not k[0].startswith('bnb-inc'):
             print('NEVER SOLVED %s' % '|'.join(k))
             bad += 1
     # the expansions of the sequential codes side by side
@@ -1157,6 +1520,9 @@ def main():
                    help='hours of a run of the cube')
     a.add_argument('--hda-mpi', action='store_true',
                    help='also the HDA* over MPI of Jinnai and Fukunaga')
+    a.add_argument('--clisat', action='store_true',
+                   help='also CliSAT, whose release is a binary (see '
+                   'README.md)')
     a.add_argument('--small', action='store_true')
     args = a.parse_args()
     args.work = os.path.realpath(args.work)

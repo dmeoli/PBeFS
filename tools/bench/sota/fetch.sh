@@ -18,12 +18,16 @@
 #   and Fukunaga are linked with jemalloc, as in their papers, built from its #
 #   release 5.3.0 in <work>/jemalloc. The log is <work>/build.log, and        #
 #   <work>/bin/VERSIONS lists the commits, the compilers and the flags. The   #
-#   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI  #
-#   and PDBBench) with the same flags, installs its package for               #
-#   drivers/korf24pdb and writes with it the tables of the 24-puzzle of hda   #
-#   in <work>/pdb/korf24, with the blank ignored, which drivers/pdbcheck24    #
-#   checks through the heuristic of hda; the names dao-map and dao-scen fetch #
-#   the maps of Moving AI.                                                    #
+#   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI, #
+#   PDBBench and BranchAndBoundBench) with the same flags, installs its       #
+#   package for drivers/korf24pdb and writes with it the tables of the        #
+#   24-puzzle of hda in <work>/pdb/korf24, with the blank ignored, which      #
+#   drivers/pdbcheck24 checks through the heuristic of hda; the names dao-map #
+#   and dao-scen fetch the maps of Moving AI; dimacs-clique fetches the       #
+#   DIMACS graphs of the maximum clique from the repository of CliSAT into    #
+#   <work>/inst/dimacs-clique, and clisat, only when named, the binary        #
+#   release of CliSAT into <work>/bin/CliSAT (a file of a repository is       #
+#   checked by its git hash).                                                 #
 #                                                                             #
 #   The changes to the copies:                                                #
 #   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s and #
@@ -77,7 +81,7 @@ done < "$HERE/refs.txt"
 NAMES=("$@")
 [ ${#NAMES[@]} -gt 0 ] ||
   NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen
-         pbefs)
+         dimacs-clique pbefs)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
 trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
@@ -122,11 +126,42 @@ fresh() {
     (cd "$WORK/build/$1" && tar -xf -)
   }
 
-# a file of a URL checked by its sha256, in $WORK/src
+# a file of a URL checked by its sha256, or by its git hash (blob:), in
+# $WORK/src
 fetch_file() {
   local n=$1 f=$WORK/src/$(basename "${URL[$1]}")
   [ -s "$f" ] || curl -sSfL -o "$f" "${URL[$n]}"
-  echo "${COMMIT[$n]}  $f" | sha256sum -c --quiet
+  case ${COMMIT[$n]} in
+    blob:*) [ "$(git hash-object "$f")" = "${COMMIT[$n]#blob:}" ] || {
+              say "$n: $f has not the git hash of refs.txt"; rm -f "$f"
+              exit 1; } ;;
+    *) echo "${COMMIT[$n]}  $f" | sha256sum -c --quiet ;;
+  esac
+  }
+
+# the DIMACS graphs of the maximum clique: the files .clq of the archive of
+# CliSAT, by their base names, in $WORK/inst/dimacs-clique
+fetch_cliques() {
+  fetch_file dimacs-clique
+  local d=$WORK/inst/dimacs-clique
+  mkdir -p "$d"
+  python3 -I - "$WORK/src/dimacs.zip" "$d" <<'EOF'
+import os, sys, zipfile
+z, d = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(z) as f:
+    for m in f.infolist():
+        b = os.path.basename(m.filename)
+        if b.endswith('.clq') and not m.is_dir():
+            with f.open(m) as i, open(os.path.join(d, b), 'wb') as o:
+                o.write(i.read())
+EOF
+  }
+
+# the binary release of CliSAT, in $WORK/bin/CliSAT
+fetch_clisat() {
+  fetch_file clisat
+  cp "$WORK/src/CliSAT_2024_07_06" "$BIN/CliSAT"
+  chmod +x "$BIN/CliSAT"
   }
 
 JE=$WORK/jemalloc
@@ -256,7 +291,8 @@ build_pbefs() {
   grep -q AStarBenchMPI "$b/targets.txt" &&
     t="$t AStarBenchMPI"
   # shellcheck disable=SC2086
-  capped cmake --build "$b" -j "$JOBS" --target $t PDBBench
+  capped cmake --build "$b" -j "$JOBS" --target $t PDBBench \
+    BranchAndBoundBench
   # the package from a build of the library alone, since the install rules
   # of the tools want all of them built
   capped cmake -S "$src" -B "$WORK/pbefs-lib" -DCMAKE_BUILD_TYPE=Release \
@@ -308,6 +344,8 @@ for n in "${NAMES[@]}"; do
     hog2) fetch_git hog2; build_hog2 ;;
     instances) fetch_git instances ;;
     dao-map|dao-scen) fetch_file "$n" ;;
+    dimacs-clique) fetch_cliques ;;
+    clisat) fetch_clisat ;;
     pbefs) build_pbefs ;;
     *) say "unknown code $n"; exit 1 ;;
   esac

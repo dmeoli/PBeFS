@@ -1063,6 +1063,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the campaign of tools/bench/sota measures the variants of PBeFS against
+  the state of the art: the distribution of HDA* by a code of GF(2)
+  (hda-CZ) on the 15-puzzle and the grids, the compact and the wide layout
+  of A* and HDA*, DDD-A*, PEM-A* and the sorted DDD-A* (largest and least g)
+  on the 15-puzzle, LPA*, D* Lite, HD-LPA* and HD-D* Lite against the
+  searches from scratch on the worlds of Koenig et al. (the benchmarks
+  lpa-fig8, lpa-fig9, lpa-robot), the bounds of MaxClique with and without
+  the initial clique on 25 DIMACS graphs against CliSAT (its binary release
+  only with --clisat), the B&B schemes with the selection by locality, and
+  the incremental B&B against the search from the root (counts); the
+  parsers of the episodes of lpaworld, of the lines of BranchAndBoundBench
+  and of its batches of --changes, and of CliSAT; check compares the
+  repair of the incremental B&B with the root; tables.py gives the time of
+  the best reference over that of each variant, the bytes per node of the
+  two layouts, the replanning against the search from scratch and the
+  evaluations of the repairs over those from the root, and takes the
+  largest cost of reference where a benchmark maximizes; fetch.sh builds
+  BranchAndBoundBench, fetches the DIMACS graphs of the maximum clique and,
+  when named, CliSAT, a file of a repository checked by its git hash
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs

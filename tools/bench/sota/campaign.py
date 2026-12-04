@@ -62,7 +62,8 @@ ASB_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,open,'
                'iterations,LBstored,SO,estCO,estLB,sparsity,effesti,'
                'chosen,layout,bytes,sent_bytes').split(',')
 PDB_COLUMNS = ('instance,heur,enc,compress,blank,reflect,algo,threads,status,'
-               'cost,expanded,reexpanded,generated,seconds').split(',')
+               'cost,expanded,reexpanded,generated,seconds,dist,layout,sent,'
+               'LB,CO').split(',')
 PREFIX = ('id,bench,code,variant,inst,cores,place,rep,kind,host,exit,wall,'
           'user,sys,maxrss_kb,foreign').split(',')
 PERF_EVENTS = (('cycles', 'cycles'), ('instructions', 'instructions'),
@@ -95,6 +96,7 @@ ESTIMATE = {
     ('movingai', 'pbefs'): 0.05, ('movingai', 'hog2'): 0.05,
     ('rubik', 'pbefs'): 2037.0,
     ('korf100-ddd', 'pbefs'): 6.0, ('lpaworld', 'pbefs'): 2.0,
+    ('lpaworld', 'path-planning'): 4.0,
     ('clique', 'pbefs'): 120.0, ('clique', 'clisat'): 60.0,
     ('bnb', 'pbefs'): 30.0, ('bnb-inc', 'pbefs'): 60.0,
 }
@@ -290,13 +292,20 @@ def p_astarbench(text):
 
 
 def p_pdbbench(text):
-    r = last_csv(text, PDB_COLUMNS)
+    """the line of the mode search of PDBBench, with the distribution, the
+    layout, the nodes sent, LB and CO of HDA*, or without them (the lines
+    of before, as reparse finds them)"""
+    r = last_csv(text, PDB_COLUMNS) or last_csv(text, PDB_COLUMNS[:14])
     if r is None:
         return None
-    return {'algo': r['algo'], 'threads': r['threads'],
-            'status': r['status'], 'cost': r['cost'],
-            'expanded': r['expanded'], 'reexpanded': r['reexpanded'],
-            'generated': r['generated'], 'seconds': r['seconds']}
+    out = {'algo': r['algo'], 'threads': r['threads'],
+           'status': r['status'], 'cost': r['cost'],
+           'expanded': r['expanded'], 'reexpanded': r['reexpanded'],
+           'generated': r['generated'], 'seconds': r['seconds']}
+    for k in ('dist', 'layout', 'sent', 'LB', 'CO'):
+        if k in r:
+            out[k] = r[k]
+    return out
 
 
 def keyvals(text, sep=':'):
@@ -392,7 +401,8 @@ def p_lpaworld(text):
     search from scratch of every code) apart in evaluated; the cost is the
     sum of the costs of all the episodes, which every code must find the
     same, and the status solved only if every episode is solved and, where
-    the run checks them, agrees with A* from scratch"""
+    the run checks them, agrees with A* from scratch (an episode whose goal
+    the changes cut off is unsolvable, its cost left out of the sum)"""
     eps = []
     for line in text.splitlines():
         f = next(csv.reader([line]), [])
@@ -405,13 +415,15 @@ def p_lpaworld(text):
         return sum(float(r[k] or 0) for r in rows)
 
     later = [r for r in eps if r['episode'] != '0']
-    ok = all(r['status'] == 'solved' and r['ok'] != '0' for r in eps)
+    ok = all(r['status'] in ('solved', 'unsolvable') and r['ok'] != '0'
+             for r in eps)
     first = eps[0]
+    solved = [r for r in eps if r['status'] == 'solved']
     return {'domain': 'lpaworld', 'instance': first['instance'],
             'algo': first['algo'], 'runtime': first['runtime'],
             'dist': first['dist'], 'threads': first['threads'],
             'status': 'solved' if ok else 'wrong',
-            'cost': '%g' % tot('cost', eps),
+            'cost': '%d' % tot('cost', solved),
             'expanded': '%d' % tot('expanded', later),
             'reexpanded': '%d' % tot('reexpanded', later),
             'generated': '%d' % tot('generated', later),
@@ -743,6 +755,11 @@ def plan(args):
                     'astar'], 'pdbbench', to, rep=rep))
             add(Run('tiles24', 'pbefs', 'astar-ignored', i, 1,
                     pi + ['--algo', 'astar'], 'pdbbench', to, rep=rep))
+            # the wide layout, the nodes with the pointer to the parent and
+            # CLOSED in places of 16 bytes
+            add(Run('tiles24', 'pbefs', 'astar-wide', i, 1,
+                    p + ['--algo', 'astar', '--layout', 'wide'], 'pdbbench',
+                    to, rep=rep))
             add(Run('tiles24', 'hda', 'astar', i, 1,
                     [bins + '/hda', 'tiles24', f24, str(i), 'astar', '1',
                      '0', str(closed24), pdb24], 'sota', to, rep=rep))
@@ -751,6 +768,14 @@ def plan(args):
                 add(Run('tiles24', 'pbefs', 'hda-Z', i, t, p + [
                     '--algo', 'hda', '--threads', str(t)], 'pdbbench', to,
                     rep=rep))
+                # the code of GF(2) built on a sample of the instance, and
+                # Z in the wide layout
+                add(Run('tiles24', 'pbefs', 'hda-CZ', i, t, p + [
+                    '--algo', 'hda', '--dist', 'CZ', '--threads', str(t)],
+                    'pdbbench', to, rep=rep))
+                add(Run('tiles24', 'pbefs', 'hda-Z-wide', i, t, p + [
+                    '--algo', 'hda', '--layout', 'wide', '--threads',
+                    str(t)], 'pdbbench', to, rep=rep))
                 for var, d in (('hdastar-Z', '0'), ('hdastar-AZ', '4024'),
                                ('hdastar-A12345', '12345')):
                     if var != 'hdastar-A12345' or t == max(TKEY):
@@ -818,6 +843,9 @@ def plan(args):
     pam = os.path.join(inst, 'msa', 'PAM250')
     names = sorted(os.path.basename(x)[:-4]
                    for x in glob.glob(os.path.join(md, '*.tfa')))
+    if not names and args.what in ('plan', 'estimate'):
+        # another machine: the 60 instances by number
+        names = ['msa%02d' % k for k in range(1, 61)]
     if small:
         names = ['random1', 'random2']
     if 'msa' in sel:
@@ -848,8 +876,19 @@ def plan(args):
 
     # --- Moving AI, Dragon Age: Origins, 8 moves, the hardest buckets ---
     to = 300 * ts
-    for scen in sorted(glob.glob(os.path.join(inst, 'movingai',
-                                              '*.map.scen'))):
+    scens = sorted(glob.glob(os.path.join(inst, 'movingai', '*.map.scen')))
+    if not scens and args.what in ('plan', 'estimate') and not small:
+        # another machine: the problems of the 10 hardest buckets (10 each)
+        # of the five maps of instances.py
+        for m in ('den520d', 'brc203d', 'hrt201n', 'lak503d', 'ost003d'):
+            for k in range(100):
+                name = '%s:%d' % (m, k)
+                for rep in reps:
+                    add(Run('movingai', 'pbefs', 'astar', name, 1, [asb],
+                            'astarbench', to, rep=rep))
+                    add(Run('movingai', 'hog2', 'astar', name, 1,
+                            [bins + '/hog2'], 'sota', to, rep=rep))
+    for scen in scens:
         m = scen[:-5]
         rows = []
         with open(scen) as f:
@@ -926,7 +965,13 @@ def plan(args):
     # 20 percent of them blocked (lpa-fig9), the start fixed (the protocol
     # of LPA*); and the world of figure 9 with the robot that walks one step
     # per episode (lpa-robot, the protocol of D* Lite); each run is one
-    # world and all its episodes, against A* from scratch at each episode
+    # world and all its episodes, against A* from scratch at each episode;
+    # every run checks each episode against A* from scratch (--check 1),
+    # whose path the robot follows, so that every code sees the same
+    # episodes, and the first run of A* writes them (--dump) for the LPA*
+    # and the D* Lite of vss2sn/path_planning (drivers/pathplanning.cpp),
+    # which replay the worlds of blocked cells (not those of figure 8,
+    # whose arcs change their costs, which that library cannot represent)
     side = 21 if small else 51
     eps = 10 if small else 100
     W8 = instances('lpaworld', [1, 2] if small else list(range(1, 101)))
@@ -943,11 +988,19 @@ def plan(args):
         pars = ('hda', 'hddstarlite') if robot else ('hda', 'hdlpa')
         for i in W8:
             a = [asb, '--domain', 'lpaworld', '--ids', str(i),
-                 '--episodes', str(eps), '--check', '0'] + wo
+                 '--episodes', str(eps), '--check', '1'] + wo
+            dump = os.path.join(W, 'dumps', '%s-%s.txt' % (b, i))
             for rep in reps:
                 for v in seqs:
-                    add(Run(b, 'pbefs', v, i, 1, a + ['--algo', v],
+                    x = ['--dump', dump] if (v, rep) == ('astar', 1) else []
+                    add(Run(b, 'pbefs', v, i, 1, a + ['--algo', v] + x,
                             'lpaworld', to, rep=rep, family='lpaworld'))
+                if b != 'lpa-fig8':
+                    for v in (('dstarlite',) if robot else
+                              ('lpa', 'dstarlite')):
+                        add(Run(b, 'path-planning', v, i, 1,
+                                [bins + '/pathplanning', v, dump], 'sota',
+                                to, rep=rep, family='lpaworld'))
                 for t in TKEY:
                     for v in pars:
                         add(Run(b, 'pbefs', v, i, t, a + [
@@ -1285,6 +1338,8 @@ def cmd_run(args, smoke=False, counts=False):
     os.makedirs(args.out, exist_ok=True)
     # the files of the buckets of DDD-A* and PEM-A*
     os.makedirs(os.path.join(args.work, 'ddd-files'), exist_ok=True)
+    # the episodes of the worlds of lpaworld, for path_planning
+    os.makedirs(os.path.join(args.work, 'dumps'), exist_ok=True)
     runs = plan(args)
     if counts:
         runs = [r for r in runs if r.kind == 'count']

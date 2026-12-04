@@ -1063,6 +1063,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- PDBBench takes --dist (Z or a distribution built on a sample of the
+  instance, the code of GF(2) CZ among them), --sample, --cost and
+  --layout for its A* and HDA*, and its line of the mode search ends with
+  the distribution, the layout, the nodes sent, LB and CO (read by
+  campaign.py and pdb.sh, the lines of before too); AStarBench and PDBBench
+  choose the layout, HDA* in the wide layout and the distributions built
+  on a sample through tools/BenchSearch.h; AStarBench --dump writes the
+  worlds of lpaworld with blocked cells and their episodes, which the LPA*
+  and the D* Lite of vss2sn/path_planning replay in the campaign of
+  tools/bench/sota (drivers/pathplanning.cpp, against which the
+  incremental searches are compared on the worlds of figure 9), whose
+  worlds now check every episode against A* from scratch; the campaign has
+  the code of GF(2) and the wide layout on the 24-puzzle too, and estimate
+  counts the alignments and the maps of Moving AI where their instances
+  are not there; sections 3.7 and 10.9 of the manual
 - the campaign of tools/bench/sota measures the variants of PBeFS against
   the state of the art: the distribution of HDA* by a code of GF(2)
   (hda-CZ) on the 15-puzzle and the grids, the compact and the wide layout

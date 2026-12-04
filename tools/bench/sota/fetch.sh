@@ -43,7 +43,13 @@
 #   - search: the solver of the 15-puzzle is tiles/main_mdist.cc compiled     #
 #     with -DWIDTH=4 -DHEIGHT=4, as tiles/defs.sh gives;                      #
 #   - hog2: the main program is drivers/hog2.cpp, over the few sources of     #
-#     hog2 it needs.                                                          #
+#     hog2 it needs;                                                          #
+#   - path-planning: the main program is drivers/pathplanning.cpp, over the   #
+#     LPA*, the D* Lite and the utilities of the library, whose members are   #
+#     made public (the driver calls the procedures of the papers, not Plan),  #
+#     whose heuristic is the Manhattan distance of its 4 moves instead of the #
+#     Euclidean one, and whose ComputeShortestPath counts the extractions     #
+#     from U in pbefs_pops.                                                   #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -80,8 +86,8 @@ while read -r a b _; do
 done < "$HERE/refs.txt"
 NAMES=("$@")
 [ ${#NAMES[@]} -gt 0 ] ||
-  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen
-         dimacs-clique pbefs)
+  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 path-planning instances
+         dao-map dao-scen dimacs-clique pbefs)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
 trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
@@ -272,6 +278,43 @@ build_hog2() {
   cd - > /dev/null
   }
 
+# the LPA* and the D* Lite of vss2sn/path_planning under drivers/
+# pathplanning.cpp, each change of the copy checked by the number of lines
+# it changes
+build_pathplanning() {
+  fresh path-planning
+  local b=$WORK/build/path-planning
+  # edit <lines that must match> <regular expression> <sed script> <files>
+  edit() {
+    local want=$1 re=$2 script=$3 n
+    shift 3
+    n=$(cat "$@" | grep -c -- "$re")
+    [ "$n" = "$want" ] || { say "path-planning: $re matched $n lines"
+                           exit 1; }
+    sed -i "$script" "$@"
+    }
+  local lpa=src/lpa_star.cpp dsl=src/d_star_lite.cpp
+  local euclid='std::sqrt(std::pow(n1.x_ - n2.x_, 2) + '
+  euclid+='std::pow(n1.y_ - n2.y_, 2))'
+  local manhattan='std::abs(n1.x_ - n2.x_) + std::abs(n1.y_ - n2.y_)'
+  cd "$b"
+  edit 2 '^ private:' 's/^ private:/ public:/' \
+    include/path_planning/lpa_star.hpp include/path_planning/d_star_lite.hpp
+  edit 2 "$euclid" "s|$euclid|$manhattan|" "$lpa" "$dsl"
+  edit 2 '^    U_\.pop();$' \
+    's/^    U_\.pop();$/    U_.pop();\n    ++pbefs_pops;/' "$lpa" "$dsl"
+  edit 1 '^#endif  // UTILS_H' \
+    's|^#endif  // UTILS_H|inline long long pbefs_pops = 0;\n&|' \
+    lib/utils/include/utils/utils.hpp
+  local fl="-std=c++17 $FLAGS -w -DRUN_TESTS -Iinclude -Ilib/utils/include"
+  # shellcheck disable=SC2086
+  compile "$CXX" "$fl" -- "$lpa" "$dsl" lib/utils/src/utils.cpp
+  # shellcheck disable=SC2086
+  capped "$CXX" $fl -o "$BIN/pathplanning" "$DRV/pathplanning.cpp" obj/*.o
+  cd - > /dev/null
+  }
+
+
 # PBeFS from this source tree: AStarBench, AStarBenchMPI and PDBBench with
 # the flags FLAGS (Release and the options of PBEFS_CXX_OPTIONS), the
 # package installed in $WORK/pbefs-install for drivers/korf24pdb, and the
@@ -342,6 +385,7 @@ for n in "${NAMES[@]}"; do
     hda) fetch_git hda; build_jemalloc; build_hda ;;
     search) fetch_git search; build_search ;;
     hog2) fetch_git hog2; build_hog2 ;;
+    path-planning) fetch_git path-planning; build_pathplanning ;;
     instances) fetch_git instances ;;
     dao-map|dao-scen) fetch_file "$n" ;;
     dimacs-clique) fetch_cliques ;;

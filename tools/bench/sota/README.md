@@ -22,6 +22,7 @@ tables of the comparison.
 | `hda` | 142a676 | Jinnai and Fukunaga, AAAI 2016 and JAIR 60 (2017), section 4 | 15-puzzle, 24-puzzle, MSA |
 | `search` | 3f9b846 | Burns, Hatem, Leighton and Ruml, SoCS 2012 | 15-puzzle (A*, IDA*) |
 | `hog2` | af9d42d | Sturtevant (Moving AI), no table of times | 15-puzzle, Moving AI maps |
+| `path-planning` | d8f9eda | Koenig and Likhachev (LPA*, D* Lite), the library of vss2sn | the worlds of Koenig et al. |
 
 `pbnf` runs A*, Safe PBNF (blank, 1 and 2 tiles, i.e., 3360 nblocks, 16
 expansions at least per nblock), AHDA* (the abstraction on tiles 1, 2 and 3,
@@ -120,13 +121,13 @@ cores over that of the variant, above 1 when PBeFS is faster):
 
 - the distribution of HDA* by a code of GF(2) built on a sample of the
   instance (`hda-CZ`, `--dist CZ`), next to Z and AZ at the same cores on
-  the 15-puzzle and the grids, with its messages (CO) and its balance (LB);
-  not on the 24-puzzle, whose searches run in `PDBBench`, which has no
-  choice of distribution;
+  the 15-puzzle, the 24-puzzle (`PDBBench --dist CZ`, on the tables
+  6-6-6-6) and the grids, with its messages (CO) and its balance (LB);
 - the layout of the nodes and of CLOSED, compact (the default) against wide
-  (`astar-wide`, `hda-Z-wide`, `--layout wide`), on the 15-puzzle: the
-  tables give the bytes per stored node and the peak resident memory of
-  both; not on the 24-puzzle, for the same reason;
+  (`astar-wide`, `hda-Z-wide`, `--layout wide`), on the 15-puzzle and the
+  24-puzzle: the tables give the bytes per stored node (on the 15-puzzle
+  only, since `PDBBench` prints no bytes of the search) and the peak
+  resident memory of both;
 - A* with delayed duplicate detection on the 15-puzzle: DDD-A* (External A*
   with the detection by hashing, its files on disk) and PEM-A* on p
   workers, against the sorted DDD-A* in memory taking first the bucket of
@@ -137,11 +138,27 @@ cores over that of the variant, above 1 when PBeFS is faster):
   LPA*, D* Lite and HD-LPA* with the start fixed, D* Lite and HD-D* Lite
   with the robot that walks, against A* (and HDA*) from scratch at each
   episode; the tables give the time and the expansions of the replanning
-  of the search from scratch over those of each incremental search. No
-  reference code of LPA* or D* Lite is run: the public implementations we
-  know of are libraries of planners for robots (e.g., `vss2sn/path_planning`,
-  BSD-3), which would need a driver to replay the episodes of these worlds,
-  and the published figures of Koenig et al. are reproduced by
+  of the search from scratch over those of each incremental search. Every
+  run checks each episode against A* from scratch, and the robot follows
+  the path of that A*, so that all the codes see the same episodes, which
+  the first run of A* of each world writes (`AStarBench --dump`); the
+  reference is the LPA* and the D* Lite of the library `vss2sn/path_planning`
+  (BSD-3), which `drivers/pathplanning.cpp` drives on those episodes,
+  calling the procedures of the papers (`Initialize`, `UpdateVertex` on the
+  changed cells and their neighbours, `ComputeShortestPath`, and for D* Lite
+  the move of the robot with the increase of k_m) and not its `Plan`, which
+  prints the grid at every step, adds obstacles only, moves the robot by its
+  own path and, in D* Lite, takes the last start from its argument instead
+  of the current one. `fetch.sh` makes the procedures public, gives the
+  heuristic the Manhattan distance of the 4 moves (the library has the
+  Euclidean one, weaker on these worlds) and counts the extractions from U.
+  What remains different from our searches is the order of the ties of U
+  (a priority queue of the standard library with lazy removals) and the
+  counter, which in D* Lite also counts the extractions that only reinsert
+  a node with its new key; the costs must agree. The library has unit costs
+  and blocked cells only, so that it runs on the worlds of figure 9
+  (`lpa-fig9`, `lpa-robot`) and not on those of figure 8, whose arcs change
+  their costs; the published figures of Koenig et al. are reproduced by
   `tools/bench/dynamic.sh` (counts);
 - the bounds of the maximum clique (the greedy coloring, the
   infra-chromatic bound of BBMCX, the maximum satisfiability of IncMaxCLQ
@@ -243,10 +260,11 @@ loses none of its runs, and `campaign.py check` then compares the costs.
 expansion rates of the papers, not from a measure, and therefore within a
 factor of 2 at best), `plan` lists them, and `--only bench=...,code=...`,
 `--ids <bench>=<ids>`, `--reps`, `--threads` and `--threads2` reduce them.
-With the defaults (and `--clisat`) the timed runs are about 85000, for
-about 117 hours (31 on the 15-puzzle, 26 on the cliques, 17 on the cube, 15
-on the alignments, 11 on the grids, 11 on the 24-puzzle, 4 on the
-incremental searches, 2 on the B&B schemes); the counts of the cube (`campaign.py counts`, about 90
+With the defaults (and `--clisat`) the timed runs are about 90000, for
+about 124 hours (31 on the 15-puzzle, 26 on the cliques, 17 on the cube, 16
+on the 24-puzzle, 15 on the alignments, 11 on the grids, 5 on the
+incremental searches, 2 on the B&B schemes, 0.5 on the maps of Moving AI);
+the counts of the cube (`campaign.py counts`, about 90
 hours on one core, of which 85 for the instances 5 to 10) do not need an
 idle machine, and their lines, made elsewhere with the same `--node`, are
 taken as done once appended to `sota.csv`. The work directory takes about

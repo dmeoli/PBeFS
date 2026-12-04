@@ -30,3 +30,5 @@ dimacs-clique blob:e18d55712ed4f88a2f6c26dacbab26a7f094385b  Unlicense
              https://raw.githubusercontent.com/psanse/CliSAT/883187ada4097ee2fae6eb0bf30969bc4cbefb2a/instances/dimacs.zip
 clisat       blob:bfe5b62633d0c1878594534d248d0a7dcd112588  Unlicense
              https://raw.githubusercontent.com/psanse/CliSAT/883187ada4097ee2fae6eb0bf30969bc4cbefb2a/bin/CliSAT_2024_07_06
+path-planning d8f9edaeae064ab4665350bf820d1d5ebbbfcc45  BSD-3-Clause
+             https://github.com/vss2sn/path_planning

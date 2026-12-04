@@ -195,6 +195,9 @@
  *               within r arcs of the path or farther    (any)
  *     --rgraph  <n>:<k>  a random geometric digraph for lpaworld (none)
  *     --check   0 | 1   each episode against A* from scratch (1)
+ *     --dump    <file>  the worlds of lpaworld and their episodes, appended
+ *               to the file, for a code of reference to replay them
+ *                                                          (none)
  *     --coalesce 0 | 1  the Relax merged in the outboxes of hdlpa (1)
  *     --header  print the header line
  *
@@ -1094,6 +1097,25 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
  if( ( k > 0 ) && ( wf[ 0 ] != "any" ) && ! check )
   throw( std::invalid_argument( "--where near or far needs --check 1" ) );
  Changer ch( g , blocks );
+ // --dump: the world (side, start, goal, blocked cells), then after each
+ // episode the start and the cells blocked and freed for the next one
+ std::ofstream dump;
+ std::vector< char > was;
+ if( ! opt[ "dump" ].empty() ) {
+  if( ! blocks )
+   throw( std::invalid_argument( "--dump needs a world of blocked cells" ) );
+  dump.open( opt[ "dump" ] , std::ios::app );
+  if( ! dump )
+   throw( std::invalid_argument( "cannot write " + opt[ "dump" ] ) );
+  was.resize( g.size() );
+  dump << "world " << instance << ' ' << lpa_side << ' '
+       << g.size() / std::size_t( lpa_side ) << ' ' << g.initial_state()
+       << ' ' << g.goals().front();
+  for( std::uint32_t v = 0 ; v < g.size() ; ++v )
+   if( ( was[ v ] = g.blocked( v ) ) )
+    dump << ' ' << v;
+  dump << '\n';
+  }
  for( int e = 0 ; e <= episodes ; ++e ) {
   Solution< std::uint32_t , int > a;
   if( check )
@@ -1114,6 +1136,16 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
    g.perturb( change , flips , rng );
   if( const int r = std::stoi( opt[ "square" ] ) )
    toggle_square( g , r , rng );
+  if( dump.is_open() && ( e < episodes ) ) {
+   std::string on , off;
+   for( std::uint32_t v = 0 ; v < g.size() ; ++v )
+    if( char( g.blocked( v ) ) != was[ v ] ) {
+     ( g.blocked( v ) ? on : off ) += ' ' + std::to_string( v );
+     was[ v ] = g.blocked( v );
+     }
+   dump << "episode " << e + 1 << ' ' << g.initial_state() << " blocked"
+        << on << " freed" << off << '\n';
+   }
   }
  g.drain_events( []( const auto & ) {} );
  }

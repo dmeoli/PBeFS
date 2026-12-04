@@ -280,15 +280,18 @@ def sota_layout(timed):
     """the bytes per node of the two layouts of A* and HDA* (compact, the
     default, and wide), and the peak resident memory, medians over the
     instances solved by both"""
-    pairs = (('astar-buckets', 'astar-wide'), ('hda-Z', 'hda-Z-wide'))
+    pairs = (('astar-buckets', 'astar-wide'), ('astar', 'astar-wide'),
+             ('hda-Z', 'hda-Z-wide'))
     by = collections.defaultdict(list)
     for r in timed:
         if (r['code'] == 'pbefs' and r['status'] == 'solved' and
-                r['bytes'] and r['stored'] and int(r['stored']) > 0 and
                 any(r['variant'] in p for p in pairs)):
+            # PDBBench gives no bytes of the search: the memory only
+            bpn = (int(r['bytes']) / int(r['stored'])
+                   if r['bytes'] and r['stored'] and int(r['stored']) > 0
+                   else None)
             by[(r['bench'], r['variant'], r['cores'], r['inst'])].append(
-                (int(r['bytes']) / int(r['stored']),
-                 int(r['maxrss_kb'] or 0) / 1048576))
+                (bpn, int(r['maxrss_kb'] or 0) / 1048576))
     if not by:
         return
     print('### The layout of the nodes\n')
@@ -306,18 +309,25 @@ def sota_layout(timed):
                      (bench, wide, cores, k[3]) in by]
             if not insts:
                 continue
-            bc = [statistics.median(x[0] for x in by[(bench, comp, cores,
-                                                      i)]) for i in insts]
-            bw = [statistics.median(x[0] for x in by[(bench, wide, cores,
-                                                      i)]) for i in insts]
+            def bpn(var, i):
+                v = [x[0] for x in by[(bench, var, cores, i)]
+                     if x[0] is not None]
+                return statistics.median(v) if v else None
+            bc = [bpn(comp, i) for i in insts]
+            bw = [bpn(wide, i) for i in insts]
             gc = [statistics.median(x[1] for x in by[(bench, comp, cores,
                                                       i)]) for i in insts]
             gw = [statistics.median(x[1] for x in by[(bench, wide, cores,
                                                       i)]) for i in insts]
-            print('| %s | %s | %s | %d | %.1f | %.1f | %s | %.2f | %.2f |'
-                  % (bench, comp, cores, len(insts), statistics.median(bc),
-                     statistics.median(bw),
-                     sota_cell([w / c for w, c in zip(bw, bc) if c > 0]),
+            have = [(c, w) for c, w in zip(bc, bw)
+                    if c is not None and w is not None]
+            print('| %s | %s | %s | %d | %s | %s | %s | %.2f | %.2f |'
+                  % (bench, comp, cores, len(insts),
+                     '%.1f' % statistics.median(c for c, _ in have)
+                     if have else '',
+                     '%.1f' % statistics.median(w for _, w in have)
+                     if have else '',
+                     sota_cell([w / c for c, w in have if c > 0]),
                      statistics.median(gc), statistics.median(gw)))
     print()
 

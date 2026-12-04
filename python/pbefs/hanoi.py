@@ -157,8 +157,8 @@ def hanoi_svg(s: HanoiStudy, j: int) -> str:
     gold; under the panels the heuristic of the state and the expansions
     of A* with it, and a bar per heuristic of its value on the state
     (stacked, a scale) against the moves that remain (the gold tick); the
-    summary gives the expansions of A* with each heuristic and the memory
-    of the searches."""
+    summary, in the same rows, gives the expansions of A* with each
+    heuristic and, in its line of text, the memory of the searches."""
     p, mode = colors(), _MODE["mode"]
     n, W = len(s.names), 960
     col = W / n
@@ -195,43 +195,34 @@ def hanoi_svg(s: HanoiStudy, j: int) -> str:
     bars = pal.stacked(n, mode)
     legend = [("disks, the largest the darkest", pal.stacked(3, mode)[1])]
     if summary:
-        heur = [f"A*, {m}" for m in s.names]
-        names = [r.algorithm for r in s.by_memory]
-        x1 = max(190, 40 + 8 * max(len(m) for m in heur + names))
-        y = _bar_rows(out, p, heur, exp, bars, max(exp), y, x1=x1)
-        if s.by_memory:
-            mem = [_bytes(r) for r in s.by_memory]
-            y = _bar_rows(out, p, names, mem, _families(names), max(mem),
-                          y + 16, fmt=_human, x1=x1)
-            legend += [("A*", _families(["A*"])[0]),
-                       ("sorted DDD-A*", _families(["sorted"])[0])]
+        y = _bar_rows(out, p, [f"A*, {m}" for m in s.names], exp, bars,
+                      max(exp), y)
     else:
         y = _bar_rows(out, p, [f"h, {m}" for m in s.names],
                       [s.values[k][jj] for k in range(n)], bars,
                       max(1, s.moves), y, mark=left, fmt=lambda v: f"{v:g}")
         legend += [("the disk just moved, the moves left", p["gold"])]
     yl = _legend(out, p, legend, y + 22, W) + 30
+    # the same two rows in every frame: what happens, and where we are
     if summary:
+        info = f"{s.hanoi.disks} disks, {s.moves} moves"
         if s.by_memory:
-            mem = [_bytes(r) for r in s.by_memory]
-            for line in (
-                    f"the compact layout takes {mem[1] / mem[0]:.0%} of the "
-                    f"bytes of the wide one, the sorted DDD-A* with the "
-                    f"largest g {mem[2] / mem[1]:.0%} of the compact A*,",
-                    "expanding the same layers f below the optimum; with "
-                    "the least g it expands the whole last layer"):
-                _text(out, p, 24, yl, line, 14, anchor="start")
-                yl += 22
+            m = [_bytes(r) for r in s.by_memory]
+            info = (f"bytes with {s.names[1]}: A* {_human(m[0])} wide, "
+                    f"{_human(m[1])} compact; sorted DDD-A* {_human(m[2])} "
+                    f"(largest g), {_human(m[3])} (least g)")
         line = (f"{s.hanoi.disks} disks: {s.moves} moves, the least of "
                 f"Frame-Stewart ({frame_stewart(s.hanoi.disks)})")
     else:
         if moving is None:
-            line = f"the start: {s.hanoi.disks} disks on the peg 0"
+            info = f"the start: the {s.hanoi.disks} disks on the peg 0"
         else:
-            line = (f"move {j} of {s.moves}: the disk {moving + 1} from the "
-                    f"peg {s.path[j - 1][moving]} to the peg "
-                    f"{pegs[moving]}")
-    _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
+            info = (f"the disk {moving + 1} goes from the peg "
+                    f"{s.path[j - 1][moving]} to the peg {pegs[moving]}")
+        line = f"move {j} of {s.moves}"
+    _text(out, p, 24, yl, info, 14, anchor="start")
+    _text(out, p, W - 24, yl + 22, line, 14, p["muted"], anchor="end")
+    yl += 22
     return svg_page("".join(out), W, yl + 14, W)
 
 

@@ -1063,6 +1063,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- campaign.py reparse reads again the raw outputs of the runs of PBeFS
+  with the parsers of today and writes sota.csv again, so that a parser
+  fixed after a campaign loses none of its runs
 - the runs over MPI of tools/bench/sota/campaign.py and
   tools/bench/campaign.sh bind each rank to the CPU of its rank by numactl
   under mpirun --bind-to none, as the runs on threads are bound, instead of

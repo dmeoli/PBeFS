@@ -161,6 +161,10 @@ From a clone of this branch, with the results in `~/sota-campaign`:
       tools/bench/sota/campaign.py run --work ~/sota-campaign/work \
       --out ~/sota-campaign/out --node 0 --nodes 0,1
 
+`campaign.py reparse --out <out>` reads again the raw outputs of the runs
+of PBeFS with the parsers of today and writes `sota.csv` again (the old one
+kept as `sota.csv.before-reparse`), so that a parser fixed after a campaign
+loses none of its runs, and `campaign.py check` then compares the costs.
 `campaign.py estimate` gives the runs and a rough duration (from the
 expansion rates of the papers, not from a measure, and therefore within a
 factor of 2 at best), `plan` lists them, and `--only bench=...,code=...`,

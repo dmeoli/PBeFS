@@ -1056,6 +1056,38 @@ def cmd_check(args):
     return 1 if bad else 0
 
 
+def cmd_reparse(args):
+    """reads again the raw outputs of the runs of PBeFS of --out with the
+    parsers of today, and writes sota.csv again with the columns of today:
+    a parser fixed after a campaign loses none of its runs; the runs of the
+    reference codes, and those whose output is not that of AStarBench or of
+    PDBBench, are kept as they are"""
+    path = os.path.join(args.out, 'sota.csv')
+    with open(path) as f:
+        rows = list(csv.DictReader(f))
+    fixed = 0
+    for row in rows:
+        if row['code'] != 'pbefs' or row['status'] == 'timeout':
+            continue
+        tag = hashlib.sha1(row['id'].encode()).hexdigest()[:16]
+        raw = os.path.join(args.out, 'raw', tag + '.log')
+        if not os.path.exists(raw):
+            continue
+        with open(raw, errors='replace') as f:
+            text = f.read()
+        res = p_astarbench(text) or p_pdbbench(text)
+        if res and res.get('status'):
+            fixed += row['status'] != res['status']
+            row.update(res)
+    os.replace(path, path + '.before-reparse')
+    with open(path, 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=HEADER, extrasaction='ignore')
+        w.writeheader()
+        w.writerows(rows)
+    print('reparse: %d runs, %d with another status' % (len(rows), fixed))
+    return 0
+
+
 def cmd_estimate(args):
     runs = plan(args)
     tot = collections.Counter()
@@ -1081,7 +1113,7 @@ def main():
     a = argparse.ArgumentParser(description='PBeFS against the state of the '
                                 'art: see README.md')
     a.add_argument('what', choices=('plan', 'run', 'smoke', 'check',
-                                    'estimate', 'counts'))
+                                    'estimate', 'counts', 'reparse'))
     a.add_argument('--work', required=True, help='directory of fetch.sh')
     a.add_argument('--pbefs', default='', help='build directory of PBeFS')
     a.add_argument('--out', default='', help='directory of the results')
@@ -1150,6 +1182,8 @@ def main():
         return cmd_estimate(args)
     if args.what == 'check':
         return cmd_check(args)
+    if args.what == 'reparse':
+        return cmd_reparse(args)
     rc = cmd_run(args, smoke=args.what == 'smoke',
                  counts=args.what == 'counts')
     if args.what == 'smoke' and rc == 0:

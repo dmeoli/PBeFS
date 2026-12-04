@@ -192,7 +192,7 @@ jobs:
       # checked (ADS_CONTRACTS=1: its invariants, at 3, check whole
       # structures at each operation, and the 15-puzzle takes more than the
       # timeout of 900 s), and without MPI, whose library is not
-      # instrumented; two units at a time, as in the job sanitizers
+      # instrumented; one unit at a time, as in the job sanitizers
       - name: Sanitizers
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
@@ -207,7 +207,7 @@ jobs:
                 -DCMAKE_CXX_FLAGS="$f -DADS_CONTRACTS=1" \
                 -DCMAKE_C_FLAGS="$f" \
                 -DCMAKE_EXE_LINKER_FLAGS="$f"
-          cmake --build build-san -j 2
+          cmake --build build-san -j 1
           ctest --test-dir build-san -L PBeFS --output-on-failure
 
   # the makefiles with g++ and clang++ on the same three systems, ADS and

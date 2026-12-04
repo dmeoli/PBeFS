@@ -324,9 +324,8 @@ def solve_svg(day: CubeDay, j: int) -> str:
             faces = facelets(cube)
             mv = r.moves[i] if t < 1.0 else -1
             so = r.generated
-            line1 = f"this move: {move_name(r.moves[i])}"
-            line2 = (f"so far {i + (1 if t == 1.0 else 0)} of {moves} "
-                     f"moves, {so:,} nodes")
+            line1 = f"this move: {move_name(r.moves[i])} ({i + 1} of {moves})"
+            line2 = f"so far {so:,} nodes, {len(r.iterations)} iterations"
         else:
             cube = cube.apply(r.moves)
             faces, mv, t, so = facelets(cube), -1, 0.0, r.generated
@@ -354,28 +353,27 @@ def solve_svg(day: CubeDay, j: int) -> str:
     legend = [(f"face {names[k]}", FACE_COLORS[k]) for k in range(6)]
     legend += [("nodes generated so far (logarithmic)", bars[0])]
     yl = _legend(out, p, legend, yl, W) + 30
+    # the same rows on every frame: the encodings of the tables, which do
+    # not change, and the step
+    enc = {r.encoding: r for r in day.encodings}
+    parts = [f"{e} {enc[e].bytes / 2**20:.0f} MB, {enc[e].generated:,} nodes"
+             for e in ("nibble", "mod3", "min4") if e in enc]
+    _text(out, p, 24, yl, "tables of corners + 6 edges: " + "; ".join(parts),
+          14, anchor="start")
+    yl += 22
     if f[0] == "end":
-        enc = {r.encoding: r for r in day.encodings}
-        parts = [f"{e} {enc[e].bytes / 2**20:.0f} MB, "
-                 f"{enc[e].generated:,} nodes"
-                 for e in ("nibble", "mod3", "min4") if e in enc]
-        if parts:
-            _text(out, p, 24, yl, "tables of corners + 6 edges: "
-                  + "; ".join(parts), 14, anchor="start")
-            yl += 22
-        _text(out, p, W - 24, yl, f"scramble {day.scramble}, optimal "
-              f"solution of {moves} moves found by IDA* with each heuristic",
-              14, p["muted"], anchor="end")
-        yl += 22
+        line = (f"scramble {day.scramble}, optimal solution of {moves} "
+                f"moves found by IDA* with each heuristic")
+    elif f[0] == "search":
+        line = (f"IDA* on the scramble {day.scramble}: the iteration of "
+                f"bound {f[1]}")
     else:
-        if f[0] == "search":
-            line = (f"IDA* on the scramble {day.scramble}: the iteration "
-                    f"of bound {f[1]}")
-        else:
-            line = (f"move {f[1] + 1} of {moves}: "
-                    + ", ".join(move_name(r.moves[f[1]]) for r in res))
-        _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
-        yl += 22
+        names = [move_name(r.moves[f[1]]) for r in res]
+        line = f"move {f[1] + 1} of {moves}: " + (
+            names[0] if len(set(names)) == 1 else
+            ", ".join(f"{r.heuristic} {m}" for r, m in zip(res, names)))
+    _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
+    yl += 22
     return svg_page("".join(out), W, yl + 8, W)
 
 

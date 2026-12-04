@@ -7,12 +7,13 @@
 #   Usage:  sddd.sh <out> <build> [<ids>]                                     #
 #                                                                             #
 #   Runs the mode layers of tools/PDBBench of the build <build> on the        #
-#   instances <ids> of Korf (all by default), or on PUZZLE=24 with WALK       #
-#   moves (COUNT walks), one process per search and instance, each under      #
-#   ulimit -v of MEM kilobytes (default 14000000) and timeout TIME (default   #
-#   1800 s), with the peak resident memory of /usr/bin/time; the searches     #
-#   are those of ALGOS (default astar astar-layers sddd ddd pema), with       #
-#   THREADS workers for sddd and pema (default 1). Each line of               #
+#   instances <ids> of Korf (all by default), or on PUZZLE=24 with WALK moves #
+#   (COUNT walks), one process per search and instance, each under ulimit -v  #
+#   of MEM kilobytes (default 14000000) and timeout TIME (default 1800 s),    #
+#   with the peak resident memory of /usr/bin/time; the searches are those of #
+#   ALGOS (default astar astar-layers sddd ddd pema), with THREADS workers    #
+#   for sddd and pema (default 1), sddd taking first the bucket of largest g  #
+#   if DIVE is 1 (the default) and of least g if it is 0. Each line of        #
 #   <out>/layers.csv is a line of PDBBench and the peak in kilobytes, or the  #
 #   instance, the search and timeout or memory. The counts do not depend on   #
 #   the machine; no time is written.                                          #
@@ -31,6 +32,7 @@ MEM=${MEM:-14000000}
 TIME=${TIME:-1800}
 ALGOS=${ALGOS:-astar astar-layers sddd ddd pema}
 THREADS=${THREADS:-1}
+DIVE=${DIVE:-1}
 PUZZLE=${PUZZLE:-15}
 SRC=$(realpath "$(dirname "$0")/../..")
 mkdir -p "$OUT/files"
@@ -61,14 +63,14 @@ for id in $(expand "$IDS"); do
                  /usr/bin/time -f "%M" -o "$OUT/files/rss" \
                      timeout "$TIME" "$BIN" --mode layers "${SET[@]}" \
                      --ids "$id" --algo "$a" --threads "$THREADS" \
-                     --dir "$OUT/files") 2> "$err")
+                     --dive "$DIVE" --dir "$OUT/files") 2> "$err")
         code=$?
         if [ $code -eq 0 ] && [ -n "$line" ]; then
             echo "$line,$(tail -n 1 "$OUT/files/rss")" >> "$CSV"
         elif [ $code -eq 124 ]; then
-            echo "$id,$a,$THREADS,,timeout" >> "$CSV"
+            echo "$id,$a,$THREADS,$DIVE,timeout" >> "$CSV"
         else
-            echo "$id,$a,$THREADS,,memory" >> "$CSV"
+            echo "$id,$a,$THREADS,$DIVE,memory" >> "$CSV"
         fi
         tail -n 1 "$CSV"
     done

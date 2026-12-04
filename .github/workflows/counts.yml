@@ -5,9 +5,11 @@
 #    layers of PDBBench runs on the 100 instances of Korf, in four parts of   #
 #    25 per search, each part on a runner of its own: A* (plain and with the  #
 #    expansions per layer), DDD-A*, PEM-A* on 4 workers and SortedDDDAStar on #
-#    1 and on 4 workers, each run under 14 GB and 50 minutes. The lines go to #
-#    the artifact counts; they hold counts and bytes, which do not depend on  #
-#    the load of the runner, and no time.                                     #
+#    1 and on 4 workers taking first the bucket of largest g, and on 1 worker #
+#    the bucket of least g, each run under 14 GB and 50 minutes; on request,  #
+#    only the jobs named by the input only (algo-threads-dive, e.g.           #
+#    sddd-1-0). The lines go to the artifact counts; they hold counts and     #
+#    bytes, which do not depend on the load of the runner, and no time.       #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -17,6 +19,11 @@ name: Counts
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: the jobs to run, as algo-threads-dive (all if empty)
+        required: false
+        default: ""
   push:
     paths:
       - tools/bench/sddd.sh
@@ -24,15 +31,21 @@ on:
 
 jobs:
   layers:
-    name: ${{ matrix.algo }} p ${{ matrix.threads }} ${{ matrix.ids }}
+    name: >-
+      ${{ matrix.algo }} p ${{ matrix.threads }} dive ${{ matrix.dive || 1 }}
+      ${{ matrix.ids }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    # the job named by the input only, or all of them
+    env:
+      JOB: ${{ matrix.algo }}-${{ matrix.threads }}-${{ matrix.dive || 1 }}
     strategy:
       fail-fast: false
       matrix:
         ids: [1-25, 26-50, 51-75, 76-100]
         algo: [astar, astar-layers, sddd, ddd]
         threads: [1]
+        dive: [1]
         include:
           - { ids: 1-25, algo: sddd, threads: 4 }
           - { ids: 26-50, algo: sddd, threads: 4 }
@@ -42,9 +55,15 @@ jobs:
           - { ids: 26-50, algo: pema, threads: 4 }
           - { ids: 51-75, algo: pema, threads: 4 }
           - { ids: 76-100, algo: pema, threads: 4 }
+          - { ids: 1-25, algo: sddd, threads: 1, dive: 0 }
+          - { ids: 26-50, algo: sddd, threads: 1, dive: 0 }
+          - { ids: 51-75, algo: sddd, threads: 1, dive: 0 }
+          - { ids: 76-100, algo: sddd, threads: 1, dive: 0 }
     steps:
       - uses: actions/checkout@v4
+        if: ${{ !inputs.only || inputs.only == env.JOB }}
       - name: Build
+        if: ${{ !inputs.only || inputs.only == env.JOB }}
         run: |
           sudo apt-get update
           sudo apt-get install -y time
@@ -53,14 +72,14 @@ jobs:
           cmake --build build -j 4 --target PDBBench
       # the step stops before the job, so that the lines written are kept
       - name: Counts
+        if: ${{ !inputs.only || inputs.only == env.JOB }}
         timeout-minutes: 330
         run: |
           MEM=14000000 TIME=3000 ALGOS=${{ matrix.algo }} \
-          THREADS=${{ matrix.threads }} \
+          THREADS=${{ matrix.threads }} DIVE=${{ matrix.dive || 1 }} \
               tools/bench/sddd.sh out build ${{ matrix.ids }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (!inputs.only || inputs.only == env.JOB)
         with:
-          name: >-
-            counts-${{ matrix.algo }}-${{ matrix.threads }}-${{ matrix.ids }}
+          name: counts-${{ env.JOB }}-${{ matrix.ids }}
           path: out/layers.csv

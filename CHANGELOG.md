@@ -1029,6 +1029,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- tools/bench/sddd.sh takes DIVE (1, the bucket of largest g first, by
+  default; 0, the bucket of least g), and the workflow Counts runs the
+  sorted DDD-A* both ways on one worker and, on request, only the jobs that
+  its input only names (algo-threads-dive)
 - tools/bench/structures.sh ends each line with the peak resident memory of
   the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI
   maps (MAPS), the repetitions (REPS), a limit per run (TLIM) and the NUMA

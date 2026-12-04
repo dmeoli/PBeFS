@@ -194,3 +194,8 @@ arxiv:2609.11944	Asynchronous Parallel Search for Exact Multi-Objective Shortest
 10.1016/j.ejor.2020.01.039	A computationally efficient Branch-and-Bound algorithm for the permutation flow-shop scheduling problem
 10.1287/ijoc.2022.1193	Exactly Solving Hard Permutation Flowshop Scheduling Problems on Peta-Scale GPU-Accelerated Supercomputers
 10.1016/0377-2217(77)90024-8	An upper bound for the zero-one knapsack problem and a branch and bound algorithm
+10.15388/informatica.2016.95	Improved Infra-Chromatic Bound for Exact Maximum Clique Search
+10.1016/j.cor.2015.06.009	Infra-chromatic bound for exact maximum clique search
+10.1109/ictai.2013.143	Combining MaxSAT Reasoning and Incremental Upper Bound for the Maximum Clique Problem
+10.1016/j.cor.2017.02.017	On minimization of the number of branches in branch-and-bound algorithms for the maximum clique problem
+10.1016/j.ejor.2022.10.028	CliSAT: A new exact algorithm for hard maximum clique problems

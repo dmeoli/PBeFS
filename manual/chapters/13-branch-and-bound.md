@@ -3886,6 +3886,134 @@ since a child takes the bound of its parent when it is less than its own
 estimate, which happens once after the incumbent improves within the subtree of
 the parent.
 
+The field `bound` (`Bound`) chooses between the coloring above (`coloring`, the
+default) and three bounds of a pruned set, which follow the selective coloring
+of San Segundo et al. [[211]](Z-bibliography.md#ref-211) and the branching of
+CliSAT [[215]](Z-bibliography.md#ref-215). Let $\kappa = \max \{ z - |C|, 0
+\}$. The evaluation colors $P$ greedily as above, but only the first $\kappa$
+classes, which hold no clique that improves $z$ together with $C$ and are the
+pruned set; the vertices of $P$ left are the branching set $B$, which a
+procedure examines in their order, moving into the pruned set those that it can
+bound. With `infra_chromatic`, a vertex $v$ of $B$ joins a class in which it
+has no neighbor. If instead a class $k_1$ holds a single neighbor $w$ of $v$,
+then $w$ moves to a class $k_2$ in which it has no neighbor, and $v$ takes its
+place (the recoloring); or, when every vertex of $k_2$ adjacent to $w$ is not
+adjacent to $v$, the classes $k_1$ and $k_2$ and the vertex $v$ hold no
+triangle through $v$, i.e., they are an inconsistent triplet, and $k_1$ and
+$k_2$ take part in no later inference. This is the combined filter of
+[[211]](Z-bibliography.md#ref-211) (its Algorithm 8), which improves the
+infra-chromatic bound of BBMCX [[212]](Z-bibliography.md#ref-212).
+
+The other two bounds reason, as IncMaxCLQ [[213]](Z-bibliography.md#ref-213)
+and MoMC [[214]](Z-bibliography.md#ref-214) do, on a partial maximum
+satisfiability problem: each class is a soft clause, satisfied by one of its
+vertices, and two vertices that are not adjacent exclude each other. With
+`maxsat`, a vertex $v$ of $B$ is set true and the unit clauses are propagated.
+If a clause becomes empty, the clauses that received a true literal, the empty
+one and the clause $\{ v \}$ are a conflict, i.e., a clique satisfies all of
+them but one at most; hence, $v$ joins the pruned set as the clause $\{ v \}$.
+Each clause of the conflict then receives a new literal, compatible with the
+vertices and exclusive with the other new literals of the conflict (the
+transformed graph of [[215]](Z-bibliography.md#ref-215)), and the conflicts
+found one after the other are a proper set. With `clisat`, if $B$ is an
+independent set, $P$ is $(\kappa + 1)$-partite, and a vertex from which the
+propagation reaches a conflict on the $\kappa + 1$ classes (a failed literal)
+is in no clique of $\kappa + 1$ vertices of $P$. Such a vertex leaves $P$
+(those of $B$ first, then those of the classes, each in its order), and the
+node is fathomed when a class is left empty; this is the FiltSAT of CliSAT.
+Otherwise, $B$ is split greedily, in its order, into independent sets, each of
+which joins the pruned set as one clause when all its literals fail, until one
+does not; the union of their conflicts and the new clause is the conflict (the
+SATCOL of CliSAT).
+
+The children are those of $B$, in its order. With $B = (b_1, \dots, b_m)$, the
+child of $b_j$ adds $b_j$ to $C$ and restricts $P$ to the neighbors of $b_j$ in
+the pruned set and in $b_1, \dots, b_{j - 1}$. Let $s_j$ be the colors that the
+first-fit coloring of $B$, in its order, uses for $b_1, \dots, b_{j - 1}$, $s$
+those it uses for all of $B$, and $k$ the colors of the greedy coloring of the
+whole $P$ (with $k = \kappa + 1$ in a partite node). The child of $b_j$ has the
+estimate $|C| + \min \{ \kappa + 1 + s_j, k \}$, and the node the bound $|C| +
+\min \{ \kappa + s, k \}$. With `strict_children`, whose children must also
+cover the cliques that do not improve $z$, we use the coloring.
+
+<a id="lem-13-42"></a>**Lemma 13.42** (The bounds of the pruned set). At the
+end of each procedure, the pruned set $U$ has no clique of more than $\kappa$
+vertices, and the cliques of the node that improve $z$ are those of the
+children. The values $|C| + \min \{ \kappa + s, k \}$ and $|C| + \min \{ \kappa
++ 1 + s_j, k \}$ bound the cliques of the node and of the child of $b_j$, and a
+vertex that leaves $P$ in a partite node is in no clique of $C \cup P$ with
+more than $|C| + \kappa$ vertices.
+
+*Proof.* A class stays an independent set, since a vertex joins it only when it
+has no neighbor there, or when its single neighbor $w$ there leaves for a class
+in which $w$ has no neighbor. A clique that meets the classes $k_1$ and $k_2$
+of a triplet and $v$ would contain $v$, the vertex $w$ (the only one of $k_1$
+adjacent to $v$) and a vertex of $k_2$ adjacent to both, which does not exist;
+the triplets are disjoint, since their classes take part in no later inference
+and do not change afterwards. In the propagation, each literal set true is
+forced by the clauses already satisfied and by the exclusions, and therefore a
+clique cannot satisfy all the clauses of a conflict. The conflicts relaxed one
+after the other are a proper set [[215]](Z-bibliography.md#ref-215), and so are
+the unions of the conflicts of the literals of an independent set, each of
+which forces a conflict. Hence, a clique of $U$ misses a clause of each triplet
+and of each conflict, i.e., it has at most $\kappa$ vertices, one per class. A
+clique of the node that improves $z$ is larger than $|C| + \kappa$, and so it
+has a vertex of $B$, and a last one, $b_j$, in the order of $B$. Its other
+vertices of $P$ are in $U$ or come before $b_j$, and are adjacent to it; hence,
+it is a clique of the child of $b_j$, whose candidates hold at most $\kappa$ of
+its vertices in $U$ and at most $s_j$ in $b_1, \dots, b_{j - 1}$, one per color
+of the first-fit coloring. The same argument over all of $B$ bounds the node;
+the bound $k$ is that of Lemma 13.41, which the vertices that leave $P$ do not
+raise, and in a partite node a clique has at most one vertex in each of the
+$\kappa + 1$ classes. Finally, a clique of $\kappa + 1$ vertices of a partite
+$P$ has one vertex in each class, and its vertices satisfy all the clauses;
+hence, a vertex whose literal fails is in none. $\square$
+
+The estimates do not increase along the cursor, which takes $B$ from its end,
+since $s_j$ does not decrease with $j$; hence, `prune_level` is still valid.
+The vertices of the pruned set are not children, which amounts to pruning at
+the evaluation the children whose estimate does not exceed $z$, and $z$ is
+never above the incumbent of the search. On `brock200_1`, with the numbering by
+degree, the sequential depth-first search with `prune_level` from the incumbent
+0 evaluates 524730 nodes with the coloring, 115443 with `infra_chromatic`,
+52398 with `maxsat` and 86321 with `clisat`. The test `bb-domains` checks these
+counts, and the cliques of the random graphs with each bound, depth first and
+best first, in the numbering of least width and in that by independent sets. We
+remark that these counts are not those published (e.g., 33445 steps of BBMCX
+and 2700 of IncMaxCLQ on `brock200_1` in [[211]](Z-bibliography.md#ref-211)),
+since those algorithms start from a clique found by a heuristic and from their
+own initial orderings, and that SATCOL evaluates more nodes than the
+propagation from single vertices on these graphs, possibly because it stops at
+the first independent set that does not fail. The three bounds are made for a
+depth-first search with an incumbent: in the best-first search of
+`BranchAndBoundBench` from the incumbent 0, on three random graphs of 50 to 80
+vertices, they evaluate 2.5 to 4 times the nodes of the coloring (e.g., 432
+against 119), the same with the three of them, since $\kappa$ is 0 until the
+incumbent grows and the estimates by the order of the numbering are weaker than
+those by the colors.
+
+Our implementation departs from the papers in a few points, all of which keep
+the bounds valid: (i) the branching set is examined and branched in the order
+of the numbering, as in the selective coloring, for the three bounds; (ii) with
+`maxsat` only the unit propagation from the vertex is used, as in the
+description of MoMC in [[215]](Z-bibliography.md#ref-215); (iii) with `clisat`
+the filtering is applied, with its own coloring, to each node whose $\kappa$
+classes and branching set make a $(\kappa + 1)$-coloring, instead of the
+coloring of the first partite node of a subtree induced on its descendants
+(FiltCOL, whose filtered vertices the failed literals find too); (iv) the
+incremental upper bounds of CliSAT are not used, since they take the bound of a
+vertex from the subproblems of the vertices before it once these are solved,
+and the schemes of PBeFS do not solve the children in that order; (v) no
+initial clique is computed by a heuristic, the incumbent being that of the
+search (or of `BBOptions::incumbent`). The numbering `Order::color_sort` is the
+COLOR-SORT of CliSAT: the first vertices are a largest independent set of the
+graph, the next ones a largest independent set of the graph left, and so on,
+each set by decreasing degree. Each set is found by an exact search stopped
+after 10000 nodes (`BitGraph::by_color_sort()`), instead of the time limit of
+0.05 seconds of [[215]](Z-bibliography.md#ref-215), and therefore the numbering
+does not depend on the machine; the choice between it and `min_width`, which
+CliSAT makes by a rule of its own, is left to the caller.
+
 ### The maximum common subgraph
 
 In [`MaxCommonSubgraph.h`][MaxCommonSubgraph.h], `MaxCommonSubgraph` is the
@@ -3905,7 +4033,7 @@ in $H$, splitting each class into the neighbors and the non-neighbors of $v$
 and of $w$ (a class empty on either side is dropped); the last child leaves $v$
 unmatched, and the estimate of each child is its bound.
 
-<a id="lem-13-42"></a>**Lemma 13.42** (The bound of McSplit). The bound of a
+<a id="lem-13-43"></a>**Lemma 13.43** (The bound of McSplit). The bound of a
 node bounds the size of every common induced subgraph that extends its
 matching, and its children cover them.
 
@@ -3956,7 +4084,7 @@ number of vertices, then, for each vertex, its degree and its neighbors,
 counted from 0, an edge given in one direction being taken in both), and
 `check( n )` tests an embedding.
 
-<a id="lem-13-43"></a>**Lemma 13.43** (The pruning of the subgraph
+<a id="lem-13-44"></a>**Lemma 13.44** (The pruning of the subgraph
 isomorphism). No embedding is lost by the root, by the tests of infeasibility,
 or by the branching: every embedding $f$ with $f(p) \in D_p$ for every $p$
 belongs to exactly one child of a node that is branched.
@@ -4022,7 +4150,7 @@ potentials [[177]](Z-bibliography.md#ref-177), in $O(m^3)$ for a square matrix
 of size $m$ given by rows. A complete assignment is feasible, with its cost
 (`cost( n )`) as value.
 
-<a id="lem-13-44"></a>**Lemma 13.44** (The Gilmore-Lawler bound). For every
+<a id="lem-13-45"></a>**Lemma 13.45** (The Gilmore-Lawler bound). For every
 completion $\pi$ of the assignment of a node, the cost of $\pi$ is at least the
 bound of the node, for any (possibly asymmetric) matrices.
 
@@ -4099,7 +4227,7 @@ et al. [[208]](Z-bibliography.md#ref-208) [[209]](Z-bibliography.md#ref-209),
 i.e., of all the instances but `ta051`, `ta054`, `ta055`, `ta059`, `ta060`,
 `ta081`, `ta085` to `ta089` and `ta102`, still open (the value $-1$ for these).
 
-<a id="lem-13-45"></a>**Lemma 13.45** (The one-machine bound). For every
+<a id="lem-13-46"></a>**Lemma 13.46** (The one-machine bound). For every
 completion of the head and of the tail of a node, the makespan is at least the
 one-machine bound.
 
@@ -4503,7 +4631,7 @@ is larger. We test both bounds and the four branchings against the enumeration
 of all the permutations, and the optimum 1278 of `ta001`.
 
 **Exercise 13.21** (`ctest -R PBeFS.bb-domains`). Prove that the bound
-of [Lemma 13.44](#lem-13-44) is the cost of the assignment when $d = n - 1$.
+of [Lemma 13.45](#lem-13-45) is the cost of the assignment when $d = n - 1$.
 Then decide whether the bound of a child of `QAP` can be smaller than that of
 its parent, and explain why line 20 of Algorithm 13.3, which keeps the larger
 of the two, makes the answer irrelevant to the correctness. The test checks the
@@ -4580,7 +4708,7 @@ lowers $z$ earlier, and [Lemma 13.4](#lem-13-4) and the theorems that follow
 hold unchanged; what changes is the number of evaluations, as the following
 proposition shows.
 
-<a id="prop-13-46"></a>**Proposition 13.46** (The delayed value of a child).
+<a id="prop-13-47"></a>**Proposition 13.47** (The delayed value of a child).
 Assume best-first, no limit, and that the child $m$ of value $v$ is the one
 that gives the final incumbent $z = v$. If its value is offered only at the extraction of $m$,
 best-first evaluates, besides the nodes it evaluates when the value is offered
@@ -4660,7 +4788,7 @@ next node of the queue. Since [Lemma
 changes neither the correctness nor the bound reported, and we only have to
 say what it costs in evaluations.
 
-<a id="prop-13-47"></a>**Proposition 13.47** (The window of the locality).
+<a id="prop-13-48"></a>**Proposition 13.48** (The window of the locality).
 Under the assumptions of [Proposition 13.7](#prop-13-7), best-first with the
 selection by locality of window $w$ evaluates only nodes whose inherited bound
 is at most $z^* + w$, where $w$ is the largest window of the extractions; in
@@ -4739,7 +4867,7 @@ its local queue and its dive are empty, and the counter changes under the lock
 of the pool; the end, read under the lock, is $Q = \emptyset$ with no busy
 worker, as in the shared queue of [§13.8](#sec-13-8).
 
-<a id="prop-13-48"></a>**Proposition 13.48** (Correctness of the affinity).
+<a id="prop-13-49"></a>**Proposition 13.49** (Correctness of the affinity).
 Under (A1) to (A4) and with $\tau_r \le 1$, Algorithm 13.20 ends, and
 [Theorem 13.5](#thm-13-5) and [Theorem 13.6](#thm-13-6) hold for it. Each node
 it evaluates has a bound of at most $b + w$, where $b$ is the least bound of
@@ -4770,7 +4898,7 @@ With $w = 0$ and without the selection by locality, a worker keeps only the
 ties of its least bound, and the order is that of the shared queue in which
 each worker evaluates first the ties of its own subtree. With one worker every
 open node is in its sight, $b$ is the least open bound, and [Proposition
-13.47](#prop-13-47) holds for the affinity as it stands, the dives included;
+13.48](#prop-13-48) holds for the affinity as it stands, the dives included;
 the test `bb-affinity` checks the bound $b + w$ of the evaluations with
 depth-first and plunging on the random trees, where a dive taken without the test of line 6 had a bound up to 10
 above that of a node evaluated after it, with $w = 0$. With more workers the
@@ -4825,7 +4953,7 @@ its last argument; a search with a feed starts from its nodes (and from the
 nodes given, but not from the root), takes the new ones at each extraction,
 and waits for them when it has none.
 
-<a id="prop-13-49"></a>**Proposition 13.49** (The feed). Let $F$ be the nodes
+<a id="prop-13-50"></a>**Proposition 13.50** (The feed). Let $F$ be the nodes
 pushed in the feed before it is closed, and assume that their subsets, with
 those of the nodes given, cover $X(R)$, and that the bound stated by `pending`
 is at most the bound of every node pushed after it. Then a search with the
@@ -4919,7 +5047,7 @@ by locality with $w = 0$ removes 10% to 20% of the moves on the knapsacks and
 leaves the evaluations unchanged there, while on the cliques with the eager
 evaluation it evaluates 17% more nodes, since breaking the ties of the bound by
 the distance rather than by the depth delays the feasible values (these are
-the ties at $z^*$ of [Proposition 13.47](#prop-13-47)); with
+the ties at $z^*$ of [Proposition 13.48](#prop-13-48)); with
 $\omega_r = 0.25$ it removes 33% to 40% of the moves of the knapsacks at no
 cost in evaluations, and costs 0.5% (lazy) to 23% (eager) more evaluations on
 the cliques. The

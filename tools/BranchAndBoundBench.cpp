@@ -64,9 +64,11 @@
  *                                                          (0)
  *     --locality-scan <the most nodes looked at>           (16)
  *     --locality-locked-scan <... in a queue under a lock> (1)
- *     --order   degree | degree_sum | min_width: the numbering of the
- *               vertices of the clique                     (degree)
+ *     --order   degree | degree_sum | min_width | color_sort: the
+ *               numbering of the vertices of the clique    (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
+ *     --clique-bound coloring | infra | maxsat | clisat: the bound of
+ *               the clique                                 (coloring)
  *     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
  *     --kbranch binary | nary: the branching of the knapsack (binary)
  *     --bound   1 | 2: the bound of the flowshop           (2)
@@ -260,9 +262,11 @@ static const char * const c_usage = R"(Usage:
                                                          (0)
     --locality-scan <the most nodes looked at>           (16)
     --locality-locked-scan <... in a queue under a lock> (1)
-    --order   degree | degree_sum | min_width: the numbering of the
-              vertices of the clique                     (degree)
+    --order   degree | degree_sum | min_width | color_sort: the
+              numbering of the vertices of the clique    (degree)
     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
+    --clique-bound coloring | infra | maxsat | clisat: the bound of
+              the clique                                 (coloring)
     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
     --kbranch binary | nary: the branching of the knapsack (binary)
     --bound   1 | 2: the bound of the flowshop           (2)
@@ -298,6 +302,7 @@ static std::map< std::string , std::string > opt = {
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
+ { "clique-bound" , "coloring" } ,
  { "kbranch" , "binary" } , { "ties_by_depth" , "1" } ,
  { "locality-select" , "0" } , { "locality-count" , "0" } ,
  { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
@@ -928,16 +933,25 @@ int main( int argc , char * argv[] )
         throw( std::invalid_argument( "--size of clique wants <n>:<pct>" ) );
        const std::string & r = opt[ "order" ];
        if( ( r != "degree" ) && ( r != "degree_sum" ) &&
-           ( r != "min_width" ) )
+           ( r != "min_width" ) && ( r != "color_sort" ) )
         throw( std::invalid_argument( "unknown order " + r ) );
+       const std::string & cb = opt[ "clique-bound" ];
+       if( ( cb != "coloring" ) && ( cb != "infra" ) && ( cb != "maxsat" ) &&
+           ( cb != "clisat" ) )
+        throw( std::invalid_argument( "unknown clique bound " + cb ) );
        MaxClique mc( file ? BitGraph::dimacs( opt[ "file" ] )
                           : BitGraph::random( std::stoul( f[ 0 ] ) ,
                                               std::stoul( f[ 1 ] ) ,
                                               std::uint64_t( seed ) ) ,
                      r == "min_width" ? MaxClique::Order::min_width :
                      r == "degree_sum" ? MaxClique::Order::degree_sum :
+                     r == "color_sort" ? MaxClique::Order::color_sort :
                      MaxClique::Order::degree );
        mc.renumber = opt[ "renumber" ] != "0";
+       mc.bound = cb == "infra" ? MaxClique::Bound::infra_chromatic :
+                  cb == "maxsat" ? MaxClique::Bound::maxsat :
+                  cb == "clisat" ? MaxClique::Bound::clisat :
+                  MaxClique::Bound::coloring;
        mc.strict_children = ! opt[ "changes" ].empty();
        run( file ? opt[ "file" ] : instance , mc , std::nullopt ,
             std::uint64_t( seed ) );

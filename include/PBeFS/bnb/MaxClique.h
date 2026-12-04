@@ -38,6 +38,18 @@
  * without it, the depth-first search with prune_level from the incumbent 0
  * evaluates the nodes of MCSa and BBMC, with it those of MCSb.
  *
+ * With a bound other than Bound::coloring, a node is bounded by a pruned set
+ * instead: the first z - |C| classes of the greedy coloring, z being the
+ * incumbent of cutoff( z ), which cannot improve z, enlarged with vertices of
+ * the branching set B left by the recoloring and the infra-chromatic
+ * triplets of San Segundo et al. (2015, 2016), by the conflicts of the unit
+ * propagation of the partial maximum satisfiability problem of the classes
+ * (IncMaxCLQ of Li et al., 2013, MoMC of Li et al., 2017), or by the
+ * conflicts of the failed literals of whole independent sets of B and the
+ * filtering of the partite nodes of CliSAT (San Segundo et al., 2023); the
+ * children are then those of B, in the order of the numbering. The
+ * numbering Order::color_sort is the COLOR-SORT of CliSAT.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -308,6 +320,15 @@ struct BitGraph {
   return( renumbered( order ) );
   }
 
+ /// the graph with the vertices renumbered by independent sets: the first
+ /// a maximum independent set of the graph, the second one of the graph
+ /// left, and so on, the vertices of a set by decreasing degree (the lower
+ /// number first on ties), each set found by an exact search that stops
+ /// after budget nodes with the largest set met (the COLOR-SORT of CliSAT);
+ /// order[ i ] is the old number of the vertex i
+ BitGraph by_color_sort( std::vector< std::size_t > & order ,
+                         std::size_t budget = 10000 ) const;
+
  /// the graph whose vertex i is the vertex order[ i ] of this one
  [[nodiscard]] BitGraph renumbered(
                            const std::vector< std::size_t > & order ) const {
@@ -322,18 +343,191 @@ struct BitGraph {
  };  // end( struct( BitGraph ) )
 
 /*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// a largest independent set of the vertices s of g, by a depth-first
+ /// search with the bound of a greedy coloring of the complement, stopped
+ /// after budget nodes with the largest set met
+ inline std::vector< std::uint32_t > max_independent( const BitGraph & g ,
+                                                      const BitSet & s ,
+                                                      std::size_t budget ) {
+  std::vector< std::uint32_t > best , cur;
+  std::size_t nodes = 0;
+  const auto rec = [ & ]( auto & self , BitSet p ) -> void {
+   if( cur.size() > best.size() )
+    best = cur;
+   if( ( nodes++ >= budget ) || p.empty() )
+    return;
+   // classes of vertices pairwise adjacent in g, i.e., independent in the
+   // complement, each bounding by one the set built from it
+   std::vector< std::uint32_t > ord , col;
+   BitSet left = p;
+   for( std::uint32_t c = 1 ; ! left.empty() ; ++c ) {
+    BitSet q = left;
+    while( ! q.empty() ) {
+     const std::size_t v = q.first();
+     q.reset( v );
+     left.reset( v );
+     q &= g.adj[ v ];
+     ord.push_back( std::uint32_t( v ) );
+     col.push_back( c );
+     }
+    }
+   for( std::size_t i = ord.size() ; i-- > 0 ; ) {
+    if( cur.size() + col[ i ] <= best.size() )
+     return;
+    const std::uint32_t v = ord[ i ];
+    BitSet q = p;
+    q.remove( g.adj[ v ] );
+    q.reset( v );
+    cur.push_back( v );
+    self( self , q );
+    cur.pop_back();
+    p.reset( v );
+    if( nodes >= budget )
+     return;
+    }
+   };
+  rec( rec , s );
+  if( best.empty() && ! s.empty() )
+   best.push_back( std::uint32_t( s.first() ) );
+  return( best );
+  }
+
+ /// the soft clauses of the partial maximum satisfiability problem of a
+ /// colored subproblem of the maximum clique: a clause per color class,
+ /// satisfied by one of its vertices, two vertices that are not adjacent
+ /// being exclusive (the hard clauses); a conflict, i.e., a set of clauses
+ /// of which at most all but one can be satisfied, is relaxed by giving
+ /// each of its clauses a new literal, the literals of a conflict being
+ /// exclusive among them and compatible with every vertex (the transformed
+ /// graph of a conflict), so that the conflicts found one after the other
+ /// make a proper set, each lowering by one the bound of the colors
+ struct CliqueClauses {
+
+  static constexpr std::size_t none = std::size_t( -1 );
+
+  const BitGraph * g = nullptr;
+  std::vector< BitSet > cl;                    ///< the vertices of each
+  std::vector< std::vector< std::uint32_t > > z;  ///< ... and its conflicts
+  std::uint32_t conflicts = 0;                 ///< the conflicts relaxed
+
+  /// a new clause of the vertices s, its index
+  std::size_t add( BitSet s ) {
+   cl.push_back( std::move( s ) );
+   z.emplace_back();
+   return( cl.size() - 1 );
+   }
+
+  /// relaxes the conflict of the clauses c
+  void relax( const std::vector< std::size_t > & c ) {
+   ++conflicts;
+   for( const auto i : c )
+    z[ i ].push_back( conflicts );
+   }
+
+  /// the unit propagation from the vertex v set true, v being of the clause
+  /// own (none if of no clause): true if a clause becomes empty, the clauses
+  /// with a literal set true and the empty one being then in why
+  bool propagate( std::size_t v , std::size_t own ,
+                  std::vector< std::size_t > & why ) const {
+   const std::size_t m = cl.size();
+   std::vector< BitSet > live = cl;
+   std::vector< std::vector< std::uint32_t > > lz = z;
+   std::vector< char > sat( m , 0 );
+   const auto take = [ & ]( std::size_t u ) {
+    for( std::size_t i = 0 ; i < m ; ++i )
+     if( ! sat[ i ] )
+      live[ i ] &= g->adj[ u ];
+    };
+   if( own != none )
+    sat[ own ] = 1;
+   take( v );
+   for( ; ; ) {
+    std::size_t unit = none;
+    for( std::size_t i = 0 ; i < m ; ++i ) {
+     if( sat[ i ] )
+      continue;
+     const std::size_t k = live[ i ].count() + lz[ i ].size();
+     if( k == 0 ) {
+      why.clear();
+      for( std::size_t j = 0 ; j < m ; ++j )
+       if( sat[ j ] && ( j != own ) )
+        why.push_back( j );
+      if( own != none )
+       why.push_back( own );
+      why.push_back( i );
+      return( true );
+      }
+     if( ( k == 1 ) && ( unit == none ) )
+      unit = i;
+     }
+    if( unit == none )
+     return( false );
+    sat[ unit ] = 1;
+    if( ! live[ unit ].empty() )
+     take( live[ unit ].first() );
+    else {                              // a literal of a conflict, which
+     const std::uint32_t c = lz[ unit ][ 0 ];     // excludes its others
+     for( std::size_t i = 0 ; i < m ; ++i )
+      if( ! sat[ i ] )
+       std::erase( lz[ i ] , c );
+     }
+    }
+   }
+
+  };  // end( struct( CliqueClauses ) )
+
+}  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+
+inline BitGraph BitGraph::by_color_sort( std::vector< std::size_t > & order ,
+                                         std::size_t budget ) const {
+ order.clear();
+ BitSet left( n );
+ for( std::size_t v = 0 ; v < n ; ++v )
+  left.set( v );
+ while( ! left.empty() ) {
+  auto is = detail::max_independent( *this , left , budget );
+  std::stable_sort( is.begin() , is.end() ,
+                    [ & ]( std::uint32_t a , std::uint32_t b ) {
+                     return( ( degree( a ) > degree( b ) ) ||
+                             ( ( degree( a ) == degree( b ) ) && ( a < b ) ) );
+                     } );
+  for( const auto v : is ) {
+   order.push_back( v );
+   left.reset( v );
+   }
+  }
+ return( renumbered( order ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS MaxClique -----------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the maximum clique of a graph, by the bound of a greedy coloring
+/// the maximum clique of a graph, by the bound of a greedy coloring, or of
+/// a partial coloring enlarged by the infra-chromatic or the partial
+/// maximum satisfiability reasoning [see Bound]
 
 struct MaxClique {
 
  using value_type = int;          ///< the type of the values
 
  /// the initial numbering of the vertices, by decreasing degree, by
- /// decreasing degree and then sum of the degrees of the neighbors, or in
- /// the smallest-last order of least width [see BitGraph]
- enum class Order { degree , degree_sum , min_width };
+ /// decreasing degree and then sum of the degrees of the neighbors, in the
+ /// smallest-last order of least width, or by maximum independent sets
+ /// [see BitGraph]
+ enum class Order { degree , degree_sum , min_width , color_sort };
+
+ /// the bound of a node [see evaluate( n , z )]: the greedy coloring of all
+ /// the candidates; or a pruned set, the first classes of the coloring that
+ /// cannot improve the incumbent, enlarged with candidates by the
+ /// recoloring and the infra-chromatic triplets, by the conflicts of the
+ /// unit propagation, or by the conflicts of the failed literals of whole
+ /// independent sets and the filtering of the partite nodes
+ enum class Bound { coloring , infra_chromatic , maxsat , clisat };
 
  /// a clique, the vertices that extend it, and their coloring once the
  /// node is evaluated
@@ -342,6 +536,7 @@ struct MaxClique {
   BitSet p;                              ///< the candidates P
   std::vector< std::uint32_t > order;    ///< P in the order of coloring
   std::vector< std::uint32_t > color;    ///< ... and their colors
+  std::uint32_t skip = 0;                ///< the first ones, not children
   };
 
  static constexpr Sense sense = Sense::maximize;
@@ -350,6 +545,7 @@ struct MaxClique {
  BitGraph g;                       ///< the graph, renumbered
  bool renumber = false;            ///< the repair of the coloring of MCS
  bool strict_children = false;     ///< the clique of a node is a child too
+ Bound bound = Bound::coloring;    ///< the bound of the nodes
 
  MaxClique( void ) = default;
 
@@ -357,6 +553,7 @@ struct MaxClique {
  explicit MaxClique( const BitGraph & h , Order o = Order::degree )
   : g( o == Order::min_width ? h.by_min_width( label ) :
        o == Order::degree_sum ? h.by_degree_sum( label ) :
+       o == Order::color_sort ? h.by_color_sort( label ) :
        h.by_degree( label ) ) {}
 
  node_type root( void ) const {
@@ -384,7 +581,10 @@ struct MaxClique {
  /// a class \f$ j \f$, \f$ i < j < k \f$, where it has none, if there are
  /// such i and j (the least i, then the least j), and then the class k is
  /// closed (the Re-NUMBER of MCS); the classes keep the vertices in the
- /// order of their entry
+ /// order of their entry. With a bound other than Bound::coloring (and
+ /// without strict_children, whose children must cover the cliques that
+ /// cannot improve z too), the node is bounded by its pruned set instead
+ /// [see pruned_set()]
  BasicEvaluation< int > evaluate( node_type & n , int z ) const {
   if( ! check( n ) ) {
    BasicEvaluation< int > e;
@@ -393,6 +593,9 @@ struct MaxClique {
    }
   n.order.clear();
   n.color.clear();
+  n.skip = 0;
+  if( ( bound != Bound::coloring ) && ! strict_children )
+   return( pruned_set( n , z ) );
   if( renumber ) {
    const int delta = std::max( z , 0 ) - int( n.clique.size() );
    std::vector< std::vector< std::uint32_t > > cl;   // the classes
@@ -452,7 +655,7 @@ struct MaxClique {
   std::size_t k;
   bool stop;
   std::optional< BBChild< node_type , int > > next( void ) {
-   if( k == 0 ) {
+   if( k == n->skip ) {
     if( ! stop )
      return( std::nullopt );
     stop = false;                       // the clique C alone, last
@@ -568,6 +771,208 @@ struct MaxClique {
   }
 
  private:
+
+ // the bound of the pruned set: with kappa = max( z - |C| , 0 ), the first
+ // kappa classes of the greedy coloring of P, its vertices taken in their
+ // order, hold no clique that improves z with C, and nor do they when the
+ // procedure of the bound has moved into them, or into new clauses of a
+ // proper set of conflicts, vertices of the branching set B, the vertices
+ // of P left; the children are those of B, in their order, the child of b
+ // having the estimate |C| + min( kappa + 1 + s , k ), s being the colors
+ // of the first-fit coloring of B, in its order, before b, and k the colors
+ // of the greedy coloring of the whole P (and kappa + 1 when P is
+ // ( kappa + 1 )-partite), and the node the bound |C| + min( kappa + s' , k ),
+ // s' being all the colors of that of B
+ BasicEvaluation< int > pruned_set( node_type & n , int z ) const {
+  const std::size_t c = n.clique.size();
+  const std::size_t kappa0 = std::size_t( std::max( z - int( c ) , 0 ) );
+  detail::CliqueClauses cc;
+  cc.g = & g;
+  BitSet b = n.p;
+  while( ( ! b.empty() ) && ( cc.cl.size() < kappa0 ) ) {
+   BitSet q = b , k( g.n );
+   while( ! q.empty() ) {
+    const std::size_t v = q.first();
+    q.reset( v );
+    b.reset( v );
+    k.set( v );
+    q.remove( g.adj[ v ] );
+    }
+   cc.add( std::move( k ) );
+   }
+  const std::size_t kappa = cc.cl.size();
+  std::size_t cap = kappa;              // the colors of the whole coloring
+  for( BitSet left = b ; ! left.empty() ; ++cap )
+   for( BitSet q = left ; ! q.empty() ; ) {
+    const std::size_t v = q.first();
+    q.reset( v );
+    left.reset( v );
+    q.remove( g.adj[ v ] );
+    }
+  if( ! b.empty() )
+   switch( bound ) {
+    case( Bound::infra_chromatic ): infra_chromatic( cc , b ); break;
+    case( Bound::maxsat ): unit_conflicts( cc , b ); break;
+    default: cap = std::min( cap , clisat( n , cc , b ) );
+    }
+  BitSet u = n.p;
+  u.remove( b );
+  u.for_each( [ & ]( std::size_t v ) {
+   n.order.push_back( std::uint32_t( v ) );
+   n.color.push_back( 0 );
+   } );
+  n.skip = std::uint32_t( n.order.size() );
+  std::vector< BitSet > seq;            // the first-fit coloring of B
+  std::size_t top = 0;                  // ... its colors so far
+  b.for_each( [ & ]( std::size_t v ) {
+   n.order.push_back( std::uint32_t( v ) );
+   n.color.push_back( std::uint32_t( std::min( kappa + top + 1 , cap ) ) );
+   std::size_t i = 0;
+   while( ( i < seq.size() ) && seq[ i ].intersects( g.adj[ v ] ) )
+    ++i;
+   if( i == seq.size() )
+    seq.emplace_back( g.n );
+   seq[ i ].set( v );
+   top = std::max( top , i + 1 );
+   } );
+  BasicEvaluation< int > e;
+  e.bound = int( c + std::min( kappa + top , cap ) );
+  e.feasible = int( c );
+  return( e );
+  }
+
+ // the vertices of b moved into the classes of cc by the recoloring and
+ // the infra-chromatic triplets of San Segundo et al. (2016, Algorithm 8),
+ // in their order: v joins a class with no neighbor of v; or, if a class k1
+ // holds a single neighbor w of v, w moves to a class k2 with no neighbor
+ // of w and v takes its place, or, if every vertex of k2 adjacent to w is
+ // not adjacent to v, the classes k1 and k2 and v are an inconsistent
+ // triplet (no triangle), and k1 and k2 take part in no other inference
+ void infra_chromatic( detail::CliqueClauses & cc , BitSet & b ) const {
+  const std::size_t kappa = cc.cl.size();
+  std::vector< char > f( kappa , 0 );          // the forbidden classes
+  const auto filter = [ & ]( std::size_t v ) {
+   for( std::size_t k1 = 0 ; k1 < kappa ; ++k1 ) {
+    if( f[ k1 ] )
+     continue;
+    const std::size_t a = cc.cl[ k1 ].count_and( g.adj[ v ] );
+    if( a == 0 ) {
+     cc.cl[ k1 ].set( v );
+     return( true );
+     }
+    if( a > 1 )
+     continue;
+    BitSet t = cc.cl[ k1 ];
+    t &= g.adj[ v ];
+    const std::size_t w = t.first();
+    for( std::size_t k2 = 0 ; k2 < kappa ; ++k2 ) {
+     if( ( k2 == k1 ) || f[ k2 ] )
+      continue;
+     if( ! cc.cl[ k2 ].intersects( g.adj[ w ] ) ) {
+      cc.cl[ k1 ].reset( w );
+      cc.cl[ k1 ].set( v );
+      cc.cl[ k2 ].set( w );
+      return( true );
+      }
+     BitSet x = cc.cl[ k2 ];
+     x &= g.adj[ w ];
+     if( ! x.intersects( g.adj[ v ] ) ) {
+      f[ k1 ] = f[ k2 ] = 1;
+      return( true );
+      }
+     }
+    }
+   return( false );
+   };
+  const BitSet todo = b;
+  todo.for_each( [ & ]( std::size_t v ) {
+   if( filter( v ) )
+    b.reset( v );
+   } );
+  }
+
+ // the vertices of b moved into new clauses of cc, in their order, when
+ // the unit propagation from v set true meets a conflict on the clauses of
+ // cc relaxed by the conflicts found before (as in IncMaxCLQ and MoMC)
+ void unit_conflicts( detail::CliqueClauses & cc , BitSet & b ) const {
+  std::vector< std::size_t > why;
+  const BitSet todo = b;
+  todo.for_each( [ & ]( std::size_t v ) {
+   if( ! cc.propagate( v , detail::CliqueClauses::none , why ) )
+    return;
+   BitSet s( g.n );
+   s.set( v );
+   why.push_back( cc.add( std::move( s ) ) );
+   cc.relax( why );
+   b.reset( v );
+   } );
+  }
+
+ // the procedures of CliSAT on b (San Segundo et al., 2023): if b is an
+ // independent set, P is ( kappa + 1 )-partite and a vertex whose literal
+ // fails (the unit propagation from it meets a conflict on the kappa + 1
+ // classes) is in no clique of kappa + 1 vertices, so it leaves P (those of
+ // b first, then those of the classes, each in its order), and the node is
+ // fathomed when a class is left empty (FiltSAT); otherwise the
+ // independent sets of b built greedily in its order are moved into new
+ // clauses one at a time while all their literals fail, their conflicts
+ // relaxed (SATCOL); the bound of the colors of P, kappa + 1 if partite
+ std::size_t clisat( node_type & n , detail::CliqueClauses & cc ,
+                     BitSet & b ) const {
+  const std::size_t kappa = cc.cl.size();
+  bool partite = true;
+  b.for_each( [ & ]( std::size_t v ) {
+   partite = partite && ! b.intersects( g.adj[ v ] );
+   } );
+  std::vector< std::size_t > why , all;
+  if( partite ) {
+   const std::size_t last = cc.add( b );
+   std::vector< std::pair< std::size_t , std::size_t > > seq;
+   for( std::size_t i = 0 ; i <= kappa ; ++i ) {
+    const std::size_t k = ( i == 0 ) ? last : i - 1;
+    cc.cl[ k ].for_each( [ & ]( std::size_t v ) {
+     seq.emplace_back( v , k );
+     } );
+    }
+   for( const auto & [ v , k ] : seq )
+    if( cc.propagate( v , k , why ) ) {
+     cc.cl[ k ].reset( v );
+     n.p.reset( v );
+     if( cc.cl[ k ].empty() ) {
+      b = BitSet( g.n );
+      return( kappa );
+      }
+     }
+   b = cc.cl[ last ];
+   return( kappa + 1 );
+   }
+  while( ! b.empty() ) {
+   BitSet q = b , is( g.n );
+   while( ! q.empty() ) {
+    const std::size_t v = q.first();
+    q.reset( v );
+    is.set( v );
+    q.remove( g.adj[ v ] );
+    }
+   bool failed = true;
+   all.clear();
+   for( BitSet t = is ; failed && ! t.empty() ; ) {
+    const std::size_t v = t.first();
+    t.reset( v );
+    failed = cc.propagate( v , detail::CliqueClauses::none , why );
+    if( failed )
+     all.insert( all.end() , why.begin() , why.end() );
+    }
+   if( ! failed )
+    break;
+   std::sort( all.begin() , all.end() );
+   all.erase( std::unique( all.begin() , all.end() ) , all.end() );
+   all.push_back( cc.add( is ) );
+   cc.relax( all );
+   b.remove( is );
+   }
+  return( std::size_t( -1 ) );
+  }
 
  // moves v, alone in the class k, and its single neighbor w of a class
  // i < k - 1 to the classes i and j, i < j < k, w having no neighbor in j;

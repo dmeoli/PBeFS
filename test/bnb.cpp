@@ -746,6 +746,37 @@ void test_bb_domains( const std::string & data )
            std::to_string( s ) + ", numbering " +
            std::to_string( int( ord ) ) + ( rn ? " with Re-NUMBER" : "" ) );
     }
+  // the bounds of the pruned set, depth first with prune_level and best
+  // first, with the numbering by independent sets too; with
+  // strict_children the coloring is used, the same nodes evaluated
+  for( const auto bd : { MaxClique::Bound::infra_chromatic ,
+                         MaxClique::Bound::maxsat ,
+                         MaxClique::Bound::clisat } )
+   for( const auto ord : { MaxClique::Order::min_width ,
+                           MaxClique::Order::color_sort } )
+    for( const bool df : { true , false } ) {
+     MaxClique m( g , ord );
+     m.bound = bd;
+     BasicBBOptions< int > q;
+     q.selection = df ? Selection::depth_first : Selection::best_first;
+     q.prune_level = df;
+     const auto t = branch_and_bound( m , q );
+     check( ( std::size_t( t.value ) == bron_kerbosch( g ) ) &&
+            m.check( *t.node ) , "max clique of a random graph " +
+            std::to_string( s ) + ", bound " + std::to_string( int( bd ) ) +
+            ", numbering " + std::to_string( int( ord ) ) +
+            ( df ? ", depth first" : ", best first" ) );
+     m.strict_children = true;
+     MaxClique c( g , ord );
+     c.strict_children = true;
+     const auto u = branch_and_bound( m , q );
+     const auto v = branch_and_bound( c , q );
+     check( ( u.value == t.value ) &&
+            ( u.stats.evaluated == v.stats.evaluated ) ,
+            "max clique of a random graph " + std::to_string( s ) +
+            ", bound " + std::to_string( int( bd ) ) +
+            " with strict_children colors" );
+     }
   }
  if( light_run() ) {
   const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
@@ -793,6 +824,26 @@ void test_bb_domains( const std::string & data )
           ( x.rn ? " with Re-NUMBER" : "" ) + ": " +
           std::to_string( calls ) + " calls to expand, expected " +
           std::to_string( x.calls ) );
+   }
+  // the nodes evaluated with the bounds of the pruned set, numbering by
+  // degree, by the same search: those of the coloring are 524730
+  const struct { MaxClique::Bound b; std::uint64_t nodes; } pb[] = {
+   { MaxClique::Bound::infra_chromatic , 115443 } ,
+   { MaxClique::Bound::maxsat , 52398 } ,
+   { MaxClique::Bound::clisat , 86321 } };
+  for( const auto & x : pb ) {
+   MaxClique m( g );
+   m.bound = x.b;
+   BasicBBOptions< int > q;
+   q.selection = Selection::depth_first;
+   q.prune_level = true;
+   q.incumbent = 0;
+   const auto t = branch_and_bound( m , q );
+   check( ( t.value == 21 ) && m.check( *t.node ) &&
+          ( t.stats.evaluated == x.nodes ) ,
+          "brock200_1, bound " + std::to_string( int( x.b ) ) + ": " +
+          std::to_string( t.stats.evaluated ) + " nodes evaluated, " +
+          "expected " + std::to_string( x.nodes ) );
    }
   }
 

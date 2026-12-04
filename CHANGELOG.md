@@ -17,6 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set_diagonal(), the octile distances of the positions besides the
   Manhattan ones; the test of the grids against Grid in incremental.cpp,
   and section 6.8 of the manual
+- MaxClique::bound chooses, besides the greedy coloring, the bounds of a
+  pruned set: the recoloring and infra-chromatic triplets of San Segundo et
+  al. (infra_chromatic), the conflicts of the unit propagation of the
+  partial maximum satisfiability problem of the classes as in IncMaxCLQ and
+  MoMC (maxsat), and the failed literals of whole independent sets with the
+  filtering of the partite nodes of CliSAT (clisat); MaxClique::Order::
+  color_sort and BitGraph::by_color_sort(), the numbering by independent
+  sets of CliSAT; --clique-bound and --order color_sort of
+  BranchAndBoundBench; the test bb-domains checks the cliques of the random
+  graphs with each bound and the nodes of brock200_1; section 13.20 of the
+  manual, with Lemma 13.42 (the later statements of chapter 13 renumbered)
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of

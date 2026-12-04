@@ -423,3 +423,13 @@ given with its doi where it has one.
 <a id="ref-209"></a>[209] J. Gmys, [*Exactly solving hard permutation flowshop scheduling problems on peta-scale GPU-accelerated supercomputers*](https://doi.org/10.1287/ijoc.2022.1193), INFORMS Journal on Computing 34(5), 2502-2522, 2022.
 
 <a id="ref-210"></a>[210] S. Martello and P. Toth, [*An upper bound for the zero-one knapsack problem and a branch and bound algorithm*](https://doi.org/10.1016/0377-2217(77)90024-8), European Journal of Operational Research 1(3), 169-175, 1977.
+
+<a id="ref-211"></a>[211] P. San Segundo, A. Nikolaev, M. Batsyn and P. M. Pardalos, [*Improved infra-chromatic bound for exact maximum clique search*](https://doi.org/10.15388/Informatica.2016.95), Informatica 27(2), 463-487, 2016.
+
+<a id="ref-212"></a>[212] P. San Segundo, A. Nikolaev and M. Batsyn, [*Infra-chromatic bound for exact maximum clique search*](https://doi.org/10.1016/j.cor.2015.06.009), Computers & Operations Research 64, 293-303, 2015.
+
+<a id="ref-213"></a>[213] C.-M. Li, Z. Fang and K. Xu, [*Combining MaxSAT reasoning and incremental upper bound for the maximum clique problem*](https://doi.org/10.1109/ICTAI.2013.143), Proceedings of the IEEE International Conference on Tools with Artificial Intelligence (ICTAI) 25, 939-946, 2013.
+
+<a id="ref-214"></a>[214] C.-M. Li, H. Jiang and F. Manyà, [*On minimization of the number of branches in branch-and-bound algorithms for the maximum clique problem*](https://doi.org/10.1016/j.cor.2017.02.017), Computers & Operations Research 84, 1-15, 2017.
+
+<a id="ref-215"></a>[215] P. San Segundo, F. Furini, D. Álvarez and P. M. Pardalos, [*CliSAT: a new exact algorithm for hard maximum clique problems*](https://doi.org/10.1016/j.ejor.2022.10.028), European Journal of Operational Research 307(3), 1008-1025, 2023.

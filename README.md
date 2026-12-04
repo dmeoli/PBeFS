@@ -137,10 +137,11 @@ heuristic and the bytes of A* and of the sorted DDD-A*.
 <img src="docs/images/rubik.gif" width="760"
      alt="Rubik's cube solved by IDA* with pattern databases">
 
-Rubik's cube turning along the optimal solution of a scramble of 12
-moves, with the iterations of IDA* and, at the end, the nodes generated
-with the corners alone and with two sets of 4 or 6 edges, and with the
-tables stored as residues modulo 3 or as the least of 4 entries.
+A scramble of Rubik's cube of 12 moves, a panel per heuristic of IDA*
+(the corners alone, and with two sets of 4 or 6 edges): the iterations
+bound by bound with the nodes generated, then the cube turning along the
+optimal solution, and at the end the totals and the tables stored as
+residues modulo 3 or as the least of 4 entries.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

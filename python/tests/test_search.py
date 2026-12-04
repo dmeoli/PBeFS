@@ -375,6 +375,9 @@ def test_cube_solve():
     b = pbefs.solve_cube(cube, "corners + 4 edges", threads=4)
     assert a.cost == b.cost == 5 and a.generated >= b.generated
     assert cube.apply(a.moves).is_solved() and cube.apply(b.moves).is_solved()
+    for r in (a, b):  # admissible on every cube of the path, 0 when solved
+        assert len(r.path_h) == r.cost + 1 and r.path_h[-1] == 0
+        assert all(h <= r.cost - i for i, h in enumerate(r.path_h))
     assert [i[0] for i in a.iterations][-1] == a.cost
     assert sum(i[2] for i in a.iterations) == a.generated
     t = pbefs.cube_tables("corners + 4 edges", "nibble", threads=4)
@@ -401,5 +404,8 @@ def test_cube_trace():
     costs = {r.cost for r in day.results} | {r.cost for r in day.encodings}
     assert costs == {len(day.results[0].moves)}
     assert day.states()[-1].is_solved()
+    for r in day.results + day.encodings + ([day.pida] if day.pida else []):
+        assert len(r.path_h) == r.cost + 1 and r.path_h[-1] == 0
+        assert all(h <= r.cost - i for i, h in enumerate(r.path_h))
     for j in (0, 3, len(rubik._frames(day)) - 1):
         assert "<polygon" in rubik.solve_svg(day, j)

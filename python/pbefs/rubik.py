@@ -39,7 +39,7 @@ from dataclasses import asdict, dataclass, field
 from . import (Cube, CubeResult, HAS_THREADS, cube_tables, move_name,
                solve_cube)
 from . import palette as pal
-from .gridviews import _legend, _text
+from .gridviews import _bar_rows, _legend, _text
 from .widgets import Player, _MODE, colors, svg_page
 
 #: the colors of the faces U, R, F, D, L, B
@@ -325,7 +325,8 @@ def solve_svg(day: CubeDay, j: int) -> str:
             mv = r.moves[i] if t < 1.0 else -1
             so = r.generated
             line1 = f"this move: {move_name(r.moves[i])} ({i + 1} of {moves})"
-            line2 = f"so far {so:,} nodes, {len(r.iterations)} iterations"
+            line2 = (f"h = {r.path_h[i + 1]}, {moves - i - 1} moves left"
+                     if r.path_h else "")
         else:
             cube = cube.apply(r.moves)
             faces, mv, t, so = facelets(cube), -1, 0.0, r.generated
@@ -337,21 +338,32 @@ def solve_svg(day: CubeDay, j: int) -> str:
         _text(out, p, cx, y, line1)
         _text(out, p, cx, y + 22, line2, fill=p["muted"])
     y0 = 44 + ph + 74
-    top = math.log10(max(max(r.generated for r in res), 10))
-    x1, x2 = 190, 700
-    for k, r in enumerate(res):
-        y = y0 + k * 30
-        _text(out, p, 24, y + 16, r.heuristic, 15, anchor="start")
-        wd = (x2 - x1) * (math.log10(sofar[k]) / top if sofar[k] >= 1
-                          else 0)
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-                   f'fill="{bars[k]}"/>')
-        _text(out, p, x1 + wd + 8, y + 16, f"{sofar[k]:,}", 15,
-              anchor="start")
-    yl = y0 + n * 30 + 22
     names = ("U", "R", "F", "D", "L", "B")
     legend = [(f"face {names[k]}", FACE_COLORS[k]) for k in range(6)]
-    legend += [("nodes generated so far (logarithmic)", bars[0])]
+    if f[0] == "move" and all(r.path_h for r in res):
+        # the heuristic of each panel on the cube after the move, against
+        # the moves left on the optimal path (the gold tick)
+        i = f[1]
+        top = max([moves] + [max(r.path_h) for r in res])
+        _bar_rows(out, p, [r.heuristic for r in res],
+                  [r.path_h[i + 1] for r in res], bars, top, y0,
+                  mark=moves - i - 1)
+        legend += [("h on the cube after the move", bars[0]),
+                   ("the moves left", p["gold"])]
+    else:
+        top = math.log10(max(max(r.generated for r in res), 10))
+        x1, x2 = 190, 700
+        for k, r in enumerate(res):
+            y = y0 + k * 30
+            _text(out, p, 24, y + 16, r.heuristic, 15, anchor="start")
+            wd = (x2 - x1) * (math.log10(sofar[k]) / top if sofar[k] >= 1
+                              else 0)
+            out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" '
+                       f'height="20" fill="{bars[k]}"/>')
+            _text(out, p, x1 + wd + 8, y + 16, f"{sofar[k]:,}", 15,
+                  anchor="start")
+        legend += [("nodes generated so far (logarithmic)", bars[0])]
+    yl = y0 + n * 30 + 22
     yl = _legend(out, p, legend, yl, W) + 30
     # the same rows on every frame: the encodings of the tables, which do
     # not change, and the step

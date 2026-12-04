@@ -1721,6 +1721,25 @@ static nb::dict rubik_solve( const std::vector< int > & v ,
   } ) );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic heur with k edges stored as enc on each of the cubes
+
+static std::vector< int > rubik_heuristics(
+ const std::vector< std::vector< int > > & cubes , const std::string & heur ,
+ unsigned edges , const std::string & enc , unsigned threads ,
+ const std::string & cache )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d;
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
+                                                   const auto & h ) {
+  std::vector< int > out;
+  for( const auto & c : cubes )
+   out.push_back( int( h( cube_state( c ) ) ) );
+  return( out );
+  } ) );
+ }
+
 #endif  // __EMSCRIPTEN__
 
 /*--------------------------------------------------------------------------*/
@@ -1794,6 +1813,9 @@ NB_MODULE( _core , m )
  #ifndef __EMSCRIPTEN__
   m.def( "rubik_table_info" , &rubik_table_info , nb::arg( "edges" ) ,
          nb::arg( "heuristic" ) , nb::arg( "encoding" ) ,
+         nb::arg( "threads" ) , nb::arg( "cache" ) );
+  m.def( "rubik_heuristics" , &rubik_heuristics , nb::arg( "cubes" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "edges" ) , nb::arg( "encoding" ) ,
          nb::arg( "threads" ) , nb::arg( "cache" ) );
   m.def( "rubik_solve" , &rubik_solve , nb::arg( "cube" ) ,
          nb::arg( "heuristic" ) , nb::arg( "edges" ) , nb::arg( "encoding" ) ,

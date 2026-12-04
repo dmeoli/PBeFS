@@ -140,8 +140,9 @@ heuristic and the bytes of A* and of the sorted DDD-A*.
 A scramble of Rubik's cube of 12 moves, a panel per heuristic of IDA*
 (the corners alone, and with two sets of 4 or 6 edges): the iterations
 bound by bound with the nodes generated, then the cube turning along the
-optimal solution, and at the end the totals and the tables stored as
-residues modulo 3 or as the least of 4 entries.
+optimal solution with the heuristic of each panel on the cube after each
+move against the moves left (the gold tick), and at the end the totals and
+the tables stored as residues modulo 3 or as the least of 4 entries.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

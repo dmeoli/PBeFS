@@ -31,7 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cube_tables() (the bytes and the histograms of the tables), the tables
   built natively at their first use and kept, also in a cache directory;
   pbefs.rubik draws the cube in three dimensions as SVG with a layer
-  turning, replays the solution, and gives the charts of the iterations,
+  turning, replays the solution with the heuristic of each table on each
+  cube of it against the moves left (CubeResult.path_h, by
+  rubik_heuristics of the binding), and gives the charts of the iterations,
   of the encodings and of the workers of PIDA*, with the cube in three.js
   by anywidget where it is installed; RubiksCube::edge_sets( k ), the two
   sets of k edges of the tables, taken by PDBBench --edges; the notebook

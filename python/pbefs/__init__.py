@@ -1092,7 +1092,8 @@ class CubeResult:
     """A search of the cube: the heuristic and the encoding of its tables,
     their bytes, the heuristic of the start, the cost, the moves found,
     the iterations (bound, expanded, generated) of IDA*, or the expansions
-    of each worker of PIDA*."""
+    of each worker of PIDA*, and the heuristic on each cube along the
+    moves found, from the start to the solved cube."""
 
     name: str
     heuristic: str
@@ -1105,6 +1106,7 @@ class CubeResult:
     generated: int
     iterations: list = field(default_factory=list)
     expanded_by: list = field(default_factory=list)
+    path_h: list = field(default_factory=list)
 
 
 def _cube_args(heuristic):
@@ -1130,12 +1132,18 @@ def solve_cube(cube: Cube, heuristic: str = "corners + 6 edges",
     r = _core.rubik_solve(list(cube.values), h, k, encoding, algo,
                           max(1, threads), cache, bound)
     name = heuristic if algo == "ida" else f"PIDA* ({threads} workers)"
+    moves = list(r["moves"])
+    path = [cube]
+    for m in moves:
+        path.append(path[-1].apply([m]))
+    path_h = list(_core.rubik_heuristics([list(c.values) for c in path], h,
+                                         k, encoding, max(1, threads), cache))
     return CubeResult(name, heuristic, encoding, int(r["bytes"]),
-                      int(r["h0"]), int(r["cost"]), list(r["moves"]),
+                      int(r["h0"]), int(r["cost"]), moves,
                       int(r["expanded"]), int(r["generated"]),
                       [tuple(x) for x in r["iterations"]]
                       if algo == "ida" else [],
-                      list(r.get("expanded_by", [])))
+                      list(r.get("expanded_by", [])), path_h)
 
 
 def cube_tables(heuristic: str = "corners + 6 edges",

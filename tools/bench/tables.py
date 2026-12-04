@@ -278,12 +278,15 @@ def sota(out):
     if not rows:
         return
     timed = [r for r in rows if r['kind'] == 'time']
-    # the cost of each instance, from its sequential runs; a run that finds
-    # another one is counted apart and left out of the medians
+    # the cost of each instance, the least of its sequential runs (all the
+    # benchmarks minimize, and a reference code may stop above the optimum);
+    # a run that finds another one is counted apart and left out of the
+    # medians
     best = {}
     for r in timed:
         if r['status'] == 'solved' and r['cores'] == '1':
-            best[(r['bench'], r['inst'])] = float(r['cost'])
+            k = (r['bench'], r['inst'])
+            best[k] = min(best.get(k, float('inf')), float(r['cost']))
     by = collections.defaultdict(list)       # run -> [ seconds ]
     wrong = collections.Counter()
     for r in timed:

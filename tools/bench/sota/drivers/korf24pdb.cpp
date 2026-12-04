@@ -6,11 +6,15 @@
  * Hash-Distributed-Astar reads, pat24.1256712.tab and pat24.34891314.tab,
  * the tables of Korf and Felner (AIJ 2002) of the tiles 1 2 5 6 7 12 and
  * 3 4 8 9 13 14 (the other two being their reflections), built by
- * PatternTable of PBeFS with the blank minimized: one byte per placement,
- * the least number of moves of the tiles of the pattern over the cells of
- * the blank, the placements (the cells of the tiles, in the order above)
- * in lexicographic order, which is both the order of the file read by that
- * solver and the rank of TilePattern.
+ * PatternTable of PBeFS with the blank ignored: one byte per placement,
+ * the least number of moves of the tiles of the pattern, each into an
+ * adjacent cell that no tile of the pattern holds, the placements (the
+ * cells of the tiles, in the order above) in lexicographic order, which is
+ * both the order of the file read by that solver and the rank of
+ * TilePattern. These tables are consistent, as the A* of that solver needs,
+ * since it does not reopen the closed states; those with the blank
+ * minimized are larger but not consistent, and with them its A* finds
+ * longer paths [see pdbcheck24.cc, which checks the tables].
  *
  *     korf24pdb <directory> [<threads>]
  *
@@ -50,7 +54,7 @@ int main( int argc , char ** argv )
   { "pat24.34891314.tab" , { 3 , 4 , 8 , 9 , 13 , 14 } } };
  for( const auto & [ name , tiles ] : pats ) {
   const Table::Pattern p( tiles );
-  const auto h = Table::distances( p , BlankRule::minimized , threads );
+  const auto h = Table::distances( p , BlankRule::ignored , threads );
   const std::string path = std::string( argv[ 1 ] ) + "/" + name;
   std::ofstream out( path , std::ios::binary );
   out.write( reinterpret_cast< const char * >( h.data() ) ,

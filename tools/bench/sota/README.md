@@ -61,8 +61,19 @@ of Figure 8d, and four positions per sequence in MSA) and with the
 abstraction on tiles 1 to 5 of the 24-puzzle, and its HDA* over MPI on the
 15-puzzle. Its 24-puzzle reads the two tables of Korf and Felner (AIJ 2002),
 which `drivers/korf24pdb.cpp` writes by the `PatternTable` of PBeFS with the
-blank minimized, so that both codes search with the same heuristic (the
-maximum of the four tables and of their reflections). The instances are
+blank ignored (the maximum of the four tables and of their reflections);
+these are consistent, as its A* needs, since it does not reopen the closed
+states, and `drivers/pdbcheck24.cc` checks them through its own heuristic
+after `fetch.sh` writes them (the heuristic of the goal is 0, and no move
+of 1000 random walks of 200 moves changes it by more than 1). PBeFS runs
+the same tables (`astar-ignored`, which compares with it at the same
+heuristic) and those with the blank minimized (`astar`, larger and not
+consistent, its A* reopening the states). Before 04/12/2026 the tables of
+`hda` were built with the blank minimized, which made its A* find longer
+paths (83 instead of 81 on the instance 1, with 81757963 expansions and the
+message "f decreases"): its rows of the 24-puzzle in the results of before
+are not valid, and the costs above the optimal ones of its HDA* on the
+random walks noted below have presumably the same cause. The instances are
 the first 20 of the 100 of section 4.1.2 (all of them by
 `--ids tiles24=1-100`, about 5 times longer), and for MSA the 10 of
 BAliBASE 3.0 named in section 4.1.3 with 50 random ones made by its rule,

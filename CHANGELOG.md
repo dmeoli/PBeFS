@@ -1318,6 +1318,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- tools/bench/sota: the tables of the 24-puzzle that drivers/korf24pdb
+  writes for hda are built with the blank ignored, as those of Korf and
+  Felner, and not minimized: the A* of hda does not reopen the closed
+  states, and with the tables minimized, which are not consistent, it
+  found longer paths (83 instead of 81 on the instance 1 of jinnai100);
+  drivers/pdbcheck24 checks the tables through the heuristic of hda after
+  fetch.sh writes them (which builds again those of before), and the
+  campaign runs PBeFS also with these tables (astar-ignored), the
+  heuristic of hda; the rows of hda on the 24-puzzle of the campaigns of
+  before are not valid; tables.py takes as the cost of an instance the
+  least of its sequential runs, not the last one read, so that a reference
+  code that stops above the optimum no longer marks as wrong the runs that
+  reach it
 - AffinityBranchAndBound takes a node of the local queue only if one is
   still within the window when the queue is scanned: the window was read
   twice, the second time with the incumbent that another worker may have

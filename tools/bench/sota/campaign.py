@@ -502,9 +502,14 @@ def plan(args):
         p = [pdbb, '--puzzle', '24', '--file', f24, '--ids', str(i),
              '--heur', '6666', '--enc', 'nibble', '--blank', 'minimized',
              '--reflect', '1', '--cache', cache]
+        # the same tables with the blank ignored, the heuristic of hda,
+        # whose A* needs consistent tables
+        pi = [x if x != 'minimized' else 'ignored' for x in p]
         for rep in reps:
             add(Run('tiles24', 'pbefs', 'astar', i, 1, p + ['--algo',
                     'astar'], 'pdbbench', to, rep=rep))
+            add(Run('tiles24', 'pbefs', 'astar-ignored', i, 1,
+                    pi + ['--algo', 'astar'], 'pdbbench', to, rep=rep))
             add(Run('tiles24', 'hda', 'astar', i, 1,
                     [bins + '/hda', 'tiles24', f24, str(i), 'astar', '1',
                      '0', str(closed24), pdb24], 'sota', to, rep=rep))

@@ -21,8 +21,9 @@
 #   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI  #
 #   and PDBBench) with the same flags, installs its package for               #
 #   drivers/korf24pdb and writes with it the tables of the 24-puzzle of hda   #
-#   in <work>/pdb/korf24; the names dao-map and dao-scen fetch the maps of    #
-#   Moving AI.                                                                #
+#   in <work>/pdb/korf24, with the blank ignored, which drivers/pdbcheck24    #
+#   checks through the heuristic of hda; the names dao-map and dao-scen fetch #
+#   the maps of Moving AI.                                                    #
 #                                                                             #
 #   The changes to the copies:                                                #
 #   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s and #
@@ -187,6 +188,8 @@ build_hda() {
   local fl="-std=c++11 $FLAGS -w -pthread -include cassert -I$b"
   compile "$CXX" "$fl" -- tiles.cc tiles24.cc msa/msa.cc utils.cc fatal.cc
   capped "$CXX" $fl -o "$BIN/hda" "$DRV/hda.cc" obj/*.o $JELINK
+  capped "$CXX" $fl -o "$BIN/pdbcheck24" "$DRV/pdbcheck24.cc" \
+    obj/tiles24.cc.o obj/utils.cc.o obj/fatal.cc.o
   if command -v "$MPICXX" > /dev/null; then
     capped "$MPICXX" $fl -o "$BIN/hda-mpi" "$DRV/hda_mpi.cc" \
       obj/tiles.cc.o obj/utils.cc.o obj/fatal.cc.o $JELINK
@@ -266,14 +269,30 @@ build_pbefs() {
     -DCMAKE_PREFIX_PATH="$WORK/pbefs-install"
   capped cmake --build "$WORK/build/drivers"
   cp "$WORK/build/drivers/korf24pdb" "$BIN/"
-  mkdir -p "$WORK/pdb/korf24"
-  [ -s "$WORK/pdb/korf24/pat24.34891314.tab" ] ||
-    capped "$BIN/korf24pdb" "$WORK/pdb/korf24" "$JOBS"
+  # the tables with the blank ignored (blank-ignored marks them: those of
+  # before, with the blank minimized, are not consistent and are built
+  # again), checked through the heuristic of the solver itself
+  local k=$WORK/pdb/korf24
+  mkdir -p "$k"
+  if [ ! -e "$k/blank-ignored" ] ||
+     [ ! -s "$k/pat24.34891314.tab" ]; then
+    rm -f "$k/blank-ignored"
+    capped "$BIN/korf24pdb" "$k" "$JOBS"
+    touch "$k/blank-ignored"
+  fi
+  if [ -x "$BIN/pdbcheck24" ]; then
+    capped "$BIN/pdbcheck24" "$k" 1000 200 || {
+      say "hda: the tables of the 24-puzzle are not consistent"
+      exit 1
+    }
+  fi
   # the tables of PBeFS for the 24-puzzle and the cube, built once here so
   # that no run of the campaign builds them
-  capped "$b/tools/PDBBench" --mode table --puzzle 24 --heur 6666 \
-    --enc nibble --blank minimized --reflect 1 --samples 1 \
-    --build "$JOBS" --cache "$WORK/pdb/pbefs" > /dev/null
+  for blank in minimized ignored; do
+    capped "$b/tools/PDBBench" --mode table --puzzle 24 --heur 6666 \
+      --enc nibble --blank "$blank" --reflect 1 --samples 1 \
+      --build "$JOBS" --cache "$WORK/pdb/pbefs" > /dev/null
+  done
   capped "$b/tools/AStarBench" --domain rubik --size 1 --ids 1 --pdb korf \
     --cache "$WORK/pdb/rubik" --algo ida > /dev/null
   }

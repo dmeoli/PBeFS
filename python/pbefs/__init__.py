@@ -10,7 +10,10 @@ keeps an incremental search (LPA*, D* Lite, HD-LPA*, HD-D* Lite) on a
 :class:`Graph`, between the changes of the costs of its arcs, of its
 blocked nodes and of the place of its robot, or on a :class:`Grid`, between
 the changes of its cells and the moves of its robot, or runs A* from
-scratch at each of them, to compare with it.
+scratch at each of them, to compare with it. :func:`branch_and_bound` runs
+the Branch-and-Bound of PBeFS on a :class:`Knapsack` by a scheme and a
+selection, and a :class:`KnapsackReplanner` keeps its incremental
+Branch-and-Bound between the changes of the capacity and of the profits.
 """
 
 from __future__ import annotations
@@ -22,14 +25,18 @@ import numpy as np
 from . import _core
 
 __all__ = [
+    "BBResult",
     "EightPuzzle",
     "FifteenPuzzle",
     "Graph",
     "GraphReplanner",
     "Grid",
+    "Knapsack",
+    "KnapsackReplanner",
     "Result",
     "Trace",
     "astar",
+    "branch_and_bound",
     "dijkstra",
     "greedy",
     "idastar",
@@ -39,6 +46,8 @@ __all__ = [
     "FIG_3_28",
     "HAS_THREADS",
     "EVENT_KINDS",
+    "SCHEMES",
+    "SELECTIONS",
 ]
 
 HAS_THREADS: bool = _core.HAS_THREADS
@@ -662,3 +671,207 @@ class GraphReplanner:
 
     def __repr__(self):
         return f"GraphReplanner({self.name}, robot {self.robot})"
+
+
+SCHEMES = {
+    "sequential": "B&B",
+    "shared": "shared queue",
+    "distributed": "distributed",
+    "stealing": "work stealing",
+    "affinity": "affinity",
+    "multiqueue": "multiqueue",
+    "selfsplit": "self-splitting",
+    "deterministic": "deterministic",
+}
+
+SELECTIONS = {
+    "best_first": "best-first",
+    "depth_first": "depth-first",
+    "breadth_first": "breadth-first",
+    "best_estimate": "best estimate",
+    "plunging": "plunging",
+}
+
+
+@dataclass
+class Knapsack:
+    """A 0-1 knapsack: the profits and weights of its items, sorted by
+    decreasing ratio of profit to weight as the Branch-and-Bound of PBeFS
+    wants them (``order[i]`` is the index, in the data given, of the item
+    i), and the capacity. A node of its tree fixes the first k items, and
+    its id in a trace is its index in the binary tree of the decisions: 1
+    for the root, and ``2 * i + x`` for the child of i that leaves out
+    (x = 0) or takes (x = 1) the next item."""
+
+    profits: list
+    weights: list
+    capacity: int
+    order: list = field(default_factory=list)
+
+    @classmethod
+    def of(cls, profits, weights, capacity) -> "Knapsack":
+        """The knapsack of the items given in any order."""
+        idx = sorted(range(len(profits)),
+                     key=lambda i: (-profits[i] / weights[i], i))
+        return cls([int(profits[i]) for i in idx],
+                   [int(weights[i]) for i in idx], int(capacity), idx)
+
+    @classmethod
+    def random(cls, n: int = 14, seed: int = 1, low: int = 10,
+               high: int = 100, correlation: int = 0) -> "Knapsack":
+        """n items of weights drawn in [low, high] and profits drawn in it
+        too (``correlation`` 0), close to the weight (1, weakly
+        correlated) or the weight plus a tenth of high (2, strongly
+        correlated), as the classes of Pisinger, whose trees grow in this
+        order; the capacity half the total weight."""
+        import random as _random
+
+        r = _random.Random(seed)
+        w = [r.randint(low, high) for _ in range(n)]
+        if correlation == 0:
+            p = [r.randint(low, high) for _ in range(n)]
+        elif correlation == 1:
+            p = [max(1, x - high // 10 + r.randint(0, high // 5))
+                 for x in w]
+        else:
+            p = [x + high // 10 for x in w]
+        return cls.of(p, w, sum(w) // 2)
+
+    def optimum(self) -> int:
+        """The optimal value, by the dynamic program on the capacity."""
+        best = [0] * (self.capacity + 1)
+        for p, w in zip(self.profits, self.weights):
+            for c in range(self.capacity, w - 1, -1):
+                best[c] = max(best[c], best[c - w] + p)
+        return best[self.capacity]
+
+    def __len__(self):
+        return len(self.profits)
+
+
+@dataclass
+class BBResult:
+    """The result of a Branch-and-Bound of a :class:`Knapsack`: the status,
+    the value of the incumbent and its items (``x[i]`` is 1 if the item i
+    is taken), the bound, the counters (``evaluated``, ``branched``,
+    ``pruned_evaluated``, ``evaluated_by``, ...) and the trace, whose
+    events ``evaluate``, ``branch``, ``prune`` and ``solution`` hold the
+    nodes of the tree by their ids [see Knapsack]; after a repair of a
+    :class:`KnapsackReplanner`, also its counters (``repair``) and the ids
+    and kinds of the leaves of the tree it keeps."""
+
+    name: str
+    knapsack: Knapsack
+    status: str
+    value: float
+    bound: float
+    x: list
+    stats: dict
+    trace: Trace
+    repair: dict = field(default_factory=dict)
+    leaves: list = field(default_factory=list)
+    leaf_kinds: list = field(default_factory=list)
+
+
+def _bb_options(scheme, selection, threads, locality, cap, limit, events):
+    if scheme not in SCHEMES:
+        raise ValueError(f"unknown scheme {scheme}")
+    if selection not in SELECTIONS:
+        raise ValueError(f"unknown selection {selection}")
+    o = _options(scheme, threads, cap=cap, limit=limit, events=events)
+    o.selection, o.locality = selection, float(locality)
+    return o
+
+
+def _bb_name(scheme, selection, threads, locality) -> str:
+    if scheme == "sequential":
+        name = f"B&B {SELECTIONS[selection]}"
+    else:
+        name = f"{SCHEMES[scheme]}, p = {threads}"
+    return name + (", locality" if locality else "")
+
+
+def _bb_result(name, kp, r) -> BBResult:
+    trace = Trace(dict(r["events"]), int(r["workers"]), int(r["dropped"]))
+    return BBResult(name, kp, r["status"], float(r["value"]),
+                    float(r["bound"]), [int(t) for t in r["x"]],
+                    dict(r["stats"]), trace, dict(r.get("repair", {})),
+                    [int(i) for i in r.get("leaves", [])],
+                    [int(k) for k in r.get("leaf_kinds", [])])
+
+
+def branch_and_bound(kp: Knapsack, scheme: str = "sequential",
+                     selection: str = "best_first", *, threads: int = 1,
+                     locality: float = 0.0, explicit_children: bool = False,
+                     cap: int = 1 << 20, limit: int = 0,
+                     events=None) -> BBResult:
+    """The Branch-and-Bound of PBeFS on the knapsack, by the scheme (a key
+    of :data:`SCHEMES`; the parallel ones on ``threads`` workers, where
+    threads can be started) and the selection of the open nodes (a key of
+    :data:`SELECTIONS`); with ``locality`` > 0, the selection by locality
+    of PBeFS within that part of the gap (``sequential``, ``shared`` and
+    ``affinity``); with ``explicit_children``, the children get their own
+    bounds when generated, and an item that does not fit gives a child
+    found infeasible."""
+    o = _bb_options(scheme, selection, threads, locality, cap, limit, events)
+    r = _core.run_knapsack(kp.profits, kp.weights, kp.capacity,
+                           bool(explicit_children), o)
+    return _bb_result(_bb_name(scheme, selection, threads, locality), kp, r)
+
+
+class KnapsackReplanner:
+    """The incremental Branch-and-Bound of PBeFS on a :class:`Knapsack`
+    whose capacity and profits change between its solves: the first
+    :meth:`solve` searches from the root, and each of the next ones
+    repairs the tree it keeps by the typed modifications that the changes
+    tell it (a capacity lowered restricts the region, a capacity raised
+    enlarges it, a profit changes the objective) and searches only the
+    subtrees that the repair reopens; :meth:`scratch` searches the data of
+    now from the root with the same scheme, to compare with it. A larger
+    capacity needs ``explicit_children``, the default here."""
+
+    def __init__(self, kp: Knapsack, scheme: str = "sequential",
+                 selection: str = "best_first", *, threads: int = 1,
+                 explicit_children: bool = True, cap: int = 1 << 20,
+                 limit: int = 0, events=None):
+        o = _bb_options(scheme, selection, threads, 0.0, cap, limit, events)
+        self.knapsack = Knapsack(list(kp.profits), list(kp.weights),
+                                 kp.capacity, list(kp.order))
+        self.name = "incremental " + _bb_name(scheme, selection, threads, 0)
+        self._scratch = _bb_name(scheme, selection, threads, 0) + \
+            " from scratch"
+        self._r = _core.KnapsackReplanner(kp.profits, kp.weights,
+                                          kp.capacity,
+                                          bool(explicit_children), o)
+
+    def solve(self) -> BBResult:
+        """The optimum of the data of now, repairing the last search."""
+        return _bb_result(self.name, self._now(), self._r.solve())
+
+    def scratch(self) -> BBResult:
+        """The optimum of the data of now, searched from the root."""
+        return _bb_result(self._scratch, self._now(), self._r.scratch())
+
+    def set_capacity(self, capacity: int) -> None:
+        self._r.set_capacity(int(capacity))
+        self.knapsack.capacity = int(capacity)
+
+    def set_profit(self, item: int, profit: int) -> None:
+        """Gives the item (in the sorted order) the profit, which must be
+        in its :meth:`profit_range`, so that the items stay sorted."""
+        self._r.set_profit(int(item), int(profit))
+        self.knapsack.profits[int(item)] = int(profit)
+
+    def profit_range(self, item: int) -> tuple:
+        return tuple(self._r.profit_range(int(item)))
+
+    def optimum(self) -> int:
+        return int(self._r.optimum())
+
+    def _now(self) -> Knapsack:
+        return Knapsack(list(self.knapsack.profits),
+                        list(self.knapsack.weights), self.knapsack.capacity,
+                        list(self.knapsack.order))
+
+    def __repr__(self):
+        return f"KnapsackReplanner({self.name})"

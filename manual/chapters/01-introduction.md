@@ -1178,7 +1178,14 @@ threads can be started, `HDLPAStar` and `HDDStarLite`) between the changes
 of the costs of the arcs, of the blocked nodes, of the cells of a grid
 (`DynamicGraph::grid()` and `set_cell()`) and of the place of a robot, or
 runs A$^*$ from scratch at each of them, and the trace of each solve holds
-the right-hand sides set by the repair (the events `update`). The
+the right-hand sides set by the repair (the events `update`); its
+`branch_and_bound()` runs the branch-and-bound of a 0-1 knapsack
+(`BasicKnapsack`) by a scheme of `parallel_branch_and_bound()` and a
+selection, the events `evaluate`, `branch`, `prune` and `solution` naming a
+node by its index in the binary tree of the decisions, and its
+`KnapsackReplanner` keeps an `IncrementalBranchAndBound` between the changes
+of the capacity and of the profits, each solve giving also the counters of
+the repair and the leaves of the kept tree. The
 notebooks (in the directory
 notebooks) replay those traces with widgets; they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
@@ -1189,7 +1196,13 @@ with D$^*$ Lite and with A$^*$ from scratch, and lets one add walls by a
 click, which LPA$^*$ repairs, and the notebook search-traffic finds the
 route of a car again after each change of the traffic of a city, by
 LPA$^*$, by D$^*$ Lite for a car that drives and by A$^*$ from scratch
-(see [§6.8](06-bounded-suboptimal.md#sec-6-8)).
+(see [§6.8](06-bounded-suboptimal.md#sec-6-8)), and the notebook
+search-knapsack draws the tree of the branch-and-bound of a knapsack by
+three selections, by three parallel schemes on 4 workers (only the
+sequential search runs in WebAssembly, where the others are replayed from
+a recorded trace) and by the incremental branch-and-bound after each change
+of the data, against the search from scratch (see
+[§13.12](13-branch-and-bound.md#sec-13-12)).
 
 ## 1.7 The plan of the book {#sec-1-7}
 

@@ -151,6 +151,26 @@ void check_sequence( Q & q , const BasicParallelBBOptions< bb_value_t< Q > >
     good = good && r && ( std::abs( sol.value - *r ) <= o.abs_gap ) &&
            ( Q::sense == Sense::minimize ? sol.bound <= *r
                                          : sol.bound >= *r );
+   // the leaves kept, none of which can beat an optimal incumbent
+   const auto & leaves = inc[ i ].leaves();
+   good = good && ( leaves.size() == inc[ i ].size() );
+   if( exact && sol.feasible() )
+    for( const auto & l : leaves )
+     if( BBValueTraits< V >::finite( l.bound ) &&
+         ( l.bound < detail::bb_signed< Q >( sol.value ) ) )
+      good = false;
+   // the solution of the incumbent, where the problem gives it, of its value
+   if constexpr( requires { q.solution( *sol.node ); q.p; q.w; q.cap; } )
+    if( sol.node ) {
+     const auto x = q.solution( *sol.node );
+     long pv = 0 , wv = 0;
+     for( std::size_t j = 0 ; j < x.size() ; ++j )
+      if( x[ j ] ) {
+       pv += q.p[ j ];
+       wv += q.w[ j ];
+       }
+     good = good && ( wv <= q.cap ) && ( V( pv ) == sol.value );
+     }
    if( ! good ) {
     ok = false;
     bad += " batch " + std::to_string( b ) + " " +

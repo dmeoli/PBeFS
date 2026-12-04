@@ -132,6 +132,19 @@ struct BasicKnapsack {
   return( v );
   }
 
+ // the items taken by the greedy completion of n, of profit greedy( n ):
+ // those taken by n and, after them, each item that still fits
+ std::vector< char > solution( const node_type & n ) const {
+  std::vector< char > x = n.x;
+  long r = cap - n.weight;
+  for( std::size_t i = n.k ; i < p.size() ; ++i )
+   if( w[ i ] <= r ) {
+    r -= w[ i ];
+    x[ i ] = 1;
+    }
+  return( x );
+  }
+
  BasicEvaluation< V > evaluate( node_type & n ) const {
   BasicEvaluation< V > e;
   if( n.weight > cap ) {

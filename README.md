@@ -60,10 +60,15 @@ workers, `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
 the pattern databases 5-5-5 and 6-6-3, `search-fog.ipynb` a robot that sees
 only the cells near it and replans with D* Lite (HD-D* Lite where threads
 can be started) and with A* from scratch, and walls added by a click that
-LPA* repairs, and `search-traffic.ipynb` a city whose traffic raises and
+LPA* repairs, `search-traffic.ipynb` a city whose traffic raises and
 lowers the costs of its roads, the route found again after each change by
 LPA* (HD-LPA* where threads can be started), by D* Lite for a car that
-drives, and by A* from scratch.
+drives, and by A* from scratch, and `search-knapsack.ipynb` the tree of the
+branch-and-bound of a 0-1 knapsack, by the selections best-first,
+depth-first and breadth-first, by the shared queue, the work stealing and
+the affinity with the selection by locality on 4 workers, and by the
+incremental branch-and-bound after changes of the capacity and of the
+profits, against the search from scratch.
 
 <img src="docs/images/8puzzle-race.gif" width="620"
      alt="A*, IDA* and HDA* on the 8-puzzle">
@@ -102,6 +107,14 @@ The traffic slows down and clears the roads of a city one at a time: LPA*
 repairs only the crossings whose distance from the start the change has
 altered, and almost nothing for a road off the route, while A* from scratch
 searches again the region between the start and the goal.
+
+<img src="docs/images/knapsack-bnb.gif" width="760"
+     alt="The branch-and-bound of a knapsack by three selections">
+
+The tree of the branch-and-bound of a knapsack of 14 items, built by
+best-first, depth-first and breadth-first selection: a disk for a node
+branched, a ring for one pruned by its bound, and the path of the optimum
+in gold at the end.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

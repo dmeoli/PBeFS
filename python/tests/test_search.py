@@ -202,3 +202,58 @@ def test_traffic_day():
     assert all(x.paths[1][0] == x.car for x in drive.ticks)
     with pytest.raises(ValueError):
         traffic.traffic_day(city, ["lpa"], drive=True)
+
+
+def test_knapsack_schemes():
+    from pbefs import knapsack
+
+    for seed in (1, 2, 3):
+        kp = pbefs.Knapsack.random(13, seed=seed, correlation=1)
+        opt = kp.optimum()
+        runs = [pbefs.branch_and_bound(kp, "sequential", s)
+                for s in pbefs.SELECTIONS]
+        runs.append(pbefs.branch_and_bound(kp, locality=0.25))
+        if pbefs.HAS_THREADS:
+            runs += [pbefs.branch_and_bound(kp, s, threads=3)
+                     for s in ("shared", "stealing", "distributed")]
+            runs.append(pbefs.branch_and_bound(kp, "affinity", threads=3,
+                                               locality=0.25))
+        for r in runs:
+            assert r.status == "optimal" and r.value == opt
+            taken = [i for i, t in enumerate(r.x) if t]
+            assert sum(kp.weights[i] for i in taken) <= kp.capacity
+            assert sum(kp.profits[i] for i in taken) == opt
+            ev = r.trace.of("evaluate")
+            assert ev["id"].size == r.stats["evaluated"]
+            depth = np.array([int(i).bit_length() - 1 for i in ev["id"]])
+            assert (depth == ev["other"]).all()  # the id gives the depth
+        assert "<svg" in knapsack.bnb_svg(runs[:3], 2, 5, 10)
+        back = knapsack.results_from_json(knapsack.results_to_json(runs))
+        assert [r.value for r in back] == [r.value for r in runs]
+    with pytest.raises(ValueError):
+        pbefs.branch_and_bound(kp, "nonesuch")
+
+
+def test_knapsack_replanner():
+    from pbefs import knapsack
+
+    kp = pbefs.Knapsack.random(14, seed=2, correlation=1)
+    day = knapsack.knapsack_day(kp, changes=10, seed=3)
+    assert day.agree() and len(day.ticks) == 11
+    t = day.totals()
+    assert t[0] < t[1]  # the repair evaluates less than from scratch
+    back = knapsack.KnapsackDay.from_json(day.to_json())
+    assert back.totals() == t
+    rp = pbefs.KnapsackReplanner(kp)
+    first = rp.solve()
+    assert first.value == kp.optimum() and first.leaves
+    rp.set_capacity(kp.capacity - 10)
+    lo, hi = rp.profit_range(3)
+    rp.set_profit(3, hi)
+    a, b = rp.solve(), rp.scratch()
+    assert a.value == b.value == rp.optimum()
+    assert a.repair["leaves"] == len(first.leaves)
+    with pytest.raises(ValueError):
+        rp.set_profit(3, hi + 1)
+    for j in (0, 3, len(day.ticks)):
+        assert "<svg" in knapsack.day_svg(day, j)

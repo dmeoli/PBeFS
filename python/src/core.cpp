@@ -21,6 +21,15 @@
  * move_to(), and each solve returns the events of that solve, the
  * right-hand sides set by the repairs included.
  *
+ * run_knapsack() runs the Branch-and-Bound of the library, by the scheme
+ * named in RunOptions::algo and the selection of RunOptions::selection, on
+ * a 0-1 knapsack with integer profits and weights, and a KnapsackReplanner
+ * keeps its IncrementalBranchAndBound between the changes of the capacity
+ * and of the profits, each solve returning also the counters of the repair
+ * and the leaves of the kept tree; the id of a node in the trace is its
+ * index in the binary tree of the decisions [see KnapsackId]. Where no
+ * thread can be started, only the scheme sequential runs.
+ *
  * HDA* runs its workers on threads (executor "threads") or in turns on the
  * calling thread (executor "interleaved", see InterleavedExecutor), which
  * is the same at every run and the only one where no thread can be
@@ -58,6 +67,8 @@
 
 #include <nanobind/ndarray.h>
 
+#include <nanobind/stl/pair.h>
+
 #include <nanobind/stl/string.h>
 
 #include <nanobind/stl/vector.h>
@@ -81,6 +92,12 @@
 #include "PBeFS/astar/PatternDatabase.h"
 
 #include "PBeFS/astar/SlidingTile.h"
+
+#include "PBeFS/bnb/BranchAndBoundScheme.h"
+
+#include "PBeFS/bnb/IncrementalBranchAndBound.h"
+
+#include "PBeFS/bnb/Knapsack.h"
 
 #include "PBeFS/core/TraceRecorder.h"
 
@@ -248,7 +265,8 @@ class OrderedRecorder {
 // the options of a run, from Python
 
 struct RunOptions {
- std::string algo = "astar";            // astar, idastar, greedy or hda
+ std::string algo = "astar";            // astar, idastar, greedy or hda,
+                                        // or the scheme of B&B
  unsigned threads = 1;                  // the workers of HDA*
  std::string dist = "Z";                // Z, A, H or P
  std::string executor = "interleaved";  // interleaved or threads
@@ -259,6 +277,9 @@ struct RunOptions {
  double weight = 1;                     // the weight of A*
  std::uint32_t mask = trace_all;        // the kinds of events recorded
  int block = 4;                         // the blocks of the grid (AZH)
+ std::string selection = "best_first";  // the order of the nodes of B&B
+ double locality = 0;                   // the window of the selection by
+                                        // locality of B&B, 0 none
  };
 
 /*--------------------------------------------------------------------------*/
@@ -977,6 +998,264 @@ static void bind_replanner( nb::module_ & m , const char * name )
  }
 
 /*--------------------------------------------------------------------------*/
+/*----------------------------- THE KNAPSACK -------------------------------*/
+/*--------------------------------------------------------------------------*/
+// the 0-1 knapsack of the library with integer values, and the id of a
+// node in the trace: its index in the binary tree of the decisions, 1 for
+// the root and 2 i + x for the child of i that leaves out (x = 0) or takes
+// (x = 1) the next item, so that the parent of i is i / 2
+
+using Kp = BasicKnapsack< long >;
+
+struct KnapsackId {
+ std::uint64_t operator()( const Kp::node_type & n ) const {
+  std::uint64_t id = 1;
+  for( std::size_t i = 0 ; i < n.k ; ++i )
+   id = 2 * id + std::uint64_t( n.x[ i ] );
+  return( id );
+  }
+ };
+
+using KpRecorder = TraceRecorder< KnapsackId >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the knapsack of the profits p, weights w (sorted by decreasing ratio of
+// profit to weight) and capacity c; throws std::invalid_argument if they
+// are not
+
+static Kp knapsack( const std::vector< long > & p ,
+                    const std::vector< long > & w , long c ,
+                    bool explicit_children )
+{
+ if( ( p.size() != w.size() ) || p.empty() || ( p.size() > 60 ) ||
+     ( c < 0 ) )
+  throw( std::invalid_argument( "knapsack: from 1 to 60 items, a profit "
+                                "and a weight each, and a capacity" ) );
+ for( std::size_t i = 0 ; i < p.size() ; ++i ) {
+  if( ( p[ i ] < 1 ) || ( w[ i ] < 1 ) )
+   throw( std::invalid_argument( "knapsack: profits and weights above 0" ) );
+  if( ( i > 0 ) && ( p[ i ] * w[ i - 1 ] > p[ i - 1 ] * w[ i ] ) )
+   throw( std::invalid_argument( "knapsack: the items not sorted by "
+                                 "decreasing ratio" ) );
+  }
+ Kp kp;
+ kp.p = p;
+ kp.w = w;
+ kp.cap = c;
+ kp.explicit_children = explicit_children;
+ return( kp );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the options of the B&B from those of a run
+
+static BasicParallelBBOptions< long > bb_options( const RunOptions & o )
+{
+ static const std::map< std::string , Selection > sel = {
+  { "best_first" , Selection::best_first } ,
+  { "depth_first" , Selection::depth_first } ,
+  { "breadth_first" , Selection::breadth_first } ,
+  { "best_estimate" , Selection::best_estimate } ,
+  { "plunging" , Selection::plunging } };
+ const auto it = sel.find( o.selection );
+ if( it == sel.end() )
+  throw( std::invalid_argument( "unknown selection " + o.selection ) );
+ BasicParallelBBOptions< long > bo;
+ bo.selection = it->second;
+ bo.threads = o.threads;
+ bo.node_limit = o.limit;
+ bo.locality.count = true;
+ if( o.locality > 0 ) {
+  bo.locality.select = true;
+  bo.locality.gap = o.locality;
+  }
+ return( bo );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the scheme o.algo, which only the sequential search is where no thread
+// can be started
+
+static BBScheme bb_scheme_of( const RunOptions & o )
+{
+ const BBScheme s = bb_scheme( o.algo );
+ #ifdef __EMSCRIPTEN__
+  if( s != BBScheme::sequential )
+   throw( std::invalid_argument( "the scheme " + o.algo + " needs threads" ) );
+ #endif
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the result of a B&B of the knapsack kp as a dict, x the items of the
+// incumbent [see BasicKnapsack::solution()]
+
+static nb::dict bb_result_dict( const Kp & kp ,
+                                const BBSolution< Kp::node_type , long > &
+                                 sol , const KpRecorder & rec ,
+                                std::vector< TraceRecord > && ev )
+{
+ static const char * const status[] = { "optimal" , "infeasible" ,
+                                         "node_limit" , "time_limit" };
+ nb::dict d;
+ d[ "status" ] = status[ std::size_t( sol.status ) ];
+ d[ "value" ] = sol.feasible() ? double( sol.value ) : 0.0;
+ d[ "bound" ] = double( sol.bound );
+ std::vector< int > x;
+ if( sol.node )
+  for( const char t : kp.solution( *sol.node ) )
+   x.push_back( int( t ) );
+ d[ "x" ] = x;
+ const BBStats & st = sol.stats;
+ nb::dict s;
+ s[ "evaluated" ] = st.evaluated;
+ s[ "branched" ] = st.branched;
+ s[ "generated" ] = st.generated;
+ s[ "infeasible" ] = st.infeasible;
+ s[ "pruned_generated" ] = st.pruned_generated;
+ s[ "pruned_extracted" ] = st.pruned_extracted;
+ s[ "pruned_evaluated" ] = st.pruned_evaluated;
+ s[ "incumbents" ] = st.incumbents;
+ s[ "sent" ] = st.sent;
+ s[ "messages" ] = st.messages;
+ s[ "moved" ] = st.moved;
+ s[ "max_open" ] = st.max_open;
+ s[ "seconds" ] = st.seconds;
+ s[ "evaluated_by" ] = st.evaluated_by;
+ d[ "stats" ] = s;
+ d[ "workers" ] = rec.workers();
+ d[ "dropped" ] = rec.dropped();
+ d[ "events" ] = events_dict( ev );
+ return( d );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the B&B of the scheme o.algo on the knapsack, with its events
+
+static nb::dict run_knapsack( const std::vector< long > & p ,
+                              const std::vector< long > & w , long c ,
+                              bool explicit_children , const RunOptions & o )
+{
+ const Kp kp = knapsack( p , w , c , explicit_children );
+ const BBScheme s = bb_scheme_of( o );
+ const auto bo = bb_options( o );
+ KpRecorder rec( KnapsackId() , o.cap , o.mask );
+ BBSolution< Kp::node_type , long > sol;
+ {
+  nb::gil_scoped_release unlocked;
+  sol = parallel_branch_and_bound< Kp , ADS::ThreadPool , KpRecorder >(
+         kp , s , bo , std::nullopt , nullptr , & rec );
+  }
+ return( bb_result_dict( kp , sol , rec , rec.merged() ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS KnapsackReplanner -------------------------*/
+/*--------------------------------------------------------------------------*/
+// the IncrementalBranchAndBound of the library on a knapsack whose
+// capacity and profits change between its solves, each of which returns
+// its events and the counters of the repair; scratch() searches the data
+// of now from the root with the same options, to compare with it
+
+class KnapsackReplanner {
+
+ public:
+
+ using IB = IncrementalBranchAndBound< Kp , ADS::ThreadPool , KpRecorder >;
+
+ KnapsackReplanner( const std::vector< long > & p ,
+                    const std::vector< long > & w , long c ,
+                    bool explicit_children , const RunOptions & o )
+  : f_kp( knapsack( p , w , c , explicit_children ) ) , f_o( o ) ,
+    f_rec( KnapsackId() , o.cap , o.mask ) ,
+    f_ib( std::make_unique< IB >( f_kp , bb_options( o ) ,
+                                  bb_scheme_of( o ) ) ) {
+  f_ib->set_observer( f_rec );
+  }
+
+ // the first search from the root, and then the repair and the search of
+ // the subtrees it reopens; the dict has also the counters of the repair
+ // and the leaves of the kept tree (their ids and kinds)
+ nb::dict solve( void ) {
+  BBSolution< Kp::node_type , long > sol;
+  {
+   nb::gil_scoped_release unlocked;
+   sol = f_ib->solve();
+   }
+  nb::dict d = bb_result_dict( f_kp , sol , f_rec , f_rec.merged() );
+  const BBRepairStats & r = f_ib->repair_stats();
+  nb::dict rs;
+  rs[ "events" ] = r.events;
+  rs[ "merged" ] = r.merged;
+  rs[ "leaves" ] = r.leaves;
+  rs[ "seeds" ] = r.seeds;
+  rs[ "closed" ] = r.closed;
+  rs[ "corrected" ] = r.corrected;
+  rs[ "lost" ] = r.lost;
+  rs[ "reopened" ] = r.reopened;
+  rs[ "dropped" ] = r.dropped;
+  rs[ "kept" ] = r.kept;
+  rs[ "restarted" ] = r.restarted;
+  d[ "repair" ] = rs;
+  std::vector< std::uint64_t > ids;
+  std::vector< int > kinds;
+  for( const auto & l : f_ib->leaves() ) {
+   ids.push_back( KnapsackId()( l.node ) );
+   kinds.push_back( int( l.kind ) );
+   }
+  d[ "leaves" ] = ids;
+  d[ "leaf_kinds" ] = kinds;
+  return( d );
+  }
+
+ // the search of the data of now from the root, with the same options
+ nb::dict scratch( void ) const {
+  return( run_knapsack( f_kp.p , f_kp.w , f_kp.cap , f_kp.explicit_children ,
+                        f_o ) );
+  }
+
+ // sets the capacity to c (a larger one needs explicit_children)
+ void set_capacity( long c ) {
+  if( c < 0 )
+   throw( std::invalid_argument( "set_capacity: a negative capacity" ) );
+  for( auto & e : f_kp.set_capacity( c ) )
+   f_ib->on( std::move( e ) );
+  }
+
+ // sets the profit of the item j to pj, in profit_range( j )
+ void set_profit( std::size_t j , long pj ) {
+  if( j >= f_kp.p.size() )
+   throw( std::invalid_argument( "set_profit: no such item" ) );
+  for( auto & e : f_kp.set_profit( j , pj ) )
+   f_ib->on( std::move( e ) );
+  }
+
+ // the profits that the item j may take, the items staying sorted
+ std::pair< long , long > profit_range( std::size_t j ) const {
+  if( j >= f_kp.p.size() )
+   throw( std::invalid_argument( "profit_range: no such item" ) );
+  return( f_kp.profit_range( j ) );
+  }
+
+ std::vector< long > profits( void ) const { return( f_kp.p ); }
+
+ std::vector< long > weights( void ) const { return( f_kp.w ); }
+
+ long capacity( void ) const { return( f_kp.cap ); }
+
+ // the optimal value of the data of now, by the dynamic program
+ long optimum( void ) const { return( f_kp.optimum() ); }
+
+ private:
+
+ Kp f_kp;                                        // the data, as now
+ RunOptions f_o;                                 // the options
+ KpRecorder f_rec;                               // the events of a solve
+ std::unique_ptr< IB > f_ib;                     // the incremental search
+
+ };
+
+/*--------------------------------------------------------------------------*/
 /*--------------------------------- MODULE ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -996,7 +1275,9 @@ NB_MODULE( _core , m )
   .def_rw( "limit" , &RunOptions::limit )
   .def_rw( "weight" , &RunOptions::weight )
   .def_rw( "mask" , &RunOptions::mask )
-  .def_rw( "block" , &RunOptions::block );
+  .def_rw( "block" , &RunOptions::block )
+  .def_rw( "selection" , &RunOptions::selection )
+  .def_rw( "locality" , &RunOptions::locality );
 
  m.def( "run_8puzzle" , &run_tiles< EightPuzzle > , nb::arg( "tiles" ) ,
         nb::arg( "heuristic" ) , nb::arg( "options" ) );
@@ -1012,6 +1293,26 @@ NB_MODULE( _core , m )
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
+ m.def( "run_knapsack" , &run_knapsack , nb::arg( "profits" ) ,
+        nb::arg( "weights" ) , nb::arg( "capacity" ) ,
+        nb::arg( "explicit_children" ) , nb::arg( "options" ) );
+ nb::class_< KnapsackReplanner >( m , "KnapsackReplanner" )
+  .def( nb::init< const std::vector< long > & , const std::vector< long > & ,
+                  long , bool , const RunOptions & >() ,
+        nb::arg( "profits" ) , nb::arg( "weights" ) , nb::arg( "capacity" ) ,
+        nb::arg( "explicit_children" ) , nb::arg( "options" ) )
+  .def( "solve" , &KnapsackReplanner::solve )
+  .def( "scratch" , &KnapsackReplanner::scratch )
+  .def( "set_capacity" , &KnapsackReplanner::set_capacity ,
+        nb::arg( "capacity" ) )
+  .def( "set_profit" , &KnapsackReplanner::set_profit , nb::arg( "item" ) ,
+        nb::arg( "profit" ) )
+  .def( "profit_range" , &KnapsackReplanner::profit_range ,
+        nb::arg( "item" ) )
+  .def( "profits" , &KnapsackReplanner::profits )
+  .def( "weights" , &KnapsackReplanner::weights )
+  .def( "capacity" , &KnapsackReplanner::capacity )
+  .def( "optimum" , &KnapsackReplanner::optimum );
  bind_replanner< int >( m , "GraphReplanner" );
  bind_replanner< double >( m , "GraphReplannerReal" );
 

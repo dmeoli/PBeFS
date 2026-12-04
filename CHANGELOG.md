@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- BasicKnapsack::solution( n ), the items of the greedy completion of the
+  node n, whose profit is its feasible value, and
+  IncrementalBranchAndBound::leaves(), the leaves of the kept tree as the
+  last solve() left them; the test bb-incremental checks both; sections
+  13.2 and 13.12 of the manual
+- branch_and_bound() of pbefs, the branch-and-bound of a 0-1 knapsack
+  (Knapsack, with the classes of correlation of Pisinger) by a scheme of
+  parallel_branch_and_bound() and a selection, with the selection by
+  locality, its events evaluate, branch, prune and solution naming a node by
+  its index in the binary tree of the decisions, and KnapsackReplanner, the
+  IncrementalBranchAndBound of the library between the changes of the
+  capacity and of the profits, each solve with the counters of the repair
+  and the leaves of the kept tree, against scratch(); pbefs.knapsack draws
+  the tree of each search (the selections side by side, the workers in
+  turn, the incumbent in gold) and the repair after each change against the
+  search from scratch, with buttons that change the data; the notebook
+  search-knapsack, its recorded parallel runs in
+  notebooks/traces/knapsack-parallel.json for the browser, where only the
+  sequential search runs, the GIF knapsack-bnb in the README, the tests
+  test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
+  manual
 - DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
   cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
   Grid and with its heuristic, and set_cell( m , x , y ), which turns a

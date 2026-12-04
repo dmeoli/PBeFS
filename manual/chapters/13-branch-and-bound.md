@@ -372,7 +372,10 @@ rounded down, which is still a bound since the profits are integer. Each node
 also has a hash (of `k`, the weight and the profit, mixed by SplitMix64), an
 estimate (its greedy value), and the two methods of `MPIBranchAndBound`.
 Furthermore, `optimum()` computes the optimal value by the dynamic program on
-the capacity, in $O(n C)$ time, and the tests check each search against it. The
+the capacity, in $O(n C)$ time, and the tests check each search against it,
+and `solution( n )` gives the items of the greedy completion of the node $n$
+(those taken by $n$ and then each item that still fits), whose profit is the
+feasible value of $n$, i.e., the items of the incumbent when $n$ is its node. The
 function `random()` draws an instance of one of the classes of
 Pisinger [[148]](Z-bibliography.md#ref-148), i.e., uncorrelated ($p_j$ uniform
 in $[1, R]$), weakly correlated ($p_j$ uniform in $[w_j - R/10, w_j + R/10]$,
@@ -2429,7 +2432,11 @@ falls back to a search from scratch when "too much" changes. We remark that
 the test is (arguably) a rather crude guess, since neither cost is known in
 advance. Also, `repair_stats()` gives the counters of the last repair
 (`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown
-and reopened, the events merged, and whether the search restarted).
+and reopened, the events merged, and whether the search restarted), and
+`leaves()` the leaves of the kept tree as the last `solve()` left them, with
+their bounds and values in the sense of a minimization, e.g., to draw the
+subtrees that survive a change (the notebook search-knapsack of
+[§1.6](01-introduction.md#sec-1-6) does).
 
 With `BBRepair::per_batch`, line 5 is instead the rule of [Proposition
 13.24](#prop-13-24) on all the leaves at once (all the bounds and the

@@ -30,7 +30,7 @@ import numpy as np
 
 from . import Hanoi, astar, frame_stewart, sorted_ddd
 from . import palette as pal
-from .gridviews import _legend, _text
+from .gridviews import _bar_rows, _legend, _text
 from .widgets import Player, _MODE, colors, family_colors, svg_page
 
 @dataclass
@@ -124,31 +124,6 @@ def _pegs(out, p, pegs, disks, x0, y0, w, h, moving=None):
                        f'width="{dw:.1f}" height="{dh - 2:.1f}" rx="4" '
                        f'fill="{fill}"{stroke}/>')
         _text(out, p, cx, base + 26, f"peg {q}", 13, p["muted"])
-
-
-def _bar_rows(out, p, names, values, colors_, top, y0, mark=None,
-              fmt=str, x1=None):
-    """A bar per row from y0, the name on the left and the value on the
-    right; mark, if given, is a gold tick at that value on every row, and
-    the value is written beyond both the bar and the tick; the bars start
-    at x1, by default where the longest name ends."""
-    x1, x2 = x1 or max(190, 40 + 8 * max(len(n) for n in names)), 760
-    for k, (n, v) in enumerate(zip(names, values)):
-        y = y0 + k * 30
-        _text(out, p, 24, y + 16, n, 15, anchor="start")
-        wd = (x2 - x1) * v / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-                   f'fill="{colors_[k]}"/>')
-        end = wd
-        if mark is not None:
-            xm = x1 + (x2 - x1) * mark / top
-            for color, width in ((p["ink"], 6), (p["gold"], 3)):
-                out.append(f'<line x1="{xm:.1f}" y1="{y - 3}" x2="{xm:.1f}" '
-                           f'y2="{y + 23}" stroke="{color}" '
-                           f'stroke-width="{width}"/>')
-            end = max(wd, xm - x1 + 4)
-        _text(out, p, x1 + end + 8, y + 16, fmt(v), 15, anchor="start")
-    return y0 + len(values) * 30
 
 
 def hanoi_svg(s: HanoiStudy, j: int) -> str:

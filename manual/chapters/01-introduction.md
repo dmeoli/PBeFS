@@ -1211,7 +1211,14 @@ three selections, by three parallel schemes on 4 workers (only the
 sequential search runs in WebAssembly, where the others are replayed from
 a recorded trace) and by the incremental branch-and-bound after each change
 of the data, against the search from scratch (see
-[§13.12](13-branch-and-bound.md#sec-13-12)).
+[§13.12](13-branch-and-bound.md#sec-13-12)), and the notebook search-hanoi
+solves the Towers of Hanoi with four pegs by A$^*$, blind and with the
+additive tables of ranges of disks
+([§5.16](05-heuristics.md#sec-5-16)), and compares the bytes of A$^*$
+with the wide and the compact layout
+([§3.7](03-data-structures.md#sec-3-7)) and of the sorted DDD-A$^*$
+([§4.6](04-memory-bounded.md#sec-4-6)), whose layers $f$ below the
+optimum are those of A$^*$.
 
 ## 1.7 The plan of the book {#sec-1-7}
 

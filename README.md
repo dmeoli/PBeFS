@@ -69,7 +69,10 @@ branch-and-bound of a 0-1 knapsack, by the selections best-first,
 depth-first and breadth-first, by the shared queue, the work stealing and
 the affinity with the selection by locality on 4 workers, and by the
 incremental branch-and-bound after changes of the capacity and of the
-profits, against the search from scratch.
+profits, against the search from scratch, and `search-hanoi.ipynb` the
+Towers of Hanoi with four pegs, solved by A* blind and with additive
+pattern databases of ranges of disks, and the memory of A* with the wide
+and the compact layout and of the sorted DDD-A*.
 
 <img src="docs/images/8puzzle-race.gif" width="620"
      alt="A*, IDA* and HDA* on the 8-puzzle">
@@ -118,6 +121,14 @@ The tree of the branch-and-bound of a knapsack of 14 items, built by
 best-first, depth-first and breadth-first selection: a disk for a node
 branched, a ring for one pruned by its bound, and the path of the optimum
 in gold at the end.
+
+<img src="docs/images/hanoi.gif" width="760"
+     alt="The Towers of Hanoi with four pegs, heuristics and memory">
+
+The 33 moves of 8 disks on four pegs, with the pattern databases of the
+4 smallest and of the 4 largest disks, and the larger of two such sums,
+against the moves that remain; at the end, the states that A* expands with
+each heuristic and the bytes of A* and of the sorted DDD-A*.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

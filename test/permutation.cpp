@@ -1069,6 +1069,27 @@ void test_hanoi( const std::string & data )
            ( ParallelIDAStar< decltype( e ) >( e , o ).solve().cost != ds );
   }
  check( wrong == 0 , "A* and PIDA* on 16 instances of 8 disks" );
+
+ // a move is undone by predecessor(), so that A* keeps compact nodes, and
+ // the PDBDomain keeps it, the perfect hash and the unit edges, so that
+ // the sorted DDD-A* searches it with the tables
+ static_assert( ReversibleDomain< H8 > &&
+                ReversibleDomain< PDBDomain< H8 , HanoiPDB > > &&
+                SortedDDDDomain< PDBDomain< H8 , HanoiPDB > > );
+ const H8 tower( 0 , H8::mask() );
+ const HanoiPDB halves( { 4 , 4 } , H8::mask() , 2 );
+ const PDBDomain< H8 , HanoiPDB > towers( tower , halves );
+ const auto c = astar( towers , OpenKind::automatic , {} ,
+                       NodeLayout::compact );
+ const auto w = astar( towers , OpenKind::automatic , {} ,
+                       NodeLayout::wide );
+ const auto r = SortedDDDAStar< PDBDomain< H8 , HanoiPDB > >( towers )
+                 .solve();
+ check_solution( towers , c , 33 , "A* with compact nodes, 8 disks" );
+ check_solution( towers , r , 33 , "sorted DDD-A* with the tables, 8 disks" );
+ check( ( c.stats.expanded == w.stats.expanded ) &&
+        ( c.stats.bytes < w.stats.bytes ) , "the compact nodes of 8 disks: "
+        "the same expansions in fewer bytes" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

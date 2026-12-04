@@ -1,10 +1,11 @@
 """Python interface of PBeFS: the searches run in the C++ of the library,
 and each returns its result with the trace of its events.
 
-A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`
-or :class:`Grid`; :func:`astar` (weighted with a weight), :func:`dijkstra`,
-:func:`greedy`, :func:`idastar` and :func:`hda` run a search on it and
-return a :class:`Result`, whose ``trace`` holds the events recorded by the
+A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`,
+:class:`Grid` or :class:`Hanoi`; :func:`astar` (weighted with a weight,
+with the compact or the wide layout), :func:`dijkstra`, :func:`greedy`,
+:func:`idastar`, :func:`hda` and, on the Towers of Hanoi,
+:func:`sorted_ddd` run a search on it and return a :class:`Result`, whose ``trace`` holds the events recorded by the
 TraceRecorder of PBeFS, a NumPy array per field. A :class:`GraphReplanner`
 keeps an incremental search (LPA*, D* Lite, HD-LPA*, HD-D* Lite) on a
 :class:`Graph`, between the changes of the costs of its arcs, of its
@@ -31,6 +32,7 @@ __all__ = [
     "Graph",
     "GraphReplanner",
     "Grid",
+    "Hanoi",
     "Knapsack",
     "KnapsackReplanner",
     "Result",
@@ -41,8 +43,10 @@ __all__ = [
     "greedy",
     "idastar",
     "hda",
+    "frame_stewart",
     "random_grid",
     "read_trace",
+    "sorted_ddd",
     "DISTRIBUTIONS",
     "FIG_3_28",
     "HAS_THREADS",
@@ -141,6 +145,80 @@ class FifteenPuzzle(_Puzzle):
     """The 15-puzzle."""
 
     side = 4
+
+
+def frame_stewart(disks: int) -> int:
+    """The least number of moves of the Towers of Hanoi with four pegs that
+    takes the disks from one peg to another: min over k of 2 FS(k) + 2^(n-k)
+    - 1, which Bousch (2014) proved optimal."""
+    best = [0, 1]
+    for n in range(2, disks + 1):
+        best.append(min(2 * best[k] + 2 ** (n - k) - 1 for k in range(1, n)))
+    return best[disks]
+
+
+class Hanoi:
+    """The Towers of Hanoi with four pegs and 8, 10 or 12 disks, a state
+    the peg (0 to 3) of each disk from the smallest; the start puts them all
+    on the peg 0 and the goal on the peg 3 unless given. The heuristic is
+    0 for no partitions, else the largest over the partitions of the sum of
+    the pattern databases of their ranges of disks, each partition the
+    sizes of its ranges from the smallest disk (e.g. ``[(4, 4)]``, or
+    ``[(4, 4), (2, 6)]`` for the larger of two additive heuristics); the
+    tables are built at their first use, on one thread."""
+
+    def __init__(self, disks: int = 8, start=None, goal=None,
+                 heuristic=()):
+        if disks not in (8, 10, 12):
+            raise ValueError("the Towers of Hanoi of 8, 10 or 12 disks")
+        self.disks = disks
+        self.start = tuple(start) if start is not None else (0,) * disks
+        self.goal_pegs = tuple(goal) if goal is not None else (3,) * disks
+        for pegs in (self.start, self.goal_pegs):
+            if len(pegs) != disks or any(not 0 <= q < 4 for q in pegs):
+                raise ValueError(f"a peg 0..3 for each of the {disks} disks")
+        self.heuristic = tuple(tuple(int(k) for k in ks) for ks in heuristic)
+        for ks in self.heuristic:
+            if sum(ks) != disks:
+                raise ValueError(f"a partition of the {disks} disks")
+
+    @property
+    def heuristic_name(self) -> str:
+        """``blind``, the partition (e.g. ``4+4``), or ``max(...)``."""
+        names = ["+".join(map(str, ks)) for ks in self.heuristic]
+        if not names:
+            return "blind"
+        return names[0] if len(names) == 1 else "max(" + ", ".join(names) + ")"
+
+    def goal(self) -> tuple:
+        return self.goal_pegs
+
+    def with_heuristic(self, heuristic):
+        """The same puzzle with another heuristic."""
+        return Hanoi(self.disks, self.start, self.goal_pegs, heuristic)
+
+    def encode(self, pegs) -> int:
+        """The state of the pegs of the disks, two bits per disk."""
+        return sum(int(q) << (2 * d) for d, q in enumerate(pegs))
+
+    def decode(self, state_id: int) -> tuple:
+        """The pegs of the disks of a state of the trace."""
+        s = int(state_id)
+        return tuple((s >> (2 * d)) & 3 for d in range(self.disks))
+
+    def heuristics(self, states) -> list:
+        """The heuristic of the puzzle on each of the states (pegs)."""
+        return list(_core.heuristics_hanoi(
+            self.disks, [self.encode(q) for q in states],
+            self.encode(self.goal_pegs), [list(ks) for ks in self.heuristic]))
+
+    def _run(self, options):
+        return _core.run_hanoi(
+            self.disks, self.encode(self.start), self.encode(self.goal_pegs),
+            [list(ks) for ks in self.heuristic], options)
+
+    def __repr__(self):
+        return f"Hanoi({self.disks}, heuristic={self.heuristic_name!r})"
 
 
 class Grid:
@@ -459,6 +537,9 @@ class Result:
     stats: dict
     trace: Trace = field(repr=False)
     ids: list = field(default_factory=list, repr=False)
+    #: what the sorted DDD-A* tells of its layers and of its memory (the
+    #: expansions of each f, the bytes of CLOSED and of OPEN), else empty
+    report: dict = field(default_factory=dict, repr=False)
 
     @property
     def solved(self) -> bool:
@@ -480,12 +561,13 @@ def _mask(events) -> int:
 
 def _options(algo, threads=1, dist="Z", executor="interleaved", slice=1,
              batch=1, cap=1 << 20, limit=0, weight=1.0, events=None,
-             sample=32768, seed=1):
+             sample=32768, seed=1, layout="compact", dive=True):
     o = _core.RunOptions()
     o.algo, o.threads, o.dist, o.executor = algo, threads, dist, executor
     o.slice, o.batch, o.cap, o.limit = slice, batch, cap, limit
     o.weight, o.mask = float(weight), _mask(events)
     o.sample, o.seed = sample, seed
+    o.layout, o.dive = layout, bool(dive)
     return o
 
 
@@ -501,16 +583,36 @@ def _result(name, domain, r) -> Result:
         dict(r["stats"]),
         trace,
         ids,
+        dict(r.get("report", {})),
     )
 
 
 def astar(domain, *, weight: float = 1.0, cap: int = 1 << 20, limit: int = 0,
-          events=None) -> Result:
+          events=None, layout: str = "compact") -> Result:
     """A* on the domain; with a weight w > 1, weighted A* (OPEN ordered by
     g + w h), whose path costs at most w times the optimum. ``events``
-    restricts the kinds recorded (e.g. ``["expand"]``)."""
+    restricts the kinds recorded (e.g. ``["expand"]``); ``layout`` is
+    ``compact`` (the nodes without the parent where the domain allows it,
+    and CLOSED in places of 8 bytes) or ``wide`` (the nodes with the
+    parent, and places of 16 bytes), whose bytes the counter ``bytes``
+    gives."""
     name = "A*" if weight == 1 else f"wA* (w = {weight:g})"
-    o = _options("astar", cap=cap, limit=limit, weight=weight, events=events)
+    if layout != "compact":
+        name += f", {layout}"
+    o = _options("astar", cap=cap, limit=limit, weight=weight, events=events,
+                 layout=layout)
+    return _result(name, domain, domain._run(o))
+
+
+def sorted_ddd(domain, *, dive: bool = True, threads: int = 1,
+               limit: int = 0) -> Result:
+    """The sorted DDD-A* on the domain (the Towers of Hanoi): A* by layers
+    of f with the duplicates dropped by sorting and CLOSED compressed,
+    which takes first the bucket of largest g (``dive``) or of least g; it
+    records no trace, and its ``report`` gives the expansions of each
+    layer f and the bytes of CLOSED and of OPEN."""
+    name = "sorted DDD-A*, " + ("largest g" if dive else "least g")
+    o = _options("sddd", threads=threads, limit=limit, dive=dive)
     return _result(name, domain, domain._run(o))
 
 

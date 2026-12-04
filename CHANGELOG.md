@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
+  Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
+  forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash
+  of its domain, so that the sorted DDD-A* searches a puzzle with its
+  tables; the test hanoi checks both on 8 disks
+- pbefs: Hanoi, the Towers of Hanoi with four pegs and 8, 10 or 12 disks
+  with the larger of the additive pattern databases of partitions of the
+  disks, frame_stewart(), the layout of astar() (compact or wide, with the
+  counter bytes) and sorted_ddd(), with the expansions of each layer f and
+  the bytes of CLOSED and of OPEN in its report; pbefs.hanoi draws an
+  optimal solution with the heuristics of each state against the moves
+  that remain, and the expansions and the memory of the searches; the
+  notebook search-hanoi, the GIF hanoi in the README, the tests
+  test_hanoi_searches and test_hanoi_views, and section 1.6 of the manual
 - pbefs runs HDA* with any distribution of make_distribution() built on a
   sample of the search (dist = "CZ", the GF(2) code of coded_kernel(), or
   KZ, GAZ, GRAZ, FAZ, OZ, DAHDA, AHDA; sample and seed), through the same

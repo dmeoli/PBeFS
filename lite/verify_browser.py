@@ -47,6 +47,7 @@ TIMING = {
     "search-fog": (2500, 600, 6000),
     "search-traffic": (2500, 1100, 7000),
     "search-knapsack": (2500, 220, 7000),
+    "search-hanoi": (2500, 700, 9000),
 }
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">

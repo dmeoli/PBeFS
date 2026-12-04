@@ -93,7 +93,13 @@
 
 #include "PBeFS/astar/PatternDatabase.h"
 
+#include "PBeFS/astar/PermutationPDB.h"
+
 #include "PBeFS/astar/SlidingTile.h"
+
+#include "PBeFS/astar/SortedDDDAStar.h"
+
+#include "PBeFS/astar/TowersOfHanoi.h"
 
 #include "PBeFS/bnb/BranchAndBoundScheme.h"
 
@@ -284,6 +290,11 @@ struct RunOptions {
  std::string selection = "best_first";  // the order of the nodes of B&B
  double locality = 0;                   // the window of the selection by
                                         // locality of B&B, 0 none
+ std::string layout = "compact";        // the nodes and the places of
+                                        // CLOSED of A*: compact or wide
+                                        // [see NodeLayout]
+ bool dive = true;                      // the bucket of largest g first in
+                                        // the sorted DDD-A* (false: least)
  std::size_t sample = 32768;            // expansions of the sample of a
                                         // distribution built on a sample
  std::uint64_t seed = 1;                // the seed of its table
@@ -370,6 +381,7 @@ static nb::dict result_dict( const Solution< state_t< D > ,
  s[ "sent" ] = st.sent;
  s[ "messages" ] = st.messages;
  s[ "stored" ] = st.stored;
+ s[ "bytes" ] = st.bytes;
  s[ "iterations" ] = st.iterations;
  s[ "under" ] = st.under;
  s[ "rescans" ] = st.rescans;
@@ -484,16 +496,67 @@ static ParallelOptions parallel_options( const RunOptions & o )
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // A* (weighted by o.weight) on the Domain d
 
-template< class D >
-static nb::dict run_astar( const D & d , const RunOptions & o )
+template< class D , class Open , ClosedSlots S >
+static nb::dict run_astar_with( const D & d , const RunOptions & o )
 {
  Recorder rec( StateId() , o.cap , o.mask );
  OrderedRecorder obs( rec );
- AStar< D , search_open_t< D > , ClosedSlots::index , OrderedRecorder > s(
-  d , parallel_options( o ) );
+ AStar< D , Open , S , OrderedRecorder > s( d , parallel_options( o ) );
  s.set_observer( obs );
  const auto sol = solve( s );
  return( result_dict< D >( sol , rec , obs.ordered() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// A* (weighted by o.weight) on the Domain d, with the nodes and the places
+// of CLOSED of o.layout
+
+template< class D >
+static nb::dict run_astar( const D & d , const RunOptions & o )
+{
+ if( o.layout == "compact" )
+  return( run_astar_with< D , search_open_t< D > , ClosedSlots::index >( d ,
+                                                                        o ) );
+ if( o.layout == "wide" )
+  return( run_astar_with< D , default_open_t< D > , ClosedSlots::wide >( d ,
+                                                                        o ) );
+ throw( std::invalid_argument( "unknown layout " + o.layout ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the sorted DDD-A* on the Domain d, with the bucket of o.dive, on o.threads
+// workers, its report (the expansions of each layer f, the bytes of CLOSED
+// and of OPEN) in "report"; it records no event
+
+template< class D >
+static nb::dict run_sorted_ddd( const D & d , const RunOptions & o )
+{
+ #ifdef __EMSCRIPTEN__
+  if( o.threads > 1 )
+   throw( std::invalid_argument( "the sorted DDD-A* on one worker only "
+                                 "without threads" ) );
+ #endif
+ SortedDDDOptions so;
+ so.dive = o.dive;
+ SearchOptions opt;
+ opt.node_limit = o.limit;
+ SortedDDDReport r;
+ const SortedDDDAStar< D > s( d , o.threads , opt , so );
+ const auto sol = [ & ] {
+  nb::gil_scoped_release unlocked;
+  return( s.solve( r ) );
+  }();
+ Recorder rec( StateId() , 0 , 0 );
+ nb::dict out = result_dict< D >( sol , rec , {} );
+ nb::dict rep;
+ rep[ "layers" ] = r.layers;
+ rep[ "closed_bytes" ] = r.closed_bytes;
+ rep[ "peak_open_bytes" ] = r.peak_open_bytes;
+ rep[ "peak_bytes" ] = r.peak_bytes;
+ rep[ "runs" ] = r.runs;
+ rep[ "merges" ] = r.merges;
+ out[ "report" ] = rep;
+ return( out );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -527,6 +590,12 @@ static nb::dict run( const D & d , const RunOptions & o )
   return( with_distribution( d , o , po.threads , [ & ]( const auto & z ) {
    return( run_hda( d , z , o , po ) );
    } ) );
+ if( o.algo == "sddd" ) {
+  if constexpr( SortedDDDDomain< D > )
+   return( run_sorted_ddd( d , o ) );
+  throw( std::invalid_argument( "the sorted DDD-A* does not apply to this "
+                                "domain" ) );
+  }
  throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
  }
 
@@ -604,6 +673,129 @@ static std::vector< double > heuristics(
    return( double( d.heuristic( d.initial_state() ) ) );
    } ) );
  return( out );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic of the Towers of Hanoi that is the largest of the additive
+// pattern databases of some partitions of the disks [see HanoiPDB], each
+// partition the sizes of its ranges from the smallest disk
+
+class HanoiMaxPDB {
+
+ public:
+
+ HanoiMaxPDB( const std::vector< std::vector< unsigned > > & parts ,
+              std::uint64_t goal ) {
+  for( const auto & ks : parts )
+   v_pdb.emplace_back( ks , goal , 1 );
+  }
+
+ unsigned operator()( std::uint64_t s ) const {
+  unsigned h = 0;
+  for( const auto & p : v_pdb )
+   h = std::max( h , p( s ) );
+  return( h );
+  }
+
+ private:
+
+ std::vector< HanoiPDB > v_pdb;                  // one per partition
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the HanoiMaxPDB of the partitions of the D disks for the goal, built on
+// the calling thread at its first use and kept; throws if a partition does
+// not sum to D
+
+static const HanoiMaxPDB & hanoi_pdb(
+ int D , const std::vector< std::vector< unsigned > > & parts ,
+ std::uint64_t goal )
+{
+ std::string key = std::to_string( D ) + ":" + std::to_string( goal );
+ for( const auto & ks : parts ) {
+  unsigned n = 0;
+  key += "|";
+  for( unsigned k : ks ) {
+   n += k;
+   key += std::to_string( k ) + ",";
+   }
+  if( n != unsigned( D ) )
+   throw( std::invalid_argument( "a partition of the disks sums to " +
+                                 std::to_string( n ) + ", not to " +
+                                 std::to_string( D ) ) );
+  }
+ static std::map< std::string , std::unique_ptr< HanoiMaxPDB > > built;
+ auto & p = built[ key ];
+ if( ! p ) {
+  nb::gil_scoped_release unlocked;
+  p = std::make_unique< HanoiMaxPDB >( parts , goal );
+  }
+ return( *p );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// calls f on the Towers of Hanoi of D disks from start to goal, with the
+// heuristic 0 if parts is empty, else with the HanoiMaxPDB of parts
+
+template< int D , class F >
+static auto with_hanoi_of( std::uint64_t start , std::uint64_t goal ,
+                           const std::vector< std::vector< unsigned > > &
+                            parts , F && f )
+{
+ using H = TowersOfHanoi< D >;
+ const H h( start , goal );
+ if( parts.empty() )
+  return( f( h ) );
+ const PDBDomain< H , HanoiMaxPDB > e( h , hanoi_pdb( D , parts ,
+                                                      goal & H::mask() ) );
+ return( f( e ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with_hanoi_of() for the disks 8, 10 or 12
+
+template< class F >
+static auto with_hanoi( int disks , std::uint64_t start , std::uint64_t goal ,
+                        const std::vector< std::vector< unsigned > > & parts ,
+                        F && f )
+{
+ switch( disks ) {
+  case 8: return( with_hanoi_of< 8 >( start , goal , parts , f ) );
+  case 10: return( with_hanoi_of< 10 >( start , goal , parts , f ) );
+  case 12: return( with_hanoi_of< 12 >( start , goal , parts , f ) );
+  default:
+   throw( std::invalid_argument( "the Towers of Hanoi of 8, 10 or 12 "
+                                 "disks" ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search of o on the Towers of Hanoi of the disks, with the pattern
+// databases of parts (none: the heuristic 0)
+
+static nb::dict run_hanoi(
+ int disks , std::uint64_t start , std::uint64_t goal ,
+ const std::vector< std::vector< unsigned > > & parts , const RunOptions & o )
+{
+ return( with_hanoi( disks , start , goal , parts , [ & ]( const auto & d ) {
+  return( run( d , o ) );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic of each of the states of the Towers of Hanoi of the disks
+
+static std::vector< double > heuristics_hanoi(
+ int disks , const std::vector< std::uint64_t > & states ,
+ std::uint64_t goal , const std::vector< std::vector< unsigned > > & parts )
+{
+ return( with_hanoi( disks , goal , goal , parts , [ & ]( const auto & d ) {
+  std::vector< double > out;
+  for( std::uint64_t s : states )
+   out.push_back( double( d.heuristic( s ) ) );
+  return( out );
+  } ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1286,6 +1478,8 @@ NB_MODULE( _core , m )
   .def_rw( "block" , &RunOptions::block )
   .def_rw( "selection" , &RunOptions::selection )
   .def_rw( "locality" , &RunOptions::locality )
+  .def_rw( "layout" , &RunOptions::layout )
+  .def_rw( "dive" , &RunOptions::dive )
   .def_rw( "sample" , &RunOptions::sample )
   .def_rw( "seed" , &RunOptions::seed );
 
@@ -1303,6 +1497,10 @@ NB_MODULE( _core , m )
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
+ m.def( "run_hanoi" , &run_hanoi , nb::arg( "disks" ) , nb::arg( "start" ) ,
+        nb::arg( "goal" ) , nb::arg( "partitions" ) , nb::arg( "options" ) );
+ m.def( "heuristics_hanoi" , &heuristics_hanoi , nb::arg( "disks" ) ,
+        nb::arg( "states" ) , nb::arg( "goal" ) , nb::arg( "partitions" ) );
  m.def( "run_knapsack" , &run_knapsack , nb::arg( "profits" ) ,
         nb::arg( "weights" ) , nb::arg( "capacity" ) ,
         nb::arg( "explicit_children" ) , nb::arg( "options" ) );

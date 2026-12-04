@@ -277,3 +277,65 @@ def test_knapsack_replanner():
         rp.set_profit(3, hi + 1)
     for j in (0, 3, len(day.ticks)):
         assert "<svg" in knapsack.day_svg(day, j)
+
+
+def _legal_moves(path):
+    """True if each step of a path of the Towers of Hanoi moves the top disk
+    of a peg onto a larger one or onto an empty peg."""
+    for a, b in zip(path, path[1:]):
+        moved = [d for d in range(len(a)) if a[d] != b[d]]
+        if len(moved) != 1:
+            return False
+        d = moved[0]
+        if any(a[e] == a[d] or a[e] == b[d] for e in range(d)):
+            return False  # a smaller disk on the peg it leaves or enters
+    return True
+
+
+@pytest.mark.parametrize("disks", [8, 10])
+def test_hanoi_searches(disks):
+    fs = pbefs.frame_stewart(disks)
+    assert (pbefs.frame_stewart(8), pbefs.frame_stewart(12)) == (33, 81)
+    parts = [(4, disks - 4)]
+    h = pbefs.Hanoi(disks, heuristic=parts)
+    blind = h.with_heuristic(())
+    both = h.with_heuristic(parts + [(2, disks - 2)])
+    runs = [pbefs.astar(blind, events=[]),
+            pbefs.astar(h, events=["expand"]), pbefs.astar(both, events=[]),
+            pbefs.astar(h, layout="wide", events=[]), pbefs.sorted_ddd(h),
+            pbefs.sorted_ddd(h, dive=False)]
+    for r in runs:
+        assert r.solved and r.cost == fs and len(r.path) == fs + 1
+        assert r.path[0] == h.start and r.path[-1] == h.goal()
+        assert _legal_moves(r.path)
+    compact, wide, ddd, least = runs[1], runs[3], runs[4], runs[5]
+    assert compact.stats["expanded"] == wide.stats["expanded"]
+    assert compact.stats["bytes"] < wide.stats["bytes"]
+    assert runs[2].stats["expanded"] <= compact.stats["expanded"]
+    assert blind.disks == disks and runs[0].stats["expanded"] > \
+        compact.stats["expanded"]
+    # the layers f below the optimum are those of A* [Theorem 4.19]
+    assert compact.trace.dropped == 0
+    f = compact.trace.of("expand")["f"].astype(int)
+    a = np.bincount(f, minlength=fs + 1)
+    for r in (ddd, least):
+        lay = r.report["layers"]
+        assert list(lay[:fs]) == list(a[:fs])
+        assert r.report["peak_bytes"] < compact.stats["bytes"]
+    assert least.stats["expanded"] >= ddd.stats["expanded"]
+    hs = h.heuristics([h.start, h.goal()])
+    assert 0 < hs[0] <= fs and hs[1] == 0
+    with pytest.raises(ValueError):
+        pbefs.Hanoi(9)
+    with pytest.raises(ValueError):
+        pbefs.Hanoi(8, heuristic=[(4, 3)])
+
+
+def test_hanoi_views():
+    from pbefs import hanoi
+
+    s = hanoi.hanoi_study(8)
+    assert s.moves == 33 and s.names[0] == "blind"
+    assert len(s.values) == len(s.names) and s.values[1][-1] == 0
+    for j in (0, 1, s.moves, s.moves + 1):
+        assert "<svg" in hanoi.hanoi_svg(s, j)

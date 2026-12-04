@@ -9,7 +9,10 @@ incremental searches (LPA*, D* Lite, HD-LPA*, HD-D* Lite) kept by a
 `GraphReplanner` between the changes of a graph or of a grid, the
 branch-and-bound of a 0-1 knapsack by its schemes and selections
 (`branch_and_bound`) and its incremental branch-and-bound
-(`KnapsackReplanner`), and the widgets of the notebooks in `notebooks/`.
+(`KnapsackReplanner`), the Towers of Hanoi with four pegs (`Hanoi`, with
+the additive pattern databases of ranges of disks) searched by A* with the
+compact or the wide layout and by the sorted DDD-A* (`sorted_ddd`), and
+the widgets of the notebooks in `notebooks/`.
 
 ```bash
 pip install .            # from the root of the repository

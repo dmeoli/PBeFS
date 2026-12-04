@@ -1,7 +1,9 @@
 # pbefs
 
 The Python interface of PBeFS, by nanobind: A*, IDA* and HDA* of the library
-on the sliding-tile puzzles and on grid maps, each returning its result with
+on the sliding-tile puzzles and on grid maps (HDA* with the distributions of
+the library, those built on a sample of the search, as the GF(2) code CZ,
+included), each returning its result with
 the trace of its events (the TraceRecorder of PBeFS) as NumPy arrays, the
 incremental searches (LPA*, D* Lite, HD-LPA*, HD-D* Lite) kept by a
 `GraphReplanner` between the changes of a graph or of a grid, the

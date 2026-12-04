@@ -92,6 +92,26 @@ def test_owners():
         assert (o < 0).sum() == sum(r.count("#") for r in g.rows)
 
 
+def test_distributions():
+    walls = [(x, 6) for x in range(6, 26)] + [(25, y) for y in range(6, 26)]
+    g = pbefs.Grid.open(32, moves=8, walls=walls)
+    cost = pbefs.astar(g, cap=1).cost
+    for dist in ("Z", "A", "H", "P", "CZ"):
+        r = pbefs.hda(g, 4, dist=dist, events=["expand", "message"])
+        assert abs(r.cost - cost) < 1e-9
+        # each cell is expanded by the worker that owns it
+        own = g.owners(dist, 4)
+        ex = r.trace.of("expand")
+        cells = ex["id"].astype(int)
+        assert (own[cells // g.width, cells % g.width] == ex["worker"]).all()
+        # the messages of the trace are the nodes sent of the stats
+        st = r.stats
+        assert int(r.trace.of("message")["size"].sum()) == st["sent"]
+        assert abs(st["co"] - st["sent"] / st["generated"]) < 1e-12
+        assert abs(st["lb"] - max(st["expanded_by"]) * 4
+                   / st["expanded"]) < 1e-12
+
+
 def test_15puzzle_pdb():
     start = pbefs.FifteenPuzzle().walk(40, seed=1)
     costs = set()

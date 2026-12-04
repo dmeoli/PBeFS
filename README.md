@@ -55,9 +55,10 @@ workers in turns on one thread (`InterleavedExecutor`), the same at every run.
 `notebooks/search-8puzzle.ipynb` compares A*, IDA* and HDA* with 4 workers on
 the 8-puzzle of figure 3.28 of Russell and Norvig, `search-grid.ipynb`
 Dijkstra's algorithm, A*, weighted A*, GBFS and IDA* on grid maps and a
-maze, `hda-distributions.ipynb` the work distributions of HDA* with 4 to 16
-workers, `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
-the pattern databases 5-5-5 and 6-6-3, `search-fog.ipynb` a robot that sees
+maze, `hda-distributions.ipynb` the work distributions of HDA* (the GF(2)
+code among them) and the nodes sent between 4 to 16 workers,
+`search-15puzzle.ipynb` the heuristics of the 15-puzzle up to the pattern
+databases 5-5-5 and 6-6-3, `search-fog.ipynb` a robot that sees
 only the cells near it and replans with D* Lite (HD-D* Lite where threads
 can be started) and with A* from scratch, and walls added by a click that
 LPA* repairs, `search-traffic.ipynb` a city whose traffic raises and
@@ -90,8 +91,10 @@ cells shaded by g and the frontier in the complement.
 <img src="docs/images/hda-distributions.gif" width="760"
      alt="The distributions of HDA* on a grid">
 
-HDA* with 4 workers and the distributions Z, A, H and P, each cell coloured by
-the worker that expands it.
+HDA* with 4 workers and the distributions Z, A, H, P and CZ (the GF(2) code
+of coded_kernel()), each cell coloured by the worker that expands it, under
+each panel the nodes sent between the workers, and at the end the nodes sent
+over those generated, the load balance and the expansions of each.
 
 <img src="docs/images/fog-replanning.gif" width="760"
      alt="A robot in the fog: D* Lite against A* from scratch">

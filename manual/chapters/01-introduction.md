@@ -1171,8 +1171,13 @@ is a binding of the library by nanobind: it runs A$^*$ (weighted, or
 Dijkstra's algorithm with the heuristic zero), IDA$^*$, GBFS and
 HDA$^*$ on the sliding-tile
 puzzles (with the pattern databases 5-5-5 and 6-6-3 of the 15-puzzle) and
-on grid maps, and returns the result of a search with the events of its
-`TraceRecorder` as NumPy arrays; its `GraphReplanner` keeps an
+on grid maps, HDA$^*$ with the distributions Z, A, H and P and those that
+`make_distribution()` builds on a sample of the search (among them the
+code CZ of `coded_kernel()`, see
+[§10.8](10-auto-distributions.md#sec-10-8)), and returns the result of a
+search with the events of its `TraceRecorder` as NumPy arrays, and with
+the communication overhead and the load balance of its
+`SearchStats`; its `GraphReplanner` keeps an
 incremental search on a `DynamicGraph` (`LPAStar`, `DStarLite` and, where
 threads can be started, `HDLPAStar` and `HDDStarLite`) between the changes
 of the costs of the arcs, of the blocked nodes, of the cells of a grid
@@ -1191,7 +1196,11 @@ notebooks) replay those traces with widgets; they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
 the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
 `InterleavedExecutor` (the directory lite builds the site); the notebook
-search-fog walks a robot that sees only the cells near it, replanning
+hda-distributions draws the owners of the cells of a grid by five
+distributions, CZ among them, the cells that each worker expands, the
+nodes sent from each worker to each other one, and the communication
+overhead and the load balance of each distribution with 4 to 16 workers;
+the notebook search-fog walks a robot that sees only the cells near it, replanning
 with D$^*$ Lite and with A$^*$ from scratch, and lets one add walls by a
 click, which LPA$^*$ repairs, and the notebook search-traffic finds the
 route of a car again after each change of the traffic of a city, by

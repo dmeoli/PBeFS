@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- pbefs runs HDA* with any distribution of make_distribution() built on a
+  sample of the search (dist = "CZ", the GF(2) code of coded_kernel(), or
+  KZ, GAZ, GRAZ, FAZ, OZ, DAHDA, AHDA; sample and seed), through the same
+  choice of the distribution as Z, A, H and P, Grid.owners() gives the
+  owners of the cells by the same distribution on the grid of the search,
+  and the stats of a result hold the communication overhead and the load
+  balance of SearchStats (co, lb); hda_race_player() draws under each
+  panel the nodes sent from each worker to each other one and ends on a
+  frame with the expansions, CO and LB of each distribution; the notebook
+  hda-distributions has CZ beside Z, A, H and P, the GIF hda-distributions
+  of the README is recorded again with it, the test distributions checks
+  that each cell is expanded by its owner and that the messages of the
+  trace are the nodes sent; sections 1.6 and 10.8 of the manual
 - BasicKnapsack::solution( n ), the items of the greedy completion of the
   node n, whose profit is its feasible value, and
   IncrementalBranchAndBound::leaves(), the leaves of the kept tree as the

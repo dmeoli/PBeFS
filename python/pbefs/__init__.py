@@ -43,6 +43,7 @@ __all__ = [
     "hda",
     "random_grid",
     "read_trace",
+    "DISTRIBUTIONS",
     "FIG_3_28",
     "HAS_THREADS",
     "EVENT_KINDS",
@@ -169,11 +170,18 @@ class Grid:
     def blocked(self, x: int, y: int) -> bool:
         return self.rows[y][x] in "#@"
 
-    def owners(self, dist: str, p: int) -> np.ndarray:
+    def owners(self, dist: str, p: int, *, sample: int = 32768,
+               seed: int = 1) -> np.ndarray:
         """The worker among p that owns each cell by the distribution dist
-        of HDA* (Z, A, H or P), as a height x width array, -1 if blocked."""
-        o = _core.grid_owners(self.rows, self.moves, dist, p, self.block)
-        return np.asarray(o, dtype=int).reshape(self.height, self.width)
+        of HDA* [see hda()], as a height x width array, -1 if blocked; a
+        distribution built on a sample (e.g. CZ, the GF(2) code) is built
+        on this grid, its start and its goal, as in hda()."""
+        o = _options("hda", p, dist, sample=sample, seed=seed)
+        o.block = self.block
+        (sx, sy), (gx, gy) = self.start, self.goal
+        r = _core.grid_owners(self.rows, sx, sy, gx, gy, self.moves,
+                              self.heuristic, o)
+        return np.asarray(r, dtype=int).reshape(self.height, self.width)
 
     def _run(self, options):
         (sx, sy), (gx, gy) = self.start, self.goal
@@ -471,11 +479,13 @@ def _mask(events) -> int:
 
 
 def _options(algo, threads=1, dist="Z", executor="interleaved", slice=1,
-             batch=1, cap=1 << 20, limit=0, weight=1.0, events=None):
+             batch=1, cap=1 << 20, limit=0, weight=1.0, events=None,
+             sample=32768, seed=1):
     o = _core.RunOptions()
     o.algo, o.threads, o.dist, o.executor = algo, threads, dist, executor
     o.slice, o.batch, o.cap, o.limit = slice, batch, cap, limit
     o.weight, o.mask = float(weight), _mask(events)
+    o.sample, o.seed = sample, seed
     return o
 
 
@@ -525,6 +535,24 @@ def idastar(domain, *, cap: int = 1 << 20, limit: int = 0,
     return _result("IDA*", domain, domain._run(o))
 
 
+#: the distributions of HDA* by name: those of a feature of the state,
+#: and those built on a sample of the search space
+DISTRIBUTIONS = {
+    "Z": "Zobrist hashing of the features",
+    "A": "Zobrist hashing of the abstract features (AZH)",
+    "H": "the hash of the state, remixed",
+    "P": "the perfect hash of the state modulo the workers",
+    "CZ": "the GF(2) code: a key that vanishes on the moves of the sample",
+    "KZ": "the kernel of the most frequent moves of the sample",
+    "GAZ": "the transition graphs of the features cut greedily",
+    "GRAZ": "the transition graphs cut by their sparsity",
+    "FAZ": "the features the moves change most often ignored",
+    "OZ": "the most frequent moves change no bit of the key",
+    "DAHDA": "the groups of the features chosen greedily",
+    "AHDA": "an abstraction of at most 1000 states",
+}
+
+
 def hda(
     domain,
     threads: int = 4,
@@ -536,14 +564,22 @@ def hda(
     cap: int = 1 << 20,
     limit: int = 0,
     events=None,
+    sample: int = 32768,
+    seed: int = 1,
 ) -> Result:
     """HDA* with ``threads`` workers and the distribution ``dist``: Z
-    (Zobrist), A (abstract Zobrist), H (hash of the state) or P (perfect
-    hash). On the executor ``interleaved`` the workers take turns on one
-    thread, ``slice`` turns each, the same at every run; ``threads`` runs
-    them on threads, where they are available."""
+    (Zobrist), A (abstract Zobrist), H (hash of the state), P (perfect
+    hash), or one built on a sample of ``sample`` expansions from the
+    start, its table drawn from ``seed``: CZ (the GF(2) code of
+    coded_kernel(), for these workers), KZ, GAZ, GRAZ, FAZ, OZ, DAHDA or
+    AHDA [see DISTRIBUTIONS]. On the executor ``interleaved`` the workers
+    take turns on one thread, ``slice`` turns each, the same at every run;
+    ``threads`` runs them on threads, where they are available. The stats
+    hold the communication overhead (``co``, the nodes sent over those
+    generated) and the load balance (``lb``, the largest expansions of a
+    worker over their mean) of the library."""
     o = _options("hda", threads, dist, executor, slice, batch, cap, limit,
-                 events=events)
+                 events=events, sample=sample, seed=seed)
     return _result(f"HDA*[{dist}]", domain, domain._run(o))
 
 

@@ -75,6 +75,8 @@
 
 #include "PBeFS/astar/AStar.h"
 
+#include "PBeFS/astar/AutoDistribution.h"
+
 #include "PBeFS/astar/Distribution.h"
 
 #include "PBeFS/astar/DynamicGraph.h"
@@ -268,7 +270,9 @@ struct RunOptions {
  std::string algo = "astar";            // astar, idastar, greedy or hda,
                                         // or the scheme of B&B
  unsigned threads = 1;                  // the workers of HDA*
- std::string dist = "Z";                // Z, A, H or P
+ std::string dist = "Z";                // Z, A, H, P, or a distribution
+                                        // built on a sample (e.g. CZ,
+                                        // GF(2)) [see with_distribution()]
  std::string executor = "interleaved";  // interleaved or threads
  unsigned slice = 1;                    // turns of a worker in a row
  std::size_t batch = 1;                 // nodes in a message
@@ -280,6 +284,9 @@ struct RunOptions {
  std::string selection = "best_first";  // the order of the nodes of B&B
  double locality = 0;                   // the window of the selection by
                                         // locality of B&B, 0 none
+ std::size_t sample = 32768;            // expansions of the sample of a
+                                        // distribution built on a sample
+ std::uint64_t seed = 1;                // the seed of its table
  };
 
 /*--------------------------------------------------------------------------*/
@@ -372,6 +379,8 @@ static nb::dict result_dict( const Solution< state_t< D > ,
  s[ "invalidates" ] = st.invalidates;
  s[ "seconds" ] = st.seconds;
  s[ "expanded_by" ] = st.expanded_by;
+ s[ "co" ] = st.communication_overhead();
+ s[ "lb" ] = st.load_balance();
  s[ "stored_by" ] = st.stored_by;
  d[ "stats" ] = s;
  d[ "workers" ] = rec.workers();
@@ -391,14 +400,47 @@ static auto solve( S & s )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// HDA* of D with the distribution Dist on the executor of o
+// f( z ) with z the distribution o.dist of d among p workers: Z, A, H and P
+// by their classes, any other name (e.g. CZ, the GF(2) code of
+// coded_kernel()) built by make_distribution() on a sample of o.sample
+// expansions of d, which depends on its start and its goal
+
+template< class D , class F >
+static auto with_distribution( const D & d , const RunOptions & o ,
+                               unsigned p , F && f )
+{
+ if( o.dist == "H" )
+  return( f( StateHashDistribution< D >( d ) ) );
+ if constexpr( FeatureDomain< D > ) {
+  if( o.dist == "Z" )
+   return( f( ZobristDistribution< D >( d ) ) );
+  if constexpr( AbstractFeatureDomain< D > )
+   if( o.dist == "A" )
+    return( f( AbstractZobristDistribution< D >( d ) ) );
+  if constexpr( PerfectHashDomain< D > )
+   if( o.dist == "P" )
+    return( f( PerfectHashDistribution< D >( d ) ) );
+  if( ( o.dist != "A" ) && ( o.dist != "P" ) ) {
+   const FeatureModel< D > m( d , o.sample );
+   return( f( make_distribution( m , o.dist , 1 , o.seed , p ) ) );
+   }
+  }
+ else
+  if constexpr( PerfectHashDomain< D > )
+   if( o.dist == "P" )
+    return( f( PerfectHashDistribution< D >( d ) ) );
+ throw( std::invalid_argument( "the distribution " + o.dist +
+                               " does not apply to this domain" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* of D with the distribution z on the executor of o
 
 template< class D , class Dist >
-static nb::dict run_hda( const D & d , const RunOptions & o ,
+static nb::dict run_hda( const D & d , const Dist & z , const RunOptions & o ,
                          const ParallelOptions & po )
 {
  Recorder rec( StateId() , o.cap , o.mask );
- const Dist z( d );
  if( o.executor == "interleaved" ) {
   using R = OrderedRecorder;
   R obs( rec );
@@ -481,21 +523,10 @@ static nb::dict run( const D & d , const RunOptions & o )
   const auto sol = solve( s );
   return( result_dict< D >( sol , rec , obs.ordered() ) );
   }
- if( o.algo == "hda" ) {
-  if( o.dist == "H" )
-   return( run_hda< D , StateHashDistribution< D > >( d , o , po ) );
-  if constexpr( FeatureDomain< D > )
-   if( o.dist == "Z" )
-    return( run_hda< D , ZobristDistribution< D > >( d , o , po ) );
-  if constexpr( AbstractFeatureDomain< D > )
-   if( o.dist == "A" )
-    return( run_hda< D , AbstractZobristDistribution< D > >( d , o , po ) );
-  if constexpr( PerfectHashDomain< D > )
-   if( o.dist == "P" )
-    return( run_hda< D , PerfectHashDistribution< D > >( d , o , po ) );
-  throw( std::invalid_argument( "the distribution " + o.dist +
-                                " does not apply to this domain" ) );
-  }
+ if( o.algo == "hda" )
+  return( with_distribution( d , o , po.threads , [ & ]( const auto & z ) {
+   return( run_hda( d , z , o , po ) );
+   } ) );
  throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
  }
 
@@ -634,53 +665,30 @@ static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the owner among p workers of each cell of the grid by the distribution
-// dist (Z, A, H or P), row by row, -1 for a blocked cell
+// the owner among o.threads workers of each cell of the grid of a search
+// [see with_grid()] by the distribution o.dist [see with_distribution()],
+// row by row, -1 for a blocked cell
 
 static std::vector< int > grid_owners(
- const std::vector< std::string > & rows , int moves ,
- const std::string & dist , unsigned p , int block )
+ const std::vector< std::string > & rows , int sx , int sy , int gx ,
+ int gy , int moves , const std::string & h , const RunOptions & o )
 {
  const GridMap m = grid_map( rows );
  const int w = m.width() , hh = m.height();
- int sx = -1 , sy = 0;
- for( int k = 0 ; ( k < w * hh ) && ( sx < 0 ) ; ++k )
-  if( m.cost( k % w , k / w ) ) {
-   sx = k % w;
-   sy = k / w;
-   }
- if( sx < 0 )
-  throw( std::invalid_argument( "the grid has no free cell" ) );
- const auto owners = [ & ]( const auto & g ) {
+ const unsigned p = o.threads;
+ return( with_grid( m , sx , sy , gx , gy , moves , h , o.block ,
+                    [ & ]( const auto & g ) {
   using G = std::remove_cvref_t< decltype( g ) >;
-  std::vector< int > out( std::size_t( w ) * hh , -1 );
-  const auto fill = [ & ]( const auto & z ) {
+  return( with_distribution( g , o , p , [ & ]( const auto & z ) {
+   std::vector< int > out( std::size_t( w ) * hh , -1 );
    for( int y = 0 ; y < hh ; ++y )
     for( int x = 0 ; x < w ; ++x )
      if( m.cost( x , y ) )
       out[ std::size_t( y ) * w + x ] = int( z.owner(
        state_t< G >( std::size_t( y ) * w + x ) , p ) );
-   };
-  if( dist == "Z" )
-   fill( ZobristDistribution< G >( g ) );
-  else
-   if( dist == "A" )
-    fill( AbstractZobristDistribution< G >( g ) );
-   else
-    if( dist == "H" )
-     fill( StateHashDistribution< G >( g ) );
-    else
-     if( dist == "P" )
-      fill( PerfectHashDistribution< G >( g ) );
-     else
-      throw( std::invalid_argument( "unknown distribution " + dist ) );
-  return( out );
-  };
- if( moves == 4 )
-  return( owners( Grid< 4 >( m , sx , sy , sx , sy , block ) ) );
- if( moves == 8 )
-  return( owners( Grid< 8 >( m , sx , sy , sx , sy , block ) ) );
- throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
+   return( out );
+   } ) );
+  } ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1277,7 +1285,9 @@ NB_MODULE( _core , m )
   .def_rw( "mask" , &RunOptions::mask )
   .def_rw( "block" , &RunOptions::block )
   .def_rw( "selection" , &RunOptions::selection )
-  .def_rw( "locality" , &RunOptions::locality );
+  .def_rw( "locality" , &RunOptions::locality )
+  .def_rw( "sample" , &RunOptions::sample )
+  .def_rw( "seed" , &RunOptions::seed );
 
  m.def( "run_8puzzle" , &run_tiles< EightPuzzle > , nb::arg( "tiles" ) ,
         nb::arg( "heuristic" ) , nb::arg( "options" ) );
@@ -1286,9 +1296,9 @@ NB_MODULE( _core , m )
  m.def( "run_grid" , &run_grid , nb::arg( "rows" ) , nb::arg( "sx" ) ,
         nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
         nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
- m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) ,
-        nb::arg( "moves" ) , nb::arg( "dist" ) , nb::arg( "p" ) ,
-        nb::arg( "block" ) );
+ m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) , nb::arg( "sx" ) ,
+        nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
+        nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
  m.def( "heuristics_8puzzle" , &heuristics< EightPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,

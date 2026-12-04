@@ -1595,6 +1595,20 @@ we check, for $p = 8$, that no row is capped and that $\Psi \le \Phi_0$, and
 that the value of `CZ` is below that of Zobrist hashing and that of `CZ:GRAZ`
 for $p = 6$ at most that of its start.
 
+The notebook hda-distributions of the Python package draws `CZ` beside Z,
+AZH, the hash of the state and the perfect hash on a grid of 32 by 32
+cells with a wall between the start and the goal (see
+[§1.6](01-introduction.md#sec-1-6)), where a feature is a column or a row
+of the cell. With 4 workers, `CZ` keeps together the cells of the region
+that its sample covers, from the start towards the goal, and sends 0.45 of
+the nodes generated against 0.78 of Zobrist hashing, with a load balance
+of 1.01; with 8 to 16 workers it sends about as many nodes as Zobrist
+hashing (0.77 to 0.91), since a sample of a few hundred cells fixes no
+more rows of the key than the balance allows, while AZH sends about 0.3
+of them at the price of a load balance that grows to 1.59. The grid is,
+of course, a domain whose projection (the blocks of AZH) is known in
+advance; the coded kernel is meant for those in which it is not.
+
 ## 10.9 The automatic choice {#sec-10-9}
 
 `auto_distribution()`

@@ -69,6 +69,7 @@
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
  *     --clique-bound coloring | infra | maxsat | clisat: the bound of
  *               the clique                                 (coloring)
+ *     --clique-start 0 | 1: an initial clique by a local search  (0)
  *     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
  *     --kbranch binary | nary: the branching of the knapsack (binary)
  *     --bound   1 | 2: the bound of the flowshop           (2)
@@ -267,6 +268,7 @@ static const char * const c_usage = R"(Usage:
     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
     --clique-bound coloring | infra | maxsat | clisat: the bound of
               the clique                                 (coloring)
+    --clique-start 0 | 1: an initial clique by a local search  (0)
     --kbound  dantzig | mt: the bound of the knapsack   (dantzig)
     --kbranch binary | nary: the branching of the knapsack (binary)
     --bound   1 | 2: the bound of the flowshop           (2)
@@ -302,7 +304,7 @@ static std::map< std::string , std::string > opt = {
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
- { "clique-bound" , "coloring" } ,
+ { "clique-bound" , "coloring" } , { "clique-start" , "0" } ,
  { "kbranch" , "binary" } , { "ties_by_depth" , "1" } ,
  { "locality-select" , "0" } , { "locality-count" , "0" } ,
  { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
@@ -952,6 +954,7 @@ int main( int argc , char * argv[] )
                   cb == "maxsat" ? MaxClique::Bound::maxsat :
                   cb == "clisat" ? MaxClique::Bound::clisat :
                   MaxClique::Bound::coloring;
+       mc.start = opt[ "clique-start" ] != "0";
        mc.strict_children = ! opt[ "changes" ].empty();
        run( file ? opt[ "file" ] : instance , mc , std::nullopt ,
             std::uint64_t( seed ) );

@@ -3984,13 +3984,40 @@ and 2700 of IncMaxCLQ on `brock200_1` in [[211]](Z-bibliography.md#ref-211)),
 since those algorithms start from a clique found by a heuristic and from their
 own initial orderings, and that SATCOL evaluates more nodes than the
 propagation from single vertices on these graphs, possibly because it stops at
-the first independent set that does not fail. The three bounds are made for a
-depth-first search with an incumbent: in the best-first search of
-`BranchAndBoundBench` from the incumbent 0, on three random graphs of 50 to 80
-vertices, they evaluate 2.5 to 4 times the nodes of the coloring (e.g., 432
-against 119), the same with the three of them, since $\kappa$ is 0 until the
-incumbent grows and the estimates by the order of the numbering are weaker than
-those by the colors.
+the first independent set that does not fail.
+
+The three bounds need an incumbent: from the incumbent 0, $\kappa$ is 0 until
+the incumbent grows, and the estimates by the order of the numbering are weaker
+than those by the colors. Without one, the best-first search evaluates more
+nodes with them than with the coloring (on `brock200_1`, 906653, 899595 and
+944609 against 391545), while the depth-first search with `prune_level`, which
+reaches large cliques early, does not suffer from it. As the solvers of the
+papers do, a search can start from a clique found by a heuristic: with `start`,
+the evaluation of the root finds a clique by `detail::local_clique()`, i.e.,
+the greedy clique of the vertices in their order improved by a local search of
+`start_moves` moves (1000 by default), each of which adds a vertex adjacent to
+the whole clique, replaces one vertex with two adjacent ones adjacent to the
+others (a (1,2)-swap), or else, on the plateau, replaces one vertex with one
+adjacent to the others, drawn by `start_seed`, the vertex removed not coming
+back for 7 moves. The size of this clique, kept in the field `found` of the
+root, is the feasible value of the root when it is larger than $|C| = 0$, and
+therefore the incumbent of every search, sequential or parallel, from its first
+evaluation; `solution( n )` gives the clique of the feasible value of a node,
+and `vertices( n )` numbers it as in the file. On `brock200_1`, from the
+initial clique (of 21 vertices, the optimum), the best-first search evaluates
+391545 nodes with the coloring, 154607 with `infra_chromatic`, 85392 with
+`maxsat` and 165352 with `clisat`, and the depth-first search 520272, 113734,
+52028 and 85158. On the nine graphs of the DIMACS challenge that we tried
+(`brock200_1` to `brock200_4`, `hamming8-4`, `johnson16-2-4`, `keller4`,
+`MANN_a27` and `sanr200_0.7`), the best-first search from the initial clique
+evaluates fewer nodes than with the coloring with `maxsat` on all of them, with
+`infra_chromatic` on all but `brock200_2` and `keller4`, and with `clisat` on
+all but these two and `brock200_3`; what remains of the weakness of the
+estimates by the order of the numbering is therefore limited to these few
+cases. Since the initial clique changes the counts from the incumbent 0, among
+which those of Prosser, `start` is off by default, and it is off with
+`strict_children` too, whose searches revalue their incumbent
+([§13.12](#sec-13-12)).
 
 Our implementation departs from the papers in a few points, all of which keep
 the bounds valid: (i) the branching set is examined and branched in the order
@@ -4003,16 +4030,18 @@ coloring of the first partite node of a subtree induced on its descendants
 (FiltCOL, whose filtered vertices the failed literals find too); (iv) the
 incremental upper bounds of CliSAT are not used, since they take the bound of a
 vertex from the subproblems of the vertices before it once these are solved,
-and the schemes of PBeFS do not solve the children in that order; (v) no
-initial clique is computed by a heuristic, the incumbent being that of the
-search (or of `BBOptions::incumbent`). The numbering `Order::color_sort` is the
-COLOR-SORT of CliSAT: the first vertices are a largest independent set of the
-graph, the next ones a largest independent set of the graph left, and so on,
-each set by decreasing degree. Each set is found by an exact search stopped
-after 10000 nodes (`BitGraph::by_color_sort()`), instead of the time limit of
-0.05 seconds of [[215]](Z-bibliography.md#ref-215), and therefore the numbering
-does not depend on the machine; the choice between it and `min_width`, which
-CliSAT makes by a rule of its own, is left to the caller.
+and the schemes of PBeFS do not solve the children in that order; (v) the
+initial clique, when asked for, is that of `start` above, a greedy clique
+improved by a short local search, instead of the tabu search AMTS of CliSAT or
+the iterated local search of [[211]](Z-bibliography.md#ref-211). The numbering
+`Order::color_sort` is the COLOR-SORT of CliSAT: the first vertices are a
+largest independent set of the graph, the next ones a largest independent set
+of the graph left, and so on, each set by decreasing degree. Each set is found
+by an exact search stopped after 10000 nodes (`BitGraph::by_color_sort()`),
+instead of the time limit of 0.05 seconds of
+[[215]](Z-bibliography.md#ref-215), and therefore the numbering does not depend
+on the machine; the choice between it and `min_width`, which CliSAT makes by a
+rule of its own, is left to the caller.
 
 ### The maximum common subgraph
 

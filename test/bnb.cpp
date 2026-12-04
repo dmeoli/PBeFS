@@ -766,6 +766,20 @@ void test_bb_domains( const std::string & data )
             std::to_string( s ) + ", bound " + std::to_string( int( bd ) ) +
             ", numbering " + std::to_string( int( ord ) ) +
             ( df ? ", depth first" : ", best first" ) );
+     // from the initial clique, which the solution may be
+     m.start = true;
+     const auto w = branch_and_bound( m , q );
+     const auto & k = m.solution( *w.node );
+     bool clique = true;
+     for( std::size_t a = 0 ; a < k.size() ; ++a )
+      for( std::size_t b = a + 1 ; b < k.size() ; ++b )
+       clique = clique && m.g.edge( k[ a ] , k[ b ] );
+     check( ( w.value == t.value ) && clique &&
+            ( int( k.size() ) == w.value ) ,
+            "max clique of a random graph " + std::to_string( s ) +
+            ", bound " + std::to_string( int( bd ) ) +
+            " from the initial clique" );
+     m.start = false;
      m.strict_children = true;
      MaxClique c( g , ord );
      c.strict_children = true;
@@ -826,22 +840,34 @@ void test_bb_domains( const std::string & data )
           std::to_string( x.calls ) );
    }
   // the nodes evaluated with the bounds of the pruned set, numbering by
-  // degree, by the same search: those of the coloring are 524730
-  const struct { MaxClique::Bound b; std::uint64_t nodes; } pb[] = {
-   { MaxClique::Bound::infra_chromatic , 115443 } ,
-   { MaxClique::Bound::maxsat , 52398 } ,
-   { MaxClique::Bound::clisat , 86321 } };
+  // degree, by the same search (those of the coloring are 524730), and
+  // from the initial clique, depth first and, with the bound maxsat, best
+  // first (the coloring evaluates 391545 nodes best first either way)
+  const struct {
+   MaxClique::Bound b; bool start; bool df; std::uint64_t nodes;
+   } pb[] = {
+   { MaxClique::Bound::infra_chromatic , false , true , 115443 } ,
+   { MaxClique::Bound::maxsat , false , true , 52398 } ,
+   { MaxClique::Bound::clisat , false , true , 86321 } ,
+   { MaxClique::Bound::coloring , true , true , 520272 } ,
+   { MaxClique::Bound::infra_chromatic , true , true , 113734 } ,
+   { MaxClique::Bound::maxsat , true , true , 52028 } ,
+   { MaxClique::Bound::clisat , true , true , 85158 } ,
+   { MaxClique::Bound::maxsat , true , false , 85392 } };
   for( const auto & x : pb ) {
    MaxClique m( g );
    m.bound = x.b;
+   m.start = x.start;
    BasicBBOptions< int > q;
-   q.selection = Selection::depth_first;
-   q.prune_level = true;
+   q.selection = x.df ? Selection::depth_first : Selection::best_first;
+   q.prune_level = x.df;
    q.incumbent = 0;
    const auto t = branch_and_bound( m , q );
-   check( ( t.value == 21 ) && m.check( *t.node ) &&
+   check( ( t.value == 21 ) && ( m.solution( *t.node ).size() == 21 ) &&
           ( t.stats.evaluated == x.nodes ) ,
-          "brock200_1, bound " + std::to_string( int( x.b ) ) + ": " +
+          "brock200_1, bound " + std::to_string( int( x.b ) ) +
+          ( x.start ? " from the initial clique" : "" ) +
+          ( x.df ? ", depth first: " : ", best first: " ) +
           std::to_string( t.stats.evaluated ) + " nodes evaluated, " +
           "expected " + std::to_string( x.nodes ) );
    }

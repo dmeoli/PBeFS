@@ -44,11 +44,13 @@
  * the branching set B left by the recoloring and the infra-chromatic
  * triplets of San Segundo et al. (2015, 2016), by the conflicts of the unit
  * propagation of the partial maximum satisfiability problem of the classes
- * (IncMaxCLQ of Li et al., 2013, MoMC of Li et al., 2017), or by the
+ * (IncMaxCLQ of Li et al. (2013), MoMC of Li et al. (2017)), or by the
  * conflicts of the failed literals of whole independent sets of B and the
- * filtering of the partite nodes of CliSAT (San Segundo et al., 2023); the
- * children are then those of B, in the order of the numbering. The
- * numbering Order::color_sort is the COLOR-SORT of CliSAT.
+ * filtering of the partite nodes of CliSAT, by San Segundo et al. (2023);
+ * the children are then those of B, in the order of the numbering. The
+ * numbering Order::color_sort is the COLOR-SORT of CliSAT. With start, the
+ * searches start from a clique found by a local search at the evaluation of
+ * the root.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -479,6 +481,89 @@ namespace detail {
 
   };  // end( struct( CliqueClauses ) )
 
+ /// a clique of g: the greedy clique of the vertices in their order,
+ /// improved by a local search of at most moves moves, each of which adds a
+ /// vertex adjacent to all those of the clique, replaces one vertex of the
+ /// clique with two adjacent vertices adjacent to all the others (a
+ /// (1,2)-swap), or else, on the plateau, replaces one vertex with a vertex
+ /// adjacent to all the others, drawn by the seed, the vertex removed not
+ /// coming back for a few moves; the largest clique met
+ inline std::vector< std::uint32_t > local_clique( const BitGraph & g ,
+                                                   std::size_t moves ,
+                                                   std::uint64_t seed ) {
+  std::vector< std::uint32_t > k , best;
+  BitSet in( g.n );
+  for( std::size_t v = 0 ; v < g.n ; ++v )
+   if( g.adj[ v ].count_and( in ) == k.size() ) {
+    k.push_back( std::uint32_t( v ) );
+    in.set( v );
+    }
+  best = k;
+  std::mt19937_64 gen( seed );
+  std::vector< std::size_t > tabu( g.n , 0 );
+  const std::size_t tenure = 7;
+  for( std::size_t t = 1 ; t <= moves ; ++t ) {
+   // the vertices out of k adjacent to all of k, and those adjacent to all
+   // of k but one, by the vertex of k they miss
+   std::vector< std::uint32_t > free;
+   std::vector< std::pair< std::uint32_t , std::uint32_t > > one;
+   for( std::size_t v = 0 ; v < g.n ; ++v ) {
+    if( in.test( v ) )
+     continue;
+    const std::size_t c = g.adj[ v ].count_and( in );
+    if( c == k.size() )
+     free.push_back( std::uint32_t( v ) );
+    else
+     if( c + 1 == k.size() ) {
+      BitSet miss = in;
+      miss.remove( g.adj[ v ] );
+      one.emplace_back( std::uint32_t( miss.first() ) , std::uint32_t( v ) );
+      }
+    }
+   if( ! free.empty() ) {
+    const auto v = free[ std::size_t( random_below( gen , free.size() ) ) ];
+    k.push_back( v );
+    in.set( v );
+    }
+   else {
+    bool swapped = false;
+    for( std::size_t a = 0 ; ( a < one.size() ) && ! swapped ; ++a )
+     for( std::size_t b = a + 1 ; b < one.size() ; ++b )
+      if( ( one[ a ].first == one[ b ].first ) &&
+          g.edge( one[ a ].second , one[ b ].second ) ) {
+       const std::uint32_t u = one[ a ].first;
+       std::erase( k , u );
+       in.reset( u );
+       tabu[ u ] = t + tenure;
+       for( const auto x : { one[ a ].second , one[ b ].second } ) {
+        k.push_back( x );
+        in.set( x );
+        }
+       swapped = true;
+       break;
+       }
+    if( ! swapped ) {
+     std::erase_if( one , [ & ]( const auto & e ) {
+      return( tabu[ e.second ] > t );
+      } );
+     if( one.empty() )
+      break;
+     const auto [ u , x ] =
+      one[ std::size_t( random_below( gen , one.size() ) ) ];
+     std::erase( k , u );
+     in.reset( u );
+     tabu[ u ] = t + tenure;
+     k.push_back( x );
+     in.set( x );
+     }
+    }
+   if( k.size() > best.size() )
+    best = k;
+   }
+  std::sort( best.begin() , best.end() );
+  return( best );
+  }
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -537,6 +622,7 @@ struct MaxClique {
   std::vector< std::uint32_t > order;    ///< P in the order of coloring
   std::vector< std::uint32_t > color;    ///< ... and their colors
   std::uint32_t skip = 0;                ///< the first ones, not children
+  std::vector< std::uint32_t > found;    ///< a larger clique, if found
   };
 
  static constexpr Sense sense = Sense::maximize;
@@ -546,6 +632,9 @@ struct MaxClique {
  bool renumber = false;            ///< the repair of the coloring of MCS
  bool strict_children = false;     ///< the clique of a node is a child too
  Bound bound = Bound::coloring;    ///< the bound of the nodes
+ bool start = false;               ///< an initial clique at the root
+ std::size_t start_moves = 1000;   ///< ... the moves of its local search
+ std::uint64_t start_seed = 1;     ///< ... and its seed
 
  MaxClique( void ) = default;
 
@@ -584,7 +673,11 @@ struct MaxClique {
  /// order of their entry. With a bound other than Bound::coloring (and
  /// without strict_children, whose children must cover the cliques that
  /// cannot improve z too), the node is bounded by its pruned set instead
- /// [see pruned_set()]
+ /// [see pruned_set()]. With start (and without strict_children), the
+ /// evaluation of the root finds a clique by detail::local_clique() with
+ /// start_moves and start_seed, kept in found, whose size is then its
+ /// feasible value if larger, so that every search starts from it as from
+ /// any other feasible value [see solution()]
  BasicEvaluation< int > evaluate( node_type & n , int z ) const {
   if( ! check( n ) ) {
    BasicEvaluation< int > e;
@@ -594,6 +687,23 @@ struct MaxClique {
   n.order.clear();
   n.color.clear();
   n.skip = 0;
+  auto e = evaluated( n , z );
+  if( start && ! strict_children && n.clique.empty() && ! n.p.empty() ) {
+   n.found = detail::local_clique( g , start_moves , start_seed );
+   e.feasible = std::max( *e.feasible , int( n.found.size() ) );
+   }
+  return( e );
+  }
+
+ /// the clique of the feasible value of an evaluated node: the larger
+ /// clique found by its evaluation, if any, else its own
+ const std::vector< std::uint32_t > & solution( const node_type & n ) const {
+  return( n.found.size() > n.clique.size() ? n.found : n.clique );
+  }
+
+ private:
+
+ BasicEvaluation< int > evaluated( node_type & n , int z ) const {
   if( ( bound != Bound::coloring ) && ! strict_children )
    return( pruned_set( n , z ) );
   if( renumber ) {
@@ -645,6 +755,8 @@ struct MaxClique {
   e.feasible = int( n.clique.size() );
   return( e );
   }
+
+ public:
 
  /// the children of an evaluated node, the last colored first; the cursor
  /// refers to the node, which must outlive it
@@ -700,10 +812,11 @@ struct MaxClique {
 
  Worker make_worker( unsigned ) const { return( Worker{ this } ); }
 
- /// the clique of a node, numbered as in the file (from 0)
+ /// the clique of the feasible value of a node [see solution()], numbered
+ /// as in the file (from 0)
  std::vector< std::size_t > vertices( const node_type & n ) const {
   std::vector< std::size_t > v;
-  for( const auto x : n.clique )
+  for( const auto x : solution( n ) )
    v.push_back( label.empty() ? x : label[ x ] );
   return( v );
   }
@@ -908,8 +1021,8 @@ struct MaxClique {
    } );
   }
 
- // the procedures of CliSAT on b (San Segundo et al., 2023): if b is an
- // independent set, P is ( kappa + 1 )-partite and a vertex whose literal
+ // the procedures of CliSAT on b: if b is an independent set, P is
+ // ( kappa + 1 )-partite and a vertex whose literal
  // fails (the unit propagation from it meets a conflict on the kappa + 1
  // classes) is in no clique of kappa + 1 vertices, so it leaves P (those of
  // b first, then those of the classes, each in its order), and the node is

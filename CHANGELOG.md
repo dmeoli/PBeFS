@@ -24,10 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MoMC (maxsat), and the failed literals of whole independent sets with the
   filtering of the partite nodes of CliSAT (clisat); MaxClique::Order::
   color_sort and BitGraph::by_color_sort(), the numbering by independent
-  sets of CliSAT; --clique-bound and --order color_sort of
-  BranchAndBoundBench; the test bb-domains checks the cliques of the random
-  graphs with each bound and the nodes of brock200_1; section 13.20 of the
-  manual, with Lemma 13.42 (the later statements of chapter 13 renumbered)
+  sets of CliSAT; MaxClique::start, off by default, an initial clique found
+  at the evaluation of the root (a greedy clique and a local search of
+  (1,2)-swaps and plateau moves, start_moves and start_seed), the feasible
+  value of the root and therefore the incumbent of every search, and
+  MaxClique::solution(); --clique-bound, --clique-start and --order
+  color_sort of BranchAndBoundBench; the test bb-domains checks the cliques
+  of the random graphs with each bound, from the initial clique too, and the
+  nodes of brock200_1; section 13.20 of the manual, with Lemma 13.42 (the
+  later statements of chapter 13 renumbered)
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of

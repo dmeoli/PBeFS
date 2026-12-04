@@ -996,17 +996,18 @@ numbering by independent sets of CliSAT [[215]](#ref-215), the Re-NUMBER of the
 coloring of MCS [[207]](#ref-207), the bounds of a pruned set by the
 infra-chromatic triplets [[211]](#ref-211) [[212]](#ref-212) and by the partial
 maximum satisfiability reasoning of IncMaxCLQ, MoMC and CliSAT
-[[213]](#ref-213) [[214]](#ref-214) [[215]](#ref-215), and a reader of the
-graphs of the DIMACS challenges (`MaxClique.h`); the maximum common induced
-subgraph by the label classes of McSplit [[76]](#ref-76)
-(`MaxCommonSubgraph.h`); the subgraph isomorphism by forward checking
-(`SubgraphIsomorphism.h`); the quadratic assignment by the bound of Gilmore and
-Lawler [[77]](#ref-77), with a reader of QAPLIB [[78]](#ref-78) (`QAP.h`); and
-the permutation flowshop by the one-machine and two-machine bounds of Lageweg,
-Lenstra and Rinnooy Kan [[79]](#ref-79), with the branching of the head, of the
-tail, alternated or chosen at each node by the rules of Gmys et al.
-[[208]](#ref-208), and the instances of Taillard [[80]](#ref-80) generated from
-their seeds with their proven optima (`Flowshop.h`). The design is discussed in
+[[213]](#ref-213) [[214]](#ref-214) [[215]](#ref-215), an initial clique by a
+local search, and a reader of the graphs of the DIMACS challenges
+(`MaxClique.h`); the maximum common induced subgraph by the label classes of
+McSplit [[76]](#ref-76) (`MaxCommonSubgraph.h`); the subgraph isomorphism by
+forward checking (`SubgraphIsomorphism.h`); the quadratic assignment by the
+bound of Gilmore and Lawler [[77]](#ref-77), with a reader of QAPLIB
+[[78]](#ref-78) (`QAP.h`); and the permutation flowshop by the one-machine and
+two-machine bounds of Lageweg, Lenstra and Rinnooy Kan [[79]](#ref-79), with
+the branching of the head, of the tail, alternated or chosen at each node by
+the rules of Gmys et al. [[208]](#ref-208), and the instances of Taillard
+[[80]](#ref-80) generated from their seeds with their proven optima
+(`Flowshop.h`). The design is discussed in
 [docs/branch-and-bound.md](docs/branch-and-bound.md). Tests check the variants
 on the 0-1 knapsack against the dynamic program, and the domains against
 references outside the library (e.g., the size of the trees of UTS by a plain

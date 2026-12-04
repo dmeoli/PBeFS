@@ -32,13 +32,13 @@ on:
 jobs:
   layers:
     name: >-
-      ${{ matrix.algo }} p ${{ matrix.threads }} dive ${{ matrix.dive || 1 }}
+      ${{ matrix.algo }} p ${{ matrix.threads }} dive ${{ matrix.dive }}
       ${{ matrix.ids }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     # the job named by the input only, or all of them
     env:
-      JOB: ${{ matrix.algo }}-${{ matrix.threads }}-${{ matrix.dive || 1 }}
+      JOB: ${{ matrix.algo }}-${{ matrix.threads }}-${{ matrix.dive }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,14 +47,14 @@ jobs:
         threads: [1]
         dive: [1]
         include:
-          - { ids: 1-25, algo: sddd, threads: 4 }
-          - { ids: 26-50, algo: sddd, threads: 4 }
-          - { ids: 51-75, algo: sddd, threads: 4 }
-          - { ids: 76-100, algo: sddd, threads: 4 }
-          - { ids: 1-25, algo: pema, threads: 4 }
-          - { ids: 26-50, algo: pema, threads: 4 }
-          - { ids: 51-75, algo: pema, threads: 4 }
-          - { ids: 76-100, algo: pema, threads: 4 }
+          - { ids: 1-25, algo: sddd, threads: 4, dive: 1 }
+          - { ids: 26-50, algo: sddd, threads: 4, dive: 1 }
+          - { ids: 51-75, algo: sddd, threads: 4, dive: 1 }
+          - { ids: 76-100, algo: sddd, threads: 4, dive: 1 }
+          - { ids: 1-25, algo: pema, threads: 4, dive: 1 }
+          - { ids: 26-50, algo: pema, threads: 4, dive: 1 }
+          - { ids: 51-75, algo: pema, threads: 4, dive: 1 }
+          - { ids: 76-100, algo: pema, threads: 4, dive: 1 }
           - { ids: 1-25, algo: sddd, threads: 1, dive: 0 }
           - { ids: 26-50, algo: sddd, threads: 1, dive: 0 }
           - { ids: 51-75, algo: sddd, threads: 1, dive: 0 }
@@ -76,7 +76,7 @@ jobs:
         timeout-minutes: 330
         run: |
           MEM=14000000 TIME=3000 ALGOS=${{ matrix.algo }} \
-          THREADS=${{ matrix.threads }} DIVE=${{ matrix.dive || 1 }} \
+          THREADS=${{ matrix.threads }} DIVE=${{ matrix.dive }} \
               tools/bench/sddd.sh out build ${{ matrix.ids }}
       - uses: actions/upload-artifact@v4
         if: always() && (!inputs.only || inputs.only == env.JOB)

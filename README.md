@@ -69,10 +69,13 @@ branch-and-bound of a 0-1 knapsack, by the selections best-first,
 depth-first and breadth-first, by the shared queue, the work stealing and
 the affinity with the selection by locality on 4 workers, and by the
 incremental branch-and-bound after changes of the capacity and of the
-profits, against the search from scratch, and `search-hanoi.ipynb` the
-Towers of Hanoi with four pegs, solved by A* blind and with additive
-pattern databases of ranges of disks, and the memory of A* with the wide
-and the compact layout and of the sorted DDD-A*.
+profits, against the search from scratch, `search-hanoi.ipynb` the Towers
+of Hanoi with four pegs, solved by A* blind and with additive pattern
+databases of ranges of disks, and the memory of A* with the wide and the
+compact layout and of the sorted DDD-A*, and `search-rubik.ipynb` a
+scramble of Rubik's cube solved by IDA* with three heuristics of pattern
+databases, the cube turning along the solution, the encodings of the
+tables against the nodes they save, and PIDA* on 4 workers.
 
 <img src="docs/images/8puzzle-race.gif" width="620"
      alt="A*, IDA* and HDA* on the 8-puzzle">
@@ -130,6 +133,14 @@ the pattern databases of the 4 smallest and of the 4 largest disks, and the
 larger of two such sums), each with its value on the state against the
 moves that remain; at the end, the states that A* expands with each
 heuristic and the bytes of A* and of the sorted DDD-A*.
+
+<img src="docs/images/rubik.gif" width="760"
+     alt="Rubik's cube solved by IDA* with pattern databases">
+
+Rubik's cube turning along the optimal solution of a scramble of 12
+moves, with the iterations of IDA* and, at the end, the nodes generated
+with the corners alone and with two sets of 4 or 6 edges, and with the
+tables stored as residues modulo 3 or as the least of 4 entries.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

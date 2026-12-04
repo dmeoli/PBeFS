@@ -1218,7 +1218,14 @@ additive tables of ranges of disks
 with the wide and the compact layout
 ([§3.7](03-data-structures.md#sec-3-7)) and of the sorted DDD-A$^*$
 ([§4.6](04-memory-bounded.md#sec-4-6)), whose layers $f$ below the
-optimum are those of A$^*$.
+optimum are those of A$^*$. The notebook search-rubik solves a scramble of
+Rubik's cube of 12 moves by IDA$^*$ with the corners alone and with two
+sets of 4 or 6 edges, each iteration counted, turns the cube along the
+solution (in three.js by anywidget, or as SVG), compares the encodings of
+the tables of Korf (their bytes against the nodes generated) and runs
+PIDA$^*$ on 4 workers; the tables are built natively and kept in a cache,
+and in WebAssembly a recorded day is replayed (see
+[§5.16](05-heuristics.md#sec-5-16)).
 
 ## 1.7 The plan of the book {#sec-1-7}
 

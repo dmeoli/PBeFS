@@ -15,6 +15,10 @@ scratch at each of them, to compare with it. :func:`branch_and_bound` runs
 the Branch-and-Bound of PBeFS on a :class:`Knapsack` by a scheme and a
 selection, and a :class:`KnapsackReplanner` keeps its incremental
 Branch-and-Bound between the changes of the capacity and of the profits.
+A :class:`Cube` is Rubik's cube in the half-turn metric; :func:`solve_cube`
+runs IDA* (iteration by iteration) or PIDA* on it with the pattern
+databases of PBeFS, and :func:`cube_tables` gives their sizes and the
+histograms of their values, in each encoding.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from . import _core
 
 __all__ = [
     "BBResult",
+    "Cube",
+    "CubeResult",
     "EightPuzzle",
     "FifteenPuzzle",
     "Graph",
@@ -39,6 +45,7 @@ __all__ = [
     "Trace",
     "astar",
     "branch_and_bound",
+    "cube_tables",
     "dijkstra",
     "greedy",
     "idastar",
@@ -47,15 +54,21 @@ __all__ = [
     "random_grid",
     "read_trace",
     "sorted_ddd",
+    "solve_cube",
     "DISTRIBUTIONS",
     "FIG_3_28",
+    "HAS_RUBIK",
     "HAS_THREADS",
     "EVENT_KINDS",
     "SCHEMES",
     "SELECTIONS",
+    "CUBE_HEURISTICS",
+    "CUBE_ENCODINGS",
 ]
 
 HAS_THREADS: bool = _core.HAS_THREADS
+#: the pattern databases of the cube are built natively, not in WebAssembly
+HAS_RUBIK: bool = hasattr(_core, "rubik_solve")
 EVENT_KINDS: list[str] = list(_core.EVENT_KINDS)
 
 # the start of figure 3.28 of Russell and Norvig (3rd edition), cost 26,
@@ -1013,3 +1026,134 @@ class KnapsackReplanner:
 
     def __repr__(self):
         return f"KnapsackReplanner({self.name})"
+
+
+#: the faces of the cube, in the order of the operators (3 f + t)
+CUBE_FACES = "URFDLB"
+
+#: the heuristics of the cube: the table of the 8 corners alone, or its
+#: maximum with the tables of two sets of k edges (the number paired with
+#: the corners alone is the smallest set, built with them at no cost)
+CUBE_HEURISTICS = {
+    "corners": ("corners", 4),
+    "corners + 4 edges": ("korf", 4),
+    "corners + 5 edges": ("korf", 5),
+    "corners + 6 edges": ("korf", 6),
+}
+
+#: the encodings of the tables: 4 or 8 bits per entry, the residues mod 3
+#: (1.6 bits), and 4 bits for the least of 2 or 4 consecutive ranks
+CUBE_ENCODINGS = ("nibble", "byte", "mod3", "min2", "min4")
+
+
+def move_name(m: int) -> str:
+    """The name of the operator m: the face and ``""``, ``"2"`` or ``"'"``
+    for the quarter turn clockwise, the half turn, the quarter turn
+    counterclockwise."""
+    return CUBE_FACES[m // 3] + ("", "2", "'")[m % 3]
+
+
+@dataclass(frozen=True)
+class Cube:
+    """A state of Rubik's cube: 3 c + o at the corner positions and 2 e + o
+    at the edge positions, in the order of Kociemba [see RubiksCube.h]."""
+
+    values: tuple = tuple(range(0, 24, 3)) + tuple(range(0, 24, 2))
+
+    @classmethod
+    def solved(cls) -> "Cube":
+        return cls()
+
+    @classmethod
+    def scramble(cls, text: str) -> "Cube":
+        """The solved cube after the moves of text (e.g. ``"R U2 F'"``)."""
+        return cls().apply(parse_moves(text))
+
+    @classmethod
+    def random_walk(cls, moves: int, seed: int) -> "Cube":
+        """The solved cube after random moves, the same for a seed."""
+        return cls(tuple(_core.rubik_walk(moves, seed)))
+
+    def apply(self, moves) -> "Cube":
+        """The cube after the operators moves."""
+        return Cube(tuple(_core.rubik_apply(list(self.values), list(moves))))
+
+    def is_solved(self) -> bool:
+        return self == Cube()
+
+
+def parse_moves(text: str) -> list:
+    """The operators of the moves of text."""
+    return list(_core.rubik_parse(text))
+
+
+@dataclass
+class CubeResult:
+    """A search of the cube: the heuristic and the encoding of its tables,
+    their bytes, the heuristic of the start, the cost, the moves found,
+    the iterations (bound, expanded, generated) of IDA*, or the expansions
+    of each worker of PIDA*."""
+
+    name: str
+    heuristic: str
+    encoding: str
+    bytes: int
+    h0: int
+    cost: int
+    moves: list
+    expanded: int
+    generated: int
+    iterations: list = field(default_factory=list)
+    expanded_by: list = field(default_factory=list)
+
+
+def _cube_args(heuristic):
+    if heuristic not in CUBE_HEURISTICS:
+        raise ValueError(f"unknown heuristic {heuristic}")
+    return CUBE_HEURISTICS[heuristic]
+
+
+def solve_cube(cube: Cube, heuristic: str = "corners + 6 edges",
+               encoding: str = "nibble", algo: str = "ida",
+               threads: int = 1, cache: str = "", bound: int = 20
+               ) -> CubeResult:
+    """Solves the cube by IDA* (``ida``, each iteration a bounded
+    depth-first search, as the iterations of PDBBench count them) or by
+    PIDA* (``pida``) on threads workers, with the pattern databases of
+    heuristic stored as encoding; the tables are built at the first use,
+    on threads workers (or read from the directory cache), and kept."""
+    if not HAS_RUBIK:
+        raise RuntimeError("the pattern databases of the cube are not "
+                           "built in WebAssembly: replay a recorded "
+                           "trace")
+    h, k = _cube_args(heuristic)
+    r = _core.rubik_solve(list(cube.values), h, k, encoding, algo,
+                          max(1, threads), cache, bound)
+    name = heuristic if algo == "ida" else f"PIDA* ({threads} workers)"
+    return CubeResult(name, heuristic, encoding, int(r["bytes"]),
+                      int(r["h0"]), int(r["cost"]), list(r["moves"]),
+                      int(r["expanded"]), int(r["generated"]),
+                      [tuple(x) for x in r["iterations"]]
+                      if algo == "ida" else [],
+                      list(r.get("expanded_by", [])))
+
+
+def cube_tables(heuristic: str = "corners + 6 edges",
+                encoding: str = "nibble", threads: int = 1,
+                cache: str = "") -> list:
+    """The tables of heuristic stored as encoding: for each, its group (0
+    the corners, 1 the edges), its objects, entries and bytes, and the
+    histogram of its values, with their mean."""
+    if not HAS_RUBIK:
+        raise RuntimeError("the pattern databases of the cube are not "
+                           "built in WebAssembly")
+    h, k = _cube_args(heuristic)
+    out = []
+    for t in _core.rubik_table_info(k, h, encoding, max(1, threads), cache):
+        hist = list(t["histogram"])
+        n = sum(hist)
+        out.append({"group": int(t["group"]), "objects": int(t["objects"]),
+                    "entries": int(t["entries"]), "bytes": int(t["bytes"]),
+                    "histogram": hist,
+                    "mean": sum(v * c for v, c in enumerate(hist)) / n})
+    return out

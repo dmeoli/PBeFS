@@ -91,9 +91,13 @@
 
 #include "PBeFS/astar/LPAStar.h"
 
+#include "PBeFS/astar/ParallelIDAStar.h"
+
 #include "PBeFS/astar/PatternDatabase.h"
 
 #include "PBeFS/astar/PermutationPDB.h"
+
+#include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/SlidingTile.h"
 
@@ -1459,6 +1463,268 @@ class KnapsackReplanner {
 /*--------------------------------- MODULE ---------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+/*--------------------------------------------------------------------------*/
+/*------------------------------ RUBIK'S CUBE ------------------------------*/
+/*--------------------------------------------------------------------------*/
+// the cube of the 20 values of a state of RubiksCube
+
+static RubiksCube::state_type cube_state( const std::vector< int > & v )
+{
+ RubiksCube::state_type s{};
+ if( v.size() != s.size() )
+  throw( std::invalid_argument( "a cube has 20 values" ) );
+ for( std::size_t i = 0 ; i < s.size() ; ++i )
+  s[ i ] = std::uint8_t( v[ i ] );
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > cube_values( const RubiksCube::state_type & s )
+{
+ return( std::vector< int >( s.begin() , s.end() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the cube after the moves (operators 3 f + t) from the cube v
+
+static std::vector< int > rubik_apply( const std::vector< int > & v ,
+                                       const std::vector< int > & moves )
+{
+ auto s = cube_state( v );
+ for( int m : moves ) {
+  if( ( m < 0 ) || ( m >= RubiksCube::moves ) )
+   throw( std::invalid_argument( "a move is 0 to 17" ) );
+  s = RubiksCube::apply( s , m );
+  }
+ return( cube_values( s ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > rubik_parse( const std::string & text )
+{
+ const auto v = RubiksCube::parse_moves( text );
+ return( std::vector< int >( v.begin() , v.end() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > rubik_walk( int n , std::uint64_t seed )
+{
+ return( cube_values( RubiksCube::random_walk( n , seed ) ) );
+ }
+
+#ifndef __EMSCRIPTEN__
+
+using RubikTable = PermutationPDB< LexRanking , 4 >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables of the cube in 4 bits, the 8 corners and the two sets of k
+// edges [see RubiksCube::edge_sets()], each built once on threads workers
+// (or read from the directory cache) and kept
+
+static std::vector< const RubikTable * > rubik_tables( unsigned edges ,
+                                                       unsigned threads ,
+                                                       const std::string &
+                                                       cache )
+{
+ static std::unique_ptr< RubikTable > corners;
+ static std::map< unsigned , std::unique_ptr< std::pair< RubikTable ,
+                                                         RubikTable > > >
+  sets;
+ const RubiksCube c;
+ const auto [ a , b ] = RubiksCube::edge_sets( edges );
+ auto & e = sets[ edges ];
+ {
+  nb::gil_scoped_release unlocked;
+  if( ! corners )
+   corners = std::make_unique< RubikTable >(
+    c , 0 , std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } ,
+    threads , cache );
+  if( ! e )
+   e = std::make_unique< std::pair< RubikTable , RubikTable > >(
+    RubikTable( c , 1 , a , threads , cache ) ,
+    RubikTable( c , 1 , b , threads , cache ) );
+  }
+ return( std::vector< const RubikTable * >{ corners.get() , &e->first ,
+                                            &e->second } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// f( e , h ) with h the heuristic of the tables src, the corners alone
+// (corners) or with the edges (korf), stored as enc (nibble, byte, mod3,
+// min2 or min4), and e the Domain of the cube d with it
+
+template< class F >
+static auto with_rubik( const RubiksCube & d ,
+                        const std::vector< const RubikTable * > & src ,
+                        const std::string & heur , const std::string & enc ,
+                        F && f )
+{
+ if( ( heur != "corners" ) && ( heur != "korf" ) )
+  throw( std::invalid_argument( "the heuristics of the cube are corners and "
+                                "korf" ) );
+ const auto as = [ & ]< class T >( void ) {
+  using H = PermutationHeuristic< RubiksCube , LexRanking , 4 , T >;
+  std::vector< typename H::PDB > t;
+  for( std::size_t j = 0 ; j < ( heur == "korf" ? src.size() : 1 ) ; ++j )
+   t.emplace_back( *src[ j ] );
+  const H h( d , std::move( t ) );
+  if constexpr( T::relative )
+   return( f( RelativePDBDomain< RubiksCube , H , 6 >( d , h ) , h ) );
+  else
+   return( f( PDBDomain< RubiksCube , H >( d , h ) , h ) );
+  };
+ if( enc == "nibble" )
+  return( as.template operator()< AbstractionTable< 4 > >() );
+ if( enc == "byte" )
+  return( as.template operator()< AbstractionTable< 8 > >() );
+ if( enc == "mod3" )
+  return( as.template operator()< Mod3Table >() );
+ if( enc == "min2" )
+  return( as.template operator()< AbstractionTable< 4 , 2 > >() );
+ if( enc == "min4" )
+  return( as.template operator()< AbstractionTable< 4 , 4 > >() );
+ throw( std::invalid_argument( "the encodings are nibble, byte, mod3, min2 "
+                               "and min4" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the cube of a state of a Domain of the cube: the state, or that of a
+// RelativeState [see RelativePDBDomain]
+
+template< class S >
+static const RubiksCube::state_type & cube_of( const S & s )
+{
+ if constexpr( std::is_same_v< S , RubiksCube::state_type > )
+  return( s );
+ else
+  return( s.state );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the moves along the path p of states of a Domain of the cube
+
+template< class S >
+static std::vector< int > cube_moves( const std::vector< S > & p )
+{
+ std::vector< int > out;
+ for( std::size_t i = 1 ; i < p.size() ; ++i ) {
+  int m = 0;
+  while( ( m < RubiksCube::moves ) &&
+         ( RubiksCube::apply( cube_of( p[ i - 1 ] ) , m ) !=
+           cube_of( p[ i ] ) ) )
+   ++m;
+  out.push_back( m );
+  }
+ return( out );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables of the heuristic heur with k edges stored as enc: for each,
+// its group, objects, entries and bytes, and the histogram of its values
+// (those of 4 bits for mod3, whose values are the same)
+
+static nb::list rubik_table_info( unsigned edges , const std::string & heur ,
+                                  const std::string & enc , unsigned threads ,
+                                  const std::string & cache )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d;
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
+                                                   const auto & h ) {
+  using T = typename std::remove_cvref_t< decltype( h ) >::PDB::table_type;
+  nb::list out;
+  for( std::size_t j = 0 ; j < h.pdbs().size() ; ++j ) {
+   const auto & t = h.pdbs()[ j ].table();
+   nb::dict x;
+   x[ "group" ] = j ? 1 : 0;
+   x[ "objects" ] = j ? edges : 8u;
+   x[ "entries" ] = t.size();
+   x[ "bytes" ] = t.bytes();
+   if constexpr( T::relative )
+    x[ "histogram" ] = src[ j ]->table().histogram();
+   else
+    x[ "histogram" ] = t.histogram();
+   out.append( x );
+   }
+  return( out );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// IDA* (ida) on the cube v with the heuristic heur of k edges stored as
+// enc: each iteration, from the heuristic of the cube to the cost, as a
+// bounded depth-first search (the iterations of IDA*, as PDBBench --mode
+// iter counts them), and the moves of the solution; or PIDA* (pida) on o
+// threads workers, with the expansions of each
+
+static nb::dict rubik_solve( const std::vector< int > & v ,
+                             const std::string & heur , unsigned edges ,
+                             const std::string & enc ,
+                             const std::string & algo , unsigned threads ,
+                             const std::string & cache , int bound )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d( cube_state( v ) );
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & e ,
+                                                   const auto & h ) {
+  nb::dict out;
+  out[ "bytes" ] = h.bytes();
+  out[ "h0" ] = int( e.heuristic( e.initial_state() ) );
+  std::vector< state_t< std::remove_cvref_t< decltype( e ) > > > path;
+  if( algo == "ida" ) {
+   nb::list it;
+   std::uint64_t expanded = 0 , generated = 0;
+   int cost = -1;
+   {
+    nb::gil_scoped_release unlocked;
+    for( int b = int( e.heuristic( e.initial_state() ) ) ; b <= bound ;
+         ++b ) {
+     const auto s = cost_bounded_dfs( e , b );
+     expanded += s.stats.expanded;
+     generated += s.stats.generated;
+     nb::gil_scoped_acquire locked;
+     it.append( nb::make_tuple( b , s.stats.expanded , s.stats.generated ) );
+     if( s.solved() ) {
+      cost = s.cost;
+      path = s.path;
+      break;
+      }
+     }
+    }
+   out[ "iterations" ] = it;
+   out[ "expanded" ] = expanded;
+   out[ "generated" ] = generated;
+   out[ "cost" ] = cost;
+   }
+  else
+   if( algo == "pida" ) {
+    PIDAOptions po;
+    po.threads = std::max( 1u , threads );
+    using E = std::remove_cvref_t< decltype( e ) >;
+    const ParallelIDAStar< E , ADS::ThreadPool > s( e , po );
+    const auto sol = solve( s );
+    out[ "cost" ] = sol.solved() ? int( sol.cost ) : -1;
+    out[ "expanded" ] = sol.stats.expanded;
+    out[ "generated" ] = sol.stats.generated;
+    out[ "expanded_by" ] = sol.stats.expanded_by;
+    out[ "iterations" ] = sol.stats.iterations;
+    path = sol.path;
+    }
+   else
+    throw( std::invalid_argument( "the searches of the cube are ida and "
+                                  "pida" ) );
+  out[ "moves" ] = cube_moves( path );
+  return( out );
+  } ) );
+ }
+
+#endif  // __EMSCRIPTEN__
+
+/*--------------------------------------------------------------------------*/
+
 NB_MODULE( _core , m )
 {
  m.doc() = "The searches of PBeFS, with their traces";
@@ -1521,6 +1787,19 @@ NB_MODULE( _core , m )
   .def( "weights" , &KnapsackReplanner::weights )
   .def( "capacity" , &KnapsackReplanner::capacity )
   .def( "optimum" , &KnapsackReplanner::optimum );
+ m.def( "rubik_apply" , &rubik_apply , nb::arg( "cube" ) ,
+        nb::arg( "moves" ) );
+ m.def( "rubik_parse" , &rubik_parse , nb::arg( "text" ) );
+ m.def( "rubik_walk" , &rubik_walk , nb::arg( "moves" ) , nb::arg( "seed" ) );
+ #ifndef __EMSCRIPTEN__
+  m.def( "rubik_table_info" , &rubik_table_info , nb::arg( "edges" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "encoding" ) ,
+         nb::arg( "threads" ) , nb::arg( "cache" ) );
+  m.def( "rubik_solve" , &rubik_solve , nb::arg( "cube" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "edges" ) , nb::arg( "encoding" ) ,
+         nb::arg( "algo" ) , nb::arg( "threads" ) , nb::arg( "cache" ) ,
+         nb::arg( "bound" ) );
+ #endif
  bind_replanner< int >( m , "GraphReplanner" );
  bind_replanner< double >( m , "GraphReplannerReal" );
 

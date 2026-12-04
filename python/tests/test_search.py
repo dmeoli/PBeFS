@@ -339,3 +339,67 @@ def test_hanoi_views():
     assert len(s.values) == len(s.names) and s.values[1][-1] == 0
     for j in (0, 1, s.moves, s.moves + 1):
         assert "<svg" in hanoi.hanoi_svg(s, j)
+
+
+def test_cube_turns():
+    from pbefs import rubik
+
+    start = pbefs.Cube.random_walk(30, 7)
+    assert pbefs.Cube.scramble("R U R' U'").apply(
+        pbefs.parse_moves("U R U' R'")).is_solved()
+    solved = rubik.facelets(pbefs.Cube())
+    assert solved == [k for k in range(6) for _ in range(9)]
+    for m in range(18):
+        before, after = rubik.facelets(start), rubik.facelets(start.apply([m]))
+        assert sorted(after) == sorted(solved)
+        # the stickers of the layer go where the turn of its face takes them
+        axis = rubik._NORMALS[m // 3]
+        for i in range(54):
+            p, k = rubik._sticker(i)
+            if rubik._dot(p, axis) == 1:
+                a = rubik.turn_angle(m)
+                q = tuple(round(x) for x in rubik._rotate(p, axis, a))
+                n = tuple(round(x) for x in
+                          rubik._rotate(rubik._NORMALS[k], axis, a))
+                j = rubik._ON[(q, rubik._NORMALS.index(n))]
+            else:
+                j = i
+            assert after[j] == before[i], (m, i)
+    assert "<polygon" in rubik.cube_svg(before, 100, 100, 200, 4, 0.5)
+
+
+@pytest.mark.skipif(not pbefs.HAS_RUBIK, reason="no tables of the cube")
+def test_cube_solve():
+    cube = pbefs.Cube.scramble("R U2 F' L D'")
+    a = pbefs.solve_cube(cube, "corners", threads=4)
+    b = pbefs.solve_cube(cube, "corners + 4 edges", threads=4)
+    assert a.cost == b.cost == 5 and a.generated >= b.generated
+    assert cube.apply(a.moves).is_solved() and cube.apply(b.moves).is_solved()
+    assert [i[0] for i in a.iterations][-1] == a.cost
+    assert sum(i[2] for i in a.iterations) == a.generated
+    t = pbefs.cube_tables("corners + 4 edges", "nibble", threads=4)
+    assert [x["entries"] for x in t] == [88179840, 190080, 190080]
+    assert t[0]["bytes"] == 88179840 // 2
+    m = pbefs.cube_tables("corners + 4 edges", "mod3", threads=4)
+    assert m[0]["histogram"] == t[0]["histogram"]
+    assert m[0]["bytes"] < t[0]["bytes"]
+    with pytest.raises(ValueError):
+        pbefs.solve_cube(cube, "nonesuch")
+
+
+def test_cube_trace():
+    import os
+
+    from pbefs import rubik
+
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "notebooks",
+                        "traces", "rubik.json")
+    with open(path) as f:
+        day = rubik.day_from_json(f.read())
+    start = pbefs.Cube.scramble(day.scramble)
+    assert tuple(day.start) == start.values
+    costs = {r.cost for r in day.results} | {r.cost for r in day.encodings}
+    assert costs == {len(day.results[0].moves)}
+    assert day.states()[-1].is_solved()
+    for j in (0, 3, len(rubik._frames(day)) - 1):
+        assert "<polygon" in rubik.solve_svg(day, j)

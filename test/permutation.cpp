@@ -428,6 +428,21 @@ void test_rubik( const std::string & data )
  check( tree == std::vector< std::uint64_t >{ 0 , 18 , 243 , 3240 , 43254 ,
                                               577368 } ,
         "the tree of the cube, table 1 of Korf (1997), to depth 5" );
+ {
+  const auto [ a , b ] = RubiksCube::edge_sets( 6 );
+  check( ( a == std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 , 8 , 9 } ) &&
+         ( b == std::vector< std::uint8_t >{ 4 , 7 , 6 , 5 , 11 , 10 } ) &&
+         ( RubiksCube::edge_sets( 8 ).second.size() == 8 ) ,
+         "the two sets of edges of the tables of the cube" );
+  bool thrown = false;
+  try {
+   (void) RubiksCube::edge_sets( 9 );
+   }
+  catch( const std::invalid_argument & ) {
+   thrown = true;
+   }
+  check( thrown , "edge_sets( 9 ) throws" );
+  }
  std::set< RubiksCube::state_type > seen{ c.initial_state() } ,
                                     front{ c.initial_state() };
  std::vector< std::size_t > layer;

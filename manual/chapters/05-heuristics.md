@@ -2011,6 +2011,11 @@ using RubikPDBHeuristic = BasicRubikPDBHeuristic<>;
 
 `BasicRubikPDBHeuristic< T >` stores the same tables by `T`
 (e.g., `Mod3Table`), and converts those of `RubikPDBHeuristic`.
+`RubiksCube::edge_sets( k )` gives the two sets of $k$ edges (1 to 8) of
+the tables of the edges, the first $k$ of UR, UF, UL, UB, FR, FL, BL, BR
+and their images by the half turn about the axis of L and R, so that the
+two tables have the same values; `PDBBench --edges` and the notebook
+search-rubik take their tables from it.
 
 ### The additive tables of the Towers of Hanoi
 

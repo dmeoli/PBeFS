@@ -23,6 +23,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that remain, and the expansions and the memory of the searches; the
   notebook search-hanoi, the GIF hanoi in the README, the tests
   test_hanoi_searches and test_hanoi_views, and section 1.6 of the manual
+- pbefs solves Rubik's cube: Cube (the states of RubiksCube, scrambles,
+  random walks and moves), solve_cube() (IDA* iteration by iteration, as
+  PDBBench --mode iter counts them, or PIDA* on threads workers, with the
+  corners alone or with two sets of 4, 5 or 6 edges, stored in 4 or 8
+  bits, as residues modulo 3 or as the least of 2 or 4 entries) and
+  cube_tables() (the bytes and the histograms of the tables), the tables
+  built natively at their first use and kept, also in a cache directory;
+  pbefs.rubik draws the cube in three dimensions as SVG with a layer
+  turning, replays the solution, and gives the charts of the iterations,
+  of the encodings and of the workers of PIDA*, with the cube in three.js
+  by anywidget where it is installed; RubiksCube::edge_sets( k ), the two
+  sets of k edges of the tables, taken by PDBBench --edges; the notebook
+  search-rubik with its day recorded for JupyterLite, the GIF rubik in the
+  README, and sections 1.6 and 5.16 of the manual
 - pbefs runs HDA* with any distribution of make_distribution() built on a
   sample of the search (dist = "CZ", the GF(2) code of coded_kernel(), or
   KZ, GAZ, GRAZ, FAZ, OZ, DAHDA, AHDA; sample and seed), through the same

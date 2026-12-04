@@ -12,5 +12,6 @@ dependencies:
   - numpy
   - matplotlib
   - ipywidgets>=8
+  - anywidget
   - jupyterlab>=4
   - pip

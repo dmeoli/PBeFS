@@ -109,8 +109,10 @@ Every run is a process of its own on one instance, started as
 with one logical CPU per physical core, the first `t` cores of the NUMA node
 `--node` for `t` up to the cores of a node and the cores of the nodes
 `--nodes` beyond (`OPENBLAS_NUM_THREADS=1` and `PBEFS_PIN=1` in its
-environment); a run over MPI is `mpirun --bind-to core --cpu-set <cores>`
-around `numactl --membind`, with the cap divided by the processes. The cap
+environment); a run over MPI is `mpirun --bind-to none` around one
+`numactl --physcpubind --membind` per process, which binds the rank r to
+the r-th of those cores (the versions of Open MPI read `--cpu-set`
+differently), with the cap divided by the processes. The cap
 is three quarters of the memory of a node (`--mem-gb`); the timeouts are of
 the benchmark, scaled by `--timeout-scale`. The time of a run is the one
 its code measures around the search, which leaves out the reading of the

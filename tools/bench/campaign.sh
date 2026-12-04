@@ -74,8 +74,12 @@ run() { # table cores slow options...
 run_mpi() { # table cores slow options...
   local tab=$1 t=$2 slow=$3
   shift 3
-  mpirun -np "$t" --bind-to core --cpu-set $C0-$(( C0 + t - 1 )) \
-         -x PBEFS_PIN numactl --membind=$NODE "${BIN_MPI:-$M}" \
+  # each rank binds itself to the CPU C0 + its rank, as the runs on threads
+  # are bound: Open MPI reads --cpu-set differently from version to version
+  mpirun -np "$t" --bind-to none -x PBEFS_PIN bash -c \
+         "r=\${OMPI_COMM_WORLD_RANK:-\${PMI_RANK:-0}}; exec numactl \
+          --physcpubind=\$(( $C0 + r )) --membind=$NODE \"\$@\"" rank \
+         "${BIN_MPI:-$M}" \
          --slow "$slow" "$@" 2>> "$OUT/errors.log" |
     sed "s/^/$tab,$t,$slow,/" >> "$OUT/${tab%%,*}.csv"
   }

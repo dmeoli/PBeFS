@@ -725,11 +725,18 @@ def command(args, r, perf_file=None):
     env = {'OPENBLAS_NUM_THREADS': '1', 'PBEFS_PIN': '1'}
     env.update(r.env)
     if r.mpi:
-        inner = ['mpirun', '-np', str(r.cores), '--bind-to', 'core',
-                 '--cpu-set', cpulist(r.cpus)]
+        # each rank binds itself to the CPU of its rank by numactl, as the
+        # runs on threads do: --cpu-set is read differently by the versions
+        # of Open MPI, and with one thread per core (CPUs 0,2) Open MPI 4.1
+        # exits at once
+        inner = ['mpirun', '-np', str(r.cores), '--bind-to', 'none']
         for k in env:
             inner += ['-x', k]
-        inner += ['numactl', '--membind=' + r.mem] + r.argv
+        inner += ['bash', '-c',
+                  'c=(%s); exec numactl --physcpubind=${c[${OMPI_COMM_WORLD_'
+                  'RANK:-${PMI_RANK:-0}}]} --membind=%s "$@"'
+                  % (' '.join(str(c) for c in r.cpus), r.mem),
+                  'rank'] + r.argv
     else:
         inner = ['numactl', '--physcpubind=' + cpulist(r.cpus),
                  '--membind=' + r.mem] + r.argv

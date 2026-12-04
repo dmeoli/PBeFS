@@ -1063,6 +1063,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the runs over MPI of tools/bench/sota/campaign.py and
+  tools/bench/campaign.sh bind each rank to the CPU of its rank by numactl
+  under mpirun --bind-to none, as the runs on threads are bound, instead of
+  mpirun --cpu-set, which Open MPI 4.1 refuses (exiting at once, with no
+  message) with one logical CPU per physical core, e.g. the CPUs 0,2
 - tools/bench/sddd.sh takes DIVE (1, the bucket of largest g first, by
   default; 0, the bucket of least g), and the workflow Counts runs the
   sorted DDD-A* both ways on one worker and, on request, only the jobs that

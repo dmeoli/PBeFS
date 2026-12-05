@@ -5,7 +5,8 @@ of the notebooks of `notebooks/`, which run in the browser through
 [Pyodide](https://pyodide.org) with no server. The searches run in the C++ of
 PBeFS compiled to WebAssembly: `build.sh` builds the wheel of `pbefs` for the
 Pyodide of the kernel (314.0.6, Python 3.14, Emscripten 5.0.3) with
-`pyodide build`, bundles it with the wheels of ipywidgets, so that
+`pyodide build`, bundles it with the wheels of ipywidgets and of anywidget
+(for the cube in three.js of search-rubik), so that
 `piplite.install("pbefs")` works offline, and runs `jupyter lite build`. Pyodide
 starts no thread, so that the wheel has only the executor `interleaved` of
 HDA*; numpy and matplotlib come from the distribution of Pyodide.

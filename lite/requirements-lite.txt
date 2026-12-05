@@ -6,4 +6,6 @@ jupyterlite-pyodide-kernel==0.8.7
 # the frontend of ipywidgets, built into the site (build.sh bundles the wheels)
 ipywidgets==8.1.9
 jupyterlab_widgets==3.0.17
+# the frontend of anywidget, for the cube in three.js of search-rubik
+anywidget==0.11.0
 jupyter-server

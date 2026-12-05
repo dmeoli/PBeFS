@@ -12,7 +12,8 @@
 #    with each set of data structures of A* (ADS, std and Boost, see          #
 #    PBEFS_STRUCTURES), one runner per set, in Release and then under         #
 #    AddressSanitizer + UndefinedBehaviorSanitizer, with the preconditions of #
-#    ADS checked. On every system the installed package is used by            #
+#    ADS checked, on main and every night only, since under the sanitizers    #
+#    each set takes hours. On every system the installed package is used by   #
 #    packaging/test, through find_package(PBeFS) and, where pkg-config is,    #
 #    through pbefs.pc. Sylvan, for the symbolic searches, is downloaded by    #
 #    CMake in every CMake job (and instrumented with the tests under the      #
@@ -41,6 +42,8 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '30 2 * * *'
 
 jobs:
   # the lines that a pull request changes, in the style of the repository
@@ -160,6 +163,7 @@ jobs:
 
   structures:
     name: Linux structures ${{ matrix.structures }}
+    if: github.ref == 'refs/heads/main' || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

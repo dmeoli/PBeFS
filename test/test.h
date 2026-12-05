@@ -1453,6 +1453,10 @@ void test_pase( const std::string & );
 template< class Executor >
 void test_astar_throw( const std::string & );
 
+/// the pools of the parallel schemes [see Pools.h]
+template< class Executor >
+void test_pools( const std::string & );
+
 // [see edge.cpp]
 void test_edge( const std::string & );
 template< class Executor >

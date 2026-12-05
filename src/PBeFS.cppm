@@ -896,6 +896,14 @@ using PBeFS_di_unipi_it::search_effects_of;
 using PBeFS_di_unipi_it::search_effects_v;
 using PBeFS_di_unipi_it::tell_edge;
 
+// core/Pools.h
+using PBeFS_di_unipi_it::ChoosingPool;
+using PBeFS_di_unipi_it::MultiQueuePool;
+using PBeFS_di_unipi_it::NoBound;
+using PBeFS_di_unipi_it::PendingCount;
+using PBeFS_di_unipi_it::StealPool;
+using PBeFS_di_unipi_it::WorkPool;
+
 // core/Result.h
 using PBeFS_di_unipi_it::BBStatus;
 using PBeFS_di_unipi_it::Outcome;

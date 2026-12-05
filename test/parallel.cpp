@@ -714,6 +714,88 @@ void test_astar_throw( const std::string & )
  }
 
 /*--------------------------------------------------------------------------*/
+// the pools of the parallel schemes: both model WorkPool, and a tree of
+// 3 roots whose nodes of depth below 12 have 2 children, processed by p
+// workers through each pool (the MultiQueue ended by a PendingCount, the
+// frontier by itself), is processed node by node once, with the bounds
+// popped not below the least bound of the pool when it is known; the
+// entries pushed and not popped are the leftovers
+
+template< class Executor >
+void test_pools( const std::string & )
+{
+ using MQ = MultiQueuePool< long , unsigned >;
+ using SP = StealPool< long , long , unsigned >;
+ static_assert( WorkPool< MQ > && WorkPool< SP > );
+ static_assert( ChoosingPool< SP , std::size_t ( * )( std::size_t ) > );
+ static_assert( ! ChoosingPool< MQ , std::size_t ( * )( std::size_t ) > );
+ constexpr unsigned D = 12;
+ constexpr std::uint64_t all = 3 * ( ( std::uint64_t( 1 ) << ( D + 1 ) ) -
+                                     1 );
+ for( const unsigned p : { 1u , 2u , 4u , 8u } ) {
+  const std::string tag = ", p " + std::to_string( p );
+  {  // the MultiQueue, ended by the count of the scheme
+   MQ q( p , 7 );
+   PendingCount pending( 3 );
+   for( unsigned r = 0 ; r < 3 ; ++r )
+    q.push( p , 0 , {} , 0u );
+   std::atomic< std::uint64_t > done{ 0 };
+   std::atomic< bool > over{ false };
+   run_workers( static_cast< Executor * >( nullptr ) , p ,
+                [ & ]( unsigned i ) {
+    std::vector< typename MQ::entry_type > kids;
+    while( ! over.load( std::memory_order_acquire ) ) {
+     auto e = q.pop( i );
+     if( ! e ) {
+      if( pending.none() )
+       over.store( true , std::memory_order_release );
+      continue;
+      }
+     done.fetch_add( 1 , std::memory_order_relaxed );
+     kids.clear();
+     if( e->item < D )
+      for( int c = 0 ; c < 2 ; ++c )
+       kids.push_back( { e->key + 1 , e->item + 1 } );
+     ( void ) pending.replace( kids.size() );
+     q.push_all( i , kids.begin() , kids.end() );
+     }
+    } );
+   check( done.load() == all , "MultiQueuePool processes every node" +
+          tag );
+   check( q.empty() && ( q.leftovers( []( auto && ) {} ) == 0 ) ,
+          "MultiQueuePool is empty at the end" + tag );
+   for( unsigned r = 0 ; r < 5 ; ++r )
+    q.push( 0 , long( r ) , {} , r );
+   check( q.leftovers( []( auto && ) {} ) == 5 ,
+          "MultiQueuePool gives its leftovers" + tag );
+   }
+  {  // the frontier of work stealing, which tells the end itself
+   SP f( p , 7 );
+   for( unsigned r = 0 ; r < 3 ; ++r )
+    f.push( r % p , 0 , 0 , 0u );
+   std::atomic< std::uint64_t > done{ 0 };
+   std::atomic< bool > below{ false };
+   Executor ex( p );
+   f.run( ex , [ & ]( std::size_t i ) {
+    while( auto e = f.pop( i ) ) {
+     done.fetch_add( 1 , std::memory_order_relaxed );
+     if( const auto b = f.min_bound( i ) ; b && ( *b < e->bound ) )
+      below.store( true , std::memory_order_relaxed );
+     if( e->item < D )
+      for( int c = 0 ; c < 2 ; ++c )
+       f.push( i , e->key + 1 , e->bound + 1 , e->item + 1 );
+     }
+    } );
+   check( done.load() == all , "StealPool processes every node" + tag );
+   check( ! below.load() , "StealPool pops the least bound of its queue" +
+          tag );
+   check( f.empty() && ( f.leftovers( []( auto && ) {} ) == 0 ) ,
+          "StealPool is empty at the end" + tag );
+   }
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- INSTANTIATIONS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -724,6 +806,7 @@ template void test_mqa< ADS::ThreadPool >( const std::string & );
 template void test_pbnf< ADS::ThreadPool >( const std::string & );
 template void test_pase< ADS::ThreadPool >( const std::string & );
 template void test_astar_throw< ADS::ThreadPool >( const std::string & );
+template void test_pools< ADS::ThreadPool >( const std::string & );
 #ifdef PBEFS_HAS_OPENMP
  template void test_hda< ADS::OpenMPExecutor >( const std::string & );
  template void test_spa< ADS::OpenMPExecutor >( const std::string & );
@@ -732,6 +815,7 @@ template void test_astar_throw< ADS::ThreadPool >( const std::string & );
  template void test_pase< ADS::OpenMPExecutor >( const std::string & );
  template void test_astar_throw< ADS::OpenMPExecutor >(
   const std::string & );
+ template void test_pools< ADS::OpenMPExecutor >( const std::string & );
 #endif
 #ifdef PBEFS_HAS_FASTFLOW
  template void test_hda< ADS::FastFlowExecutor >( const std::string & );

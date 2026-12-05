@@ -86,7 +86,7 @@
 
 #include "PBeFS/astar/HDAStar.h"
 
-#include "ADS/concurrent/MultiQueue.h"
+#include "PBeFS/core/Pools.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -167,15 +167,14 @@ class MQAStar {
   Shared sh( f_domain , p , f_options.seed , clock );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i );
 
   {  // the root, inserted by the first worker before the start
    const State s0 = f_domain.initial_state();
    sh.h0 = Cost( f_domain.heuristic( s0 ) );
    NodeT * root = w[ 0 ]->update( s0 , Cost( 0 ) , sh.h0 , nullptr , no_op );
-   auto hd = sh.open.handle();
-   hd.push( key( f_w , root->g , root->h ) ,
-            OpenEntry< NodeT >{ root , root->g } );
+   sh.open.push( p , key( f_w , root->g , root->h ) , {} ,
+                 OpenEntry< NodeT >{ root , root->g } );
    }
 
   // the first exception of a worker ends the others and is thrown again
@@ -239,7 +238,7 @@ class MQAStar {
   }
 
  /// the OPEN list: the key, the node and its g as the item
- using Mq = ADS::MultiQueue< Key , OpenEntry< NodeT > >;
+ using Pool = MultiQueuePool< Key , OpenEntry< NodeT > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // the data shared by the workers
@@ -247,11 +246,10 @@ class MQAStar {
  struct Shared {
   Shared( const D & d , unsigned p , std::uint64_t seed ,
           const Stopwatch & c )
-   : open( 2 * std::size_t( p ) , 1 , seed ) , closed( d ) , clock( c ) {}
+   : open( p , seed ) , pending( 1 ) , closed( d ) , clock( c ) {}
 
-  Mq open;                                      // the OPEN list
-  // the entries in OPEN or being expanded
-  alignas( cache_line ) std::atomic< std::size_t > pending{ 1 };
+  Pool open;                                    // the OPEN list
+  PendingCount pending;                         // in OPEN or expanded
   Closed closed;                                // the CLOSED list
   // the incumbent, with its goal and the incumbents of an anytime search
   SharedIncumbent< Cost , GoalRecord< NodeT * ,
@@ -268,18 +266,18 @@ class MQAStar {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const MQAStar & a , Shared & s ) : f_a( a ) , f_sh( s ) {}
+  Worker( const MQAStar & a , Shared & s , unsigned i )
+   : f_a( a ) , f_sh( s ) , f_id( i ) {}
 
   // the main loop
   template< class W >
   void run( const W & w ) {
    ADS::Backoff backoff;
-   auto hd = f_sh.open.handle();
    std::vector< OpenEntry< NodeT > > fresh;
    while( ! f_sh.done.load( std::memory_order_acquire ) ) {
-    const auto e = hd.tryPop();
+    const auto e = f_sh.open.pop( f_id );
     if( ! e ) {
-     if( f_sh.pending.load( std::memory_order_acquire ) == 0 ) {
+     if( f_sh.pending.none() ) {
       f_sh.done.store( true , std::memory_order_release );
       break;
       }
@@ -292,14 +290,13 @@ class MQAStar {
      expand( w , e->item , fresh );
     // the entries of F counted and the one popped dropped in one step,
     // before the pushes, so that m never misses an entry [see line 13]
-    if( fresh.size() != 1 )
-     f_sh.pending.fetch_add( fresh.size() - 1 , std::memory_order_acq_rel );
+    ( void ) f_sh.pending.replace( fresh.size() );
     auto entries = fresh | std::views::transform(
                             [ & ]( const OpenEntry< NodeT > & x ) {
-                             return( typename Mq::Entry{
+                             return( typename Pool::entry_type{
                                       key( w , x.g , x.node->h ) ,
                                       x } ); } );
-    hd.pushAll( entries.begin() , entries.end() );
+    f_sh.open.push_all( f_id , entries.begin() , entries.end() );
     }
    }
 
@@ -377,6 +374,7 @@ class MQAStar {
 
   const MQAStar & f_a;                          // the search
   Shared & f_sh;                                // the shared data
+  unsigned f_id;                                // the index of the worker
   typename Closed::Local f_local;               // the nodes it allocated
   std::vector< typename Closed::Successor > f_succ;  // of the expansion
   SearchStats f_st;                             // its counters

@@ -90,7 +90,7 @@
 
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
-#include "ADS/concurrent/MultiQueue.h"
+#include "PBeFS/core/Pools.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -190,14 +190,15 @@ class MultiQueueBranchAndBound {
 
  private:
 
- // a node in the queue: the node and its depth, its bound beside them
+ // a node in the pool: the node, its bound and its depth, its key beside
+ // them
  struct Held {
   Node node;          // the node
   Value bound;        // its bound, in the minimization
   unsigned depth;     // its depth in the tree
   };
 
- using Mq = ADS::MultiQueue< Value , Held >;
+ using Pool = MultiQueuePool< Value , Held >;
  using Item = typename BBQueue< Node , Value >::Item;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -213,15 +214,15 @@ class MultiQueueBranchAndBound {
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   Shared sh( p , start , f_options.seed );
   {
-   auto hd = sh.q.handle();
    std::size_t n = 0;
    for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) ) {
     const Value key = detail::bb_key( f_p , l.node , l.bound , l.depth ,
                                        f_options.selection );
-    hd.push( key , Held{ std::move( l.node ) , l.bound , l.depth } );
+    sh.q.push( p , key , {} ,
+              Held{ std::move( l.node ) , l.bound , l.depth } );
     ++n;
     }
-   sh.held.store( n );
+   sh.held.set( n );
    }
 
   std::vector< std::unique_ptr< Worker > > w( p );
@@ -237,10 +238,10 @@ class MultiQueueBranchAndBound {
    sol.stats.add( x->f_st );
    fr.merge( std::move( x->f_fr ) );
    }
-  auto hd = sh.q.handle();
-  for( auto e = hd.tryPop() ; e ; e = hd.tryPop() )
-   fr.add( std::move( e->item.node ) , e->item.bound , e->item.depth ,
+  sh.q.leftovers( [ & ]( auto && e ) {
+   fr.add( std::move( e.item.node ) , e.item.bound , e.item.depth ,
            BBLeafKind::open );
+   } );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
                           sh.time.load() , f_options );
   sol.stats.seconds = clock.seconds();
@@ -254,12 +255,11 @@ class MultiQueueBranchAndBound {
  struct Shared {
 
   Shared( unsigned np , Value z , std::uint64_t seed )
-   : q( 2 * std::size_t( np ) , 1 , seed ) , inc( z ) {}
+   : q( np , seed ) , inc( z ) {}
 
-  Mq q;                                         // the open nodes
+  Pool q;                                       // the open nodes
   BBIncumbent< Node , Value > inc;              // the incumbent
-  // the nodes in q or held by a worker
-  alignas( cache_line ) std::atomic< std::size_t > held{ 0 };
+  PendingCount held;                            // in q or held by a worker
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
   alignas( cache_line ) std::atomic< bool > done{ false };
   std::atomic< bool > limit{ false };           // stopped by a limit
@@ -281,11 +281,10 @@ class MultiQueueBranchAndBound {
    auto w = detail::bb_worker( f_a.f_p , i );
    const auto & o = f_a.f_options;
    const Selection sel = o.selection;
-   auto hd = f_sh.q.handle();
    ADS::Backoff backoff;
    std::optional< Item > dive;               // the node of the dive
    std::vector< Item > kids;                 // the children of a node
-   std::vector< typename Mq::Entry > out;    // the children pushed
+   std::vector< typename Pool::entry_type > out;  // the children pushed
    const auto inc = [ & ] { return( f_sh.inc.value() ); };
    const auto improve = [ & ]( Value v , const Node & n ) {
     return( f_sh.inc.template improve< P >( v , n , o ) );
@@ -298,9 +297,9 @@ class MultiQueueBranchAndBound {
      dive.reset();
      }
     else {
-     auto e = hd.tryPop();
+     auto e = f_sh.q.pop( i );
      if( ! e ) {
-      if( f_sh.held.load( std::memory_order_acquire ) == 0 ) {
+      if( f_sh.held.none() ) {
        f_sh.done.store( true , std::memory_order_release );
        break;
        }
@@ -312,7 +311,7 @@ class MultiQueueBranchAndBound {
       f_fr.add( std::move( e->item.node ) , e->item.bound , e->item.depth ,
                 BBLeafKind::pruned );
       ++f_st.pruned_extracted;
-      f_sh.held.fetch_sub( 1 , std::memory_order_acq_rel );
+      f_sh.held.drop();
       continue;
       }
      it.emplace( Item{ std::move( e->item.node ) , e->item.bound ,
@@ -342,20 +341,16 @@ class MultiQueueBranchAndBound {
      if( j == k )
       dive.emplace( std::move( kids[ j ] ) );
      else
-      out.push_back( typename Mq::Entry{
+      out.push_back( typename Pool::entry_type{
        detail::bb_key( f_a.f_p , kids[ j ].node , kids[ j ].bound ,
                        kids[ j ].depth , sel ) ,
        Held{ std::move( kids[ j ].node ) , kids[ j ].bound ,
              kids[ j ].depth } } );
     // the children counted and the node processed dropped in one step,
     // before the pushes, so that held never misses a node [see line 16]
-    if( kids.size() != 1 ) {
-     const std::size_t m = f_sh.held.fetch_add( kids.size() - 1 ,
-                                                std::memory_order_acq_rel );
-     f_st.max_open = std::max( f_st.max_open , m + kids.size() - 1 );
-     }
-    hd.pushAll( std::make_move_iterator( out.begin() ) ,
-                std::make_move_iterator( out.end() ) );
+    f_st.max_open = std::max( f_st.max_open ,
+                              f_sh.held.replace( kids.size() ) );
+    f_sh.q.push_all( i , out.begin() , out.end() );
     }
    if( dive )                          // stopped by a limit of another
     f_fr.add( std::move( dive->node ) , dive->bound , dive->depth ,

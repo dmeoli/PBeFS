@@ -8,8 +8,9 @@ problem), [`include/PBeFS/astar/Solution.h`][Solution.h] (`Solution`,
 (`ParallelParams`,
 `run_workers`, `pin_worker`),
 [`include/PBeFS/core/Incumbent.h`][Incumbent.h] (`SharedIncumbent`,
-`GoalRecord`), [`include/PBeFS/astar/HDAStar.h`][HDAStar.h]
-(`ParallelOptions`)]
+`GoalRecord`), [`include/PBeFS/core/Pools.h`][Pools.h] (`WorkPool`,
+`ChoosingPool`, `NoBound`, `MultiQueuePool`, `StealPool`, `PendingCount`),
+[`include/PBeFS/astar/HDAStar.h`][HDAStar.h] (`ParallelOptions`)]
 
 We are concerned with finding a path of least cost from an initial state
 to a goal state of a graph that is far too "large" to be written down,
@@ -302,7 +303,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:69`][Solution.h:69]), which all the searches fill. They
+([`Solution.h:71`][Solution.h:71]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -889,7 +890,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:156`][Solution.h:156]), whose fields are those of
+([`Solution.h:202`][Solution.h:202]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. `Status` is the name, for the searches of a domain, of the
 enumeration `Outcome` of [`Result.h`][Result.h], which the B&B of
@@ -914,7 +915,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:156`][Solution.h:156]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:202`][Solution.h:202]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -929,7 +930,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:191`][Solution.h:191]), in Table 1.5. The first is a limit on the
+([`Solution.h:237`][Solution.h:237]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -964,7 +965,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:191`][Solution.h:191]) and of `ParallelParams`
+([`Solution.h:237`][Solution.h:237]) and of `ParallelParams`
 ([`SearchUtils.h:105`][SearchUtils.h:105]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1110,6 +1111,34 @@ HDA$^*$, SPA$^*$, MQA$^*$, PBNF, TDS, PSDD and the parallel schemes of the
 branch-and-bound share their incumbent in this way, whereas PA$^*$SE and
 ePA$^*$SE, which hold all their shared data under one lock, and
 `FarmAStar`, whose master alone writes the incumbent, keep a plain value.
+
+The schemes whose open nodes are in one pool shared by the workers reach it
+through the concept `WorkPool` ([`Pools.h`][Pools.h]), i.e., through
+`push( w , k , b , x )`, which puts in the item $x$ of key $k$ and bound $b$
+(the key orders the pool, the bound prunes, and they differ in the
+branch-and-bound except in best-first), `pop( w )`, which may find nothing,
+`min_bound( w )`, the least bound that the worker $w$ sees if the pool knows
+it, `size()`, `drain( w , f )`, which takes out the entries of $w$ that the
+incumbent prunes (each the entry of the queue of ADS beneath, with the key,
+the item and the bound, the bound being an empty `NoBound` in a pool that
+keeps none), and `leftovers( f )`, which gives the entries left once the
+workers have returned, so that a search stopped by a limit keeps them as
+open leaves. The index $w$ is that of the worker, and the index $p$ that of
+the caller outside the workers, which puts the first nodes in. A pool that
+lets the caller choose at a pop (among the best entries, or among the
+workers to rob) models the capability `ChoosingPool`, which a scheme reads
+with `if constexpr`. The library has two pools: `MultiQueuePool`, the
+MultiQueue of [§8.6](08-shared-memory.md#sec-8-6) with the handles of the
+workers kept inside, whose entries are a key and an item (a pop moves the
+item once, and the branch-and-bound keeps the bound of a node in the item),
+and `StealPool`, the queues with steals of
+[§13.9](13-branch-and-bound.md#sec-13-9). A pool that does not tell when the
+search is over (the MultiQueue) leaves it to a `PendingCount` of the scheme,
+i.e., the number of the nodes in the pool or held by a worker, which a
+worker that makes $k$ nodes of the one it processed changes by $k - 1$ in
+one atomic addition before pushing them (`replace( k )`, nothing when
+$k = 1$), and which ends the search when it is zero and a pop finds nothing;
+MQA$^*$ and the MultiQueue of the branch-and-bound share both.
 
 We give the parameters of the parallel searches in `ParallelParams`
 ([`SearchUtils.h:105`][SearchUtils.h:105], Table 1.5). Besides the number of
@@ -1527,6 +1556,7 @@ returns the cost of A$^*$ on such grids.
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
+[Pools.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Pools.h
 [ProblemModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ProblemModel.h
 [Result.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Result.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
@@ -1541,9 +1571,9 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:86]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L86
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:156]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L156
-[Solution.h:191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L191
-[Solution.h:69]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L69
+[Solution.h:202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L202
+[Solution.h:237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L237
+[Solution.h:71]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L71
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

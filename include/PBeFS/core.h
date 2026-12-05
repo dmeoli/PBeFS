@@ -32,6 +32,8 @@
 
 #include "PBeFS/core/ModelEvents.h"
 
+#include "PBeFS/core/Pools.h"
+
 #include "PBeFS/core/Result.h"
 
 #include "PBeFS/core/SearchModel.h"

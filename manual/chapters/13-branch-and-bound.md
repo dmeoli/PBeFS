@@ -1485,8 +1485,10 @@ no lock (the concept `MultiQueueValue`,
 [`MultiQueueBranchAndBound.h:110`][MultiQueueBranchAndBound.h:110]), since the
 MultiQueue keeps the least key of each queue in an atomic word that the pops
 read without the lock. Similarly, the counter of the evaluations, which each
-worker would update, is touched only when a node limit is set. In the code $m$
-is the counter `held`, and line 16 is one atomic addition of $|K| - 1$ (a
+worker would update, is touched only when a node limit is set. In the code Q is
+a `MultiQueuePool` and $m$ the `PendingCount` `held`
+([§1.6](01-introduction.md#sec-1-6)), and line 16 is one atomic addition of
+$|K| - 1$ (a
 subtraction of 1 when $K = \emptyset$, in the modular arithmetic of the
 unsigned counter), made before the operation `pushAll` that moves the nodes of
 $K$ but $d$ into one queue under its lock (with one child, which replaces the
@@ -1883,7 +1885,9 @@ queues of Hendler and Shavit [[36]](Z-bibliography.md#ref-36)), and a worker
 then typically stays in its part of the tree. We expect this to pay off when
 moving its evaluator to a "distant" node is "costly" (e.g., when the evaluator
 applies and undoes the branchings along the path from the root), whereas the
-nodes of the distributed queues land on any worker.
+nodes of the distributed queues land on any worker. The queues are a
+`StealPool` ([§1.6](01-introduction.md#sec-1-6)), which tells the end itself:
+a pop that finds nothing means that no worker holds a node.
 
 **Algorithm 13.13** (The work stealing).
 

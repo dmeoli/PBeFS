@@ -28,6 +28,7 @@
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
  *     test astar-throw-thread | astar-throw-openmp
+ *     test pools-thread | pools-openmp
  *     test pida-thread | pida-openmp | pida-fastflow
  *     test bfs | batch | psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
@@ -238,6 +239,7 @@ static const std::vector< Case > cases = {
  { "pbnf-options" , "-" , test_pbnf_options< ADS::ThreadPool > } ,
  { "pase-thread" , "-" , test_pase< ADS::ThreadPool > } ,
  { "astar-throw-thread" , "-" , test_astar_throw< ADS::ThreadPool > } ,
+ { "pools-thread" , "-" , test_pools< ADS::ThreadPool > } ,
  { "pida-thread" , "-" , test_pida< ADS::ThreadPool > } ,
  { "permutation" , "-" , test_permutation } ,
  { "abstraction" , "-" , test_abstraction } ,
@@ -328,6 +330,7 @@ static const std::vector< Case > cases = {
   { "pase-openmp" , "openmp" , test_pase< ADS::OpenMPExecutor > } ,
   { "astar-throw-openmp" , "openmp" ,
     test_astar_throw< ADS::OpenMPExecutor > } ,
+  { "pools-openmp" , "openmp" , test_pools< ADS::OpenMPExecutor > } ,
   { "edge-openmp" , "openmp" , test_edge_parallel< ADS::OpenMPExecutor > } ,
   { "moa-openmp" , "openmp" , test_moa_openmp } ,
   { "oversub-openmp" , "openmp" ,

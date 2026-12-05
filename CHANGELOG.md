@@ -1234,6 +1234,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes the line that the workers read at each pruning test (a static
   assertion checks the layout); the order of the values is a template
   parameter, std::less by default; section 1.6 of the manual
+- the pools of the parallel schemes in core/Pools.h: the concept WorkPool
+  (push( w , k , b , x ) with the key and the bound apart, pop( w ),
+  min_bound( w ), size(), empty(), drain( w , f ), leftovers( f )), the
+  capability ChoosingPool, NoBound, PendingCount (the open nodes counted
+  by a scheme whose pool does not tell the end), MultiQueuePool (the
+  MultiQueue of ADS with the handles of the workers inside, whose entries
+  are those of the MultiQueue, so that a pop moves the item once) and
+  StealPool (its frontier of work stealing); MQAStar and
+  MultiQueueBranchAndBound share MultiQueuePool and PendingCount instead
+  of a copy each of the counter, and StealingBranchAndBound runs on
+  StealPool; every counter unchanged; the cases pools-thread and
+  pools-openmp of the tester; sections 1.6, 8.6, 13.8 and 13.9 of the
+  manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

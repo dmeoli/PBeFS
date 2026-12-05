@@ -13,9 +13,12 @@
  *                pancake | topspin | knapsack               (8puzzle)
  *     --heur     h1 | h2 (8puzzle), h2 | 555 (15puzzle), none | korf
  *                (rubik), none | pdb (hanoi)                (h2, none)
- *     --algo     astar | idastar | spa | hda | pbnf | pase | farm for the
- *                Domains, bb | bb-shared | bb-dist for knapsack
- *                                                           (astar, bb)
+ *     --algo     a search of Factory.h (astar, bfs, ida or idastar,
+ *                rbfs, fringe, hda, spa, mqa, safepbnf or pbnf, tds;
+ *                those with no observer write no events), pase or farm
+ *                for the Domains, a scheme of BranchAndBoundScheme.h
+ *                (bb, bb-shared and bb-dist aliases of sequential,
+ *                shared and distributed) for knapsack       (astar, bb)
  *     --threads  <workers of the parallel searches>         (1)
  *     --board    <tiles of the start, the blank 0, row by row>
  *     --instance <line of data/15-puzzle/korf100.txt or of
@@ -106,6 +109,8 @@
 #include <unordered_map>
 
 #include <vector>
+
+#include "PBeFS/Factory.h"
 
 #include "PBeFS/astar/AStar.h"
 
@@ -400,53 +405,31 @@ static void run( const D & d )
  o.threads = unsigned( number( "threads" ) );
  o.node_limit = std::size_t( number( "limit" ) );
  const auto solve = [ & ]( auto && s ) {
-  s.set_observer( rec );
+  if constexpr( requires { s.set_observer( rec ); } )
+   s.set_observer( rec );
   return( s.solve() );
   };
  Solution< state_t< D > , cost_t< D > > sol;
- if( a == "astar" )
-  sol = solve( AStar< D , search_open_t< D > , ClosedSlots::index , R >(
-                d , o ) );
+ if( a == "farm" )
+  sol = solve( FarmAStar< D , ADS::ThreadPool , Open , R >( d , o ) );
  else
-  if( a == "idastar" )
-   sol = solve( IDAStar< D , R >( d , o ) );
-  else
-   if( a == "spa" )
-    sol = solve( SPAStar< D , ADS::ThreadPool , Open , R >( d , o ) );
+  if( a == "pase" ) {
+   if constexpr( PairwiseDomain< D > ) {
+    PASEOptions po;
+    static_cast< ParallelOptions & >( po ) = o;
+    sol = solve( PASE< D , ADS::ThreadPool , R >( d , po ) );
+    }
    else
-    if( a == "hda" ) {
-     const StateHashDistribution< D > z( d );
-     sol = solve( HDAStar< D , StateHashDistribution< D > , ADS::ThreadPool ,
-                           search_open_t< D > ,
-                           ADS::ChannelsOf< ADS::ThreadPool > ,
-                           ClosedSlots::index , R >( d , z , o ) );
-     }
-    else
-     if( a == "farm" )
-      sol = solve( FarmAStar< D , ADS::ThreadPool , Open , R >( d , o ) );
-     else
-      if( a == "pbnf" ) {
-       if constexpr( NBlockDomain< D > ) {
-        PBNFOptions po;
-        static_cast< ParallelOptions & >( po ) = o;
-        sol = solve( SafePBNF< D , ADS::ThreadPool , Open , R >( d , po ) );
-        }
-       else
-        throw( std::invalid_argument( "PBNF takes the puzzles and the "
-                                      "grid" ) );
-       }
-      else
-       if( a == "pase" ) {
-        if constexpr( PairwiseDomain< D > ) {
-         PASEOptions po;
-         static_cast< ParallelOptions & >( po ) = o;
-         sol = solve( PASE< D , ADS::ThreadPool , R >( d , po ) );
-         }
-        else
-         throw( std::invalid_argument( "PA*SE takes the puzzles" ) );
-        }
-       else
-        throw( std::invalid_argument( "unknown --algo " + a ) );
+    throw( std::invalid_argument( "PA*SE takes the puzzles" ) );
+   }
+  else {  // the searches by name [see Factory.h], idastar and pbnf aliases
+   const ParamSource ps( ParamSource::pairs{
+                          { "threads" , std::to_string( o.threads ) } ,
+                          { "node_limit" , std::to_string( o.node_limit ) } } ,
+                         true );
+   sol = search_by_name< D , ADS::ThreadPool , R >( d , a == "idastar" ?
+                          "ida" : a == "pbnf" ? "safepbnf" : a , ps , solve );
+   }
  std::ostringstream os;
  os << a << ": " << ( sol.solved() ? "solved" : "not solved" ) << ", cost "
     << sol.cost << ", expanded " << sol.stats.expanded << ", generated "
@@ -762,23 +745,19 @@ static void run_knapsack( void )
  o.threads = unsigned( number( "threads" ) );
  o.node_limit = std::size_t( number( "limit" ) );
  const auto solve = [ & ]( auto && s ) {
-  s.set_observer( rec );
+  if constexpr( requires { s.set_observer( rec ); } )
+   s.set_observer( rec );
   return( s.solve() );
   };
  BBSolution< Knapsack::node_type , double > sol;
- if( a == "bb" )
-  sol = solve( BranchAndBoundSearch< Knapsack , R >( kp , o ) );
- else
-  if( a == "bb-shared" )
-   sol = solve( SharedBranchAndBound< Knapsack , ADS::ThreadPool , R >( kp ,
-                                                                       o ) );
-  else
-   if( a == "bb-dist" )
-    sol = solve( DistributedBranchAndBound< Knapsack , ADS::ThreadPool ,
-                                            R >( kp , o ) );
-   else
-    throw( std::invalid_argument( "the knapsack takes bb, bb-shared and "
-                                  "bb-dist" ) );
+ // the schemes by name [see BranchAndBoundScheme.h], bb, bb-shared and
+ // bb-dist the aliases of sequential, shared and distributed
+ const ParamSource ps( ParamSource::pairs{
+                        { "threads" , std::to_string( o.threads ) } ,
+                        { "node_limit" , std::to_string( o.node_limit ) } } );
+ sol = search_by_name< Knapsack , ADS::ThreadPool , R >( kp , a == "bb" ?
+        "sequential" : a == "bb-shared" ? "shared" : a == "bb-dist" ?
+        "distributed" : a , ps , solve );
  std::ostringstream os;
  os << a << ": value " << sol.value << " (optimum " << kp.optimum()
     << "), evaluated " << sol.stats.evaluated << ", branched "

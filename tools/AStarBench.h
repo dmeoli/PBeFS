@@ -36,6 +36,8 @@
 
 #include <cstdlib>
 
+#include <filesystem>
+
 #include <fstream>
 
 #include <iostream>
@@ -47,6 +49,8 @@
 #include <memory>
 
 #include <random>
+
+#include <set>
 
 #include <sstream>
 
@@ -224,7 +228,16 @@ inline std::map< std::string , std::string > opt = {
  { "check" , "1" } , { "coalesce" , "1" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
- { "symstats" , "0" } };
+ { "symstats" , "0" } , { "params" , "" } };
+
+// the flags that are aliases of the parameters of ParallelOptions [see
+// Params.h], each with the name of its parameter
+inline const std::pair< std::string , std::string > c_alias[] = {
+ { "threads" , "threads" } , { "batch" , "batch" } ,
+ { "flush" , "flush_period" } , { "limit" , "node_limit" } ,
+ { "expect" , "expected_nodes" } , { "gengoal" , "goal_at_generation" } ,
+ { "weight" , "weight" } , { "dd" , "drop_duplicates" } ,
+ { "anytime" , "anytime" } };
 
 inline int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -298,23 +311,55 @@ inline std::string weight_option( void )
          ( a == "hdgbfs" ) ? "inf" : "1" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the parallel options from the command line
+// the parallel options from the command line: the file of --params, then
+// the flags that are aliases of the parameters [see c_alias], the weight
+// and the goal test at the generation by the search and the domain when
+// they are not given
 
 inline ParallelOptions parallel_options( void )
 {
  ParallelOptions o;
- o.threads = unsigned( std::stoul( opt[ "threads" ] ) );
- o.batch = std::stoul( opt[ "batch" ] );
- o.flush_period = unsigned( std::stoul( opt[ "flush" ] ) );
- o.node_limit = std::stoul( opt[ "limit" ] );
- o.expected_nodes = std::stoul( opt[ "expect" ] );
- o.goal_at_generation = opt[ "gengoal" ].empty() ? opt[ "domain" ] ==
-                        "planning" : opt[ "gengoal" ] == "1";
- o.weight = std::stod( weight_option() );
- o.drop_duplicates = opt[ "dd" ] == "1";
- o.anytime = opt[ "anytime" ] == "1";
+ ParamSource ps{ std::filesystem::path( opt[ "params" ] ) };
+ for( const auto & [ flag , name ] : c_alias )
+  if( flag == "weight" )
+   ps.values.emplace_back( name , weight_option() );
+  else
+   if( flag == "gengoal" )
+    ps.values.emplace_back( name , opt[ flag ].empty() ?
+                            ( opt[ "domain" ] == "planning" ? "1" : "0" ) :
+                            opt[ flag ] );
+   else
+    ps.values.emplace_back( name , opt[ flag ] );
+ read_params( o , ps );
  return( o );
  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the flags of c_alias not given from the values of the file of --params,
+// if any, that are not the defaults of ParallelOptions (those leave the
+// defaults of the tool, e.g., the weight of the greedy searches), so that
+// the columns of a run print them
+
+inline void params_to_flags( const std::set< std::string > & given )
+{
+ if( opt[ "params" ].empty() )
+  return;
+ ParallelOptions po;
+ read_params( po , std::filesystem::path( opt[ "params" ] ) );
+ std::map< std::string_view , std::string > d;
+ for_each_param( ParallelOptions() , [ & ]( std::string_view n ,
+                                            const std::string & v ,
+                                            std::string_view ) {
+  d[ n ] = v;
+  } );
+ for_each_param( po , [ & ]( std::string_view n , const std::string & v ,
+                             std::string_view ) {
+  for( const auto & [ flag , name ] : c_alias )
+   if( ( name == n ) && ( v != d[ n ] ) && ! given.count( flag ) )
+    opt[ flag ] = v == "true" ? "1" : v == "false" ? "0" : v;
+  } );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the layout of the nodes and of CLOSED of --layout
 

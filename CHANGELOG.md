@@ -88,6 +88,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sequential search runs, the GIF knapsack-bnb in the README, the tests
   test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
   manual
+- the tools on the parameters by name: in AStarBench and
+  BranchAndBoundBench the flags of the options are aliases of their
+  parameters, read after the new --params <file>, and --help of
+  BranchAndBoundBench lists the schemes; TraceSearch and PDBBench take by
+  --algo every search of Factory.h (TraceSearch also every scheme for the
+  knapsack, bb, bb-shared and bb-dist kept as aliases); section 1.6 of the
+  manual
 - the parameters of the searches read by their names (core/Params.h): the
   table params< O > of each options type (name, member and description,
   those of its bases included), set_param(), read_params() on a file of

@@ -178,6 +178,8 @@
  *     --diag    <repetitions of the check of the diagonal
  *               motions of nav2d>                          (1)
  *     --limit   <nodes per worker>                         (none)
+ *     --params  <file of the parameters of ParallelOptions, read before
+ *               the flags given [see Params.h]>             (none)
  *     --expect  <nodes expected per worker>               (unknown)
  *     --repeat  <runs of each instance>                    (1)
  *     --episodes <episodes after the first of lpaworld>    (100)
@@ -1263,6 +1265,7 @@ int main( int argc , char * argv[] )
  int ret = 0;
  try {
   bool header = false;
+  std::set< std::string > given;              // the flags given
   for( int i = 1 ; i < argc ; ++i ) {
    std::string a = argv[ i ];
    if( a == "--header" ) {
@@ -1273,12 +1276,15 @@ int main( int argc , char * argv[] )
        ( i + 1 >= argc ) )
     throw( std::invalid_argument( "bad option " + a ) );
    opt[ a.substr( 2 ) ] = argv[ ++i ];
+   given.insert( a.substr( 2 ) );
    }
   #ifdef PBEFS_BENCH_MPI
    int np;
    MPI_Comm_size( MPI_COMM_WORLD , & np );
    opt[ "threads" ] = std::to_string( np );
+   given.insert( "threads" );
   #endif
+  params_to_flags( given );
   const std::string & d = opt[ "domain" ];
   if( header && ( rank == 0 ) ) {
    if( d == "lpaworld" )

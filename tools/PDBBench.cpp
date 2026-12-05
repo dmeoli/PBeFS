@@ -33,9 +33,10 @@
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
- *     --algo     astar | ida | hda; astar | astar-layers | ddd | pema |
- *                sddd in the mode layers                   (astar)
- *     --threads  <workers of HDA*, pema and sddd>          (1)
+ *     --algo     a search of Factory.h (astar, ida, hda, ...; hda on
+ *                the Zobrist distribution); astar | astar-layers | ddd |
+ *                pema | sddd in the mode layers            (astar)
+ *     --threads  <workers of the parallel searches, pema and sddd> (1)
  *     --dive     0 | 1  the bucket of largest g first in sddd (1)
  *     --dir      <directory of the files of ddd and pema>  (temporary)
  *     --limit    <nodes, expansions for IDA*, of a run>    (none)
@@ -111,6 +112,8 @@
 #include <utility>
 
 #include <vector>
+
+#include "PBeFS/Factory.h"
 
 #include "PBeFS/astar/AStar.h"
 
@@ -249,25 +252,20 @@ static void print( int id , const S & s )
 template< class D >
 static void solve( int id , const D & d )
 {
- SearchOptions so;
- so.node_limit = std::stoul( opt[ "limit" ] );
+ // hda on the Zobrist distribution, the others by name [see Factory.h]
+ const ParamSource ps( ParamSource::pairs{ { "node_limit" , opt[ "limit" ] } ,
+                                           { "threads" , opt[ "threads" ] } } ,
+                       true );
  for( int r = std::stoi( opt[ "repeat" ] ) ; r > 0 ; --r )
-  if( opt[ "algo" ] == "astar" )
-   print( id , AStar< D >( d , so ).solve() );
+  if( opt[ "algo" ] == "hda" ) {
+   ParallelOptions po;
+   read_params( po , ps );
+   const ZobristDistribution< D > z( d );
+   print( id , HDAStar< D , ZobristDistribution< D > , ADS::ThreadPool >(
+                d , z , po ).solve() );
+   }
   else
-   if( opt[ "algo" ] == "ida" )
-    print( id , IDAStar< D >( d , so ).solve() );
-   else
-    if( opt[ "algo" ] == "hda" ) {
-     ParallelOptions po;
-     static_cast< SearchOptions & >( po ) = so;
-     po.threads = unsigned( std::stoul( opt[ "threads" ] ) );
-     const ZobristDistribution< D > z( d );
-     print( id , HDAStar< D , ZobristDistribution< D > , ADS::ThreadPool >(
-                  d , z , po ).solve() );
-     }
-    else
-     throw( std::invalid_argument( "unknown search " + opt[ "algo" ] ) );
+   print( id , run_by_name( d , opt[ "algo" ] , ps ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

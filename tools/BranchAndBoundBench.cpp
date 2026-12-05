@@ -31,10 +31,11 @@
  *               instances in it, with values long)
  *     --values  double | long     the values of the knapsack (double)
  *     --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
- *     --algo    sequential | shared | distributed | deterministic |
- *               selfsplit | stealing | multiqueue | depthbounded |
- *               budget | stackstealing | ordered | farm | ivm |
- *               affinity (sequential), or mpi | hub with MPI
+ *     --algo    a scheme (listed by --help: sequential, shared, ...,
+ *               affinity) | farm | ivm (sequential), or mpi | hub with
+ *               MPI
+ *     --params  <file of the parameters of the options, read before the
+ *               flags given [see Params.h]>                (none)
  *     --runtime thread | openmp | fastflow                 (thread)
  *     --select  best_first | depth_first | breadth_first |
  *               best_estimate | plunging                   (best_first)
@@ -152,6 +153,8 @@
 
 #include <cstdlib>
 
+#include <filesystem>
+
 #include <iostream>
 
 #include <map>
@@ -159,6 +162,8 @@
 #include <numeric>
 
 #include <optional>
+
+#include <set>
 
 #include <random>
 
@@ -191,8 +196,8 @@
 #ifdef PBEFS_BENCH_MPI
  #include "PBeFS/bnb/MPIHubBranchAndBound.h"
 #else
+ #include "PBeFS/Factory.h"
  #include "PBeFS/bnb/BBCheckpoint.h"
- #include "PBeFS/bnb/BranchAndBoundScheme.h"
  #include "PBeFS/bnb/IncrementalBranchAndBound.h"
  #include "PBeFS/bnb/IntervalBranchAndBound.h"
  #ifdef PBEFS_HAS_OPENMP
@@ -230,10 +235,11 @@ static const char * const c_usage = R"(Usage:
               instances in it, with values long)
     --values  double | long     the values of the knapsack (double)
     --ids     <a-b,c,...>  the seeds, or the instances of Taillard (1)
-    --algo    sequential | shared | distributed | deterministic |
-              selfsplit | stealing | multiqueue | depthbounded |
-              budget | stackstealing | ordered | farm | ivm |
-              affinity (sequential), or mpi | hub with MPI
+    --algo    a scheme (listed below: sequential, shared, ...,
+              affinity) | farm | ivm (sequential), or mpi | hub with
+              MPI
+    --params  <file of the parameters of the options, read before the
+              flags given>                               (none)
     --runtime thread | openmp | fastflow                 (thread)
     --select  best_first | depth_first | breadth_first |
               best_estimate | plunging                   (best_first)
@@ -308,7 +314,22 @@ static std::map< std::string , std::string > opt = {
  { "kbranch" , "binary" } , { "ties_by_depth" , "1" } ,
  { "locality-select" , "0" } , { "locality-count" , "0" } ,
  { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
- { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } };
+ { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } ,
+ { "params" , "" } };
+
+// the flags that are aliases of the parameters of BasicParallelBBOptions
+// [see Params.h], each with the name of its parameter
+static const std::pair< std::string , std::string > c_alias[] = {
+ { "select" , "selection" } , { "threads" , "threads" } ,
+ { "batch" , "batch" } , { "flush" , "flush_period" } , { "round" , "round" } ,
+ { "split" , "split" } , { "dive" , "split_dive" } ,
+ { "share" , "split_shared" } , { "limit" , "node_limit" } ,
+ { "spawn" , "spawn_depth" } , { "budget" , "budget" } ,
+ { "stealall" , "steal_all" } , { "discrepancy" , "discrepancy" } ,
+ { "indexed" , "indexed" } , { "prune" , "prune_level" } ,
+ { "ties_by_depth" , "ties_by_depth" } , { "racenodes" , "race_nodes" } ,
+ { "mode" , "mode" } , { "target" , "target" } ,
+ { "incumbent" , "incumbent" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -454,78 +475,41 @@ static std::vector< std::string > size_fields( void )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the options from the command line, for values of type V
-
-static Selection selection( const std::string & sel )
-{
- if( sel == "best_first" )
-  return( Selection::best_first );
- if( sel == "depth_first" )
-  return( Selection::depth_first );
- if( sel == "breadth_first" )
-  return( Selection::breadth_first );
- if( sel == "best_estimate" )
-  return( Selection::best_estimate );
- if( sel == "plunging" )
-  return( Selection::plunging );
- throw( std::invalid_argument( "unknown selection " + sel ) );
- }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the options from the command line, for values of type V; opt is the
-// optimum of the instance, if known
+// the options from the command line, for values of type V; best is the
+// optimum of the instance, if known: the file of --params, then the flags
+// that are aliases of the parameters [see c_alias], then those that are not
 
 template< class V >
 static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
                                                 std::nullopt )
 {
  BasicParallelBBOptions< V > o;
- o.selection = selection( opt[ "select" ] );
- o.threads = unsigned( std::stoul( opt[ "threads" ] ) );
- o.batch = std::stoul( opt[ "batch" ] );
- o.flush_period = unsigned( std::stoul( opt[ "flush" ] ) );
- o.round = std::stoul( opt[ "round" ] );
- o.split = std::stoul( opt[ "split" ] );
- o.split_dive = opt[ "dive" ] != "0";
- o.split_shared = opt[ "share" ] != "0";
- o.node_limit = std::stoul( opt[ "limit" ] );
- o.spawn_depth = unsigned( std::stoul( opt[ "spawn" ] ) );
- o.budget = std::stoull( opt[ "budget" ] );
- o.steal_all = opt[ "stealall" ] != "0";
- o.discrepancy = opt[ "discrepancy" ] != "0";
- o.indexed = opt[ "indexed" ] != "0";
- o.prune_level = opt[ "prune" ] != "0";
- o.ties_by_depth = opt[ "ties_by_depth" ] != "0";
+ ParamSource ps{ std::filesystem::path( opt[ "params" ] ) };
+ for( const auto & [ flag , name ] : c_alias )
+  if( ( ! opt[ flag ].empty() ) &&
+      ( ( flag != "incumbent" ) || ( opt[ flag ] != "opt" ) ) )
+   ps.values.emplace_back( name , opt[ flag ] );
+ read_params( o , ps );
  o.locality.select = opt[ "locality-select" ] != "0";
  o.locality.count = opt[ "locality-count" ] != "0";
  o.locality.abs = V( std::stod( opt[ "locality-abs" ] ) );
  o.locality.gap = std::stod( opt[ "locality-gap" ] );
  o.locality.scan = std::stoul( opt[ "locality-scan" ] );
  o.locality.locked_scan = std::stoul( opt[ "locality-locked-scan" ] );
- o.race_nodes = std::stoul( opt[ "racenodes" ] );
  if( ! opt[ "race" ].empty() ) {
   std::istringstream in( opt[ "race" ] );
   for( std::string part ; std::getline( in , part , ',' ) ; ) {
    BasicBBOptions< V > r;
-   r.selection = selection( part );
+   if( ! set_param( r , "selection" , part ) )
+    throw( std::invalid_argument( "unknown selection " + part ) );
    o.race.push_back( r );
    }
   }
- const std::string & m = opt[ "mode" ];
- o.mode = m == "decide" ? BBMode::decide :
-          m == "enumerate" ? BBMode::enumerate : BBMode::optimize;
- if( ( m != "decide" ) && ( m != "enumerate" ) && ( m != "optimize" ) )
-  throw( std::invalid_argument( "unknown mode " + m ) );
- if( ! opt[ "target" ].empty() )
-  o.target = V( std::stod( opt[ "target" ] ) );
  if( opt[ "incumbent" ] == "opt" ) {
   if( ! best )
    throw( std::invalid_argument( "no known optimum" ) );
   o.incumbent = *best;
   }
- else
-  if( ! opt[ "incumbent" ].empty() )
-   o.incumbent = V( std::stod( opt[ "incumbent" ] ) );
  return( o );
  }
 
@@ -843,6 +827,7 @@ int main( int argc , char * argv[] )
  int ret = 0;
  try {
   bool header = false;
+  std::set< std::string > given;              // the flags given
   for( int i = 1 ; i < argc ; ++i ) {
    std::string a = argv[ i ];
    if( a == "--header" ) {
@@ -850,8 +835,15 @@ int main( int argc , char * argv[] )
     continue;
     }
    if( ( a == "--help" ) || ( a == "-h" ) ) {   // the usage, and no run
-    if( rank == 0 )
+    if( rank == 0 ) {
      std::cout << c_usage;
+     #ifndef PBEFS_BENCH_MPI
+      std::cout << "\nthe schemes of --algo:";
+      for( const auto n : search_names< Knapsack >() )
+       std::cout << ' ' << n;
+      std::cout << "\n";
+     #endif
+     }
     #ifdef PBEFS_BENCH_MPI
      MPI_Finalize();
     #endif
@@ -861,12 +853,25 @@ int main( int argc , char * argv[] )
        ( i + 1 >= argc ) )
     throw( std::invalid_argument( "bad option " + a ) );
    opt[ a.substr( 2 ) ] = argv[ ++i ];
+   given.insert( a.substr( 2 ) );
    }
   #ifdef PBEFS_BENCH_MPI
    int np;
    MPI_Comm_size( MPI_COMM_WORLD , & np );
    opt[ "threads" ] = std::to_string( np );
+   given.insert( "threads" );
   #endif
+  if( ! opt[ "params" ].empty() ) {  // the flags not given from the file
+   ParallelBBOptions po;
+   read_params( po , std::filesystem::path( opt[ "params" ] ) );
+   for_each_param( po , [ & ]( std::string_view n , const std::string & v ,
+                               std::string_view ) {
+    for( const auto & [ flag , name ] : c_alias )
+     if( ( name == n ) && ! given.count( flag ) )
+      opt[ flag ] = v == "true" ? "1" : v == "false" ? "0" :
+                    v == "none" ? "" : v;
+    } );
+   }
   if( header && ( rank == 0 ) ) {
    if( opt[ "changes" ].empty() )
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"

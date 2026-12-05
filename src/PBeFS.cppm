@@ -743,7 +743,6 @@ using PBeFS_di_unipi_it::HashedBranchAndBound;
 using PBeFS_di_unipi_it::IndexedBBEvaluator;
 using PBeFS_di_unipi_it::LazyBBEvaluator;
 using PBeFS_di_unipi_it::Selection;
-using PBeFS_di_unipi_it::Sense;
 using PBeFS_di_unipi_it::bb_value_t;
 using PBeFS_di_unipi_it::branch_and_bound;
 
@@ -845,9 +844,11 @@ using PBeFS_di_unipi_it::GoalAdded;
 using PBeFS_di_unipi_it::GoalChanged;
 using PBeFS_di_unipi_it::GoalRemoved;
 using PBeFS_di_unipi_it::SearchEffect;
+using PBeFS_di_unipi_it::Sense;
 using PBeFS_di_unipi_it::StateBlocked;
 using PBeFS_di_unipi_it::StateFreed;
 using PBeFS_di_unipi_it::TargetMoved;
+using PBeFS_di_unipi_it::search_effects_of;
 using PBeFS_di_unipi_it::search_effects_v;
 using PBeFS_di_unipi_it::tell_edge;
 

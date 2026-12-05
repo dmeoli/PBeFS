@@ -841,13 +841,19 @@ struct BasicMaxClique {
  /// that tells the change to an incremental search [see
  /// IncrementalBranchAndBound], which needs strict_children: a
  /// restriction of the nodes whose clique and candidates hold both u and
- /// v, none if there is no such edge
- std::vector< Modification > remove_edge( std::size_t u , std::size_t v ) {
+ /// v, none if there is no such edge; it is built only if returned or
+ /// wanted by an observer of subject(), and the vector is empty unless
+ /// returned
+ std::vector< Modification > remove_edge( std::size_t u , std::size_t v ,
+                                          bool returned = true ) {
   std::vector< Modification > ev;
   if( ( u == v ) || ! g.edge( u , v ) )
    return( ev );
   g.adj[ u ].reset( v );
   g.adj[ v ].reset( u );
+  if( ! ( returned ||
+          f_sub.template wants< BBRegionRestricted< node_type , int > >() ) )
+   return( ev );
   ev.push_back( BBRegionRestricted< node_type , int >{
                  [ u , v ]( const node_type & n ) {
                   const auto in = [ & ]( std::size_t x ) {
@@ -859,6 +865,8 @@ struct BasicMaxClique {
                   return( in( u ) && in( v ) );
                   } } );
   detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 

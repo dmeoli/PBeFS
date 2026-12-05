@@ -265,14 +265,32 @@ class IncrementalBranchAndBound {
  /// tells the modification e of the data of the problem, which acts at the
  /// next solve()
 
- void on( Modification e ) { f_batch.told( std::move( e ) ); }
+ void on( Modification e ) {
+  if( std::holds_alternative< ADS::mod::Rebuilt >( e ) )
+   restart();
+  else
+   f_batch.told( std::move( e ) );
+  }
+
+ /// anything of the problem may have changed: the kept tree and the events
+ /// told are dropped, and the next solve() searches from the root
+
+ void on( const ADS::mod::Rebuilt & ) noexcept {
+  f_solved = false;
+  f_batch.clear();
+  }
+
+ /// on( ADS::mod::Rebuilt{} )
+
+ void restart( void ) noexcept { on( ADS::mod::Rebuilt{} ); }
 
  /// tells the event e, as an observer of a subject of ADS whose events
  /// are BBModifications [see ADS::mod::SubjectMember]: it acts at the next
  /// solve(), which searches from the root if it could not be kept
 
  template< class E >
-  requires ADS::mod::contains_v< E , BBModifications< Node , Value > >
+  requires( ADS::mod::contains_v< E , BBModifications< Node , Value > > &&
+            ! std::is_same_v< E , ADS::mod::Rebuilt > )
  void on( const E & e ) noexcept {
   try {
    f_batch.told( Modification( e ) );
@@ -429,6 +447,7 @@ class IncrementalBranchAndBound {
   const auto from = [ & ]( unsigned i ) { return( n * i / p ); };
   const bool leafwise = f_repair == BBRepair::per_leaf;
   const bool restricting = f_batch.restricting();
+  const bool objective = f_batch.changes_objective();
 
   each( p , [ & ]( unsigned i ) {
    Part & x = part[ i ];
@@ -447,8 +466,13 @@ class IncrementalBranchAndBound {
      continue;
      }
     f_batch.update( l );
-    if( restricting )
+    if( restricting ) {          // the bounds kept, the values changed
+     if( objective && Tr::finite( l.value ) ) {
+      l.value = Tr::none();
+      ++x.st.dropped;
+      }
      continue;
+     }
     if( l.kind == BBLeafKind::infeasible ) {
      l.kind = BBLeafKind::open;
      ++x.st.reopened;

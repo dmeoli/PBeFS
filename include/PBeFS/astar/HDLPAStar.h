@@ -552,6 +552,14 @@ class HDLPAStar {
 
  void on( const GoalRemoved< State > & e ) { goal_changed( e.t , false ); }
 
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & ) noexcept {
+  v_events.clear();
+  restart();
+  }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
  /// state: the target of D* Lite has moved [see HDDStarLite]
@@ -1725,6 +1733,11 @@ class HDDStarLite {
  /// the robot moved [see on( EdgeCostRaised )]
 
  void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & e ) noexcept { f_s.on( e ); }
 
  /// the most underconsistent expansions of one state in the last episode
  /// [see HDLPAStar::max_raises()]

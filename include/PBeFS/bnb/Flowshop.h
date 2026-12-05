@@ -558,23 +558,33 @@ struct BasicFlowshop {
  /// makespan of a sequence rising by at most the rise of the time and
  /// falling by at most its fall, so that the bounds hold if the time rises
  /// and fall by the fall otherwise, and the nodes are brought up to date
- /// [see update()] by the problem, which must outlive the events
+ /// [see update()] by the problem, which must outlive the events; they are
+ /// built only if returned or wanted by an observer of subject(), and the
+ /// vector is empty unless returned
 
- std::vector< Modification > set_time( int k , int j , int t ) {
+ std::vector< Modification > set_time( int k , int j , int t ,
+                                       bool returned = true ) {
   std::vector< Modification > ev;
   const int d = t - time( k , j );
   if( d == 0 )
    return( ev );
   p[ std::size_t( k ) * std::size_t( n ) + std::size_t( j ) ] = t;
   prepare();
+  if( ! ( returned ||
+          f_sub.template wants< BBObjectiveChanged< node_type , int > >() ||
+          f_sub.template wants< BBNodesUpdated< node_type > >() ) )
+   return( ev );
   ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr ,
                  [ c = std::min( d , 0 ) ]( const node_type & ) {
                   return( std::optional< int >( c ) );
-                  } } );
+                  } , d > 0 ? ADS::mod::effect::up
+                            : ADS::mod::effect::down } );
   ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & x ) {
                  update( x );
                  } } );
   detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 

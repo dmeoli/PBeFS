@@ -1483,16 +1483,41 @@ specialization of `ADS::mod::coalesce_traits` for the list above writes on
 its goal or the target): the changes of one edge become one, from the cost
 before the first to the cost after the last, typed by its net direction and
 dropped if it changes nothing; a state blocked and freed, or a goal added and
-removed, cancel; and the moves of the target become one.
+removed, cancel; and the moves of the target become one. The list ends with
+`ADS::mod::Rebuilt`, the change of anything (as `Grid::refresh()` tells, which
+reads the whole map again): a batch drops the events before it, and each
+search, by its `on( Rebuilt )` (which never throws), searches again from
+scratch at its next `solve()`, as its `restart()` does; `LPAStar` makes the
+states reached before new at their next use, in $O(1)$.
 
-The class of an event for a search, `search_effects_v< E >`, is a set of the
-bits of `SearchEffect`: `bounds_kept` (the lower bounds held by a search stay
-valid), `bounds_may_drop`, `incumbent_dropped` (the solution kept may become
-worse or infeasible), `data_only` and `forget`. An event may declare it;
-otherwise it follows from its effects, so that a rise of a cost keeps the
-lower bounds and may drop the incumbent, and a fall may drop the lower bounds
-and keeps the incumbent feasible. The events of the branch-and-bound declare
-theirs (section 13.12), and the repairs of both read it. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
+Consolidating the events by their key, as `ADS::mod::coalesceByKey()` and
+`ADS::mod::Pending` do, moves the later events of a key to the place of the
+first, and hence it is correct only when the events of different keys commute;
+otherwise the events are kept and applied in the order in which they arrive,
+as the solvers of a block-structured model process their modifications. The
+changes of the edges commute among themselves, and so do the goals with each
+other; but `HDLPAStar` applies the changes of the goals (the moves of the
+target of `HDDStarLite`) interleaved with those of the edges, and therefore
+keeps its changes in their order (section 6.9).
+
+The class of an event for a search in the sense `S` (`Sense::minimize` by
+default), `search_effects_v< E , S >`, is a set of the bits of
+`SearchEffect`: `bounds_kept` (the bounds held by a search stay valid),
+`bounds_may_drop`, `incumbent_dropped` (the solution kept may become worse or
+infeasible), `data_only` and `forget`. An event may declare it; otherwise it
+follows from its four effects and from the sense: the bounds are kept when
+the region does not grow and the objective does not move in the direction
+that improves (down in a minimization, up in a maximization), and the
+incumbent may be dropped when the region may shrink or the objective move in
+the direction that worsens, while `ADS::mod::Rebuilt` forgets everything.
+Hence a rise of a cost keeps the lower bounds and may drop the incumbent, a
+fall may drop the lower bounds, and a state freed (a region that grows) may
+drop them too. `search_effects_of( e , s )` gives the class of an event with
+the direction it carries at run time (`e.direction()`, e.g., a change of the
+objective known to rise), which a summary of a batch then uses in place of
+both directions. The events of the branch-and-bound declare theirs, but for
+the change of the objective (section 13.12), and the repairs of both read
+it. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
 these events; hence an episode is, for the caller, a batch of changes on the
 domain followed by `solve()` on each search attached to it. The
 `GraphReplanner` of the Python package keeps one of these searches on a

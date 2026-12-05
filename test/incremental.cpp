@@ -470,6 +470,44 @@ struct ModRecorder {
 // digraphs whose costs, cells, goals and robot change, by single changes
 // and by batches, against A* from scratch
 
+// LPA* and D* Lite attached to a Grid whose map is read again by
+// refresh(), which tells them ADS::mod::Rebuilt, against A* and a new
+// D* Lite
+
+static void check_rebuilt( std::uint64_t seed )
+{
+ using G = Grid< 4 , ADS::Dynamic<> >;
+ auto m = GridMap::random( 40 , 30 , 0.2 , seed , 5 );
+ G g( m , 0 , 29 , 39 , 29 );
+ LPAStar< G > lpa( g );
+ DStarLite< G > dsl( g , g.index( 39 , 29 ) , g.initial_state() );
+ g.subject().attach( lpa );
+ g.subject().attach( dsl );
+ std::mt19937_64 rng( seed );
+ int bad = 0;
+ for( int round = 0 ; round <= 5 ; ++round ) {
+  if( round > 0 ) {
+   for( int k = 0 ; k < 40 ; ++k ) {
+    const int x = int( rng() % 40 ) , y = int( rng() % 30 );
+    if( ( y != 29 ) || ( ( x != 0 ) && ( x != 39 ) ) )
+     m.set_cost( x , y , int( rng() % 6 ) );   // 0, a wall, to 5
+    }
+   g.refresh();
+   }
+  if( ! same_as_astar( g , lpa.solve() ) )
+   ++bad;
+  const auto d = dsl.solve();               // against a new D* Lite
+  const auto f = DStarLite< G >( g , g.index( 39 , 29 ) ,
+                                 g.initial_state() ).solve();
+  if( ( d.solved() != f.solved() ) ||
+      ( f.solved() && ! same_cost( d.cost , f.cost ) ) )
+   ++bad;
+  }
+ check( bad == 0 , "LPA* and D* Lite told a Rebuilt by Grid::refresh(), 6 "
+        "rounds from scratch" );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
 static void check_observers( void )
 {
  using OG = DynamicGraph< int , ADS::Dynamic<> >;
@@ -610,6 +648,7 @@ void test_lpa( const std::string & )
  check_lpa_digraphs();
  check_dstar_lite();
  check_observers();
+ check_rebuilt( 3 );
 
  const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
  for( const auto & [ s , dst ] : eight_sample( dist ) ) {

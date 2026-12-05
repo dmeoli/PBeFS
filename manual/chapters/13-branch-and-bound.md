@@ -2381,12 +2381,21 @@ observer that asks for it) is not used.
 Each event has the static effects and role of the events of ADS and its class
 for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
 13.2: `BBRegionRestricted` keeps the bounds and may drop the incumbent, a
-`BBRegionEnlarged` or a `BBObjectiveChanged` may drop the bounds (the second
-also the incumbent), a `BBBoundsInvalidated` forgets them, the events of the
-incumbent keep the bounds, and `BBNodesUpdated` changes only data; hence
-`BBBatch::restricting()`, the case (ii) of [Proposition 13.24](#prop-13-24),
-is a batch none of whose events may drop the bounds, known in $O(1)$ from the
-union of the classes of the events told. Their list is
+`BBRegionEnlarged` may drop the bounds, a `BBBoundsInvalidated` forgets them,
+the events of the incumbent keep the bounds, and `BBNodesUpdated` changes only
+data. A `BBObjectiveChanged` carries the direction of the change when the
+problem knows it (`dir`, `ADS::mod::effect::up` when no value falls, `down`
+when none rises, both by default), and its class follows from it and from the
+sense ([`search_effects_of()`][ModelEvents.h]): a rise keeps the bounds of a
+minimization, since $v' \ge v$ on every subset, and may drop its incumbent,
+and a fall does the same in a maximization; the knapsack and the flowshop
+give the direction of each change of a profit or of a time. Hence
+`BBBatch::restricting()`, the case (ii) of [Proposition 13.24](#prop-13-24)
+extended to the changes of the objective that keep the bounds, is a batch
+none of whose events may drop the bounds, known in $O(1)$ from the union of
+the classes of the events told; with `BBRepair::per_batch`, such a batch keeps
+the bounds and the infeasible leaves, and drops the values of the leaves if it
+changes the objective. Their list is
 `BBModifications< Node , V >`, and `BBModification` is its variant. A problem
 may hold a subject of ADS of that list, as the domains of section 6.8 do:
 `BasicKnapsack< V , Obs >`, `BasicMaxClique< Obs >` and `BasicFlowshop< Obs >`
@@ -2395,7 +2404,13 @@ observers, at no cost) tell the events that their setters return to the
 observers of `subject()`, and `IncrementalBranchAndBound` is such an observer
 (`kp.subject().attach( inc )`), with an `on()` for each event that never
 throws (the kept tree is dropped, and the next search is from the root, if an
-event cannot be kept). Since the incumbent follows each event as it is
+event cannot be kept). The list ends with `ADS::mod::Rebuilt`, the change of
+anything: `on( Rebuilt )` drops the kept tree and the events told, so that
+the next `solve()` searches from the root, and `restart()` is a shorthand for
+it. A setter builds its events only if it returns them (its last argument,
+`returned`, true by default) or if an observer of `subject()` wants them, so
+that with neither it changes the data and nothing else. Since the incumbent
+follows each event as it is
 reported, a batch of ADS hands these events over as they were told, and
 `BBBatch` coalesces them.
 

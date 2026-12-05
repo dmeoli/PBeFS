@@ -544,6 +544,8 @@ class LPAStar {
    f_run = & f_obs.get( "LPAStar" );
    f_run->on_start( 1 );
    }
+  if( f_rebuilt )
+   restart();
   compute();
   if( f_limit_hit )
    sol.status = Status::node_limit;
@@ -589,7 +591,7 @@ class LPAStar {
  {
   if( from == to )
    return;
-  LNode * un = f_table.find( u , f_domain.hash( u ) );
+  LNode * un = cur( f_table.find( u , f_domain.hash( u ) ) );
   if( to < from ) {
    if( ! un || ( un->g == infinite_cost< Cost >() ) )
     return;
@@ -602,7 +604,7 @@ class LPAStar {
     }
    return;
    }
-  LNode * vn = f_table.find( v , f_domain.hash( v ) );
+  LNode * vn = cur( f_table.find( v , f_domain.hash( v ) ) );
   if( vn && un && ( vn->parent == un ) )
    update_vertex( vn );
   }
@@ -634,7 +636,7 @@ class LPAStar {
 
  void goal_changed( const State & t , bool added ) {
   LNode * n = added ? node( t , Cost( f_domain.heuristic( t ) ) )
-                    : f_table.find( t , f_domain.hash( t ) );
+                    : cur( f_table.find( t , f_domain.hash( t ) ) );
   if( ! n || ( n->goal == added ) )
    return;
   if( added && ( n->gid < 0 ) ) {
@@ -650,6 +652,33 @@ class LPAStar {
    }
   enqueue( n );
   }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// forgets the last search, so that the next solve() searches from
+ /// scratch with the current costs: in O(1), each state reached before
+ /// being made new (g = rhs = ∞, no parent, h and goal read again) at its
+ /// next use
+
+ void restart( void ) {
+  f_rebuilt = false;
+  ++f_gen;
+  ++f_hv;
+  f_u.clear();
+  f_mu.clear();
+  f_gu.clear();
+  v_goals.clear();
+  v_touched.clear();
+  f_km = Cost( 0 );
+  const State s0 = f_domain.initial_state();
+  f_start = node( s0 , Cost( f_domain.heuristic( s0 ) ) );
+  f_start->rhs = Cost( 0 );
+  enqueue( f_start );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// anything of the Domain may have changed: restart() at the next solve()
+
+ void on( const ADS::mod::Rebuilt & ) noexcept { f_rebuilt = true; }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
@@ -712,6 +741,7 @@ class LPAStar {
   Cost g0;                                        // g before the solve()
   LNode * parent;
   std::uint32_t hv;                               // the version of h
+  std::uint32_t gen;                              // ... of the search
   int gid;                                        // the index of a goal
   bool inq;
   bool goal;
@@ -743,13 +773,33 @@ class LPAStar {
                                                [ & ] {
    LNode * x = f_pool.allocate();
    *x = LNode{ s , infinite_cost< Cost >() , infinite_cost< Cost >() , h ,
-               Key{} , Cost() , nullptr , f_hv , -1 , false ,
+               Key{} , Cost() , nullptr , f_hv , f_gen , -1 , false ,
                bool( f_domain.is_goal( s ) ) , false };
    return( x );
    } );
-  if( fresh && n->goal ) {
+  if( ! fresh )
+   return( cur( n ) );
+  if( n->goal ) {
    n->gid = int( v_goals.size() );
    v_goals.push_back( n );
+   }
+  return( n );
+  }
+
+ // n, made new (g = rhs = ∞, no parent, h and goal read again) if it was
+ // reached before the last restart() [see restart()]
+ LNode * cur( LNode * n ) {
+  if( n && ( n->gen != f_gen ) ) {
+   n->g = n->rhs = infinite_cost< Cost >();
+   n->parent = nullptr;
+   n->inq = n->touched = false;
+   n->gen = f_gen;
+   n->goal = bool( f_domain.is_goal( n->state ) );
+   n->gid = -1;
+   if( n->goal ) {
+    n->gid = int( v_goals.size() );
+    v_goals.push_back( n );
+    }
    }
   return( n );
   }
@@ -798,7 +848,7 @@ class LPAStar {
    n->parent = nullptr;
    f_domain.for_each_predecessor( n->state , [ & ]( const State & t ,
                                                     Cost c ) {
-    LNode * p = f_table.find( t , f_domain.hash( t ) );
+    LNode * p = cur( f_table.find( t , f_domain.hash( t ) ) );
     if( ! p )
      return;
     const Cost x = add_cost( p->g , c );
@@ -919,6 +969,8 @@ class LPAStar {
  SearchStats f_st;                                   ///< the counters
  Cost f_km = Cost( 0 );                              ///< k_m
  std::uint32_t f_hv = 0;                             ///< version of h
+ std::uint32_t f_gen = 0;                            ///< ... of the search
+ bool f_rebuilt = false;                             ///< restart() to do
  bool f_limit_hit = false;                           ///< the limit is hit
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  Observer * f_run = nullptr;               ///< the observer of a solve()
@@ -1003,6 +1055,15 @@ class DStarLite {
  /// the robot moved [see on( EdgeCostRaised )]
 
  void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// anything of the Domain may have changed: the next solve() searches
+ /// from scratch [see LPAStar::restart()]
+
+ void on( const ADS::mod::Rebuilt & e ) noexcept { f_lpa.on( e ); }
+
+ /// forgets the last search [see LPAStar::restart()]
+
+ void restart( void ) { f_lpa.restart(); }
 
  /// moves the robot to r
 

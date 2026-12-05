@@ -113,6 +113,8 @@
 
 #include <vector>
 
+#include "PBeFS/core/ModelEvents.h"
+
 #include "PBeFS/core/SearchObserver.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -132,12 +134,6 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
-
-/// the sense of the optimization
-enum class Sense {
- minimize ,     ///< the least value is sought
- maximize       ///< the largest value is sought
- };
 
 /// the order in which the open nodes are extracted
 enum class Selection {

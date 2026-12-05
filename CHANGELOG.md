@@ -37,19 +37,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the events of an observable Domain (EdgeCostRaised, EdgeCostLowered,
   StateBlocked, StateFreed, GoalAdded, GoalRemoved, TargetMoved, with
   EdgeCostChanged and GoalChanged, before in astar/Modifications.h and
-  astar/Domain.h, which include it) and their class for a search,
-  search_effects_v< E > of the bits of SearchEffect (bounds kept, bounds
-  that may drop, incumbent dropped, data only, forget), declared by an
-  event or following from its effects of ADS; the events of a B&B problem
+  astar/Domain.h, which include it), ending with ADS::mod::Rebuilt (the
+  change of anything, which Grid::refresh() tells and after which each
+  search starts from scratch, LPAStar and DStarLite by a restart() in O(1)),
+  and their class for a search in the sense S, search_effects_v< E , S > of
+  the bits of SearchEffect (bounds kept, bounds that may drop, incumbent
+  dropped, data only, forget), declared by an event or following from its
+  four effects of ADS and from the sense (Sense, before in
+  bnb/BranchAndBound.h), and search_effects_of( e , s ), which reads the
+  direction of an event that carries one; the events of a B&B problem
   declare their effects, role and class, and BBBatch::restricting() reads
-  it; sections 6.8 and 13.12 of the manual
+  it; the rule by which the events are consolidated by key only where those
+  of different keys commute; sections 6.8 and 13.12 of the manual
 - BBModifications< Node , V >, the list of ADS of the events of a B&B
   problem, of which BBModification is the variant; BasicKnapsack< V , Obs >,
   BasicMaxClique< Obs > and BasicFlowshop< Obs > (Knapsack, MaxClique and
   Flowshop their instances with ADS::NoObservers, at no cost) hold a
   subject of ADS whose observers their setters tell, and
   IncrementalBranchAndBound is such an observer, with an on() for each
-  event that never throws; BBRestartPolicy, the recompute policy of ADS of
+  event that never throws and restart(), the shorthand for on( Rebuilt );
+  BBObjectiveChanged carries the direction of the change, which the
+  knapsack and the flowshop give, so that a batch of rises of a
+  minimization keeps the bounds (BBBatch::restricting()); the setters take
+  a last argument returned, true by default, and build their events only
+  if they return them or an observer wants them; BBRestartPolicy, the recompute policy of ADS of
   its restart from the root, which set_policy() replaces, and the choice of
   an episode of HDLPAStar as a recompute policy of ADS, with the same
   decisions as before; section 13.12 of the manual

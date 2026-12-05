@@ -99,7 +99,7 @@ namespace ADS::mod
 /// time: one change per edge, typed by its net direction, the states
 /// blocked and freed and the goals added and removed cancelling in pairs,
 /// one move of the target, the no-ops dropped, in the order of the first
-/// event of each
+/// event of each; a Rebuilt drops the events before it and comes first
 
 template< class S , class C >
 struct coalesce_traits< list<
@@ -107,7 +107,7 @@ struct coalesce_traits< list<
  PBeFS_di_unipi_it::EdgeCostLowered< S , C > ,
  PBeFS_di_unipi_it::StateBlocked< S > , PBeFS_di_unipi_it::StateFreed< S > ,
  PBeFS_di_unipi_it::GoalAdded< S > , PBeFS_di_unipi_it::GoalRemoved< S > ,
- PBeFS_di_unipi_it::TargetMoved< S > > > {
+ PBeFS_di_unipi_it::TargetMoved< S > , Rebuilt > > {
 
  using L = list< PBeFS_di_unipi_it::EdgeCostRaised< S , C > ,
                  PBeFS_di_unipi_it::EdgeCostLowered< S , C > ,
@@ -115,7 +115,7 @@ struct coalesce_traits< list<
                  PBeFS_di_unipi_it::StateFreed< S > ,
                  PBeFS_di_unipi_it::GoalAdded< S > ,
                  PBeFS_di_unipi_it::GoalRemoved< S > ,
-                 PBeFS_di_unipi_it::TargetMoved< S > >;
+                 PBeFS_di_unipi_it::TargetMoved< S > , Rebuilt >;
  using Var = variant_t< L >;
 
  /// the key of an event: an edge (kind 0), a state (1), a goal (2) or the
@@ -148,6 +148,8 @@ struct coalesce_traits< list<
     return( Key{ 2 , e.t , e.t } );
    else if constexpr( std::is_same_v< E , TargetMoved< S > > )
     return( Key{ 3 , S() , S() } );
+   else if constexpr( std::is_same_v< E , Rebuilt > )
+    return( Key{ 4 , S() , S() } );
    else
     return( Key{ 0 , e.u , e.v } );
    } , x ) );
@@ -180,7 +182,20 @@ struct coalesce_traits< list<
 
  /// the net effect of the events B
  static std::vector< Var > coalesce( std::span< const Var > B ) {
-  return( coalesceByKey< L >( B , & key , & compose , KeyHash() ) );
+  // a Rebuilt makes the events before it of no use
+  std::size_t r = B.size();
+  for( std::size_t i = B.size() ; i-- > 0 ; )
+   if( std::holds_alternative< Rebuilt >( B[ i ] ) ) {
+    r = i;
+    break;
+    }
+  if( r == B.size() )
+   return( coalesceByKey< L >( B , & key , & compose , KeyHash() ) );
+  std::vector< Var > out{ Var( Rebuilt{} ) };
+  for( auto & x : coalesceByKey< L >( B.subspan( r + 1 ) , & key ,
+                                      & compose , KeyHash() ) )
+   out.push_back( std::move( x ) );
+  return( out );
   }
 
  };  // end( struct( coalesce_traits ) )

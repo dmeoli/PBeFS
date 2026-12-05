@@ -70,12 +70,22 @@
  *  event                effects        role      class for a search
  *  RegionRestricted     shrinks        Erase     bounds kept, incumbent
  *  RegionEnlarged       grows          Insert    bounds may drop
- *  ObjectiveChanged     up, down       Change    bounds may drop, incumbent
+ *  ObjectiveChanged     its direction  Change    by the direction and the
+ *                                                sense [see below]
  *  BoundsInvalidated    all            Replace   bounds may drop, forget
  *  IncumbentInvalidated up             Erase     bounds kept, incumbent
  *  IncumbentRevalued    up, down       Change    bounds kept
  *  NodesUpdated         none           Other     bounds kept, data only
+ *  ADS::mod::Rebuilt    all            Rebuild   forget
  * \endcode
+ *
+ * The class of an ObjectiveChanged follows from its direction (up, down or
+ * both when unknown) and from the sense of the problem [see
+ * search_effects_of()]: a rise keeps the bounds of a minimization and may
+ * drop its incumbent, a fall keeps those of a maximization; with both, it
+ * may drop the bounds and the incumbent. A Rebuilt says that anything may
+ * have changed: the events before it are dropped, and the search after it
+ * is from the root [see IncrementalBranchAndBound].
  *
  * so that a problem tells them through a subject of ADS to the
  * incremental search attached to it [see IncrementalBranchAndBound], and
@@ -194,17 +204,26 @@ struct BBRegionEnlarged {
 /** correction( n ), if given, returns a value \f$ \delta \f$ with
  * \f$ v'( x ) \ge v( x ) + \delta \f$ for every element \f$ x \f$ of the
  * subset of n (\f$ v'( x ) \le v( x ) + \delta \f$ for a maximization), or
- * nothing if it knows none. */
+ * nothing if it knows none. dir is the direction of the change of the
+ * values, ADS::mod::effect::up if none falls, down if none rises, both
+ * (the default) if unknown, which direction() gives to the summary of the
+ * effects of a batch, so that the class of the event for a search follows
+ * from it and from the sense [see search_effects_of()]: a rise keeps the
+ * bounds of a minimization, a fall those of a maximization. */
 
 template< class Node , class V = double >
 struct BBObjectiveChanged {
  static constexpr unsigned effects = ADS::mod::effect::up |
                                     ADS::mod::effect::down;
  static constexpr ADS::mod::Role role = ADS::mod::Role::Change;
- static constexpr unsigned search_effects = SearchEffect::bounds_may_drop |
-                                           SearchEffect::incumbent_dropped;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  BBNodeValue< Node , V > correction;            ///< the bound on the change
+ unsigned dir = effects;                        ///< the direction
+
+ /// the direction of the change [see dir]
+ [[nodiscard]] constexpr unsigned direction( void ) const noexcept {
+  return( dir );
+  }
  };
 
 /// what was learned of the subtrees where affects is true is forgotten
@@ -260,7 +279,8 @@ using BBModifications = ADS::mod::list< BBRegionRestricted< Node , V > ,
                                         BBBoundsInvalidated< Node , V > ,
                                         BBIncumbentInvalidated ,
                                         BBIncumbentRevalued< V > ,
-                                        BBNodesUpdated< Node > >;
+                                        BBNodesUpdated< Node > ,
+                                        ADS::mod::Rebuilt >;
 
 /// one of the BBModifications, the variant of ADS of their list
 
@@ -282,7 +302,8 @@ namespace detail {
   return( std::holds_alternative< BBRegionRestricted< Node , V > >( x ) ||
           std::holds_alternative< BBRegionEnlarged< Node , V > >( x ) ||
           std::holds_alternative< BBObjectiveChanged< Node , V > >( x ) ||
-          std::holds_alternative< BBBoundsInvalidated< Node , V > >( x ) );
+          std::holds_alternative< BBBoundsInvalidated< Node , V > >( x ) ||
+          std::holds_alternative< ADS::mod::Rebuilt >( x ) );
   }
 
  /// the key of an event of a batch for ADS::mod::Pending: the number of
@@ -331,6 +352,7 @@ namespace detail {
      };
    else
     a.correction = nullptr;
+   a.dir |= b.dir;
    return( BBModification< Node , V >( std::move( a ) ) );
    }
   };
@@ -365,8 +387,10 @@ namespace detail {
  * leaves at the same time, which those must then allow, and update( l )
  * applies only the NodesUpdated. restricting(), in \f$ O( 1 ) \f$ from
  * the union of the classes of the events told [see search_effects_v], is
- * true if the batch has only RegionRestricted, incumbent events and
- * NodesUpdated, the case of Proposition 13.24 (ii) in which the bounds and
+ * true if the batch has only RegionRestricted, ObjectiveChanged that keep
+ * the bounds by their direction (a rise in a minimization, a fall in a
+ * maximization), incumbent events and NodesUpdated, the case of
+ * Proposition 13.24 (ii) in which the bounds and
  * the infeasible leaves of the tree all stay valid. */
 
 template< BranchAndBound P >
@@ -398,7 +422,8 @@ class BBBatch {
   using Tr = BBValueTraits< Value >;
   std::visit( [ & ]( auto & x ) {
    using E = std::decay_t< decltype( x ) >;
-   if constexpr( std::is_same_v< E , BBIncumbentInvalidated > )
+   if constexpr( std::is_same_v< E , BBIncumbentInvalidated > ||
+                 std::is_same_v< E , ADS::mod::Rebuilt > )
     f_z = Tr::infinity();
    else
     if constexpr( std::is_same_v< E , BBIncumbentRevalued< Value > > ) {
@@ -459,8 +484,9 @@ class BBBatch {
   return( f_told );
   }
 
- /// true if the batch has only restrictions of the region, events of the
- /// incumbent and updates of the nodes
+ /// true if no event of the batch may drop the bounds: restrictions of the
+ /// region, changes of the objective in the direction that worsens it,
+ /// events of the incumbent and updates of the nodes
 
  [[nodiscard]] bool restricting( void ) const {
   constexpr unsigned lose = SearchEffect::bounds_may_drop |
@@ -473,6 +499,13 @@ class BBBatch {
  /// ADS::mod::effects_of], 0 if none
 
  [[nodiscard]] unsigned effects( void ) const noexcept { return( f_ads ); }
+
+ /// true if the batch has an ObjectiveChanged, which changes the values of
+ /// the leaves even when it keeps their bounds
+
+ [[nodiscard]] bool changes_objective( void ) const noexcept {
+  return( f_objective );
+  }
 
  /// the events told with each effect of ADS: grows, shrinks, up and down
 
@@ -497,6 +530,16 @@ class BBBatch {
      if constexpr( std::is_same_v< E , BBIncumbentInvalidated > ||
                    std::is_same_v< E , BBIncumbentRevalued< Value > > )
       return;
+     else
+      if constexpr( std::is_same_v< E , ADS::mod::Rebuilt > ) {
+       drop( l , f );                    // everything forgotten
+       if( l.kind == BBLeafKind::infeasible ) {
+        l.kind = BBLeafKind::open;
+        f.reopened = true;
+        }
+       l.bound = - inf;
+       f.lost = true;
+       }
      else {
       if( x.affects && ! x.affects( l.node ) )
        return;
@@ -574,6 +617,7 @@ class BBBatch {
   f_effects = 0;
   f_ads = 0;
   v_by = {};
+  f_objective = false;
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
@@ -591,11 +635,20 @@ class BBBatch {
  // adds e to the batch
  void push( Modification && e ) {
   ++f_told;
-  f_effects |= std::visit( []< class E >( const E & ) {
-                return( search_effects_v< E > ); } , e );
-  const unsigned a = std::visit( []< class E >( const E & ) {
-                      return( ADS::mod::effects_of< E > ); } , e );
+  f_effects |= std::visit( []< class E >( const E & x ) {
+                return( search_effects_of( x , P::sense ) ); } , e );
+  const unsigned a = std::visit( []< class E >( const E & x ) {
+                      using ADS::mod::effect;
+                      if constexpr( requires { x.direction(); } )
+                       return( ( ADS::mod::effects_of< E > &
+                                 ~( effect::up | effect::down ) ) |
+                               unsigned( x.direction() ) );
+                      else
+                       return( ADS::mod::effects_of< E > );
+                      } , e );
   f_ads |= a;
+  f_objective = f_objective ||
+   std::holds_alternative< BBObjectiveChanged< Node , Value > >( e );
   for( unsigned b = 0 ; b < 4 ; ++b )
    v_by[ b ] += ( a >> b ) & 1u;
   if( ! v_ev.empty() ) {             // read since: merged again with e
@@ -604,7 +657,8 @@ class BBBatch {
    v_ev.clear();
    }
   const auto * inv = std::get_if< BBBoundsInvalidated< Node , Value > >( & e );
-  if( inv && ! inv->affects ) {      // the events before it made useless
+  if( ( inv && ! inv->affects ) ||    // the events before it made useless
+      std::holds_alternative< ADS::mod::Rebuilt >( e ) ) {
    const auto net = f_pend.take();
    std::vector< Modification > kept;
    for( const auto & x : net )
@@ -630,6 +684,7 @@ class BBBatch {
                                                 ///< classes for a search
  unsigned f_ads = 0;                            ///< ... of their effects
  std::array< std::size_t , 4 > v_by{};          ///< ... by each effect
+ bool f_objective = false;                      ///< an ObjectiveChanged told
  Value f_z = BBValueTraits< Value >::infinity();  ///< the incumbent value
  std::optional< Node > f_node;                  ///< ... and its node
 

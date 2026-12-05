@@ -661,12 +661,16 @@ class Grid {
  /// reads again the costs of the cells of the map, after some of them
  /// have been changed by GridMap::set_cost(); the heuristic stays the one
  /// of the smallest cost of the map when the Grid was built, which the new
- /// costs of the free cells must not go below for it to stay admissible.
- /// Throws std::invalid_argument if the start or the goal is blocked
+ /// costs of the free cells must not go below for it to stay admissible;
+ /// the observers of the subject that want it are told ADS::mod::Rebuilt,
+ /// since any cost may have changed. Throws std::invalid_argument if the
+ /// start or the goal is blocked
 
  void refresh( void ) {
   check_ends( "Grid::refresh" );
   f_adj.emplace( f_map , f_cut );
+  if( f_sub.template wants< ADS::mod::Rebuilt >() )
+   f_sub.tell( ADS::mod::Rebuilt{} );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

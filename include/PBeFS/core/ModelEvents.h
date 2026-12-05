@@ -68,6 +68,14 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*-------------------------- THE CLASS OF AN EVENT -------------------------*/
 /*--------------------------------------------------------------------------*/
+/// the sense of the optimization
+
+enum class Sense {
+ minimize ,     ///< the least value is sought
+ maximize       ///< the largest value is sought
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// what an event does to a search, as bits [see search_effects_v]
 
 struct SearchEffect {
@@ -78,25 +86,76 @@ struct SearchEffect {
  static constexpr unsigned forget = 16u;            ///< forget what was
  };                                                 ///< learned
 
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the class of the event E for a search: its member search_effects, or
-/// that of its effects [see the file header]
+/// \cond
+namespace detail {
 
-template< class E >
+ /// the class for a search in the sense s of an event whose effects of ADS
+ /// are x: data only with none; the bounds kept when the region does not
+ /// grow and the objective does not move in the direction that improves
+ /// (down in a minimization, up in a maximization), and the incumbent
+ /// dropped when the region may shrink or the objective move in the
+ /// direction that worsens
+
+ [[nodiscard]] constexpr unsigned search_class( unsigned x , Sense s )
+  noexcept {
+  using ADS::mod::effect;
+  if( ( x & ( effect::grows | effect::shrinks | effect::up |
+              effect::down ) ) == 0 )
+   return( SearchEffect::data_only | SearchEffect::bounds_kept );
+  const unsigned better = s == Sense::minimize ? effect::down : effect::up;
+  const unsigned worse = s == Sense::minimize ? effect::up : effect::down;
+  return( ( x & ( effect::grows | better ) ? SearchEffect::bounds_may_drop
+                                           : SearchEffect::bounds_kept ) |
+          ( x & ( effect::shrinks | worse ) ? SearchEffect::incumbent_dropped
+                                            : 0u ) );
+  }
+
+ /// the class of a rebuilding, which may change anything
+ inline constexpr unsigned rebuilt_class = SearchEffect::forget |
+  SearchEffect::bounds_may_drop | SearchEffect::incumbent_dropped;
+
+}  // end( namespace detail )
+/// \endcond
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the class of the event E for a search in the sense S: its member
+/// search_effects, or that of its effects of ADS [see the file header]
+
+template< class E , Sense S = Sense::minimize >
 inline constexpr unsigned search_effects_v = [] {
  if constexpr( requires { E::search_effects; } )
   return( unsigned( E::search_effects ) );
- else {
-  using ADS::mod::effect;
-  constexpr unsigned x = ADS::mod::effects_of< E >;
-  if constexpr( ( x & ( effect::up | effect::down ) ) == 0 )
-   return( SearchEffect::data_only | SearchEffect::bounds_kept );
+ else
+  if constexpr( ADS::mod::role_of< E > == ADS::mod::Role::Rebuild )
+   return( detail::rebuilt_class );
   else
-   return( ( x & effect::down ? SearchEffect::bounds_may_drop
-                              : SearchEffect::bounds_kept ) |
-           ( x & effect::up ? SearchEffect::incumbent_dropped : 0u ) );
-  }
+   return( detail::search_class( ADS::mod::effects_of< E > , S ) );
  }();
+
+/// the class of the event e for a search in the sense s: that of its type,
+/// or, for an event with a direction (e.direction(), as the changes of a
+/// value of ADS), that of its effects with the direction in place of up
+/// and down
+
+template< class E >
+[[nodiscard]] constexpr unsigned search_effects_of( const E & e ,
+                                                    Sense s =
+                                                     Sense::minimize ) {
+ if constexpr( requires { E::search_effects; } )
+  return( unsigned( E::search_effects ) );
+ else
+  if constexpr( ADS::mod::role_of< E > == ADS::mod::Role::Rebuild )
+   return( detail::rebuilt_class );
+  else
+   if constexpr( requires { e.direction(); } ) {
+    using ADS::mod::effect;
+    return( detail::search_class( ( ADS::mod::effects_of< E > &
+                                    ~( effect::up | effect::down ) ) |
+                                  unsigned( e.direction() ) , s ) );
+    }
+   else
+    return( detail::search_class( ADS::mod::effects_of< E > , s ) );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- THE EVENTS OF A DOMAIN -----------------------*/
@@ -194,13 +253,14 @@ struct TargetMoved {
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the events of an observable Domain of states State and costs Cost
+/// the events of an observable Domain of states State and costs Cost, the
+/// last (ADS::mod::Rebuilt) saying that anything may have changed
 
 template< class State , class Cost >
 using DomainModifications = ADS::mod::list<
  EdgeCostRaised< State , Cost > , EdgeCostLowered< State , Cost > ,
  StateBlocked< State > , StateFreed< State > , GoalAdded< State > ,
- GoalRemoved< State > , TargetMoved< State > >;
+ GoalRemoved< State > , TargetMoved< State > , ADS::mod::Rebuilt >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the change of the edge ( u , v ) from from to to, typed by its

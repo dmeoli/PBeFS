@@ -374,7 +374,24 @@ void check_observed( Q & q , const BasicParallelBBOptions< bb_value_t< Q > >
   }
  check( same , name + ": an incremental B&B attached to the subject of the "
         "problem, " + std::to_string( rounds ) + " batches" );
+ seen.on( ADS::mod::Rebuilt{} );               // from the root
+ const auto x = told.solve();
+ const auto y = seen.solve();
+ told.restart();
+ const auto z = told.solve();
+ check( ( x.value == y.value ) && ( x.bound == y.bound ) &&
+        ( y.value == z.value ) && ( seen.size() == told.size() ) &&
+        ( y.stats.evaluated == z.stats.evaluated ) && ( z.stats.evaluated >
+                                                        x.stats.evaluated ) ,
+        name + ": a Rebuilt, as restart()" );
  }
+
+// an event that only grows the region
+
+struct Grows {
+ static constexpr unsigned effects = ADS::mod::effect::grows;
+ static constexpr ADS::mod::Role role = ADS::mod::Role::Insert;
+ };
 
 static void check_subjects( void )
 {
@@ -393,6 +410,28 @@ static void check_subjects( void )
                 ( search_effects_v< EdgeCostLowered< int , int > > ==
                   SearchEffect::bounds_may_drop ) ,
                 "the class of the events for a search" );
+ static_assert( ( search_effects_v< Grows > ==
+                  SearchEffect::bounds_may_drop ) &&
+                ( search_effects_v< EdgeCostRaised< int , int > ,
+                                    Sense::maximize > ==
+                  SearchEffect::bounds_may_drop ) &&
+                ( search_effects_v< EdgeCostLowered< int , int > ,
+                                    Sense::maximize > ==
+                  ( SearchEffect::bounds_kept |
+                    SearchEffect::incumbent_dropped ) ) &&
+                ( search_effects_v< ADS::mod::Rebuilt > &
+                  SearchEffect::forget ) ,
+                "the class of the events by their four effects and the "
+                "sense" );
+ const BBObjectiveChanged< N > rise{ nullptr , nullptr ,
+                                     ADS::mod::effect::up } , any{};
+ check( ( search_effects_of( rise ) == ( SearchEffect::bounds_kept |
+                                         SearchEffect::incumbent_dropped ) )
+        && ( search_effects_of( rise , Sense::maximize ) ==
+             SearchEffect::bounds_may_drop ) &&
+        ( search_effects_of( any ) == ( SearchEffect::bounds_may_drop |
+                                        SearchEffect::incumbent_dropped ) ) ,
+        "the class of a change of the objective by its direction" );
  static_assert( std::is_empty_v< ADS::mod::SubjectMember< ADS::NoObservers ,
                 Knapsack::modifications > > , "no subject, no cost" );
  ParallelBBOptions o;

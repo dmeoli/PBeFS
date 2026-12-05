@@ -301,9 +301,13 @@ build_pathplanning() {
   # some sources of the library end their lines by CR LF, which the anchored
   # expressions below would not match
   sed -i 's/\r$//' "$lpa" "$dsl" include/path_planning/lpa_star.hpp \
-    include/path_planning/d_star_lite.hpp lib/utils/include/utils/utils.hpp
+    include/path_planning/d_star_lite.hpp lib/utils/include/utils/utils.hpp \
+    include/path_planning/planner.hpp
   edit 2 '^ private:' 's/^ private:/ public:/' \
     include/path_planning/lpa_star.hpp include/path_planning/d_star_lite.hpp
+  # the grid of the base class, which the driver reads and changes
+  edit 1 '^ protected:' 's/^ protected:/ public:/' \
+    include/path_planning/planner.hpp
   edit 2 "$euclid" "s|$euclid|$manhattan|" "$lpa" "$dsl"
   edit 2 '^    U_\.pop();$' \
     's/^    U_\.pop();$/    U_.pop();\n    ++pbefs_pops;/' "$lpa" "$dsl"

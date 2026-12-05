@@ -562,7 +562,8 @@ void test_pase( const std::string & )
 
 /*--------------------------------------------------------------------------*/
 // the Domain D whose k-th expansion, counted over all the workers, throws
-// std::domain_error
+// std::domain_error; if D is an EdgeDomain, also its k-th evaluation of an
+// edge
 
 template< class D >
 class ThrowingDomain {
@@ -592,6 +593,17 @@ class ThrowingDomain {
  {
   tick();
   f_d.for_each_successor( s , h , std::forward< F >( f ) );
+  }
+ template< class F >
+ void for_each_action( const state_type & s , F && f ) const
+  requires EdgeDomain< D > {
+  f_d.for_each_action( s , std::forward< F >( f ) );
+  }
+ template< class F >
+ void evaluate_edge( const state_type & s , cost_type h , std::size_t a ,
+                     F && f ) const requires EdgeDomain< D > {
+  tick();
+  f_d.evaluate_edge( s , h , a , std::forward< F >( f ) );
   }
  [[nodiscard]] std::size_t num_nblocks( void ) const {
   return( f_d.num_nblocks() );
@@ -668,6 +680,35 @@ void test_astar_throw( const std::string & )
     PBNFOptions bo;
     bo.threads = p;
     return( SafePBNF< T , Executor >( d , bo ).solve() );
+    } );
+   }
+
+ // the searches that evaluate the edges of an expansion in parallel: an
+ // evaluation that throws, in the master or in a helper
+ const SlowEdgeDomain< Grid< 8 > > se( g , EdgeWork{} );
+ using E = ThrowingDomain< SlowEdgeDomain< Grid< 8 > > >;
+ for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 2 ) ,
+                                std::uint64_t( 3 ) , std::uint64_t( 40 ) ,
+                                std::uint64_t( 41 ) } )
+  for( const unsigned p : { 2u , 4u } ) {
+   std::atomic< std::uint64_t > calls{ 0 };
+   const E d( se , calls , k );
+   const std::string tag = ", evaluation " + std::to_string( k ) +
+                           ", p " + std::to_string( p );
+   const auto run = [ & ]( const std::string & name , auto && solve ) {
+    calls = 0;
+    check( throws_domain_error( solve , name + tag ) ,
+           "the exception of " + name + tag );
+    };
+   run( "PWA*" , [ & ] {
+    PWAStarOptions po;
+    po.threads = p;
+    return( PWAStar< E , Executor >( d , po ).solve() );
+    } );
+   run( "ePA*SE" , [ & ] {
+    EPASEOptions eo;
+    eo.threads = p;
+    return( EPASE< E , Executor >( d , eo ).solve() );
     } );
    }
  }

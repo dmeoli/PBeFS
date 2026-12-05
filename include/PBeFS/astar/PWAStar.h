@@ -138,11 +138,19 @@ class PWAStar {
   Shared sh;
   std::vector< SearchStats > st( p );
   SolutionT sol;
+  // the first exception of a worker ends the others, the master at its
+  // next wait and the helpers at the end of their round, and is thrown
+  // again
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( i == 0 )
     master( sh , st , sol );
    else
     helper( sh , st[ i ] );
+   } , [ & ] {
+   const std::lock_guard< Lock > guard( sh.lock );
+   sh.done = true;
+   sh.start.notify_all();
+   sh.end.notify_all();
    } );
   for( const auto & x : st ) {
    sol.stats.evaluated += x.evaluated;
@@ -188,7 +196,8 @@ class PWAStar {
   std::condition_variable end;                  // the round is over
   std::uint64_t round = 0;                      // the current round
   unsigned active = 0;                          // helpers in the round
-  bool done = false;                            // the search is over
+  bool done = false;                            // the search is over, or
+                                                // a worker has thrown
   State state{};                                // the state expanded
   Cost h{};                                     // its heuristic
   std::vector< std::uint32_t > actions;         // its actions
@@ -271,8 +280,10 @@ class PWAStar {
     std::unique_lock< Lock > guard( sh.lock , std::defer_lock );
     if( p > 1 ) {
      guard.lock();
-     while( sh.active )
+     while( sh.active && ! sh.done )
       sh.end.wait( guard );
+     if( sh.done )                      // a helper has thrown
+      return;
      }
     sh.actions.clear();
     f_domain.for_each_action( s->state , [ & ]( std::size_t a ) {
@@ -292,8 +303,10 @@ class PWAStar {
     claim( sh , s0 );
     if( p > 1 ) {
      guard.lock();
-     while( sh.left.load() || sh.active )
+     while( ( sh.left.load() || sh.active ) && ! sh.done )
       sh.end.wait( guard );
+     if( sh.done )                      // a helper has thrown
+      return;
      }
     }
    for( const Result & r : sh.results ) {

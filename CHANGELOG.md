@@ -1223,6 +1223,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HDAStar, SPAStar, MQAStar, SafePBNF, TDS and PSDD use it instead of a
   copy each of the atomic value, the mutex and the goal; every counter
   unchanged; sections 1.6, 8.4, 9.2 and 13.7 of the manual
+- PWAStar runs its workers by run_workers( ex , p , f , stop ) too, whose
+  stop ends the round of the worker 0 and of the helpers, so that an
+  evaluation of an edge that throws, in the worker 0 or in a helper, ends
+  the search and is thrown again instead of leaving the worker 0 waiting
+  for the helper that threw; the case astar-throw checks it on PWAStar and
+  EPASE; sections 1.6 and 8.9 of the manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

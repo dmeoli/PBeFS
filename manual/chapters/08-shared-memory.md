@@ -1880,7 +1880,7 @@ give the pseudocode of the library.
 The worker 0 runs the weighted A$^*$ and expands. At each expansion the
 workers, the worker 0 among them, take the actions of the state from an atomic
 counter and evaluate their edges, and once all the results are in the worker 0
-applies them ([`PWAStar.h:201-345`][PWAStar.h:201-345]). Since the results are
+applies them ([`PWAStar.h:210-358`][PWAStar.h:210-358]). Since the results are
 applied in the order of the actions, the order of the expansions, and hence the
 path, the expansions and the edges evaluated, are those of the sequential
 weighted A$^*$ without reopening, whatever the number of workers (the test
@@ -1888,7 +1888,13 @@ weighted A$^*$ without reopening, whatever the number of workers (the test
 (the bound of the weighted A$^*$ without
 reopening, [[48]](Z-bibliography.md#ref-48) and [Chapter
 6](06-bounded-suboptimal.md#ch-6)), and its speedup is bounded by the branching
-factor, since the workers evaluate the edges of one state at a time.
+factor, since the workers evaluate the edges of one state at a time. An
+evaluation that throws ends the search as in
+[§1.6](01-introduction.md#sec-1-6): the stop sets the flag `done` and wakes the
+worker 0, which waits for the round to end, and the other workers, which wait
+for a new one, so that the worker 0 returns at its next wait without applying
+the results and the others at the end of their round, also when the worker
+that threw is counted among those still in the round.
 
 MPLP (`MPLP< D , Executor >`, [`MPLP.h:135`][MPLP.h:135], with $D$ a
 `LazyEdgeDomain` and the options `MPLPOptions`, which add nothing to
@@ -2285,7 +2291,7 @@ and whose bounds do not exceed $C^*$.
 [PASE.h:404-421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L404-L421
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
-[PWAStar.h:201-345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L201-L345
+[PWAStar.h:210-358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L210-L358
 [robot-nav-2d]: https://github.com/dmeoli/PBeFS/tree/main/data/robot-nav-2d
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L105

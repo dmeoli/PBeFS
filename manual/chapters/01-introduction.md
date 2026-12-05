@@ -1070,7 +1070,7 @@ again after all the calls have returned; `stop()` is what ends the search
 as a limit would (the flag `done` and the wake of the workers that wait,
 or the stop of the mailbox), and the overload `run_turns( ex , p , turn ,
 stop )` does the same for the searches written as turns. HDA$^*$, SPA$^*$,
-MQA$^*$, the portfolio `MultiAStar`, PA$^*$SE, ePA$^*$SE, PBNF and the
+MQA$^*$, the portfolio `MultiAStar`, PA$^*$SE, ePA$^*$SE, PwA$^*$, PBNF and the
 shared-memory schemes of the branch-and-bound
 ([§13.7](13-branch-and-bound.md#sec-13-7)) run their workers by them; in the
 other parallel searches an exception of a worker is thrown again by the

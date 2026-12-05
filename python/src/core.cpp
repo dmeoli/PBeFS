@@ -1778,6 +1778,8 @@ NB_MODULE( _core , m )
  m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) , nb::arg( "sx" ) ,
         nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
         nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
+ m.def( "random_grid" , &random_grid , nb::arg( "width" ) ,
+        nb::arg( "height" ) , nb::arg( "p" ) , nb::arg( "seed" ) );
  m.def( "heuristics_8puzzle" , &heuristics< EightPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,

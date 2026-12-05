@@ -225,8 +225,7 @@ class FarmAStar {
   SolutionT sol;
   sol.stats = master.f_st;
   sol.stats.stored = master.f_pool.size();
-  sol.stats.expanded_by = { sol.stats.expanded };
-  sol.stats.stored_by = { sol.stats.stored };
+  sol.stats.one_worker();
   sol.improvements = std::move( master.v_impr );
   finish_solution( sol , master.f_goal , master.f_limit_hit , master.f_h0 ,
                    f_w , f_domain );

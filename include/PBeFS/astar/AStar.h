@@ -283,8 +283,7 @@ class AStar {
 
   st.stored = e.closed.stored();
   st.bytes = e.closed.bytes() + e.open.bytes();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

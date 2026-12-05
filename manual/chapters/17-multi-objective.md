@@ -275,7 +275,7 @@ or not. Of course, it does not hold with an inconsistent heuristic, for which
 [Lemma 17.1](#lem-17-1) fails, and the library does not check consistency.
 
 A program chooses a search by `mo_search( domain , a , options )`
-([`MOAStar.h:576`][MOAStar.h:576]), where `a` is a `MOAlgorithm`
+([`MOAStar.h:574`][MOAStar.h:574]), where `a` is a `MOAlgorithm`
 ([`MOAStar.h:128`][MOAStar.h:128]): `boa` (BOA$^*$, for two objectives only,
 with `std::invalid_argument` otherwise), `emoa` (EMOA$^*$, i.e., TOA$^*$ for
 three objectives), `ltmoa` (LTMOA$^*$, and LazyLTMOA$^*$ with `lazy`) or
@@ -372,7 +372,7 @@ checks a label mainly when it is generated. Besides the frontier $G_{cl}(s)$
 of the labels expanded at $s$, each state keeps the set $G_{op}(s)$ of its
 labels in OPEN, against which a new label is compared in full, and from which
 (and from OPEN) the labels that the new one dominates are removed.
-`NAMOAStarDR< D , F >` ([`MOAStar.h:385`][MOAStar.h:385]) is this search with
+`NAMOAStarDR< D , F >` ([`MOAStar.h:384`][MOAStar.h:384]) is this search with
 the dimensionality reduction of NAMOA$^*$dr [[185]](Z-bibliography.md#ref-185),
 for any number of objectives; it ignores the option `lazy`, since the checks
 at the generation are those that define the search.
@@ -910,8 +910,8 @@ front by hand; then check it with the example.
 [MOAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h
 [MOAStar.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L128
 [MOAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L206
-[MOAStar.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L385
-[MOAStar.h:576]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L576
+[MOAStar.h:384]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L384
+[MOAStar.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOAStar.h#L574
 [MOStructures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MOStructures.h
 [MultiObjective.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h
 [MultiObjective.h:123]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L123

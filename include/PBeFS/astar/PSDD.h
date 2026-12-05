@@ -302,13 +302,7 @@ class LayeredNBlockSearch {
 
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
-   st.stored += x->f_pool.size();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
+   st.add_worker( x->f_st , x->f_pool.size() );
    cut.merge( x->f_cut );
    }
   st.seconds = clock.seconds();
@@ -731,15 +725,17 @@ class IDPSDD {
   SearchStats st;
   SolutionT sol;
   CutoffHistogram< Cost > cut;         // the f pruned, and the step
-  for( ;; ) {
-   sol = psdd.solve( bound , cut , f_options.growth > 1 );
-   const Cost pruned = cut.low();
-   add_stats( st , sol.stats );
-   if( sol.solved() || ( sol.status == Status::node_limit ) ||
-       ( pruned == infinite_cost< Cost >() ) )
-    break;
-   bound = cut.next( f_options.growth , sol.stats.expanded );
-   }
+  DeepeningOptions o;                  // the growth only: no bnb
+  o.growth = f_options.growth;
+  ( void ) deepen( bound , bound , o , true , cut ,
+                   [ & ]( Cost b , bool , Cost )
+                    -> std::optional< std::uint64_t > {
+   sol = psdd.solve( b , cut , f_options.growth > 1 );
+   st.add_iteration( sol.stats );
+   if( sol.solved() || ( sol.status == Status::node_limit ) )
+    return( std::nullopt );
+   return( sol.stats.expanded );
+   } );
   sol.stats = std::move( st );
   sol.stats.seconds = clock.seconds();
   return( sol );
@@ -748,21 +744,6 @@ class IDPSDD {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
-
- /// adds the counters of an iteration to those of the search
- static void add_stats( SearchStats & st , const SearchStats & it ) {
-  st.expanded += it.expanded;
-  st.reexpanded += it.reexpanded;
-  st.generated += it.generated;
-  st.duplicates += it.duplicates;
-  st.stored = std::max( st.stored , it.stored );
-  st.expanded_by.resize( it.expanded_by.size() );
-  st.stored_by.resize( it.stored_by.size() );
-  for( std::size_t i = 0 ; i < it.expanded_by.size() ; ++i ) {
-   st.expanded_by[ i ] += it.expanded_by[ i ];
-   st.stored_by[ i ] = std::max( st.stored_by[ i ] , it.stored_by[ i ] );
-   }
-  }
 
  const D & f_domain;                                 ///< the Domain
  PSDDOptions f_options;                              ///< the options

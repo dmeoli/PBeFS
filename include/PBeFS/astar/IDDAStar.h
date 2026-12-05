@@ -189,8 +189,7 @@ class IDDAStar {
   Run r( f_domain , f_options , f_idd );
   SolutionT sol = r.search();
   sol.stats = r.st;
-  sol.stats.expanded_by = { sol.stats.expanded };
-  sol.stats.stored_by = { sol.stats.stored };
+  sol.stats.one_worker();
   sol.stats.seconds = clock.seconds();
   return( sol );
   }

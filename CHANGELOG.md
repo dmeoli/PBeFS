@@ -1247,6 +1247,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   StealPool; every counter unchanged; the cases pools-thread and
   pools-openmp of the tester; sections 1.6, 8.6, 13.8 and 13.9 of the
   manual
+- one driver for each family of searches outside the best-first engine:
+  deepen() of Deepening.h, the iterations of the iterative-deepening
+  searches (the CutoffHistogram emptied for each bound, the
+  branch-and-bound of the iteration of a goal, the next bound), which
+  IDAStar, IDPSDD and TDS share instead of a loop each; LayerBuckets and
+  layers() of the new Layers.h, the order of the buckets ( g , h ) and the
+  loop of the layered searches, which DDDAStar and SortedDDDAStar share;
+  the skeletons of SkeletonBranchAndBound count their tasks in a
+  PendingCount, with its new add( k ), as the schemes on one pool;
+  SearchStats::one_worker(), add_worker( w , kept ) and add_iteration(
+  it ), the counters of a search by one worker, of a worker of a parallel
+  search and of an iteration, which the searches use instead of a copy
+  each of the sums; every counter unchanged; sections 1.6, 4.6, 4.11 and
+  13.15 of the manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

@@ -116,6 +116,8 @@
 
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
+#include "PBeFS/core/Pools.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -306,7 +308,7 @@ class SkeletonBranchAndBound {
   std::vector< Leaf > starts;                   // the starts of the paths
   std::vector< Task > ordered;                  // the ordered tasks
   alignas( cache_line ) std::atomic< std::size_t > next{ 0 };  // ... next
-  alignas( cache_line ) std::atomic< std::int64_t > pending{ 0 };  // tasks
+  PendingCount pending;                         // the tasks not done
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
   std::atomic< bool > stop{ false };            // a limit was reached
   std::atomic< bool > limit{ false };           // stopped by a limit
@@ -342,7 +344,7 @@ class SkeletonBranchAndBound {
     Task t{ std::nullopt , l.bound , l.depth , std::uint32_t( k ) , {} };
     if( ! o.indexed )
      t.node.emplace( l.node );
-    sh.pending.fetch_add( 1 );
+    sh.pending.add( 1 );
     sh.pool[ k % p ].push( std::move( t ) );
     }
 
@@ -401,7 +403,7 @@ class SkeletonBranchAndBound {
   void run( void ) {
    while( std::optional< Task > t = next() ) {
     dfs( std::move( *t ) );
-    f_sh.pending.fetch_sub( 1 , std::memory_order_acq_rel );
+    f_sh.pending.drop();
     }
    answer_nothing();
    }
@@ -458,7 +460,7 @@ class SkeletonBranchAndBound {
 
   // spawns a task in the pool of the worker
   void spawn( Task && t ) {
-   f_sh.pending.fetch_add( 1 , std::memory_order_acq_rel );
+   f_sh.pending.add( 1 );
    f_sh.pool[ f_id ].push( std::move( t ) );
    }
 
@@ -664,8 +666,7 @@ class SkeletonBranchAndBound {
       break;
      }
    if( ! out.empty() ) {
-    f_sh.pending.fetch_add( std::int64_t( out.size() ) ,
-                            std::memory_order_acq_rel );
+    f_sh.pending.add( out.size() );
     f_st.sent += out.size();
     ++f_st.messages;
     }
@@ -696,8 +697,7 @@ class SkeletonBranchAndBound {
    ADS::Backoff backoff;
    while( ! f_sh.answered[ f_id ].load( std::memory_order_acquire ) ) {
     answer_nothing();
-    if( f_sh.stop.load() ||
-        ( f_sh.pending.load( std::memory_order_acquire ) == 0 ) ) {
+    if( f_sh.stop.load() || f_sh.pending.none() ) {
      unsigned mine = f_id + 1;
      if( f_sh.ask[ v ].compare_exchange_strong( mine , 0 ,
                                                 std::memory_order_acq_rel ) )
@@ -732,8 +732,7 @@ class SkeletonBranchAndBound {
     answer_nothing();
     if( std::optional< Task > t = f_sh.pool[ f_id ].pop( true ) )
      return( t );
-    if( f_sh.stop.load() ||
-        ( f_sh.pending.load( std::memory_order_acquire ) == 0 ) )
+    if( f_sh.stop.load() || f_sh.pending.none() )
      return( std::nullopt );
     if( p > 1 ) {
      const unsigned v = unsigned( ( f_id + 1 +

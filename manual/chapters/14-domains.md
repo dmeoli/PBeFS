@@ -58,7 +58,7 @@ refinements where the code forwards them (`SequenceScore` forwards none,
 `SlowDomain` those of the table but `IncrementalFeatureDomain`). In the
 last column we give the concept `DiskDomain` of the search with delayed
 duplicate detection of [Chapter 4](04-memory-bounded.md#ch-4), i.e., integer
-costs and trivially copyable states ([`DDDAStar.h:136`][DDDAStar.h:136]).
+costs and trivially copyable states ([`DDDAStar.h:138`][DDDAStar.h:138]).
 
 **Table 14.1.** The refinements of `Domain` modeled by each domain: F
 feature, IF incremental feature, AF abstract feature, AS abstract state,
@@ -1095,7 +1095,7 @@ states when needed ([Theorem 2.9](02-best-first.md#thm-2-9)), whereas the
 searches that assume consistency are not. For instance, the search with
 delayed duplicate detection of [Chapter 4](04-memory-bounded.md#ch-4)
 refuses with an exception a successor of a smaller $f$ than its parent
-([`DDDAStar.h:365`][DDDAStar.h:365]); on this domain, it does so at the
+([`DDDAStar.h:356`][DDDAStar.h:356]); on this domain, it does so at the
 first expansion of the start.
 
 ![Figure 14.12. The 11 crossings of an optimal solution with 3
@@ -2302,8 +2302,8 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [data]: https://github.com/dmeoli/PBeFS/tree/main/data
-[DDDAStar.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L136
-[DDDAStar.h:365]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L365
+[DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L138
+[DDDAStar.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L356
 [dimacs]: https://github.com/dmeoli/PBeFS/tree/main/data/dimacs
 [dimacs_sample.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dimacs_sample.py
 [DimacsGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DimacsGraph.h

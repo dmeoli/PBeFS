@@ -2917,14 +2917,14 @@ depth-first instead: a worker searches a *task*, i.e., a node and its subtree,
 with a stack of frames, each holding an evaluated node and the cursor of its
 children. The workers share the work by one of four rules, the values of the
 enumeration `BBRule`
-([`SkeletonBranchAndBound.h:133`][SkeletonBranchAndBound.h:133]):
+([`SkeletonBranchAndBound.h:135`][SkeletonBranchAndBound.h:135]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-rule.cpp"
 ```
 
 The class `SkeletonBranchAndBound< P , Executor >`
-([`SkeletonBranchAndBound.h:163`][SkeletonBranchAndBound.h:163])
+([`SkeletonBranchAndBound.h:165`][SkeletonBranchAndBound.h:165])
 implements the four of them on the executors of the library. Each worker
 keeps the tasks it makes in a pool by depth, from which its owner takes
 the deepest task and a thief the shallowest (each depth is first in,
@@ -3023,7 +3023,9 @@ is never split further, since that rule neither spawns nor steals; hence, its
 subtree is searched by the worker that took it. With the other three rules a
 task is counted when it is made (by line 2, 9, 10 or 17) and when its subtree
 is done (line 4), in a shared counter $\pi$ of the tasks made but not yet
-finished, and line 25 is then the test $\pi = 0$; instead, the ordered rule
+finished (the `PendingCount` of the schemes on one pool,
+[§1.6](01-introduction.md#sec-1-6)), and line 25 is then the test $\pi = 0$;
+instead, the ordered rule
 does not count its tasks in $\pi$, and its NEXT returns nil when T is used up
 (line 21).
 
@@ -5261,8 +5263,8 @@ the parallel searches meet the order of "expensive" nodes.
 [SelfSplitBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h
 [SelfSplitBranchAndBound.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L132
 [SkeletonBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h
-[SkeletonBranchAndBound.h:133]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L133
-[SkeletonBranchAndBound.h:163]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L163
+[SkeletonBranchAndBound.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L135
+[SkeletonBranchAndBound.h:165]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L165
 [StealingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h
 [StealingBranchAndBound.h:119]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h#L119
 [SubgraphIsomorphism.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SubgraphIsomorphism.h

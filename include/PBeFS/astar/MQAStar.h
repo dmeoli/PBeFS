@@ -191,15 +191,8 @@ class MQAStar {
 
   SolutionT sol;
   SearchStats & st = sol.stats;
-  for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
-   st.stored += x->f_local.stored();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_local.stored() );
-   }
+  for( auto & x : w )
+   st.add_worker( x->f_st , x->f_local.stored() );
   sol.improvements = std::move( sh.inc.payload().improvements );
   finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );

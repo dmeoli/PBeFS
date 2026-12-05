@@ -24,6 +24,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <cstddef>
 
 #include <cstdint>
@@ -135,6 +137,50 @@ struct SearchStats {
  /// 0)
 
  [[nodiscard]] double search_overhead( std::uint64_t sequential ) const;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the counters of a search by one worker: expanded_by and stored_by are
+ /// expanded and stored
+
+ void one_worker( void ) {
+  expanded_by = { expanded };
+  stored_by = { stored };
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// adds the counters of a worker w of a parallel search, which stores
+ /// \p kept nodes: expanded, reexpanded, generated and duplicates are
+ /// summed, and the worker is appended to expanded_by and stored_by; the
+ /// other counters are the search's own
+
+ void add_worker( const SearchStats & w , std::uint64_t kept ) {
+  expanded += w.expanded;
+  reexpanded += w.reexpanded;
+  generated += w.generated;
+  duplicates += w.duplicates;
+  stored += kept;
+  expanded_by.push_back( w.expanded );
+  stored_by.push_back( kept );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// adds the counters of an iteration of an iterative-deepening search:
+ /// the expansions and the generations are summed, worker by worker, and
+ /// the nodes stored are the most of an iteration
+
+ void add_iteration( const SearchStats & it ) {
+  expanded += it.expanded;
+  reexpanded += it.reexpanded;
+  generated += it.generated;
+  duplicates += it.duplicates;
+  stored = std::max( stored , it.stored );
+  expanded_by.resize( it.expanded_by.size() );
+  stored_by.resize( it.stored_by.size() );
+  for( std::size_t i = 0 ; i < it.expanded_by.size() ; ++i ) {
+   expanded_by[ i ] += it.expanded_by[ i ];
+   stored_by[ i ] = std::max( stored_by[ i ] , it.stored_by[ i ] );
+   }
+  }
 
  };  // end( struct( SearchStats ) )
 

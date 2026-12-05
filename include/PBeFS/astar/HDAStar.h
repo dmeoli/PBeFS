@@ -365,17 +365,11 @@ class HDAStar {
   SolutionT sol;
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
+   st.add_worker( x->f_st , x->f_pool.size() );
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
-   st.stored += x->f_pool.size();
    st.bytes += x->f_pool.bytes() + x->f_table.bytes() +
                x->f_open_peak * open_entry_bytes< Open >();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
    }
   st.sent_bytes = st.sent * sizeof( Msg );
   sol.improvements = std::move( sh.inc.payload().improvements );

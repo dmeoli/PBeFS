@@ -188,17 +188,16 @@ class TDS {
   Executor * ex = f_ex ? f_ex : & own.emplace( p );
   Shared sh;
   SolutionT sol;
-  const bool cr = f_options.growth > 1;
-  Cost low = h0;                       // the least f pruned before
   std::uint64_t done = 0;              // the expansions before
   CutoffHistogram< Cost > cut;         // the f pruned, and the step
-  for( sh.bound = h0 ; ; ) {
+  const auto iteration = [ & ]( Cost b , bool bnb , Cost )
+   -> std::optional< std::uint64_t > {
+   sh.bound = b;
    ++sh.iteration;
-   sh.bnb = cr && f_options.optimal && ( sh.bound > low );
+   sh.bnb = bnb;
    sh.z.reset( infinite_cost< Cost >() );
-   cut.reset( sh.bound , cr );
    for( auto & x : w )
-    x->f_cut.reset( sh.bound , cr );
+    x->f_cut.reset( b , f_options.growth > 1 );
    Mailbox mail( p , f_options.batch );
    sh.mail = & mail;
    const Msg r{ s0 , Cost( 0 ) , h0 , nullptr , no_op ,
@@ -213,33 +212,26 @@ class TDS {
     }
    if( sh.limit_hit.load() ) {
     sol.status = Status::node_limit;
-    break;
+    return( std::nullopt );
     }
    if( sh.z.payload() ) {
     sol.status = Status::solved;
     sol.path = trace_path( static_cast< const Node< State , Cost > * >(
                             sh.z.payload() ) );
     sol.cost = path_cost( sol.path );
-    break;
+    return( std::nullopt );
     }
-   low = cut.low();
-   if( low == infinite_cost< Cost >() )
-    break;
-   sh.bound = cut.next( f_options.growth , all - done );
+   const std::uint64_t e = all - done;
    done = all;
-   }
+   return( e );
+   };
+  ( void ) deepen( h0 , h0 , f_options , true , cut , iteration );
 
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
+   st.add_worker( x->f_st , x->f_pool.size() );
    st.sent += x->f_st.sent;
    st.messages += x->f_st.messages;
-   st.stored += x->f_pool.size();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
    }
   st.seconds = clock.seconds();
   return( sol );

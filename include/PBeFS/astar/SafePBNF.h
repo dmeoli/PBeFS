@@ -337,15 +337,8 @@ class SafePBNF {
 
   SolutionT sol;
   SearchStats & st = sol.stats;
-  for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
-   st.stored += x->f_pool.size();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
-   }
+  for( auto & x : w )
+   st.add_worker( x->f_st , x->f_pool.size() );
   sol.improvements = std::move( g.inc.payload().improvements );
   NodeT * const goal = g.inc.payload().goal;
   if( g.ara && goal && g.limit_hit.load() ) {  // ARPBNF keeps its path

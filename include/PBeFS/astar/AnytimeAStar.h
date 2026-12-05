@@ -446,8 +446,7 @@ class AnytimeAStar {
    sol.improvements = std::move( imp );
    settle_improvements( sol );
    st.stored = pool.size();
-   st.expanded_by = { st.expanded };
-   st.stored_by = { st.stored };
+   st.one_worker();
    st.seconds = clock.seconds();
    sol.stats = std::move( st );
    return( sol );

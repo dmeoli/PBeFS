@@ -368,8 +368,7 @@ class IteratedWidth {
     sol.path = trace_path( goal );
     }
    st.stored = pool.size();
-   st.expanded_by = { st.expanded };
-   st.stored_by = { st.stored };
+   st.one_worker();
    st.seconds = clock.seconds();
    return( sol );
    };
@@ -557,8 +556,7 @@ class SerializedWidth {
    sol.cost = cost;
    sol.path = std::move( plan );
    }
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -755,8 +753,7 @@ class BestFirstWidth {
    sol.path = trace_path( goal );
    }
   st.stored = pool.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

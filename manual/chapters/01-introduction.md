@@ -303,7 +303,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:71`][Solution.h:71]), which all the searches fill. They
+([`Solution.h:73`][Solution.h:73]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -319,7 +319,16 @@ $p$ workers (the threads or processes that run it, see
 [§1.6](#sec-1-6)) records the expansions $E_i$ of each worker $i$
 (`expanded_by`) and its stored states (`stored_by`), and it counts the
 states sent to another worker (`sent`) and the messages that carry them
-(`messages`). From these, the methods `load_balance()` and
+(`messages`); the searches fill these vectors by the same three members,
+`one_worker()` for a search by one worker, `add_worker( w , kept )` for
+the counters of a worker that stores `kept` states, and `add_iteration(
+it )` for those of an iteration of an iterative-deepening search, whose
+expansions add up and whose stored states are the most of an iteration.
+Three searches keep their own sums, since they count something else:
+the parallel greedy searches do not add the re-expansions, the parallel
+multi-objective searches have counters of labels, and ePA$^*$SE counts
+in `expanded_by` the evaluations of the edges besides the expansions.
+From these, the methods `load_balance()` and
 `communication_overhead()` of `SearchStats`
 ([`src/Solution.cpp:55`][Solution.cpp:55] and `:69`) compute the load
 balance as Kishimoto, Fukunaga and Botea [[2]](Z-bibliography.md#ref-2)
@@ -890,7 +899,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:202`][Solution.h:202]), whose fields are those of
+([`Solution.h:248`][Solution.h:248]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. `Status` is the name, for the searches of a domain, of the
 enumeration `Outcome` of [`Result.h`][Result.h], which the B&B of
@@ -915,7 +924,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:202`][Solution.h:202]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:248`][Solution.h:248]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -930,7 +939,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:237`][Solution.h:237]), in Table 1.5. The first is a limit on the
+([`Solution.h:283`][Solution.h:283]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -965,7 +974,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:237`][Solution.h:237]) and of `ParallelParams`
+([`Solution.h:283`][Solution.h:283]) and of `ParallelParams`
 ([`SearchUtils.h:105`][SearchUtils.h:105]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1138,7 +1147,10 @@ i.e., the number of the nodes in the pool or held by a worker, which a
 worker that makes $k$ nodes of the one it processed changes by $k - 1$ in
 one atomic addition before pushing them (`replace( k )`, nothing when
 $k = 1$), and which ends the search when it is zero and a pop finds nothing;
-MQA$^*$ and the MultiQueue of the branch-and-bound share both.
+MQA$^*$ and the MultiQueue of the branch-and-bound share both, and the
+skeletons of [§13.15](13-branch-and-bound.md#sec-13-15) count their tasks
+in one, raised by `add( k )` when they are made or given away and lowered by
+`drop()` when they are done.
 
 We give the parameters of the parallel searches in `ParallelParams`
 ([`SearchUtils.h:105`][SearchUtils.h:105], Table 1.5). Besides the number of
@@ -1571,9 +1583,9 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:86]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L86
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L202
-[Solution.h:237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L237
-[Solution.h:71]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L71
+[Solution.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L248
+[Solution.h:283]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L283
+[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

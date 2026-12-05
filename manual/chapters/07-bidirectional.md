@@ -1340,7 +1340,7 @@ largest $g$, each a stack of records on the disk with its top in memory. A push
 adds to the top, and when the top holds twice the records of `open_block`, its
 lower half goes to the file of the bucket; a pop takes from the top, and when
 the top is empty the last block of the file is read back
-([`IDDAStar.h:350-398`][IDDAStar.h:350-398]). A record holds the state, its
+([`IDDAStar.h:349-397`][IDDAStar.h:349-397]). A record holds the state, its
 $g$, the state of its parent and, in an `OperatorDomain`, its operator. CLOSED
 has three parts. First, the records are in a file, written only at its end (or
 rewritten in place). Second, there is a table in memory of $S$ places of
@@ -1394,7 +1394,7 @@ is one, reading from the disk only records of the partition of $n$.
 *Proof.* (b) A buffer is written only when it holds exactly $B$ states, all of
 its partition; hence each block is full and of one partition, and its partition
 is appended to the vector at the same time
-([`IDDAStar.h:327-348`][IDDAStar.h:327-348]). (a) A state is put in the buffer
+([`IDDAStar.h:326-347`][IDDAStar.h:326-347]). (a) A state is put in the buffer
 only when it is found neither there nor in the file. It leaves the buffer only
 when the buffer is written, and then each record of the block gets a place
 found by the linear probing from its hash. The places are never cleared; hence
@@ -1460,7 +1460,7 @@ full and at a cap of 4096 bytes on the disk, the removal of the files, and the
 refusal of a table smaller than 8 blocks.
 
 We remark that a duplicate found in the file is read twice, once by the probe
-and once to compare its $g$ ([`IDDAStar.h:429-435`][IDDAStar.h:429-435]), and
+and once to compare its $g$ ([`IDDAStar.h:428-434`][IDDAStar.h:428-434]), and
 `messages` counts two reads for it. Also, the table is never cleared: a state
 closed once keeps its place for the rest of the search, which is why the closed
 states are bounded by $7S/8$ rather than by the disk.
@@ -1657,9 +1657,9 @@ consistent, but not on this graph.
 [GBFHS.h:177-206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GBFHS.h#L177-L206
 [IDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h
 [IDDAStar.h:25-39]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L25-L39
-[IDDAStar.h:327-348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L327-L348
-[IDDAStar.h:350-398]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L350-L398
-[IDDAStar.h:429-435]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L429-L435
+[IDDAStar.h:326-347]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L326-L347
+[IDDAStar.h:349-397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L349-L397
+[IDDAStar.h:428-434]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L428-L434
 [NBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h
 [NBS.h:234-246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L234-L246
 [NBS.h:35-45]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L35-L45

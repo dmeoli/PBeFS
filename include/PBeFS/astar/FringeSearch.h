@@ -217,8 +217,7 @@ class FringeSearch {
     sol.status = Status::node_limit;
   st.stored = pool.size();
   st.evaluated = st.stored;
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

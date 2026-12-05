@@ -561,8 +561,7 @@ class LPAStar {
    }
   v_touched.clear();
   f_st.stored = f_pool.size();
-  f_st.expanded_by = { f_st.expanded };
-  f_st.stored_by = { f_st.stored };
+  f_st.one_worker();
   f_st.seconds = clock.seconds();
   sol.stats = f_st;
   f_st = SearchStats();

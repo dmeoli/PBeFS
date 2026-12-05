@@ -159,6 +159,13 @@ class PendingCount {
  void set( std::size_t n ) { f_n.store( n ); }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// k nodes more, e.g., spawned as tasks or given to another worker
+
+ void add( std::size_t k ) {
+  f_n.fetch_add( k , std::memory_order_acq_rel );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// a node processed replaced by the k nodes made of it; the number after
  /// the replacement, or 0 if k = 1 (nothing changes, nothing is read)
 

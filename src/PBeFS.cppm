@@ -144,6 +144,7 @@ using PBeFS_di_unipi_it::dvcbs;
 // astar/Deepening.h
 using PBeFS_di_unipi_it::CutoffHistogram;
 using PBeFS_di_unipi_it::DeepeningOptions;
+using PBeFS_di_unipi_it::deepen;
 
 // astar/DimacsGraph.h
 using PBeFS_di_unipi_it::DimacsCoordinates;
@@ -335,6 +336,11 @@ using PBeFS_di_unipi_it::add_cost;
 using PBeFS_di_unipi_it::erase_heap_key;
 using PBeFS_di_unipi_it::lpa_below;
 using PBeFS_di_unipi_it::set_heap_key;
+
+// astar/Layers.h
+using PBeFS_di_unipi_it::LayerBucket;
+using PBeFS_di_unipi_it::LayerBuckets;
+using PBeFS_di_unipi_it::layers;
 
 // astar/MOAStar.h
 using PBeFS_di_unipi_it::AutoFrontier;

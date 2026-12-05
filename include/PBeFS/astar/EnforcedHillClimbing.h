@@ -260,14 +260,12 @@ class EnforcedHillClimbing {
     b.stats.evaluated += st.evaluated;
     b.stats.stored += pool.size();
     sol = std::move( b );
-    sol.stats.expanded_by = { sol.stats.expanded };
-    sol.stats.stored_by = { sol.stats.stored };
+    sol.stats.one_worker();
     sol.stats.seconds = clock.seconds();
     return( sol );
     }
   st.stored = pool.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

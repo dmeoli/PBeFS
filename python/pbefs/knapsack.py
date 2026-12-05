@@ -23,7 +23,7 @@ path of the incumbent is gold, cased in the ink. The colors follow
 :mod:`pbefs.palette`: the searches side by side, and the workers of a
 search, take the primary and its complement in turn; in the incremental
 view the incremental search is the primary and the one from scratch the
-complement; the bars, stacked, a scale.
+complement; the bar of a search has its color, or is split by worker.
 """
 
 from __future__ import annotations
@@ -171,7 +171,8 @@ def bnb_svg(results, j: int, k: int, count: int) -> str:
     the color of the search (of their worker if it has several), the path
     of the incumbent gold at the end; under the panels the evaluations,
     the nodes pruned and the incumbent of each search, and a bar per search
-    of its evaluations (the bars stacked, a scale)."""
+    of its evaluations in the color of the search (split by worker if it
+    has several)."""
     p = colors()
     mode = _MODE["mode"]
     n = len(results)
@@ -183,7 +184,6 @@ def bnb_svg(results, j: int, k: int, count: int) -> str:
     depth = len(results[0].knapsack)
     dy = min(24.0, 300.0 / max(1, depth))
     hues = pal.side_by_side(n, mode)
-    bars = pal.stacked(n, mode)
     many = max(r.trace.workers for r in results) > 1
     wcol = pal.side_by_side(max(r.trace.workers for r in results), mode)
     out = []
@@ -211,7 +211,15 @@ def bnb_svg(results, j: int, k: int, count: int) -> str:
               f"best value {best:g}, the optimum", fill=p["muted"])
     y0 = 52 + depth * dy + 78
     top = max(1, max(len(t.ids) for t in trees))
-    y = _bar_rows(out, p, [r.name for r in results], upto, bars, top, y0)
+    if many:
+        # the evaluations of each worker so far, as the nodes are coloured
+        vals = [[sum(1 for w in t.workers[: upto[s]] if w == k)
+                 for k in range(len(wcol))]
+                for s, t in enumerate(trees)]
+        cols = [list(wcol)] * n
+    else:
+        vals, cols = upto, hues
+    y = _bar_rows(out, p, [r.name for r in results], vals, cols, top, y0)
     if many:
         legend = [(f"worker {w}", wcol[w]) for w in range(len(wcol))]
     else:
@@ -392,7 +400,6 @@ def day_svg(day: KnapsackDay, j: int) -> str:
     summary = j > last
     t = day.ticks[min(j, last)]
     hues = family_colors(["incremental", "scratch"], mode=mode)
-    bars = pal.stacked(2, mode)
     W, col = 960, 480
     depth = len(day.knapsack)
     dy = min(24.0, 300.0 / max(1, depth))
@@ -431,7 +438,7 @@ def day_svg(day: KnapsackDay, j: int) -> str:
                   f"so far {sofar[s]}", fill=p["muted"])
     y0 = 52 + depth * dy + 78
     top = max(1, max(day.totals()))
-    y = _bar_rows(out, p, day.names, sofar, bars, top, y0)
+    y = _bar_rows(out, p, day.names, sofar, hues, top, y0)
     legend = [("leaf kept from the last search", p["ink-t6"]),
               (f"evaluated by the {day.names[0]}", hues[0]),
               (f"evaluated by the {day.names[1]}", hues[1]),

@@ -20,8 +20,8 @@ distance falls. A* from scratch expands the region between the start and
 the goal again at every change. The colors follow :mod:`pbefs.palette`:
 the panels side by side take the primary and its complement (the
 incremental search violet, A* from scratch ochre), the levels of the
-traffic a scale, the bars stacked a scale, the route the gold cased in the
-ink.
+traffic a scale, the bar of a search the color of the search, the route
+the gold cased in the ink.
 """
 
 from __future__ import annotations
@@ -327,9 +327,10 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
     search over the whole width, the roads in the color of their traffic,
     the road just changed marked by a + or a -, the crossings expanded at
     that tick in the color of the search and those it updated but did not
-    expand (it set their right-hand side) in a tint of it, the route in gold; under the panels the expansions of
-    the tick and so far, and a bar per search of its expansions so far (the
-    bars stacked, a scale); under them the change and what it asks of an
+    expand (it set their right-hand side) in a tint of it, the route in
+    gold; under the panels the expansions of the tick and so far, and a bar
+    per search of its expansions so far, in the color of the search; under
+    them the change and what it asks of an
     incremental search, and on the summary, in the same rows, the mean
     expansions of each search for each kind of change."""
     p = colors()
@@ -342,7 +343,6 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
     size = min((col - 24) / c.width, 300 / c.height)
     pw, ph = size * c.width, size * c.height
     hues = incremental_colors(day.names, mode)
-    bars = pal.stacked(n, mode)
     lev = level_colors(mode)
     pos = c.graph.positions
     upto = day.ticks[1: min(j, last) + 1]
@@ -410,7 +410,7 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
                   fill=p["muted"])
     y0 = 44 + ph + 74
     top = max(1, max(day.totals()))
-    y = _bar_rows(out, p, day.names, sofar, bars, top, y0)
+    y = _bar_rows(out, p, day.names, sofar, hues, top, y0)
     legend = [(f"traffic {LEVELS[i]}", lev[i]) for i in range(4)]
     legend += [(f"expanded by {day.names[k]}", hues[k]) for k in range(n)]
     legend += [("updated, not expanded", _tint(hues[0], 3, p)),

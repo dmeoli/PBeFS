@@ -310,7 +310,7 @@ def solve_svg(day: CubeDay, j: int) -> str:
     sofar = []
     for k, r in enumerate(res):
         cx = k * col + col / 2
-        _text(out, p, cx, 30, r.heuristic, 20, weight="bold")
+        _text(out, p, cx, 30, f"IDA*, {r.heuristic}", 20, weight="bold")
         cube = Cube(tuple(day.start))
         if f[0] == "search":
             now, so, it = _upto(r, f[1])
@@ -345,17 +345,18 @@ def solve_svg(day: CubeDay, j: int) -> str:
         # the moves left on the optimal path (the gold tick)
         i = f[1]
         top = max([moves] + [max(r.path_h) for r in res])
-        _bar_rows(out, p, [r.heuristic for r in res],
+        _bar_rows(out, p, [f"IDA*, {r.heuristic}" for r in res],
                   [r.path_h[i + 1] for r in res], bars, top, y0,
-                  mark=moves - i - 1)
+                  mark=moves - i - 1, x1=230)
         legend += [("h on the cube after the move", bars[0]),
                    ("the moves left", p["gold"])]
     else:
         top = math.log10(max(max(r.generated for r in res), 10))
-        x1, x2 = 190, 700
+        x1, x2 = 230, 700
         for k, r in enumerate(res):
             y = y0 + k * 30
-            _text(out, p, 24, y + 16, r.heuristic, 15, anchor="start")
+            _text(out, p, 24, y + 16, f"IDA*, {r.heuristic}", 15,
+                  anchor="start")
             wd = (x2 - x1) * (math.log10(sofar[k]) / top if sofar[k] >= 1
                               else 0)
             out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" '

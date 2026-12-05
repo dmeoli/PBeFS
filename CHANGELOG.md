@@ -1130,7 +1130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the players of pbefs share one layout: a panel per search with its name
   above it, two lines under each panel, the bars of the comparison, the
   legend and the step, and a last frame that sums up the run in the same
-  rows (gridviews._footer(), and _bar_rows() for bars split by worker);
+  rows (gridviews._footer(), and _bar_rows() for bars split by worker),
+  the bar of a search in the color of its marks in the panel;
   path_player() is drawn so too, race_player() and grid_race_player() end
   on a summary, and the labels say in words what they counted ("updated,
   not expanded" instead of "rhs set", the share sent and the load instead

@@ -510,6 +510,9 @@ def race_svg(reps, j, k, count, heat=True):
         legend += [(f"worker {wk}", c) for wk, c in enumerate(
             pal.side_by_side(multi[0].workers, mode))]
         legend[0] = (f"{multi[0].result.algorithm}, worker 0", legend[0][1])
+    if heat:
+        legend += [("tile on its goal cell", p["primary-t6"]),
+                   ("far from it", p["primary"])]
     legend += [("the goal", p["gold"])]
     if summary:
         line = "summary: " + ", ".join(

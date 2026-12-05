@@ -15,8 +15,8 @@ told of the change and replans. A* expands again the whole region between
 the robot and the goal at every step, D* Lite only the cells whose
 distance to the goal the new walls have changed. The colors follow
 :mod:`pbefs.palette`: the panels side by side take the primary and its
-complement (the incremental search violet, A* from scratch ochre), the
-bars stacked a scale, the planned path the gold cased in the ink, the
+complement (the incremental search violet, A* from scratch ochre), and
+its bar the same color, the planned path the gold cased in the ink, the
 fog a tint of the ink.
 """
 
@@ -166,9 +166,10 @@ def fog_svg(walk: FogWalk, j: int) -> str:
     search over the whole width, the fog over the cells the robot has not
     seen, the walls seen in the ink, the cells expanded at that step in
     the color of the search and those it updated but did not expand (it
-    set their right-hand side) in a tint of it, the trail of the robot dashed, its planned path in gold; under the
-    panels the expansions of the step and so far, and a bar per search of
-    its expansions so far (the bars stacked, a scale)."""
+    set their right-hand side) in a tint of it, the trail of the robot
+    dashed, its planned path in gold; under the panels the expansions of
+    the step and so far, and a bar per search of its expansions so far,
+    in the color of the search."""
     p = colors()
     mode = _MODE["mode"]
     g, n = walk.grid, len(walk.names)
@@ -179,7 +180,6 @@ def fog_svg(walk: FogWalk, j: int) -> str:
     size = min((col - 24) / g.width, 320 / g.height)
     pw, ph = size * g.width, size * g.height
     hues = incremental_colors(walk.names, mode)
-    bars = pal.stacked(n, mode)
     fog, wall, free = p["ink-t5"], p["ink-t1"], p["canvas"]
     hidden = p["ink-t3"]  # the walls never seen, on the last frame
     rad = walk.radius
@@ -248,7 +248,7 @@ def fog_svg(walk: FogWalk, j: int) -> str:
               fill=p["muted"])
     y0 = 44 + ph + 74
     top = max(1, max(walk.totals()))
-    y = _bar_rows(out, p, walk.names, sofar, bars, top, y0)
+    y = _bar_rows(out, p, walk.names, sofar, hues, top, y0)
     legend = [(f"expanded by {walk.names[c]}", hues[c]) for c in range(n)]
     legend += [("updated, not expanded", _tint(hues[0], 3, p)),
                ("fog", fog), ("wall seen", wall),

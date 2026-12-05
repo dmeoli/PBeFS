@@ -298,6 +298,10 @@ build_pathplanning() {
   euclid+='std::pow(n1.y_ - n2.y_, 2))'
   local manhattan='std::abs(n1.x_ - n2.x_) + std::abs(n1.y_ - n2.y_)'
   cd "$b"
+  # some sources of the library end their lines by CR LF, which the anchored
+  # expressions below would not match
+  sed -i 's/\r$//' "$lpa" "$dsl" include/path_planning/lpa_star.hpp \
+    include/path_planning/d_star_lite.hpp lib/utils/include/utils/utils.hpp
   edit 2 '^ private:' 's/^ private:/ public:/' \
     include/path_planning/lpa_star.hpp include/path_planning/d_star_lite.hpp
   edit 2 "$euclid" "s|$euclid|$manhattan|" "$lpa" "$dsl"

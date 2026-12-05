@@ -8,10 +8,11 @@ the installation cell included (piplite is replaced by micropip).
 
 With --lab NAME [NAME ...] it also opens those notebooks in the JupyterLite
 application, runs all their cells in its kernel, checks that no cell fails
-and that the players respond to Step and Play, and saves a screenshot of
-each player in lite/_screenshots; with --gif it also steps the players
-frame by frame and writes an animated GIF of each one that plays once and
-holds its last frame (Pillow needed), checking in Chromium that it stops
+and that the players respond to Step and Play, that the widgets of
+three.js are drawn, and saves a screenshot of each player in
+lite/_screenshots; with --gif it also steps the players frame by frame
+and writes an animated GIF of each one that plays once and holds its last
+frame (Pillow needed), checking in Chromium that it stops
 there. It also checks that Play stops on the last frame of each player.
 
 Setup:
@@ -42,14 +43,17 @@ PORT = 8766
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.6/full/pyodide.js"
 # the durations in ms of the first frame, of the others and of the last of
 # the GIFs of a notebook with a pace of its own (a plan or a change per
-# frame, or a tree drawn a few nodes per frame)
+# frame, a tree drawn a few nodes per frame, or a long summary to read)
 TIMING = {
+    "hda-distributions": (3000, 110, 8000),
     "search-fog": (2500, 600, 6000),
     "search-traffic": (2500, 1100, 7000),
     "search-knapsack": (2500, 220, 7000),
     "search-hanoi": (2500, 700, 9000),
     "search-rubik": (3000, 300, 9000),
 }
+# the notebooks with a widget drawn by three.js through anywidget
+THREE = {"search-rubik"}
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">
 <script src="{pyodide}"></script></head><body><script>
@@ -159,8 +163,9 @@ async def record_gif(page, player, path, timing, settle):
 
 
 async def check_gif_once(browser, path, last, total):
-    """Problems if the GIF has a loop extension, or if in Chromium it does
-    not stop on its last frame."""
+    """Problems if the GIF has a loop extension, if its last frame is not
+    as large as its first (the canvas), or if in Chromium it does not
+    stop on its last frame."""
     import base64
 
     from PIL import Image, ImageChops
@@ -169,6 +174,9 @@ async def check_gif_once(browser, path, last, total):
     with Image.open(path) as im:
         if "loop" in im.info:
             problems.append(f"{path.name}: loop extension {im.info['loop']}")
+        if im.size != last.size:
+            problems.append(f"{path.name}: last frame {last.size} on a "
+                            f"canvas {im.size}")
     page = await browser.new_page(
         viewport={"width": last.width + 40, "height": last.height + 40}
     )
@@ -236,6 +244,16 @@ async def check_lab(browser, name, gif):
     problems += [f"cell output: {e.strip()[-300:]}" for e in errors]
 
     SHOTS.mkdir(exist_ok=True)
+    canvases = page.locator(".jp-OutputArea-output canvas")
+    if name in THREE:
+        if not await canvases.count():
+            problems.append("no canvas of three.js in the outputs")
+        else:
+            await canvases.first.scroll_into_view_if_needed()
+            await page.wait_for_timeout(3000)
+            await canvases.first.screenshot(
+                path=str(SHOTS / f"{name}-three.png")
+            )
     players = page.locator(".pbefs-player")
     for i in range(await players.count()):
         player = players.nth(i)
@@ -316,6 +334,19 @@ async def main(site, lab, gif):
                 "boot failed: " + await page.evaluate("() => window.bootErr")
             )
         print("Pyodide booted, wheels installed:", ", ".join(sorted(wheels)))
+        # the recorded runs of the notebooks, beside them as in the site
+        traces = {
+            t.name: t.read_text() for t in (CONTENT / "traces").glob("*")
+        }
+        await page.evaluate(
+            """(traces) => {
+                const dir = pyodide.FS.cwd() + "/traces";
+                pyodide.FS.mkdirTree(dir);
+                for (const [name, text] of Object.entries(traces))
+                    pyodide.FS.writeFile(dir + "/" + name, text);
+            }""",
+            traces,
+        )
         for nbfile in sorted(CONTENT.glob("*.ipynb")):
             await page.evaluate(
                 "() => { if (window.__ns) window.__ns.destroy();"

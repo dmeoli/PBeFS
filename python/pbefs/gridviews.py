@@ -107,27 +107,36 @@ def _cells(grid, size, x0, y0, fill_of):
 
 
 def _bar_rows(out, p, names, values, colors_, top, y0, mark=None,
-              fmt=str, x1=None):
+              fmt=str, x1=None, x2=760):
     """A bar per row from y0, the name on the left and the value on the
     right; mark, if given, is a gold tick at that value on every row, and
     the value is written beyond both the bar and the tick; the bars start
-    at x1, by default where the longest name ends."""
-    x1, x2 = x1 or max(190, 40 + 8 * max(len(n) for n in names)), 760
+    at x1, by default where the longest name ends, and end at x2 for the
+    value top. A row whose color is a list is a bar split in parts, its
+    value the list of their sizes, written as the sum and the parts."""
+    x1 = x1 or max(190, 40 + 8 * max(len(n) for n in names))
     for k, (n, v) in enumerate(zip(names, values)):
         y = y0 + k * 30
         _text(out, p, 24, y + 16, n, 15, anchor="start")
-        wd = (x2 - x1) * v / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-                   f'fill="{colors_[k]}"/>')
-        end = wd
+        parts = (list(zip(v, colors_[k])) if isinstance(colors_[k], list)
+                 else [(v, colors_[k])])
+        x = x1
+        for size, color in parts:
+            wd = (x2 - x1) * size / top
+            out.append(f'<rect x="{x:.1f}" y="{y}" width="{wd:.1f}" '
+                       f'height="20" fill="{color}"/>')
+            x += wd
+        end = x - x1
         if mark is not None:
             xm = x1 + (x2 - x1) * mark / top
             for color, width in ((p["ink"], 6), (p["gold"], 3)):
                 out.append(f'<line x1="{xm:.1f}" y1="{y - 3}" x2="{xm:.1f}" '
                            f'y2="{y + 23}" stroke="{color}" '
                            f'stroke-width="{width}"/>')
-            end = max(wd, xm - x1 + 4)
-        _text(out, p, x1 + end + 8, y + 16, fmt(v), 15, anchor="start")
+            end = max(end, xm - x1 + 4)
+        label = (fmt(v) if len(parts) == 1 else
+                 f"{fmt(sum(v))}  ({' / '.join(fmt(c) for c in v)})")
+        _text(out, p, x1 + end + 8, y + 16, label, 15, anchor="start")
     return y0 + len(values) * 30
 
 
@@ -144,6 +153,20 @@ def _legend(out, p, entries, y, width, x0=24):
         _text(out, p, x + 20, y, label, 13, p["muted"], anchor="start")
         x += 34 + 7 * len(label)
     return y
+
+
+def _footer(out, p, legend, y, W, info=(), line=""):
+    """The rows under the bars, the same in every view: the legend from the
+    baseline y, the lines of info on the left, and the step line on the
+    right of the last row; returns the height of the frame. A player keeps
+    the same legend and as many lines of info in all its frames, the
+    summary too, so that its frames have the same height."""
+    y = _legend(out, p, legend, y, W) + 30
+    for s in info:
+        _text(out, p, 24, y, s, 14, anchor="start")
+        y += 22
+    _text(out, p, W - 24, y, line, 14, p["muted"], anchor="end")
+    return y + 14
 
 
 def _path(grid, path, size, x0, y0, color, width=3):
@@ -185,12 +208,13 @@ def _text(out, p, x, y, s, size=16, fill=None, weight="normal",
 
 
 def grid_race_svg(reps, j, k, count):
-    """Frame j of a race of searches on one grid, k expansions per frame:
-    a panel per search over the whole width, the cells expanded shaded by
-    g (a scale of the primary), the frontier in the complement, the cell
-    expanded in gold, and once a search has ended its path in gold; under
-    the panels, the counters and a bar per search of its expansions so
-    far (the bars stacked, a scale)."""
+    """Frame j of a race of searches on one grid, k expansions per frame
+    (the summary on the last frame, j = count - 1): a panel per search
+    over the whole width, the cells expanded shaded by g (a scale of the
+    primary), the frontier in the complement, the cell expanded in gold,
+    and once a search has ended its path in gold; under the panels, the
+    counters and a bar per search of its expansions so far (the bars
+    stacked, a scale)."""
     p = colors()
     mode = _MODE["mode"]
     grid = reps[0].grid
@@ -203,13 +227,15 @@ def grid_race_svg(reps, j, k, count):
     )
     wall, free = p["ink-t2"], p["ink-t8"]
     out = []
+    summary = j >= count - 1
     e = j * k
     top = max(r.n for r in reps)
     for c, r in enumerate(reps):
-        res, done = r.result, e >= r.n
+        res = r.result
+        done = summary or e >= r.n
         x0, y0 = c * col + (col - pw) / 2, 44
         _text(out, p, c * col + col / 2, 30, res.algorithm, 20, weight="bold")
-        E = r.at(e)
+        E = r.at(r.n - 1 if summary else e)
 
         def fill(x, y, r=r, E=E):
             if grid.blocked(x, y):
@@ -235,57 +261,43 @@ def grid_race_svg(reps, j, k, count):
                 f'stroke-width="{max(1.0, size / 6):.1f}"/>'
             )
         out.append(_ends(grid, size, x0, y0, p))
-        m = min(e, r.n - 1) + 1
+        m = r.n if summary else min(e, r.n - 1) + 1
         y = y0 + ph + 26
-        line = f"expanded {m}" + (", done" if done else "")
+        cost = (f"path cost {res.cost:.4g}" if res.solved
+                else "no path")
+        if summary:
+            line = f"{r.n} expansions"
+        else:
+            line = f"expanded {m}" + (", done" if done else "")
         _text(out, p, c * col + col / 2, y, line)
-        _text(
-            out, p, c * col + col / 2, y + 22,
-            f"path cost {res.cost:.4g}" if done and res.solved
-            else f"g {r.g[r.ex_cells[m - 1]]:.4g}",
-            fill=p["muted"],
-        )
+        _text(out, p, c * col + col / 2, y + 22,
+              cost if done else f"g {r.g[r.ex_cells[m - 1]]:.4g}",
+              fill=p["muted"])
     y0 = 44 + ph + 74
-    bars = pal.stacked(len(reps), mode)
-    x1, x2 = 150, 760
-    for c, r in enumerate(reps):
-        y = y0 + c * 30
-        m = min(e, r.n - 1) + 1
-        _text(out, p, 24, y + 16, r.result.algorithm, 15, anchor="start")
-        wd = (x2 - x1) * m / top
-        out.append(
-            f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-            f'fill="{bars[c]}"/>'
-        )
-        _text(out, p, x1 + wd + 8, y + 16, str(m), 15, anchor="start")
-    yl = y0 + len(reps) * 30 + 22
-    x = 24
-    _text(out, p, x, yl, "g:", 14, p["muted"], anchor="start")
-    x += 22
-    for c in scale:
-        out.append(f'<rect x="{x}" y="{yl - 12}" width="14" height="14" '
-                   f'fill="{c}"/>')
-        x += 14
-    for label, c in (("frontier", frontier), ("expanded now, path",
-                                              p["gold"])):
-        x += 18
-        out.append(f'<rect x="{x}" y="{yl - 12}" width="14" height="14" '
-                   f'fill="{c}"/>')
-        _text(out, p, x + 20, yl, label, 14, p["muted"], anchor="start")
-        x += 26 + 8 * len(label)
-    _text(out, p, W - 24, yl, f"frame {j} of {count - 1}, {k} expansions "
-          "per frame", 14, p["muted"], anchor="end")
-    return svg_page("".join(out), W, yl + 14, W)
+    counts = [r.n if summary else min(e, r.n - 1) + 1 for r in reps]
+    y = _bar_rows(out, p, [r.result.algorithm for r in reps], counts,
+                  pal.stacked(len(reps), mode), top, y0, x1=150)
+    legend = [("expanded, near the start", scale[0]),
+              ("expanded, far from it", scale[-1]),
+              ("generated, not yet expanded", frontier),
+              ("expanded now, then the path", p["gold"])]
+    if summary:
+        line = "summary: " + ", ".join(
+            f"{r.result.algorithm} {r.n}" for r in reps) + " expansions"
+    else:
+        line = f"frame {j} of {count - 2}, {k} expansions per frame"
+    h = _footer(out, p, legend, y + 22, W, line=line)
+    return svg_page("".join(out), W, h, W)
 
 
 def grid_race_player(results, frames=100, speed=8.0):
-    """The searches of results, all on the same grid, side by side [see
-    grid_race_svg()]; a search must have recorded its generate and expand
-    events."""
+    """The searches of results, all on the same grid, side by side, and a
+    last frame with the summary [see grid_race_svg()]; a search must have
+    recorded its generate and expand events."""
     reps = [_GridReplay(r) for r in results]
     longest = max(r.n for r in reps)
     k = max(1, -(-longest // frames))
-    count = -(-longest // k) + 1
+    count = -(-longest // k) + 2
     return Player(list(range(count)),
                   lambda player, j: grid_race_svg(reps, j, k, count), speed)
 
@@ -402,49 +414,34 @@ def hda_race_svg(reps, j, k, count):
         _messages(out, p, sent, peak, cs, c * col + col / 2,
                   y + 38 + ring, ring)
     y0 = 40 + ph + 22 + 38 + 2 * ring + 26
-    x1, x2 = 120, 760
+    names = [r.result.algorithm for r in reps]
     if summary:
-        bars = pal.stacked(n, _MODE["mode"])
-        _text(out, p, 24, y0 + 4, "nodes sent over those generated (CO), "
-              "load balance (LB) and expansions", 14, p["muted"],
-              anchor="start")
-        for c, r in enumerate(reps):
-            st = r.result.stats
-            y = y0 + 16 + c * 28
-            _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
-            wd = (x2 - x1) * st["co"]
-            out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" '
-                       f'height="19" fill="{bars[c]}"/>')
-            _text(out, p, x1 + wd + 8, y + 15,
-                  f"CO {st['co']:.2f}, LB {st['lb']:.2f}, "
-                  f"{st['expanded']} expansions", 14, anchor="start")
-        yl = y0 + 16 + n * 28 + 22
+        _text(out, p, 24, y0 + 4, "nodes sent over those generated (the "
+              "bar), load of the busiest worker over the mean, and "
+              "expansions", 14, p["muted"], anchor="start")
+        st = [r.result.stats for r in reps]
+        y = _bar_rows(out, p, names, [s["co"] for s in st],
+                      pal.stacked(n, _MODE["mode"]), 1, y0 + 16, x1=120,
+                      fmt=lambda v: "")
+        for c, s in enumerate(st):
+            x = 120 + (760 - 120) * s["co"]
+            _text(out, p, x + 8, y0 + 16 + c * 30 + 16,
+                  f"{s['co']:.0%} sent, load {s['lb']:.2f}, "
+                  f"{s['expanded']} expansions", 15, anchor="start")
     else:
         _text(out, p, 24, y0 + 4, "nodes expanded so far, by worker", 14,
               p["muted"], anchor="start")
-        for c, r in enumerate(reps):
-            y = y0 + 16 + c * 28
-            m = min(e, r.n - 1) + 1
-            _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
-            by, x = r.by[m - 1], x1
-            for w in range(nw):
-                wd = (x2 - x1) * by[w] / top
-                out.append(f'<rect x="{x:.1f}" y="{y}" width="{wd:.1f}" '
-                           f'height="19" fill="{cs[w]}"/>')
-                x += wd
-            _text(out, p, x + 8, y + 15,
-                  f"{m}  ({' / '.join(str(int(v)) for v in by)})", 14,
-                  anchor="start")
-        yl = y0 + 16 + n * 28 + 22
+        y = _bar_rows(out, p, names,
+                      [[int(v) for v in r.by[min(e, r.n - 1)]] for r in reps],
+                      [list(cs)] * n, top, y0 + 16, x1=120)
     legend = [(f"worker {w}", c) for w, c in enumerate(cs)]
     legend += [("path", p["gold"])]
-    yl = _legend(out, p, legend, yl, W)
-    line = ("summary" if summary else
+    info = ["under a panel, a line from a worker in its color: the nodes "
+            "it sent to the other one, as wide as their number"]
+    line = (f"summary, {nw} workers" if summary else
             f"frame {j} of {count - 2}, {k} expansions per frame")
-    _text(out, p, W - 24, yl + 24, line + "; a line from a worker in its "
-          "color: the nodes it sent to the other one", 13, p["muted"],
-          anchor="end")
-    return svg_page("".join(out), W, yl + 36, W)
+    h = _footer(out, p, legend, y + 22, W, info, line)
+    return svg_page("".join(out), W, h, W)
 
 
 def hda_race_player(results, frames=100, speed=8.0):

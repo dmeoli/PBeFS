@@ -36,7 +36,7 @@ import numpy as np
 
 from . import EVENT_KINDS, BBResult, Knapsack, KnapsackReplanner, Trace
 from . import palette as pal
-from .gridviews import _legend, _path, _text
+from .gridviews import _bar_rows, _footer, _path, _text
 from .widgets import Player, _MODE, colors, family_colors, svg_page
 
 EVALUATE = EVENT_KINDS.index("evaluate")
@@ -205,36 +205,25 @@ def bnb_svg(results, j: int, k: int, count: int) -> str:
         best = t.best[upto[s] - 1] if upto[s] else 0
         _text(out, p, s * col + col / 2, y,
               f"evaluated {upto[s]}, pruned {pruned}" +
-              (", done" if upto[s] == len(t.ids) else ""), 15)
-        _text(out, p, s * col + col / 2, y + 20,
-              f"incumbent {best:g}" + (f" of {r.knapsack.optimum()}"
-                                       if summary else ""), 14,
-              fill=p["muted"])
-    y0 = 52 + depth * dy + 76
+              (", done" if upto[s] == len(t.ids) else ""))
+        _text(out, p, s * col + col / 2, y + 22,
+              f"best value so far {best:g}" if not summary else
+              f"best value {best:g}, the optimum", fill=p["muted"])
+    y0 = 52 + depth * dy + 78
     top = max(1, max(len(t.ids) for t in trees))
-    x1, x2 = 230, 780
-    for s in range(n):
-        y = y0 + s * 28
-        _text(out, p, 24, y + 15, results[s].name, 14, anchor="start")
-        wd = (x2 - x1) * upto[s] / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="18" '
-                   f'fill="{bars[s]}"/>')
-        _text(out, p, x1 + wd + 8, y + 15, str(upto[s]), 14,
-              anchor="start")
-    yl = y0 + n * 28 + 20
+    y = _bar_rows(out, p, [r.name for r in results], upto, bars, top, y0)
     if many:
         legend = [(f"worker {w}", wcol[w]) for w in range(len(wcol))]
     else:
-        legend = [(results[s].name, hues[s]) for s in range(n)]
+        legend = [("disk: evaluated, in the color of its search", hues[0])]
     legend += [("ring: pruned by its bound", p["muted"]),
                ("cross: infeasible", p["muted"]),
-               ("incumbent", p["gold"])]
-    yl = _legend(out, p, legend, yl, W)
+               ("path of the optimum", p["gold"])]
     opt = results[0].knapsack.optimum()
-    line = (f"knapsack of {depth} items, optimum {opt}" if summary
-            else f"frame {j} of {count}, {k} evaluations per frame")
-    _text(out, p, W - 24, yl + 26, line, 14, p["muted"], anchor="end")
-    return svg_page("".join(out), W, yl + 38, W)
+    line = (f"summary: knapsack of {depth} items, optimum {opt}" if summary
+            else f"frame {j} of {count - 1}, {k} evaluations per frame")
+    h = _footer(out, p, legend, y + 22, W, line=line)
+    return svg_page("".join(out), W, h, W)
 
 
 def bnb_player(results, frames: int = 60, speed: float = 3.0):
@@ -431,46 +420,39 @@ def day_svg(day: KnapsackDay, j: int) -> str:
         y = y0 + depth * dy + 30
         if summary:
             _text(out, p, s * col + col / 2, y,
-                  f"{sofar[s]} evaluations in {last} changes", 15)
+                  f"{sofar[s]} evaluations in {last} changes")
+            _text(out, p, s * col + col / 2, y + 22,
+                  f"value {t.values[s]:g}", fill=p["muted"])
         else:
             _text(out, p, s * col + col / 2, y,
                   f"this change: evaluated {len(nodes)}"
-                  + (f", value {t.values[s]:g}" if nodes or j else ""), 15)
-            _text(out, p, s * col + col / 2, y + 20,
-                  f"so far {sofar[s]}", 14, fill=p["muted"])
-    y0 = 52 + depth * dy + 76
+                  + (f", value {t.values[s]:g}" if nodes or j else ""))
+            _text(out, p, s * col + col / 2, y + 22,
+                  f"so far {sofar[s]}", fill=p["muted"])
+    y0 = 52 + depth * dy + 78
     top = max(1, max(day.totals()))
-    x1, x2 = 260, 780
-    for s in range(2):
-        y = y0 + s * 28
-        _text(out, p, 24, y + 15, day.names[s], 14, anchor="start")
-        wd = (x2 - x1) * sofar[s] / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="18" '
-                   f'fill="{bars[s]}"/>')
-        _text(out, p, x1 + wd + 8, y + 15, str(sofar[s]), 14,
-              anchor="start")
-    yl = y0 + 2 * 28 + 20
+    y = _bar_rows(out, p, day.names, sofar, bars, top, y0)
     legend = [("leaf kept from the last search", p["ink-t6"]),
               (f"evaluated by the {day.names[0]}", hues[0]),
               (f"evaluated by the {day.names[1]}", hues[1]),
               ("ring: pruned by its bound", p["muted"])]
-    yl = _legend(out, p, legend, yl, W) + 26
     if summary:
         tot = day.totals()
-        line = (f"{last} changes: incremental {tot[0]}, from scratch "
+        info = (f"{last} changes: incremental {tot[0]}, from scratch "
                 f"{tot[1]} evaluations"
                 + (f" ({tot[1] / tot[0]:.1f} times)" if tot[0] else ""))
+        line = "summary"
     elif j == 0:
-        line = "the first search, from the root"
+        info, line = "the first search, from the root", f"change 0 of {last}"
     else:
         rp = t.repair
-        line = (f"change {j} of {last}: {t.what}; of the "
-                f"{rp.get('leaves', 0)} leaves kept, "
+        info = (f"{t.what}; of the {rp.get('leaves', 0)} leaves kept, "
                 f"{rp.get('seeds', 0)} reopened and "
                 f"{rp.get('closed', 0)} still closed"
                 + (" (restarted)" if rp.get("restarted") else ""))
-    _text(out, p, 24, yl, line, 14, anchor="start")
-    return svg_page("".join(out), W, yl + 12, W)
+        line = f"change {j} of {last}"
+    h = _footer(out, p, legend, y + 22, W, [info], line)
+    return svg_page("".join(out), W, h, W)
 
 
 def day_player(day: KnapsackDay, speed: float = 1.0):

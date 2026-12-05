@@ -30,7 +30,7 @@ import numpy as np
 
 from . import Hanoi, astar, frame_stewart, sorted_ddd
 from . import palette as pal
-from .gridviews import _bar_rows, _legend, _text
+from .gridviews import _bar_rows, _footer, _text
 from .widgets import Player, _MODE, colors, family_colors, svg_page
 
 @dataclass
@@ -177,15 +177,15 @@ def hanoi_svg(s: HanoiStudy, j: int) -> str:
                       [s.values[k][jj] for k in range(n)], bars,
                       max(1, s.moves), y, mark=left, fmt=lambda v: f"{v:g}")
         legend += [("the disk just moved, the moves left", p["gold"])]
-    yl = _legend(out, p, legend, y + 22, W) + 30
-    # the same two rows in every frame: what happens, and where we are
+    # the same rows in every frame: what happens, and where we are
     if summary:
         info = f"{s.hanoi.disks} disks, {s.moves} moves"
         if s.by_memory:
             m = [_bytes(r) for r in s.by_memory]
-            info = (f"bytes with {s.names[1]}: A* {_human(m[0])} wide, "
-                    f"{_human(m[1])} compact; sorted DDD-A* {_human(m[2])} "
-                    f"(largest g), {_human(m[3])} (least g)")
+            lo, hi = sorted(m[2:4])
+            info = (f"memory with {s.names[1]}: A* {_human(m[0])} in the "
+                    f"wide layout, {_human(m[1])} in the compact one, the "
+                    f"sorted DDD-A* {_human(lo)} to {_human(hi)}")
         line = (f"{s.hanoi.disks} disks: {s.moves} moves, the least of "
                 f"Frame-Stewart ({frame_stewart(s.hanoi.disks)})")
     else:
@@ -195,10 +195,8 @@ def hanoi_svg(s: HanoiStudy, j: int) -> str:
             info = (f"the disk {moving + 1} goes from the peg "
                     f"{s.path[j - 1][moving]} to the peg {pegs[moving]}")
         line = f"move {j} of {s.moves}"
-    _text(out, p, 24, yl, info, 14, anchor="start")
-    _text(out, p, W - 24, yl + 22, line, 14, p["muted"], anchor="end")
-    yl += 22
-    return svg_page("".join(out), W, yl + 14, W)
+    h = _footer(out, p, legend, y + 22, W, [info], line)
+    return svg_page("".join(out), W, h, W)
 
 
 def hanoi_player(s: HanoiStudy, speed: float = 1.5):

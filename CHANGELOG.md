@@ -1127,6 +1127,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the players of pbefs share one layout: a panel per search with its name
+  above it, two lines under each panel, the bars of the comparison, the
+  legend and the step, and a last frame that sums up the run in the same
+  rows (gridviews._footer(), and _bar_rows() for bars split by worker);
+  path_player() is drawn so too, race_player() and grid_race_player() end
+  on a summary, and the labels say in words what they counted ("updated,
+  not expanded" instead of "rhs set", the share sent and the load instead
+  of CO and LB, the best value so far instead of the incumbent); the
+  notebooks search-fog and search-traffic explain the cells updated and not
+  expanded, test_players_keep_their_size checks that every frame of a
+  player has the size of the first, and verify_browser.py records each GIF
+  at the width of its view, so that the GIFs of the README are all recorded
+  in Chromium at the scale of the views; section 1.6 of the manual
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs

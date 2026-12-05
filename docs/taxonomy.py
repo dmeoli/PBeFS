@@ -140,14 +140,18 @@ HEAD = re.compile(r'\s*(?:(requires\b[^\n]*(?:\n[ \t]+[^\n]*)??)\s*)?'
 
 def declarations(path):
     """the concepts, the classes and the alias templates of a header at the
-    scope of its namespace, those inside a class or a function skipped"""
+    scope of its namespace, those inside a class or a function skipped, and
+    so those of a namespace detail, which are not part of the interface"""
     code = blank(open(path, encoding='utf-8').read())
     rel = os.path.relpath(path, INCLUDE).replace(os.sep, '/')
+    hidden = [(m.start(), close(code, m.end() - 1)) for m in
+              re.finditer(r'\bnamespace\s+detail\s*\{', code)]
     out, pos = [], 0
     while True:
         m = DECL.search(code, pos)
         if not m:
-            return out
+            return [d for d, at in out
+                    if not any(a <= at < b for a, b in hidden)]
         params, i = '', m.start()
         line = code.count('\n', 0, m.start()) + 1
         if m.group(0).lstrip().startswith('template'):
@@ -164,8 +168,8 @@ def declarations(path):
         requires = h.group(1) or ''
         if h.group(2):                  # a concept or an alias
             end = statement(code, h.end())
-            out.append(Decl(h.group(2), h.group(3), params, requires, '',
-                            code[h.end():end], rel, line))
+            out.append((Decl(h.group(2), h.group(3), params, requires, '',
+                             code[h.end():end], rel, line), m.start()))
             pos = end + 1
             continue
         kind, name, mark = h.group(4), h.group(5), h.group(6)
@@ -176,8 +180,8 @@ def declarations(path):
         end = close(code, brace)
         if mark != '<':                 # a specialization is not drawn
             bases = code[h.end():brace] if mark == ':' else ''
-            out.append(Decl(kind, name, params, requires, bases,
-                            code[brace:end], rel, line))
+            out.append((Decl(kind, name, params, requires, bases,
+                             code[brace:end], rel, line), m.start()))
         pos = end
 
 
@@ -278,6 +282,17 @@ class Library:
         out = [k for k, _, _ in parameters(d.params) if k in self.concepts]
         out += mentions(d.requires, sorted(self.concepts))
         return list(dict.fromkeys(out))
+
+    def models(self, d):
+        """what d searches: the concepts it accepts or, for a search of one
+        type of model, which requires no concept, that type, the first
+        parameter of its constructor"""
+        acc = self.accepted(d)
+        if acc:
+            return acc
+        m = re.search(r'^[ \t]*(?:explicit\s+)?%s\s*\(\s*(?:const\s+)?'
+                      r'([\w:]+)' % d.name, d.body, re.M)
+        return [m.group(1)] if m and m.group(1) != 'void' else []
 
     # the engine: a class template with a parameter Policies, which the
     # searches instantiate on a view of their model and a set of policies
@@ -570,37 +585,46 @@ def search_table(g, lib, box, ds):
            '</TABLE>>' % (g.c('ochre'), ''.join(rows)))
 
 
+def model_node(g, lib, key, name, **a):
+    """a concept, or a type of model on the canvas with square corners"""
+    if name in lib.concepts:
+        a = dict(concept_style(g, lib, name), **a)
+    else:
+        a = dict(dict(style='filled', fillcolor=g.c('canvas'),
+                      color=g.c('muted')), **a)
+    g.node(key, label=name, **a)
+
+
 def draw_searches(lib):
-    """the searches, a cluster per family and in it a box per set of
-    concepts accepted, with an edge to the box from each concept, and an
-    edge from each search to the policies and the engine it
+    """the searches, a cluster per family and in it a table per set of
+    models accepted (concepts, or the type of a search of one type of
+    model), drawn next to it, so that every edge stays in its family, and
+    an edge from each search to the policies and the engine it
     instantiates"""
-    g = Graph(rankdir='LR', ranksep='0.6')
-    used = sorted({c for d in lib.searches for c in lib.accepted(d)})
-    g.cluster('concepts', 'concepts')
-    for c in used:
-        g.node(c, **concept_style(g, lib, c))
-    g.end()
+    g = Graph(rankdir='LR', ranksep='0.35', nodesep='0.1')
     fams = collections.defaultdict(list)
     for d in lib.searches:
         fams[lib.family[d]].append(d)
-    keys, links = {}, []
+    keys = {}
     for i, fam in enumerate(sorted(fams, key=family_order, reverse=True)):
         g.cluster('f%d' % i, family_label(fam))
         sets = collections.defaultdict(list)
         for d in fams[fam]:
-            sets[tuple(lib.accepted(d))].append(d)
+            sets[tuple(lib.models(d))].append(d)
+        drawn = set()
         for j, acc in enumerate(sorted(sets)):
+            for c in acc:
+                if c not in drawn:
+                    drawn.add(c)
+                    model_node(g, lib, 'f%d:%s' % (i, c), c)
             box = 'f%d_%d' % (i, j)
             ds = sorted(sets[acc], key=lambda d: d.name)
             search_table(g, lib, box, ds)
             for k, d in enumerate(ds):
                 keys[d] = (box, 'p%d' % k)
-            links += [(c, box) for c in acc]
+            for c in acc:
+                g.edge('f%d:%s' % (i, c), box, color=g.c('primary-t2'))
         g.end()
-    # outside the clusters, which would otherwise take the concepts in
-    for c, box in links:
-        g.edge(c, box, color=g.c('primary-t2'))
     for d in lib.searches:
         for e, view, pol in lib.instantiations(d):
             g.node(pol, shape='component', fillcolor=g.c('ochre-t7'),
@@ -708,14 +732,17 @@ def draw_overview(lib):
         fams[lib.family[d]].append(d)
     roots = collections.defaultdict(set)
     for d in lib.searches:
-        acc = lib.accepted(d)
+        acc = lib.models(d)
         if acc:
             roots[lib.root(acc[0])].add(lib.family[d])
-    g.cluster('models', 'the concepts of the models')
-    for r in sorted(roots):
-        n = len(lib.descendants(r))
-        g.node('c:' + r, label='%s\n%s' % (r, plural(n, 'refinement')),
-               fillcolor=g.c('primary-t3'))
+    g.cluster('models', 'the models')
+    for r in sorted(roots, key=lambda r: (r not in lib.concepts, r)):
+        if r in lib.concepts:
+            n = len(lib.descendants(r))
+            g.node('c:' + r, label='%s\n%s' % (r, plural(n, 'refinement')),
+                   fillcolor=g.c('primary-t3'))
+        else:
+            model_node(g, lib, 'c:' + r, r + '\na type of model')
     g.end()
     g.cluster('searches', 'the searches by family')
     for i, fam in enumerate(sorted(fams, key=family_order)):
@@ -782,7 +809,8 @@ it.
 :target: ../_images/taxonomy-concepts.svg
 :alt: The concepts of the library and their refinements
 
-The {concepts} concepts of the headers, a box per layer. A solid arrow goes
+The {concepts} concepts of the headers (those of a namespace `detail`, which
+are not part of the interface, left out), a box per layer. A solid arrow goes
 from a concept to one that refines it, i.e., that requires it of its own
 parameter as a term of its definition ({refines} arrows), and a dashed one
 from a concept to one that names it otherwise, e.g., as the type of a member
@@ -799,7 +827,10 @@ gray border the concepts that neither refine another nor are refined.
 The {searches} searches of the library (the classes with a member `solve()`),
 a box per family, i.e., per group of headers of the API reference, and in it
 a table per set of concepts that its searches require of their parameters,
-with an arrow from each of them ({accepts} requirements in all). The
+with an arrow from each of them, drawn again in each family that requires it
+({accepts} requirements in all); a search of one type of model, which
+requires no concept, has an arrow from that type (the first parameter of its
+constructor), drawn with square corners. The
 {parallel} parallel searches, those over an executor of ADS or over MPI, are
 on the darker ochre, and the alias templates of a search are named under
 it.{engine}

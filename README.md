@@ -36,12 +36,13 @@ domains, and `include/PBeFS/bnb` the tree searches. `core.h`, `astar.h` and
 searches over MPI.
 
 <img src="docs/images/taxonomy.svg" width="760"
-     alt="The concepts of the models, the families of the searches and the events">
+     alt="The models, the families of the searches and the events">
 
-The concepts of the models, each with the number of its refinements, the
-families of the searches that require them, with the number of their classes
-and of the parallel ones, and the lists of the events that the incremental
-searches observe. `docs/taxonomy.py` draws it from the headers, and the page
+The concepts of the models, each with the number of its refinements (or the
+type of the model, for a search of one type), the families of the searches
+that require them, with the number of their classes and of the parallel ones,
+and the lists of the events that the incremental searches observe.
+`docs/taxonomy.py` draws it from the headers, and the page
 [Class taxonomy](https://dmeoli.github.io/PBeFS/generated/taxonomy.html) of
 the documentation gives the three graphs in full, concept by concept, search
 by search and event by event.

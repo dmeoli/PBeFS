@@ -29,7 +29,9 @@
  *   may return a value \f$ \delta \f$ with
  *   \f$ v'( x ) \ge v( x ) + \delta \f$ (\f$ \le \f$ for a maximization)
  *   for every \f$ x \in X( n ) \f$, e.g., from a bound on the change of
- *   each coefficient over the node;
+ *   each coefficient over the node, and shift, if given, is such a
+ *   \f$ \delta \f$ valid on every node concerned, used instead of
+ *   correction;
  * - BBBoundsInvalidated: what was learned of the affected subtrees (their
  *   bounds, their infeasibility, their feasible values) is to be forgotten,
  *   e.g., because the caller changed its relaxation or does not know what
@@ -98,11 +100,12 @@
  * the events that a later one makes useless: a BoundsInvalidated of every
  * node drops the RegionRestricted, RegionEnlarged, ObjectiveChanged and
  * BoundsInvalidated told before it, and two ObjectiveChanged of every
- * node told one after the other become one, whose correction is the sum of
- * theirs, by the coalescing by key of ADS. The incumbent, a single item,
- * is updated as each event is told; for this reason a batch of ADS hands
- * the events of a problem over as they were told, and BBBatch coalesces
- * them.
+ * node with a constant shift (or none) told one after the other become
+ * one, whose shift is the sum of theirs, by the coalescing by key of ADS;
+ * one with a correction of each node is kept as it is. The incumbent, a
+ * single item, is updated as each event is told; for this reason a batch
+ * of ADS hands the events of a problem over as they were told, and
+ * BBBatch coalesces them.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -204,12 +207,15 @@ struct BBRegionEnlarged {
 /** correction( n ), if given, returns a value \f$ \delta \f$ with
  * \f$ v'( x ) \ge v( x ) + \delta \f$ for every element \f$ x \f$ of the
  * subset of n (\f$ v'( x ) \le v( x ) + \delta \f$ for a maximization), or
- * nothing if it knows none. dir is the direction of the change of the
- * values, ADS::mod::effect::up if none falls, down if none rises, both
- * (the default) if unknown, which direction() gives to the summary of the
- * effects of a batch, so that the class of the event for a search follows
- * from it and from the sense [see search_effects_of()]: a rise keeps the
- * bounds of a minimization, a fall those of a maximization. */
+ * nothing if it knows none; shift, if given, is a constant such
+ * \f$ \delta \f$ of every node concerned, used instead of correction, which
+ * two events of every node merge by a sum with no allocation. dir is the
+ * direction of the change of the values, ADS::mod::effect::up if none
+ * falls, down if none rises, both (the default) if unknown, which
+ * direction() gives to the summary of the effects of a batch, so that the
+ * class of the event for a search follows from it and from the sense [see
+ * search_effects_of()]: a rise keeps the bounds of a minimization, a fall
+ * those of a maximization. */
 
 template< class Node , class V = double >
 struct BBObjectiveChanged {
@@ -219,6 +225,7 @@ struct BBObjectiveChanged {
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  BBNodeValue< Node , V > correction;            ///< the bound on the change
  unsigned dir = effects;                        ///< the direction
+ std::optional< V > shift = std::nullopt;       ///< one for every node
 
  /// the direction of the change [see dir]
  [[nodiscard]] constexpr unsigned direction( void ) const noexcept {
@@ -307,10 +314,10 @@ namespace detail {
   }
 
  /// the key of an event of a batch for ADS::mod::Pending: the number of
- /// its run for an ObjectiveChanged of every node, so that each run of
- /// consecutive ones is merged into one, and none for the others, which
- /// are kept as they are and end the run; called once for each event, in
- /// their order
+ /// its run for an ObjectiveChanged of every node with no correction of
+ /// each node, so that each run of consecutive ones is merged into one,
+ /// and none for the others, which are kept as they are and end the run;
+ /// called once for each event, in their order
 
  template< class Node , class V >
  struct bb_run_key {
@@ -319,7 +326,7 @@ namespace detail {
   std::optional< std::size_t > operator()(
    const BBModification< Node , V > & x ) {
    if( const auto * o = std::get_if< BBObjectiveChanged< Node , V > >( & x )
-       ; o && ! o->affects )
+       ; o && ! o->affects && ( o->shift || ! o->correction ) )
     return( run );
    ++run;
    return( std::nullopt );
@@ -327,8 +334,8 @@ namespace detail {
   };
 
  /// the merge of two ObjectiveChanged of every node of the same run, y
- /// before x, for ADS::mod::Pending: the correction is the sum of theirs,
- /// none if either has none
+ /// before x, for ADS::mod::Pending: the shift is the sum of theirs, none
+ /// if either has none
 
  template< class Node , class V >
  struct bb_merge_objective {
@@ -338,20 +345,10 @@ namespace detail {
    using Obj = BBObjectiveChanged< Node , V >;
    Obj a = std::get< Obj >( y );
    const Obj & b = std::get< Obj >( x );
-   if( a.correction && b.correction )
-    a.correction = [ c = std::move( a.correction ) ,
-                     d = b.correction ]( const Node & n )
-                     -> std::optional< V > {
-     const std::optional< V > p = c( n );
-     if( ! p )
-      return( std::nullopt );
-     const std::optional< V > q = d( n );
-     if( ! q )
-      return( std::nullopt );
-     return( V( *p + *q ) );
-     };
+   if( a.shift && b.shift )
+    a.shift = V( *a.shift + *b.shift );
    else
-    a.correction = nullptr;
+    a.shift.reset();
    a.dir |= b.dir;
    return( BBModification< Node , V >( std::move( a ) ) );
    }
@@ -571,7 +568,9 @@ class BBBatch {
          if( infeasible || ( l.bound == - inf ) )
           return;
          std::optional< Value > c;
-         if( x.correction )
+         if( x.shift )
+          c = x.shift;
+         else if( x.correction )
           c = x.correction( l.node );
          if( c && Tr::finite( l.bound ) ) {
           l.bound = l.bound + detail::bb_signed< P >( Value( *c ) );

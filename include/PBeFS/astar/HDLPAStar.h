@@ -320,7 +320,7 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
 /// parallel by the owners of the states
 /** The use is that of LPAStar: the first solve() searches from scratch, the
  * caller changes the Domain and tells each change by edge_changed() and
- * goal_changed() (or take_events() for an EventDomain), and the next
+ * goal_changed() (or take_events() on an EventLog), and the next
  * solve() repairs the search, or restarts it [see IncrementalOptions]; the
  * changes of one edge are told once, from the cost before the first to the
  * cost after the last. shift_keys() adds to \f$ k_m \f$ and tells that the
@@ -514,10 +514,11 @@ class HDLPAStar {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// edge_changed() and goal_changed() for each event of the EventDomain d
+ /// edge_changed() and goal_changed() for each event of the EventSource d
+ /// (an EventLog of the Domain), in the order of d
 
  template< class E >
- void take_events( E & d ) requires EventDomain< E > {
+ void take_events( E & d ) requires EventSource< E > {
   d.drain_events( [ & ]( const auto & e ) {
    if constexpr( requires { e.from; } )
     edge_changed( e.u , e.v , e.from , e.to );
@@ -1708,10 +1709,15 @@ class HDDStarLite {
   f_s.edge_changed( v , u , from , to );
   }
 
- /// edge_changed() for each event of D
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of D), whose goals are not those of the robot
 
- void take_events( void ) requires EventDomain< D > {
-  f_s.take_events( f_r );
+ template< class E >
+ void take_events( E & d ) requires EventSource< E > {
+  d.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    edge_changed( e.u , e.v , e.from , e.to );
+   } );
   }
 
  /// the observer of the observable D [see Modifications.h]: the changes

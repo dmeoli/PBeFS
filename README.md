@@ -198,10 +198,11 @@ grid cell its free neighbors at the cost of leaving them, and those of a graph
 node its arcs reversed, kept apart. Finally, `DynamicGraph.h` holds a directed
 graph whose arc costs, blocked nodes and goals change, with the gridworlds of
 the experiments of Koenig, Likhachev and Furcy [[54]](#ref-54) and their
-changes. An `EventDomain` (as `Grid` and `DynamicGraph`) reports each change of
-the cost of an edge with the cost before and after it, coalesced per edge, as
+changes. `Grid` and `DynamicGraph` tell each change of the cost of an edge,
+with the cost before and after it, to the observers of their subject, as
 Ramalingam and Reps [[144]](#ref-144) report insertions and deletions as
-changes from and to $\infty$.
+changes from and to $\infty$, and keep no record of them; the `EventLog` of a
+search keeps them for it, coalesced per edge between two changes of a goal.
 
 ## The algorithms
 
@@ -573,7 +574,7 @@ the Dynamic Potential Search of Gilon, Felner and Stern [[53]](#ref-53)
 Last, `LPAStar` (`LPAStar.h`) is the Lifelong Planning A* of Koenig, Likhachev
 and Furcy [[54]](#ref-54). The caller changes the costs of some edges in the
 domain and reports each change with its old and new cost (`edge_changed()`, or
-`take_events()` of an `EventDomain`; `update( v )` when the old cost is not
+`take_events()` of an `EventLog`; `update( v )` when the old cost is not
 known). Then `solve()` repairs the previous search instead of starting anew. A
 decrease costs $O(1)$, an increase a scan of the predecessors only where the
 edge was the one of the parent, and the test of the end $O(1)$ whatever the

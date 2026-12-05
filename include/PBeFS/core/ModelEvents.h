@@ -55,6 +55,14 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <array>
+
+#include <cstddef>
+
+#include <cstdint>
+
+#include <optional>
+
 #include "ADS/Modification.h"
 
 /*--------------------------------------------------------------------------*/
@@ -276,6 +284,90 @@ void tell_edge( const State & u , const State & v , Cost from , Cost to ,
   if( to < from )
    tell( EdgeCostLowered< State , Cost >{ { u , v , from , to } } );
  }
+
+/*--------------------------------------------------------------------------*/
+/*------------------- THE CONSOLIDATION WITHIN COMMUTING RUNS --------------*/
+/*--------------------------------------------------------------------------*/
+namespace detail {
+
+ /// the kinds of the list L that an event of the kind X does not commute
+ /// with by Commutes, as bits
+ template< template< class , class > typename Commutes , class X ,
+           class... E >
+ constexpr std::uint64_t clashes_of( ADS::mod::list< E... > ) noexcept {
+  std::uint64_t m = 0;
+  std::size_t j = 0;
+  ( ( m |= Commutes< X , E >::value ? 0 : ( std::uint64_t( 1 ) << j ) ,
+      ++j ) , ... );
+  return( m );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the key of an event of the list L for ADS::mod::Pending that
+/// consolidates the events of one key only within a maximal run of events
+/// that commute
+/** The key is the number of the run and the key KeyOf()( x ) of the event;
+ * a new run starts at an event of a kind X that does not commute with
+ * some kind Y of the run, i.e., Commutes< X , Y >::value is false, two
+ * events of the same key being composed rather than commuted. Called once
+ * for each event, in their order, as Pending does, it keeps the order in
+ * which the runs were told: the events of a key are merged within a run,
+ * where those of different keys commute and any order of them is the
+ * same, and never across an event that does not commute with them, which
+ * the SMS++ rule of a FIFO queue of the modifications asks. The cost is a
+ * test of a mask per event. Commutes is the commutation trait of the
+ * events of L [see domain_commutes for those of a Domain]. */
+
+template< class L , class Key , class KeyOf , class KeyHash ,
+          template< class , class > typename Commutes >
+class CommutingRuns {
+
+ public:
+
+ /// the key of an event within its run
+ struct RunKey {
+  std::size_t run;                                ///< the run
+  Key key;                                        ///< the key in it
+  bool operator==( const RunKey & ) const = default;
+  };
+
+ /// the hash of a RunKey
+ struct Hash {
+  std::uint64_t operator()( const RunKey & k ) const {
+   return( std::uint64_t( KeyHash()( k.key ) ) ^
+           ( std::uint64_t( k.run ) * 0xc2b2ae3d27d4eb4fULL ) );
+   }
+  };
+
+ /// the key of x, which starts a new run if it does not commute with an
+ /// event of the run
+
+ std::optional< RunKey > operator()( const ADS::mod::variant_t< L > & x ) {
+  if( f_kinds & c_clash[ x.index() ] ) {
+   ++f_run;
+   f_kinds = 0;
+   }
+  f_kinds |= std::uint64_t( 1 ) << x.index();
+  return( RunKey{ f_run , KeyOf()( x ) } );
+  }
+
+ private:
+
+ template< class... E >
+ static constexpr auto clash_table( ADS::mod::list< E... > ) noexcept {
+  return( std::array< std::uint64_t , sizeof...( E ) >{
+           detail::clashes_of< Commutes , E >( L{} )... } );
+  }
+
+ /// the kinds that each kind does not commute with
+ static constexpr auto c_clash = clash_table( L{} );
+
+ std::size_t f_run = 0;                         ///< the current run
+ std::uint64_t f_kinds = 0;                     ///< the kinds in it
+
+ };  // end( class( CommutingRuns ) )
 
 /*--------------------------------------------------------------------------*/
 

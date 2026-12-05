@@ -1971,16 +1971,17 @@ distance with 4 moves, the larger difference of the coordinates with 8),
 `preferences( s )` prefers the moves that lower the heuristic, and
 `for_each_goal_feature` gives the column and the row of the goal. Finally,
 `GridMap::set_cost` may change the map after the construction. In this case
-`refresh()` reads the map again, while `cell_changed( x , y , old )` records
-the change of the cost of each move among the $3 \times 3$ cells around $(x,
-y)$ (the only ones that the cell can change, i.e., the moves out of it, those
-into it, and, unless the corners may be cut, the diagonals that cut it) as an
-`EdgeCostChanged`, at the cost that `for_each_successor` gives (the row of the
-cell left, with the life costs), with $\infty$ for a move not allowed and the
-changes of one move merged into one as they arrive (in a holder of ADS,
-`ADS::mod::Pending`, a move back to its cost dropped); then
-`drain_events( f )` passes them to an incremental search and forgets them
-(`EventDomain`). Of course, the heuristic keeps the least cost of the map at
+`refresh()` reads the map again, while `cell_changed( x , y , old )` tells
+the observers of the grid the change of the cost of each move among the $3
+\times 3$ cells around $(x, y)$ (the only ones that the cell can change, i.e.,
+the moves out of it, those into it, and, unless the corners may be cut, the
+diagonals that cut it) as an `EdgeCostRaised` or an `EdgeCostLowered`, at the
+cost that `for_each_successor` gives (the row of the cell left, with the life
+costs), with $\infty$ for a move not allowed. The grid keeps no record of them:
+a search attached to it repairs at once, and the `EventLog` of a search that
+takes them later merges the changes of one move as they arrive, a move back
+to its cost dropped (section 6.8), so that a grid with no observer pays
+nothing. Of course, the heuristic keeps the least cost of the map at
 the construction, and hence the new costs of the free cells must not go below
 it for the heuristic to stay admissible; both methods throw if the start or the
 goal becomes blocked. Last, `min_edge_cost()` is the least cost of a cell, or 0

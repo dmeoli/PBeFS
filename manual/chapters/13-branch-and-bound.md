@@ -2369,14 +2369,29 @@ starts. Before that, as in the combining of Ramalingam and
 Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
 makes useless and merges those that compose into one, consolidating them as
 they arrive in a holder of ADS (`ADS::mod::Pending`, the key of a
-`BBObjectiveChanged` of all the nodes being the run of such events it belongs
-to, and a `BBBoundsInvalidated` of all the nodes dropping, when it arrives,
-the restrictions, enlargements, changes of the objective and invalidations
-told before it). The events act on a leaf in the order in which they were
-told: a restriction and an enlargement of the region do not commute (the
-leaves restricted and then enlarged are not those enlarged and then
-restricted), and hence the order of ADS by role (the erasures first, for an
-observer that asks for it) is not used.
+`BBObjectiveChanged` of all the nodes with a constant `shift` being the run of
+such events it belongs to, their shifts summed with no allocation, and a
+`BBBoundsInvalidated` of all the nodes dropping, when it arrives, the
+restrictions, enlargements, changes of the objective and invalidations told
+before it); a change of the objective with a correction of each node (the
+knapsack) is kept as it is. The events act on a leaf in the order in which
+they were told, since some pairs do not commute under the rules of `BBBatch`:
+a change of the objective and an enlargement (the correction $\delta$ holds on
+the region for which it was given, and the bound of the enlarged region is
+computed from the bound the tree holds, so that the two orders agree only when
+the bound is additive), two enlargements (the second reads the bound written
+by the first), a revaluation of the incumbent with a restriction, a change of
+the objective, an invalidation of the incumbent or another revaluation (the
+incumbent is a single item, and the last writer wins), and an update of the
+data of the nodes with any event whose tests or callables read them. A
+restriction and an enlargement, on the contrary, commute under these rules,
+since the first only drops the value of a leaf and the second only moves its
+bound and reopens it, although the regions restricted and then enlarged are
+not those enlarged and then restricted. Hence the order of ADS by role (the
+erasures first, then the changes, then the insertions, for an observer that
+asks for it) is not used: it would move an invalidation of the incumbent
+before a revaluation told earlier, and a change of the objective before an
+enlargement told earlier.
 
 Each event has the static effects and role of the events of ADS and its class
 for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table

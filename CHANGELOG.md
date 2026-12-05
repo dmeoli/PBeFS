@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- EventLog< D >, the changes of the edges and of the goals of an observable
+  Domain kept by one consumer: an observer attached to the subject of D,
+  which consolidates them as a batch does and hands them in their order to
+  the take_events() of LPAStar, DStarLite, HDLPAStar and HDDStarLite (the
+  concept EventSource); domain_commutes< X , Y >, the trait of the events
+  of a Domain that commute, and CommutingRuns, the key of ADS::mod::Pending
+  by which the events of one key are merged only within a maximal run of
+  events that commute, at the cost of a test of a mask per event; the
+  checks of incremental.cpp that a batch and a log keep a change of an arc
+  after the change of a goal or the move of the robot told before it, on
+  random batches against a plain FIFO consolidation, with the four
+  searches against A*; sections 6.8 and 6.9 of the manual
+- BBObjectiveChanged::shift, a constant correction of every node
+  concerned, which two changes of the whole objective merge by a sum with
+  no allocation; section 13.12 of the manual
+
 - DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
   cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
   Grid and with its heuristic, and set_cell( m , x , y ), which turns a
@@ -1095,6 +1111,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Grid and DynamicGraph keep no record of their changes: the pull
+  interface of the events is the EventLog of the search that takes them,
+  attached to the subject of an observable Domain, so that a Domain with no
+  observer pays nothing; drain_events() of Grid and DynamicGraph and the
+  concept EventDomain are removed, take_events() of LPAStar and HDLPAStar
+  take an EventSource, and DStarLite::take_events() and
+  HDDStarLite::take_events() take the log of the Domain; the tests, the
+  GraphReplanner of pbefs and AStarBench follow; sections 6.8 and 14.15 of
+  the manual
+- BBBatch merges the changes of the whole objective only when they carry a
+  shift (or no correction), summing the shifts, and keeps apart those with
+  a correction of each node, whose closures it no longer nests;
+  BasicFlowshop::set_time() tells its constant correction as a shift
+
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs
@@ -1366,6 +1396,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that make -j compiles them in parallel
 
 ### Fixed
+
+- the coalescing of a batch of an observable Domain (Modifications.h) and
+  the events of DynamicGraph::drain_events() moved a change of an edge told
+  after a change of a goal or a move of the target before it (by merging it
+  into the first change of the edge, or by handing all the edges before
+  all the goals), against the order that HDLPAStar needs; the events of
+  one edge are now merged only within a run of events that commute, the
+  runs kept in their order; section 6.8 of the manual
+- DynamicGraph told the change of each arc as the change of its edge, so
+  that a batch merged the changes of two parallel arcs (from one tail to
+  one head) into one, losing the rise of the cheaper one and giving LPA*
+  a wrong path; the arcs of one edge are now told as one, of the least of
+  their costs; the check of incremental.cpp on random digraphs changed in
+  batches
+- section 13.12 of the manual said that a restriction and an enlargement
+  of the region do not commute: under the rules of BBBatch they do, and
+  the pairs that do not are a change of the objective with an enlargement,
+  two enlargements, a revaluation of the incumbent with a restriction, a
+  change of the objective, an invalidation or another revaluation, and an
+  update of the nodes with any event that reads them
 
 - tools/bench/sota: the tables of the 24-puzzle that drivers/korf24pdb
   writes for hda are built with the blank ignored, as those of Korf and

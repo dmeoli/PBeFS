@@ -263,18 +263,29 @@ void check_batch( void )
   return( [ c ]( const N & ) { return( std::optional< double >( c ) ); } );
   };
 
+ const unsigned all = BBObjectiveChanged< N >::effects;
+
  BBBatch< Knapsack > b;
  b.set_incumbent( -7 , kp.root() );
- b.told( BBObjectiveChanged< N >{ nullptr , add( 1 ) } );
- b.told( BBObjectiveChanged< N >{ nullptr , add( 2 ) } );
+ b.told( BBObjectiveChanged< N >{ nullptr , nullptr , all , 1 } );
+ b.told( BBObjectiveChanged< N >{ nullptr , nullptr , all , 2 } );
  Leaf l{ kp.root() , -10 , 0 , BBLeafKind::pruned , -7 };
  const auto f = b.apply( l );
  check( ( b.events().size() == 1 ) && ( b.told_count() == 2 ) &&
         ( l.bound == -13 ) && f.corrected && f.dropped &&
         ! BBValueTraits< double >::finite( l.value ) &&
         ! BBValueTraits< double >::finite( b.incumbent() ) ,
-        "two changes of the whole objective become one, the corrections "
+        "two changes of the whole objective become one, the shifts "
         "summed" );
+
+ b.clear();
+ b.told( BBObjectiveChanged< N >{ nullptr , add( 1 ) } );
+ b.told( BBObjectiveChanged< N >{ nullptr , add( 2 ) } );
+ Leaf l2{ kp.root() , -10 , 0 , BBLeafKind::pruned , -7 };
+ const auto f2 = b.apply( l2 );
+ check( ( b.events().size() == 2 ) && ( l2.bound == -13 ) && f2.corrected ,
+        "two changes of the whole objective with a correction of each node "
+        "kept apart, both applied" );
 
  b.clear();
  b.set_incumbent( -7 , kp.root() );

@@ -941,7 +941,6 @@ static LPAWorld map_world( int s , std::mt19937_64 & rng )
   throw( std::invalid_argument( "no free cell in " + opt[ "file" ] ) );
  g.set_start( free[ random_below( rng , free.size() ) ] );
  farthest_goal( g );
- g.drain_events( []( const auto & ) {} );
  return( g );
  }
 
@@ -989,7 +988,6 @@ static LPAWorld random_world( std::mt19937_64 & rng )
   }
  g.set_start( std::uint32_t( random_below( rng , std::uint64_t( n ) ) ) );
  farthest_goal( g );
- g.drain_events( []( const auto & ) {} );
  return( g );
  }
 
@@ -1115,7 +1113,6 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
   if( const int r = std::stoi( opt[ "square" ] ) )
    toggle_square( g , r , rng );
   }
- g.drain_events( []( const auto & ) {} );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

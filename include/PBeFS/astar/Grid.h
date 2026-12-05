@@ -347,39 +347,6 @@ struct GridNBlocks {
 
  };  // end( struct( GridNBlocks ) )
 
-namespace detail {
-
- /// the change of the cost of a move, as an event of ADS
- template< class S , class C >
- using move_change = ADS::mod::variant_t< ADS::mod::list<
-  EdgeCostChanged< S , C > > >;
-
- /// the key of the change of the cost of a move for ADS::mod::Pending: its
- /// two cells, of 32 bits each
- template< class S , class C >
- struct move_key {
-  std::uint64_t operator()( const move_change< S , C > & x ) const {
-   const auto & e = std::get< 0 >( x );
-   return( ( std::uint64_t( e.u ) << 32 ) | std::uint64_t( e.v ) );
-   }
-  };
-
- /// two changes of the cost of the same move, y before x, as one: from
- /// the cost before y to the cost after x, nothing if they are equal
- template< class S , class C >
- struct move_merge {
-  std::optional< move_change< S , C > > operator()(
-   const move_change< S , C > & y , const move_change< S , C > & x ) const {
-   EdgeCostChanged< S , C > e = std::get< 0 >( y );
-   e.to = std::get< 0 >( x ).to;
-   if( e.from == e.to )
-    return( std::nullopt );
-   return( move_change< S , C >( e ) );
-   }
-  };
-
-}  // end( namespace detail )
-
 /*--------------------------------------------------------------------------*/
 /*------------------------------- CLASS Grid -------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -684,12 +651,12 @@ class Grid {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// tells that the cell ( x , y ) has just been changed by
  /// GridMap::set_cost() from the cost old (0 if it was blocked): patches
- /// the moves around it and records the change of each move between two
- /// of the 3 x 3 cells around it, the only ones that the cell can change
- /// (its own, those into it and the diagonals that cut it), for
- /// drain_events() [see EventDomain]; the heuristic must stay admissible as
- /// for refresh(). Throws std::invalid_argument if the start or the goal
- /// is blocked
+ /// the moves around it and tells the observers that want it the change
+ /// of each move between two of the 3 x 3 cells around it, the only ones
+ /// that the cell can change (its own, those into it and the diagonals
+ /// that cut it), with no record of them kept by the Grid [see EventLog];
+ /// the heuristic must stay admissible as for refresh(). Throws
+ /// std::invalid_argument if the start or the goal is blocked
 
  void cell_changed( int x , int y , int old ) {
   check_ends( "Grid::cell_changed" );
@@ -716,8 +683,6 @@ class Grid {
                                                    cost_type > >() )
       tell_edge( index( ax , ay ) , index( bx , by ) , from , to ,
                  [ & ]( const auto & x ) { f_sub.tell( x ); } );
-     f_pend.push( EdgeCostChanged< state_type , cost_type >{
-                   index( ax , ay ) , index( bx , by ) , from , to } );
      }
     }
   if( ( old == 0 ) != ( f_map.cost( x , y ) == 0 ) ) {
@@ -738,17 +703,6 @@ class Grid {
 
  [[nodiscard]] Subject & subject( void ) noexcept {
   return( f_sub.subject() );
-  }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// calls f( EdgeCostChanged ) for each move whose cost differs from the
- /// one at the last call [see cell_changed()], \f$ \infty \f$ standing
- /// for a move not allowed, and forgets the changes
-
- template< class F >
- void drain_events( F && f ) {
-  for( const auto & x : f_pend.take() )
-   f( std::get< 0 >( x ) );
   }
 
 /*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
@@ -992,12 +946,6 @@ class Grid {
  int f_nh;                             ///< the number of nblock rows
  bool f_life;                          ///< the life costs
  bool f_cut;                           ///< corners may be cut
- ADS::mod::Pending< ADS::mod::list< EdgeCostChanged< state_type ,
-                                                    cost_type > > ,
-                    detail::move_key< state_type , cost_type > ,
-                    detail::move_merge< state_type , cost_type > > f_pend;
-                                       ///< the changes since the last drain,
-                                       ///< one per move, the no-ops dropped
  ADS_NO_UNIQUE_ADDRESS DomainSubject< Obs , modifications > f_sub;
                                        ///< of the observers
 

@@ -574,11 +574,9 @@ struct BasicFlowshop {
           f_sub.template wants< BBObjectiveChanged< node_type , int > >() ||
           f_sub.template wants< BBNodesUpdated< node_type > >() ) )
    return( ev );
-  ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr ,
-                 [ c = std::min( d , 0 ) ]( const node_type & ) {
-                  return( std::optional< int >( c ) );
-                  } , d > 0 ? ADS::mod::effect::up
-                            : ADS::mod::effect::down } );
+  ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr , nullptr ,
+                 d > 0 ? ADS::mod::effect::up : ADS::mod::effect::down ,
+                 std::min( d , 0 ) } );
   ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & x ) {
                  update( x );
                  } } );

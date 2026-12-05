@@ -417,21 +417,24 @@ concept PredecessorDomain = Domain< D > &&
   };
 
 /*--------------------------------------------------------------------------*/
-/// a PredecessorDomain that tells the changes of its edges and goals
+/// a source of the changes of the edges and goals of a Domain
 /** drain_events( f ) calls f( e ) for every event e since the last call, an
  * EdgeCostChanged or a GoalChanged, and forgets them; the events of one
  * edge are coalesced into one, from the cost before the first change to
  * the cost after the last, and those that change nothing are dropped [see
- * Ramalingam and Reps, TR 1087, 1992, p. 2]. A Domain may declare the
- * static member cost_changes, of type CostChanges [see cost_changes_of()].
- * The heuristic must stay consistent for every cost the edges take. */
+ * Ramalingam and Reps, TR 1087, 1992, p. 2], but not across a change of a
+ * goal told between them. It is the EventLog of an observable Domain
+ * [see Modifications.h], the queue of the search that takes the events,
+ * so that the Domain keeps none; the heuristic of the Domain must stay
+ * consistent for every cost the edges take. */
 
-template< class D >
-concept EventDomain = PredecessorDomain< D > &&
- requires( D & d ) {
-  d.drain_events( detail::event_sink< typename D::state_type ,
-                                      typename D::cost_type >{} );
-  };
+template< class E >
+concept EventSource = requires( E & e ) {
+ typename E::state_type;
+ typename E::cost_type;
+ e.drain_events( detail::event_sink< typename E::state_type ,
+                                     typename E::cost_type >{} );
+ };
 
 /*--------------------------------------------------------------------------*/
 /// the direction of the changes of costs of D: its member cost_changes if

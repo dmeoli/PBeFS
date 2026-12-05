@@ -55,14 +55,15 @@ static bool same_as_astar( const D & d , const S & sol )
 // a random digraph of 6 to 25 nodes, out-degrees 1 to 3, costs 1 to 5, 1 to
 // 3 goals among the candidates cands (the goals and two more nodes), whose
 // hop distance is h, or h = 0 in a quarter of them, as in the simulator of
-// the design of HD-LPA*
+// the design of HD-LPA*; observable, so that an EventLog takes its changes
 
-static DynamicGraph< int > random_digraph( std::mt19937_64 & r ,
-                                           std::vector< std::uint32_t > &
-                                           cands )
+using ObsGraph = DynamicGraph< int , ADS::Dynamic<> >;
+
+static ObsGraph random_digraph( std::mt19937_64 & r ,
+                                std::vector< std::uint32_t > & cands )
 {
  const auto n = std::uint32_t( 6 + random_below( r , 20 ) );
- DynamicGraph< int > g( n , 0 );
+ ObsGraph g( n , 0 );
  for( std::uint32_t u = 0 ; u < n ; ++u ) {
   const auto d = 1 + random_below( r , 3 );
   for( std::uint64_t k = 0 ; k < d ; ++k ) {
@@ -97,7 +98,6 @@ static DynamicGraph< int > random_digraph( std::mt19937_64 & r ,
  const bool zero = random_below( r , 4 ) == 0;
  for( std::uint32_t v = 0 ; v < n ; ++v )
   g.set_heuristic( v , zero || ( hop[ v ] < 0 ) ? 0 : hop[ v ] );
- g.drain_events( []( const auto & ) {} );
  return( g );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -105,7 +105,7 @@ static DynamicGraph< int > random_digraph( std::mt19937_64 & r ,
 // them removed and the others given a cost of 1 to 5, and, if goals, a
 // candidate that becomes a goal or stops being one, keeping one at least
 
-static void digraph_change( DynamicGraph< int > & g ,
+static void digraph_change( ObsGraph & g ,
                             const std::vector< std::uint32_t > & cands ,
                             bool goals , std::mt19937_64 & r )
 {
@@ -122,17 +122,18 @@ static void digraph_change( DynamicGraph< int > & g ,
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// LPA* on grids whose costs change, told by the events of the cells or by
-// update() of the 3 x 3 cells around each, against A* from scratch after
-// each change
+// LPA* on grids whose costs change, told by the events of the cells taken
+// from an EventLog or by update() of the 3 x 3 cells around each, against
+// A* from scratch after each change
 
 template< int Moves >
 static void check_lpa_grid( std::uint64_t seed , bool typed )
 {
- using G = Grid< Moves >;
+ using G = Grid< Moves , ADS::Dynamic<> >;
  auto m = GridMap::random( 60 , 40 , 0.2 , seed , 5 );
  G g( m , 0 , 39 , 59 , 39 );
  LPAStar< G > lpa( g );
+ EventLog< G > log( g );
  const std::string t = " grid " + std::to_string( Moves ) + ", seed " +
                        std::to_string( seed ) + ( typed ? ", typed"
                                                         : ", update()" );
@@ -153,7 +154,7 @@ static void check_lpa_grid( std::uint64_t seed , bool typed )
     changed.emplace_back( x , y );
     }
    if( typed )
-    lpa.take_events( g );
+    lpa.take_events( log );
    else {
     g.refresh();
     for( auto [ x , y ] : changed )
@@ -205,12 +206,13 @@ template< int Moves >
 static void check_grid_events( GridCost cost , bool cut ,
                                std::uint64_t seed )
 {
- using G = Grid< Moves >;
+ using G = Grid< Moves , ADS::Dynamic<> >;
  using C = cost_t< G >;
  const int w = 40 , h = 30;
  auto b = random_board( w , h , 0.25 , seed , Moves , cost );
  G g = cut ? G( b ) : G( b.map , b.sx , b.sy , b.gx , b.gy , 100 , {} ,
                          b.cost , false );
+ EventLog< G > log( g );
  const auto same = []( C x , C y ) {
   return( ( x == y ) || same_cost( x , y ) );
   };
@@ -230,18 +232,20 @@ static void check_grid_events( GridCost cost , bool cut ,
    b.map.set_cost( x , y , int( rng() % 6 ) );   // 0, a wall, to 5
    g.cell_changed( x , y , old );
    }
-  g.drain_events( [ & ]( const auto & e ) {
-   ++events;
-   const auto it = moves.find( { e.u , e.v } );
-   if( ! same( it == moves.end() ? infinite_cost< C >() : it->second ,
-               e.from ) )
-    ++wrong;
-   if( e.to == infinite_cost< C >() )
-    moves.erase( { e.u , e.v } );
-   else
-    moves[ { e.u , e.v } ] = e.to;
-   if( lpa_too )
-    lpa.edge_changed( e.u , e.v , e.from , e.to );
+  log.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } ) {         // a Grid has no goal event
+    ++events;
+    const auto it = moves.find( { e.u , e.v } );
+    if( ! same( it == moves.end() ? infinite_cost< C >() : it->second ,
+                e.from ) )
+     ++wrong;
+    if( e.to == infinite_cost< C >() )
+     moves.erase( { e.u , e.v } );
+    else
+     moves[ { e.u , e.v } ] = e.to;
+    if( lpa_too )
+     lpa.edge_changed( e.u , e.v , e.from , e.to );
+    }
    } );
   const auto now = grid_moves( g , w , h );
   if( now.size() != moves.size() )
@@ -277,14 +281,14 @@ static void check_graph_grid( bool cut , std::uint64_t seed )
 {
  using G = Grid< Moves >;
  using C = cost_t< G >;
- using D = DynamicGraph< C >;
+ using D = DynamicGraph< C , ADS::Dynamic<> >;
  const int w = 40 , h = 30;
  auto m = GridMap::random( w , h , 0.2 , seed , 5 );
  G g( m , 0 , h - 1 , w - 1 , h - 1 , 100 , {} , GridCost::cells , cut );
  D d = D::grid( m , Moves , std::uint32_t( ( h - 1 ) * w ) , cut );
  d.set_goal( std::uint32_t( h * w - 1 ) , true );
- d.drain_events( []( const auto & ) {} );
  LPAStar< D > lpa( d );
+ EventLog< D > log( d );
  const auto same = []( C x , C y ) {
   return( ( x == y ) || same_cost( x , y ) );
   };
@@ -301,7 +305,6 @@ static void check_graph_grid( bool cut , std::uint64_t seed )
     g.cell_changed( x , y , old );
     d.set_cell( m , x , y );
     }
-  g.drain_events( []( const auto & ) {} );
   const auto a = grid_moves( g , w , h ) , b = grid_moves( d , w , h );
   if( a.size() != b.size() )
    ++wrong;
@@ -316,7 +319,7 @@ static void check_graph_grid( bool cut , std::uint64_t seed )
     ++wrong;
     break;
     }
-  lpa.take_events( d );
+  lpa.take_events( log );
   const auto sol = lpa.solve();
   const auto ref = astar( g );
   if( ( sol.solved() != ref.solved() ) ||
@@ -349,12 +352,13 @@ static void check_lpa_paper( bool blocks )
  int bad = 0;
  for( int world = 0 ; world < 10 ; ++world ) {
   std::mt19937_64 rng( 1000 + std::uint64_t( world ) );
-  auto g = DynamicGraph< int >::gridworld( 51 , blocks ? 0.2 : 0 , rng );
-  LPAStar< DynamicGraph< int > > s( g );
+  auto g = ObsGraph::gridworld( 51 , blocks ? 0.2 : 0 , rng );
+  LPAStar< ObsGraph > s( g );
+  EventLog< ObsGraph > log( g );
   int last = s.solve().cost;
   for( int e = 0 ; e < 50 ; ++e ) {
    g.perturb( 0.006 , blocks ? 8 : 0 , rng );
-   s.take_events( g );
+   s.take_events( log );
    const auto x = s.solve();
    const auto y = astar( g , OpenKind::heap_low_g );
    bad += ( x.solved() != y.solved() ) ||
@@ -384,14 +388,14 @@ static void check_dstar_lite( void )
  int bad = 0 , steps = 0;
  for( int world = 0 ; world < 6 ; ++world ) {
   std::mt19937_64 rng( 77 + std::uint64_t( world ) );
-  auto g = DynamicGraph< int >::gridworld( 31 , world % 2 ? 0.2 : 0 ,
-                                          rng );
+  auto g = ObsGraph::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
   const auto goal = g.goals().front();
   const auto start = g.initial_state();
-  DStarLite< DynamicGraph< int > > d( g , goal , start );
+  DStarLite< ObsGraph > d( g , goal , start );
+  EventLog< ObsGraph > log( g );
   for( int step = 0 ; step < 40 ; ++step ) {
    const auto x = d.solve();
-   RobotDomain< DynamicGraph< int > > r( g , goal , d.robot() );
+   RobotDomain< ObsGraph > r( g , goal , d.robot() );
    const auto a = astar( r );
    ++steps;
    if( ( a.solved() != x.solved() ) || ( a.solved() && ( a.cost != x.cost ) )
@@ -403,7 +407,7 @@ static void check_dstar_lite( void )
     break;
    d.move_to( x.path[ 1 ] );
    g.perturb( 0.01 , world % 2 ? 4 : 0 , rng );
-   d.take_events();
+   d.take_events( log );
    }
   }
  check( bad == 0 , "D* Lite, " + std::to_string( steps ) +
@@ -420,15 +424,45 @@ static void check_lpa_digraphs( void )
   std::mt19937_64 r( 5 * 1000003 + t );
   auto g = random_digraph( r , cands );
   g.set_heuristic_goals( cands );
-  LPAStar< DynamicGraph< int > > s( g );
+  LPAStar< ObsGraph > s( g );
+  EventLog< ObsGraph > log( g );
   bad += ! same_as_astar( g , s.solve() );
   for( int e = 0 ; e < 8 ; ++e ) {
    digraph_change( g , cands , true , r );
-   s.take_events( g );
+   s.take_events( log );
    bad += ! same_as_astar( g , s.solve() );
    }
   }
  check( bad == 0 , "LPA* on 300 random digraphs, 9 episodes each" );
+
+ // attached, the changes of an episode in a batch: the arcs from one tail
+ // to one head are one edge, of the least of their costs, so that the
+ // changes of two such arcs compose
+ bad = 0;
+ std::uint64_t parallel = 0;
+ for( std::uint64_t t = 0 ; t < 300 ; ++t ) {
+  std::mt19937_64 r( 9 * 1000003 + t );
+  auto g = random_digraph( r , cands );
+  g.set_heuristic_goals( cands );
+  for( std::size_t e = 0 ; e < g.edges() ; ++e )
+   for( std::size_t f = e + 1 ; f < g.edges() ; ++f )
+    parallel += ( g.tail( e ) == g.tail( f ) ) &&
+                ( g.head( e ) == g.head( f ) );
+  LPAStar< ObsGraph > s( g );
+  g.subject().attach( s );
+  bad += ! same_as_astar( g , s.solve() );
+  for( int e = 0 ; e < 8 ; ++e ) {
+   {
+    auto b = ADS::batch( g );
+    digraph_change( g , cands , true , r );
+    digraph_change( g , cands , false , r );
+    }
+   bad += ! same_as_astar( g , s.solve() );
+   }
+  }
+ check( ( bad == 0 ) && ( parallel > 0 ) , "LPA* attached to 300 random "
+        "digraphs (" + std::to_string( parallel ) + " pairs of parallel "
+        "arcs), 9 episodes in batches each" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // an observer that records the typed modifications it receives
@@ -547,6 +581,47 @@ static void check_observers( void )
         "observable graph: the net effect of a batch, in the order of the"
         " first changes" );
  r.seen.clear();
+ {
+  auto b = ADS::batch( g );
+  g.set_cost( e01 , 3 );
+  g.set_goal( 1 , true );
+  g.set_cost( e01 , 5 );                       // after the goal
+  g.set_start( 0 );
+  g.set_cost( e01 , 4 );                       // after the move
+  g.set_cost( e12 , 7 );
+  g.set_cost( e12 , 2 );                       // back: nothing
+  }
+ check( r.seen == std::vector< std::string >{ "up 0>1 2:3" , "goal+ 1" ,
+                                              "up 0>1 3:5" , "move 2>0" ,
+                                              "down 0>1 5:4" } ,
+        "observable graph: a batch keeps a change of an arc after the "
+        "change of a goal and the move told before it" );
+ {
+  EventLog< OG > log( g );
+  g.set_cost( e01 , 6 );
+  g.set_goal( 1 , false );
+  g.set_cost( e01 , 4 );                       // after the goal
+  g.set_cost( e12 , 3 );
+  g.set_cost( e12 , 5 );                       // one change 2 -> 5
+  std::vector< std::string > seen;
+  log.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    seen.push_back( std::to_string( e.u ) + ">" + std::to_string( e.v ) +
+                    " " + std::to_string( e.from ) + ":" +
+                    std::to_string( e.to ) );
+   else
+    seen.push_back( "goal " + std::to_string( e.t ) +
+                    ( e.added ? "+" : "-" ) );
+   } );
+  check( seen == std::vector< std::string >{ "0>1 4:6" , "goal 1-" ,
+                                             "0>1 6:4" , "1>2 2:5" } ,
+         "EventLog: a change of an arc after the change of a goal told "
+         "before it is kept after it" );
+  log.drain_events( [ & ]( const auto & ) { seen.clear(); } );
+  check( seen.size() == 4 , "EventLog: the changes forgotten once taken" );
+  g.set_cost( e12 , 2 );
+  }
+ r.seen.clear();
  g.set_blocked( 2 , true );
  check( ( r.seen.size() == 3 ) && ( r.seen[ 0 ] == "block 2" ) ,
         "observable graph: a state blocked, then its edges" );
@@ -593,7 +668,6 @@ static void check_observers( void )
     else
      w.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
     }
-   w.drain_events( []( const auto & ) {} );
    const auto y = d.solve();
    const auto a = astar( w );
    bad += ( a.solved() != y.solved() ) ||
@@ -699,6 +773,257 @@ struct TableDistribution {
  [[nodiscard]] static std::string name( void ) { return( "T" ); }
  };
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the events of a DynamicGraph as text, and an observer that writes down
+// those it receives
+
+using GraphEvent = ADS::mod::variant_t< DomainModifications< std::uint32_t ,
+                                                             int > >;
+
+static std::string event_text( const GraphEvent & x )
+{
+ return( std::visit( []< class E >( const E & e ) -> std::string {
+  using S = std::uint32_t;
+  const auto n = []( auto v ) { return( std::to_string( v ) ); };
+  if constexpr( std::is_same_v< E , EdgeCostRaised< S , int > > )
+   return( "up " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
+           n( e.to ) );
+  else if constexpr( std::is_same_v< E , EdgeCostLowered< S , int > > )
+   return( "down " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
+           n( e.to ) );
+  else if constexpr( std::is_same_v< E , StateBlocked< S > > )
+   return( "block " + n( e.s ) );
+  else if constexpr( std::is_same_v< E , StateFreed< S > > )
+   return( "free " + n( e.s ) );
+  else if constexpr( std::is_same_v< E , GoalAdded< S > > )
+   return( "goal+ " + n( e.t ) );
+  else if constexpr( std::is_same_v< E , GoalRemoved< S > > )
+   return( "goal- " + n( e.t ) );
+  else if constexpr( std::is_same_v< E , TargetMoved< S > > )
+   return( "move " + n( e.from ) + ">" + n( e.to ) );
+  else
+   return( "rebuilt" );
+  } , x ) );
+ }
+
+struct EventTape {
+ std::vector< GraphEvent > v;
+ template< class E >
+  requires( ADS::mod::contains_v< E , DomainModifications< std::uint32_t ,
+                                                           int > > &&
+            ! std::is_same_v< E , ADS::mod::Rebuilt > )
+ void on( const E & e ) { v.emplace_back( e ); }
+ };
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the net effect of the events x by the rule of a FIFO queue, written
+// plainly: x is cut into maximal runs whose events commute (the arcs and
+// the states, the goals and the states, the moves and the states), and in
+// each run the events of an arc, a state, a goal or the robot are merged
+// into one at the place of the first, a no-op dropped
+
+static std::vector< std::string > reference_net(
+                                          const std::vector< GraphEvent > & x )
+{
+ using S = std::uint32_t;
+ // the part of an event: 0 an arc, 1 a state, 2 a goal, 3 the robot
+ const auto part = []( const GraphEvent & e ) {
+  const int k = int( e.index() );
+  return( k < 2 ? 0 : k < 4 ? 1 : k < 6 ? 2 : 3 );
+  };
+ struct Net {
+  int part;
+  S a , b;
+  int from , to;                           // costs, or 1 if in, 0 if out
+  };
+ std::vector< std::string > out;
+ std::vector< std::optional< Net > > run;
+ std::vector< std::pair< std::tuple< int , S , S > , std::size_t > > at;
+ unsigned parts = 0;
+ const auto flush = [ & ]( void ) {
+  for( const auto & n : run )
+   if( n && ( n->from != n->to ) ) {
+    const auto t = [ & ]( auto v ) { return( std::to_string( v ) ); };
+    if( n->part == 0 )
+     out.push_back( ( n->to > n->from ? "up " : "down " ) + t( n->a ) + ">" +
+                    t( n->b ) + " " + t( n->from ) + ":" + t( n->to ) );
+    else if( n->part == 1 )
+     out.push_back( ( n->to ? "block " : "free " ) + t( n->a ) );
+    else if( n->part == 2 )
+     out.push_back( ( n->to ? "goal+ " : "goal- " ) + t( n->a ) );
+    else
+     out.push_back( "move " + t( n->a ) + ">" + t( n->b ) );
+    }
+  run.clear();
+  at.clear();
+  parts = 0;
+  };
+ for( const auto & e : x ) {
+  const int p = part( e );
+  for( int q = 0 ; q < 4 ; ++q )
+   if( ( parts >> q ) & 1u )
+    if( ( p != q ) && ( p != 1 ) && ( q != 1 ) ) {
+     flush();
+     break;
+     }
+  parts |= 1u << p;
+  Net n{ p , 0 , 0 , 0 , 0 };
+  std::visit( [ & ]< class E >( const E & y ) {
+   if constexpr( requires { y.u; } )
+    n = Net{ 0 , y.u , y.v , y.from , y.to };
+   else if constexpr( requires { y.s; } )
+    n = Net{ 1 , y.s , y.s , std::is_same_v< E , StateBlocked< S > > ? 0 : 1 ,
+             std::is_same_v< E , StateBlocked< S > > ? 1 : 0 };
+   else if constexpr( requires { y.t; } )
+    n = Net{ 2 , y.t , y.t , y.added ? 0 : 1 , y.added ? 1 : 0 };
+   else if constexpr( requires { y.from; } )
+    n = Net{ 3 , y.from , y.to , 0 , 1 };
+   } , e );
+  const auto key = std::make_tuple( p , p == 3 ? S( 0 ) : n.a ,
+                                    p == 3 ? S( 0 ) : n.b );
+  auto it = std::find_if( at.begin() , at.end() , [ & ]( const auto & z ) {
+   return( z.first == key );
+   } );
+  if( it == at.end() ) {
+   at.emplace_back( key , run.size() );
+   run.emplace_back( n );
+   continue;
+   }
+  auto & m = run[ it->second ];
+  if( ! m )
+   m = n;
+  else if( p == 3 ) {
+   m->b = n.b;
+   if( m->a == m->b )
+    m.reset();
+   }
+  else {
+   m->to = n.to;
+   if( ( p != 0 ) && ( m->from == m->to ) )
+    m.reset();
+   }
+  }
+ flush();
+ return( out );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the changes of arcs interleaved, in one batch, with those of the goals
+// (LPA* and HD-LPA*) and with the moves of the robot (D* Lite and HD-D*
+// Lite), each arc changed before and after a goal or a move: the events of
+// the batch against the net effect by the rule of a FIFO queue of those of
+// a twin graph told at once, and the four searches attached to their
+// gridworlds against A* from scratch after every batch, with p workers
+
+template< class Executor >
+static void check_interleaved( unsigned p )
+{
+ using OG = DynamicGraph< int , ADS::Dynamic<> >;
+ using Dist = StateHashDistribution< OG >;
+ Executor ex( p );
+ int bad = 0 , order = 0 , episodes = 0;
+ for( int world = 0 ; world < 8 ; ++world ) {
+  std::mt19937_64 rng( 1300 + std::uint64_t( world ) );
+  auto gl = OG::gridworld( 15 , 0 , rng );      // arcs and goals
+  auto gd = OG::gridworld( 15 , 0 , rng );      // arcs and the robot
+  OG tl = gl , td = gd;                         // the twins, no batch
+  std::vector< std::uint32_t > cands{ gl.goals().front() };
+  while( cands.size() < 4 ) {
+   const auto t = std::uint32_t( random_below( rng , gl.size() ) );
+   if( ( t != gl.initial_state() ) &&
+       ( std::find( cands.begin() , cands.end() , t ) == cands.end() ) )
+    cands.push_back( t );
+   }
+  gl.set_heuristic_goals( cands );
+  const auto goal = gd.goals().front();
+  const Dist distl( gl , 3 ) , distd( gd , 5 );
+  HDLPAOptions o;
+  o.threads = p;
+  o.audit = true;
+  o.policy = IncrementalOptions::Policy::repair;
+  LPAStar< OG > lpa( gl );
+  HDLPAStar< OG , Dist , Executor > hl( gl , distl , o );
+  DStarLite< OG > dsl( gd , goal , gd.initial_state() );
+  HDDStarLite< OG , Dist , Executor > hd( gd , distd , goal ,
+                                          gd.initial_state() , o );
+  hl.set_executor( ex );
+  hd.set_executor( ex );
+  EventTape bl_tape , bd_tape , tl_tape , td_tape;
+  gl.subject().attach( lpa );
+  gl.subject().attach( hl );
+  gl.subject().attach( bl_tape );
+  gd.subject().attach( dsl );
+  gd.subject().attach( hd );
+  gd.subject().attach( bd_tape );
+  tl.subject().attach( tl_tape );
+  td.subject().attach( td_tape );
+  const auto cost = [ & ]( void ) {
+   return( random_below( rng , 5 ) == 0 ? infinite_cost< int >()
+                                        : 1 + int( random_below( rng , 3 ) ) );
+   };
+  for( int e = 0 ; e <= 12 ; ++e ) {
+   if( e > 0 ) {
+    for( auto * t : { & bl_tape , & bd_tape , & tl_tape , & td_tape } )
+     t->v.clear();
+    {
+     auto bl = ADS::batch( gl );
+     auto bd = ADS::batch( gd );
+     for( int k = 0 ; k < 3 ; ++k ) {
+      std::vector< std::size_t > al , ad;
+      for( int j = 0 ; j < 4 ; ++j ) {
+       al.push_back( std::size_t( random_below( rng , gl.edges() ) ) );
+       ad.push_back( std::size_t( random_below( rng , gd.edges() ) ) );
+       }
+      const auto arcs = [ & ]( void ) {
+       for( const auto a : al ) {
+        const int c = cost();
+        gl.set_cost( a , c );
+        tl.set_cost( a , c );
+        }
+       for( const auto a : ad ) {
+        const int c = cost();
+        gd.set_cost( a , c );
+        td.set_cost( a , c );
+        }
+       };
+      arcs();
+      const auto t = cands[ random_below( rng , cands.size() ) ];
+      if( ! gl.is_goal( t ) || ( gl.goals().size() > 1 ) ) {
+       tl.set_goal( t , ! gl.is_goal( t ) );
+       gl.set_goal( t , ! gl.is_goal( t ) );
+       }
+      const auto r = std::uint32_t( random_below( rng , gd.size() ) );
+      if( r != goal ) {
+       gd.set_start( r );
+       td.set_start( r );
+       }
+      arcs();
+      }
+     }
+    for( const auto & [ b , t ] : { std::pair( & bl_tape , & tl_tape ) ,
+                                    std::pair( & bd_tape , & td_tape ) } ) {
+     std::vector< std::string > got;
+     for( const auto & x : b->v )
+      got.push_back( event_text( x ) );
+     order += got != reference_net( t->v );
+     }
+    }
+   bad += ! same_as_astar( gl , lpa.solve() );
+   bad += ! same_as_astar( gl , hl.solve() );
+   const auto a = astar( gd );
+   for( const auto & x : { dsl.solve() , hd.solve() } )
+    bad += ( a.solved() != x.solved() ) ||
+           ( a.solved() && ( a.cost != x.cost ) );
+   ++episodes;
+   }
+  }
+ const std::string t = ", p " + std::to_string( p ) + ", " +
+                       executor_name< Executor >();
+ check( order == 0 , "the events of " + std::to_string( 2 * ( episodes - 8 ) )
+        + " batches, arcs changed before and after a goal or a move, as "
+        "those of a FIFO queue merged only where they commute" + t );
+ check( bad == 0 , "LPA*, HD-LPA*, D* Lite and HD-D* Lite attached, arcs "
+        "changed before and after a goal or a move in one batch, " +
+        std::to_string( episodes ) + " episodes against A*" + t );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // HD-LPA* on gridworlds whose costs change and on random digraphs whose
 // arcs and goals change, every episode against A* from scratch with the
 // invariants audited at each barrier, with 1 to 8 workers, both rules of
@@ -712,10 +1037,12 @@ struct TableDistribution {
 template< class Executor >
 void test_hdlpa( const std::string & )
 {
- using G = DynamicGraph< int >;
+ using G = ObsGraph;
  using P = IncrementalOptions::Policy;
  using F = IncrementalOptions::Freeze;
  const std::string rt = ", " + executor_name< Executor >();
+ for( unsigned p : { 1u , 3u } )
+  check_interleaved< Executor >( p );
  for( unsigned p : { 1u , 2u , 3u , 8u } ) {
   Executor ex( p );
   for( F fz : { F::all , F::raised_parent } )
@@ -741,10 +1068,11 @@ void test_hdlpa( const std::string & )
      HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
      h.set_executor( ex );
      LPAStar< G > l( g );
+     EventLog< G > log( g );
      for( int e = 0 ; e <= 20 ; ++e ) {
       if( e > 0 ) {
        g.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
-       g.drain_events( [ & ]( const auto & x ) {
+       log.drain_events( [ & ]( const auto & x ) {
         if constexpr( requires { x.from; } ) {
          h.edge_changed( x.u , x.v , x.from , x.to );
          l.edge_changed( x.u , x.v , x.from , x.to );
@@ -796,10 +1124,11 @@ void test_hdlpa( const std::string & )
    o.window = t % 3 == 0 ? -1 : double( t % 3 - 1 );
    HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
    h.set_executor( ex );
+   EventLog< G > log( g );
    bad += ! same_as_astar( g , h.solve() );
    for( int e = 0 ; e < 8 ; ++e ) {
     digraph_change( g , cands , true , r );
-    h.take_events( g );
+    h.take_events( log );
     bad += ! same_as_astar( g , h.solve() );
     }
    }
@@ -817,7 +1146,7 @@ void test_hdlpa( const std::string & )
   g.add_edge( 2 , 1 , 1 );
   g.add_edge( 2 , 3 , 1 );
   g.set_goal( 3 , true );
-  g.drain_events( []( const auto & ) {} );
+  EventLog< G > log( g );
   const TableDistribution< G > dist{ { 0 , 0 , 1 , unsigned( k % 2 ) } };
   HDLPAOptions o;
   o.threads = 2;
@@ -830,7 +1159,7 @@ void test_hdlpa( const std::string & )
   h.set_executor( ex2 );
   const bool first = h.solve().cost == 3;
   g.set_cost( e , infinite_cost< int >() );
-  h.take_events( g );
+  h.take_events( log );
   const auto x = h.solve();
   if( ! first || x.solved() ) {
    check( false , "HD-LPA* the count to infinity of the design" + rt );
@@ -844,7 +1173,6 @@ void test_hdlpa( const std::string & )
  // the table of CZHDA* for 4 workers, built on a sample of a gridworld
  // before its costs change, over 10 episodes
  {
-  using G = DynamicGraph< int >;
   std::mt19937_64 rng( 11 );
   auto g = G::gridworld( 31 , 0.2 , rng );
   const auto x = make_distribution( FeatureModel< G >( g , 4096 ) , "CZ" ,
@@ -855,11 +1183,12 @@ void test_hdlpa( const std::string & )
   Executor ex4( 4 );
   HDLPAStar< G , TableZobristDistribution< G > , Executor > h( g , x , o );
   h.set_executor( ex4 );
+  EventLog< G > log( g );
   int bad = 0;
   for( int e = 0 ; e < 10 ; ++e ) {
    if( e > 0 ) {
     g.perturb( 0.02 , 0 , rng );
-    g.drain_events( [ & ]( const auto & y ) {
+    log.drain_events( [ & ]( const auto & y ) {
      if constexpr( requires { y.from; } )
       h.edge_changed( y.u , y.v , y.from , y.to );
      } );
@@ -872,7 +1201,7 @@ void test_hdlpa( const std::string & )
  // grids of cells with 8 moves, told by the events of the cells, without
  // and then with corner cutting (a board)
  for( int v = 0 ; v < 2 ; ++v ) {
-  using G8 = Grid< 8 >;
+  using G8 = Grid< 8 , ADS::Dynamic<> >;
   auto b = random_board( 60 , 40 , 0.2 , 4 , 8 , GridCost::cells );
   G8 g = v ? G8( b ) : G8( b.map , b.sx , b.sy , b.gx , b.gy );
   const AbstractStateDistribution< G8 > dist( g );
@@ -882,6 +1211,7 @@ void test_hdlpa( const std::string & )
   HDLPAStar< G8 , AbstractStateDistribution< G8 > , Executor > h( g , dist ,
                                                                   o );
   h.set_executor( ex3 );
+  EventLog< G8 > log( g );
   std::mt19937_64 rng( 4 );
   int bad = ! same_as_astar( g , h.solve() );
   for( int round = 0 ; round < 10 ; ++round ) {
@@ -894,7 +1224,7 @@ void test_hdlpa( const std::string & )
     b.map.set_cost( x , y , int( rng() % 6 ) );
     g.cell_changed( x , y , old );
     }
-   h.take_events( g );
+   h.take_events( log );
    bad += ! same_as_astar( g , h.solve() );
    }
   check( bad == 0 , std::string( "HD-LPA* grid 8" ) + ( v ? ", board" : "" )
@@ -915,6 +1245,7 @@ void test_hdlpa( const std::string & )
    HDDStarLite< G , StateHashDistribution< G > , Executor > d(
     g , dist , goal , g.initial_state() , o );
    d.set_executor( ex3 );
+   EventLog< G > log( g );
    for( int step = 0 ; step < 30 ; ++step ) {
     const auto x = d.solve();
     RobotDomain< G > r( g , goal , d.robot() );
@@ -929,7 +1260,7 @@ void test_hdlpa( const std::string & )
      break;
     d.move_to( x.path[ 1 ] );
     g.perturb( 0.01 , world % 2 ? 4 : 0 , rng );
-    d.take_events();
+    d.take_events( log );
     }
    }
   check( bad == 0 , "HD-D* Lite, " + std::to_string( steps ) +
@@ -949,11 +1280,12 @@ void test_hdlpa( const std::string & )
   o.gamma = 1e9;
   HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
   h.set_executor( ex4 );
+  EventLog< G > log( g );
   int bad = ! same_as_astar( g , h.solve() );
   std::uint64_t restarts = 0;
   for( int e = 0 ; e < 20 ; ++e ) {
    g.perturb( 0.05 , 0 , rng );
-   h.take_events( g );
+   h.take_events( log );
    const auto x = h.solve();
    bad += ! same_as_astar( g , x );
    restarts += x.stats.restarts;

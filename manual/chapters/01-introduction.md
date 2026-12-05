@@ -830,7 +830,7 @@ searches that have a chapter, which describes it.
 `BidirectionalDomain`, `BackwardOperatorDomain` and `MinCostDomain` (whose
 `min_edge_cost()` is the $\varepsilon$ of the bounds of the bidirectional
 searches) are in [Chapter 7](07-bidirectional.md#ch-7).
-`PredecessorDomain` and `EventDomain`, with the events `EdgeCostChanged`
+`PredecessorDomain` and `EventSource`, with the events `EdgeCostChanged`
 and `GoalChanged` of the incremental searches, are in
 [Chapter 6](06-bounded-suboptimal.md#ch-6), and so is
 `BatchHeuristicDomain`. `EdgeDomain`, `LazyEdgeDomain` and

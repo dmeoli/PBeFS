@@ -688,7 +688,7 @@ static std::vector< std::string > random_grid( int w , int h , double p ,
 template< class Cost >
 class GraphReplanner {
 
- using G = DynamicGraph< Cost >;
+ using G = DynamicGraph< Cost , ADS::Dynamic<> >;
  using S = state_t< G >;
  using LPA = LPAStar< G , LPAHeap , OrderedRecorder >;
  using DSL = DStarLite< G , LPAHeap , OrderedRecorder >;
@@ -753,28 +753,27 @@ class GraphReplanner {
  // HD-LPA*) or from the robot (A*, D* Lite, HD-D* Lite)
  nb::dict solve( void ) {
   if( f_lpa ) {
-   f_lpa->take_events( f_g );
+   f_lpa->take_events( *f_log );
    const auto sol = ::solve( *f_lpa );
    return( result_dict< G >( sol , f_rec , f_obs.ordered() ) );
    }
   if( f_dsl ) {
-   f_dsl->take_events();
+   f_dsl->take_events( *f_log );
    const auto sol = ::solve( *f_dsl );
    return( result_dict< G >( sol , f_rec , f_obs.ordered() ) );
    }
   #ifndef __EMSCRIPTEN__
    if( f_hd ) {
-    f_hd->take_events( f_g );
+    f_hd->take_events( *f_log );
     const auto sol = ::solve( *f_hd );
     return( result_dict< G >( sol , f_rec , f_rec.merged() ) );
     }
    if( f_hdd ) {
-    f_hdd->take_events();
+    f_hdd->take_events( *f_log );
     const auto sol = ::solve( *f_hdd );
     return( result_dict< G >( sol , f_rec , f_rec.merged() ) );
     }
   #endif
-  f_g.drain_events( []( const auto & ) {} );     // A* reads the graph anew
   RunOptions o = f_o;
   o.algo = "astar";
   return( run_astar( f_g , o ) );
@@ -878,7 +877,8 @@ class GraphReplanner {
  // makes the goal and the search o.algo
  void start_search( const RunOptions & o ) {
   f_g.set_goal( f_goal , true );
-  f_g.drain_events( []( const auto & ) {} );
+  if( o.algo != "astar" )
+   f_log = std::make_unique< EventLog< G > >( f_g );
   SearchOptions so;
   so.node_limit = o.limit;
   if( o.algo == "lpa" ) {
@@ -932,6 +932,7 @@ class GraphReplanner {
  S f_goal , f_robot;                             // the goal and the robot
  int f_min = 0;                                  // the least cell cost
  std::vector< int > v_cost;                      // the costs set
+ std::unique_ptr< EventLog< G > > f_log;         // the changes to take
  Recorder f_rec;                                 // the events of a solve
  OrderedRecorder f_obs;                          // f_rec on one thread
  std::unique_ptr< LPA > f_lpa;

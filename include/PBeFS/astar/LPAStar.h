@@ -334,8 +334,8 @@ class LPABuckets {
  * move of the robot stay lower bounds once \f$ k_m \f$ grows by the
  * estimate of the move [see Koenig and Likhachev, IEEE T-RO 2005, figure
  * 5, line {30''}].
- * The events of D are handed with their edges reversed; the hashes, the
- * features, the abstract states and the perfect hash are those of D. This
+ * The hashes, the features, the abstract states and the perfect hash are
+ * those of D. This
  * is the search space of D* Lite [see DStarLite]. */
 
 template< class D >
@@ -404,17 +404,6 @@ class RobotDomain {
    } );
   }
 
- /// the edge events of D since the last call, reversed
-
- template< class F >
- void drain_events( F && f ) requires EventDomain< D > {
-  f_d->drain_events( [ & ]( const auto & e ) {
-   if constexpr( requires { e.from; } )
-    f( EdgeCostChanged< state_type , cost_type >{ e.v , e.u , e.from ,
-                                                  e.to } );
-   } );
-  }
-
  /// the number of features of D
 
  [[nodiscard]] std::size_t num_features( void ) const
@@ -471,7 +460,8 @@ class RobotDomain {
 /** The first solve() is a search from scratch; then the caller changes the
  * costs of some edges in the Domain (which LPAStar reads, and does not
  * copy), tells LPAStar of each change by edge_changed( u , v , from , to )
- * (or, for an EventDomain, by take_events() on the Domain), and of each
+ * (or by take_events() on an EventLog of the Domain, or by its on() when
+ * attached to the subject of an observable Domain), and of each
  * goal added or removed by goal_changed(), and the next solve() repairs the
  * search and returns the shortest path with the new costs. The changes of
  * one edge are told once, from the cost before the first to the cost after
@@ -610,11 +600,12 @@ class LPAStar {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// edge_changed() for each event of the EventDomain d, and goal_changed()
- /// for each goal added or removed
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of the Domain), and goal_changed() for each goal added or
+ /// removed, in the order of d
 
  template< class E >
- void take_events( E & d ) requires EventDomain< E > {
+ void take_events( E & d ) requires EventSource< E > {
   d.drain_events( [ & ]( const auto & e ) {
    if constexpr( requires { e.from; } )
     edge_changed( e.u , e.v , e.from , e.to );
@@ -1030,10 +1021,15 @@ class DStarLite {
   f_lpa.edge_changed( v , u , from , to );
   }
 
- /// edge_changed() for each event of D
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of D), whose goals are not those of the robot
 
- void take_events( void ) requires EventDomain< D > {
-  f_lpa.take_events( f_r );
+ template< class E >
+ void take_events( E & d ) requires EventSource< E > {
+  d.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    edge_changed( e.u , e.v , e.from , e.to );
+   } );
   }
 
  /// the observer of the observable D [see Modifications.h]: the changes

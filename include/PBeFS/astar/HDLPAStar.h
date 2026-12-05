@@ -1380,6 +1380,9 @@ class HDLPAStar {
     f_target_rose = false;
     f_rstats = ADS::ReoptStats{};
     f_rstats.events = std::size_t( up + down );
+    f_rstats.effects = ( up > 0 ? ADS::mod::effect::up : 0u ) |
+                       ( down > 0 ? ADS::mod::effect::down : 0u );
+    f_rstats.byEffect = { 0 , 0 , std::size_t( up ) , std::size_t( down ) };
     f_rstats.lastScratch = f_reopt.mean;
     if( f_fresh || decide_restart() )
      next = Stage::restart;

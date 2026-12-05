@@ -1919,7 +1919,13 @@ The queue `Queue` of each worker is `LPADefaultQueue`, i.e., `LPABuckets` for
 integer costs and `LPAHeap` otherwise. With an `EventDomain` that declares
 `CostChanges::decrease_only` (or `increase_only`), `edge_changed()` refuses a
 change of the other direction, and the repair of that direction is compiled
-out. The options `HDLPAOptions` derive from the `ParallelOptions`
+out. The changes told between two calls of `solve()` are kept in the order in
+which they were told and are not merged by edge: the changes of the goals (the
+moves of the target of `HDDStarLite`) are interleaved with those of the edges,
+and merging the changes of an edge into the place of the first would apply a
+later one before a change of a goal told before it (merged so, the audit of
+the tests finds a right-hand side that is not exact). The options
+`HDLPAOptions` derive from the `ParallelOptions`
 of [§8.1](08-shared-memory.md#sec-8-1), i.e., the number of workers, the size
 of the batches of the messages, the period of the flushes and the seed (which
 places $t^*$), and from

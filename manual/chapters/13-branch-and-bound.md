@@ -2367,10 +2367,16 @@ rules. The class `BBBatch` keeps the events and computes this composition,
 applying all of them to a leaf in one pass over the tree when the next search
 starts. Before that, as in the combining of Ramalingam and
 Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
-makes useless and merges those that compose into one, the merging being the
-coalescing by key of ADS (`ADS::mod::coalesceByKey()`, the key of a
+makes useless and merges those that compose into one, consolidating them as
+they arrive in a holder of ADS (`ADS::mod::Pending`, the key of a
 `BBObjectiveChanged` of all the nodes being the run of such events it belongs
-to).
+to, and a `BBBoundsInvalidated` of all the nodes dropping, when it arrives,
+the restrictions, enlargements, changes of the objective and invalidations
+told before it). The events act on a leaf in the order in which they were
+told: a restriction and an enlargement of the region do not commute (the
+leaves restricted and then enlarged are not those enlarged and then
+restricted), and hence the order of ADS by role (the erasures first, for an
+observer that asks for it) is not used.
 
 Each event has the static effects and role of the events of ADS and its class
 for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
@@ -2379,7 +2385,8 @@ for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
 also the incumbent), a `BBBoundsInvalidated` forgets them, the events of the
 incumbent keep the bounds, and `BBNodesUpdated` changes only data; hence
 `BBBatch::restricting()`, the case (ii) of [Proposition 13.24](#prop-13-24),
-is a batch none of whose events may drop the bounds. Their list is
+is a batch none of whose events may drop the bounds, known in $O(1)$ from the
+union of the classes of the events told. Their list is
 `BBModifications< Node , V >`, and `BBModification` is its variant. A problem
 may hold a subject of ADS of that list, as the domains of section 6.8 do:
 `BasicKnapsack< V , Obs >`, `BasicMaxClique< Obs >` and `BasicFlowshop< Obs >`
@@ -2450,8 +2457,11 @@ evaluated by the last search from the root ($\rho$ is set by `set_restart()`,
 1 by default, and 0 never restarts), much as an incremental search of a graph
 falls back to a search from scratch when "too much" changes. The test of
 line 11 is that of a recompute policy of ADS (the concept `ADS::ReoptPolicy`),
-`BBRestartPolicy` by default, whose events are the leaves of $S$ and whose
-size is $E$; `set_policy()` replaces it. We remark that
+by default `ADS::EffectsPolicy< BBRestartPolicy >`, which decides as
+`BBRestartPolicy`, whose events are the leaves of $S$ and whose size is $E$;
+its statistics also carry the union of the effects of ADS of the batch and
+their counts by effect (`BBBatch::effects()` and `by_effect()`), from which a
+policy may decide in $O(1)$, and `set_policy()` replaces it. We remark that
 the test is (arguably) a rather crude guess, since neither cost is known in
 advance. Also, `repair_stats()` gives the counters of the last repair
 (`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown

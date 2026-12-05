@@ -1097,15 +1097,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sorted DDD-A* both ways on one worker and, on request, only the jobs that
   its input only names (algo-threads-dive)
 - DomainSubject is ADS::mod::SubjectMember, and the coalescing of the
-  events of an observable Domain within a batch and the merging of the
-  changes of the objective in BBBatch are written on ADS::mod::coalesceByKey;
-  BBBatch keeps the events told and coalesces them when it is read. ADS is
-  pinned on this branch at the head of its branch block-modifications,
-  whose consolidation holder Pending (online coalescing with early cutoff),
-  union of the effects at the close of a batch and order by role will
-  replace, in BBBatch and in the queue of the LPA* family between two
-  searches, the coalescing at the read, and give BBBatch::restricting() and
-  the choice of an episode the effects of a batch in O(1), as local changes
+  events of an observable Domain within a batch of ADS is written on
+  ADS::mod::coalesceByKey; BBBatch consolidates the events as they arrive
+  in an ADS::mod::Pending (each run of ObjectiveChanged of every node
+  merged, the events that a BoundsInvalidated of every node makes useless
+  dropped when it arrives) and restricting() reads the union of their
+  classes for a search in O(1); the changes of the moves of
+  Grid::cell_changed() are kept in an ADS::mod::Pending too, one per move;
+  the statistics of the recompute policies carry the union of the effects
+  of ADS of a batch and their counts by effect (BBBatch::effects() and
+  by_effect(), and those of an episode of HDLPAStar), and the policy of
+  IncrementalBranchAndBound is ADS::EffectsPolicy< BBRestartPolicy > by
+  default, with the same decisions; the changes told to HDLPAStar between
+  two searches stay in their order, interleaved with those of the goals;
+  ADS pinned at its main 7a2bfec1; sections 6.9, 13.12 and 14.15 of the
+  manual
 
 - tools/bench/structures.sh ends each line with the peak resident memory of
   the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI

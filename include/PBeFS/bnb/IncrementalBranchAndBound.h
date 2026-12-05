@@ -42,8 +42,10 @@
  * of C staying closed, unless S has more leaves than ρ times the nodes E
  * evaluated by the last search from the root [see set_restart()], in which
  * case line 11 restarts from the root with the incumbent z₀ (the test of
- * line 11 is that of a recompute policy of ADS, BBRestartPolicy by default,
- * which set_policy() replaces); with BBRepair::per_batch, line 5 is
+ * line 11 is that of a recompute policy of ADS, by default
+ * ADS::EffectsPolicy< BBRestartPolicy >, which decides as BBRestartPolicy
+ * with the union of the effects of the batch at hand, and which
+ * set_policy() replaces); with BBRepair::per_batch, line 5 is
  * instead the rule of Proposition 13.24 of the manual applied to the whole
  * batch (the bounds and the infeasible leaves all kept after a batch of
  * restrictions, all forgotten otherwise), line 6 is skipped and there is
@@ -170,7 +172,8 @@ struct BBRestartPolicy {
  * between two calls of solve(), telling each change by on() [see
  * BBModifications.h], or attaching the object to the subject of ADS of the
  * problem, whose setters then tell it (e.g., kp.subject().attach( inc )
- * for a BasicKnapsack< double , ADS::Dynamic<> > kp): the first solve() searches from the root, and each
+ * for a BasicKnapsack< double , ADS::Dynamic<> > kp): the first solve()
+ * searches from the root, and each
  * of the next ones repairs the kept tree by the events told since the last
  * one and searches the subtrees that the repair reopens, by the scheme
  * given [see BBScheme] on the Executor (whose workers also run the repair).
@@ -182,7 +185,7 @@ struct BBRestartPolicy {
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver ,
-          ADS::ReoptPolicy Policy = BBRestartPolicy >
+          ADS::ReoptPolicy Policy = ADS::EffectsPolicy< BBRestartPolicy > >
 class IncrementalBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -305,6 +308,8 @@ class IncrementalBranchAndBound {
    ADS::ReoptStats rs;
    rs.events = seeds->size();
    rs.size = std::size_t( f_root );
+   rs.effects = f_batch.effects();
+   rs.byEffect = f_batch.by_effect();
    if( ( f_repair == BBRepair::per_leaf ) && f_policy.scratch( rs ) ) {
     seeds.reset();                    // from the root, with z0
     closed.clear();

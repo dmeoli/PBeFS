@@ -112,6 +112,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <array>
+
 #include <cstddef>
 
 #include <functional>
@@ -271,43 +273,48 @@ using BBModification = ADS::mod::variant_t< BBModifications< Node , V > >;
 
 namespace detail {
 
- /// the events B told in a batch without those that a later one makes
- /// useless [see the file header]: the restrictions, enlargements,
- /// changes of the objective and invalidations of the bounds before the
- /// last BoundsInvalidated of every node, and each run of consecutive
- /// ObjectiveChanged of every node merged into one by coalesceByKey(),
- /// the key of each being the number of its run, whose correction is the
- /// sum of theirs
+ /// whether a later BoundsInvalidated of every node makes the event x
+ /// useless [see the file header]: a restriction, an enlargement, a change
+ /// of the objective or an invalidation of the bounds
 
  template< class Node , class V >
- std::vector< BBModification< Node , V > > bb_coalesce(
-  const std::vector< BBModification< Node , V > > & B ) {
-  using M = BBModification< Node , V >;
-  using Inv = BBBoundsInvalidated< Node , V >;
-  using Obj = BBObjectiveChanged< Node , V >;
-  const auto erased = []( const M & x ) {
-   return( std::holds_alternative< BBRegionRestricted< Node , V > >( x ) ||
-           std::holds_alternative< BBRegionEnlarged< Node , V > >( x ) ||
-           std::holds_alternative< Obj >( x ) ||
-           std::holds_alternative< Inv >( x ) );
-   };
-  std::size_t cut = 0;                  // the last Inv of every node
-  for( std::size_t i = 0 ; i < B.size() ; ++i )
-   if( const auto * x = std::get_if< Inv >( & B[ i ] ) ; x && ! x->affects )
-    cut = i;
-  std::vector< M > kept;
-  kept.reserve( B.size() );
-  for( std::size_t i = 0 ; i < B.size() ; ++i )
-   if( ( i >= cut ) || ! erased( B[ i ] ) )
-    kept.push_back( B[ i ] );
-  std::size_t run = 0;
-  const auto key = [ & run ]( const M & x ) -> std::optional< std::size_t > {
-   if( const auto * o = std::get_if< Obj >( & x ) ; o && ! o->affects )
+ bool bb_erasable( const BBModification< Node , V > & x ) {
+  return( std::holds_alternative< BBRegionRestricted< Node , V > >( x ) ||
+          std::holds_alternative< BBRegionEnlarged< Node , V > >( x ) ||
+          std::holds_alternative< BBObjectiveChanged< Node , V > >( x ) ||
+          std::holds_alternative< BBBoundsInvalidated< Node , V > >( x ) );
+  }
+
+ /// the key of an event of a batch for ADS::mod::Pending: the number of
+ /// its run for an ObjectiveChanged of every node, so that each run of
+ /// consecutive ones is merged into one, and none for the others, which
+ /// are kept as they are and end the run; called once for each event, in
+ /// their order
+
+ template< class Node , class V >
+ struct bb_run_key {
+  std::size_t run = 0;                          ///< the current run
+
+  std::optional< std::size_t > operator()(
+   const BBModification< Node , V > & x ) {
+   if( const auto * o = std::get_if< BBObjectiveChanged< Node , V > >( & x )
+       ; o && ! o->affects )
     return( run );
    ++run;
    return( std::nullopt );
-   };
-  const auto compose = []( const M & y , const M & x ) -> std::optional< M > {
+   }
+  };
+
+ /// the merge of two ObjectiveChanged of every node of the same run, y
+ /// before x, for ADS::mod::Pending: the correction is the sum of theirs,
+ /// none if either has none
+
+ template< class Node , class V >
+ struct bb_merge_objective {
+  std::optional< BBModification< Node , V > > operator()(
+   const BBModification< Node , V > & y ,
+   const BBModification< Node , V > & x ) const {
+   using Obj = BBObjectiveChanged< Node , V >;
    Obj a = std::get< Obj >( y );
    const Obj & b = std::get< Obj >( x );
    if( a.correction && b.correction )
@@ -324,11 +331,9 @@ namespace detail {
      };
    else
     a.correction = nullptr;
-   return( M( std::move( a ) ) );
-   };
-  return( ADS::mod::coalesceByKey< BBModifications< Node , V > >(
-           std::span< const M >( kept ) , key , compose ) );
-  }
+   return( BBModification< Node , V >( std::move( a ) ) );
+   }
+  };
 
  /// tells each event of ev to the holder of a subject s [see
  /// ADS::mod::SubjectMember], which discards them at compile time when
@@ -347,16 +352,19 @@ namespace detail {
 /*--------------------------------------------------------------------------*/
 /// the modifications told since the last search, and the incumbent that
 /// they leave
-/** told( e ) adds the event e, dropping those that it makes useless and
- * merging it with the previous one when both are ObjectiveChanged of every
- * node [see the file header], and updates the incumbent (value in the
+/** told( e ) adds the event e to a holder ADS::mod::Pending, which merges
+ * it as it arrives with the previous one when both are ObjectiveChanged of
+ * every node, and drops, when e is a BoundsInvalidated of every node, the
+ * events that it makes useless [see the file header], and updates the
+ * incumbent (value in the
  * minimization, \f$ +\infty \f$ if dropped, and the node at which it was
  * found) by the rules of the file header. apply( l ) applies the events,
  * in their order, to the leaf l (bound and value in the minimization),
  * and returns what they did to it [see Effect]; it only reads the batch
  * and the tests and callables of its events, and it may run on several
  * leaves at the same time, which those must then allow, and update( l )
- * applies only the NodesUpdated. restricting() is
+ * applies only the NodesUpdated. restricting(), in \f$ O( 1 ) \f$ from
+ * the union of the classes of the events told [see search_effects_v], is
  * true if the batch has only RegionRestricted, incumbent events and
  * NodesUpdated, the case of Proposition 13.24 (ii) in which the bounds and
  * the infeasible leaves of the tree all stay valid. */
@@ -438,7 +446,8 @@ class BBBatch {
 
  [[nodiscard]] const std::vector< Modification > & events( void ) const {
   if( f_dirty ) {
-   v_ev = detail::bb_coalesce< Node , Value >( v_raw );
+   for( const auto & x : f_pend.take() )
+    v_ev.push_back( x );
    f_dirty = false;
    }
   return( v_ev );
@@ -456,12 +465,19 @@ class BBBatch {
  [[nodiscard]] bool restricting( void ) const {
   constexpr unsigned lose = SearchEffect::bounds_may_drop |
                             SearchEffect::forget;
-  for( const auto & e : events() )
-   if( std::visit( []< class E >( const E & ) {
-        return( ( search_effects_v< E > & lose ) != 0 ); } , e ) )
-    return( false );
-  return( true );
+  return( ( f_effects & lose ) == 0 );
   }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the union of the effects of ADS of the events told [see
+ /// ADS::mod::effects_of], 0 if none
+
+ [[nodiscard]] unsigned effects( void ) const noexcept { return( f_ads ); }
+
+ /// the events told with each effect of ADS: grows, shrinks, up and down
+
+ [[nodiscard]] const std::array< std::size_t , 4 > & by_effect( void ) const
+  noexcept { return( v_by ); }
 
 /*-------------------------------- APPLYING --------------------------------*/
  /// applies the events to the leaf l (in the minimization)
@@ -551,10 +567,13 @@ class BBBatch {
  /// forgets the events, keeping the incumbent
 
  void clear( void ) noexcept {
-  v_raw.clear();
+  static_cast< void >( f_pend.take() );
   v_ev.clear();
   f_dirty = false;
   f_told = 0;
+  f_effects = 0;
+  f_ads = 0;
+  v_by = {};
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
@@ -572,16 +591,45 @@ class BBBatch {
  // adds e to the batch
  void push( Modification && e ) {
   ++f_told;
-  v_raw.push_back( std::move( e ) );
+  f_effects |= std::visit( []< class E >( const E & ) {
+                return( search_effects_v< E > ); } , e );
+  const unsigned a = std::visit( []< class E >( const E & ) {
+                      return( ADS::mod::effects_of< E > ); } , e );
+  f_ads |= a;
+  for( unsigned b = 0 ; b < 4 ; ++b )
+   v_by[ b ] += ( a >> b ) & 1u;
+  if( ! v_ev.empty() ) {             // read since: merged again with e
+   for( const auto & x : v_ev )
+    f_pend.push( x );
+   v_ev.clear();
+   }
+  const auto * inv = std::get_if< BBBoundsInvalidated< Node , Value > >( & e );
+  if( inv && ! inv->affects ) {      // the events before it made useless
+   const auto net = f_pend.take();
+   std::vector< Modification > kept;
+   for( const auto & x : net )
+    if( ! detail::bb_erasable< Node , Value >( x ) )
+     kept.push_back( x );
+   for( const auto & x : kept )
+    f_pend.push( x );
+   }
+  f_pend.push( e );
   f_dirty = true;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
- std::vector< Modification > v_raw;             ///< the events told
- mutable std::vector< Modification > v_ev;      ///< ... coalesced
+ mutable ADS::mod::Pending< BBModifications< Node , Value > ,
+                           detail::bb_run_key< Node , Value > ,
+                           detail::bb_merge_objective< Node , Value > >
+  f_pend;                                       ///< the events consolidated
+ mutable std::vector< Modification > v_ev;      ///< ... taken from f_pend
  mutable bool f_dirty = false;                  ///< v_ev to compute again
  std::size_t f_told = 0;                        ///< the events told
+ unsigned f_effects = 0;                        ///< the union of their
+                                                ///< classes for a search
+ unsigned f_ads = 0;                            ///< ... of their effects
+ std::array< std::size_t , 4 > v_by{};          ///< ... by each effect
  Value f_z = BBValueTraits< Value >::infinity();  ///< the incumbent value
  std::optional< Node > f_node;                  ///< ... and its node
 

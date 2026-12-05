@@ -52,8 +52,6 @@
 
 #include <type_traits>
 
-#include <unordered_map>
-
 #include <vector>
 
 #include "PBeFS/astar/Domain.h"
@@ -348,6 +346,39 @@ struct GridNBlocks {
   }
 
  };  // end( struct( GridNBlocks ) )
+
+namespace detail {
+
+ /// the change of the cost of a move, as an event of ADS
+ template< class S , class C >
+ using move_change = ADS::mod::variant_t< ADS::mod::list<
+  EdgeCostChanged< S , C > > >;
+
+ /// the key of the change of the cost of a move for ADS::mod::Pending: its
+ /// two cells, of 32 bits each
+ template< class S , class C >
+ struct move_key {
+  std::uint64_t operator()( const move_change< S , C > & x ) const {
+   const auto & e = std::get< 0 >( x );
+   return( ( std::uint64_t( e.u ) << 32 ) | std::uint64_t( e.v ) );
+   }
+  };
+
+ /// two changes of the cost of the same move, y before x, as one: from
+ /// the cost before y to the cost after x, nothing if they are equal
+ template< class S , class C >
+ struct move_merge {
+  std::optional< move_change< S , C > > operator()(
+   const move_change< S , C > & y , const move_change< S , C > & x ) const {
+   EdgeCostChanged< S , C > e = std::get< 0 >( y );
+   e.to = std::get< 0 >( x ).to;
+   if( e.from == e.to )
+    return( std::nullopt );
+   return( move_change< S , C >( e ) );
+   }
+  };
+
+}  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- CLASS Grid -------------------------------*/
@@ -676,19 +707,13 @@ class Grid {
      const cost_type to = move_cost( after , ax , ay , k );
      if( from == to )
       continue;
-     const std::uint64_t e = std::uint64_t( index( ax , ay ) ) * 8 +
-                             std::uint64_t( k );
      if( f_sub.template wants< EdgeCostRaised< state_type , cost_type > >()
          || f_sub.template wants< EdgeCostLowered< state_type ,
                                                    cost_type > >() )
       tell_edge( index( ax , ay ) , index( bx , by ) , from , to ,
                  [ & ]( const auto & x ) { f_sub.tell( x ); } );
-     const auto [ it , fresh ] = f_pending.emplace( e , v_events.size() );
-     if( fresh )
-      v_events.push_back( { index( ax , ay ) , index( bx , by ) , from ,
-                            to } );
-     else
-      v_events[ it->second ].to = to;
+     f_pend.push( EdgeCostChanged< state_type , cost_type >{
+                   index( ax , ay ) , index( bx , by ) , from , to } );
      }
     }
   if( ( old == 0 ) != ( f_map.cost( x , y ) == 0 ) ) {
@@ -718,11 +743,8 @@ class Grid {
 
  template< class F >
  void drain_events( F && f ) {
-  for( const auto & e : v_events )
-   if( e.from != e.to )
-    f( e );
-  v_events.clear();
-  f_pending.clear();
+  for( const auto & x : f_pend.take() )
+   f( std::get< 0 >( x ) );
   }
 
 /*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
@@ -966,10 +988,12 @@ class Grid {
  int f_nh;                             ///< the number of nblock rows
  bool f_life;                          ///< the life costs
  bool f_cut;                           ///< corners may be cut
- std::vector< EdgeCostChanged< state_type , cost_type > > v_events;
-                                       ///< the changes since the last drain
- std::unordered_map< std::uint64_t , std::size_t > f_pending;
-                                       ///< the place of a move in v_events
+ ADS::mod::Pending< ADS::mod::list< EdgeCostChanged< state_type ,
+                                                    cost_type > > ,
+                    detail::move_key< state_type , cost_type > ,
+                    detail::move_merge< state_type , cost_type > > f_pend;
+                                       ///< the changes since the last drain,
+                                       ///< one per move, the no-ops dropped
  ADS_NO_UNIQUE_ADDRESS DomainSubject< Obs , modifications > f_sub;
                                        ///< of the observers
 

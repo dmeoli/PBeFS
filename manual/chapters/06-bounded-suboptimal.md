@@ -896,7 +896,7 @@ none is in use. Then the worker that finds no nblock in use, with the graph
 locked, orders OPEN $\cup$ INCONS of all the nblocks by the next weight and
 empties the CLOSED lists; it records the incumbent with the bound $\min(z, \min
 f)$ over OPEN $\cup$ INCONS, and it frees the nblocks again, until the bound
-reaches $z$ ([`SafePBNF.h:530-576`][SafePBNF.h:530-576]). The weights after the
+reaches $z$ ([`SafePBNF.h:531-577`][SafePBNF.h:531-577]). The weights after the
 schedule are 1, and the constructor refuses a schedule that does not decrease
 strictly or has a weight below 1. In the paper the lists are ordered again at
 each new incumbent, with all the workers stopped by a dedicated protocol; we do
@@ -2617,7 +2617,7 @@ heuristic is computed once per state stored.
 [PotentialSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PotentialSearch.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
 [SafePBNF.h:336-343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L336-L343
-[SafePBNF.h:530-576]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L530-L576
+[SafePBNF.h:531-577]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L531-L577
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h

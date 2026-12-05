@@ -6,7 +6,9 @@ problem), [`include/PBeFS/astar/Solution.h`][Solution.h] (`Solution`,
 [`include/PBeFS/astar/Node.h`][Node.h] (`cost_slack`,
 `infinite_cost`), [`include/PBeFS/core/SearchUtils.h`][SearchUtils.h]
 (`ParallelParams`,
-`run_workers`, `pin_worker`), [`include/PBeFS/astar/HDAStar.h`][HDAStar.h]
+`run_workers`, `pin_worker`),
+[`include/PBeFS/core/Incumbent.h`][Incumbent.h] (`SharedIncumbent`,
+`GoalRecord`), [`include/PBeFS/astar/HDAStar.h`][HDAStar.h]
 (`ParallelOptions`)]
 
 We are concerned with finding a path of least cost from an initial state
@@ -1075,6 +1077,36 @@ other parallel searches an exception of a worker is thrown again by the
 executor once all the workers have returned, so that they end only if the
 others do not wait for the one that threw.
 
+The parallel searches of both families that share one incumbent among their
+workers keep it in a `SharedIncumbent`
+([`Incumbent.h:101`][Incumbent.h:101]), i.e., the value $z$ (the least known,
+in the minimization) together with what goes with it, which is the node of
+the incumbent in the branch-and-bound (whose `BBIncumbent` derives from it,
+[§13.7](13-branch-and-bound.md#sec-13-7)) and a `GoalRecord`
+([`Incumbent.h:72`][Incumbent.h:72]) in the searches of a Domain, i.e., the
+best goal and, for an anytime search, the incumbents in the order in which
+they were found. When the type of the values has a lock-free `std::atomic`
+(as `lock_free_value< V >` tells), a worker reads $z$ by one load with
+relaxed order at each pruning test, which is safe because $z$ only decreases,
+so that a value read late prunes a subset of what the current one prunes
+([Lemma 13.12](13-branch-and-bound.md#lem-13-12) gives the proof for both
+families). An improvement
+(`improve( v , f )`, [`Incumbent.h:129`][Incumbent.h:129]) first compares $v$
+with that load and returns at once if it is not smaller, then takes a mutex,
+compares again, stores $v$ and calls `f` on what goes with the value under
+the mutex (the goal recorded, the callback of the observer or of the options
+called); it is compiled out of line, since a goal is rare and the expansion
+that tests it would otherwise grow past what the compiler inlines (the
+branch-and-bound, which may offer a feasible value at each evaluation, makes
+the first comparison inline in `BBIncumbent`), and `locked( f )` ([`Incumbent.h:149`][Incumbent.h:149]) calls `f`
+under the same mutex without an improvement (the incumbent of an iteration
+of ARPBNF, the first goal of TDS). For another type of the values (e.g., the
+rationals of an exact arithmetic) the value is read under the mutex too.
+HDA$^*$, SPA$^*$, MQA$^*$, PBNF, TDS, PSDD and the parallel schemes of the
+branch-and-bound share their incumbent in this way, whereas PA$^*$SE and
+ePA$^*$SE, which hold all their shared data under one lock, and
+`FarmAStar`, whose master alone writes the incumbent, keep a plain value.
+
 We give the parameters of the parallel searches in `ParallelParams`
 ([`SearchUtils.h:105`][SearchUtils.h:105], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
@@ -1084,7 +1116,7 @@ the random draws of the searches that make some (the queues of the MultiQueue
 A$^*$ and of several branch-and-bound schemes), while a work distribution of
 HDA$^*$ takes a separate seed in its constructor. In turn, the options of the
 parallel graph searches are `ParallelOptions`
-([`HDAStar.h:148`][HDAStar.h:148]), which derives from both `SearchOptions` and
+([`HDAStar.h:150`][HDAStar.h:150]), which derives from both `SearchOptions` and
 `ParallelParams` and adds no field; hence, a node limit is per worker (the
 expected number of states is not used by the parallel searches), and the
 searches with further parameters derive their options from it (`PBNFOptions` in
@@ -1478,8 +1510,13 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [DomainModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DomainModel.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
+[HDAStar.h:150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L150
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
+[Incumbent.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h
+[Incumbent.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L101
+[Incumbent.h:129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L129
+[Incumbent.h:149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L149
+[Incumbent.h:72]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L72
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h

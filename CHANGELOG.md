@@ -1214,6 +1214,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and throw again the exception of an expansion instead of leaving the
   other workers waiting; the case astar-throw of the tester; section 1.6
   of the manual
+- one incumbent shared by the workers of the parallel searches of both
+  families: SharedIncumbent of core/Incumbent.h, whose value is read by
+  one relaxed load when its type has a lock-free std::atomic and whose
+  improve( v , f ) and locked( f ) update what goes with the value (the
+  node of a B&B, the GoalRecord with the goal and the improvements of a
+  search of a Domain) under its mutex; BBIncumbent derives from it, and
+  HDAStar, SPAStar, MQAStar, SafePBNF, TDS and PSDD use it instead of a
+  copy each of the atomic value, the mutex and the goal; every counter
+  unchanged; sections 1.6, 8.4, 9.2 and 13.7 of the manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

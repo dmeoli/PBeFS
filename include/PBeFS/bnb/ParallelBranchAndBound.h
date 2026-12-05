@@ -112,6 +112,8 @@
 
 #include "PBeFS/bnb/BranchAndBound.h"
 
+#include "PBeFS/core/Incumbent.h"
+
 #include "ADS/parallel/Channels.h"
 
 #include "ADS/parallel/Mailbox.h"
@@ -210,13 +212,10 @@ using ParallelBBOptions = BasicParallelBBOptions<>;
 
 namespace detail {
 
-/// true if std::atomic< V > exists and is always lock-free
-template< class V , bool = std::is_trivially_copyable_v< V > >
-struct bb_lock_free : std::false_type {};
-
+/// true if std::atomic< V > exists and is always lock-free [see
+/// lock_free_value]
 template< class V >
-struct bb_lock_free< V , true >
- : std::bool_constant< std::atomic< V >::is_always_lock_free > {};
+using bb_lock_free = lock_free_value< V >;
 
 }  // end( namespace detail )
 
@@ -224,77 +223,45 @@ struct bb_lock_free< V , true >
 /*--------------------------- CLASS BBIncumbent ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the incumbent shared by the workers of a parallel B&B
-/** The value (in the minimization) is atomic when V has a lock-free
- * std::atomic, so that the workers read it without a lock when they prune;
- * an improvement takes the lock, checks the value again, and stores the
- * node and calls the callback under it. For another V (e.g., the rationals
- * of an exact arithmetic) the value is read under the lock too. */
+/** A SharedIncumbent whose Payload is the node of the incumbent: the value
+ * (in the minimization) is read without a lock when V has a lock-free
+ * std::atomic, and an improvement stores the node and calls the callback
+ * on_incumbent under the lock. */
 
 template< class Node , class V = double >
-class BBIncumbent {
+class BBIncumbent : public SharedIncumbent< V , std::optional< Node > > {
+
+ using Base = SharedIncumbent< V , std::optional< Node > >;
 
  public:
 
  /// constructor, taking the initial value (infinity() of BBValueTraits if
  /// none)
 
- explicit BBIncumbent( V v ) : f_value( v ) {}
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the current value
-
- [[nodiscard]] V value( void ) const {
-  if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
-  else {
-   std::lock_guard< std::mutex > guard( f_m );
-   return( f_value );
-   }
-  }
+ explicit BBIncumbent( V v ) : Base( v ) {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// offers the value v of the node n of the problem P; true if it is a new
- /// incumbent
+ /// incumbent; the test without the lock is inline, since a B&B may offer
+ /// a feasible value at every evaluation
 
  template< class P >
  bool improve( V v , const Node & n , const BasicBBOptions< V > & o ) {
-  if( c_atomic && ( v >= value() ) )
+  if( Base::c_atomic && !( v < this->value() ) )
    return( false );
-  std::lock_guard< std::mutex > guard( f_m );
-  if( v >= stored() )
-   return( false );
-  if constexpr( c_atomic )
-   f_value.store( v , std::memory_order_relaxed );
-  else
-   f_value = v;
-  f_node = n;
-  if( o.on_incumbent )
-   o.on_incumbent( detail::bb_signed< P >( v ) );
-  return( true );
+  return( Base::improve( v , [ & ]( std::optional< Node > & x ) {
+   x = n;
+   if( o.on_incumbent )
+    o.on_incumbent( detail::bb_signed< P >( v ) );
+   } ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// moves out the node of the incumbent, if any
 
- std::optional< Node > take_node( void ) { return( std::move( f_node ) ); }
-
- private:
-
- /// true if the value is a lock-free std::atomic
- static constexpr bool c_atomic = detail::bb_lock_free< V >::value;
-
- // the value, read under the lock
- [[nodiscard]] V stored( void ) const {
-  if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
-  else
-   return( f_value );
+ std::optional< Node > take_node( void ) {
+  return( std::move( this->payload() ) );
   }
-
- alignas( cache_line ) std::conditional_t< c_atomic , std::atomic< V > , V >
-  f_value;                                      ///< the value
- mutable std::mutex f_m;                        ///< protects the rest
- std::optional< Node > f_node;                  ///< the node
 
  };  // end( class( BBIncumbent ) )
 

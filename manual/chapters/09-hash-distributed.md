@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:245-318`][HDAStar.h:245-318], where they come with their bodies,
+[`HDAStar.h:247-320`][HDAStar.h:247-320], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -254,8 +254,9 @@ comment below on the lines that are not those of A$^*$.
   the sequential search ([§3.1](03-data-structures.md#sec-3-1)).
 * Lines 8 and 9: the goal test is made at the expansion, instead of at
   the generation, and therefore a goal is recorded only when it is the
-  best node of its owner. The incumbent is an atomic variable, and the
-  goal is recorded under a mutex.
+  best node of its owner. The incumbent is a `SharedIncumbent`
+  ([§1.6](01-introduction.md#sec-1-6)): its value is an atomic variable,
+  and the goal is recorded under its mutex.
 * Lines 12 and 20: a node with $f \ge z$ is pruned twice, by the worker
   that generates it (which saves the message) and by its owner (since
   $z$ may have decreased while the node was traveling).
@@ -1507,7 +1508,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:423`][HDAStar.h:423]
+  each worker is aligned to a cache line ([`HDAStar.h:425`][HDAStar.h:425]
   and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1755,8 +1756,8 @@ hand-made projection.
 [Domain.h:401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L401
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
-[HDAStar.h:423]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L423
+[HDAStar.h:247-320]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L247-L320
+[HDAStar.h:425]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L425
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125

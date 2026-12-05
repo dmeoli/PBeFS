@@ -195,7 +195,7 @@ class TDS {
   for( sh.bound = h0 ; ; ) {
    ++sh.iteration;
    sh.bnb = cr && f_options.optimal && ( sh.bound > low );
-   sh.z.store( infinite_cost< Cost >() );
+   sh.z.reset( infinite_cost< Cost >() );
    cut.reset( sh.bound , cr );
    for( auto & x : w )
     x->f_cut.reset( sh.bound , cr );
@@ -215,10 +215,10 @@ class TDS {
     sol.status = Status::node_limit;
     break;
     }
-   if( sh.goal ) {
+   if( sh.z.payload() ) {
     sol.status = Status::solved;
     sol.path = trace_path( static_cast< const Node< State , Cost > * >(
-                            sh.goal ) );
+                            sh.z.payload() ) );
     sol.cost = path_cost( sol.path );
     break;
     }
@@ -276,10 +276,9 @@ class TDS {
   unsigned iteration = 0;                       // the iteration
   Cost bound{};                                 // its bound
   bool bnb = false;                             // goes on at a goal
-  std::atomic< Cost > z{ infinite_cost< Cost >() };  // the incumbent if bnb
+  // the incumbent if bnb, with the goal found
+  SharedIncumbent< Cost , TNode * > z{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
-  std::mutex goal_mutex;                        // protects goal
-  TNode * goal = nullptr;                       // the goal found
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -335,7 +334,7 @@ class TDS {
     const auto [ n , g ] = v_stack.back();
     v_stack.pop_back();
     if( ( n->g == g ) &&
-        ( n->g + n->h < f_sh->z.load( std::memory_order_relaxed ) ) )
+        ( n->g + n->h < f_sh->z.value() ) )
      return( n );
     }
    return( nullptr );
@@ -348,22 +347,14 @@ class TDS {
     ++f_st.reexpanded;
    n->expanded = true;
    if( f_a.f_domain.is_goal( n->state ) ) {
-    std::lock_guard< std::mutex > lock( f_sh->goal_mutex );
-    if( ! f_sh->bnb ) {
-     if( ! f_sh->goal )
-      f_sh->goal = n;
-     f_sh->mail->stop();
-     }
-    else
-     if( n->g < f_sh->z.load() ) {
-      f_sh->z.store( n->g );
-      f_sh->goal = n;
-      }
+    reach( n );
     return;
     }
    const auto owner = successor_owners< D >(
     f_dist , n->state , n->key , unsigned( f_a.f_options.threads ) );
    const Cost bound = f_sh->bound;
+   const Cost z = f_sh->z.value();     // read once: it only decreases, and
+                                       // an older value prunes less
    for_each_child( f_a.f_domain , n->state , n->h , n->op ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
@@ -373,7 +364,7 @@ class TDS {
      f_cut.add( g + ht );
      return;
      }
-    if( g + ht >= f_sh->z.load( std::memory_order_relaxed ) )
+    if( g + ht >= z )
      return;
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
@@ -383,6 +374,21 @@ class TDS {
     f_hold->send( dst , Msg{ t , g , ht , n , ot , key } );
     ++f_st.sent;
     } );
+   }
+
+  // records the goal n, and stops all at it unless bnb; out of line, as
+  // the goals are rare
+  [[gnu::cold , gnu::noinline]] void reach( TNode * n ) {
+   if( ! f_sh->bnb )
+    f_sh->z.locked( [ & ]( TNode * & goal ) {
+     if( ! goal )
+      goal = n;
+     f_sh->mail->stop();
+     } );
+   else
+    ( void ) f_sh->z.improve( n->g , [ & ]( TNode * & goal ) {
+     goal = n;
+     } );
    }
 
   // INSERT: pushes the node of m, whose state has hash h, unless its state

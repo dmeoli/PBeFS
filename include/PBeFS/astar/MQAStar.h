@@ -201,8 +201,8 @@ class MQAStar {
    st.expanded_by.push_back( x->f_st.expanded );
    st.stored_by.push_back( x->f_local.stored() );
    }
-  sol.improvements = std::move( sh.improvements );
-  finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
+  sol.improvements = std::move( sh.inc.payload().improvements );
+  finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );
   st.seconds = clock.seconds();
   return( sol );
@@ -253,14 +253,12 @@ class MQAStar {
   // the entries in OPEN or being expanded
   alignas( cache_line ) std::atomic< std::size_t > pending{ 1 };
   Closed closed;                                // the CLOSED list
-  alignas( cache_line ) std::atomic< Cost > incumbent{
+  // the incumbent, with its goal and the incumbents of an anytime search
+  SharedIncumbent< Cost , GoalRecord< NodeT * ,
+                   typename SolutionT::Improvement > > inc{
                                                    infinite_cost< Cost >() };
   std::atomic< bool > done{ false };
   std::atomic< bool > limit_hit{ false };
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
-  // the incumbents of an anytime search, under goal_mutex
-  std::vector< typename SolutionT::Improvement > improvements;
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   };
@@ -290,7 +288,7 @@ class MQAStar {
      }
     backoff.reset();
     fresh.clear();
-    if( w.live( f_of( e->key ) , f_sh.incumbent.load() ) )
+    if( w.live( f_of( e->key ) , f_sh.inc.value() ) )
      expand( w , e->item , fresh );
     // the entries of F counted and the one popped dropped in one step,
     // before the pushes, so that m never misses an entry [see line 13]
@@ -306,9 +304,10 @@ class MQAStar {
    }
 
   // expands the node of e unless the entry is stale; the nodes to put in
-  // OPEN, with the g they had under their lock, are appended to fresh
+  // OPEN, with the g they had under their lock, are appended to fresh; out
+  // of the loop of run(), which executes fewer instructions so
   template< class W >
-  void expand( const W & w , const OpenEntry< NodeT > & e ,
+  [[gnu::noinline]] void expand( const W & w , const OpenEntry< NodeT > & e ,
                std::vector< OpenEntry< NodeT > > & fresh ) {
    NodeT * n = e.node;
    State s;
@@ -316,8 +315,7 @@ class MQAStar {
    std::uint8_t op;
    {
     std::lock_guard< Lock > guard( f_sh.closed.lock( n ) );
-    if( e.stale() || w.prunes( e.g , n->h , f_sh.incumbent.load(
-                                               std::memory_order_relaxed ) ) )
+    if( e.stale() || w.prunes( e.g , n->h , f_sh.inc.value() ) )
      return;
     n->closed = true;
     if( n->expanded )
@@ -331,14 +329,12 @@ class MQAStar {
    ++f_st.expanded;
 
    if( f_a.f_domain.is_goal( s ) ) {
-    std::lock_guard< std::mutex > guard( f_sh.goal_mutex );
-    if( g < f_sh.incumbent.load() ) {
-     f_sh.incumbent.store( g );
-     f_sh.goal = n;
+    ( void ) f_sh.inc.improve( g , [ & ]( auto & r ) {
+     r.goal = n;
      if( f_a.f_w.anytime() )
-      f_sh.improvements.push_back( { g , f_sh.h0 , f_st.expanded ,
-                                     f_sh.clock.seconds() } );
-     }
+      r.improvements.push_back( { g , f_sh.h0 , f_st.expanded ,
+                                  f_sh.clock.seconds() } );
+     } );
     return;
     }
 
@@ -351,8 +347,7 @@ class MQAStar {
                                                       std::uint8_t ot ) {
     ++f_st.generated;
     const Cost gt = g + c;
-    if( w.prunes( gt , ht , f_sh.incumbent.load(
-                                           std::memory_order_relaxed ) ) )
+    if( w.prunes( gt , ht , f_sh.inc.value() ) )
      return;
     const std::uint64_t hash = f_a.f_domain.hash( t );
     f_sh.closed.prefetch( hash );

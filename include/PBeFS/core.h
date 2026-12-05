@@ -28,6 +28,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include "PBeFS/core/Incumbent.h"
+
 #include "PBeFS/core/ModelEvents.h"
 
 #include "PBeFS/core/Result.h"

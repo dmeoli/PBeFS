@@ -874,6 +874,11 @@ using PBeFS_di_unipi_it::NoReport;
 using PBeFS_di_unipi_it::NoShared;
 using PBeFS_di_unipi_it::Verdict;
 
+// core/Incumbent.h
+using PBeFS_di_unipi_it::GoalRecord;
+using PBeFS_di_unipi_it::SharedIncumbent;
+using PBeFS_di_unipi_it::lock_free_value;
+
 // core/ModelEvents.h
 using PBeFS_di_unipi_it::CommutingRuns;
 using PBeFS_di_unipi_it::DomainModifications;

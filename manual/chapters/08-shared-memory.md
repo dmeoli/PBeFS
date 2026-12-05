@@ -518,13 +518,15 @@ The incumbent is read at line 11 without any ordering of the memory (a
 *relaxed* read): the value read is one that $z$ had at some instant of the
 expansion. Since $z$ only decreases, this value is not smaller than the current
 one, and hence the pruning is the one that condition (b)
-of [§8.3](08-shared-memory.md#sec-8-3) allows. The goal is recorded under a
-separate mutex, taken only when a goal is selected. Furthermore, the lock of
-OPEN starts a cache line, followed by OPEN and busy, which it protects
-([`SPAStar.h:221`][SPAStar.h:221]), and the incumbent starts another one
-([`SPAStar.h:225`][SPAStar.h:225]), and therefore the reads of $z$ at line 11
+of [§8.3](08-shared-memory.md#sec-8-3) allows. The incumbent is a
+`SharedIncumbent` ([§1.6](01-introduction.md#sec-1-6)), and the goal is
+recorded under its mutex, taken only when a goal selected is cheaper than the
+value read. Furthermore, the lock of OPEN starts a cache line, followed by
+OPEN and busy, which it protects
+([`SPAStar.h:233`][SPAStar.h:233]), and the incumbent starts another one
+([`SPAStar.h:238`][SPAStar.h:238]), and therefore the reads of $z$ at line 11
 do not share a line with the lock. Also, each worker starts a new line with its
-counters ([`SPAStar.h:240`][SPAStar.h:240]), and thus the counters of two
+counters ([`SPAStar.h:250`][SPAStar.h:250]), and thus the counters of two
 workers never share a line.
 
 ### Invariants and correctness
@@ -824,7 +826,7 @@ linearly in $s$, according to the measures available, since there is no theory
 yet), and MQA$^*$ uses $s = 1$, which keeps the model of the bounds above.
 Second, a worker that has several entries to push at once, e.g., the successors
 of a node, may push them all into one queue under one lock
-(PUSHALL, [`MQAStar.h:304`][MQAStar.h:304]). This takes one lock per expansion
+(PUSHALL, [`MQAStar.h:302`][MQAStar.h:302]). This takes one lock per expansion
 instead of one per successor, and relaxes the order as a stickiness of $|F|$
 would, since the successors of a node then sit in the same queue; MQA$^*$ does
 so, and the bounds of the model then no longer apply as stated.
@@ -890,7 +892,7 @@ they are pushed, and therefore $m$ never misses an entry. Had they been counted
 after the pushes, another worker could pop one of them, expand it and subtract
 its 1 before it was added, and read $m = 0$ while entries were still in flight.
 Also, the code makes one atomic addition per expansion
-([`MQAStar.h:298`][MQAStar.h:298], an addition of $|F| - 1$ modulo $2^{64}$,
+([`MQAStar.h:296`][MQAStar.h:296], an addition of $|F| - 1$ modulo $2^{64}$,
 which is a subtraction of 1 when $F = \emptyset$), and none when $|F| = 1$,
 instead of one before and one after the pushes, which halves the traffic on the
 cache line of $m$. All the workers share that line, on which $m$ comes first
@@ -2270,8 +2272,8 @@ and whose bounds do not exceed $C^*$.
 [MQAStar.h:121]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L121
 [MQAStar.h:19]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L19
 [MQAStar.h:254]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L254
-[MQAStar.h:298]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L298
-[MQAStar.h:304]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L304
+[MQAStar.h:296]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L296
+[MQAStar.h:302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L302
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
@@ -2295,9 +2297,9 @@ and whose bounds do not exceed $C^*$.
 [Solution.h:69]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L69
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
-[SPAStar.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L221
-[SPAStar.h:225]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L225
-[SPAStar.h:240]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L240
+[SPAStar.h:233]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L233
+[SPAStar.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L238
+[SPAStar.h:250]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L250
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py

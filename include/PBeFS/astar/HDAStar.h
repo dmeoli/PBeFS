@@ -129,6 +129,8 @@
 
 #include "PBeFS/astar/Distribution.h"
 
+#include "PBeFS/core/Incumbent.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 #include "ADS/parallel/Channels.h"
@@ -376,7 +378,7 @@ class HDAStar {
    st.stored_by.push_back( x->f_pool.size() );
    }
   st.sent_bytes = st.sent * sizeof( Msg );
-  sol.improvements = std::move( sh.improvements );
+  sol.improvements = std::move( sh.inc.payload().improvements );
   // the node of least g of a state in CLOSED of the workers, once they
   // have finished, since a distribution with per_worker may leave a copy
   // of it in more of them [see trace_back()]
@@ -389,7 +391,7 @@ class HDAStar {
       best = n;
    return( best );
    };
-  finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
+  finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain , [ & ]( const NodeT * goal ) {
                     return( path_to( f_domain , goal , find ) );
                     } );
@@ -438,13 +440,11 @@ class HDAStar {
   Mailbox mail;                                 // the messages
   std::optional< Msg > root;                    // the root
   unsigned root_owner = 0;                      // its owner
-  alignas( cache_line ) std::atomic< Cost > incumbent{
+  // the incumbent, with its goal and the incumbents of an anytime search
+  SharedIncumbent< Cost , GoalRecord< NodeT * ,
+                   typename SolutionT::Improvement > > inc{
                                                    infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
-  // the incumbents of an anytime search, under goal_mutex
-  std::vector< typename SolutionT::Improvement > improvements;
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   std::unique_ptr< Best[] > best;               // the best f of each one
@@ -601,7 +601,7 @@ class HDAStar {
      f_obs.on_open_pop( f_id , f_open.size() );
      continue;
      }
-    const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
+    const Cost z = f_sh.inc.value();
     if( ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
      break;
     f_open.pop();
@@ -652,8 +652,7 @@ class HDAStar {
   // expands the node lent by its owner, which keeps it in its CLOSED list
   template< class W >
   void expand_lent( const W & w , const Msg & m ) {
-   if( w.prunes( m.g , m.h , f_sh.incumbent.load(
-                                         std::memory_order_relaxed ) ) )
+   if( w.prunes( m.g , m.h , f_sh.inc.value() ) )
     return;
    ++f_st.expanded;
    f_obs.on_expand( f_id , m.s , m.g , m.h , w.key( m.g , m.h ) );
@@ -675,15 +674,13 @@ class HDAStar {
      } );
 
    if( f_a.f_domain.is_goal( n->state ) ) {
-    std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
-    if( n->g < f_sh.incumbent.load() ) {
+    ( void ) f_sh.inc.improve( n->g , [ & ]( auto & r ) {
      f_obs.on_solution( f_id , n->g );
-     f_sh.incumbent.store( n->g );
-     f_sh.goal = n;
+     r.goal = n;
      if( f_a.f_w.anytime() )
-      f_sh.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
-                                     f_sh.clock.seconds() } );
-     }
+      r.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
+                                  f_sh.clock.seconds() } );
+     } );
     return;
     }
 
@@ -703,8 +700,7 @@ class HDAStar {
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & s , g , ht );
-    if( w.prunes( g , ht , f_sh.incumbent.load(
-                                    std::memory_order_relaxed ) ) )
+    if( w.prunes( g , ht , f_sh.inc.value() ) )
      return;
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
@@ -753,8 +749,7 @@ class HDAStar {
   // duplicate
   template< class W >
   void insert( const W & w , const Msg & m , std::uint64_t h ) {
-   if( w.prunes( m.g , m.h , f_sh.incumbent.load(
-                                         std::memory_order_relaxed ) ) )
+   if( w.prunes( m.g , m.h , f_sh.inc.value() ) )
     return;
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     NodeT * y = f_pool.allocate();

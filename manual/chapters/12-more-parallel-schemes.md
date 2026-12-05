@@ -328,7 +328,7 @@ PSDD, OPEN in BFPSDD) is among the *candidates* that line 25 or 28
 examines. An entry pushed into such a list that was empty, of an nblock
 that is not a candidate, makes the worker record the nblock, and the
 worker makes it a candidate under the lock of the graph at its next call of
-NEXTNBLOCK ([`PSDD.h:549-555`][PSDD.h:549-555] and `628-631`); since no
+NEXTNBLOCK ([`PSDD.h:548-554`][PSDD.h:548-554] and `628-631`); since no
 nblock is in use at line 19, each worker has made that call since its
 last insertion. In BFPSDD, moreover, an nblock released with nodes left in
 OPEN, and an nblock with nodes of $f < z$ that line 28 leaves out of the
@@ -341,7 +341,7 @@ free or blocked by an nblock in use, and a blocked one is freed by the
 release that brings its $\sigma$ to 0 (line 17); the layer ends only when
 none is free and none is in use, i.e., when each of them has been acquired
 and its list consumed, or emptied at line 6 because its least $f$ is not
-below $z$ ([`PSDD.h:519-545`][PSDD.h:519-545]). Hence, when the layer is
+below $z$ ([`PSDD.h:518-544`][PSDD.h:518-544]). Hence, when the layer is
 empty, no list holds an entry that is not stale with $f < z$. $\square$
 
 Since the goal test of PSDD is at the generation, unlike that of the
@@ -428,7 +428,7 @@ a bound prunes the nodes of "large" $f$ from the start, and it is
 therefore needed in practice. We give the bound in two ways,
 both of Burns et al. (section 2.4.1 of [[3]](Z-bibliography.md#ref-3)).
 
-`IDPSDD` ([`PSDD.h:694`][PSDD.h:694]) starts from $\beta = h(s_0)$. After
+`IDPSDD` ([`PSDD.h:690`][PSDD.h:690]) starts from $\beta = h(s_0)$. After
 each iteration that finds no path, it raises $\beta$ to the least $f$ that
 the iteration pruned (the bounds of IDA$^*$,
 [§4.4](04-memory-bounded.md#sec-4-4)), or, with `growth` $r > 1$, to the
@@ -467,13 +467,13 @@ $C^*$ and the bound. For this reason IDA$^*$-CR is safe for IDPSDD with any
 growth, and the option `growth` is documented as giving optimal paths
 anyway.
 
-`DynamicBoundedPSDD` ([`PSDD.h:795`][PSDD.h:795]) takes the bound from a
+`DynamicBoundedPSDD` ([`PSDD.h:791`][PSDD.h:791]) takes the bound from a
 first search. With the weight $w \ge 1$ given to the constructor (1 if
 smaller), A$^*$ ([Chapter 2](02-best-first.md#ch-2)) runs on the `Domain`
 whose heuristic is $w h$ ($\lfloor w h \rfloor$ with integer costs) and
 finds a path of cost $c$, after which PSDD with $\beta = c$ finds an
 optimal path. Here the inflated `Domain` is the class `Inflated` of
-[`PSDD.h:857`][PSDD.h:857], which hands to the successors of the original
+[`PSDD.h:853`][PSDD.h:853], which hands to the successors of the original
 `Domain` the original $h$ of the parent, as a `Domain` that computes its
 heuristic incrementally needs.
 
@@ -718,7 +718,7 @@ combinations of synchronous and asynchronous sends and receives, and
 called APRA$^*$ the variant whose owner is given by an abstraction
 [[3]](Z-bibliography.md#ref-3). The library has the two synchronous
 halves, without the retraction. With `sync_send` the mailbox of `HDAStar`
-has batches of one node ([`HDAStar.h:322`][HDAStar.h:322]), and each node
+has batches of one node ([`HDAStar.h:324`][HDAStar.h:324]), and each node
 is therefore pushed to its owner as soon as it is generated; with the
 channels `LockedChannelsOf< Executor >` an inbox is a vector under the lock
 of the executor, which the receiver takes, waiting for it, to receive. The
@@ -788,7 +788,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:413`][HDAStar.h:413]). An idle worker
+a separate cache line ([`HDAStar.h:415`][HDAStar.h:415]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -852,9 +852,9 @@ least as large, and its subtree is not searched again by any worker
 (Romein et al., p. 3 of [[131]](Z-bibliography.md#ref-131)). An entry of
 the stack is the pair of the node and of the $g$ with which it was pushed,
 and it is *stale* if the $g$ of the node has changed since (line 8,
-[`TDS.h:333-342`][TDS.h:333-342]). The entries of the table are nodes kept
+[`TDS.h:332-341`][TDS.h:332-341]). The entries of the table are nodes kept
 from an iteration to the next and marked with the iteration that last
-pushed them ([`TDS.h:390-415`][TDS.h:390-415]). The table therefore holds
+pushed them ([`TDS.h:394-419`][TDS.h:394-419]). The table therefore holds
 each state generated within the bounds, as the CLOSED list of A$^*$ does,
 and no subtree is searched twice in an iteration (the case of a table
 "large enough" in [[131]](Z-bibliography.md#ref-131), which does not
@@ -934,7 +934,7 @@ only decreases; along the chain, therefore, the $g$ of a parent at the end
 is at most the value with which it generated its child, and the chain is a
 path of cost at most $C^*$ whose nodes were all pushed in the iteration.
 Its cost is recomputed from the `Domain`, each edge being the cheapest
-between two consecutive states ([`TDS.h:433-446`][TDS.h:433-446]), which
+between two consecutive states ([`TDS.h:437-450`][TDS.h:437-450]), which
 can only lower it; hence, it is $C^*$. Finally, if no goal is reachable,
 TDS returns `unsolvable` only when an iteration prunes nothing ($\beta' =
 \infty$), which is right. $\square$
@@ -1015,7 +1015,7 @@ grid of $40 \times 30$ cells.
 
 ### The engineering
 
-A worker of TDS ([`TDS.h:288-427`][TDS.h:288-427]) keeps its part of the table
+A worker of TDS ([`TDS.h:287-431`][TDS.h:287-431]) keeps its part of the table
 (a table of nodes with open addressing), its arena of nodes and its stack, a
 vector of pairs (node, $g$). It polls its inbox, inserting each node received,
 and then pops and expands one entry of its stack, inserting the successors that
@@ -2114,8 +2114,8 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:322]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L322
-[HDAStar.h:413]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L413
+[HDAStar.h:324]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L324
+[HDAStar.h:415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L415
 [HDAStar.h:588-615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L588-L615
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
@@ -2147,14 +2147,14 @@ BTS and the order of the commits under the three executors.
 [PSDD.h:369-400]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L369-L400
 [PSDD.h:383-391]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L383-L391
 [PSDD.h:424-468]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L424-L468
-[PSDD.h:519-545]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L519-L545
-[PSDD.h:549-555]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L549-L555
-[PSDD.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L694
-[PSDD.h:795]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L795
-[PSDD.h:857]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L857
+[PSDD.h:518-544]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L518-L544
+[PSDD.h:548-554]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L548-L554
+[PSDD.h:690]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L690
+[PSDD.h:791]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L791
+[PSDD.h:853]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L853
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
 [TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L197
-[TDS.h:288-427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L427
-[TDS.h:333-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L333-L342
-[TDS.h:390-415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L390-L415
-[TDS.h:433-446]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L433-L446
+[TDS.h:287-431]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L287-L431
+[TDS.h:332-341]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L332-L341
+[TDS.h:394-419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L394-L419
+[TDS.h:437-450]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L437-L450

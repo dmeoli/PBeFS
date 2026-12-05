@@ -293,10 +293,10 @@ class LayeredNBlockSearch {
     if( g.limit_hit.load() )
      sol.status = Status::node_limit;
     else
-     if( g.goal ) {
+     if( NodeT * const goal = g.inc.payload() ) {
       sol.status = Status::solved;
-      sol.cost = g.goal->g;
-      sol.path = trace_path( g.goal );
+      sol.cost = goal->g;
+      sol.path = trace_path( goal );
       }
     }
 
@@ -422,7 +422,7 @@ class LayeredNBlockSearch {
   // builds the next layer from the candidates, done if it is empty (lock
   // held, no nblock in use)
   void next_layer( unsigned p , const PSDDOptions & o ) {
-   const Cost z = incumbent.load();
+   const Cost z = inc.value();
    std::vector< std::pair< Cost , std::size_t > > cand;
    if constexpr( ! BestFirst )
     layer ^= 1u;
@@ -477,10 +477,9 @@ class LayeredNBlockSearch {
   Cost lambda{};                                // the value of the layer
   bool done = false;                            // the search is over
   const Cost bound;                             // the bound on f
-  std::atomic< Cost > incumbent{ infinite_cost< Cost >() };
+  // the incumbent, with the best goal found
+  SharedIncumbent< Cost , NodeT * > inc{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -523,7 +522,7 @@ class LayeredNBlockSearch {
     const Cost f = Graph::best_f( q );
     if( f == infinite_cost< Cost >() )
      return( true );
-    if( f >= f_g.incumbent.load( std::memory_order_relaxed ) ) {
+    if( f >= f_g.inc.value() ) {
      while( ! q.empty() )                 // all the others are not better
       q.pop();
      return( true );
@@ -587,7 +586,7 @@ class LayeredNBlockSearch {
      f_cut.add( g + ht );
      return;
      }
-    if( g + ht >= f_g.incumbent.load( std::memory_order_relaxed ) )
+    if( g + ht >= f_g.inc.value() )
      return;
     const std::size_t b = f_a.f_domain.nblock( t );
     NBlock & cb = f_g.block( b );
@@ -618,11 +617,8 @@ class LayeredNBlockSearch {
     x->closed = false;
     }
    if( f_a.f_domain.is_goal( k.s ) ) {
-    std::lock_guard< std::mutex > guard( f_g.goal_mutex );
-    if( k.g < f_g.incumbent.load() ) {
-     f_g.incumbent.store( k.g );
-     f_g.goal = x;
-     }
+    NodeT * const y = x;            // a structured binding is not captured
+    ( void ) f_g.inc.improve( k.g , [ y ]( NodeT * & goal ) { goal = y; } );
     return;
     }
    Open * q = & k.cb->open[ 0 ];

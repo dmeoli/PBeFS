@@ -992,7 +992,10 @@ def plan(args):
             dump = os.path.join(W, 'dumps', '%s-%s.txt' % (b, i))
             for rep in reps:
                 for v in seqs:
-                    x = ['--dump', dump] if (v, rep) == ('astar', 1) else []
+                    # the world is written only where path_planning reads
+                    # it: not in lpa-fig8, whose arcs change cost
+                    x = (['--dump', dump] if (v, rep) == ('astar', 1)
+                         and b != 'lpa-fig8' else [])
                     add(Run(b, 'pbefs', v, i, 1, a + ['--algo', v] + x,
                             'lpaworld', to, rep=rep, family='lpaworld'))
                 if b != 'lpa-fig8':

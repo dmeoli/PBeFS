@@ -777,10 +777,9 @@ class PDBDomain {
  using cost_type = cost_t< D >;                   ///< the cost type
 
  /// every edge costs 1 and has its inverse if it is so in D
- static constexpr bool unit_undirected = requires {
-  requires D::unit_undirected; };
+ static constexpr bool unit_undirected = detail::UnitUndirected< D >;
  /// the graph is bipartite if it is so in D
- static constexpr bool bipartite = requires { requires D::bipartite; };
+ static constexpr bool bipartite = detail::Bipartite< D >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the Domain and the heuristic (which must outlive

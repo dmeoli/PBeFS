@@ -122,6 +122,18 @@ namespace detail {
  inline constexpr unsigned rebuilt_class = SearchEffect::forget |
   SearchEffect::bounds_may_drop | SearchEffect::incumbent_dropped;
 
+ /// the class of the type E for a search in the sense S
+ template< class E , Sense S >
+ [[nodiscard]] consteval unsigned search_class_of( void ) noexcept {
+  if constexpr( requires { E::search_effects; } )
+   return( unsigned( E::search_effects ) );
+  else
+   if constexpr( ADS::mod::role_of< E > == ADS::mod::Role::Rebuild )
+    return( rebuilt_class );
+   else
+    return( search_class( ADS::mod::effects_of< E > , S ) );
+  }
+
 }  // end( namespace detail )
 /// \endcond
 
@@ -130,15 +142,8 @@ namespace detail {
 /// search_effects, or that of its effects of ADS [see the file header]
 
 template< class E , Sense S = Sense::minimize >
-inline constexpr unsigned search_effects_v = [] {
- if constexpr( requires { E::search_effects; } )
-  return( unsigned( E::search_effects ) );
- else
-  if constexpr( ADS::mod::role_of< E > == ADS::mod::Role::Rebuild )
-   return( detail::rebuilt_class );
-  else
-   return( detail::search_class( ADS::mod::effects_of< E > , S ) );
- }();
+inline constexpr unsigned search_effects_v =
+ detail::search_class_of< E , S >();
 
 /// the class of the event e for a search in the sense s: that of its type,
 /// or, for an event with a direction (e.direction(), as the changes of a

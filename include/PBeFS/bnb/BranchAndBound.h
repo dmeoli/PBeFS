@@ -11,12 +11,13 @@
  *
  * The values (bounds, feasible values, incumbent and absolute tolerance)
  * are of the value_type of the problem, double if it gives none: any signed
- * type with a total order for which BBValueTraits says what infinity is and
- * how large the tolerance of a gap is, e.g., a floating point type, an
+ * type with a total order for which BBValueTraits says what infinity is
+ * and how large the tolerance of a gap is, e.g., a floating point type, an
  * integer one (whose bounds are then integer, which prunes the nodes whose
  * bound equals the incumbent) or a type of exact arithmetic for which the
- * caller specializes BBValueTraits; a maximization problem is solved by
- * negating them internally, so that the code below only minimizes.
+ * caller specializes BBValueTraits [see Value.h]; a maximization problem
+ * is solved by negating them internally, so that the code below only
+ * minimizes.
  *
  * The sequential search is the following, with the notation of the page
  * "Branch-and-bound as best-first search" of the documentation and the
@@ -115,9 +116,13 @@
 
 #include "PBeFS/core/ModelEvents.h"
 
+#include "PBeFS/core/Result.h"
+
 #include "PBeFS/core/SearchObserver.h"
 
 #include "PBeFS/core/SearchUtils.h"
+
+#include "PBeFS/core/Value.h"
 
 #include "PBeFS/bnb/BBLocality.h"
 
@@ -142,14 +147,6 @@ enum class Selection {
  breadth_first ,  ///< the shallowest node first, the oldest among those
  best_estimate ,  ///< the least estimate( n ) of the problem first
  plunging         ///< a dive into the children, then best-first
- };
-
-/// how a B&B ended
-enum class BBStatus {
- optimal ,      ///< the incumbent is optimal within the tolerance
- infeasible ,   ///< no feasible solution exists (nor was given)
- node_limit ,   ///< the limit on the evaluated nodes was reached first
- time_limit     ///< the time limit was reached first
  };
 
 /// the outcome of the evaluation of a node, with values of type V
@@ -189,7 +186,6 @@ enum class BBMode {
  };
 //! [branch-and-bound-sig-mode]
 
-template< class V > struct BBValueTraits;
 
 /// a leaf of the tree explored, or a node to start a search from
 /** The bound is in the sense of the problem: \f$ -\infty \f$
@@ -225,90 +221,6 @@ struct BBChild {
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS BBValueTraits ---------------------------*/
-/*--------------------------------------------------------------------------*/
-/// what the B&B needs to know of the type V of its values
-/** The primary template serves the signed arithmetic types: infinity() is
- * the infinity of a floating point type and the largest value of an integer
- * one (whose opposite is then the least infinite value), none() the value
- * of a Solution with no feasible value (a quiet NaN, or infinity() if V has
- * none), and tolerance( z , a , r ) is \f$ \max \{ a , r |z| \} \f$, rounded
- * down for an integer type. within( b , l , z , g ) tells whether a bound
- * \f$ b \f$ is at most \f$ l + \gamma ( z - l ) \f$, false if \f$ l \f$ is
- * not finite, computed in V for a floating point type and in long double
- * for an integer one, which cannot overflow. A caller with another type of
- * values (e.g., the rationals of an exact arithmetic) specializes the
- * class with the same members. */
-
-template< class V >
-struct BBValueTraits {
-
- static_assert( std::is_arithmetic_v< V > && std::is_signed_v< V > ,
-                "BBValueTraits: specialize it for a type that is not a "
-                "signed arithmetic one" );
-
- /// the infinite value
- [[nodiscard]] static constexpr V infinity( void ) noexcept {
-  if constexpr( std::numeric_limits< V >::has_infinity )
-   return( std::numeric_limits< V >::infinity() );
-  else
-   return( std::numeric_limits< V >::max() );
-  }
-
- /// the value of a Solution with no feasible value
- [[nodiscard]] static constexpr V none( void ) noexcept {
-  if constexpr( std::numeric_limits< V >::has_quiet_NaN )
-   return( std::numeric_limits< V >::quiet_NaN() );
-  else
-   return( infinity() );
-  }
-
- /// true if v is finite
- [[nodiscard]] static constexpr bool finite( V v ) noexcept {
-  return( ( v > - infinity() ) && ( v < infinity() ) );
-  }
-
- /// the tolerance on the gap of the finite incumbent z, by the absolute
- /// tolerance a and the relative one r
- [[nodiscard]] static V tolerance( V z , V a , double r ) noexcept {
-  if constexpr( std::is_floating_point_v< V > )
-   return( std::max( a , V( r * std::abs( z ) ) ) );
-  else {
-   using L = long double;
-   return( std::max( a , V( std::floor( L( r ) * std::abs( L( z ) ) ) ) ) );
-   }
-  }
-
- /// true if b is at most l + g ( z - l ), z being finite
- [[nodiscard]] static bool within( V b , V l , V z , double g ) noexcept {
-  if( ! finite( l ) )
-   return( false );
-  if constexpr( std::is_floating_point_v< V > )
-   return( b <= l + g * ( z - l ) );
-  else {
-   using L = long double;
-   return( L( b ) <= L( l ) + L( g ) * ( L( z ) - L( l ) ) );
-   }
-  }
-
- };  // end( struct( BBValueTraits ) )
-
-/*--------------------------------------------------------------------------*/
-/// a type of values of a B&B: signed, totally ordered, made from an int,
-/// and with its BBValueTraits
-
-template< class V >
-concept BBValue = std::totally_ordered< V > && std::copyable< V > &&
- std::constructible_from< V , int > &&
- requires( const V & a , double r ) {
-  { - a } -> std::convertible_to< V >;
-  { a - a } -> std::convertible_to< V >;
-  { BBValueTraits< V >::infinity() } -> std::convertible_to< V >;
-  { BBValueTraits< V >::none() } -> std::convertible_to< V >;
-  { BBValueTraits< V >::finite( a ) } -> std::convertible_to< bool >;
-  { BBValueTraits< V >::tolerance( a , a , r ) } -> std::convertible_to< V >;
-  { BBValueTraits< V >::within( a , a , a , r ) }
-   -> std::convertible_to< bool >;
-  };
 
 namespace detail {
  /// a callable accepting a child and its estimate, used only to state the

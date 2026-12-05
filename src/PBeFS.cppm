@@ -615,7 +615,6 @@ using PBeFS_di_unipi_it::SlowEdgeDomain;
 using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;
 using PBeFS_di_unipi_it::Solution;
-using PBeFS_di_unipi_it::Status;
 
 // astar/SortedDDDAStar.h
 using PBeFS_di_unipi_it::SortedDDDAStar;
@@ -733,9 +732,6 @@ using PBeFS_di_unipi_it::BBOptions;
 using PBeFS_di_unipi_it::BBQueue;
 using PBeFS_di_unipi_it::BBSolution;
 using PBeFS_di_unipi_it::BBStats;
-using PBeFS_di_unipi_it::BBStatus;
-using PBeFS_di_unipi_it::BBValue;
-using PBeFS_di_unipi_it::BBValueTraits;
 using PBeFS_di_unipi_it::BasicBBOptions;
 using PBeFS_di_unipi_it::BasicEvaluation;
 using PBeFS_di_unipi_it::BranchAndBound;
@@ -848,13 +844,19 @@ using PBeFS_di_unipi_it::GoalAdded;
 using PBeFS_di_unipi_it::GoalChanged;
 using PBeFS_di_unipi_it::GoalRemoved;
 using PBeFS_di_unipi_it::SearchEffect;
-using PBeFS_di_unipi_it::Sense;
 using PBeFS_di_unipi_it::StateBlocked;
 using PBeFS_di_unipi_it::StateFreed;
 using PBeFS_di_unipi_it::TargetMoved;
 using PBeFS_di_unipi_it::search_effects_of;
 using PBeFS_di_unipi_it::search_effects_v;
 using PBeFS_di_unipi_it::tell_edge;
+
+// core/Result.h
+using PBeFS_di_unipi_it::BBStatus;
+using PBeFS_di_unipi_it::Outcome;
+using PBeFS_di_unipi_it::Status;
+using PBeFS_di_unipi_it::proved;
+using PBeFS_di_unipi_it::resumable;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;
@@ -885,6 +887,14 @@ using PBeFS_di_unipi_it::TraceRecorder;
 using PBeFS_di_unipi_it::trace_all;
 using PBeFS_di_unipi_it::trace_bit;
 using PBeFS_di_unipi_it::trace_name;
+
+// core/Value.h
+using PBeFS_di_unipi_it::BBValue;
+using PBeFS_di_unipi_it::BBValueTraits;
+using PBeFS_di_unipi_it::SearchValue;
+using PBeFS_di_unipi_it::Sense;
+using PBeFS_di_unipi_it::SignedSearchValue;
+using PBeFS_di_unipi_it::ValueTraits;
 
 // symbolic/Bdd.h
 #if defined( PBEFS_HAS_SYLVAN )

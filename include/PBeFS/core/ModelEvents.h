@@ -65,6 +65,8 @@
 
 #include "ADS/Modification.h"
 
+#include "PBeFS/core/Value.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -76,14 +78,6 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*-------------------------- THE CLASS OF AN EVENT -------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the sense of the optimization
-
-enum class Sense {
- minimize ,     ///< the least value is sought
- maximize       ///< the largest value is sought
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// what an event does to a search, as bits [see search_effects_v]
 
 struct SearchEffect {

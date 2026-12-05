@@ -822,7 +822,7 @@ static void print_episode( const std::string & instance , int episode ,
 {
  const auto & st = s.stats;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "disk_limit" };
+                           "time_limit" , "disk_limit" };
  std::uint64_t crit = st.expanded;
  if( ! st.expanded_by.empty() )
   crit = *std::max_element( st.expanded_by.begin() , st.expanded_by.end() );

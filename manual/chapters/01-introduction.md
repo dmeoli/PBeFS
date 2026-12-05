@@ -300,7 +300,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:73`][Solution.h:73]), which all the searches fill. They
+([`Solution.h:69`][Solution.h:69]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -887,15 +887,23 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:160`][Solution.h:160]), whose fields are those of
+([`Solution.h:156`][Solution.h:156]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
-is `solved`. The values of the enumeration `Status`
-([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
-optimal under the conditions on $h$ stated by the search), `unsolvable`
-(OPEN emptied without reaching a goal), `node_limit` (the limit of
-`SearchOptions` was reached first, see below) and `disk_limit` (the
-limit on the bytes written to the disk was reached first, which only the
-external searches of [Chapter 4](04-memory-bounded.md#ch-4) have). Then, the
+is `solved`. `Status` is the name, for the searches of a domain, of the
+enumeration `Outcome` of [`Result.h`][Result.h], which the B&B of
+[Chapter 13](13-branch-and-bound.md#ch-13) names `BBStatus`, so that the
+searches of both families end in one kind of outcome. Its values are
+`solved` (a path was found, optimal under the conditions on $h$ stated by
+the search; `optimal` is the same value under the name of the B&B),
+`unsolvable` (OPEN emptied without reaching a goal; `infeasible` in the
+B&B), `node_limit` (the limit of `SearchOptions` was reached first, see
+below), `time_limit` (the time limit was reached first) and `disk_limit`
+(the limit on the bytes written to the disk was reached first, which only
+the external searches of [Chapter 4](04-memory-bounded.md#ch-4) have), in
+this order: first those that are proved, for which `proved( o )` is true,
+then the limits, for which `resumable( o )` is true, since a search that
+keeps its state resumes from there when it is called again (an error is an
+exception, never an outcome). Then, the
 field `bound` is a lower bound on $C^*$ that the search has proven,
 i.e., the cost when the path is optimal, and less than it for
 the searches that only bound the suboptimality of their path. Also,
@@ -904,7 +912,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:160`][Solution.h:160]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:156`][Solution.h:156]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -919,7 +927,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:195`][Solution.h:195]), in Table 1.5. The first is a limit on the
+([`Solution.h:191`][Solution.h:191]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -954,7 +962,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:195`][Solution.h:195]) and of `ParallelParams`
+([`Solution.h:191`][Solution.h:191]) and of `ParallelParams`
 ([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1442,6 +1450,7 @@ returns the cost of A$^*$ on such grids.
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
+[Result.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Result.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
@@ -1453,10 +1462,9 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L160
-[Solution.h:195]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L195
-[Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
-[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
+[Solution.h:156]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L156
+[Solution.h:191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L191
+[Solution.h:69]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L69
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

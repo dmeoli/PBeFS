@@ -30,6 +30,8 @@
 
 #include <vector>
 
+#include "PBeFS/core/Result.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -42,15 +44,9 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// how a search ended
-enum class Status {
- solved ,       ///< a path has been found, optimal or within the bound
-                ///< of the weight [see SearchOptions]
- unsolvable ,   ///< OPEN emptied without reaching a goal
- node_limit ,   ///< the node limit was reached first; an anytime
-                ///< search keeps the best path found
- disk_limit     ///< the limit on the bytes on the disk was reached first
- };
+/// how a search ended: Status is an alias of Outcome [see Result.h], whose
+/// solved is reached by a path optimal or within the bound of the weight
+/// [see SearchOptions], and unsolvable when OPEN empties without a goal
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS SearchStats ----------------------------*/

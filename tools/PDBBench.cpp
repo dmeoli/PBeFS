@@ -232,7 +232,8 @@ template< class S >
 static void print( int id , const S & s )
 {
  const auto & st = s.stats;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+ const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
+                           "time_limit" , "disk_limit" };
  std::cout.precision( 12 );
  std::cout << id << ',' << opt[ "heur" ] << ',' << opt[ "enc" ] << ','
            << opt[ "compress" ] << ',' << opt[ "blank" ] << ','
@@ -420,7 +421,8 @@ static void layers( void )
  const unsigned p = unsigned( std::stoul( opt[ "threads" ] ) );
  SearchOptions so;
  so.node_limit = std::stoul( opt[ "limit" ] );
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+ const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
+                           "time_limit" , "disk_limit" };
  if( ( a != "astar" ) && ( a != "astar-layers" ) && ( a != "sddd" ) &&
      ( a != "ddd" ) && ( a != "pema" ) )
   throw( std::invalid_argument( "unknown search " + a ) );
@@ -667,7 +669,8 @@ template< class E >
 static std::string rubik_runs( int id , const E & e , std::size_t bytes )
 {
  std::ostringstream os;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+ const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
+                           "time_limit" , "disk_limit" };
  const auto h0 = e.heuristic( e.initial_state() );
  const auto line = [ & ]( int bound , const auto & s ) {
   os << id << ',' << opt[ "edges" ] << ',' << opt[ "enc" ] << ','

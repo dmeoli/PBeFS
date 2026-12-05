@@ -539,7 +539,7 @@ static void print( const std::string & instance , const S & s )
   return;
  const auto & st = s.stats;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "time_limit" };
+                           "time_limit" , "disk_limit" };
  double lb = 1;
  if( ! st.evaluated_by.empty() ) {
   const double sum = std::accumulate( st.evaluated_by.begin() ,

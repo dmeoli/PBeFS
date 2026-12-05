@@ -1187,7 +1187,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shift (or no correction), summing the shifts, and keeps apart those with
   a correction of each node, whose closures it no longer nests;
   BasicFlowshop::set_time() tells its constant correction as a shift
-
+- one outcome for the searches of both families: Outcome in core/Result.h,
+  of which Status and BBStatus are aliases, with the names of both
+  families (solved and optimal, unsolvable and infeasible) and time_limit
+  for the searches of a Domain too, ordered as proved and then resumable,
+  with proved() and resumable(); the names printed by AStarBench, PDBBench
+  and BranchAndBoundBench indexed by it (disk_limit is now its fifth
+  value); Sense, BBValueTraits and BBValue moved to core/Value.h, with
+  ValueTraits, which reads BBValueTraits, and the concepts SearchValue and
+  SignedSearchValue (= BBValue); the public names unchanged; sections 1.5
+  and 13.1 of the manual
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs

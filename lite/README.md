@@ -7,9 +7,10 @@ PBeFS compiled to WebAssembly: `build.sh` builds the wheel of `pbefs` for the
 Pyodide of the kernel (314.0.6, Python 3.14, Emscripten 5.0.3) with
 `pyodide build`, bundles it with the wheels of ipywidgets and of anywidget
 (for the cube in three.js of search-rubik), so that
-`piplite.install("pbefs")` works offline, and runs `jupyter lite build`. Pyodide
-starts no thread, so that the wheel has only the executor `interleaved` of
-HDA*; numpy and matplotlib come from the distribution of Pyodide.
+`piplite.install("pbefs[notebooks]")` works offline, and runs
+`jupyter lite build`. Pyodide starts no thread, so that the wheel has only
+the executor `interleaved` of HDA*; numpy and matplotlib come from the
+distribution of Pyodide.
 
 ```bash
 pip install -r requirements-lite.txt pyodide-build      # with Python 3.14

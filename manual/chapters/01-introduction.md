@@ -464,7 +464,12 @@ adds what a particular search, or a particular work distribution,
 needs; hence, a problem implements only the methods required by the
 searches it is meant for, and a search that needs more than the problem
 gives is rejected at compile time. Both the concepts and the searches
-that use them are drawn in [Figure 1.5](#fig-1-5).
+that use them are drawn in [Figure 1.5](#fig-1-5); the page
+[Class taxonomy](https://dmeoli.github.io/PBeFS/generated/taxonomy.html)
+of the documentation draws, from the headers at each build of the site,
+all the concepts with their refinements, all the searches by family with
+the concepts they require, and the events of the models with the
+incremental searches that observe them.
 
 ### The concept Domain
 

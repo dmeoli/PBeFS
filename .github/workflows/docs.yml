@@ -11,8 +11,10 @@
 #    manual, the site of the manual [see manual/MAINTENANCE.md]; and, in its  #
 #    directory lite, the site of JupyterLite of the notebooks, with the       #
 #    WebAssembly wheel of pbefs built by pyodide-build. A warning of Doxygen  #
-#    or of Sphinx fails the build, a failure of the site of JupyterLite does  #
-#    not. Every branch builds the site, and only main publishes it.           #
+#    or of Sphinx fails the build, and so does an overview of the class       #
+#    taxonomy in docs/images that differs from the one that docs/taxonomy.py  #
+#    draws from the headers; a failure of the site of JupyterLite does not.   #
+#    Every branch builds the site, and only main publishes it.                #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -35,12 +37,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # the release of Ubuntu whose Graphviz drew docs/images/taxonomy.svg,
+    # which the check below compares byte by byte
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # the dot of Graphviz and the font of the graphs of docs/taxonomy.py
+      - name: Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz fonts-dejavu-core
       # the Doxygen of the release that the configuration is written for,
       # since the one of Ubuntu has no outline of the page
       - name: Doxygen
@@ -57,6 +66,14 @@ jobs:
           # the API reference of Sphinx, the Topics in modules.dox and the
           # filters that put the pages in their layers in pages.cfg
           python3 docs/pages.py
+          # the overview of the README, which pages.py has docs/taxonomy.py
+          # draw again from the headers, must be the one committed
+          if ! git diff --exit-code -- docs/images/taxonomy.svg; then
+            echo "::error file=docs/images/taxonomy.svg::the overview" \
+                 "differs from the headers: run python3 docs/taxonomy.py" \
+                 "and commit docs/images/taxonomy.svg"
+            exit 1
+          fi
           if [ -s build-docs/doxygen-warnings.log ]; then
             cat build-docs/doxygen-warnings.log
             exit 1

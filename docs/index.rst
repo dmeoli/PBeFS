@@ -50,6 +50,7 @@ chapters.
    :maxdepth: 2
    :caption: API reference
 
+   generated/taxonomy
    api/index
 
 .. toctree::

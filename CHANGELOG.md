@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- docs/taxonomy.py, which reads the headers as text and draws the class
+  taxonomy in the palette of the notebooks, with the colours of the dark
+  mode: the concepts with their refinements, the searches by family with
+  the concepts they require (and the policies and the engine they
+  instantiate, where there is one), and the events of the models with
+  their effects and the incremental searches that observe them; pages.py
+  calls it, the page Class taxonomy of the documentation shows the three
+  graphs, the README their overview (docs/images/taxonomy.svg), and the
+  workflow Docs fails if the overview committed differs from the one drawn
+  again; the API reference puts IncrementalBranchAndBound.h and
+  BBModifications.h in the group of the incremental searches of bnb, and
+  section 1.5 of the manual links the page
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash

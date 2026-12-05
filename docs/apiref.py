@@ -120,6 +120,8 @@ GROUPS = {
                       'IntervalBranchAndBound.h',
                       'FarmBranchAndBound.h', 'MPIBranchAndBound.h',
                       'MPIHubBranchAndBound.h']),
+        ('Incremental searches', ['IncrementalBranchAndBound.h',
+                                  'BBModifications.h']),
         ('Schemes', ['BranchAndBoundScheme.h', 'RacingBranchAndBound.h',
                      'BBCheckpoint.h']),
         ('Problems', ['Knapsack.h', 'UTS.h', 'MaxClique.h',

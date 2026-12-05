@@ -208,7 +208,7 @@ namespace detail {
 template< class D >
 concept SortedDDDDomain = Domain< D > && std::is_integral_v< cost_t< D > > &&
  requires( const D & d , const state_t< D > & s ) {
-  requires D::unit_undirected;
+  requires detail::UnitUndirected< D >;
   { d.perfect_unhash( d.perfect_hash( s ) ) } ->
    std::convertible_to< state_t< D > >;
   requires detail::NarrowHash< std::remove_cvref_t< decltype(
@@ -318,13 +318,7 @@ class SortedDDDAStar {
  private:
 
  static constexpr bool c_wide = ! detail::NarrowHash< Hash >;
- static constexpr bool c_bipartite = [] {
-  if constexpr( requires { { D::bipartite } -> std::convertible_to< bool >;
-                           } )
-   return( bool( D::bipartite ) );
-  else
-   return( false );
-  }();
+ static constexpr bool c_bipartite = detail::Bipartite< D >;
 
  /// a record of OPEN: the bytes of the hash, unaligned, and the operator
  /// that generated the state, of no size when D is not an OperatorDomain

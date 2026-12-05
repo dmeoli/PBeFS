@@ -157,9 +157,13 @@ class BestFirstEngine {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the steps until the search is over, returning how it ended
+ /// the steps until the search is over, returning how it ended; every
+ /// call made by the step is inlined into this loop (flatten), so that the
+ /// choice of what to inline, which would otherwise differ from one
+ /// family, compiler and OPEN list to the other, never puts a call of the
+ /// queue or of the table out of line
 
- [[nodiscard]] Outcome run( void ) {
+ [[nodiscard , gnu::flatten]] Outcome run( void ) {
   Outcome o;
   while( advance( o ) ) {}
   return( o );

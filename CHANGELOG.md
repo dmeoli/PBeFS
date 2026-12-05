@@ -1202,8 +1202,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Report), with the policies of a graph search of
   astar/GraphPolicies.h (GraphOpen, TableClosed, GraphEval,
   GraphChildren, GraphRule, GraphIncumbent, GraphLimits); its template
-  parameters, its behavior and every counter unchanged; section 2.3 of
-  the manual
+  parameters, its behavior and every counter unchanged, and the loop of
+  BestFirstEngine::run() inlines every call of the step, so that the
+  search executes fewer instructions than the loop it replaces with the
+  bucket queue and the heap, either layout; section 2.3 of the manual
 - one outcome for the searches of both families: Outcome in core/Result.h,
   of which Status and BBStatus are aliases, with the names of both
   families (solved and optimal, unsolvable and infeasible) and time_limit

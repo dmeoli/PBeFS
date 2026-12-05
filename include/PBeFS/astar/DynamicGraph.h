@@ -349,16 +349,15 @@ class DynamicGraph {
    return;
   v_goal[ t ] = b;
   if( b ) {
+   v_goals.push_back( t );
    if( f_sub.template wants< GoalAdded< state_type > >() )
     f_sub.tell( GoalAdded< state_type >{ { t , true } } );
    }
-  else
+  else {
+   v_goals.erase( std::find( v_goals.begin() , v_goals.end() , t ) );
    if( f_sub.template wants< GoalRemoved< state_type > >() )
     f_sub.tell( GoalRemoved< state_type >{ { t , false } } );
-  if( b )
-   v_goals.push_back( t );
-  else
-   v_goals.erase( std::find( v_goals.begin() , v_goals.end() , t ) );
+   }
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -390,10 +389,10 @@ class DynamicGraph {
  void set_start( state_type s ) {
   if( s >= size() )
    throw( std::invalid_argument( "DynamicGraph: no such start" ) );
-  if( ( s != f_start ) &&
-      f_sub.template wants< TargetMoved< state_type > >() )
-   f_sub.tell( TargetMoved< state_type >{ f_start , s } );
+  const state_type old = f_start;
   f_start = s;
+  if( ( s != old ) && f_sub.template wants< TargetMoved< state_type > >() )
+   f_sub.tell( TargetMoved< state_type >{ old , s } );
   }
 
  /// the distances to the nodes t instead of the goals

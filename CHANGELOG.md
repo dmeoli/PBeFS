@@ -1397,6 +1397,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Grid::cell_changed() told the changes of the moves around the cell
+  before it patched the adjacency that the searches read, so that an LPA*
+  or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change
+  outside a batch repaired on the old costs and gave a wrong path; the
+  moves are now patched first, and DynamicGraph::set_goal() and
+  set_start() update the goals and the start before they tell the change,
+  every event of the models being told after its change; the checks of
+  incremental.cpp with LPA*, D* Lite, HD-LPA* and HD-D* Lite attached to
+  grids of 4 and 8 moves changed cell by cell against A*; section 6.8 of
+  the manual
 - the coalescing of a batch of an observable Domain (Modifications.h) and
   the events of DynamicGraph::drain_events() moved a change of an edge told
   after a change of a goal or a move of the target before it (by merging it

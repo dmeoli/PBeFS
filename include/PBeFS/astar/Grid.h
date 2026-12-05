@@ -654,12 +654,14 @@ class Grid {
  /// the moves around it and tells the observers that want it the change
  /// of each move between two of the 3 x 3 cells around it, the only ones
  /// that the cell can change (its own, those into it and the diagonals
- /// that cut it), with no record of them kept by the Grid [see EventLog];
- /// the heuristic must stay admissible as for refresh(). Throws
- /// std::invalid_argument if the start or the goal is blocked
+ /// that cut it), with no record of them kept by the Grid [see EventLog],
+ /// all told once the moves are patched; the heuristic must stay
+ /// admissible as for refresh(). Throws std::invalid_argument if the start
+ /// or the goal is blocked
 
  void cell_changed( int x , int y , int old ) {
   check_ends( "Grid::cell_changed" );
+  f_adj->cell_changed( x , y );
   const auto before = [ & ]( int a , int b ) {
    return( ( a == x ) && ( b == y ) ? old : f_map.cost( a , b ) );
    };
@@ -694,7 +696,6 @@ class Grid {
     if( f_sub.template wants< StateFreed< state_type > >() )
      f_sub.tell( StateFreed< state_type >{ index( x , y ) } );
    }
-  f_adj->cell_changed( x , y );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

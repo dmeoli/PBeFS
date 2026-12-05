@@ -699,6 +699,60 @@ static void check_observers( void )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a forward search f and a backward one b (from the goal to the robot, at
+// the start) attached to the observable grid g of the map m, solved after
+// each change of a cell told by Grid::cell_changed() outside a batch, so
+// that each event is handled as it is told, against A* from scratch; one
+// change in two is on the path of f, so that most of them matter: the
+// number of solutions that differ from A*
+
+template< class G , class F , class B >
+static int cells_one_by_one( GridMap & m , G & g , F & f , B & b ,
+                             std::uint64_t seed )
+{
+ const int w = m.width() , h = m.height();
+ std::mt19937_64 rng( seed );
+ int bad = 0;
+ for( int step = 0 ; step <= 80 ; ++step ) {
+  const auto x = f.solve();
+  bad += ! same_as_astar( g , x );
+  const auto a = astar( g );
+  const auto y = b.solve();
+  bad += ( a.solved() != y.solved() ) ||
+         ( a.solved() && ! same_cost( a.cost , y.cost ) );
+  auto s = std::uint32_t( rng() % std::uint32_t( w * h ) );
+  if( ( step % 2 == 0 ) && x.solved() && ( x.path.size() > 2 ) )
+   s = x.path[ 1 + rng() % ( x.path.size() - 2 ) ];
+  if( ( s == g.initial_state() ) || ( s == g.goal_state() ) )
+   continue;
+  const int cx = int( s % std::uint32_t( w ) ) ,
+            cy = int( s / std::uint32_t( w ) ) , old = m.cost( cx , cy );
+  m.set_cost( cx , cy , int( rng() % 6 ) );   // 0, a wall, to 5
+  g.cell_changed( cx , cy , old );
+  }
+ return( bad );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// LPA* and D* Lite attached to a Grid whose cells are changed one at a
+// time outside a batch, against A* from scratch after each change
+
+template< int Moves >
+static void check_unbatched_grid( std::uint64_t seed )
+{
+ using G = Grid< Moves , ADS::Dynamic<> >;
+ auto m = GridMap::random( 30 , 20 , 0.2 , seed , 5 );
+ G g( m , 0 , 19 , 29 , 19 );
+ LPAStar< G > lpa( g );
+ DStarLite< G > dsl( g , g.goal_state() , g.initial_state() );
+ g.subject().attach( lpa );
+ g.subject().attach( dsl );
+ check( cells_one_by_one( m , g , lpa , dsl , seed ) == 0 ,
+        "LPA* and D* Lite attached to a grid " + std::to_string( Moves ) +
+        ", 80 steps of a cell changed outside a batch against A*, "
+        "seed " + std::to_string( seed ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void test_lpa( const std::string & )
 {
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
@@ -723,6 +777,10 @@ void test_lpa( const std::string & )
  check_dstar_lite();
  check_observers();
  check_rebuilt( 3 );
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  check_unbatched_grid< 4 >( seed );
+  check_unbatched_grid< 8 >( seed );
+  }
 
  const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
  for( const auto & [ s , dst ] : eight_sample( dist ) ) {
@@ -1024,6 +1082,34 @@ static void check_interleaved( unsigned p )
         std::to_string( episodes ) + " episodes against A*" + t );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HD-LPA* and HD-D* Lite with 3 workers attached to a Grid whose cells
+// are changed one at a time outside a batch, against A* from scratch after
+// each change [see check_unbatched_grid()]
+
+template< int Moves , class Executor >
+static void check_unbatched_hd( Executor & ex , const std::string & rt )
+{
+ using G = Grid< Moves , ADS::Dynamic<> >;
+ using D = AbstractStateDistribution< G >;
+ auto m = GridMap::random( 30 , 20 , 0.2 , 5 , 5 );
+ G g( m , 0 , 19 , 29 , 19 );
+ const D dist( g );
+ HDLPAOptions o;
+ o.threads = 3;
+ o.audit = true;
+ HDLPAStar< G , D , Executor > h( g , dist , o );
+ HDDStarLite< G , D , Executor > d( g , dist , g.goal_state() ,
+                                    g.initial_state() , o );
+ h.set_executor( ex );
+ d.set_executor( ex );
+ g.subject().attach( h );
+ g.subject().attach( d );
+ check( cells_one_by_one( m , g , h , d , 5 ) == 0 ,
+        "HD-LPA* and HD-D* Lite attached to a grid " +
+        std::to_string( Moves ) + ", 80 steps of a cell changed outside a "
+        "batch against A*, p 3" + rt );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // HD-LPA* on gridworlds whose costs change and on random digraphs whose
 // arcs and goals change, every episode against A* from scratch with the
 // invariants audited at each barrier, with 1 to 8 workers, both rules of
@@ -1032,7 +1118,8 @@ static void check_interleaved( unsigned p )
 // state expanded underconsistent twice in an episode (theorem 3), with
 // one worker the expansions of LPA* within a tenth; the episode of the
 // count to infinity of the design, which ends; HD-D* Lite with a robot
-// that walks, and the restarts when a repair goes over its budget
+// that walks, and the restarts when a repair goes over its budget; both
+// attached to a grid whose cells change one at a time
 
 template< class Executor >
 void test_hdlpa( const std::string & )
@@ -1197,6 +1284,9 @@ void test_hdlpa( const std::string & )
    }
   check( bad == 0 , "HD-LPA*[CZ] gridworld, 10 episodes against A*" + rt );
   }
+
+ check_unbatched_hd< 4 >( ex3 , rt );
+ check_unbatched_hd< 8 >( ex3 , rt );
 
  // grids of cells with 8 moves, told by the events of the cells, without
  // and then with corner cutting (a board)

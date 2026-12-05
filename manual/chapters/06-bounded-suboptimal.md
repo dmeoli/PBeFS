@@ -1465,6 +1465,18 @@ it as parent, since after the change the domain no longer enumerates them).
 search backward of D$^*$ Lite moves its target and adds $h(a, b)$ to $k_m$,
 while the forward searches keep the start they were built with.
 
+Each event is told after its change, when everything that an observer may
+read of the domain (the moves that `for_each_successor` and
+`for_each_predecessor` give, the goals and the start) is already up to date,
+as in the subjects of ADS: a search attached outside a batch repairs at the
+moment the event arrives, reading the costs of the domain, and an event told
+before the change would make it compute the right-hand sides of the old costs.
+Hence `Grid::cell_changed()` patches the moves around the cell before it tells
+their changes, `DynamicGraph::set_goal()` updates the goals that `goals()`
+returns before it tells `GoalAdded` or `GoalRemoved`, and `set_start()` moves
+the start before it tells `TargetMoved`; within a batch the order does not
+matter, since the events reach the searches at its end.
+
 `DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >` hold the subject of the
 policy `Obs` of ADS in a `DomainSubject` ([`Modifications.h`][Modifications.h]),
 the `ADS::mod::SubjectMember` of that policy, which a copy of the domain does

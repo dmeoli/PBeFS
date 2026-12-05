@@ -435,7 +435,8 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
                     f"(cost {base * FACTORS[t.before]} to "
                     f"{base * FACTORS[t.after]})")
         _text(out, p, 24, yl, line, 14, anchor="start")
-        yl += 22
+        # the lines of the summary, so that all frames have its height
+        yl += 22 * (len(day.by_kind()) + 1)
     return svg_page("".join(out), W, yl + 8, W)
 
 

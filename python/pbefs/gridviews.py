@@ -420,8 +420,10 @@ def hda_race_svg(reps, j, k, count):
                   f"{st['expanded']} expansions", 14, anchor="start")
         yl = y0 + 16 + n * 28 + 22
     else:
+        _text(out, p, 24, y0 + 4, "nodes expanded so far, by worker", 14,
+              p["muted"], anchor="start")
         for c, r in enumerate(reps):
-            y = y0 + c * 28
+            y = y0 + 16 + c * 28
             m = min(e, r.n - 1) + 1
             _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
             by, x = r.by[m - 1], x1
@@ -433,7 +435,7 @@ def hda_race_svg(reps, j, k, count):
             _text(out, p, x + 8, y + 15,
                   f"{m}  ({' / '.join(str(int(v)) for v in by)})", 14,
                   anchor="start")
-        yl = y0 + n * 28 + 22
+        yl = y0 + 16 + n * 28 + 22
     legend = [(f"worker {w}", c) for w, c in enumerate(cs)]
     legend += [("path", p["gold"])]
     yl = _legend(out, p, legend, yl, W)

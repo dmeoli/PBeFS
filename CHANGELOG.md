@@ -1229,6 +1229,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the search and is thrown again instead of leaving the worker 0 waiting
   for the helper that threw; the case astar-throw checks it on PWAStar and
   EPASE; sections 1.6 and 8.9 of the manual
+- the value of SharedIncumbent has a line of cache to itself, and the mutex
+  and the payload start the next one, so that an improvement no longer
+  writes the line that the workers read at each pruning test (a static
+  assertion checks the layout); the order of the values is a template
+  parameter, std::less by default; section 1.6 of the manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

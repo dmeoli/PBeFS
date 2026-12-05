@@ -1164,7 +1164,7 @@ parallel searches).
 
 <a id="lem-13-12"></a>**Lemma 13.12** (The shared incumbent). In
 `BBIncumbent` ([`ParallelBranchAndBound.h:232`][ParallelBranchAndBound.h:232]),
-and in every `SharedIncumbent` ([`Incumbent.h:101`][Incumbent.h:101])
+and in every `SharedIncumbent` ([`Incumbent.h:107`][Incumbent.h:107])
 between two calls of `reset()`, which are made while no worker runs, (i) the value never increases, (ii) each value it takes is the initial one or a
 feasible value offered by a worker, and (iii) the stored node is a node of the
 stored value whenever the lock is free, and the callback `on_incumbent`
@@ -5226,7 +5226,7 @@ the parallel searches meet the order of "expensive" nodes.
 [Flowshop.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Flowshop.h
 [incbnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/incbnb.cpp
 [IncrementalBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IncrementalBranchAndBound.h
-[Incumbent.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L101
+[Incumbent.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L107
 [IntervalBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h
 [IntervalBranchAndBound.h:115]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h#L115
 [IntervalBranchAndBound.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IntervalBranchAndBound.h#L137

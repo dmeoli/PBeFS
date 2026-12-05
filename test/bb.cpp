@@ -1188,6 +1188,17 @@ static BasicKnapsack< long > integer_knapsack( const Knapsack & kp )
 void test_bb_values( const std::string & )
 {
  static_assert( detail::bb_lock_free< long >::value );
+ // the value of a shared incumbent fills its lines of cache, and the mutex
+ // and the node start the next one, for an atomic value and for one under
+ // the lock
+ static_assert( ( alignof( BBIncumbent< Knapsack::node_type , long > ) ==
+                  cache_line ) &&
+                ( sizeof( BBIncumbent< Knapsack::node_type , long > ) >=
+                  2 * cache_line ) );
+ static_assert( ( alignof( BBIncumbent< Knapsack::node_type , Rational > ) ==
+                  cache_line ) &&
+                ( sizeof( BBIncumbent< Knapsack::node_type , Rational > ) >=
+                  2 * cache_line ) );
  std::uint64_t ev_double = 0 , ev_long = 0;
  int i = 0;
  for( const Knapsack & kp : knapsacks() ) {

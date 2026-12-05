@@ -31,6 +31,8 @@
 
 #include <atomic>
 
+#include <functional>
+
 #include <mutex>
 
 #include <type_traits>
@@ -90,21 +92,25 @@ struct GoalRecord {
  * so the lock costs nothing on the path of an expansion. For another V
  * (e.g., the rationals of an exact arithmetic) value() takes the lock too.
  * The Payload is read by payload() once the workers have been joined, which
- * orders it after every write.
+ * orders it after every write. The value has a line of cache to itself, and
+ * the mutex and the Payload start the next one, so that an improvement does
+ * not write the line that every worker reads. Less orders the values (the
+ * smaller is the better), std::less by default.
  *
  * It is not the incumbent of a sequential search, which needs no lock
  * [see GraphIncumbent and TreeIncumbent], nor that of a scheme that holds
  * every shared datum under one lock of its own (PA*SE, the master of a
  * farm), which reads and writes a plain value under it. */
 
-template< class V , class Payload = std::monostate >
+template< class V , class Payload = std::monostate ,
+          class Less = std::less< V > >
 class SharedIncumbent {
 
  public:
 
  /// constructor, taking the initial value (the infinity of V if none)
 
- explicit SharedIncumbent( V v ) : f_value( v ) {}
+ explicit SharedIncumbent( V v ) : f_line{ v } {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the current value: one relaxed load, or a read under the lock if V
@@ -112,10 +118,10 @@ class SharedIncumbent {
 
  [[nodiscard , gnu::always_inline]] V value( void ) const {
   if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
+   return( f_line.v.load( std::memory_order_relaxed ) );
   else {
    std::lock_guard< std::mutex > guard( f_m );
-   return( f_value );
+   return( f_line.v );
    }
   }
 
@@ -127,15 +133,15 @@ class SharedIncumbent {
 
  template< class F >
  [[gnu::cold , gnu::noinline]] bool improve( V v , F && f ) {
-  if( c_atomic && !( v < value() ) )
+  if( c_atomic && ! f_less( v , value() ) )
    return( false );
   std::lock_guard< std::mutex > guard( f_m );
-  if( !( v < stored() ) )
+  if( ! f_less( v , stored() ) )
    return( false );
   if constexpr( c_atomic )
-   f_value.store( v , std::memory_order_relaxed );
+   f_line.v.store( v , std::memory_order_relaxed );
   else
-   f_value = v;
+   f_line.v = v;
   std::forward< F >( f )( f_payload );
   return( true );
   }
@@ -157,9 +163,9 @@ class SharedIncumbent {
 
  void reset( V v ) {
   if constexpr( c_atomic )
-   f_value.store( v , std::memory_order_relaxed );
+   f_line.v.store( v , std::memory_order_relaxed );
   else
-   f_value = v;
+   f_line.v = v;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -181,15 +187,24 @@ class SharedIncumbent {
  // the value, read under the lock
  [[nodiscard]] V stored( void ) const {
   if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
+   return( f_line.v.load( std::memory_order_relaxed ) );
   else
-   return( f_value );
+   return( f_line.v );
   }
 
- alignas( cache_line ) std::conditional_t< c_atomic , std::atomic< V > , V >
-  f_value;                                      ///< the value
- mutable std::mutex f_m;                        ///< protects the rest
+ // the value, alone on its lines of cache
+ struct alignas( cache_line ) Line {
+  std::conditional_t< c_atomic , std::atomic< V > , V > v;
+  };
+
+ static_assert( ( alignof( Line ) == cache_line ) &&
+                ( sizeof( Line ) % cache_line == 0 ) ,
+                "SharedIncumbent: the value must fill its lines of cache" );
+
+ Line f_line;                                   ///< the value
+ alignas( cache_line ) mutable std::mutex f_m;  ///< protects the rest
  Payload f_payload{};                           ///< what goes with it
+ [[no_unique_address]] Less f_less;             ///< the order
 
  };  // end( class( SharedIncumbent ) )
 

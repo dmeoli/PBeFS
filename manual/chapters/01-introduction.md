@@ -1079,11 +1079,11 @@ others do not wait for the one that threw.
 
 The parallel searches of both families that share one incumbent among their
 workers keep it in a `SharedIncumbent`
-([`Incumbent.h:101`][Incumbent.h:101]), i.e., the value $z$ (the least known,
+([`Incumbent.h:107`][Incumbent.h:107]), i.e., the value $z$ (the least known,
 in the minimization) together with what goes with it, which is the node of
 the incumbent in the branch-and-bound (whose `BBIncumbent` derives from it,
 [§13.7](13-branch-and-bound.md#sec-13-7)) and a `GoalRecord`
-([`Incumbent.h:72`][Incumbent.h:72]) in the searches of a Domain, i.e., the
+([`Incumbent.h:74`][Incumbent.h:74]) in the searches of a Domain, i.e., the
 best goal and, for an anytime search, the incumbents in the order in which
 they were found. When the type of the values has a lock-free `std::atomic`
 (as `lock_free_value< V >` tells), a worker reads $z$ by one load with
@@ -1091,17 +1091,21 @@ relaxed order at each pruning test, which is safe because $z$ only decreases,
 so that a value read late prunes a subset of what the current one prunes
 ([Lemma 13.12](13-branch-and-bound.md#lem-13-12) gives the proof for both
 families). An improvement
-(`improve( v , f )`, [`Incumbent.h:129`][Incumbent.h:129]) first compares $v$
+(`improve( v , f )`, [`Incumbent.h:135`][Incumbent.h:135]) first compares $v$
 with that load and returns at once if it is not smaller, then takes a mutex,
 compares again, stores $v$ and calls `f` on what goes with the value under
 the mutex (the goal recorded, the callback of the observer or of the options
 called); it is compiled out of line, since a goal is rare and the expansion
 that tests it would otherwise grow past what the compiler inlines (the
 branch-and-bound, which may offer a feasible value at each evaluation, makes
-the first comparison inline in `BBIncumbent`), and `locked( f )` ([`Incumbent.h:149`][Incumbent.h:149]) calls `f`
+the first comparison inline in `BBIncumbent`), and `locked( f )` ([`Incumbent.h:155`][Incumbent.h:155]) calls `f`
 under the same mutex without an improvement (the incumbent of an iteration
 of ARPBNF, the first goal of TDS). For another type of the values (e.g., the
-rationals of an exact arithmetic) the value is read under the mutex too.
+rationals of an exact arithmetic) the value is read under the mutex too. The
+value has a line of cache to itself, and the mutex and what goes with the value
+start the next one, so that an improvement, which writes them, does not
+invalidate the line that every worker reads at each pruning test; the order of
+the values is a parameter (`std::less` by default).
 HDA$^*$, SPA$^*$, MQA$^*$, PBNF, TDS, PSDD and the parallel schemes of the
 branch-and-bound share their incumbent in this way, whereas PA$^*$SE and
 ePA$^*$SE, which hold all their shared data under one lock, and
@@ -1513,10 +1517,10 @@ returns the cost of A$^*$ on such grids.
 [HDAStar.h:150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L150
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [Incumbent.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h
-[Incumbent.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L101
-[Incumbent.h:129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L129
-[Incumbent.h:149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L149
-[Incumbent.h:72]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L72
+[Incumbent.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L107
+[Incumbent.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L135
+[Incumbent.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L155
+[Incumbent.h:74]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L74
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h

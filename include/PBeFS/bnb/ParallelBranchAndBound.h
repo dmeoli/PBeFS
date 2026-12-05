@@ -600,21 +600,8 @@ class SharedBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , clock , obs );
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run( i );
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.done.store( true , std::memory_order_release );
-    }
-   } );
-  if( error )
-   std::rethrow_exception( error );
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( i ); } ,
+               [ & ] { sh.done.store( true , std::memory_order_release ); } );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( f_options );
@@ -1029,21 +1016,8 @@ class DistributedBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock , obs );
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.mail.stop();
-    }
-   } );
-  if( error )
-   std::rethrow_exception( error );
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+               [ & ] { sh.mail.stop(); } );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;

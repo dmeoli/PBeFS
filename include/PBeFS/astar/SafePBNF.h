@@ -320,14 +320,20 @@ class SafePBNF {
    }
 
   // the weight 1 known at compile time, so that PBNF pays nothing for it
+  // and the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] {
+   const std::lock_guard< Lock > guard( g.lock );
+   g.done = true;
+   g.wake.notify_all();
+   };
   if( f_w.unit() && ! g.ara )
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( UnitWeight< Cost >() , UnitWeight< Cost >() );
-    } );
+    } , stop );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( g.f_w , g.wp );
-    } );
+    } , stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;

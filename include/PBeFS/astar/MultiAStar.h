@@ -114,6 +114,9 @@ class MultiAStar {
    sol[ i ] = AStar< View , Open >( v , f_options ).solve();
    int none = -1;
    winner.compare_exchange_strong( none , int( i ) );
+   } , [ & ] {                     // the first exception ends the others
+   int none = -1;
+   winner.compare_exchange_strong( none , int( p ) );
    } );
 
   SearchStats st;

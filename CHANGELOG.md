@@ -1206,6 +1206,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   BestFirstEngine::run() inlines every call of the step, so that the
   search executes fewer instructions than the loop it replaces with the
   bucket queue and the heap, either layout; section 2.3 of the manual
+- run_workers( ex , p , f , stop ) and run_turns( ex , p , turn , stop ) of
+  core/SearchUtils.h keep the first exception of a worker, call stop() so
+  that the others end, and throw it again once all have returned: the
+  shared-memory schemes of the B&B use them instead of a copy each, and
+  HDAStar, SPAStar, MQAStar, MultiAStar, PASE, EPASE and SafePBNF now end
+  and throw again the exception of an expansion instead of leaving the
+  other workers waiting; the case astar-throw of the tester; section 1.6
+  of the manual
 - BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
   a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
   selection by locality, TreeEval, TreeChildren with plunging, TreeRule,

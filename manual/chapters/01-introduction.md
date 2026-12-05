@@ -963,7 +963,7 @@ returned.
 
 **Table 1.5.** The fields of `SearchOptions`
 ([`Solution.h:191`][Solution.h:191]) and of `ParallelParams`
-([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
+([`SearchUtils.h:105`][SearchUtils.h:105]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -1026,7 +1026,7 @@ the states in batches of messages.
 ](../figures/introduction-executors.svg){#fig-1-8}
 
 Each search starts its workers through the function
-`run_workers( ex , p , f )` ([`SearchUtils.h:128`][SearchUtils.h:128]),
+`run_workers( ex , p , f )` ([`SearchUtils.h:132`][SearchUtils.h:132]),
 which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 
 **Algorithm 1.2** (Running the workers).
@@ -1044,7 +1044,7 @@ which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 ```
 
 Line 3 is the function `pin_worker( i )`
-([`SearchUtils.h:82`][SearchUtils.h:82]). If the environment variable
+([`SearchUtils.h:86`][SearchUtils.h:86]). If the environment variable
 `PBEFS_PIN` is set to a nonempty value other than `0`, it binds the
 thread to the $i$-th CPU (modulo their number) of the affinity mask of
 the process, where the system allows it, and otherwise it does nothing
@@ -1059,8 +1059,24 @@ by `set_executor( ex )`, which saves the start of the threads at each
 search (the benchmarks of the library do not use it, and their times
 include that start).
 
+A worker may throw (e.g., an evaluation of the problem that fails), and
+then the others must end too, or a search whose workers wait for each other
+would never return. The overload `run_workers( ex , p , f , stop )` runs the
+workers as Algorithm 1.2 does, catches the exception of a call, keeps the
+first one and calls `stop()` once under a lock, and throws that exception
+again after all the calls have returned; `stop()` is what ends the search
+as a limit would (the flag `done` and the wake of the workers that wait,
+or the stop of the mailbox), and the overload `run_turns( ex , p , turn ,
+stop )` does the same for the searches written as turns. HDA$^*$, SPA$^*$,
+MQA$^*$, the portfolio `MultiAStar`, PA$^*$SE, ePA$^*$SE, PBNF and the
+shared-memory schemes of the branch-and-bound
+([§13.7](13-branch-and-bound.md#sec-13-7)) run their workers by them; in the
+other parallel searches an exception of a worker is thrown again by the
+executor once all the workers have returned, so that they end only if the
+others do not wait for the one that threw.
+
 We give the parameters of the parallel searches in `ParallelParams`
-([`SearchUtils.h:101`][SearchUtils.h:101], Table 1.5). Besides the number of
+([`SearchUtils.h:105`][SearchUtils.h:105], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
 states packed in a message and the number of steps (expansions or evaluations)
 between two flushes of an outbox that is not full. Also, the seed is that of
@@ -1085,8 +1101,8 @@ which must count the messages in flight, is described in [Chapter
 
 Two more helpers of [`SearchUtils.h`][SearchUtils.h] serve the
 reproducibility of the experiments. First, `random_unit`
-([`SearchUtils.h:160`][SearchUtils.h:160]) and `random_below`
-([`SearchUtils.h:169`][SearchUtils.h:169]) draw a real number in $[0,
+([`SearchUtils.h:317`][SearchUtils.h:317]) and `random_below`
+([`SearchUtils.h:326`][SearchUtils.h:326]) draw a real number in $[0,
 1)$ and an integer in $[0, n)$ directly from the words of
 `std::mt19937_64`, whose sequence the C++ standard fixes, instead of
 through the distributions of `<random>`, which differ between standard
@@ -1120,7 +1136,7 @@ which the library draws, i.e., the costs of the cells of a grid (at most
 255), the weights and the profits of a random knapsack, and the worker
 to which a node is sent, unless the range of a knapsack is chosen close
 to $2^{64}$. Finally, `Stopwatch`
-([`SearchUtils.h:179`][SearchUtils.h:179]) is the wall clock
+([`SearchUtils.h:336`][SearchUtils.h:336]) is the wall clock
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
 
@@ -1476,12 +1492,12 @@ returns the cost of A$^*$ on such grids.
 [SearchModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchModel.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101
-[SearchUtils.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L128
-[SearchUtils.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L160
-[SearchUtils.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L169
-[SearchUtils.h:179]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L179
-[SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
+[SearchUtils.h:105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L105
+[SearchUtils.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L132
+[SearchUtils.h:317]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L317
+[SearchUtils.h:326]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L326
+[SearchUtils.h:336]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L336
+[SearchUtils.h:86]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L86
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [Solution.h:156]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L156

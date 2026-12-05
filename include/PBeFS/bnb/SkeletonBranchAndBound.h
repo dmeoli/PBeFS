@@ -346,21 +346,8 @@ class SkeletonBranchAndBound {
     sh.pool[ k % p ].push( std::move( t ) );
     }
 
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.stop.store( true );
-    }
-   } );
-  if( error )
-   std::rethrow_exception( error );
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+               [ & ] { sh.stop.store( true ); } );
 
   // the tasks left by a limit are open leaves
   SolutionT sol;

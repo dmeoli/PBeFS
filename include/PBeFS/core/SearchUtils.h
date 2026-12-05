@@ -38,6 +38,10 @@
 
 #include <cstdlib>
 
+#include <exception>
+
+#include <mutex>
+
 #include <stdexcept>
 
 #include <utility>
@@ -144,6 +148,37 @@ void run_workers( Executor * ex , unsigned p , F && f )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// runs the workers f( 0 ) , ... , f( p - 1 ) as run_workers() does, and
+/// throws again the first exception of the calls once all have returned
+/** When a call throws, stop() is called, once and under a lock, so that
+ * the other workers end (e.g., by setting the flag that ends the search
+ * and waking those that wait), and the exception is thrown again after the
+ * last call has returned; the exceptions of the other calls are dropped.
+ * The searches whose workers wait for each other must give a stop() that
+ * wakes them, or a worker that throws leaves the others waiting. */
+
+template< ADS::WorkerExecutor Executor , class F , class Stop >
+void run_workers( Executor * ex , unsigned p , F && f , Stop && stop )
+{
+ std::exception_ptr error;
+ std::mutex m;
+ run_workers( ex , p , [ & ]( unsigned i ) {
+  try {
+   f( i );
+   }
+  catch( ... ) {
+   const std::lock_guard< std::mutex > guard( m );
+   if( ! error ) {
+    error = std::current_exception();
+    stop();
+    }
+   }
+  } );
+ if( error )
+  std::rethrow_exception( error );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the executor that runs the workers of a search in turns on the calling
 /// thread, without starting any thread
 /** The workers of a search written as turns [see run_turns()] take the
@@ -242,6 +277,24 @@ void run_turns( Executor * ex , unsigned p , T && turn )
   run_workers( ex , p , [ & turn ]( unsigned i ) {
    while( turn( i ) ) {}
    } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// runs the workers 0 , ... , p - 1 of a search written as turns, as
+/// run_turns() does, and throws again the first exception of a turn once
+/// all the workers have returned, calling stop() when a turn throws [see
+/// run_workers( ex , p , f , stop )]; on an InterleavedExecutor the
+/// exception leaves at once, since no other worker runs
+
+template< ADS::WorkerExecutor Executor , class T , class Stop >
+void run_turns( Executor * ex , unsigned p , T && turn , Stop && stop )
+{
+ if constexpr( InterleavesTurns< Executor > )
+  run_turns( ex , p , std::forward< T >( turn ) );
+ else
+  run_workers( ex , p , [ & turn ]( unsigned i ) {
+   while( turn( i ) ) {}
+   } , std::forward< Stop >( stop ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

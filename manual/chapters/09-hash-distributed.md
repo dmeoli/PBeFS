@@ -72,7 +72,7 @@ outlives it by `set_executor()`, which saves the start of the threads at each
 search; otherwise, `solve()` builds one of $p$ threads. The options are a
 `ParallelOptions`, i.e., the options of the sequential search plus the
 parameters of the parallel ones
-([`SearchUtils.h:101-118`][SearchUtils.h:101-118]). These are the number $p$ of
+([`SearchUtils.h:105-122`][SearchUtils.h:105-122]). These are the number $p$ of
 workers (`threads`, 1 by default), the number of nodes packed in a message
 (`batch`, 64), the number of expansions between two flushes of the outboxes
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
@@ -1507,7 +1507,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:421`][HDAStar.h:421]
+  each worker is aligned to a cache line ([`HDAStar.h:423`][HDAStar.h:423]
   and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1756,7 +1756,7 @@ hand-made projection.
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
 [HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
-[HDAStar.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L421
+[HDAStar.h:423]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L423
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
@@ -1765,7 +1765,7 @@ hand-made projection.
 [HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L503
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
+[SearchUtils.h:105-122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L105-L122
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:417-502]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L417-L502
 [SlidingTile.h:442-453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L442-L453

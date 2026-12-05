@@ -349,14 +349,16 @@ class HDAStar {
    w[ i ] = std::make_unique< Worker >( *this , sh , i , obs );
 
   // the weight 1 known at compile time, so that A* pays nothing for it
+  // and the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] { sh.mail.stop(); };
   if( f_w.unit() )
    run_turns( f_ex , p , [ & ]( unsigned i ) {
     return( w[ i ]->turn( UnitWeight< Cost >() ) );
-    } );
+    } , stop );
   else
    run_turns( f_ex , p , [ & ]( unsigned i ) {
     return( w[ i ]->turn( f_w ) );
-    } );
+    } , stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;

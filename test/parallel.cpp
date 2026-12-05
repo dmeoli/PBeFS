@@ -3,7 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The cases of the tester of PBeFS [see test.cpp] for the parallel
- * searches: HDA*, SPA*, MQA*, PBNF and PA*SE.
+ * searches: HDA*, SPA*, MQA*, PBNF and PA*SE, and the exception of an
+ * expansion in a worker of each of them.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -560,6 +561,118 @@ void test_pase( const std::string & )
  }
 
 /*--------------------------------------------------------------------------*/
+// the Domain D whose k-th expansion, counted over all the workers, throws
+// std::domain_error
+
+template< class D >
+class ThrowingDomain {
+
+ public:
+
+ using state_type = state_t< D >;
+ using cost_type = cost_t< D >;
+
+ ThrowingDomain( const D & d , std::atomic< std::uint64_t > & calls ,
+                 std::uint64_t k ) : f_d( d ) , f_calls( calls ) , f_k( k ) {}
+
+ [[nodiscard]] state_type initial_state( void ) const {
+  return( f_d.initial_state() );
+  }
+ [[nodiscard]] bool is_goal( const state_type & s ) const {
+  return( f_d.is_goal( s ) );
+  }
+ [[nodiscard]] std::uint64_t hash( const state_type & s ) const {
+  return( f_d.hash( s ) );
+  }
+ [[nodiscard]] cost_type heuristic( const state_type & s ) const {
+  return( f_d.heuristic( s ) );
+  }
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type h , F && f ) const
+ {
+  tick();
+  f_d.for_each_successor( s , h , std::forward< F >( f ) );
+  }
+ [[nodiscard]] std::size_t num_nblocks( void ) const {
+  return( f_d.num_nblocks() );
+  }
+ [[nodiscard]] std::size_t nblock( const state_type & s ) const {
+  return( f_d.nblock( s ) );
+  }
+ template< class F >
+ void for_each_nblock_successor( std::size_t b , F && f ) const {
+  f_d.for_each_nblock_successor( b , std::forward< F >( f ) );
+  }
+ [[nodiscard]] cost_type pairwise_heuristic( const state_type & s ,
+                                             const state_type & t ) const {
+  return( f_d.pairwise_heuristic( s , t ) );
+  }
+
+ private:
+
+ void tick( void ) const {
+  if( ++f_calls == f_k )
+   throw( std::domain_error( "ThrowingDomain::for_each_successor: call " +
+                             std::to_string( f_k ) ) );
+  }
+
+ const D & f_d;
+ std::atomic< std::uint64_t > & f_calls;
+ std::uint64_t f_k;
+
+ };
+
+/*--------------------------------------------------------------------------*/
+// an expansion that throws in a worker of the parallel searches of a
+// Domain: the search ends, the other workers too, and solve() throws the
+// exception again
+
+template< class Executor >
+void test_astar_throw( const std::string & )
+{
+ const auto m = GridMap::random( 100 , 60 , 0.25 , 3 );
+ const Grid< 8 > g( m , 0 , 59 , 99 , 59 );
+ using T = ThrowingDomain< Grid< 8 > >;
+ for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 40 ) } )
+  for( const unsigned p : { 2u , 4u } ) {
+   std::atomic< std::uint64_t > calls{ 0 };
+   const T d( g , calls , k );
+   const std::string tag = ", expansion " + std::to_string( k ) + ", p " +
+                           std::to_string( p );
+   ParallelOptions o;
+   o.threads = p;
+   const auto run = [ & ]( const std::string & name , auto && solve ) {
+    calls = 0;
+    check( throws_domain_error( solve , name + tag ) ,
+           "the exception of " + name + tag );
+    };
+   run( "HDA*" , [ & ] {
+    const StateHashDistribution< T > z( d );
+    return( HDAStar< T , decltype( z ) , Executor >( d , z , o ).solve() );
+    } );
+   run( "SPA*" , [ & ] {
+    return( SPAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "MQA*" , [ & ] {
+    return( MQAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "MultiA*" , [ & ] {
+    return( MultiAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "PA*SE" , [ & ] {
+    PASEOptions po;
+    po.threads = p;
+    return( PASE< T , Executor >( d , po ).solve() );
+    } );
+   run( "PBNF" , [ & ] {
+    PBNFOptions bo;
+    bo.threads = p;
+    return( SafePBNF< T , Executor >( d , bo ).solve() );
+    } );
+   }
+ }
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- INSTANTIATIONS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -569,12 +682,15 @@ template void test_spa< ADS::ThreadPool >( const std::string & );
 template void test_mqa< ADS::ThreadPool >( const std::string & );
 template void test_pbnf< ADS::ThreadPool >( const std::string & );
 template void test_pase< ADS::ThreadPool >( const std::string & );
+template void test_astar_throw< ADS::ThreadPool >( const std::string & );
 #ifdef PBEFS_HAS_OPENMP
  template void test_hda< ADS::OpenMPExecutor >( const std::string & );
  template void test_spa< ADS::OpenMPExecutor >( const std::string & );
  template void test_mqa< ADS::OpenMPExecutor >( const std::string & );
  template void test_pbnf< ADS::OpenMPExecutor >( const std::string & );
  template void test_pase< ADS::OpenMPExecutor >( const std::string & );
+ template void test_astar_throw< ADS::OpenMPExecutor >(
+  const std::string & );
 #endif
 #ifdef PBEFS_HAS_FASTFLOW
  template void test_hda< ADS::FastFlowExecutor >( const std::string & );

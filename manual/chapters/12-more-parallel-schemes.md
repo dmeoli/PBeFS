@@ -636,7 +636,7 @@ The simplest parallel search shares only a flag: `MultiAStar`
 searches, with the options given (the weight included), and the first one
 to end gives the `Solution`. Here worker 0 runs the plain A$^*$, while the
 worker $i > 0$ runs it on a view of the `Domain` (the struct `View`,
-[`MultiAStar.h:143`][MultiAStar.h:143]) that generates the successors of
+[`MultiAStar.h:146`][MultiAStar.h:146]) that generates the successors of
 each state in an order drawn by a separate generator, i.e., a
 Fisher-Yates shuffle on a xorshift generator, seeded by `splitmix64` of
 the `seed` of the options and of $i$. Hence, the nodes of equal $f$ and $g$
@@ -739,7 +739,7 @@ worker publishes, before each expansion, the $f$ of the node that it is about
 to expand ($\infty$ when it has none). Then the worker $i$ that is about to
 expand $u$, not a goal, *lends* it to the worker $j$ whose published value is
 the least among those not smaller than $f(u) + \delta$, if there is one
-([`HDAStar.h:586-613`][HDAStar.h:586-613]); the published value of $j$ is
+([`HDAStar.h:588-615`][HDAStar.h:588-615]); the published value of $j$ is
 lowered to $f(u)$ by a compare-and-swap, and if $j$ has published another value
 meanwhile the node is not lent, but expanded by $i$. The borrower expands the
 node as soon as it receives it and sends its successors to their owners, while
@@ -788,7 +788,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:411`][HDAStar.h:411]). An idle worker
+a separate cache line ([`HDAStar.h:413`][HDAStar.h:413]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -2115,12 +2115,12 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:322]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L322
-[HDAStar.h:411]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L411
-[HDAStar.h:586-613]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L586-L613
+[HDAStar.h:413]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L413
+[HDAStar.h:588-615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L588-L615
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
-[MultiAStar.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L143
+[MultiAStar.h:146]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L146
 [MultiAStar.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L73
 [NBlockMap.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md

@@ -1265,7 +1265,8 @@ the other asynchronous schemes the stop of the mailbox or of the queues of the
 work stealing or of the farm, and in the SelfSplit and in the race the next
 read of the shared incumbent by the other workers; hence, the proofs of the
 end below hold unchanged. The first exception is kept under a lock and thrown
-again by the search once all the workers have returned. Over MPI, the process
+again by the search once all the workers have returned, by the
+`run_workers( ex , p , f , stop )` of [§1.6](01-introduction.md#sec-1-6). Over MPI, the process
 that caught it first takes part in the detection of the end and in the gather
 of the Solution, while the other processes throw `std::runtime_error`.
 
@@ -1705,7 +1706,7 @@ $\square$
 ### The distributed queues
 
 In the distributed queues (`DistributedBranchAndBound`,
-[`ParallelBranchAndBound.h:916`][ParallelBranchAndBound.h:916]) each worker has
+[`ParallelBranchAndBound.h:903`][ParallelBranchAndBound.h:903]) each worker has
 a queue $Q_i$ and sends each child, in batches, to the worker that owns it, as
 HDA$^*$ does with the states of A$^*$ ([Chapter
 9](09-hash-distributed.md#ch-9)). The owner of a node $m$ is $\mathrm{hash}(m)
@@ -5244,7 +5245,7 @@ the parallel searches meet the order of "expensive" nodes.
 [ParallelBranchAndBound.h:342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L342
 [ParallelBranchAndBound.h:367]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L367
 [ParallelBranchAndBound.h:509]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L509
-[ParallelBranchAndBound.h:916]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L916
+[ParallelBranchAndBound.h:903]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L903
 [QAP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/QAP.h
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L199-L201

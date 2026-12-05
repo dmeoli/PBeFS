@@ -186,12 +186,17 @@ class SPAStar {
    obs.on_open_push( 0 , sh.open.size() );
    }
 
+  // the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] {
+   sh.done.store( true , std::memory_order_release );
+   };
   if( f_w.unit() )               // the weight 1 known at compile time
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( UnitWeight< Cost >() );
-    } );
+    } , stop );
   else
-   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } );
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } ,
+                stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;

@@ -448,6 +448,7 @@ class IncrementalBranchAndBound {
   const bool leafwise = f_repair == BBRepair::per_leaf;
   const bool restricting = f_batch.restricting();
   const bool objective = f_batch.changes_objective();
+  static_cast< void >( f_batch.events() );  // coalesced here, read below
 
   each( p , [ & ]( unsigned i ) {
    Part & x = part[ i ];

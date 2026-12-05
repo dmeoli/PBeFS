@@ -381,7 +381,9 @@ namespace detail {
  * in their order, to the leaf l (bound and value in the minimization),
  * and returns what they did to it [see Effect]; it only reads the batch
  * and the tests and callables of its events, and it may run on several
- * leaves at the same time, which those must then allow, and update( l )
+ * leaves at the same time, which those must then allow, once events() has
+ * been called after the last told() (the first call after a told()
+ * coalesces the events, and is not safe in parallel), and update( l )
  * applies only the NodesUpdated. restricting(), in \f$ O( 1 ) \f$ from
  * the union of the classes of the events told [see search_effects_v], is
  * true if the batch has only RegionRestricted, ObjectiveChanged that keep

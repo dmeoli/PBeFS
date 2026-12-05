@@ -169,6 +169,17 @@ class BestFirstEngine {
   return( o );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the steps from the given nodes, each given to open.seed() (the root,
+ /// or the leaves kept by a previous search), returning how it ended
+
+ template< class Seeds >
+ [[nodiscard]] Outcome run( Seeds && seeds ) {
+  for( auto & s : seeds )
+   open.seed( *this , std::move( s ) );
+  return( run() );
+  }
+
 /*--------------------------------- DATA -----------------------------------*/
  // public, so that each policy reads the others through the engine
 
@@ -274,6 +285,12 @@ struct NoReport {
  static constexpr bool active = false;   ///< the best key is not read
  template< class C > explicit NoReport( const C & ) noexcept {}
  template< class E , class V > void offer( E & , const V & ) const noexcept {}
+ };
+
+/// no duplicate detection: the nodes are reached by one path, as in a tree
+
+struct NoClosed {
+ template< class C > explicit NoClosed( const C & ) noexcept {}
  };
 
 /// nothing kept of the explored part

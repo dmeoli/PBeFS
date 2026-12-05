@@ -454,7 +454,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`Engine.h:213-219`][Engine.h:213-219] with the incumbent of
+([`Engine.h:224-230`][Engine.h:224-230] with the incumbent of
 [`GraphPolicies.h:237-256`][GraphPolicies.h:237-256]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
@@ -2592,7 +2592,7 @@ heuristic is computed once per state stored.
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [DynamicGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DynamicGraph.h
-[Engine.h:213-219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L213-L219
+[Engine.h:224-230]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L224-L230
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FocalSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420

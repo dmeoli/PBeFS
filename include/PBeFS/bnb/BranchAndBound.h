@@ -1473,6 +1473,20 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
 
 }  // end( namespace detail )
 
+}  // end( namespace PBeFS_di_unipi_it )
+
+/*--------------------------------------------------------------------------*/
+/*------------------- THE POLICIES OF BranchAndBoundSearch -----------------*/
+/*--------------------------------------------------------------------------*/
+// here, since they use the types and the functions above
+
+#include "PBeFS/bnb/ProblemModel.h"
+
+#include "PBeFS/bnb/TreePolicies.h"
+
+namespace PBeFS_di_unipi_it
+{
+
 /*--------------------------------------------------------------------------*/
 /*----------------------- CLASS BranchAndBoundSearch -----------------------*/
 /*--------------------------------------------------------------------------*/
@@ -1491,7 +1505,9 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
  * dive is not in it), with the index of the worker given to the
  * constructor; the nodes that the search drops all at once from the queue
  * at its end, when none of them can improve the incumbent, are not
- * reported as pruned. */
+ * reported as pruned. The search is the BestFirstEngine [see Engine.h] with
+ * the policies of a tree [see TreePolicies.h], built in solve(), so that
+ * nothing survives a solve and solve() is reentrant. */
 
 template< BranchAndBound P , class Observer = NullObserver >
 class BranchAndBoundSearch {
@@ -1563,209 +1579,36 @@ class BranchAndBoundSearch {
  SolutionT run( std::optional< std::vector< Leaf > > seeds ) const
  {
   using Tr = BBValueTraits< Value >;
-  const Value inf = Tr::infinity();
-  const Options & o = f_options;
-  const Selection sel = o.selection;
+  using Pol = TreePolicies< P , Observer >;
   Stopwatch clock;
   Observer & obs = f_obs.get( "BranchAndBoundSearch" );
   obs.on_start( f_worker + 1 );
   SolutionT sol;
   BBStats & st = sol.stats;
-  auto w = detail::bb_worker( f_p , f_worker );
-
-  Value inc = o.incumbent ? detail::bb_signed< P >( *o.incumbent ) : inf;
-  Value cut = inc;          // what prunes: inc, or shared_incumbent if less
-  std::optional< Node > inc_node;
-  const auto improve = [ & ]( Value v , const Node & n ) {
-   if( v >= cut )
-    return( false );
-   inc = cut = v;
-   inc_node = n;
-   if( o.on_incumbent )
-    o.on_incumbent( detail::bb_signed< P >( v ) );
-   return( true );
-   };
-
-  // with the trails, the position of each node in the tree [see BBTrail]
-  const bool track = o.locality.select || o.locality.count;
-  const bool local = o.locality.select &&
-   ( ( sel == Selection::best_first ) || ( sel == Selection::plunging ) );
-  using Item = typename BBQueue< Node , Value >::Item;
-  BBQueue< Node , Value > q( sel , o.ties_by_depth );
-  std::optional< Item > dive;              // the node of the dive, if any
-  BBTrailPtr dive_t;                       // ... its trail
-  BBTrailPtr last;                         // that of the last evaluated
-  std::vector< Item > kids;                // the children of a node
-  detail::BBFrontier< Node , Value > fr( o );  // the leaves
-
-  const auto push = [ & ]( Item && it , BBTrailPtr t ) {
-   const Value key = detail::bb_key( f_p , it.node , it.bound , it.depth ,
-                                      sel );
-   q.push( std::move( it.node ) , it.bound , it.depth , key ,
-           std::move( t ) );
-   obs.on_open_push( f_worker , q.size() );
-   st.max_open = std::max( st.max_open , q.size() );
-   };
-  const auto start = [ & ]( Node && n , Value b , unsigned d ) {
-   push( Item{ std::move( n ) , b , d } ,
-         track ? bb_trail( nullptr , d ) : nullptr );
-   };
-
-  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
-   start( std::move( l.node ) , l.bound , l.depth );
-  bool open = f_feed != nullptr;           // the feed may give more nodes
-  Value pend = - inf;                      // a bound on those to come
-  const auto absorb = [ & ] {
-   const auto r = f_feed->take( [ & ]( auto && x ) {
-    start( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
-           x.depth );
-    } );
-   open = ! r.first;
-   pend = r.second ? detail::bb_signed< P >( *r.second ) : - inf;
-   };
-  sol.status = BBStatus::optimal;
-  detail::BBBoundReport< Value > rep;      // the bounds passed to on_bound
-  const std::size_t period = std::max( o.bound_period , std::size_t( 1 ) );
-  std::uint64_t read = 0;                  // the next reading of on_bound
-  Value sb = - inf;                        // the shared bound
-
-  for( ;; ) {
-   if( open && f_feed->ready() )
-    absorb();
-   if( o.shared_incumbent )
-    cut = std::min( cut , detail::bb_signed< P >( o.shared_incumbent() ) );
-   if( o.shared_bound )
-    sb = std::max( sb , detail::bb_shared_bound< P >( o ) );
-   // the search is over, at a limit too, when no node is open (nor can
-   // come) or none can improve, which the limits are tested after
-   if( q.empty() && ! dive ) {
-    if( ! open )
-     break;
-    if( ( o.time_limit > 0 ) && ( clock.seconds() >= o.time_limit ) ) {
-     sol.status = BBStatus::time_limit;
-     break;
-     }
-    f_feed->wait( std::chrono::milliseconds( 1 ) );
-    continue;
-    }
-   Value best = std::min( q.best_bound() , dive ? dive->bound : inf );
-   if( open )
-    best = std::min( best , pend );
-   best = std::max( best , sb );
-   if( o.on_bound && ( st.evaluated >= read ) ) {
-    read = st.evaluated + period;
-    rep.template offer< P >( std::min( { best , fr.low , inc } ) ,
-                             o.on_bound );
-    }
-   if( detail::bb_prunable< P >( best , cut , o ) ) {   // nothing can improve
-    st.pruned_extracted += fr.add( q , BBLeafKind::pruned );
-    if( dive ) {
-     ++st.pruned_extracted;
-     fr.add( std::move( dive->node ) , dive->bound , dive->depth ,
-             BBLeafKind::pruned );
-     dive.reset();
-     }
-    break;
-    }
-   if( o.node_limit && ( st.evaluated >= o.node_limit ) ) {
-    sol.status = BBStatus::node_limit;
-    break;
-    }
-   if( ( o.time_limit > 0 ) && ( clock.seconds() >= o.time_limit ) ) {
-    sol.status = BBStatus::time_limit;
-    break;
-    }
-
-   BBTrailPtr t;                           // the trail of the node
-   Item it = [ & ]( void ) -> Item {
-    if( dive ) {
-     t = std::move( dive_t );
-     return( std::move( *dive ) );
-     }
-    if( ! local ) {
-     Item x = q.pop( & t );
-     obs.on_open_pop( f_worker , q.size() );
-     return( x );
-     }
-    const Value base = q.best_bound();
-    Item x = q.pop_near( [ & ]( const Value & b ) {
-                          return( detail::bb_near( b , base , cut ,
-                                                   o.locality ) );
-                          } , o.locality.scan , last.get() , & t ,
-                          & st.scanned );
-    obs.on_open_pop( f_worker , q.size() );
-    return( x );
-    }();
-   dive.reset();
-   it.bound = std::max( it.bound , sb );
-   kids.clear();
-   const std::uint64_t before = st.evaluated;
-   detail::bb_process< P >( it.node , it.bound , it.depth , w ,
-                            [ & ] { return( cut ); } , improve ,
-                            [ & ]( Node && c , Value b , unsigned d ) {
-                             kids.push_back( Item{ std::move( c ) , b , d } );
-                             } , o , st , fr , obs , f_worker );
-   if( track && ( st.evaluated != before ) ) {
-    st.moved += bb_distance( last.get() , t.get() );
-    last = t;
-    }
-   if( kids.empty() )
-    continue;
-
-   // with plunging, the best child dives if it is close to the best bound
-   std::size_t k = kids.size();
-   if( sel == Selection::plunging ) {
-    std::size_t c = 0;
-    for( std::size_t j = 1 ; j < kids.size() ; ++j )
-     if( kids[ j ].bound <= kids[ c ].bound )
-      c = j;
-    const Value b0 = std::min( q.best_bound() , kids[ c ].bound );
-    if( ! Tr::finite( cut ) ||
-        Tr::within( kids[ c ].bound , b0 , cut , o.plunge_gap ) )
-     k = c;
-    }
-   for( std::size_t j = 0 ; j < kids.size() ; ++j ) {
-    BBTrailPtr kt = track ? bb_trail( t , kids[ j ].depth ,
-                                      detail::bb_edge_cost( f_p ,
-                                                          kids[ j ].node ) )
-                          : nullptr;
-    if( j == k ) {
-     dive.emplace( std::move( kids[ j ] ) );
-     dive_t = std::move( kt );
-     }
-    else
-     push( std::move( kids[ j ] ) , std::move( kt ) );
-    }
-   }
+  const TreeConfig< P , Observer > c{ f_p , f_options , obs , f_worker ,
+                                      f_feed , clock };
+  BestFirstEngine< ProblemModel< const P > , Pol > e( c , st );
+  sol.status = e.run( detail::bb_starts( f_p , std::move( seeds ) ) );
 
   // the open nodes left by a limit bound the optimum too, and so do those
   // of the feed (pruned with the rest if the search is over)
-  fr.add( q , BBLeafKind::open );
-  if( dive )
-   fr.add( std::move( dive->node ) , dive->bound , dive->depth ,
-           BBLeafKind::open );
-  if( f_feed ) {
-   const BBLeafKind kind = sol.status == BBStatus::optimal ?
-                           BBLeafKind::pruned : BBLeafKind::open;
-   const auto r = f_feed->take( [ & ]( auto && x ) {
-    fr.add( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
-            x.depth , kind );
-    } );
-   if( ! r.first )
-    fr.note( r.second ? detail::bb_signed< P >( *r.second ) : - inf ,
-             kind );
-   }
+  e.open.leave( e.keep , BBLeafKind::open );
+  e.feed.leave( e , sol.status == BBStatus::optimal ? BBLeafKind::pruned
+                                                    : BBLeafKind::open );
+  const Value inc = e.inc.value;
   if( sol.status == BBStatus::optimal )
-   sol.status = detail::bb_status< P >( inc , o );
-  sol.node = std::move( inc_node );
+   sol.status = detail::bb_status< P >( inc , f_options );
+  sol.node = std::move( e.inc.node );
   if( Tr::finite( inc ) )
    sol.value = detail::bb_signed< P >( inc );
-  const Value lb = std::min( inc , std::max( fr.low , sb ) );
+  const Value lb = std::min( inc , std::max( e.keep.fr.low ,
+                                             e.shared.bound() ) );
   sol.bound = detail::bb_signed< P >( lb );
-  sol.gap = Tr::finite( inc ) && Tr::finite( lb ) ? Value( inc - lb ) : inf;
-  sol.closed_bound = detail::bb_signed< P >( fr.closed );
-  fr.template take< P >( sol.frontier );
-  rep.template offer< P >( lb , o.on_bound );
+  sol.gap = Tr::finite( inc ) && Tr::finite( lb ) ? Value( inc - lb )
+                                                  : Tr::infinity();
+  sol.closed_bound = detail::bb_signed< P >( e.keep.fr.closed );
+  e.keep.take( sol.frontier );
+  e.report.last( lb );
   st.evaluated_by = { st.evaluated };
   st.seconds = clock.seconds();
   obs.on_finish();

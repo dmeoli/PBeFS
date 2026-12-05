@@ -381,7 +381,7 @@ As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
 also give the loop that `AStar::solve()` runs (the step of
-[`Engine.h:197-235`][Engine.h:197-235] with the policies of
+[`Engine.h:208-246`][Engine.h:208-246] with the policies of
 [`GraphPolicies.h`][GraphPolicies.h]) with all of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -2578,7 +2578,7 @@ a path that is not optimal.
 [Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
-[Engine.h:197-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L197-L235
+[Engine.h:208-246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L208-L246
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [files.cpp:623]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp#L623

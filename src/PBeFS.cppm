@@ -847,12 +847,27 @@ using PBeFS_di_unipi_it::StealingBranchAndBound;
 // bnb/SubgraphIsomorphism.h
 using PBeFS_di_unipi_it::SubgraphIsomorphism;
 
+// bnb/TreePolicies.h
+using PBeFS_di_unipi_it::TreeChildren;
+using PBeFS_di_unipi_it::TreeConfig;
+using PBeFS_di_unipi_it::TreeEval;
+using PBeFS_di_unipi_it::TreeFeed;
+using PBeFS_di_unipi_it::TreeIncumbent;
+using PBeFS_di_unipi_it::TreeKeep;
+using PBeFS_di_unipi_it::TreeLimits;
+using PBeFS_di_unipi_it::TreeOpen;
+using PBeFS_di_unipi_it::TreePolicies;
+using PBeFS_di_unipi_it::TreeReport;
+using PBeFS_di_unipi_it::TreeRule;
+using PBeFS_di_unipi_it::TreeShared;
+
 // bnb/UTS.h
 using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
 
 // core/Engine.h
 using PBeFS_di_unipi_it::BestFirstEngine;
+using PBeFS_di_unipi_it::NoClosed;
 using PBeFS_di_unipi_it::NoFeed;
 using PBeFS_di_unipi_it::NoKeep;
 using PBeFS_di_unipi_it::NoReport;

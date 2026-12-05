@@ -22,6 +22,10 @@
 /*------------------------------ DEFINITIONS -------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+// first, since BranchAndBound.h includes this file where its
+// BranchAndBoundSearch needs the view of the problem
+#include "PBeFS/bnb/BranchAndBound.h"
+
 #ifndef __PBeFS_ProblemModel
  #define __PBeFS_ProblemModel
                       /* self-identification: #endif at the end of the file */
@@ -31,8 +35,6 @@
 /*--------------------------------------------------------------------------*/
 
 #include <type_traits>
-
-#include "PBeFS/bnb/BranchAndBound.h"
 
 #include "PBeFS/core/SearchModel.h"
 

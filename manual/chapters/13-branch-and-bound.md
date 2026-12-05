@@ -441,7 +441,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1495`][BranchAndBound.h:1495], or the function
+([`BranchAndBound.h:1512`][BranchAndBound.h:1512], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -573,6 +573,34 @@ after the step with the nodes pushed by it in rust (each with its bound;
 the first node of the queue is on the left), and the incumbent. In this
 maximization, the test of pruning reads
 $\beta \le z$.](../figures/branch-and-bound-steps.svg){#fig-13-3}
+
+### The step on the engine
+
+Algorithm 13.3 is not written in `BranchAndBoundSearch` itself: the search is
+the `BestFirstEngine` of [`Engine.h`][Engine.h], whose step is the one that
+A$^*$ runs ([§2.3](02-best-first.md#sec-2-3)), with the policies of a tree of
+[`TreePolicies.h`][TreePolicies.h], built in place in `solve()` from a
+`TreeConfig` (the problem, the options, the observer, the worker, the feed and
+the clock), so that nothing survives a solve and `solve()` is reentrant.
+`TreeOpen` holds Q and the node $d$ of the dive, and selects by the selection
+of the options or by locality ([§13.24](#sec-13-24)); `TreeEval` is PROCESS
+(it raises the bound of the selected node to the shared one and calls
+`detail::bb_process()`); `TreeChildren` gives the children that survive to Q,
+and the best one to $d$ with plunging (lines 9 to 13); `TreeRule` is PRUNABLE;
+`TreeIncumbent` holds $z$, its node and the cut, which the incumbent shared
+by other searches may lower; `TreeKeep` is the record of Algorithm 13.4;
+`TreeLimits` tests the node limit and the time before the selection (line 5);
+and `TreeFeed`, `TreeShared` and `TreeReport` are the nodes handed over while
+the search runs ([§13.24](#sec-13-24)), the values shared with other searches
+and the periodic report of `on_bound`. The step calls them in the order of
+lines 3 to 13, and `NoClosed` stands for the closed list that a tree does not
+need. The search starts from $R$ by the call `run( seeds )` of the engine,
+which gives each node to `TreeOpen::seed()`, and the leaves it keeps are
+taken by `TreeKeep::take()`; with `TreeIncumbent::reset()` and `revalue()`,
+these are the hooks by which an incremental search ([§13.12](#sec-13-12)) may
+keep a tree between two solves, and a search that does not call them does
+not compile them. The engine evaluates the same nodes in the same order as the
+loop it replaces, and every counter is unchanged.
 
 ## 13.4 Correctness and the reported bound {#sec-13-4}
 
@@ -886,7 +914,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1715`][BranchAndBound.h:1715]) the child $k$ of line 10 is
+([`TreePolicies.h:320`][TreePolicies.h:320]) the child $k$ of line 10 is
 the first given by the problem among the children of least bound. The test
 of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -5172,8 +5200,7 @@ the parallel searches meet the order of "expensive" nodes.
 [BranchAndBound.h:1043]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1043
 [BranchAndBound.h:1360]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1360
 [BranchAndBound.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L142
-[BranchAndBound.h:1495]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1495
-[BranchAndBound.h:1715]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1715
+[BranchAndBound.h:1512]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1512
 [BranchAndBound.h:180]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L180
 [BranchAndBound.h:213]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L213
 [BranchAndBound.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L255
@@ -5189,6 +5216,7 @@ the parallel searches meet the order of "expensive" nodes.
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [DeterministicBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/DeterministicBranchAndBound.h
 [DeterministicBranchAndBound.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/DeterministicBranchAndBound.h#L125
+[Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
 [FarmBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h
 [FarmBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L107
 [Flowshop.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Flowshop.h
@@ -5230,5 +5258,7 @@ the parallel searches meet the order of "expensive" nodes.
 [StealingBranchAndBound.h:119]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h#L119
 [SubgraphIsomorphism.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SubgraphIsomorphism.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
+[TreePolicies.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/TreePolicies.h
+[TreePolicies.h:320]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/TreePolicies.h#L320
 [UTS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/UTS.h
 [Value.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Value.h

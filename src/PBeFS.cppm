@@ -214,6 +214,9 @@ using PBeFS_di_unipi_it::no_op;
 using PBeFS_di_unipi_it::path_cost;
 using PBeFS_di_unipi_it::state_t;
 
+// astar/DomainModel.h
+using PBeFS_di_unipi_it::DomainModel;
+
 // astar/DynamicGraph.h
 using PBeFS_di_unipi_it::DynamicGraph;
 
@@ -807,6 +810,9 @@ using PBeFS_di_unipi_it::DistributedBranchAndBound;
 using PBeFS_di_unipi_it::ParallelBBOptions;
 using PBeFS_di_unipi_it::SharedBranchAndBound;
 
+// bnb/ProblemModel.h
+using PBeFS_di_unipi_it::ProblemModel;
+
 // bnb/QAP.h
 using PBeFS_di_unipi_it::QAP;
 using PBeFS_di_unipi_it::linear_assignment;
@@ -857,6 +863,13 @@ using PBeFS_di_unipi_it::Outcome;
 using PBeFS_di_unipi_it::Status;
 using PBeFS_di_unipi_it::proved;
 using PBeFS_di_unipi_it::resumable;
+
+// core/SearchModel.h
+using PBeFS_di_unipi_it::GraphModel;
+using PBeFS_di_unipi_it::ModelEventsOf;
+using PBeFS_di_unipi_it::ObservableModel;
+using PBeFS_di_unipi_it::SearchModel;
+using PBeFS_di_unipi_it::TreeModel;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;

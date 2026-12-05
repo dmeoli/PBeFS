@@ -30,11 +30,17 @@
 
 #include "PBeFS/core/ModelEvents.h"
 
+#include "PBeFS/core/Result.h"
+
+#include "PBeFS/core/SearchModel.h"
+
 #include "PBeFS/core/SearchObserver.h"
 
 #include "PBeFS/core/SearchUtils.h"
 
 #include "PBeFS/core/TraceRecorder.h"
+
+#include "PBeFS/core/Value.h"
 
 /*--------------------------------------------------------------------------*/
 

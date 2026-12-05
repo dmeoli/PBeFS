@@ -88,6 +88,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sequential search runs, the GIF knapsack-bnb in the README, the tests
   test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
   manual
+- the concepts of a model of a search in core/SearchModel.h: SearchModel
+  (the nodes, the children, the values in a sense, the evaluator of a
+  worker, the seeds of the first solve), TreeModel (no duplicates),
+  GraphModel (states told apart by their hash) and ObservableModel (a
+  model that tells its changes through a subject of ADS); the views
+  DomainModel< D > and ProblemModel< P >, which hold a reference to the
+  domain or the problem and are observable when it tells its changes
+  (ModelEventsOf); the test models checks that every example domain and
+  problem is a model; section 1.5 of the manual
 - DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
   cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
   Grid and with its heuristic, and set_cell( m , x , y ), which turns a

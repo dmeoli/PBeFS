@@ -52,6 +52,8 @@
 
 #include "PBeFS/bnb/BranchAndBound.h"
 
+#include "PBeFS/bnb/ProblemModel.h"
+
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
 #include "PBeFS/bnb/DeterministicBranchAndBound.h"

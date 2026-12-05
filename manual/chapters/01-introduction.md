@@ -982,6 +982,25 @@ keep a table of the states.
 | `flush_period` | `unsigned` | steps between two flushes | 64 |
 | `seed` | `uint64_t` | the seed of the random draws | 1 |
 
+### The model of a search
+
+A search of either family sees its problem through a model, the concept
+`SearchModel` of [`SearchModel.h`][SearchModel.h]: the type of the nodes that
+OPEN holds, of the children that an expansion produces and of the values,
+ordered in the sense of the model; the evaluator of each worker, which owns its
+scratch state; and the nodes of the first solve. A `GraphModel` also tells
+its states apart by their hash, since a state may be reached by several
+paths, while a `TreeModel` has no duplicates and its children are nodes;
+an `ObservableModel` tells its changes through a subject of ADS (Chapter
+6 and Chapter 13). The model states the problem and nothing else: the
+open and closed nodes, the incumbent and the counters belong to the
+search. `DomainModel< D >` of [`DomainModel.h`][DomainModel.h] is the view of a
+domain as a graph model and `ProblemModel< P >` of
+[`ProblemModel.h`][ProblemModel.h] that of a B&B problem as a tree model; each
+holds a reference to the user type, reads it without copies, and is observable
+exactly when the type tells its changes and is not const (`ModelEventsOf`). The
+test `models` checks that every example domain and problem is a model.
+
 ## 1.6 Workers, executors and options of the parallel searches {#sec-1-6}
 
 A parallel search of the library runs $p$ *workers*, indexed by $i = 0, \ldots,
@@ -1441,6 +1460,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L401
 [Domain.h:675]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L675
 [Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
+[DomainModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DomainModel.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
@@ -1450,8 +1470,10 @@ returns the cost of A$^*$ on such grids.
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
+[ProblemModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ProblemModel.h
 [Result.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Result.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
+[SearchModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchModel.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101

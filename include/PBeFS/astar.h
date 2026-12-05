@@ -177,6 +177,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
 #include "PBeFS/astar/DVCBS.h"
 
 #include "PBeFS/astar/DynamicGraph.h"

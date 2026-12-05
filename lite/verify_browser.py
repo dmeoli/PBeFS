@@ -54,6 +54,10 @@ TIMING = {
 }
 # the notebooks with a widget drawn by three.js through anywidget
 THREE = {"search-rubik"}
+# the SVG of a frame at the width of its viewBox, which the notebook would
+# fit to its column, so that all the GIFs have the scale of their views
+NATIVE = """(svg) => { svg.style.maxWidth = "none";
+    svg.style.width = svg.viewBox.baseVal.width + "px"; }"""
 
 HTML = """<!doctype html><html><head><meta charset="utf-8">
 <script src="{pyodide}"></script></head><body><script>
@@ -131,6 +135,7 @@ async def record_gif(page, player, path, timing, settle):
     images, shown = [], -1
     while True:
         await page.wait_for_timeout(settle)
+        await view.evaluate(NATIVE)
         png = await view.screenshot()
         images.append(Image.open(io.BytesIO(png)).convert("RGB"))
         now = await readout(player)
@@ -217,10 +222,45 @@ async def check_play_stops(page, player, seconds):
     return []
 
 
-async def check_lab(browser, name, gif):
+async def check_lab(browser, name, gif, timeout):
+    """Problems of the notebook name in the JupyterLite application; one
+    that fails or times out is a problem, with the console, the failed
+    requests and a screenshot of its page in lite/_screenshots."""
+    SHOTS.mkdir(exist_ok=True)
+    # wide enough that the column of the notebook holds a frame of 960 px
+    page = await browser.new_page(viewport={"width": 1600, "height": 1000})
+    log = []
+    page.on("pageerror", lambda e: log.append(f"pageerror: {e}"))
+    page.on("console", lambda m: log.append(f"{m.type}: {m.text}"))
+    page.on("requestfailed", lambda r: log.append(
+        f"request failed: {r.url} {r.failure}"))
+    try:
+        return await run_lab(page, name, gif, timeout)
+    except Exception as e:
+        try:
+            await page.screenshot(path=str(SHOTS / f"{name}-failed.png"))
+        except Exception:
+            pass
+        try:
+            log += await page.evaluate(
+                """() => [...document.querySelectorAll('.jp-CodeCell')].map((c, i) =>
+                    `cell ${i} ${c.querySelector('.jp-InputArea-prompt').textContent}: `
+                    + (c.querySelector('.jp-OutputArea') || {innerText: ''})
+                        .innerText.slice(-300))"""
+            )
+        except Exception:
+            pass
+        (SHOTS / f"{name}-console.log").write_text("\n".join(log) + "\n")
+        errors = [l for l in log if not l.startswith(("log:", "debug:"))]
+        return [f"{type(e).__name__}: {str(e).splitlines()[0]}"] + [
+            l[:300] for l in errors[-8:]
+        ]
+    finally:
+        await page.close()
+
+
+async def run_lab(page, name, gif, timeout):
     problems = []
-    page = await browser.new_page(viewport={"width": 1280, "height": 1000})
-    page.on("pageerror", lambda e: print("PAGEERROR:", e))
     await page.goto(
         f"http://127.0.0.1:{PORT}/lab/index.html?path={name}.ipynb"
     )
@@ -230,10 +270,13 @@ async def check_lab(browser, name, gif):
     await page.locator(
         ".lm-Menu-itemLabel", has_text="Run All Cells"
     ).first.click()
+    # all the cells run, or one failed (Run All stops there)
     await page.wait_for_function(
         """() => { const p = [...document.querySelectorAll('.jp-CodeCell .jp-InputArea-prompt')];
-                   return p.length > 0 && p.every(e => /\\[\\d+\\]/.test(e.textContent)); }""",
-        timeout=900000,
+                   const o = [...document.querySelectorAll('.jp-OutputArea-output')];
+                   return (p.length > 0 && p.every(e => /\\[\\d+\\]/.test(e.textContent)))
+                          || o.some(e => /Traceback|\\w+Error:/.test(e.innerText)); }""",
+        timeout=1000 * timeout,
         polling=1000,
     )
     await page.wait_for_timeout(3000)
@@ -243,7 +286,6 @@ async def check_lab(browser, name, gif):
     )
     problems += [f"cell output: {e.strip()[-300:]}" for e in errors]
 
-    SHOTS.mkdir(exist_ok=True)
     canvases = page.locator(".jp-OutputArea-output canvas")
     if name in THREE:
         if not await canvases.count():
@@ -302,11 +344,10 @@ async def check_lab(browser, name, gif):
             path=str(SHOTS / f"{name}-figure-{i}.png")
         )
     await page.screenshot(path=str(SHOTS / f"{name}-page.png"), full_page=True)
-    await page.close()
     return problems
 
 
-async def main(site, lab, gif):
+async def main(site, lab, gif, timeout):
     site = pathlib.Path(site).resolve()
     wheels = [
         os.path.basename(w) for w in glob.glob(str(site / "pypi" / "*.whl"))
@@ -371,7 +412,7 @@ async def main(site, lab, gif):
                     )
                 )
         for name in lab:
-            problems = await check_lab(browser, name, gif)
+            problems = await check_lab(browser, name, gif, timeout)
             results[f"{name} (JupyterLite)"] = not problems
             print(
                 f"  {'PASS' if not problems else 'FAIL'}  {name} in the JupyterLite app"
@@ -389,5 +430,7 @@ if __name__ == "__main__":
     parser.add_argument("--site", default=str(HERE / "_output"))
     parser.add_argument("--lab", nargs="+", default=[], metavar="NAME")
     parser.add_argument("--gif", action="store_true")
+    parser.add_argument("--timeout", type=int, default=900, metavar="S",
+                        help="seconds for all the cells of a notebook")
     a = parser.parse_args()
-    asyncio.run(main(a.site, a.lab, a.gif))
+    asyncio.run(main(a.site, a.lab, a.gif, a.timeout))

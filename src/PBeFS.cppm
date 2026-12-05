@@ -180,7 +180,7 @@ using PBeFS_di_unipi_it::DeferredDomain;
 using PBeFS_di_unipi_it::DistanceDomain;
 using PBeFS_di_unipi_it::Domain;
 using PBeFS_di_unipi_it::EdgeDomain;
-using PBeFS_di_unipi_it::EventDomain;
+using PBeFS_di_unipi_it::EventSource;
 using PBeFS_di_unipi_it::FeatureDomain;
 using PBeFS_di_unipi_it::FeatureGroupDomain;
 using PBeFS_di_unipi_it::FeatureTransitionDomain;
@@ -346,6 +346,9 @@ using PBeFS_di_unipi_it::MissionariesCannibals;
 
 // astar/Modifications.h
 using PBeFS_di_unipi_it::DomainSubject;
+using PBeFS_di_unipi_it::EventLog;
+using PBeFS_di_unipi_it::domain_commutes;
+using PBeFS_di_unipi_it::domain_commutes_v;
 
 // astar/MultiAStar.h
 using PBeFS_di_unipi_it::MultiAStar;
@@ -836,6 +839,7 @@ using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
 
 // core/ModelEvents.h
+using PBeFS_di_unipi_it::CommutingRuns;
 using PBeFS_di_unipi_it::DomainModifications;
 using PBeFS_di_unipi_it::EdgeCostChanged;
 using PBeFS_di_unipi_it::EdgeCostLowered;

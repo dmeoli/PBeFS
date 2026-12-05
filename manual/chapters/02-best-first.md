@@ -269,7 +269,7 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:170`][AStar.h:170]) is
+The class template `AStar< D , Open >` ([`AStar.h:195`][AStar.h:195]) is
 constructed from the domain, which must outlive it, and from the
 `SearchOptions` of [`Solution.h:191`][Solution.h:191]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
@@ -293,7 +293,7 @@ status is `solved`.
 
 The OPEN list `Open` defaults to the bucket queue (`BucketOpenList`) for
 integer costs and to the heap (`HeapOpenList`) otherwise. The function `astar(
-domain , open , options )` ([`AStar.h:362`][AStar.h:362]) chooses it at run
+domain , open , options )` ([`AStar.h:314`][AStar.h:314]) chooses it at run
 time by an `OpenKind`, i.e., `automatic` (the default of the class), `heap`,
 `buckets` or `heap_low_g` (the heap whose ties go to the smaller $g$, of
 [Chapter 6](06-bounded-suboptimal.md#ch-6)); for a domain whose costs are not
@@ -380,8 +380,9 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:201`][AStar.h:201]) with all
-of them. Its expansion is split in two passes. The first one obtains from the
+also give the loop that `AStar::solve()` runs (the step of
+[`Engine.h:193-231`][Engine.h:193-231] with the policies of
+[`GraphPolicies.h`][GraphPolicies.h]) with all of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
 i.e., it has the processor start loading that slot into its cache; the second
@@ -432,6 +433,34 @@ line 9 the flag *expanded* of [`Node.h:87`][Node.h:87]; the path of line 10 is
 rebuilt by `trace_path` ([`Node.h:216`][Node.h:216]). [Proposition
 2.17](02-best-first.md#prop-2-17) proves that Algorithm 2.3 does what Algorithm
 2.2 does, and what the node limit changes.
+
+### One engine for both families
+
+The loop of Algorithm 2.3 is not written in `AStar` itself: it is the step
+of `BestFirstEngine` of [`Engine.h`][Engine.h], the same step that the
+branch-and-bound of [Chapter 13](13-branch-and-bound.md#ch-13) runs, in which
+every difference between the two families is a *policy*, i.e., a type chosen by
+the search. The step is: absorb the nodes handed over while the search runs
+(none for A$^*$), drop the stale entries at the top once an incumbent is known,
+end when OPEN is empty or no entry can improve the incumbent, test the
+limits that come before the selection, select an entry and drop it if
+stale, decide what happens to the selected node (`Eval`: A$^*$ closes it,
+counts its expansion and tests the goal, which ends the search), generate
+and admit its children (`Children`, with the lookups in CLOSED of
+`Closed`), and test the limits that come after the expansion. A$^*$ is the
+engine with the policies of [`GraphPolicies.h`][GraphPolicies.h]: `GraphOpen`
+over the OPEN list of the search, `TableClosed` over the `NodePool` and the
+table of CLOSED, the eager `GraphEval`, the two-phase `GraphChildren`, the rule
+of the weight (`GraphRule`), the goal as incumbent (`GraphIncumbent`) and the
+node limit on the stored nodes after the expansion (`GraphLimits`). A
+policy that does nothing (`NoFeed`, `NoShared`, `NoReport`, `NoKeep`) is an
+empty type, so that A$^*$ pays nothing for what the branch-and-bound needs,
+and every policy is built in place from a `GraphConfig` (the domain, the
+options, the rule, the observer and the worker); the engine expands the
+same nodes in the same order as the loop it replaces, and every counter of
+the searches of this chapter is unchanged.
+The model of the search is `DomainModel< const D >`
+([§1.5](01-introduction.md#sec-1-5)).
 
 ### A trace
 
@@ -2272,8 +2301,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:215`][AStar.h:215]) and read before it
-returns ([`AStar.h:326`][AStar.h:326]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:253`][AStar.h:253]) and read before it
+returns ([`AStar.h:289`][AStar.h:289]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2534,10 +2563,9 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:170]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L170
-[AStar.h:201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L201
-[AStar.h:215]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L215
-[AStar.h:326]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L326
+[AStar.h:195]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L195
+[AStar.h:253]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L253
+[AStar.h:289]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L289
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2545,9 +2573,12 @@ a path that is not optimal.
 [Domain.h:329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L329
 [Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
+[Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
+[Engine.h:193-231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L193-L231
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [files.cpp:623]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp#L623
+[GraphPolicies.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GraphPolicies.h
 [GreedySearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GreedySearch.h
 [IteratedSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IteratedSearch.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h

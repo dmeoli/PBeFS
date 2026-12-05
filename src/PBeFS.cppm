@@ -252,6 +252,17 @@ using PBeFS_di_unipi_it::GBFHS;
 using PBeFS_di_unipi_it::bibfs;
 using PBeFS_di_unipi_it::gbfhs;
 
+// astar/GraphPolicies.h
+using PBeFS_di_unipi_it::GraphChildren;
+using PBeFS_di_unipi_it::GraphConfig;
+using PBeFS_di_unipi_it::GraphEval;
+using PBeFS_di_unipi_it::GraphIncumbent;
+using PBeFS_di_unipi_it::GraphLimits;
+using PBeFS_di_unipi_it::GraphOpen;
+using PBeFS_di_unipi_it::GraphPolicies;
+using PBeFS_di_unipi_it::GraphRule;
+using PBeFS_di_unipi_it::TableClosed;
+
 // astar/GreedySearch.h
 using PBeFS_di_unipi_it::GreedyEvaluation;
 using PBeFS_di_unipi_it::GreedyNode;
@@ -839,6 +850,14 @@ using PBeFS_di_unipi_it::SubgraphIsomorphism;
 // bnb/UTS.h
 using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
+
+// core/Engine.h
+using PBeFS_di_unipi_it::BestFirstEngine;
+using PBeFS_di_unipi_it::NoFeed;
+using PBeFS_di_unipi_it::NoKeep;
+using PBeFS_di_unipi_it::NoReport;
+using PBeFS_di_unipi_it::NoShared;
+using PBeFS_di_unipi_it::Verdict;
 
 // core/ModelEvents.h
 using PBeFS_di_unipi_it::CommutingRuns;

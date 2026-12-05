@@ -114,6 +114,10 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
+#include "PBeFS/astar/GraphPolicies.h"
+
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/NodeTable.h"
@@ -240,155 +244,51 @@ class AStar {
 
  private:
 
- /// the search with the rules of w [see Weight and UnitWeight]
+ /// the search with the rules of w [see Weight and UnitWeight]: the
+ /// BestFirstEngine with the policies of a graph search [see
+ /// GraphPolicies.h], whose root is pushed here and whose solution is read
+ /// from its incumbent
 
  template< class W >
  [[nodiscard]] SolutionT run( const W & w ) const
  {
+  using Pol = GraphPolicies< D , Open , S , W , Observer >;
   Stopwatch clock;
   Observer & obs = f_obs.get( "AStar" );
   obs.on_start( 1 );
   SolutionT sol;
   SearchStats & st = sol.stats;
-  NodePool< NodeT > pool;
-  Table table( f_options.expected_nodes
-               ? Table::slots_for( f_options.expected_nodes ) : 1024 , pool );
-  Open open;
-  std::size_t open_peak = 1;               // the largest size of OPEN
-  std::vector< Kid > kids;                 // the successors of a node
-  const auto path = [ & ]( const NodeT * goal ) {
-   return( path_to( f_domain , goal , [ & ]( const State & s ) {
-    return( table.find( s , f_domain.hash( s ) ) );
-    } ) );
-   };
+  const GraphConfig< D , W , Observer > c{ f_domain , f_options , w , obs };
+  BestFirstEngine< DomainModel< const D > , Pol > e( c , st );
 
   const State s0 = f_domain.initial_state();
-  NodeT * root = table.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
-   NodeT * n = pool.allocate();
-   *n = make_node< NodeT >( s0 , Cost( 0 ) ,
-                            Cost( f_domain.heuristic( s0 ) ) , nullptr );
-   return( n );
+  NodeT * root = e.closed.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
+   return( make_node< NodeT >( s0 , Cost( 0 ) ,
+                               Cost( f_domain.heuristic( s0 ) ) , nullptr ) );
    } ).first;
-  open.push( root , root->g , w.key( root->g , root->h ) );
-  obs.on_open_push( 0 , open.size() );
-  NodeT * best = nullptr;                  // the incumbent goal, if any
+  e.open.push( root , root->g , w.key( root->g , root->h ) );
 
-  for( ; ; ) {
-   if( best ) {                            // line 4'
-    while( ! open.empty() && open.top().stale() ) {
-     ( void ) open.pop();
-     obs.on_open_pop( 0 , open.size() );
-     }
-    if( open.empty() || ! w.live( open.top_f() , best->g ) ) {
-     sol.status = Status::solved;
-     sol.bound = f_w.lower_bound( best->g );
-     sol.path = path( best );
-     sol.cost = std::min( best->g ,
-                          Cost( path_cost( f_domain , sol.path ) ) );
-     break;
-     }
-    }
-   if( open.empty() )
-    break;
-   const OpenEntry< NodeT > e = open.pop();
-   obs.on_open_pop( 0 , open.size() );
-   if( e.stale() )
-    continue;
-
-   NodeT * n = e.node;
-   n->closed = true;
-   ++st.expanded;
-   if( n->expanded )
-    ++st.reexpanded;
-   n->expanded = true;
-   if constexpr( observes< Observer > )
-    with_parent_state( f_domain , *n , [ & ]( const State * ps ) {
-     obs.on_expand( 0 , n->state , n->g , n->h , w.key( n->g , n->h ) , ps );
-     } );
-
-   if( f_domain.is_goal( n->state ) ) {
-    obs.on_solution( 0 , n->g );
+  const Outcome o = e.run();
+  if( o != Outcome::optimal )
+   sol.status = o;
+  else
+   if( NodeT * goal = e.inc.solution() ) {
     sol.status = Status::solved;
-    sol.bound = f_w.lower_bound( n->g );
-    sol.path = path( n );
-    sol.cost = std::min( n->g , Cost( path_cost( f_domain , sol.path ) ) );
-    break;
-    }
-
-   // first the successors, with the slots of their lookups prefetched,
-   // then the lookups, whose cache misses thus overlap
-   kids.clear();
-   const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
-                           std::uint8_t op ) {
-    const std::uint64_t hash = f_domain.hash( t );
-    table.prefetch( hash );
-    kids.push_back( Kid{ t , c , ht , hash , op } );
-    };
-   for_each_child( f_domain , n->state , n->h , n->op , kid );
-   st.generated += kids.size();
-   for( const Kid & k : kids ) {
-    const Cost g = n->g + k.c;
-    obs.on_generate( 0 , k.s , & n->state , g , k.h );
-    auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
-     NodeT * x = pool.allocate();
-     *x = make_node< NodeT >( k.s , g , k.h , n , k.op );
-     return( x );
+    sol.bound = f_w.lower_bound( goal->g );
+    sol.path = path_to( f_domain , goal , [ & ]( const State & s ) {
+     return( e.closed.find( s , f_domain.hash( s ) ) );
      } );
-    if( fresh ) {
-     open.push( m , g , w.key( g , k.h ) );
-     obs.on_open_push( 0 , open.size() );
-     }
-    else
-     if( w.improves( m->g , g , m->closed ,
-                     [ & ] { return( n->h ); } , k.h ) ) {
-      m->g = g;           // a cheaper path: reopen
-      set_parent( *m , n , k.op );
-      m->closed = false;
-      open.push( m , g , w.key( g , k.h ) );
-      obs.on_open_push( 0 , open.size() );
-      }
-     else {
-      ++st.duplicates;
-      obs.on_duplicate( 0 , k.s , g );
-      continue;
-      }
-    if( f_options.goal_at_generation && ( k.h == Cost( 0 ) ) &&
-        ( ( ! best ) || ( m->g < best->g ) ) && f_domain.is_goal( k.s ) ) {
-     best = m;
-     ++st.goals_generated;
-     obs.on_solution( 0 , m->g );
-     }
+    sol.cost = std::min( goal->g , Cost( path_cost( f_domain , sol.path ) ) );
     }
 
-   open_peak = std::max( open_peak , open.size() );
-
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
-    break;
-    }
-   }
-
-  st.stored = pool.size();
-  st.bytes = pool.bytes() + table.bytes() +
-             open_peak * open_entry_bytes< Open >();
+  st.stored = e.closed.stored();
+  st.bytes = e.closed.bytes() + e.open.bytes();
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
   }
-
- /// the closed list
- using Table = closed_table_t< NodeT , S >;
-
- /// a successor: its state, the cost of its edge, its h, its hash
- struct Kid {
-  State s;
-  Cost c;
-  Cost h;
-  std::uint64_t hash;
-  std::uint8_t op;
-  };
 
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options

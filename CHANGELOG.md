@@ -1196,6 +1196,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shift (or no correction), summing the shifts, and keeps apart those with
   a correction of each node, whose closures it no longer nests;
   BasicFlowshop::set_time() tells its constant correction as a shift
+- AStar runs on BestFirstEngine of core/Engine.h, the one step of
+  best-first search whose differences between the families are policies
+  (Open, Closed, Eval, Children, Rule, Inc, Keep, Limits, Feed, Shared,
+  Report), with the policies of a graph search of
+  astar/GraphPolicies.h (GraphOpen, TableClosed, GraphEval,
+  GraphChildren, GraphRule, GraphIncumbent, GraphLimits); its template
+  parameters, its behavior and every counter unchanged; section 2.3 of
+  the manual
 - one outcome for the searches of both families: Outcome in core/Result.h,
   of which Status and BBStatus are aliases, with the names of both
   families (solved and optimal, unsolvable and infeasible) and time_limit

@@ -199,6 +199,7 @@ static const std::vector< Case > cases = {
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,
  { "idastar" , "-" , test_idastar } ,
  { "bfs" , "-" , test_bfs } ,
+ { "factory" , "-" , test_factory } ,
  { "batch" , "-" , test_batch } ,
  { "ddd" , "-" , test_ddd } ,
  { "idd" , "-" , test_idd } ,

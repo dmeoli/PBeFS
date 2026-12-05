@@ -97,6 +97,8 @@
 
 #include "PBeFSConfig.h"
 
+#include "PBeFS/Factory.h"
+
 #include "PBeFS/astar/AStar.h"
 
 #include "PBeFS/astar/AutoDistribution.h"
@@ -1537,6 +1539,7 @@ template< class Executor >
 void test_tds( const std::string & );
 template< class Executor >
 void test_multi( const std::string & );
+void test_factory( const std::string & );
 
 // [see planning.cpp]
 void test_planning( const std::string & );

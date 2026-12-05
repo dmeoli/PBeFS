@@ -207,6 +207,29 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
 
  };  // end( struct( BasicParallelBBOptions ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of BasicParallelBBOptions [see Params.h]
+
+template< class V >
+struct params< BasicParallelBBOptions< V > > {
+ using O = BasicParallelBBOptions< V >;
+ static constexpr auto table = std::tuple(
+  param( "round" , &O::round , "the nodes of a deterministic round" ) ,
+  param( "split" , &O::split , "the nodes of the sampling of SelfSplit" ) ,
+  param( "split_dive" , &O::split_dive , "SelfSplit samples by dives" ) ,
+  param( "split_shared" , &O::split_shared ,
+         "SelfSplit shares the incumbent" ) ,
+  param( "spawn_depth" , &O::spawn_depth ,
+         "the depth above which a skeleton spawns" ) ,
+  param( "budget" , &O::budget , "the backtracks before a spawn" ) ,
+  param( "steal_all" , &O::steal_all , "a steal takes all the tasks" ) ,
+  param( "discrepancy" , &O::discrepancy ,
+         "the ordered tasks by discrepancy" ) ,
+  param( "indexed" , &O::indexed , "the tasks as paths of indices" ) ,
+  param( "race_nodes" , &O::race_nodes , "the nodes of each racer" ) );
+ using bases = std::tuple< BasicBBOptions< V > , ParallelParams >;
+ };
+
 /// the options of the parallel B&B with values of type double
 using ParallelBBOptions = BasicParallelBBOptions<>;
 

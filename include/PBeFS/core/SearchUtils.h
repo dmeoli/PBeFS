@@ -62,6 +62,8 @@
 
 #include "ADS/parallel/ThreadPool.h"
 
+#include "PBeFS/core/Params.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -123,6 +125,21 @@ struct ParallelParams {
   }
 
  };  // end( struct( ParallelParams ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of ParallelParams [see Params.h]
+
+template<>
+struct params< ParallelParams > {
+ using O = ParallelParams;
+ static constexpr auto table = std::tuple(
+  param( "threads" , &O::threads , "the number of workers" ) ,
+  param( "batch" , &O::batch , "the nodes packed in a message" ) ,
+  param( "flush_period" , &O::flush_period ,
+         "the steps between flushes of the outboxes" ) ,
+  param( "seed" , &O::seed , "the seed of the draws of a search" ) );
+ using bases = std::tuple<>;
+ };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers f( 0 ) , ... , f( p - 1 ) at once on an Executor

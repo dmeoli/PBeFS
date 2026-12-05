@@ -34,6 +34,8 @@
 
 #include "PBeFS/core/Result.h"
 
+#include "PBeFS/core/Params.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -275,6 +277,25 @@ struct SearchOptions {
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of SearchOptions [see Params.h]
+
+template<>
+struct params< SearchOptions > {
+ using O = SearchOptions;
+ static constexpr auto table = std::tuple(
+  param( "node_limit" , &O::node_limit , "the most expansions (0: none)" ) ,
+  param( "expected_nodes" , &O::expected_nodes ,
+         "the nodes expected, to size the tables" ) ,
+  param( "weight" , &O::weight , "the weight w of f = g + w h" ) ,
+  param( "drop_duplicates" , &O::drop_duplicates ,
+         "no reopening of the closed states" ) ,
+  param( "anytime" , &O::anytime , "go on after the first goal" ) ,
+  param( "goal_at_generation" , &O::goal_at_generation ,
+         "a goal is taken when generated" ) );
+ using bases = std::tuple<>;
+ };
 
 /*--------------------------------------------------------------------------*/
 

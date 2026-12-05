@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:247-320`][HDAStar.h:247-320], where they come with their bodies,
+[`HDAStar.h:269-342`][HDAStar.h:269-342], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -72,7 +72,7 @@ outlives it by `set_executor()`, which saves the start of the threads at each
 search; otherwise, `solve()` builds one of $p$ threads. The options are a
 `ParallelOptions`, i.e., the options of the sequential search plus the
 parameters of the parallel ones
-([`SearchUtils.h:105-122`][SearchUtils.h:105-122]). These are the number $p$ of
+([`SearchUtils.h:107-124`][SearchUtils.h:107-124]). These are the number $p$ of
 workers (`threads`, 1 by default), the number of nodes packed in a message
 (`batch`, 64), the number of expansions between two flushes of the outboxes
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
@@ -1508,7 +1508,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:419`][HDAStar.h:419]
+  each worker is aligned to a cache line ([`HDAStar.h:441`][HDAStar.h:441]
   and `:353`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1756,8 +1756,8 @@ hand-made projection.
 [Domain.h:401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L401
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:247-320]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L247-L320
-[HDAStar.h:419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L419
+[HDAStar.h:269-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L269-L342
+[HDAStar.h:441]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L441
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
@@ -1766,7 +1766,7 @@ hand-made projection.
 [HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L503
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:105-122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L105-L122
+[SearchUtils.h:107-124]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L107-L124
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:417-502]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L417-L502
 [SlidingTile.h:442-453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L442-L453

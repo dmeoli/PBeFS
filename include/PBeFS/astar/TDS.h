@@ -110,6 +110,15 @@ struct TDSOptions : public ParallelOptions , public DeepeningOptions {
  };  // end( struct( TDSOptions ) )
 //! [more-parallel-schemes-sig-tds-options]
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of TDSOptions [see Params.h]
+
+template<>
+struct params< TDSOptions > {
+ static constexpr auto table = std::tuple<>();
+ using bases = std::tuple< ParallelOptions , DeepeningOptions >;
+ };
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- CLASS TDS --------------------------------*/
 /*--------------------------------------------------------------------------*/

@@ -116,6 +116,15 @@ struct IDAOptions : public SearchOptions , public DeepeningOptions {
 
  };  // end( struct( IDAOptions ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of IDAOptions [see Params.h]
+
+template<>
+struct params< IDAOptions > {
+ static constexpr auto table = std::tuple<>();
+ using bases = std::tuple< SearchOptions , DeepeningOptions >;
+ };
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS IDAStar ------------------------------*/
 /*--------------------------------------------------------------------------*/

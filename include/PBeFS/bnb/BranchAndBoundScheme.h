@@ -4,10 +4,10 @@
 /** @file
  * Header file for the choice of the Branch-and-Bound (B&B) by its scheme:
  * BBScheme names the searches of the core of PBeFS, bb_scheme() reads it
- * from its name (e.g., from a file of parameters), and
- * parallel_branch_and_bound() runs the search of the scheme of the options
- * on a runtime, so that a caller chooses the search by a value rather than
- * by a type. The master-worker farm and the B&B over MPI, which build their
+ * from its name (e.g., from a file of parameters), with_scheme() builds
+ * the search of a scheme and passes it to a continuation, and
+ * parallel_branch_and_bound() runs it on a runtime, so that a caller
+ * chooses the search by a value rather than by a type. The master-worker farm and the B&B over MPI, which build their
  * workers and their channels themselves, are not among them, and they are
  * used by their own classes [see FarmBranchAndBound.h and
  * MPIBranchAndBound.h].
@@ -39,6 +39,8 @@
 #include <string>
 
 #include <string_view>
+
+#include <type_traits>
 
 #include <utility>
 
@@ -123,6 +125,69 @@ namespace detail {
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// k( b ) on the search b of the problem by the scheme s on the given
+/// runtime, with the given options (but for o.race), and its result: the
+/// caller sets on b an observer, an executor or a feed before its solve(),
+/// as parallel_branch_and_bound() does; throws std::invalid_argument for
+/// the scheme multiqueue if the values are not atomic with no lock [see
+/// MultiQueueValue]
+
+template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          class Observer = NullObserver , class K >
+decltype( auto ) with_scheme( const P & problem , BBScheme s ,
+                              const BasicParallelBBOptions< bb_value_t< P > > &
+                               o , K && k )
+{
+ const auto run = [ & ]< class S >( std::type_identity< S > ) ->
+  decltype( auto ) {
+  S b( problem , o );
+  return( k( b ) );
+  };
+ const auto skeleton = [ & ]( BBRule r ) -> decltype( auto ) {
+  SkeletonBranchAndBound< P , Executor , Observer > b( problem , r , o );
+  return( k( b ) );
+  };
+ switch( s ) {
+  case( BBScheme::sequential ):
+   return( run( std::type_identity< BranchAndBoundSearch< P , Observer > >{}
+                ) );
+  case( BBScheme::shared ):
+   return( run( std::type_identity< SharedBranchAndBound< P , Executor ,
+                                                          Observer > >{} ) );
+  case( BBScheme::distributed ):
+   return( run( std::type_identity< DistributedBranchAndBound< P , Executor ,
+                                                            Observer > >{} ) );
+  case( BBScheme::deterministic ):
+   return( run( std::type_identity< DeterministicBranchAndBound< P ,
+                                                Executor , Observer > >{} ) );
+  case( BBScheme::selfsplit ):
+   return( run( std::type_identity< SelfSplitBranchAndBound< P , Executor ,
+                                                            Observer > >{} ) );
+  case( BBScheme::multiqueue ):
+   if constexpr( MultiQueueValue< bb_value_t< P > > )
+    return( run( std::type_identity< MultiQueueBranchAndBound< P , Executor ,
+                                                            Observer > >{} ) );
+   else
+    throw( std::invalid_argument( "with_scheme: the scheme multiqueue "
+                                  "needs values atomic with no lock" ) );
+  case( BBScheme::depth_bounded ):
+   return( skeleton( BBRule::depth_bounded ) );
+  case( BBScheme::budget ):
+   return( skeleton( BBRule::budget ) );
+  case( BBScheme::stack_stealing ):
+   return( skeleton( BBRule::stack_stealing ) );
+  case( BBScheme::ordered ):
+   return( skeleton( BBRule::ordered ) );
+  case( BBScheme::affinity ):
+   return( run( std::type_identity< AffinityBranchAndBound< P , Executor ,
+                                                            Observer > >{} ) );
+  default:
+   return( run( std::type_identity< StealingBranchAndBound< P , Executor ,
+                                                            Observer > >{} ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the B&B of the problem by the scheme s on the given runtime, with the
 /// given options, from the given nodes [see BranchAndBoundSearch::solve()]
 /// or from the root if none, after a race of the settings of o.race if
@@ -160,7 +225,7 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
            return( parallel_branch_and_bound< P , Executor >( q , s , x ,
                                                 std::move( starts ) ) );
            } , std::move( seeds ) ) );
- const auto solve = [ & ]( auto && b ) {
+ const auto solve = [ & ]( auto & b ) {
   if constexpr( requires { b.set_feed( feed ); } )
    b.set_feed( feed );
   if constexpr( observes< Observer > &&
@@ -169,48 +234,7 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
     b.set_observer( *obs );
   return( seeds ? b.solve( std::move( *seeds ) ) : b.solve() );
   };
- const auto skeleton = [ & ]( BBRule r ) {
-  return( solve( SkeletonBranchAndBound< P , Executor , Observer >(
-                  problem , r , o ) ) );
-  };
- switch( s ) {
-  case( BBScheme::sequential ):
-   return( solve( BranchAndBoundSearch< P , Observer >( problem , o ) ) );
-  case( BBScheme::shared ):
-   return( solve( SharedBranchAndBound< P , Executor , Observer >( problem ,
-                                                                   o ) ) );
-  case( BBScheme::distributed ):
-   return( solve( DistributedBranchAndBound< P , Executor , Observer >(
-                   problem , o ) ) );
-  case( BBScheme::deterministic ):
-   return( solve( DeterministicBranchAndBound< P , Executor , Observer >(
-                   problem , o ) ) );
-  case( BBScheme::selfsplit ):
-   return( solve( SelfSplitBranchAndBound< P , Executor , Observer >( problem ,
-                                                                      o ) ) );
-  case( BBScheme::multiqueue ):
-   if constexpr( MultiQueueValue< bb_value_t< P > > )
-    return( solve( MultiQueueBranchAndBound< P , Executor , Observer >(
-                    problem , o ) ) );
-   else
-    throw( std::invalid_argument( "parallel_branch_and_bound: the scheme "
-                                  "multiqueue needs values atomic with no "
-                                  "lock" ) );
-  case( BBScheme::depth_bounded ):
-   return( skeleton( BBRule::depth_bounded ) );
-  case( BBScheme::budget ):
-   return( skeleton( BBRule::budget ) );
-  case( BBScheme::stack_stealing ):
-   return( skeleton( BBRule::stack_stealing ) );
-  case( BBScheme::ordered ):
-   return( skeleton( BBRule::ordered ) );
-  case( BBScheme::affinity ):
-   return( solve( AffinityBranchAndBound< P , Executor , Observer >( problem ,
-                                                                     o ) ) );
-  default:
-   return( solve( StealingBranchAndBound< P , Executor , Observer >( problem ,
-                                                                     o ) ) );
-  }
+ return( with_scheme< P , Executor , Observer >( problem , s , o , solve ) );
  }
 
 /*--------------------------------------------------------------------------*/

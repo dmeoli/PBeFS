@@ -88,6 +88,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sequential search runs, the GIF knapsack-bnb in the README, the tests
   test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
   manual
+- the parameters of the searches read by their names (core/Params.h): the
+  table params< O > of each options type (name, member and description,
+  those of its bases included), set_param(), read_params() on a file of
+  lines "name value" onto the defaults of O{} or, after a first line
+  "*base.txt +", onto a base file, with "relaxed" for a file shared by
+  searches of different options, and write_params(); the names normalized
+  by normalize_name(); the choice of a search by its name (Factory.h):
+  one list of the searches of a Domain with their names and options,
+  the schemes of BranchAndBoundScheme.h for a problem, search_by_name( m ,
+  name , params , k ), which passes the search, built with the observer
+  type of the call, to the continuation k, the options coming from a
+  ParamSource (a file and pairs name-value, e.g., the flags of a tool),
+  run_by_name(), search_names() and read_search_map(), which maps a model
+  to a search and its file of parameters; with_scheme(), the search of a
+  scheme passed to a continuation; the test factory, and section 1.6 of
+  the manual
 - the concepts of a model of a search in core/SearchModel.h: SearchModel
   (the nodes, the children, the values in a sense, the evaluator of a
   worker, the seeds of the first solve), TreeModel (no duplicates),

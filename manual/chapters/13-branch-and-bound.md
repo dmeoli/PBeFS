@@ -211,7 +211,7 @@ schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
 ([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:600`][BranchAndBound.h:600]), which holds the status
+([`BranchAndBound.h:649`][BranchAndBound.h:649]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
@@ -441,7 +441,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1512`][BranchAndBound.h:1512], or the function
+([`BranchAndBound.h:1561`][BranchAndBound.h:1561], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -524,13 +524,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1360`][BranchAndBound.h:1360]), which all the searches of
+([`BranchAndBound.h:1409`][BranchAndBound.h:1409]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:1043`][BranchAndBound.h:1043]), which keeps the least bound
+([`BranchAndBound.h:1092`][BranchAndBound.h:1092]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -927,7 +927,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:659`][BranchAndBound.h:659]), whose nodes are in an array
+([`BranchAndBound.h:708`][BranchAndBound.h:708]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -1130,7 +1130,7 @@ of a steal or a slot of a round. Since the incumbent is shared, each worker
 prunes by the value it sees, which may be older than the current one; we show
 in the following lemma that this is safe. The incumbent is an object of
 the class `BBIncumbent`
-([`ParallelBranchAndBound.h:232`][ParallelBranchAndBound.h:232]), i.e., the
+([`ParallelBranchAndBound.h:255`][ParallelBranchAndBound.h:255]), i.e., the
 `SharedIncumbent` of [§1.6](01-introduction.md#sec-1-6) whose payload is the
 node of the incumbent, and its two
 operations are lines 1 to 8 of the following algorithm. Lines 9 to 17 give
@@ -1163,7 +1163,7 @@ parallel searches).
 ```
 
 <a id="lem-13-12"></a>**Lemma 13.12** (The shared incumbent). In
-`BBIncumbent` ([`ParallelBranchAndBound.h:232`][ParallelBranchAndBound.h:232]),
+`BBIncumbent` ([`ParallelBranchAndBound.h:255`][ParallelBranchAndBound.h:255]),
 and in every `SharedIncumbent` ([`Incumbent.h:107`][Incumbent.h:107])
 between two calls of `reset()`, which are made while no worker runs, (i) the value never increases, (ii) each value it takes is the initial one or a
 feasible value offered by a worker, and (iii) the stored node is a node of the
@@ -1227,7 +1227,7 @@ searches in [Chapter 8](08-shared-memory.md#ch-8) and [Chapter
 9](09-hash-distributed.md#ch-9)). Also, one can stop each scheme at a node
 or time limit (LIMIT, lines 16 and 17 of Algorithm 13.6, i.e.,
 `detail::bb_limit()`,
-[`ParallelBranchAndBound.h:334`][ParallelBranchAndBound.h:334]), and the node
+[`ParallelBranchAndBound.h:357`][ParallelBranchAndBound.h:357]), and the node
 that a worker holds when it sees the limit becomes an open leaf. In all the
 searches the count $c$ is that of the evaluations, i.e., of the calls of
 PROCESS that reach line 18 (a node pruned at line 17 is not counted). In the
@@ -1298,7 +1298,7 @@ mostly in this distance.
 With depth-first and plunging, a worker of a parallel search goes on
 with one child of the node it processed without putting it in a queue
 (DIVE, lines 9 to 15 of Algorithm 13.6, i.e., `detail::bb_dive()`,
-[`ParallelBranchAndBound.h:309`][ParallelBranchAndBound.h:309]). With
+[`ParallelBranchAndBound.h:332`][ParallelBranchAndBound.h:332]). With
 depth-first it is the last child, which the queue would extract next anyway.
 With plunging it is the last child of least bound, if that bound is "close
 enough" to the least open bound bl that the worker knows. This is the least
@@ -1314,7 +1314,7 @@ set as a node held by the worker.
 ### The shared queue
 
 In the shared queue (`SharedBranchAndBound`,
-[`ParallelBranchAndBound.h:476`][ParallelBranchAndBound.h:476]) the workers
+[`ParallelBranchAndBound.h:499`][ParallelBranchAndBound.h:499]) the workers
 extract the nodes from one queue under a lock $L$, evaluate and branch them
 outside of it, and push the children back under it, as the workers of SPA$^*$
 do with the states of A$^*$ ([Chapter 8](08-shared-memory.md#ch-8)), except
@@ -1711,7 +1711,7 @@ $\square$
 ### The distributed queues
 
 In the distributed queues (`DistributedBranchAndBound`,
-[`ParallelBranchAndBound.h:870`][ParallelBranchAndBound.h:870]) each worker has
+[`ParallelBranchAndBound.h:893`][ParallelBranchAndBound.h:893]) each worker has
 a queue $Q_i$ and sends each child, in batches, to the worker that owns it, as
 HDA$^*$ does with the states of A$^*$ ([Chapter
 9](09-hash-distributed.md#ch-9)). The owner of a node $m$ is $\mathrm{hash}(m)
@@ -2183,11 +2183,16 @@ solutions against the dynamic program.
 
 In order, the names are `sequential`, `shared`, `distributed`, `deterministic`,
 `selfsplit`, `stealing`, `multiqueue`, and the four rules of the skeletons of
-[§13.15](#sec-13-15), `depthbounded`, `budget`, `stackstealing` and `ordered`.
-An unknown name throws `std::invalid_argument`, and so does `multiqueue` when
+[§13.15](#sec-13-15), `depthbounded`, `budget`, `stackstealing` and `ordered`,
+and `affinity` ([§13.24](#sec-13-24)). An unknown name throws `std::invalid_argument`, and so does `multiqueue` when
 the values are not atomic with no lock. When the options list the settings of a
 race ([§13.16](#sec-13-16)), `parallel_branch_and_bound()` runs the race first
 and then goes on by the scheme of the call from the leaves of the winner.
+`with_scheme( problem , s , o , k )` builds the search of the scheme and calls
+`k` on it, so that the caller may give it an observer, an executor or a feed
+before it solves; `parallel_branch_and_bound()` is written on it, and so are
+`search_by_name()` and `run_by_name()` of [§1.6](01-introduction.md#sec-1-6),
+which take the scheme by its name and the options from a file of parameters.
 
 However, the farm, the search over MPI, the hubs of [§13.18](#sec-13-18) and
 the intervals of [§13.19](#sec-13-19) are not among the named schemes, and we
@@ -5207,10 +5212,10 @@ the parallel searches meet the order of "expensive" nodes.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1043]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1043
-[BranchAndBound.h:1360]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1360
+[BranchAndBound.h:1092]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1092
+[BranchAndBound.h:1409]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1409
 [BranchAndBound.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L142
-[BranchAndBound.h:1512]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1512
+[BranchAndBound.h:1561]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1561
 [BranchAndBound.h:180]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L180
 [BranchAndBound.h:213]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L213
 [BranchAndBound.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L255
@@ -5219,8 +5224,8 @@ the parallel searches meet the order of "expensive" nodes.
 [BranchAndBound.h:327]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L327
 [BranchAndBound.h:360]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L360
 [BranchAndBound.h:455]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L455
-[BranchAndBound.h:600]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L600
-[BranchAndBound.h:659]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L659
+[BranchAndBound.h:649]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L649
+[BranchAndBound.h:708]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L708
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -5251,11 +5256,11 @@ the parallel searches meet the order of "expensive" nodes.
 [MultiQueueBranchAndBound.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L134
 [ParallelBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h
 [ParallelBranchAndBound.h:149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L149
-[ParallelBranchAndBound.h:232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L232
-[ParallelBranchAndBound.h:309]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L309
-[ParallelBranchAndBound.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L334
-[ParallelBranchAndBound.h:476]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L476
-[ParallelBranchAndBound.h:870]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L870
+[ParallelBranchAndBound.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L255
+[ParallelBranchAndBound.h:332]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L332
+[ParallelBranchAndBound.h:357]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L357
+[ParallelBranchAndBound.h:499]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L499
+[ParallelBranchAndBound.h:893]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L893
 [QAP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/QAP.h
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L199-L201

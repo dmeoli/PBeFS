@@ -508,6 +508,55 @@ struct BasicBBOptions {
  };  // end( struct( BasicBBOptions ) )
 //! [branch-and-bound-sig-options]
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of Selection [see Params.h]
+
+template<>
+struct enum_names< Selection > {
+ static constexpr std::array< std::string_view , 5 > names = {
+  "best_first" , "depth_first" , "breadth_first" , "best_estimate" ,
+  "plunging" };
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of BBMode [see Params.h]
+
+template<>
+struct enum_names< BBMode > {
+ static constexpr std::array< std::string_view , 3 > names = {
+  "optimize" , "decide" , "enumerate" };
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of BasicBBOptions [see Params.h]
+
+template< class V >
+struct params< BasicBBOptions< V > > {
+ using O = BasicBBOptions< V >;
+ static constexpr auto table = std::tuple(
+  param( "selection" , &O::selection , "the order of the open nodes" ) ,
+  param( "mode" , &O::mode , "optimize, decide or enumerate" ) ,
+  param( "target" , &O::target , "the value sought by decide" ) ,
+  param( "abs_gap" , &O::abs_gap , "the absolute tolerance on the gap" ) ,
+  param( "rel_gap" , &O::rel_gap , "the relative tolerance on the gap" ) ,
+  param( "plunge_gap" , &O::plunge_gap ,
+         "how far from the best bound a dive goes" ) ,
+  param( "incumbent" , &O::incumbent , "a known feasible value" ) ,
+  param( "node_limit" , &O::node_limit , "the most evaluated nodes" ) ,
+  param( "time_limit" , &O::time_limit , "the most seconds" ) ,
+  param( "keep_frontier" , &O::keep_frontier ,
+         "keep the leaves of the tree explored" ) ,
+  param( "keep_open_only" , &O::keep_open_only ,
+         "keep only the leaves left open" ) ,
+  param( "prune_level" , &O::prune_level ,
+         "the children come by their estimates" ) ,
+  param( "ties_by_depth" , &O::ties_by_depth ,
+         "the deeper node first among equal keys" ) ,
+  param( "bound_period" , &O::bound_period ,
+         "the nodes between two readings of the shared bound" ) );
+ using bases = std::tuple<>;
+ };
+
 /// the options of a B&B with values of type double
 using BBOptions = BasicBBOptions<>;
 

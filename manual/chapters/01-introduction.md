@@ -303,7 +303,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:73`][Solution.h:73]), which all the searches fill. They
+([`Solution.h:75`][Solution.h:75]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -899,7 +899,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:248`][Solution.h:248]), whose fields are those of
+([`Solution.h:250`][Solution.h:250]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. `Status` is the name, for the searches of a domain, of the
 enumeration `Outcome` of [`Result.h`][Result.h], which the B&B of
@@ -924,7 +924,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:248`][Solution.h:248]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:250`][Solution.h:250]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -939,7 +939,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:283`][Solution.h:283]), in Table 1.5. The first is a limit on the
+([`Solution.h:304`][Solution.h:304]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -974,8 +974,8 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:283`][Solution.h:283]) and of `ParallelParams`
-([`SearchUtils.h:105`][SearchUtils.h:105]): the name, the type, the
+([`Solution.h:304`][Solution.h:304]) and of `ParallelParams`
+([`SearchUtils.h:107`][SearchUtils.h:107]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -1038,7 +1038,7 @@ the states in batches of messages.
 ](../figures/introduction-executors.svg){#fig-1-8}
 
 Each search starts its workers through the function
-`run_workers( ex , p , f )` ([`SearchUtils.h:132`][SearchUtils.h:132]),
+`run_workers( ex , p , f )` ([`SearchUtils.h:149`][SearchUtils.h:149]),
 which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 
 **Algorithm 1.2** (Running the workers).
@@ -1056,7 +1056,7 @@ which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 ```
 
 Line 3 is the function `pin_worker( i )`
-([`SearchUtils.h:86`][SearchUtils.h:86]). If the environment variable
+([`SearchUtils.h:88`][SearchUtils.h:88]). If the environment variable
 `PBEFS_PIN` is set to a nonempty value other than `0`, it binds the
 thread to the $i$-th CPU (modulo their number) of the affinity mask of
 the process, where the system allows it, and otherwise it does nothing
@@ -1153,7 +1153,7 @@ in one, raised by `add( k )` when they are made or given away and lowered by
 `drop()` when they are done.
 
 We give the parameters of the parallel searches in `ParallelParams`
-([`SearchUtils.h:105`][SearchUtils.h:105], Table 1.5). Besides the number of
+([`SearchUtils.h:107`][SearchUtils.h:107], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
 states packed in a message and the number of steps (expansions or evaluations)
 between two flushes of an outbox that is not full. Also, the seed is that of
@@ -1178,8 +1178,8 @@ which must count the messages in flight, is described in [Chapter
 
 Two more helpers of [`SearchUtils.h`][SearchUtils.h] serve the
 reproducibility of the experiments. First, `random_unit`
-([`SearchUtils.h:317`][SearchUtils.h:317]) and `random_below`
-([`SearchUtils.h:326`][SearchUtils.h:326]) draw a real number in $[0,
+([`SearchUtils.h:334`][SearchUtils.h:334]) and `random_below`
+([`SearchUtils.h:343`][SearchUtils.h:343]) draw a real number in $[0,
 1)$ and an integer in $[0, n)$ directly from the words of
 `std::mt19937_64`, whose sequence the C++ standard fixes, instead of
 through the distributions of `<random>`, which differ between standard
@@ -1213,9 +1213,57 @@ which the library draws, i.e., the costs of the cells of a grid (at most
 255), the weights and the profits of a random knapsack, and the worker
 to which a node is sent, unless the range of a knapsack is chosen close
 to $2^{64}$. Finally, `Stopwatch`
-([`SearchUtils.h:336`][SearchUtils.h:336]) is the wall clock
+([`SearchUtils.h:353`][SearchUtils.h:353]) is the wall clock
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
+
+### Searches and parameters by name
+
+A program can also choose a search, and set its options, by names read at run
+time ([`Factory.h`][Factory.h] and [`Params.h`][Params.h]). Each options type
+`O` has a table of its parameters, `params< O >`, i.e., of the members that
+hold a value, each given by `param( name , &O::member , description )` as a
+`Param` (a
+number, a flag, a value of an enumeration such as `Selection`, whose names are
+those of `enum_names< E >`, or an optional value, written `none` when it is
+absent), the parameters of its bases included (thus `ParallelOptions` has
+those of `SearchOptions` and of `ParallelParams`); the callbacks and the
+vectors of settings, such as the schedule of PBNF or the racers of
+[§13.16](13-branch-and-bound.md#sec-13-16), are not parameters, and are set by
+the program. `set_param( o , name , value )` sets one of them from its text,
+`for_each_param( o , f )` passes each one to `f` with its value and its
+description, `write_params( o , out )` writes all of them, one line `name value # what it
+is` each, and `read_params( o , file )` reads such a file onto the defaults of
+the options, i.e., those of `O{}` (the tables hold no default of their own). A
+file whose first line is `*b +` is read onto the parameters of the
+file `b` (in the same directory), and its other lines change only what they
+name, so that a variant of a setting is written as the few lines in which it
+differs. A name that is not a parameter of the options is an error, unless the
+file has the line `relaxed`, as a file shared by searches of different options
+must; the names are compared in lower case and without spaces, hyphens and
+underscores (`normalize_name()`), so that `node-limit`, `NodeLimit` and
+`node_limit` are the same.
+
+The searches are in one list of types, each with its name and its options
+type: `astar`, `bfs`, `ida`, `rbfs`, `fringe`, `hda`, `spa`, `mqa`,
+`safepbnf` and `tds` for a `Domain` (`safepbnf` only for an `NBlockDomain`),
+and the schemes of [§13.10](13-branch-and-bound.md#sec-13-10) for a
+`BranchAndBound` problem. `search_by_name< M , X , Observer >( m , name , params ,
+k )` builds the search of the given name on the model `m`, on the executor type
+`X` and with the observer type `Observer` (the searches whose class takes no
+observer are built without it), and calls `k( s )` on it, since the type of
+the search depends on the name: `k` may give it an observer or an executor
+before it calls `s.solve()`. The options come from a `ParamSource`, i.e., a
+file of parameters, read onto the defaults, and then a list of pairs (name,
+value) set in their order, which is how a tool passes its flags, each under
+the name of the parameter of which it is an alias. `run_by_name( m , name ,
+params )` is the call whose continuation only solves, and returns a `Solution`
+for a `Domain` and a `BBSolution` for a problem; `search_names< M >()` lists the names, which
+are also in the message of an unknown name, and the tools print them in their
+help. Finally, `read_search_map( file )` reads a file of lines `model search
+[parameters]`, i.e., the search and the file of parameters chosen for each
+kind of model (a `SearchChoice` per model), so that a program that solves models of several kinds takes
+both choices from a file rather than from its code.
 
 ### Workers in turns
 
@@ -1554,6 +1602,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:675]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L675
 [Domain.h:698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [DomainModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DomainModel.h
+[Factory.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/Factory.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L150
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
@@ -1566,6 +1615,7 @@ returns the cost of A$^*$ on such grids.
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
+[Params.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Params.h
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PBeFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/PBeFS.h
 [Pools.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Pools.h
@@ -1575,17 +1625,17 @@ returns the cost of A$^*$ on such grids.
 [SearchModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchModel.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L105
-[SearchUtils.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L132
-[SearchUtils.h:317]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L317
-[SearchUtils.h:326]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L326
-[SearchUtils.h:336]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L336
-[SearchUtils.h:86]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L86
+[SearchUtils.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L107
+[SearchUtils.h:149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L149
+[SearchUtils.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L334
+[SearchUtils.h:343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L343
+[SearchUtils.h:353]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L353
+[SearchUtils.h:88]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L88
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L248
-[Solution.h:283]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L283
-[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
+[Solution.h:250]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L250
+[Solution.h:304]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L304
+[Solution.h:75]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L75
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

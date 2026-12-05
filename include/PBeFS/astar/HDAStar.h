@@ -155,6 +155,15 @@ namespace PBeFS_di_unipi_it
 struct ParallelOptions : public SearchOptions , public ParallelParams {
  };  // end( struct( ParallelOptions ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of ParallelOptions [see Params.h]
+
+template<>
+struct params< ParallelOptions > {
+ static constexpr auto table = std::tuple<>();
+ using bases = std::tuple< SearchOptions , ParallelParams >;
+ };
+
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS HDAOptions ----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -181,6 +190,19 @@ struct HDAOptions : public ParallelOptions {
 
  };  // end( struct( HDAOptions ) )
 //! [more-parallel-schemes-sig-hda-options]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of HDAOptions [see Params.h]
+
+template<>
+struct params< HDAOptions > {
+ using O = HDAOptions;
+ static constexpr auto table = std::tuple(
+  param( "sync_send" , &O::sync_send , "the messages sent at once" ) ,
+  param( "outsource" , &O::outsource ,
+         "the share of the expansions given to idle workers" ) );
+ using bases = std::tuple< ParallelOptions >;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS LockedChannelsOf -------------------------*/

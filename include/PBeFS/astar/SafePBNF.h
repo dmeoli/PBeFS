@@ -202,6 +202,19 @@ struct PBNFOptions : public ParallelOptions {
  };  // end( struct( PBNFOptions ) )
 //! [safepbnf-sig-options]
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of PBNFOptions [see Params.h]
+
+template<>
+struct params< PBNFOptions > {
+ using O = PBNFOptions;
+ static constexpr auto table = std::tuple(
+  param( "min_expansions" , &O::min_expansions ,
+         "the expansions in an nblock before leaving it" ) ,
+  param( "safe" , &O::safe , "Safe PBNF, with no livelock" ) );
+ using bases = std::tuple< ParallelOptions >;
+ };
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS SafePBNF -----------------------------*/
 /*--------------------------------------------------------------------------*/

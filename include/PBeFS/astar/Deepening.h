@@ -82,6 +82,8 @@
 
 #include "PBeFS/astar/Node.h"
 
+#include "PBeFS/core/Params.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -110,6 +112,19 @@ struct DeepeningOptions {
 
  };  // end( struct( DeepeningOptions ) )
 //! [memory-bounded-sig-deepeningoptions]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of DeepeningOptions [see Params.h]
+
+template<>
+struct params< DeepeningOptions > {
+ using O = DeepeningOptions;
+ static constexpr auto table = std::tuple(
+  param( "growth" , &O::growth , "the growth r of IDA*-CR (1: none)" ) ,
+  param( "optimal" , &O::optimal ,
+         "the iteration of a goal ends as a branch-and-bound" ) );
+ using bases = std::tuple<>;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CutoffHistogram --------------------------*/

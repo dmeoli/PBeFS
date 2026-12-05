@@ -54,6 +54,13 @@ export module pbefs;
 export namespace PBeFS_di_unipi_it
 {
 
+// Factory.h
+using PBeFS_di_unipi_it::SearchChoice;
+using PBeFS_di_unipi_it::read_search_map;
+using PBeFS_di_unipi_it::run_by_name;
+using PBeFS_di_unipi_it::search_by_name;
+using PBeFS_di_unipi_it::search_names;
+
 // astar/AStar.h
 using PBeFS_di_unipi_it::AStar;
 using PBeFS_di_unipi_it::astar;
@@ -770,6 +777,7 @@ using PBeFS_di_unipi_it::BBScheme;
 using PBeFS_di_unipi_it::bb_scheme;
 using PBeFS_di_unipi_it::bb_scheme_name;
 using PBeFS_di_unipi_it::parallel_branch_and_bound;
+using PBeFS_di_unipi_it::with_scheme;
 
 // bnb/DeterministicBranchAndBound.h
 using PBeFS_di_unipi_it::DeterministicBranchAndBound;
@@ -901,6 +909,18 @@ using PBeFS_di_unipi_it::TargetMoved;
 using PBeFS_di_unipi_it::search_effects_of;
 using PBeFS_di_unipi_it::search_effects_v;
 using PBeFS_di_unipi_it::tell_edge;
+
+// core/Params.h
+using PBeFS_di_unipi_it::Param;
+using PBeFS_di_unipi_it::ParamSource;
+using PBeFS_di_unipi_it::enum_names;
+using PBeFS_di_unipi_it::for_each_param;
+using PBeFS_di_unipi_it::normalize_name;
+using PBeFS_di_unipi_it::param;
+using PBeFS_di_unipi_it::params;
+using PBeFS_di_unipi_it::read_params;
+using PBeFS_di_unipi_it::set_param;
+using PBeFS_di_unipi_it::write_params;
 
 // core/Pools.h
 using PBeFS_di_unipi_it::ChoosingPool;

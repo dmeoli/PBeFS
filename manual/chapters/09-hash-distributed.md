@@ -285,6 +285,15 @@ it is never cheaper than the parent (cf. [§2.9](02-best-first.md#sec-2-9)). On
 the sliding-tile puzzles this typically saves about one successor out of three
 and, in HDA$^*$, its message as well.
 
+On a `DeferredDomain` ([§1.5](01-introduction.md#sec-1-5)), as A$^*$ does
+([§2.3](02-best-first.md#sec-2-3)), the successors travel with $h = 0$, which
+keeps the pruning of lines 12 and 20 valid (since $g' \ge z$ implies $g' + h
+\ge z$), and their owner computes $h$ at line 22, i.e., only for a state that
+its CLOSED list does not hold, once per state stored, and then prunes by it
+(since the next release). The evaluation
+thus moves to the owner, whose states are spread by the distribution as its
+expansions are; a dead end (a `DeadEndDomain`) is stored closed by its owner.
+
 ![Figure 9.1. One expansion of HDA$^*$ with three workers. Before
 (left), worker 0 takes $u$, the first node of its OPEN list; after
 (right), $u$ is closed, its successor $v_1$, which worker 0 owns, is in

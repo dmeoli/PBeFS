@@ -578,8 +578,12 @@ void test_planning_parallel( const std::string & data )
    check_plan( d , HDAStar< PlanningD , decltype( a ) , Executor >( d , a , o )
                    .solve() , opt , "HDA*[A]" + tag );
    const StateHashDistribution< PlanningD > h( d );
-   check_plan( d , HDAStar< PlanningD , decltype( h ) , Executor >( d , h , o )
-                   .solve() , opt , "HDA*[H]" + tag );
+   const auto rh = HDAStar< PlanningD , decltype( h ) , Executor >( d , h ,
+                                                                   o ).solve();
+   check_plan( d , rh , opt , "HDA*[H]" + tag );
+   // the owner of a state computes its heuristic once, when it stores it
+   check( rh.stats.evaluated == rh.stats.stored ,
+          "HDA*[H] evaluates only the new states" + tag );
    check_plan( d , FarmAStar< PlanningD , Executor >( d , o ).solve() , opt ,
                "FarmAStar" + tag );
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );

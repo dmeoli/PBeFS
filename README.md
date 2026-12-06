@@ -77,13 +77,13 @@ scramble of Rubik's cube solved by IDA* with three heuristics of pattern
 databases, the cube turning along the solution, the encodings of the
 tables against the nodes they save, and PIDA* on 4 workers.
 
-<img src="docs/images/8puzzle-race.gif" width="620"
+<img src="docs/images/8puzzle-race.gif" width="760"
      alt="A*, IDA* and HDA* on the 8-puzzle">
 
 The expansions of A*, IDA* and HDA* on the 8-puzzle, the frame of the board of
 HDA* coloured by the worker that expands it.
 
-<img src="docs/images/8puzzle-path.gif" width="480"
+<img src="docs/images/8puzzle-path.gif" width="475"
      alt="The solution path of A*">
 
 The solution path of A* on the 8-puzzle, with the moves of the blank.

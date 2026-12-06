@@ -1192,7 +1192,10 @@ node by its index in the binary tree of the decisions, and its
 of the capacity and of the profits, each solve giving also the counters of
 the repair and the leaves of the kept tree. The
 notebooks (in the directory
-notebooks) replay those traces with widgets; they run in Jupyter with a native
+notebooks) replay those traces with widgets, all laid out alike (a panel
+per search under its name, the counters of the step and of the run under
+each panel, a bar per search of the run so far, the legend, and a last
+frame that sums the run up in the same rows); they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
 the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
 `InterleavedExecutor` (the directory lite builds the site); the notebook

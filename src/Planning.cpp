@@ -288,7 +288,7 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
  const SASTask & t = *p_task;
  p_strips = std::make_shared< const StripsTask >( t );
  const std::size_t n = t.num_vars();
- if( t.ops.size() >= ( std::size_t( 1 ) << 32 ) )
+ if( std::uint64_t( t.ops.size() ) >= ( std::uint64_t( 1 ) << 32 ) )
   throw( std::invalid_argument( "PlanningBase: too many operators" ) );
 
  // the fields of the variables, none across two words

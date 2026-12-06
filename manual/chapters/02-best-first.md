@@ -433,6 +433,19 @@ rebuilt by `trace_path` ([`Node.h:216`][Node.h:216]). [Proposition
 2.17](02-best-first.md#prop-2-17) proves that Algorithm 2.3 does what Algorithm
 2.2 does, and what the node limit changes.
 
+On a `DeferredDomain` ([§1.5](01-introduction.md#sec-1-5)), pass 1 takes the
+successors from `for_each_successor_state`, without their $h$, and line 19
+computes $h(v)$ when it builds the node, i.e., only for a state not yet in
+CLOSED (since the next release); the counter `evaluated` counts these
+computations, one per node stored but $s_0$, instead of one per successor
+generated. A state that the heuristic proves a dead end (a `DeadEndDomain`)
+is stored closed, with $h = \infty$, and is neither pushed nor counted in
+`generated`, which are thus those of a domain whose `for_each_successor` drops
+it. The expansions do not change, since each node receives the same $h$ at the
+same point of the search; what changes is the number of evaluations, which
+matters when the heuristic costs far more than a move (e.g., LM-cut on the
+planning tasks of [Chapter 16](16-planning.md#ch-16)).
+
 ### A trace
 
 [Figure 2.2](02-best-first.md#fig-2-2) and [Figure

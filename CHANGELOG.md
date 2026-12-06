@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the concepts DeferredOperatorDomain (the successors without their
+  heuristic, with their operators and without the move back) and
+  DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and
+  heuristic_or_dead() for any Domain; Planning is both, and A* on a
+  DeferredDomain computes the heuristic only for the states not yet in
+  CLOSED (the counter evaluated), storing a dead end closed, with the same
+  expansions; lazy GBFS keeps the operators and drops the dead ends on such
+  a domain, and path_cost() of Planning no longer evaluates the states of
+  the path; the test planning checks the evaluations of A* with LM-cut, and
+  sections 1.5, 2.3 and 16.3 of the manual say so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash

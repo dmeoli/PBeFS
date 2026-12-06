@@ -248,6 +248,15 @@ void test_planning( const std::string & data )
   check( ok , "the expansions of A* with LM-cut on " + name );
   }
 
+ // A* computes the heuristic of a state only when it is new: once per node
+ // stored but the initial one, and fewer times than the states generated
+ for( const std::string name : { "blocks-6-2.sas" , "logistics-4-0.sas" } ) {
+  const auto r = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+  check( r.solved() && ( r.stats.evaluated + 1 == r.stats.stored ) &&
+         ( r.stats.evaluated < r.stats.generated ) ,
+         "A* evaluates only the new states on " + name );
+  }
+
  // the goal test at generation: with the blind heuristic A* expands
  // exactly the states closer than the optimum (counted by a breadth-first
  // search, the costs being 1), and without it at least as many

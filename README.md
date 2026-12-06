@@ -1431,7 +1431,9 @@ problems. A state packs the values of the variables into an array of W words of
 64 bits (`Planning< W >`), each variable in a field of the bits its range needs
 and none across two words. Successors are enumerated by a decision tree over
 the variables, as the successor generator of Fast Downward does, and the costs
-are those of the operators, or 1 for a task without metric.
+are those of the operators, or 1 for a task without metric. The successors may
+also come without their heuristic (the domain is a `DeferredOperatorDomain`),
+and A* then computes it only for the states that it has not stored yet.
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:

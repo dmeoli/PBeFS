@@ -391,6 +391,11 @@ state, and then it returns the constant `dead_end` (the largest `int`) of
 s )` returns the value of the heuristic of the options, `dead_end` included,
 while `heuristic( s )` returns 0 instead of `dead_end`, which keeps $f$ within
 the range of the bucket queues ([Chapter 3](03-data-structures.md#ch-3)).
+The domain is also a `DeferredOperatorDomain` and a `DeadEndDomain`
+([§1.5](01-introduction.md#sec-1-5), since the next release): A$^*$ takes the successors without their heuristic and
+computes it only for the states that it has not stored yet
+([§2.3](02-best-first.md#sec-2-3)), storing a dead end closed instead of not
+generating it, which changes no plan for the reason given below.
 
 <a id="prop-16-6"></a>**Proposition 16.6** (Dead ends). A successor that the
 heuristic proves a dead end is not generated, and this changes no plan. Hence

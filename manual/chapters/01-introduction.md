@@ -732,7 +732,9 @@ the chapter that describes each one.
 | `PartialExpansionDomain` | `for_each_successor_delta( s , h , op , δ , f )` | EPEA$^*$ ([§4.9](04-memory-bounded.md#sec-4-9)) |
 | `MultiHeuristicDomain` | `num_heuristics()`, `heuristic( s , i )` | the greedy searches ([§2.12](02-best-first.md#sec-2-12)) |
 | `PreferredDomain` | `preferences( s )` | the greedy searches, EHC ([§2.12](02-best-first.md#sec-2-12), [§2.13](02-best-first.md#sec-2-13)) |
-| `DeferredDomain` | `for_each_successor_state( s , f )` | lazy GBFS ([§2.12](02-best-first.md#sec-2-12)) |
+| `DeferredDomain` | `for_each_successor_state( s , f )` | A$^*$ ([§2.3](02-best-first.md#sec-2-3)), lazy GBFS ([§2.12](02-best-first.md#sec-2-12)) |
+| `DeferredOperatorDomain` | `for_each_successor_state( s , op , f )` | the same, skipping the move back ([§2.9](02-best-first.md#sec-2-9)) |
+| `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `RelevantFeatureDomain` | `for_each_relevant_feature( s , f )` | BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `DistanceDomain` | `distance( s )` | the focal searches ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
@@ -797,10 +799,19 @@ We now describe them in the order of the table.
 *  `DeferredDomain` gives, by `for_each_successor_state( s , f )`, the
   successors $t$ of $s$ with the costs of their edges, as `f( t , c )`, without
   computing $h(t)$. GBFS with deferred (lazy) evaluation then computes $h$ only
-  for the states that it selects [[97]](Z-bibliography.md#ref-97), which pays
-  when the heuristic costs far more than a move, as in planning. No domain of
-  the library implements it, since their heuristics cost no more than a move,
-  and the test `gbfs` wraps the 15-puzzle in one to count the evaluations.
+  for the states that it selects [[97]](Z-bibliography.md#ref-97), and A$^*$
+  only for the states that it has not yet stored
+  ([§2.3](02-best-first.md#sec-2-3)), which pays when the heuristic costs far more than a move, as in planning
+  (since the next release). A `DeferredOperatorDomain` also gives, by
+  `for_each_successor_state( s , op , f )`, the successors with their
+  operators, as `f( t , c , op_t )`, without the move back to the parent
+  ([§2.9](02-best-first.md#sec-2-9)), and a `DeadEndDomain` gives by
+  `heuristic_or_dead( s )` the heuristic, or `infinite_cost()` when it proves
+  that no goal is reachable from $s$, which the searches that evaluate the
+  successors themselves then drop. The planning domain of
+  [Chapter 16](16-planning.md#ch-16) is all three; no other domain of the
+  library is, since their heuristics cost no more than a move, and the test
+  `gbfs` wraps the 15-puzzle in a `DeferredDomain` to count the evaluations.
 *  `GoalFeatureDomain` is a `FeatureDomain` whose goal is a conjunction of
   features, enumerated by `for_each_goal_feature( f )`: a state is a goal if
   and only if it has all of them. The serialized width search achieves them one

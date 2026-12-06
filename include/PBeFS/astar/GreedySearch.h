@@ -1115,7 +1115,7 @@ class GreedySearch {
    bool expand = false;
    if( fresh ) {
     const Cost h = cur.known ? cur.h
-                             : Cost( f_domain.heuristic( cur.state ) );
+                             : heuristic_or_dead( f_domain , cur.state );
     if( evaluate( r , n , h , hash , st ) && ! pruned( n->g , n->h ) )
      expand = true;
     else
@@ -1184,9 +1184,10 @@ class GreedySearch {
  void lazy_children( Run & r , const NodeT * n , SearchStats & st ) const {
   if constexpr( DeferredDomain< D > ) {
    r.kids.clear();
-   f_domain.for_each_successor_state( n->state , [ & ]( const State & t ,
-                                                        Cost c ) {
-    r.kids.push_back( Kid{ t , c , Cost( 0 ) , no_op , false } );
+   for_each_deferred_child( f_domain , n->state , n->op ,
+                            [ & ]( const State & t , Cost c ,
+                                   std::uint8_t op ) {
+    r.kids.push_back( Kid{ t , c , Cost( 0 ) , op , false } );
     } );
    st.generated += r.kids.size();
    arrange( r , n );

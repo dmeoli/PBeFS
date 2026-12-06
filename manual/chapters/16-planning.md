@@ -251,6 +251,16 @@ whose fields are the following.
 * `max_nblocks` and `nblock_facts`: the largest number of nblocks (10000 by
   default) and, if positive, the largest fraction of the facts that the
   variables of the abstraction of the nblocks may hold (section 16.7).
+* `external`: the function of the heuristic `external` (since the next
+  release), which gives the value of a state from the values of its
+  variables, one per variable, or `dead_end`; the searches call it from
+  several threads at once, hence it has to be safe for that, and the domain
+  throws `std::invalid_argument` if the heuristic is `external` and the
+  function is empty. It lets a program give the search a heuristic of its
+  own (say, one computed by a linear program over the state) without
+  changing the domain; whether it is admissible and consistent is up to
+  the function. It has no name for `planning_heuristic()`, since a name
+  alone cannot give the function.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:

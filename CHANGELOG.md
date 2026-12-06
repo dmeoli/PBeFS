@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the heuristic `external` of a Planning domain, given by the function
+  PlanningOptions::external of the values of the variables of a state, so
+  that a program gives the search a heuristic of its own; the test planning
+  checks that LM-cut given that way has the plan and the expansions of
+  LM-cut, and section 16.3 of the manual says so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash

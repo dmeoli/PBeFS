@@ -248,6 +248,36 @@ void test_planning( const std::string & data )
   check( ok , "the expansions of A* with LM-cut on " + name );
   }
 
+ // the external heuristic: LM-cut given as a function, the plan and the
+ // expansions of LM-cut; without the function, the domain is refused
+ for( const std::string name : { "blocks-6-2.sas" , "gripper-01.sas" } ) {
+  SASTask t = SASTask::read_file( data + "/planning/" + name );
+  const auto st = std::make_shared< const StripsTask >( t );
+  const auto lm = std::make_shared< const LMCut >( *st );
+  PlanningOptions o;
+  o.heuristic = PlanningHeuristic::external;
+  o.external = [ st , lm ]( const std::vector< int > & s ) {
+   return( ( *lm )( s ) );
+   };
+  const PlanningD de( std::move( t ) , o );
+  const auto re = astar( de );
+  const auto rl = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+  check( re.solved() && ( re.cost == rl.cost ) &&
+         ( re.stats.expanded == rl.stats.expanded ) ,
+         "the external heuristic is LM-cut on " + name );
+  }
+ {
+  PlanningOptions o;
+  o.heuristic = PlanningHeuristic::external;
+  bool thrown = false;
+  try {
+   const PlanningD d( SASTask::read_file( data + "/planning/gripper-01.sas" ) ,
+                      o );
+   }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "the external heuristic wants its function" );
+  }
+
  // the goal test at generation: with the blind heuristic A* expands
  // exactly the states closer than the optimum (counted by a breadth-first
  // search, the costs being 1), and without it at least as many

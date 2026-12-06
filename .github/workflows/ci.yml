@@ -21,6 +21,10 @@
 #    Windows the makefiles build without it, which checks that its absence    #
 #    leaves out the symbolic searches and their tests.                        #
 #                                                                             #
+#    A night whose commit has already passed this workflow on main runs no    #
+#    job but the check of it, since the cron fires also when main has not     #
+#    moved.                                                                   #
+#                                                                             #
 #    The C++20 module pbefs is built and installed by CMake with clang++,     #
 #    with g++ 15 and with the LLVM of macOS, its test run, and its interface  #
 #    checked against the one that its script writes.                          #
@@ -46,6 +50,30 @@ on:
     - cron: '30 2 * * *'
 
 jobs:
+  # a nightly run on a commit of which a run of this workflow on the same
+  # branch has already passed is skipped, every job below but style needing
+  # this one: the cron fires on main even when main has not moved
+  fresh:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = schedule ]; then
+            q="head_sha=${{ github.sha }}&branch=${{ github.ref_name }}"
+            q="$q&status=success&per_page=1"
+            w="repos/${{ github.repository }}/actions/workflows/ci.yml"
+            n=$(gh api "$w/runs?$q" --jq .total_count)
+            [ "$n" -gt 0 ] && run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   # the lines that a pull request changes, in the style of the repository
   # code-style, with the changes that put them there posted as suggestions
   style:
@@ -66,6 +94,8 @@ jobs:
   # which relies on POSIX, and without MPI
   cmake:
     name: ${{ matrix.name }}
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -163,7 +193,10 @@ jobs:
 
   structures:
     name: Linux structures ${{ matrix.structures }}
-    if: github.ref == 'refs/heads/main' || github.event_name == 'schedule'
+    needs: fresh
+    if: >-
+      needs.fresh.outputs.run == 'true' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'schedule')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -220,6 +253,8 @@ jobs:
   # MPI is
   makefiles:
     name: ${{ matrix.name }} makefiles
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -332,6 +367,8 @@ jobs:
 
   sanitizers:
     name: Linux ${{ matrix.sanitizer }}
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -388,6 +425,8 @@ jobs:
   # whose link in Debug runs the runner out of memory
   coverage:
     name: Linux coverage
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -421,6 +460,8 @@ jobs:
 
   windows:
     name: Windows MSVC
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -456,6 +497,8 @@ jobs:
   # interface written here is kept as an artifact
   module-interface:
     name: Linux module interface
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -487,6 +530,8 @@ jobs:
   # no test of the module; GCC 15, which the runners lack, from its image
   module-cmake:
     name: ${{ matrix.name }} module
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     strategy:
@@ -552,6 +597,8 @@ jobs:
   # the costs checked against each other, and the tables written
   sota:
     name: Linux state of the art (dry run)
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     steps:

@@ -1403,7 +1403,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Windows, and runs the tests of each of the other sets of data structures
   once more under AddressSanitizer and UndefinedBehaviorSanitizer, with the
   preconditions of ADS checked, on main and every night, since each set
-  takes hours under the sanitizers
+  takes hours under the sanitizers; a night whose commit has already
+  passed the CI on main runs no job but that check
 - the tests cover the limit cases of every search, on every runtime and
   over MPI: an initial state that is the goal, one move, a node limit of 5,
   an unsolvable instance, more workers than states, and the parameters at

@@ -55,15 +55,27 @@ workers in turns on one thread (`InterleavedExecutor`), the same at every run.
 `notebooks/search-8puzzle.ipynb` compares A*, IDA* and HDA* with 4 workers on
 the 8-puzzle of figure 3.28 of Russell and Norvig, `search-grid.ipynb`
 Dijkstra's algorithm, A*, weighted A*, GBFS and IDA* on grid maps and a
-maze, `hda-distributions.ipynb` the work distributions of HDA* with 4 to 16
-workers, `search-15puzzle.ipynb` the heuristics of the 15-puzzle up to
-the pattern databases 5-5-5 and 6-6-3, `search-fog.ipynb` a robot that sees
+maze, `hda-distributions.ipynb` the work distributions of HDA* (the GF(2)
+code among them) and the nodes sent between 4 to 16 workers,
+`search-15puzzle.ipynb` the heuristics of the 15-puzzle up to the pattern
+databases 5-5-5 and 6-6-3, `search-fog.ipynb` a robot that sees
 only the cells near it and replans with D* Lite (HD-D* Lite where threads
 can be started) and with A* from scratch, and walls added by a click that
-LPA* repairs, and `search-traffic.ipynb` a city whose traffic raises and
+LPA* repairs, `search-traffic.ipynb` a city whose traffic raises and
 lowers the costs of its roads, the route found again after each change by
 LPA* (HD-LPA* where threads can be started), by D* Lite for a car that
-drives, and by A* from scratch.
+drives, and by A* from scratch, and `search-knapsack.ipynb` the tree of the
+branch-and-bound of a 0-1 knapsack, by the selections best-first,
+depth-first and breadth-first, by the shared queue, the work stealing and
+the affinity with the selection by locality on 4 workers, and by the
+incremental branch-and-bound after changes of the capacity and of the
+profits, against the search from scratch, `search-hanoi.ipynb` the Towers
+of Hanoi with four pegs, solved by A* blind and with additive pattern
+databases of ranges of disks, and the memory of A* with the wide and the
+compact layout and of the sorted DDD-A*, and `search-rubik.ipynb` a
+scramble of Rubik's cube solved by IDA* with three heuristics of pattern
+databases, the cube turning along the solution, the encodings of the
+tables against the nodes they save, and PIDA* on 4 workers.
 
 <img src="docs/images/8puzzle-race.gif" width="620"
      alt="A*, IDA* and HDA* on the 8-puzzle">
@@ -85,8 +97,10 @@ cells shaded by g and the frontier in the complement.
 <img src="docs/images/hda-distributions.gif" width="760"
      alt="The distributions of HDA* on a grid">
 
-HDA* with 4 workers and the distributions Z, A, H and P, each cell coloured by
-the worker that expands it.
+HDA* with 4 workers and the distributions Z, A, H, P and CZ (the GF(2) code
+of coded_kernel()), each cell coloured by the worker that expands it, under
+each panel the nodes sent between the workers, and at the end the nodes sent
+over those generated, the load balance and the expansions of each.
 
 <img src="docs/images/fog-replanning.gif" width="760"
      alt="A robot in the fog: D* Lite against A* from scratch">
@@ -102,6 +116,33 @@ The traffic slows down and clears the roads of a city one at a time: LPA*
 repairs only the crossings whose distance from the start the change has
 altered, and almost nothing for a road off the route, while A* from scratch
 searches again the region between the start and the goal.
+
+<img src="docs/images/knapsack-bnb.gif" width="760"
+     alt="The branch-and-bound of a knapsack by three selections">
+
+The tree of the branch-and-bound of a knapsack of 14 items, built by
+best-first, depth-first and breadth-first selection: a disk for a node
+branched, a ring for one pruned by its bound, and the path of the optimum
+in gold at the end.
+
+<img src="docs/images/hanoi.gif" width="760"
+     alt="The Towers of Hanoi with four pegs, heuristics and memory">
+
+The 33 moves of 8 disks on four pegs, a panel per heuristic of A* (blind,
+the pattern databases of the 4 smallest and of the 4 largest disks, and the
+larger of two such sums), each with its value on the state against the
+moves that remain; at the end, the states that A* expands with each
+heuristic and the bytes of A* and of the sorted DDD-A*.
+
+<img src="docs/images/rubik.gif" width="760"
+     alt="Rubik's cube solved by IDA* with pattern databases">
+
+A scramble of Rubik's cube of 12 moves, a panel per heuristic of IDA*
+(the corners alone, and with two sets of 4 or 6 edges): the iterations
+bound by bound with the nodes generated, then the cube turning along the
+optimal solution with the heuristic of each panel on the cube after each
+move against the moves left (the gold tick), and at the end the totals and
+the tables stored as residues modulo 3 or as the least of 4 entries.
 
 The animations play once and stop on their last frame; clicking one opens it
 alone, which plays it again.

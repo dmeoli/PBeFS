@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 dependencies = ["numpy"]
 
 [project.optional-dependencies]
-notebooks = ["ipywidgets>=8", "matplotlib"]
+notebooks = ["ipywidgets>=8", "matplotlib", "anywidget"]
 
 [project.urls]
 Homepage = "https://github.com/dmeoli/PBeFS"

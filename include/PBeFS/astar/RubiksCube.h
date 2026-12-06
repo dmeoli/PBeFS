@@ -339,6 +339,26 @@ class RubiksCube {
   return( s );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the two sets of k edges (1 to 8) of the tables of the edges: the first
+ /// k of UR, UF, UL, UB, FR, FL, BL, BR and their images by the half turn
+ /// about the axis of L and R, which maps the first set into the second,
+ /// so that both tables have the same values
+
+ [[nodiscard]] static std::pair< std::vector< std::uint8_t > ,
+                                 std::vector< std::uint8_t > > edge_sets(
+  unsigned k ) {
+  if( ( k < 1 ) || ( k > 8 ) )
+   throw( std::invalid_argument( "RubiksCube::edge_sets: 1 to 8 edges" ) );
+  static constexpr std::uint8_t a[ 8 ] = { 0 , 1 , 2 , 3 , 8 , 9 , 10 , 11 };
+  static constexpr std::uint8_t x2[ 12 ] = { 4 , 7 , 6 , 5 , 0 , 3 , 2 , 1 ,
+                                             11 , 10 , 9 , 8 };
+  std::vector< std::uint8_t > e( a , a + k ) , f;
+  for( std::uint8_t x : e )
+   f.push_back( x2[ x ] );
+  return( std::make_pair( std::move( e ) , std::move( f ) ) );
+  }
+
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:

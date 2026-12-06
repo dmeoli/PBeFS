@@ -115,6 +115,15 @@ namespace detail {
   void operator()( const GoalChanged< State > & ) const noexcept {}
   };
 
+ /// D declares, by its static member unit_undirected, that every edge costs
+ /// 1 and has its opposite
+ template< class D >
+ concept UnitUndirected = requires { requires D::unit_undirected; };
+
+ /// D declares, by its static member bipartite, that every cycle is even
+ template< class D >
+ concept Bipartite = requires { requires bool( D::bipartite ); };
+
  }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/

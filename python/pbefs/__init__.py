@@ -1,16 +1,24 @@
 """Python interface of PBeFS: the searches run in the C++ of the library,
 and each returns its result with the trace of its events.
 
-A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`
-or :class:`Grid`; :func:`astar` (weighted with a weight), :func:`dijkstra`,
-:func:`greedy`, :func:`idastar` and :func:`hda` run a search on it and
-return a :class:`Result`, whose ``trace`` holds the events recorded by the
+A domain is an instance of :class:`EightPuzzle`, :class:`FifteenPuzzle`,
+:class:`Grid` or :class:`Hanoi`; :func:`astar` (weighted with a weight,
+with the compact or the wide layout), :func:`dijkstra`, :func:`greedy`,
+:func:`idastar`, :func:`hda` and, on the Towers of Hanoi,
+:func:`sorted_ddd` run a search on it and return a :class:`Result`, whose ``trace`` holds the events recorded by the
 TraceRecorder of PBeFS, a NumPy array per field. A :class:`GraphReplanner`
 keeps an incremental search (LPA*, D* Lite, HD-LPA*, HD-D* Lite) on a
 :class:`Graph`, between the changes of the costs of its arcs, of its
 blocked nodes and of the place of its robot, or on a :class:`Grid`, between
 the changes of its cells and the moves of its robot, or runs A* from
-scratch at each of them, to compare with it.
+scratch at each of them, to compare with it. :func:`branch_and_bound` runs
+the Branch-and-Bound of PBeFS on a :class:`Knapsack` by a scheme and a
+selection, and a :class:`KnapsackReplanner` keeps its incremental
+Branch-and-Bound between the changes of the capacity and of the profits.
+A :class:`Cube` is Rubik's cube in the half-turn metric; :func:`solve_cube`
+runs IDA* (iteration by iteration) or PIDA* on it with the pattern
+databases of PBeFS, and :func:`cube_tables` gives their sizes and the
+histograms of their values, in each encoding.
 """
 
 from __future__ import annotations
@@ -22,26 +30,45 @@ import numpy as np
 from . import _core
 
 __all__ = [
+    "BBResult",
+    "Cube",
+    "CubeResult",
     "EightPuzzle",
     "FifteenPuzzle",
     "Graph",
     "GraphReplanner",
     "Grid",
+    "Hanoi",
+    "Knapsack",
+    "KnapsackReplanner",
     "Result",
     "Trace",
     "astar",
+    "branch_and_bound",
+    "cube_tables",
     "dijkstra",
     "greedy",
     "idastar",
     "hda",
+    "frame_stewart",
     "random_grid",
     "read_trace",
+    "sorted_ddd",
+    "solve_cube",
+    "DISTRIBUTIONS",
     "FIG_3_28",
+    "HAS_RUBIK",
     "HAS_THREADS",
     "EVENT_KINDS",
+    "SCHEMES",
+    "SELECTIONS",
+    "CUBE_HEURISTICS",
+    "CUBE_ENCODINGS",
 ]
 
 HAS_THREADS: bool = _core.HAS_THREADS
+#: the pattern databases of the cube are built natively, not in WebAssembly
+HAS_RUBIK: bool = hasattr(_core, "rubik_solve")
 EVENT_KINDS: list[str] = list(_core.EVENT_KINDS)
 
 # the start of figure 3.28 of Russell and Norvig (3rd edition), cost 26,
@@ -133,6 +160,80 @@ class FifteenPuzzle(_Puzzle):
     side = 4
 
 
+def frame_stewart(disks: int) -> int:
+    """The least number of moves of the Towers of Hanoi with four pegs that
+    takes the disks from one peg to another: min over k of 2 FS(k) + 2^(n-k)
+    - 1, which Bousch (2014) proved optimal."""
+    best = [0, 1]
+    for n in range(2, disks + 1):
+        best.append(min(2 * best[k] + 2 ** (n - k) - 1 for k in range(1, n)))
+    return best[disks]
+
+
+class Hanoi:
+    """The Towers of Hanoi with four pegs and 8, 10 or 12 disks, a state
+    the peg (0 to 3) of each disk from the smallest; the start puts them all
+    on the peg 0 and the goal on the peg 3 unless given. The heuristic is
+    0 for no partitions, else the largest over the partitions of the sum of
+    the pattern databases of their ranges of disks, each partition the
+    sizes of its ranges from the smallest disk (e.g. ``[(4, 4)]``, or
+    ``[(4, 4), (2, 6)]`` for the larger of two additive heuristics); the
+    tables are built at their first use, on one thread."""
+
+    def __init__(self, disks: int = 8, start=None, goal=None,
+                 heuristic=()):
+        if disks not in (8, 10, 12):
+            raise ValueError("the Towers of Hanoi of 8, 10 or 12 disks")
+        self.disks = disks
+        self.start = tuple(start) if start is not None else (0,) * disks
+        self.goal_pegs = tuple(goal) if goal is not None else (3,) * disks
+        for pegs in (self.start, self.goal_pegs):
+            if len(pegs) != disks or any(not 0 <= q < 4 for q in pegs):
+                raise ValueError(f"a peg 0..3 for each of the {disks} disks")
+        self.heuristic = tuple(tuple(int(k) for k in ks) for ks in heuristic)
+        for ks in self.heuristic:
+            if sum(ks) != disks:
+                raise ValueError(f"a partition of the {disks} disks")
+
+    @property
+    def heuristic_name(self) -> str:
+        """``blind``, the partition (e.g. ``4+4``), or ``max(...)``."""
+        names = ["+".join(map(str, ks)) for ks in self.heuristic]
+        if not names:
+            return "blind"
+        return names[0] if len(names) == 1 else "max(" + ", ".join(names) + ")"
+
+    def goal(self) -> tuple:
+        return self.goal_pegs
+
+    def with_heuristic(self, heuristic):
+        """The same puzzle with another heuristic."""
+        return Hanoi(self.disks, self.start, self.goal_pegs, heuristic)
+
+    def encode(self, pegs) -> int:
+        """The state of the pegs of the disks, two bits per disk."""
+        return sum(int(q) << (2 * d) for d, q in enumerate(pegs))
+
+    def decode(self, state_id: int) -> tuple:
+        """The pegs of the disks of a state of the trace."""
+        s = int(state_id)
+        return tuple((s >> (2 * d)) & 3 for d in range(self.disks))
+
+    def heuristics(self, states) -> list:
+        """The heuristic of the puzzle on each of the states (pegs)."""
+        return list(_core.heuristics_hanoi(
+            self.disks, [self.encode(q) for q in states],
+            self.encode(self.goal_pegs), [list(ks) for ks in self.heuristic]))
+
+    def _run(self, options):
+        return _core.run_hanoi(
+            self.disks, self.encode(self.start), self.encode(self.goal_pegs),
+            [list(ks) for ks in self.heuristic], options)
+
+    def __repr__(self):
+        return f"Hanoi({self.disks}, heuristic={self.heuristic_name!r})"
+
+
 class Grid:
     """A grid map, a string per row: ``#`` or ``@`` blocked, a digit the
     cost of the cell, any other character cost 1; ``moves`` is 4 or 8, the
@@ -160,11 +261,18 @@ class Grid:
     def blocked(self, x: int, y: int) -> bool:
         return self.rows[y][x] in "#@"
 
-    def owners(self, dist: str, p: int) -> np.ndarray:
+    def owners(self, dist: str, p: int, *, sample: int = 32768,
+               seed: int = 1) -> np.ndarray:
         """The worker among p that owns each cell by the distribution dist
-        of HDA* (Z, A, H or P), as a height x width array, -1 if blocked."""
-        o = _core.grid_owners(self.rows, self.moves, dist, p, self.block)
-        return np.asarray(o, dtype=int).reshape(self.height, self.width)
+        of HDA* [see hda()], as a height x width array, -1 if blocked; a
+        distribution built on a sample (e.g. CZ, the GF(2) code) is built
+        on this grid, its start and its goal, as in hda()."""
+        o = _options("hda", p, dist, sample=sample, seed=seed)
+        o.block = self.block
+        (sx, sy), (gx, gy) = self.start, self.goal
+        r = _core.grid_owners(self.rows, sx, sy, gx, gy, self.moves,
+                              self.heuristic, o)
+        return np.asarray(r, dtype=int).reshape(self.height, self.width)
 
     def _run(self, options):
         (sx, sy), (gx, gy) = self.start, self.goal
@@ -442,6 +550,9 @@ class Result:
     stats: dict
     trace: Trace = field(repr=False)
     ids: list = field(default_factory=list, repr=False)
+    #: what the sorted DDD-A* tells of its layers and of its memory (the
+    #: expansions of each f, the bytes of CLOSED and of OPEN), else empty
+    report: dict = field(default_factory=dict, repr=False)
 
     @property
     def solved(self) -> bool:
@@ -462,11 +573,14 @@ def _mask(events) -> int:
 
 
 def _options(algo, threads=1, dist="Z", executor="interleaved", slice=1,
-             batch=1, cap=1 << 20, limit=0, weight=1.0, events=None):
+             batch=1, cap=1 << 20, limit=0, weight=1.0, events=None,
+             sample=32768, seed=1, layout="compact", dive=True):
     o = _core.RunOptions()
     o.algo, o.threads, o.dist, o.executor = algo, threads, dist, executor
     o.slice, o.batch, o.cap, o.limit = slice, batch, cap, limit
     o.weight, o.mask = float(weight), _mask(events)
+    o.sample, o.seed = sample, seed
+    o.layout, o.dive = layout, bool(dive)
     return o
 
 
@@ -482,16 +596,36 @@ def _result(name, domain, r) -> Result:
         dict(r["stats"]),
         trace,
         ids,
+        dict(r.get("report", {})),
     )
 
 
 def astar(domain, *, weight: float = 1.0, cap: int = 1 << 20, limit: int = 0,
-          events=None) -> Result:
+          events=None, layout: str = "compact") -> Result:
     """A* on the domain; with a weight w > 1, weighted A* (OPEN ordered by
     g + w h), whose path costs at most w times the optimum. ``events``
-    restricts the kinds recorded (e.g. ``["expand"]``)."""
+    restricts the kinds recorded (e.g. ``["expand"]``); ``layout`` is
+    ``compact`` (the nodes without the parent where the domain allows it,
+    and CLOSED in places of 8 bytes) or ``wide`` (the nodes with the
+    parent, and places of 16 bytes), whose bytes the counter ``bytes``
+    gives."""
     name = "A*" if weight == 1 else f"wA* (w = {weight:g})"
-    o = _options("astar", cap=cap, limit=limit, weight=weight, events=events)
+    if layout != "compact":
+        name += f", {layout}"
+    o = _options("astar", cap=cap, limit=limit, weight=weight, events=events,
+                 layout=layout)
+    return _result(name, domain, domain._run(o))
+
+
+def sorted_ddd(domain, *, dive: bool = True, threads: int = 1,
+               limit: int = 0) -> Result:
+    """The sorted DDD-A* on the domain (the Towers of Hanoi): A* by layers
+    of f with the duplicates dropped by sorting and CLOSED compressed,
+    which takes first the bucket of largest g (``dive``) or of least g; it
+    records no trace, and its ``report`` gives the expansions of each
+    layer f and the bytes of CLOSED and of OPEN."""
+    name = "sorted DDD-A*, " + ("largest g" if dive else "least g")
+    o = _options("sddd", threads=threads, limit=limit, dive=dive)
     return _result(name, domain, domain._run(o))
 
 
@@ -516,6 +650,24 @@ def idastar(domain, *, cap: int = 1 << 20, limit: int = 0,
     return _result("IDA*", domain, domain._run(o))
 
 
+#: the distributions of HDA* by name: those of a feature of the state,
+#: and those built on a sample of the search space
+DISTRIBUTIONS = {
+    "Z": "Zobrist hashing of the features",
+    "A": "Zobrist hashing of the abstract features (AZH)",
+    "H": "the hash of the state, remixed",
+    "P": "the perfect hash of the state modulo the workers",
+    "CZ": "the GF(2) code: a key that vanishes on the moves of the sample",
+    "KZ": "the kernel of the most frequent moves of the sample",
+    "GAZ": "the transition graphs of the features cut greedily",
+    "GRAZ": "the transition graphs cut by their sparsity",
+    "FAZ": "the features the moves change most often ignored",
+    "OZ": "the most frequent moves change no bit of the key",
+    "DAHDA": "the groups of the features chosen greedily",
+    "AHDA": "an abstraction of at most 1000 states",
+}
+
+
 def hda(
     domain,
     threads: int = 4,
@@ -527,14 +679,22 @@ def hda(
     cap: int = 1 << 20,
     limit: int = 0,
     events=None,
+    sample: int = 32768,
+    seed: int = 1,
 ) -> Result:
     """HDA* with ``threads`` workers and the distribution ``dist``: Z
-    (Zobrist), A (abstract Zobrist), H (hash of the state) or P (perfect
-    hash). On the executor ``interleaved`` the workers take turns on one
-    thread, ``slice`` turns each, the same at every run; ``threads`` runs
-    them on threads, where they are available."""
+    (Zobrist), A (abstract Zobrist), H (hash of the state), P (perfect
+    hash), or one built on a sample of ``sample`` expansions from the
+    start, its table drawn from ``seed``: CZ (the GF(2) code of
+    coded_kernel(), for these workers), KZ, GAZ, GRAZ, FAZ, OZ, DAHDA or
+    AHDA [see DISTRIBUTIONS]. On the executor ``interleaved`` the workers
+    take turns on one thread, ``slice`` turns each, the same at every run;
+    ``threads`` runs them on threads, where they are available. The stats
+    hold the communication overhead (``co``, the nodes sent over those
+    generated) and the load balance (``lb``, the largest expansions of a
+    worker over their mean) of the library."""
     o = _options("hda", threads, dist, executor, slice, batch, cap, limit,
-                 events=events)
+                 events=events, sample=sample, seed=seed)
     return _result(f"HDA*[{dist}]", domain, domain._run(o))
 
 
@@ -662,3 +822,346 @@ class GraphReplanner:
 
     def __repr__(self):
         return f"GraphReplanner({self.name}, robot {self.robot})"
+
+
+SCHEMES = {
+    "sequential": "B&B",
+    "shared": "shared queue",
+    "distributed": "distributed",
+    "stealing": "work stealing",
+    "affinity": "affinity",
+    "multiqueue": "multiqueue",
+    "selfsplit": "self-splitting",
+    "deterministic": "deterministic",
+}
+
+SELECTIONS = {
+    "best_first": "best-first",
+    "depth_first": "depth-first",
+    "breadth_first": "breadth-first",
+    "best_estimate": "best estimate",
+    "plunging": "plunging",
+}
+
+
+@dataclass
+class Knapsack:
+    """A 0-1 knapsack: the profits and weights of its items, sorted by
+    decreasing ratio of profit to weight as the Branch-and-Bound of PBeFS
+    wants them (``order[i]`` is the index, in the data given, of the item
+    i), and the capacity. A node of its tree fixes the first k items, and
+    its id in a trace is its index in the binary tree of the decisions: 1
+    for the root, and ``2 * i + x`` for the child of i that leaves out
+    (x = 0) or takes (x = 1) the next item."""
+
+    profits: list
+    weights: list
+    capacity: int
+    order: list = field(default_factory=list)
+
+    @classmethod
+    def of(cls, profits, weights, capacity) -> "Knapsack":
+        """The knapsack of the items given in any order."""
+        idx = sorted(range(len(profits)),
+                     key=lambda i: (-profits[i] / weights[i], i))
+        return cls([int(profits[i]) for i in idx],
+                   [int(weights[i]) for i in idx], int(capacity), idx)
+
+    @classmethod
+    def random(cls, n: int = 14, seed: int = 1, low: int = 10,
+               high: int = 100, correlation: int = 0) -> "Knapsack":
+        """n items of weights drawn in [low, high] and profits drawn in it
+        too (``correlation`` 0), close to the weight (1, weakly
+        correlated) or the weight plus a tenth of high (2, strongly
+        correlated), as the classes of Pisinger, whose trees grow in this
+        order; the capacity half the total weight."""
+        import random as _random
+
+        r = _random.Random(seed)
+        w = [r.randint(low, high) for _ in range(n)]
+        if correlation == 0:
+            p = [r.randint(low, high) for _ in range(n)]
+        elif correlation == 1:
+            p = [max(1, x - high // 10 + r.randint(0, high // 5))
+                 for x in w]
+        else:
+            p = [x + high // 10 for x in w]
+        return cls.of(p, w, sum(w) // 2)
+
+    def optimum(self) -> int:
+        """The optimal value, by the dynamic program on the capacity."""
+        best = [0] * (self.capacity + 1)
+        for p, w in zip(self.profits, self.weights):
+            for c in range(self.capacity, w - 1, -1):
+                best[c] = max(best[c], best[c - w] + p)
+        return best[self.capacity]
+
+    def __len__(self):
+        return len(self.profits)
+
+
+@dataclass
+class BBResult:
+    """The result of a Branch-and-Bound of a :class:`Knapsack`: the status,
+    the value of the incumbent and its items (``x[i]`` is 1 if the item i
+    is taken), the bound, the counters (``evaluated``, ``branched``,
+    ``pruned_evaluated``, ``evaluated_by``, ...) and the trace, whose
+    events ``evaluate``, ``branch``, ``prune`` and ``solution`` hold the
+    nodes of the tree by their ids [see Knapsack]; after a repair of a
+    :class:`KnapsackReplanner`, also its counters (``repair``) and the ids
+    and kinds of the leaves of the tree it keeps."""
+
+    name: str
+    knapsack: Knapsack
+    status: str
+    value: float
+    bound: float
+    x: list
+    stats: dict
+    trace: Trace
+    repair: dict = field(default_factory=dict)
+    leaves: list = field(default_factory=list)
+    leaf_kinds: list = field(default_factory=list)
+
+
+def _bb_options(scheme, selection, threads, locality, cap, limit, events):
+    if scheme not in SCHEMES:
+        raise ValueError(f"unknown scheme {scheme}")
+    if selection not in SELECTIONS:
+        raise ValueError(f"unknown selection {selection}")
+    o = _options(scheme, threads, cap=cap, limit=limit, events=events)
+    o.selection, o.locality = selection, float(locality)
+    return o
+
+
+def _bb_name(scheme, selection, threads, locality) -> str:
+    if scheme == "sequential":
+        name = f"B&B {SELECTIONS[selection]}"
+    else:
+        name = f"{SCHEMES[scheme]}, p = {threads}"
+    return name + (", locality" if locality else "")
+
+
+def _bb_result(name, kp, r) -> BBResult:
+    trace = Trace(dict(r["events"]), int(r["workers"]), int(r["dropped"]))
+    return BBResult(name, kp, r["status"], float(r["value"]),
+                    float(r["bound"]), [int(t) for t in r["x"]],
+                    dict(r["stats"]), trace, dict(r.get("repair", {})),
+                    [int(i) for i in r.get("leaves", [])],
+                    [int(k) for k in r.get("leaf_kinds", [])])
+
+
+def branch_and_bound(kp: Knapsack, scheme: str = "sequential",
+                     selection: str = "best_first", *, threads: int = 1,
+                     locality: float = 0.0, explicit_children: bool = False,
+                     cap: int = 1 << 20, limit: int = 0,
+                     events=None) -> BBResult:
+    """The Branch-and-Bound of PBeFS on the knapsack, by the scheme (a key
+    of :data:`SCHEMES`; the parallel ones on ``threads`` workers, where
+    threads can be started) and the selection of the open nodes (a key of
+    :data:`SELECTIONS`); with ``locality`` > 0, the selection by locality
+    of PBeFS within that part of the gap (``sequential``, ``shared`` and
+    ``affinity``); with ``explicit_children``, the children get their own
+    bounds when generated, and an item that does not fit gives a child
+    found infeasible."""
+    o = _bb_options(scheme, selection, threads, locality, cap, limit, events)
+    r = _core.run_knapsack(kp.profits, kp.weights, kp.capacity,
+                           bool(explicit_children), o)
+    return _bb_result(_bb_name(scheme, selection, threads, locality), kp, r)
+
+
+class KnapsackReplanner:
+    """The incremental Branch-and-Bound of PBeFS on a :class:`Knapsack`
+    whose capacity and profits change between its solves: the first
+    :meth:`solve` searches from the root, and each of the next ones
+    repairs the tree it keeps by the typed modifications that the changes
+    tell it (a capacity lowered restricts the region, a capacity raised
+    enlarges it, a profit changes the objective) and searches only the
+    subtrees that the repair reopens; :meth:`scratch` searches the data of
+    now from the root with the same scheme, to compare with it. A larger
+    capacity needs ``explicit_children``, the default here."""
+
+    def __init__(self, kp: Knapsack, scheme: str = "sequential",
+                 selection: str = "best_first", *, threads: int = 1,
+                 explicit_children: bool = True, cap: int = 1 << 20,
+                 limit: int = 0, events=None):
+        o = _bb_options(scheme, selection, threads, 0.0, cap, limit, events)
+        self.knapsack = Knapsack(list(kp.profits), list(kp.weights),
+                                 kp.capacity, list(kp.order))
+        self.name = "incremental " + _bb_name(scheme, selection, threads, 0)
+        self._scratch = _bb_name(scheme, selection, threads, 0) + \
+            " from scratch"
+        self._r = _core.KnapsackReplanner(kp.profits, kp.weights,
+                                          kp.capacity,
+                                          bool(explicit_children), o)
+
+    def solve(self) -> BBResult:
+        """The optimum of the data of now, repairing the last search."""
+        return _bb_result(self.name, self._now(), self._r.solve())
+
+    def scratch(self) -> BBResult:
+        """The optimum of the data of now, searched from the root."""
+        return _bb_result(self._scratch, self._now(), self._r.scratch())
+
+    def set_capacity(self, capacity: int) -> None:
+        self._r.set_capacity(int(capacity))
+        self.knapsack.capacity = int(capacity)
+
+    def set_profit(self, item: int, profit: int) -> None:
+        """Gives the item (in the sorted order) the profit, which must be
+        in its :meth:`profit_range`, so that the items stay sorted."""
+        self._r.set_profit(int(item), int(profit))
+        self.knapsack.profits[int(item)] = int(profit)
+
+    def profit_range(self, item: int) -> tuple:
+        return tuple(self._r.profit_range(int(item)))
+
+    def optimum(self) -> int:
+        return int(self._r.optimum())
+
+    def _now(self) -> Knapsack:
+        return Knapsack(list(self.knapsack.profits),
+                        list(self.knapsack.weights), self.knapsack.capacity,
+                        list(self.knapsack.order))
+
+    def __repr__(self):
+        return f"KnapsackReplanner({self.name})"
+
+
+#: the faces of the cube, in the order of the operators (3 f + t)
+CUBE_FACES = "URFDLB"
+
+#: the heuristics of the cube: the table of the 8 corners alone, or its
+#: maximum with the tables of two sets of k edges (the number paired with
+#: the corners alone is the smallest set, built with them at no cost)
+CUBE_HEURISTICS = {
+    "corners": ("corners", 4),
+    "corners + 4 edges": ("korf", 4),
+    "corners + 5 edges": ("korf", 5),
+    "corners + 6 edges": ("korf", 6),
+}
+
+#: the encodings of the tables: 4 or 8 bits per entry, the residues mod 3
+#: (1.6 bits), and 4 bits for the least of 2 or 4 consecutive ranks
+CUBE_ENCODINGS = ("nibble", "byte", "mod3", "min2", "min4")
+
+
+def move_name(m: int) -> str:
+    """The name of the operator m: the face and ``""``, ``"2"`` or ``"'"``
+    for the quarter turn clockwise, the half turn, the quarter turn
+    counterclockwise."""
+    return CUBE_FACES[m // 3] + ("", "2", "'")[m % 3]
+
+
+@dataclass(frozen=True)
+class Cube:
+    """A state of Rubik's cube: 3 c + o at the corner positions and 2 e + o
+    at the edge positions, in the order of Kociemba [see RubiksCube.h]."""
+
+    values: tuple = tuple(range(0, 24, 3)) + tuple(range(0, 24, 2))
+
+    @classmethod
+    def solved(cls) -> "Cube":
+        return cls()
+
+    @classmethod
+    def scramble(cls, text: str) -> "Cube":
+        """The solved cube after the moves of text (e.g. ``"R U2 F'"``)."""
+        return cls().apply(parse_moves(text))
+
+    @classmethod
+    def random_walk(cls, moves: int, seed: int) -> "Cube":
+        """The solved cube after random moves, the same for a seed."""
+        return cls(tuple(_core.rubik_walk(moves, seed)))
+
+    def apply(self, moves) -> "Cube":
+        """The cube after the operators moves."""
+        return Cube(tuple(_core.rubik_apply(list(self.values), list(moves))))
+
+    def is_solved(self) -> bool:
+        return self == Cube()
+
+
+def parse_moves(text: str) -> list:
+    """The operators of the moves of text."""
+    return list(_core.rubik_parse(text))
+
+
+@dataclass
+class CubeResult:
+    """A search of the cube: the heuristic and the encoding of its tables,
+    their bytes, the heuristic of the start, the cost, the moves found,
+    the iterations (bound, expanded, generated) of IDA*, or the expansions
+    of each worker of PIDA*, and the heuristic on each cube along the
+    moves found, from the start to the solved cube."""
+
+    name: str
+    heuristic: str
+    encoding: str
+    bytes: int
+    h0: int
+    cost: int
+    moves: list
+    expanded: int
+    generated: int
+    iterations: list = field(default_factory=list)
+    expanded_by: list = field(default_factory=list)
+    path_h: list = field(default_factory=list)
+
+
+def _cube_args(heuristic):
+    if heuristic not in CUBE_HEURISTICS:
+        raise ValueError(f"unknown heuristic {heuristic}")
+    return CUBE_HEURISTICS[heuristic]
+
+
+def solve_cube(cube: Cube, heuristic: str = "corners + 6 edges",
+               encoding: str = "nibble", algo: str = "ida",
+               threads: int = 1, cache: str = "", bound: int = 20
+               ) -> CubeResult:
+    """Solves the cube by IDA* (``ida``, each iteration a bounded
+    depth-first search, as the iterations of PDBBench count them) or by
+    PIDA* (``pida``) on threads workers, with the pattern databases of
+    heuristic stored as encoding; the tables are built at the first use,
+    on threads workers (or read from the directory cache), and kept."""
+    if not HAS_RUBIK:
+        raise RuntimeError("the pattern databases of the cube are not "
+                           "built in WebAssembly: replay a recorded "
+                           "trace")
+    h, k = _cube_args(heuristic)
+    r = _core.rubik_solve(list(cube.values), h, k, encoding, algo,
+                          max(1, threads), cache, bound)
+    name = heuristic if algo == "ida" else f"PIDA* ({threads} workers)"
+    moves = list(r["moves"])
+    path = [cube]
+    for m in moves:
+        path.append(path[-1].apply([m]))
+    path_h = list(_core.rubik_heuristics([list(c.values) for c in path], h,
+                                         k, encoding, max(1, threads), cache))
+    return CubeResult(name, heuristic, encoding, int(r["bytes"]),
+                      int(r["h0"]), int(r["cost"]), moves,
+                      int(r["expanded"]), int(r["generated"]),
+                      [tuple(x) for x in r["iterations"]]
+                      if algo == "ida" else [],
+                      list(r.get("expanded_by", [])), path_h)
+
+
+def cube_tables(heuristic: str = "corners + 6 edges",
+                encoding: str = "nibble", threads: int = 1,
+                cache: str = "") -> list:
+    """The tables of heuristic stored as encoding: for each, its group (0
+    the corners, 1 the edges), its objects, entries and bytes, and the
+    histogram of its values, with their mean."""
+    if not HAS_RUBIK:
+        raise RuntimeError("the pattern databases of the cube are not "
+                           "built in WebAssembly")
+    h, k = _cube_args(heuristic)
+    out = []
+    for t in _core.rubik_table_info(k, h, encoding, max(1, threads), cache):
+        hist = list(t["histogram"])
+        n = sum(hist)
+        out.append({"group": int(t["group"]), "objects": int(t["objects"]),
+                    "entries": int(t["entries"]), "bytes": int(t["bytes"]),
+                    "histogram": hist,
+                    "mean": sum(v * c for v, c in enumerate(hist)) / n})
+    return out

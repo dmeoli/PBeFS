@@ -21,6 +21,15 @@
  * move_to(), and each solve returns the events of that solve, the
  * right-hand sides set by the repairs included.
  *
+ * run_knapsack() runs the Branch-and-Bound of the library, by the scheme
+ * named in RunOptions::algo and the selection of RunOptions::selection, on
+ * a 0-1 knapsack with integer profits and weights, and a KnapsackReplanner
+ * keeps its IncrementalBranchAndBound between the changes of the capacity
+ * and of the profits, each solve returning also the counters of the repair
+ * and the leaves of the kept tree; the id of a node in the trace is its
+ * index in the binary tree of the decisions [see KnapsackId]. Where no
+ * thread can be started, only the scheme sequential runs.
+ *
  * HDA* runs its workers on threads (executor "threads") or in turns on the
  * calling thread (executor "interleaved", see InterleavedExecutor), which
  * is the same at every run and the only one where no thread can be
@@ -58,11 +67,15 @@
 
 #include <nanobind/ndarray.h>
 
+#include <nanobind/stl/pair.h>
+
 #include <nanobind/stl/string.h>
 
 #include <nanobind/stl/vector.h>
 
 #include "PBeFS/astar/AStar.h"
+
+#include "PBeFS/astar/AutoDistribution.h"
 
 #include "PBeFS/astar/Distribution.h"
 
@@ -78,9 +91,25 @@
 
 #include "PBeFS/astar/LPAStar.h"
 
+#include "PBeFS/astar/ParallelIDAStar.h"
+
 #include "PBeFS/astar/PatternDatabase.h"
 
+#include "PBeFS/astar/PermutationPDB.h"
+
+#include "PBeFS/astar/RubiksCube.h"
+
 #include "PBeFS/astar/SlidingTile.h"
+
+#include "PBeFS/astar/SortedDDDAStar.h"
+
+#include "PBeFS/astar/TowersOfHanoi.h"
+
+#include "PBeFS/bnb/BranchAndBoundScheme.h"
+
+#include "PBeFS/bnb/IncrementalBranchAndBound.h"
+
+#include "PBeFS/bnb/Knapsack.h"
 
 #include "PBeFS/core/TraceRecorder.h"
 
@@ -248,9 +277,12 @@ class OrderedRecorder {
 // the options of a run, from Python
 
 struct RunOptions {
- std::string algo = "astar";            // astar, idastar, greedy or hda
+ std::string algo = "astar";            // astar, idastar, greedy or hda,
+                                        // or the scheme of B&B
  unsigned threads = 1;                  // the workers of HDA*
- std::string dist = "Z";                // Z, A, H or P
+ std::string dist = "Z";                // Z, A, H, P, or a distribution
+                                        // built on a sample (e.g. CZ,
+                                        // GF(2)) [see with_distribution()]
  std::string executor = "interleaved";  // interleaved or threads
  unsigned slice = 1;                    // turns of a worker in a row
  std::size_t batch = 1;                 // nodes in a message
@@ -259,6 +291,17 @@ struct RunOptions {
  double weight = 1;                     // the weight of A*
  std::uint32_t mask = trace_all;        // the kinds of events recorded
  int block = 4;                         // the blocks of the grid (AZH)
+ std::string selection = "best_first";  // the order of the nodes of B&B
+ double locality = 0;                   // the window of the selection by
+                                        // locality of B&B, 0 none
+ std::string layout = "compact";        // the nodes and the places of
+                                        // CLOSED of A*: compact or wide
+                                        // [see NodeLayout]
+ bool dive = true;                      // the bucket of largest g first in
+                                        // the sorted DDD-A* (false: least)
+ std::size_t sample = 32768;            // expansions of the sample of a
+                                        // distribution built on a sample
+ std::uint64_t seed = 1;                // the seed of its table
  };
 
 /*--------------------------------------------------------------------------*/
@@ -342,6 +385,7 @@ static nb::dict result_dict( const Solution< state_t< D > ,
  s[ "sent" ] = st.sent;
  s[ "messages" ] = st.messages;
  s[ "stored" ] = st.stored;
+ s[ "bytes" ] = st.bytes;
  s[ "iterations" ] = st.iterations;
  s[ "under" ] = st.under;
  s[ "rescans" ] = st.rescans;
@@ -351,6 +395,8 @@ static nb::dict result_dict( const Solution< state_t< D > ,
  s[ "invalidates" ] = st.invalidates;
  s[ "seconds" ] = st.seconds;
  s[ "expanded_by" ] = st.expanded_by;
+ s[ "co" ] = st.communication_overhead();
+ s[ "lb" ] = st.load_balance();
  s[ "stored_by" ] = st.stored_by;
  d[ "stats" ] = s;
  d[ "workers" ] = rec.workers();
@@ -370,14 +416,47 @@ static auto solve( S & s )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// HDA* of D with the distribution Dist on the executor of o
+// f( z ) with z the distribution o.dist of d among p workers: Z, A, H and P
+// by their classes, any other name (e.g. CZ, the GF(2) code of
+// coded_kernel()) built by make_distribution() on a sample of o.sample
+// expansions of d, which depends on its start and its goal
+
+template< class D , class F >
+static auto with_distribution( const D & d , const RunOptions & o ,
+                               unsigned p , F && f )
+{
+ if( o.dist == "H" )
+  return( f( StateHashDistribution< D >( d ) ) );
+ if constexpr( FeatureDomain< D > ) {
+  if( o.dist == "Z" )
+   return( f( ZobristDistribution< D >( d ) ) );
+  if constexpr( AbstractFeatureDomain< D > )
+   if( o.dist == "A" )
+    return( f( AbstractZobristDistribution< D >( d ) ) );
+  if constexpr( PerfectHashDomain< D > )
+   if( o.dist == "P" )
+    return( f( PerfectHashDistribution< D >( d ) ) );
+  if( ( o.dist != "A" ) && ( o.dist != "P" ) ) {
+   const FeatureModel< D > m( d , o.sample );
+   return( f( make_distribution( m , o.dist , 1 , o.seed , p ) ) );
+   }
+  }
+ else
+  if constexpr( PerfectHashDomain< D > )
+   if( o.dist == "P" )
+    return( f( PerfectHashDistribution< D >( d ) ) );
+ throw( std::invalid_argument( "the distribution " + o.dist +
+                               " does not apply to this domain" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* of D with the distribution z on the executor of o
 
 template< class D , class Dist >
-static nb::dict run_hda( const D & d , const RunOptions & o ,
+static nb::dict run_hda( const D & d , const Dist & z , const RunOptions & o ,
                          const ParallelOptions & po )
 {
  Recorder rec( StateId() , o.cap , o.mask );
- const Dist z( d );
  if( o.executor == "interleaved" ) {
   using R = OrderedRecorder;
   R obs( rec );
@@ -421,16 +500,67 @@ static ParallelOptions parallel_options( const RunOptions & o )
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // A* (weighted by o.weight) on the Domain d
 
-template< class D >
-static nb::dict run_astar( const D & d , const RunOptions & o )
+template< class D , class Open , ClosedSlots S >
+static nb::dict run_astar_with( const D & d , const RunOptions & o )
 {
  Recorder rec( StateId() , o.cap , o.mask );
  OrderedRecorder obs( rec );
- AStar< D , search_open_t< D > , ClosedSlots::index , OrderedRecorder > s(
-  d , parallel_options( o ) );
+ AStar< D , Open , S , OrderedRecorder > s( d , parallel_options( o ) );
  s.set_observer( obs );
  const auto sol = solve( s );
  return( result_dict< D >( sol , rec , obs.ordered() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// A* (weighted by o.weight) on the Domain d, with the nodes and the places
+// of CLOSED of o.layout
+
+template< class D >
+static nb::dict run_astar( const D & d , const RunOptions & o )
+{
+ if( o.layout == "compact" )
+  return( run_astar_with< D , search_open_t< D > , ClosedSlots::index >( d ,
+                                                                        o ) );
+ if( o.layout == "wide" )
+  return( run_astar_with< D , default_open_t< D > , ClosedSlots::wide >( d ,
+                                                                        o ) );
+ throw( std::invalid_argument( "unknown layout " + o.layout ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the sorted DDD-A* on the Domain d, with the bucket of o.dive, on o.threads
+// workers, its report (the expansions of each layer f, the bytes of CLOSED
+// and of OPEN) in "report"; it records no event
+
+template< class D >
+static nb::dict run_sorted_ddd( const D & d , const RunOptions & o )
+{
+ #ifdef __EMSCRIPTEN__
+  if( o.threads > 1 )
+   throw( std::invalid_argument( "the sorted DDD-A* on one worker only "
+                                 "without threads" ) );
+ #endif
+ SortedDDDOptions so;
+ so.dive = o.dive;
+ SearchOptions opt;
+ opt.node_limit = o.limit;
+ SortedDDDReport r;
+ const SortedDDDAStar< D > s( d , o.threads , opt , so );
+ const auto sol = [ & ] {
+  nb::gil_scoped_release unlocked;
+  return( s.solve( r ) );
+  }();
+ Recorder rec( StateId() , 0 , 0 );
+ nb::dict out = result_dict< D >( sol , rec , {} );
+ nb::dict rep;
+ rep[ "layers" ] = r.layers;
+ rep[ "closed_bytes" ] = r.closed_bytes;
+ rep[ "peak_open_bytes" ] = r.peak_open_bytes;
+ rep[ "peak_bytes" ] = r.peak_bytes;
+ rep[ "runs" ] = r.runs;
+ rep[ "merges" ] = r.merges;
+ out[ "report" ] = rep;
+ return( out );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -460,20 +590,15 @@ static nb::dict run( const D & d , const RunOptions & o )
   const auto sol = solve( s );
   return( result_dict< D >( sol , rec , obs.ordered() ) );
   }
- if( o.algo == "hda" ) {
-  if( o.dist == "H" )
-   return( run_hda< D , StateHashDistribution< D > >( d , o , po ) );
-  if constexpr( FeatureDomain< D > )
-   if( o.dist == "Z" )
-    return( run_hda< D , ZobristDistribution< D > >( d , o , po ) );
-  if constexpr( AbstractFeatureDomain< D > )
-   if( o.dist == "A" )
-    return( run_hda< D , AbstractZobristDistribution< D > >( d , o , po ) );
-  if constexpr( PerfectHashDomain< D > )
-   if( o.dist == "P" )
-    return( run_hda< D , PerfectHashDistribution< D > >( d , o , po ) );
-  throw( std::invalid_argument( "the distribution " + o.dist +
-                                " does not apply to this domain" ) );
+ if( o.algo == "hda" )
+  return( with_distribution( d , o , po.threads , [ & ]( const auto & z ) {
+   return( run_hda( d , z , o , po ) );
+   } ) );
+ if( o.algo == "sddd" ) {
+  if constexpr( SortedDDDDomain< D > )
+   return( run_sorted_ddd( d , o ) );
+  throw( std::invalid_argument( "the sorted DDD-A* does not apply to this "
+                                "domain" ) );
   }
  throw( std::invalid_argument( "unknown algorithm " + o.algo ) );
  }
@@ -555,6 +680,129 @@ static std::vector< double > heuristics(
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic of the Towers of Hanoi that is the largest of the additive
+// pattern databases of some partitions of the disks [see HanoiPDB], each
+// partition the sizes of its ranges from the smallest disk
+
+class HanoiMaxPDB {
+
+ public:
+
+ HanoiMaxPDB( const std::vector< std::vector< unsigned > > & parts ,
+              std::uint64_t goal ) {
+  for( const auto & ks : parts )
+   v_pdb.emplace_back( ks , goal , 1 );
+  }
+
+ unsigned operator()( std::uint64_t s ) const {
+  unsigned h = 0;
+  for( const auto & p : v_pdb )
+   h = std::max( h , p( s ) );
+  return( h );
+  }
+
+ private:
+
+ std::vector< HanoiPDB > v_pdb;                  // one per partition
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the HanoiMaxPDB of the partitions of the D disks for the goal, built on
+// the calling thread at its first use and kept; throws if a partition does
+// not sum to D
+
+static const HanoiMaxPDB & hanoi_pdb(
+ int D , const std::vector< std::vector< unsigned > > & parts ,
+ std::uint64_t goal )
+{
+ std::string key = std::to_string( D ) + ":" + std::to_string( goal );
+ for( const auto & ks : parts ) {
+  unsigned n = 0;
+  key += "|";
+  for( unsigned k : ks ) {
+   n += k;
+   key += std::to_string( k ) + ",";
+   }
+  if( n != unsigned( D ) )
+   throw( std::invalid_argument( "a partition of the disks sums to " +
+                                 std::to_string( n ) + ", not to " +
+                                 std::to_string( D ) ) );
+  }
+ static std::map< std::string , std::unique_ptr< HanoiMaxPDB > > built;
+ auto & p = built[ key ];
+ if( ! p ) {
+  nb::gil_scoped_release unlocked;
+  p = std::make_unique< HanoiMaxPDB >( parts , goal );
+  }
+ return( *p );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// calls f on the Towers of Hanoi of D disks from start to goal, with the
+// heuristic 0 if parts is empty, else with the HanoiMaxPDB of parts
+
+template< int D , class F >
+static auto with_hanoi_of( std::uint64_t start , std::uint64_t goal ,
+                           const std::vector< std::vector< unsigned > > &
+                            parts , F && f )
+{
+ using H = TowersOfHanoi< D >;
+ const H h( start , goal );
+ if( parts.empty() )
+  return( f( h ) );
+ const PDBDomain< H , HanoiMaxPDB > e( h , hanoi_pdb( D , parts ,
+                                                      goal & H::mask() ) );
+ return( f( e ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with_hanoi_of() for the disks 8, 10 or 12
+
+template< class F >
+static auto with_hanoi( int disks , std::uint64_t start , std::uint64_t goal ,
+                        const std::vector< std::vector< unsigned > > & parts ,
+                        F && f )
+{
+ switch( disks ) {
+  case 8: return( with_hanoi_of< 8 >( start , goal , parts , f ) );
+  case 10: return( with_hanoi_of< 10 >( start , goal , parts , f ) );
+  case 12: return( with_hanoi_of< 12 >( start , goal , parts , f ) );
+  default:
+   throw( std::invalid_argument( "the Towers of Hanoi of 8, 10 or 12 "
+                                 "disks" ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search of o on the Towers of Hanoi of the disks, with the pattern
+// databases of parts (none: the heuristic 0)
+
+static nb::dict run_hanoi(
+ int disks , std::uint64_t start , std::uint64_t goal ,
+ const std::vector< std::vector< unsigned > > & parts , const RunOptions & o )
+{
+ return( with_hanoi( disks , start , goal , parts , [ & ]( const auto & d ) {
+  return( run( d , o ) );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic of each of the states of the Towers of Hanoi of the disks
+
+static std::vector< double > heuristics_hanoi(
+ int disks , const std::vector< std::uint64_t > & states ,
+ std::uint64_t goal , const std::vector< std::vector< unsigned > > & parts )
+{
+ return( with_hanoi( disks , goal , goal , parts , [ & ]( const auto & d ) {
+  std::vector< double > out;
+  for( std::uint64_t s : states )
+   out.push_back( double( d.heuristic( s ) ) );
+  return( out );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the map of the rows ('#' or '@' blocked, a digit its cost, any other
 // character cost 1)
 
@@ -613,53 +861,30 @@ static nb::dict run_grid( const std::vector< std::string > & rows , int sx ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the owner among p workers of each cell of the grid by the distribution
-// dist (Z, A, H or P), row by row, -1 for a blocked cell
+// the owner among o.threads workers of each cell of the grid of a search
+// [see with_grid()] by the distribution o.dist [see with_distribution()],
+// row by row, -1 for a blocked cell
 
 static std::vector< int > grid_owners(
- const std::vector< std::string > & rows , int moves ,
- const std::string & dist , unsigned p , int block )
+ const std::vector< std::string > & rows , int sx , int sy , int gx ,
+ int gy , int moves , const std::string & h , const RunOptions & o )
 {
  const GridMap m = grid_map( rows );
  const int w = m.width() , hh = m.height();
- int sx = -1 , sy = 0;
- for( int k = 0 ; ( k < w * hh ) && ( sx < 0 ) ; ++k )
-  if( m.cost( k % w , k / w ) ) {
-   sx = k % w;
-   sy = k / w;
-   }
- if( sx < 0 )
-  throw( std::invalid_argument( "the grid has no free cell" ) );
- const auto owners = [ & ]( const auto & g ) {
+ const unsigned p = o.threads;
+ return( with_grid( m , sx , sy , gx , gy , moves , h , o.block ,
+                    [ & ]( const auto & g ) {
   using G = std::remove_cvref_t< decltype( g ) >;
-  std::vector< int > out( std::size_t( w ) * hh , -1 );
-  const auto fill = [ & ]( const auto & z ) {
+  return( with_distribution( g , o , p , [ & ]( const auto & z ) {
+   std::vector< int > out( std::size_t( w ) * hh , -1 );
    for( int y = 0 ; y < hh ; ++y )
     for( int x = 0 ; x < w ; ++x )
      if( m.cost( x , y ) )
       out[ std::size_t( y ) * w + x ] = int( z.owner(
        state_t< G >( std::size_t( y ) * w + x ) , p ) );
-   };
-  if( dist == "Z" )
-   fill( ZobristDistribution< G >( g ) );
-  else
-   if( dist == "A" )
-    fill( AbstractZobristDistribution< G >( g ) );
-   else
-    if( dist == "H" )
-     fill( StateHashDistribution< G >( g ) );
-    else
-     if( dist == "P" )
-      fill( PerfectHashDistribution< G >( g ) );
-     else
-      throw( std::invalid_argument( "unknown distribution " + dist ) );
-  return( out );
-  };
- if( moves == 4 )
-  return( owners( Grid< 4 >( m , sx , sy , sx , sy , block ) ) );
- if( moves == 8 )
-  return( owners( Grid< 8 >( m , sx , sy , sx , sy , block ) ) );
- throw( std::invalid_argument( "the grid has 4 or 8 moves" ) );
+   return( out );
+   } ) );
+  } ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -978,7 +1203,546 @@ static void bind_replanner( nb::module_ & m , const char * name )
  }
 
 /*--------------------------------------------------------------------------*/
+/*----------------------------- THE KNAPSACK -------------------------------*/
+/*--------------------------------------------------------------------------*/
+// the 0-1 knapsack of the library with integer values, and the id of a
+// node in the trace: its index in the binary tree of the decisions, 1 for
+// the root and 2 i + x for the child of i that leaves out (x = 0) or takes
+// (x = 1) the next item, so that the parent of i is i / 2
+
+using Kp = BasicKnapsack< long >;
+
+struct KnapsackId {
+ std::uint64_t operator()( const Kp::node_type & n ) const {
+  std::uint64_t id = 1;
+  for( std::size_t i = 0 ; i < n.k ; ++i )
+   id = 2 * id + std::uint64_t( n.x[ i ] );
+  return( id );
+  }
+ };
+
+using KpRecorder = TraceRecorder< KnapsackId >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the knapsack of the profits p, weights w (sorted by decreasing ratio of
+// profit to weight) and capacity c; throws std::invalid_argument if they
+// are not
+
+static Kp knapsack( const std::vector< long > & p ,
+                    const std::vector< long > & w , long c ,
+                    bool explicit_children )
+{
+ if( ( p.size() != w.size() ) || p.empty() || ( p.size() > 60 ) ||
+     ( c < 0 ) )
+  throw( std::invalid_argument( "knapsack: from 1 to 60 items, a profit "
+                                "and a weight each, and a capacity" ) );
+ for( std::size_t i = 0 ; i < p.size() ; ++i ) {
+  if( ( p[ i ] < 1 ) || ( w[ i ] < 1 ) )
+   throw( std::invalid_argument( "knapsack: profits and weights above 0" ) );
+  if( ( i > 0 ) && ( p[ i ] * w[ i - 1 ] > p[ i - 1 ] * w[ i ] ) )
+   throw( std::invalid_argument( "knapsack: the items not sorted by "
+                                 "decreasing ratio" ) );
+  }
+ Kp kp;
+ kp.p = p;
+ kp.w = w;
+ kp.cap = c;
+ kp.explicit_children = explicit_children;
+ return( kp );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the options of the B&B from those of a run
+
+static BasicParallelBBOptions< long > bb_options( const RunOptions & o )
+{
+ static const std::map< std::string , Selection > sel = {
+  { "best_first" , Selection::best_first } ,
+  { "depth_first" , Selection::depth_first } ,
+  { "breadth_first" , Selection::breadth_first } ,
+  { "best_estimate" , Selection::best_estimate } ,
+  { "plunging" , Selection::plunging } };
+ const auto it = sel.find( o.selection );
+ if( it == sel.end() )
+  throw( std::invalid_argument( "unknown selection " + o.selection ) );
+ BasicParallelBBOptions< long > bo;
+ bo.selection = it->second;
+ bo.threads = o.threads;
+ bo.node_limit = o.limit;
+ bo.locality.count = true;
+ if( o.locality > 0 ) {
+  bo.locality.select = true;
+  bo.locality.gap = o.locality;
+  }
+ return( bo );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the scheme o.algo, which only the sequential search is where no thread
+// can be started
+
+static BBScheme bb_scheme_of( const RunOptions & o )
+{
+ const BBScheme s = bb_scheme( o.algo );
+ #ifdef __EMSCRIPTEN__
+  if( s != BBScheme::sequential )
+   throw( std::invalid_argument( "the scheme " + o.algo + " needs threads" ) );
+ #endif
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the result of a B&B of the knapsack kp as a dict, x the items of the
+// incumbent [see BasicKnapsack::solution()]
+
+static nb::dict bb_result_dict( const Kp & kp ,
+                                const BBSolution< Kp::node_type , long > &
+                                 sol , const KpRecorder & rec ,
+                                std::vector< TraceRecord > && ev )
+{
+ static const char * const status[] = { "optimal" , "infeasible" ,
+                                         "node_limit" , "time_limit" };
+ nb::dict d;
+ d[ "status" ] = status[ std::size_t( sol.status ) ];
+ d[ "value" ] = sol.feasible() ? double( sol.value ) : 0.0;
+ d[ "bound" ] = double( sol.bound );
+ std::vector< int > x;
+ if( sol.node )
+  for( const char t : kp.solution( *sol.node ) )
+   x.push_back( int( t ) );
+ d[ "x" ] = x;
+ const BBStats & st = sol.stats;
+ nb::dict s;
+ s[ "evaluated" ] = st.evaluated;
+ s[ "branched" ] = st.branched;
+ s[ "generated" ] = st.generated;
+ s[ "infeasible" ] = st.infeasible;
+ s[ "pruned_generated" ] = st.pruned_generated;
+ s[ "pruned_extracted" ] = st.pruned_extracted;
+ s[ "pruned_evaluated" ] = st.pruned_evaluated;
+ s[ "incumbents" ] = st.incumbents;
+ s[ "sent" ] = st.sent;
+ s[ "messages" ] = st.messages;
+ s[ "moved" ] = st.moved;
+ s[ "max_open" ] = st.max_open;
+ s[ "seconds" ] = st.seconds;
+ s[ "evaluated_by" ] = st.evaluated_by;
+ d[ "stats" ] = s;
+ d[ "workers" ] = rec.workers();
+ d[ "dropped" ] = rec.dropped();
+ d[ "events" ] = events_dict( ev );
+ return( d );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the B&B of the scheme o.algo on the knapsack, with its events
+
+static nb::dict run_knapsack( const std::vector< long > & p ,
+                              const std::vector< long > & w , long c ,
+                              bool explicit_children , const RunOptions & o )
+{
+ const Kp kp = knapsack( p , w , c , explicit_children );
+ const BBScheme s = bb_scheme_of( o );
+ const auto bo = bb_options( o );
+ KpRecorder rec( KnapsackId() , o.cap , o.mask );
+ BBSolution< Kp::node_type , long > sol;
+ {
+  nb::gil_scoped_release unlocked;
+  sol = parallel_branch_and_bound< Kp , ADS::ThreadPool , KpRecorder >(
+         kp , s , bo , std::nullopt , nullptr , & rec );
+  }
+ return( bb_result_dict( kp , sol , rec , rec.merged() ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS KnapsackReplanner -------------------------*/
+/*--------------------------------------------------------------------------*/
+// the IncrementalBranchAndBound of the library on a knapsack whose
+// capacity and profits change between its solves, each of which returns
+// its events and the counters of the repair; scratch() searches the data
+// of now from the root with the same options, to compare with it
+
+class KnapsackReplanner {
+
+ public:
+
+ using IB = IncrementalBranchAndBound< Kp , ADS::ThreadPool , KpRecorder >;
+
+ KnapsackReplanner( const std::vector< long > & p ,
+                    const std::vector< long > & w , long c ,
+                    bool explicit_children , const RunOptions & o )
+  : f_kp( knapsack( p , w , c , explicit_children ) ) , f_o( o ) ,
+    f_rec( KnapsackId() , o.cap , o.mask ) ,
+    f_ib( std::make_unique< IB >( f_kp , bb_options( o ) ,
+                                  bb_scheme_of( o ) ) ) {
+  f_ib->set_observer( f_rec );
+  }
+
+ // the first search from the root, and then the repair and the search of
+ // the subtrees it reopens; the dict has also the counters of the repair
+ // and the leaves of the kept tree (their ids and kinds)
+ nb::dict solve( void ) {
+  BBSolution< Kp::node_type , long > sol;
+  {
+   nb::gil_scoped_release unlocked;
+   sol = f_ib->solve();
+   }
+  nb::dict d = bb_result_dict( f_kp , sol , f_rec , f_rec.merged() );
+  const BBRepairStats & r = f_ib->repair_stats();
+  nb::dict rs;
+  rs[ "events" ] = r.events;
+  rs[ "merged" ] = r.merged;
+  rs[ "leaves" ] = r.leaves;
+  rs[ "seeds" ] = r.seeds;
+  rs[ "closed" ] = r.closed;
+  rs[ "corrected" ] = r.corrected;
+  rs[ "lost" ] = r.lost;
+  rs[ "reopened" ] = r.reopened;
+  rs[ "dropped" ] = r.dropped;
+  rs[ "kept" ] = r.kept;
+  rs[ "restarted" ] = r.restarted;
+  d[ "repair" ] = rs;
+  std::vector< std::uint64_t > ids;
+  std::vector< int > kinds;
+  for( const auto & l : f_ib->leaves() ) {
+   ids.push_back( KnapsackId()( l.node ) );
+   kinds.push_back( int( l.kind ) );
+   }
+  d[ "leaves" ] = ids;
+  d[ "leaf_kinds" ] = kinds;
+  return( d );
+  }
+
+ // the search of the data of now from the root, with the same options
+ nb::dict scratch( void ) const {
+  return( run_knapsack( f_kp.p , f_kp.w , f_kp.cap , f_kp.explicit_children ,
+                        f_o ) );
+  }
+
+ // sets the capacity to c (a larger one needs explicit_children)
+ void set_capacity( long c ) {
+  if( c < 0 )
+   throw( std::invalid_argument( "set_capacity: a negative capacity" ) );
+  for( auto & e : f_kp.set_capacity( c ) )
+   f_ib->on( std::move( e ) );
+  }
+
+ // sets the profit of the item j to pj, in profit_range( j )
+ void set_profit( std::size_t j , long pj ) {
+  if( j >= f_kp.p.size() )
+   throw( std::invalid_argument( "set_profit: no such item" ) );
+  for( auto & e : f_kp.set_profit( j , pj ) )
+   f_ib->on( std::move( e ) );
+  }
+
+ // the profits that the item j may take, the items staying sorted
+ std::pair< long , long > profit_range( std::size_t j ) const {
+  if( j >= f_kp.p.size() )
+   throw( std::invalid_argument( "profit_range: no such item" ) );
+  return( f_kp.profit_range( j ) );
+  }
+
+ std::vector< long > profits( void ) const { return( f_kp.p ); }
+
+ std::vector< long > weights( void ) const { return( f_kp.w ); }
+
+ long capacity( void ) const { return( f_kp.cap ); }
+
+ // the optimal value of the data of now, by the dynamic program
+ long optimum( void ) const { return( f_kp.optimum() ); }
+
+ private:
+
+ Kp f_kp;                                        // the data, as now
+ RunOptions f_o;                                 // the options
+ KpRecorder f_rec;                               // the events of a solve
+ std::unique_ptr< IB > f_ib;                     // the incremental search
+
+ };
+
+/*--------------------------------------------------------------------------*/
 /*--------------------------------- MODULE ---------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------ RUBIK'S CUBE ------------------------------*/
+/*--------------------------------------------------------------------------*/
+// the cube of the 20 values of a state of RubiksCube
+
+static RubiksCube::state_type cube_state( const std::vector< int > & v )
+{
+ RubiksCube::state_type s{};
+ if( v.size() != s.size() )
+  throw( std::invalid_argument( "a cube has 20 values" ) );
+ for( std::size_t i = 0 ; i < s.size() ; ++i )
+  s[ i ] = std::uint8_t( v[ i ] );
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > cube_values( const RubiksCube::state_type & s )
+{
+ return( std::vector< int >( s.begin() , s.end() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the cube after the moves (operators 3 f + t) from the cube v
+
+static std::vector< int > rubik_apply( const std::vector< int > & v ,
+                                       const std::vector< int > & moves )
+{
+ auto s = cube_state( v );
+ for( int m : moves ) {
+  if( ( m < 0 ) || ( m >= RubiksCube::moves ) )
+   throw( std::invalid_argument( "a move is 0 to 17" ) );
+  s = RubiksCube::apply( s , m );
+  }
+ return( cube_values( s ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > rubik_parse( const std::string & text )
+{
+ const auto v = RubiksCube::parse_moves( text );
+ return( std::vector< int >( v.begin() , v.end() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+static std::vector< int > rubik_walk( int n , std::uint64_t seed )
+{
+ return( cube_values( RubiksCube::random_walk( n , seed ) ) );
+ }
+
+#ifndef __EMSCRIPTEN__
+
+using RubikTable = PermutationPDB< LexRanking , 4 >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables of the cube in 4 bits, the 8 corners and the two sets of k
+// edges [see RubiksCube::edge_sets()], each built once on threads workers
+// (or read from the directory cache) and kept
+
+static std::vector< const RubikTable * > rubik_tables( unsigned edges ,
+                                                       unsigned threads ,
+                                                       const std::string &
+                                                       cache )
+{
+ static std::unique_ptr< RubikTable > corners;
+ static std::map< unsigned , std::unique_ptr< std::pair< RubikTable ,
+                                                         RubikTable > > >
+  sets;
+ const RubiksCube c;
+ const auto [ a , b ] = RubiksCube::edge_sets( edges );
+ auto & e = sets[ edges ];
+ {
+  nb::gil_scoped_release unlocked;
+  if( ! corners )
+   corners = std::make_unique< RubikTable >(
+    c , 0 , std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } ,
+    threads , cache );
+  if( ! e )
+   e = std::make_unique< std::pair< RubikTable , RubikTable > >(
+    RubikTable( c , 1 , a , threads , cache ) ,
+    RubikTable( c , 1 , b , threads , cache ) );
+  }
+ return( std::vector< const RubikTable * >{ corners.get() , &e->first ,
+                                            &e->second } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// f( e , h ) with h the heuristic of the tables src, the corners alone
+// (corners) or with the edges (korf), stored as enc (nibble, byte, mod3,
+// min2 or min4), and e the Domain of the cube d with it
+
+template< class F >
+static auto with_rubik( const RubiksCube & d ,
+                        const std::vector< const RubikTable * > & src ,
+                        const std::string & heur , const std::string & enc ,
+                        F && f )
+{
+ if( ( heur != "corners" ) && ( heur != "korf" ) )
+  throw( std::invalid_argument( "the heuristics of the cube are corners and "
+                                "korf" ) );
+ const auto as = [ & ]< class T >( void ) {
+  using H = PermutationHeuristic< RubiksCube , LexRanking , 4 , T >;
+  std::vector< typename H::PDB > t;
+  for( std::size_t j = 0 ; j < ( heur == "korf" ? src.size() : 1 ) ; ++j )
+   t.emplace_back( *src[ j ] );
+  const H h( d , std::move( t ) );
+  if constexpr( T::relative )
+   return( f( RelativePDBDomain< RubiksCube , H , 6 >( d , h ) , h ) );
+  else
+   return( f( PDBDomain< RubiksCube , H >( d , h ) , h ) );
+  };
+ if( enc == "nibble" )
+  return( as.template operator()< AbstractionTable< 4 > >() );
+ if( enc == "byte" )
+  return( as.template operator()< AbstractionTable< 8 > >() );
+ if( enc == "mod3" )
+  return( as.template operator()< Mod3Table >() );
+ if( enc == "min2" )
+  return( as.template operator()< AbstractionTable< 4 , 2 > >() );
+ if( enc == "min4" )
+  return( as.template operator()< AbstractionTable< 4 , 4 > >() );
+ throw( std::invalid_argument( "the encodings are nibble, byte, mod3, min2 "
+                               "and min4" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the cube of a state of a Domain of the cube: the state, or that of a
+// RelativeState [see RelativePDBDomain]
+
+template< class S >
+static const RubiksCube::state_type & cube_of( const S & s )
+{
+ if constexpr( std::is_same_v< S , RubiksCube::state_type > )
+  return( s );
+ else
+  return( s.state );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the moves along the path p of states of a Domain of the cube
+
+template< class S >
+static std::vector< int > cube_moves( const std::vector< S > & p )
+{
+ std::vector< int > out;
+ for( std::size_t i = 1 ; i < p.size() ; ++i ) {
+  int m = 0;
+  while( ( m < RubiksCube::moves ) &&
+         ( RubiksCube::apply( cube_of( p[ i - 1 ] ) , m ) !=
+           cube_of( p[ i ] ) ) )
+   ++m;
+  out.push_back( m );
+  }
+ return( out );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the tables of the heuristic heur with k edges stored as enc: for each,
+// its group, objects, entries and bytes, and the histogram of its values
+// (those of 4 bits for mod3, whose values are the same)
+
+static nb::list rubik_table_info( unsigned edges , const std::string & heur ,
+                                  const std::string & enc , unsigned threads ,
+                                  const std::string & cache )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d;
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
+                                                   const auto & h ) {
+  using T = typename std::remove_cvref_t< decltype( h ) >::PDB::table_type;
+  nb::list out;
+  for( std::size_t j = 0 ; j < h.pdbs().size() ; ++j ) {
+   const auto & t = h.pdbs()[ j ].table();
+   nb::dict x;
+   x[ "group" ] = j ? 1 : 0;
+   x[ "objects" ] = j ? edges : 8u;
+   x[ "entries" ] = t.size();
+   x[ "bytes" ] = t.bytes();
+   if constexpr( T::relative )
+    x[ "histogram" ] = src[ j ]->table().histogram();
+   else
+    x[ "histogram" ] = t.histogram();
+   out.append( x );
+   }
+  return( out );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// IDA* (ida) on the cube v with the heuristic heur of k edges stored as
+// enc: each iteration, from the heuristic of the cube to the cost, as a
+// bounded depth-first search (the iterations of IDA*, as PDBBench --mode
+// iter counts them), and the moves of the solution; or PIDA* (pida) on o
+// threads workers, with the expansions of each
+
+static nb::dict rubik_solve( const std::vector< int > & v ,
+                             const std::string & heur , unsigned edges ,
+                             const std::string & enc ,
+                             const std::string & algo , unsigned threads ,
+                             const std::string & cache , int bound )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d( cube_state( v ) );
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & e ,
+                                                   const auto & h ) {
+  nb::dict out;
+  out[ "bytes" ] = h.bytes();
+  out[ "h0" ] = int( e.heuristic( e.initial_state() ) );
+  std::vector< state_t< std::remove_cvref_t< decltype( e ) > > > path;
+  if( algo == "ida" ) {
+   nb::list it;
+   std::uint64_t expanded = 0 , generated = 0;
+   int cost = -1;
+   {
+    nb::gil_scoped_release unlocked;
+    for( int b = int( e.heuristic( e.initial_state() ) ) ; b <= bound ;
+         ++b ) {
+     const auto s = cost_bounded_dfs( e , b );
+     expanded += s.stats.expanded;
+     generated += s.stats.generated;
+     nb::gil_scoped_acquire locked;
+     it.append( nb::make_tuple( b , s.stats.expanded , s.stats.generated ) );
+     if( s.solved() ) {
+      cost = s.cost;
+      path = s.path;
+      break;
+      }
+     }
+    }
+   out[ "iterations" ] = it;
+   out[ "expanded" ] = expanded;
+   out[ "generated" ] = generated;
+   out[ "cost" ] = cost;
+   }
+  else
+   if( algo == "pida" ) {
+    PIDAOptions po;
+    po.threads = std::max( 1u , threads );
+    using E = std::remove_cvref_t< decltype( e ) >;
+    const ParallelIDAStar< E , ADS::ThreadPool > s( e , po );
+    const auto sol = solve( s );
+    out[ "cost" ] = sol.solved() ? int( sol.cost ) : -1;
+    out[ "expanded" ] = sol.stats.expanded;
+    out[ "generated" ] = sol.stats.generated;
+    out[ "expanded_by" ] = sol.stats.expanded_by;
+    out[ "iterations" ] = sol.stats.iterations;
+    path = sol.path;
+    }
+   else
+    throw( std::invalid_argument( "the searches of the cube are ida and "
+                                  "pida" ) );
+  out[ "moves" ] = cube_moves( path );
+  return( out );
+  } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the heuristic heur with k edges stored as enc on each of the cubes
+
+static std::vector< int > rubik_heuristics(
+ const std::vector< std::vector< int > > & cubes , const std::string & heur ,
+ unsigned edges , const std::string & enc , unsigned threads ,
+ const std::string & cache )
+{
+ const auto src = rubik_tables( edges , threads , cache );
+ const RubiksCube d;
+ return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
+                                                   const auto & h ) {
+  std::vector< int > out;
+  for( const auto & c : cubes )
+   out.push_back( int( h( cube_state( c ) ) ) );
+  return( out );
+  } ) );
+ }
+
+#endif  // __EMSCRIPTEN__
+
 /*--------------------------------------------------------------------------*/
 
 NB_MODULE( _core , m )
@@ -997,7 +1761,13 @@ NB_MODULE( _core , m )
   .def_rw( "limit" , &RunOptions::limit )
   .def_rw( "weight" , &RunOptions::weight )
   .def_rw( "mask" , &RunOptions::mask )
-  .def_rw( "block" , &RunOptions::block );
+  .def_rw( "block" , &RunOptions::block )
+  .def_rw( "selection" , &RunOptions::selection )
+  .def_rw( "locality" , &RunOptions::locality )
+  .def_rw( "layout" , &RunOptions::layout )
+  .def_rw( "dive" , &RunOptions::dive )
+  .def_rw( "sample" , &RunOptions::sample )
+  .def_rw( "seed" , &RunOptions::seed );
 
  m.def( "run_8puzzle" , &run_tiles< EightPuzzle > , nb::arg( "tiles" ) ,
         nb::arg( "heuristic" ) , nb::arg( "options" ) );
@@ -1006,13 +1776,53 @@ NB_MODULE( _core , m )
  m.def( "run_grid" , &run_grid , nb::arg( "rows" ) , nb::arg( "sx" ) ,
         nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
         nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
- m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) ,
-        nb::arg( "moves" ) , nb::arg( "dist" ) , nb::arg( "p" ) ,
-        nb::arg( "block" ) );
+ m.def( "grid_owners" , &grid_owners , nb::arg( "rows" ) , nb::arg( "sx" ) ,
+        nb::arg( "sy" ) , nb::arg( "gx" ) , nb::arg( "gy" ) ,
+        nb::arg( "moves" ) , nb::arg( "heuristic" ) , nb::arg( "options" ) );
  m.def( "heuristics_8puzzle" , &heuristics< EightPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
  m.def( "heuristics_15puzzle" , &heuristics< FifteenPuzzle > ,
         nb::arg( "boards" ) , nb::arg( "heuristic" ) );
+ m.def( "run_hanoi" , &run_hanoi , nb::arg( "disks" ) , nb::arg( "start" ) ,
+        nb::arg( "goal" ) , nb::arg( "partitions" ) , nb::arg( "options" ) );
+ m.def( "heuristics_hanoi" , &heuristics_hanoi , nb::arg( "disks" ) ,
+        nb::arg( "states" ) , nb::arg( "goal" ) , nb::arg( "partitions" ) );
+ m.def( "run_knapsack" , &run_knapsack , nb::arg( "profits" ) ,
+        nb::arg( "weights" ) , nb::arg( "capacity" ) ,
+        nb::arg( "explicit_children" ) , nb::arg( "options" ) );
+ nb::class_< KnapsackReplanner >( m , "KnapsackReplanner" )
+  .def( nb::init< const std::vector< long > & , const std::vector< long > & ,
+                  long , bool , const RunOptions & >() ,
+        nb::arg( "profits" ) , nb::arg( "weights" ) , nb::arg( "capacity" ) ,
+        nb::arg( "explicit_children" ) , nb::arg( "options" ) )
+  .def( "solve" , &KnapsackReplanner::solve )
+  .def( "scratch" , &KnapsackReplanner::scratch )
+  .def( "set_capacity" , &KnapsackReplanner::set_capacity ,
+        nb::arg( "capacity" ) )
+  .def( "set_profit" , &KnapsackReplanner::set_profit , nb::arg( "item" ) ,
+        nb::arg( "profit" ) )
+  .def( "profit_range" , &KnapsackReplanner::profit_range ,
+        nb::arg( "item" ) )
+  .def( "profits" , &KnapsackReplanner::profits )
+  .def( "weights" , &KnapsackReplanner::weights )
+  .def( "capacity" , &KnapsackReplanner::capacity )
+  .def( "optimum" , &KnapsackReplanner::optimum );
+ m.def( "rubik_apply" , &rubik_apply , nb::arg( "cube" ) ,
+        nb::arg( "moves" ) );
+ m.def( "rubik_parse" , &rubik_parse , nb::arg( "text" ) );
+ m.def( "rubik_walk" , &rubik_walk , nb::arg( "moves" ) , nb::arg( "seed" ) );
+ #ifndef __EMSCRIPTEN__
+  m.def( "rubik_table_info" , &rubik_table_info , nb::arg( "edges" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "encoding" ) ,
+         nb::arg( "threads" ) , nb::arg( "cache" ) );
+  m.def( "rubik_heuristics" , &rubik_heuristics , nb::arg( "cubes" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "edges" ) , nb::arg( "encoding" ) ,
+         nb::arg( "threads" ) , nb::arg( "cache" ) );
+  m.def( "rubik_solve" , &rubik_solve , nb::arg( "cube" ) ,
+         nb::arg( "heuristic" ) , nb::arg( "edges" ) , nb::arg( "encoding" ) ,
+         nb::arg( "algo" ) , nb::arg( "threads" ) , nb::arg( "cache" ) ,
+         nb::arg( "bound" ) );
+ #endif
  bind_replanner< int >( m , "GraphReplanner" );
  bind_replanner< double >( m , "GraphReplannerReal" );
 

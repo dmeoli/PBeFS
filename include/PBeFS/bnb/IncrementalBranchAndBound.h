@@ -405,6 +405,14 @@ class IncrementalBranchAndBound {
   return( v_tree.size() );
   }
 
+ /// the leaves of the kept tree, their bounds and feasible values in the
+ /// sense of a minimization (those of a maximization negated), as the
+ /// last solve() left them
+
+ [[nodiscard]] const std::vector< Leaf > & leaves( void ) const noexcept {
+  return( v_tree );
+  }
+
  /// the events told since the last solve(), after the coalescing
 
  [[nodiscard]] std::size_t pending( void ) const noexcept {

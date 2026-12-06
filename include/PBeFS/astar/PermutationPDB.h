@@ -759,7 +759,10 @@ class PermutationHeuristic {
 /** Everything is that of D, but the heuristic, \f$ \max( h_D( s ) , H( s )
  * ) \f$ for a callable H of the states (such as a PermutationHeuristic),
  * which is admissible and consistent if both are; the heuristic of each
- * successor is computed anew, that of D included. */
+ * successor is computed anew, that of D included. The edges, the perfect
+ * hash and its inverse and the predecessors are those of D, so that the
+ * PDBDomain of a Domain that SortedDDDAStar can search, or that is a
+ * ReversibleDomain, is one too. */
 
 template< Domain D , class H >
 class PDBDomain {
@@ -772,6 +775,11 @@ class PDBDomain {
 
  using state_type = state_t< D >;                 ///< the state type
  using cost_type = cost_t< D >;                   ///< the cost type
+
+ /// every edge costs 1 and has its inverse if it is so in D
+ static constexpr bool unit_undirected = detail::UnitUndirected< D >;
+ /// the graph is bipartite if it is so in D
+ static constexpr bool bipartite = detail::Bipartite< D >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the Domain and the heuristic (which must outlive
@@ -855,6 +863,20 @@ class PDBDomain {
  [[nodiscard]] std::uint64_t perfect_hash( const state_type & s ) const
   requires PerfectHashDomain< D > {
   return( f_d.perfect_hash( s ) );
+  }
+
+ template< class R >
+ [[nodiscard]] state_type perfect_unhash( const R & r ) const
+  requires requires( const D & d ) { d.perfect_unhash( r ); } {
+  return( f_d.perfect_unhash( r ) );
+  }
+
+/*------------------------------ PREDECESSORS ------------------------------*/
+
+ [[nodiscard]] state_type predecessor( const state_type & s ,
+                                       std::uint8_t op ) const
+  requires ReversibleDomain< D > {
+  return( f_d.predecessor( s , op ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

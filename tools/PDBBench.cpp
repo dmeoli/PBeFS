@@ -586,13 +586,7 @@ static std::vector< std::pair< unsigned , std::vector< std::uint8_t > > >
  const int k = std::stoi( opt[ "edges" ] );
  if( ( k < 1 ) || ( k > 8 ) )
   throw( std::invalid_argument( "--edges is 1 to 8" ) );
- // UR UF UL UB FR FL BL BR, and their images DR DB DL DF BR BL FL FR
- static const std::uint8_t a[ 8 ] = { 0 , 1 , 2 , 3 , 8 , 9 , 10 , 11 };
- static const std::uint8_t x2[ 12 ] = { 4 , 7 , 6 , 5 , 0 , 3 , 2 , 1 , 11 ,
-                                        10 , 9 , 8 };
- std::vector< std::uint8_t > e( a , a + k ) , f;
- for( std::uint8_t x : e )
-  f.push_back( x2[ x ] );
+ const auto [ e , f ] = RubiksCube::edge_sets( unsigned( k ) );
  std::vector< std::pair< unsigned , std::vector< std::uint8_t > > > v = {
   { 0 , { 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } } , { 1 , e } , { 1 , f } };
  if( opt[ "twin" ] == "1" )

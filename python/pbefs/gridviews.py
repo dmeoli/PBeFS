@@ -5,7 +5,10 @@
                         cells expanded shaded by g, the frontier, the path
     owners_svg          the worker that owns each cell, by a distribution
     hda_race_player     HDA* with several distributions side by side, the
-                        cells coloured by the worker that expands them
+                        cells coloured by the worker that expands them,
+                        the nodes sent between the workers, and a last
+                        frame with the expansions, the communication
+                        overhead and the load balance of each
     worker_colors       the colors of p workers
 
 The colors follow the rules of :mod:`pbefs.palette`: a scale of the
@@ -27,6 +30,7 @@ from .widgets import Player, _MODE, _Replay, colors, svg_page
 
 EXPAND = EVENT_KINDS.index("expand")
 GENERATE = EVENT_KINDS.index("generate")
+MESSAGE = EVENT_KINDS.index("message")
 
 
 def worker_colors(p: int) -> list:
@@ -61,6 +65,12 @@ class _GridReplay:
         self.g[ids[ex][::-1]] = t["g"][ex][::-1]
         self.owner[ids[ex][::-1]] = t["worker"][ex][::-1]
         self.ex_events, self.ex_cells = ex, ids[ex]
+        self.gen_events = gen
+        msg = np.flatnonzero(kind == MESSAGE)
+        self.msg_at = msg
+        self.msg_src = t["worker"][msg].astype(np.int64)
+        self.msg_dst = t["other"][msg].astype(np.int64)
+        self.msg_n = t["size"][msg].astype(np.int64)
         self.n = len(ex)
         self.workers = max(1, t.workers)
         self.by = _Replay(result).count_by if self.workers > 1 else None
@@ -71,6 +81,15 @@ class _GridReplay:
     def at(self, e):
         """The event index of the expansion e (the last one beyond)."""
         return self.ex_events[min(e, self.n - 1)]
+
+    def sent(self, E):
+        """The nodes sent by each worker to each other one up to the event
+        E, as a matrix (rows the senders), and the nodes generated."""
+        w = self.workers
+        m = np.zeros((w, w), dtype=np.int64)
+        k = self.msg_at <= E
+        np.add.at(m, (self.msg_src[k], self.msg_dst[k]), self.msg_n[k])
+        return m, int(np.count_nonzero(self.gen_events <= E))
 
 
 def _cells(grid, size, x0, y0, fill_of):
@@ -85,6 +104,31 @@ def _cells(grid, size, x0, y0, fill_of):
                     f'width="{size:.1f}" height="{size:.1f}" fill="{c}"/>'
                 )
     return "".join(out)
+
+
+def _bar_rows(out, p, names, values, colors_, top, y0, mark=None,
+              fmt=str, x1=None):
+    """A bar per row from y0, the name on the left and the value on the
+    right; mark, if given, is a gold tick at that value on every row, and
+    the value is written beyond both the bar and the tick; the bars start
+    at x1, by default where the longest name ends."""
+    x1, x2 = x1 or max(190, 40 + 8 * max(len(n) for n in names)), 760
+    for k, (n, v) in enumerate(zip(names, values)):
+        y = y0 + k * 30
+        _text(out, p, 24, y + 16, n, 15, anchor="start")
+        wd = (x2 - x1) * v / top
+        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
+                   f'fill="{colors_[k]}"/>')
+        end = wd
+        if mark is not None:
+            xm = x1 + (x2 - x1) * mark / top
+            for color, width in ((p["ink"], 6), (p["gold"], 3)):
+                out.append(f'<line x1="{xm:.1f}" y1="{y - 3}" x2="{xm:.1f}" '
+                           f'y2="{y + 23}" stroke="{color}" '
+                           f'stroke-width="{width}"/>')
+            end = max(wd, xm - x1 + 4)
+        _text(out, p, x1 + end + 8, y + 16, fmt(v), 15, anchor="start")
+    return y0 + len(values) * 30
 
 
 def _legend(out, p, entries, y, width, x0=24):
@@ -276,22 +320,59 @@ def owners_svg(grid, panels, width=960):
     return svg_page("".join(out), width, y + 12, width)
 
 
+def _messages(out, p, m, top, cs, cx, cy, r):
+    """The workers on a ring of radius r around (cx, cy), in their colors,
+    and the nodes sent from each to each other one as a line in the color
+    of the sender, as wide as its share of top, drawn beside the line of
+    the opposite direction."""
+    w = len(cs)
+    at = [(cx + r * np.sin(2 * np.pi * i / w),
+           cy - r * np.cos(2 * np.pi * i / w)) for i in range(w)]
+    for i in range(w):
+        for j in range(w):
+            if i == j or m[i, j] == 0:
+                continue
+            (x1, y1), (x2, y2) = at[i], at[j]
+            dx, dy = x2 - x1, y2 - y1
+            n = max(1e-9, float(np.hypot(dx, dy)))
+            ox, oy = -dy / n * 2.5, dx / n * 2.5  # the side of i to j
+            out.append(
+                f'<line x1="{x1 + ox:.1f}" y1="{y1 + oy:.1f}" '
+                f'x2="{x2 + ox:.1f}" y2="{y2 + oy:.1f}" stroke="{cs[i]}" '
+                f'stroke-width="{0.6 + 6 * m[i, j] / top:.2f}" '
+                f'stroke-linecap="round"/>')
+    for i, (x, y) in enumerate(at):
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{cs[i]}" '
+                   f'stroke="{p["ink"]}" stroke-width="1"/>')
+
+
 def hda_race_svg(reps, j, k, count):
     """Frame j of HDA* with several distributions on one grid: a panel per
     distribution, the cells expanded coloured by the worker that expands
-    them, and under the panels the expansions, the share of the nodes sent
-    and a bar per distribution split by worker."""
+    them, under each panel the nodes sent so far between the workers
+    (those of the worker i to the worker j drawn from i in its color, as
+    wide as their number) and their share of the nodes generated, and a
+    bar per distribution split by worker; the last frame (j = count - 1)
+    gives instead, for each distribution, the expansions, the
+    communication overhead CO (the nodes sent over those generated) and
+    the load balance LB (the largest expansions of a worker over their
+    mean), which a distribution trades against each other."""
     p = colors()
     grid = reps[0].grid
-    W, col = 960, 960 / len(reps)
+    n = len(reps)
+    W, col = 960, 960 / n
     size = min((col - 20) / grid.width, 230 / grid.height)
     pw, ph = size * grid.width, size * grid.height
     nw = reps[0].workers
     cs = worker_colors(nw)
     wall, free = p["ink-t2"], p["ink-t8"]
     out = []
-    e = j * k
+    summary = j == count - 1
+    e = (count - 2) * k if summary else j * k
     top = max(r.n for r in reps)
+    ring = min(34.0, col / 2 - 24)
+    flows = [r.sent(r.at(r.n - 1))[0] for r in reps]
+    peak = max(1, max(int(f.max()) for f in flows))
     for c, r in enumerate(reps):
         res, done = r.result, e >= r.n
         x0, y0 = c * col + (col - pw) / 2, 40
@@ -312,50 +393,66 @@ def hda_race_svg(reps, j, k, count):
                              max(2, size * 0.45)))
         out.append(_ends(grid, size, x0, y0, p))
         m = min(e, r.n - 1) + 1
-        y = y0 + ph + 24
+        y = y0 + ph + 22
         _text(out, p, c * col + col / 2, y,
               f"expanded {m}" + (", done" if done else ""), 15)
-        if done:
-            st = res.stats
-            lb = max(st["expanded_by"]) / (st["expanded"] / nw)
-            _text(out, p, c * col + col / 2, y + 20,
-                  f"sent {st['sent'] / max(1, st['generated']):.0%}, "
-                  f"balance {lb:.2f}", 14, p["muted"])
-    y0 = 40 + ph + 64
+        sent, gen = r.sent(E)
+        _text(out, p, c * col + col / 2, y + 19,
+              f"sent {int(sent.sum())} of {gen} generated", 13, p["muted"])
+        _messages(out, p, sent, peak, cs, c * col + col / 2,
+                  y + 38 + ring, ring)
+    y0 = 40 + ph + 22 + 38 + 2 * ring + 26
     x1, x2 = 120, 760
-    for c, r in enumerate(reps):
-        y = y0 + c * 28
-        m = min(e, r.n - 1) + 1
-        _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
-        by, x = r.by[m - 1], x1
-        for w in range(nw):
-            wd = (x2 - x1) * by[w] / top
-            out.append(f'<rect x="{x:.1f}" y="{y}" width="{wd:.1f}" '
-                       f'height="19" fill="{cs[w]}"/>')
-            x += wd
-        _text(out, p, x + 8, y + 15,
-              f"{m}  ({' / '.join(str(int(v)) for v in by)})", 14,
+    if summary:
+        bars = pal.stacked(n, _MODE["mode"])
+        _text(out, p, 24, y0 + 4, "nodes sent over those generated (CO), "
+              "load balance (LB) and expansions", 14, p["muted"],
               anchor="start")
-    yl = y0 + len(reps) * 28 + 22
-    x = 24
-    _text(out, p, x, yl, "workers:", 14, p["muted"], anchor="start")
-    x += 70
-    for w, c in enumerate(cs):
-        out.append(f'<rect x="{x}" y="{yl - 12}" width="14" height="14" '
-                   f'fill="{c}"/>')
-        _text(out, p, x + 18, yl, str(w), 13, anchor="start")
-        x += 40
-    _text(out, p, W - 24, yl, f"frame {j} of {count - 1}, {k} expansions "
-          "per frame", 14, p["muted"], anchor="end")
-    return svg_page("".join(out), W, yl + 14, W)
+        for c, r in enumerate(reps):
+            st = r.result.stats
+            y = y0 + 16 + c * 28
+            _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
+            wd = (x2 - x1) * st["co"]
+            out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" '
+                       f'height="19" fill="{bars[c]}"/>')
+            _text(out, p, x1 + wd + 8, y + 15,
+                  f"CO {st['co']:.2f}, LB {st['lb']:.2f}, "
+                  f"{st['expanded']} expansions", 14, anchor="start")
+        yl = y0 + 16 + n * 28 + 22
+    else:
+        for c, r in enumerate(reps):
+            y = y0 + c * 28
+            m = min(e, r.n - 1) + 1
+            _text(out, p, 24, y + 15, r.result.algorithm, 14, anchor="start")
+            by, x = r.by[m - 1], x1
+            for w in range(nw):
+                wd = (x2 - x1) * by[w] / top
+                out.append(f'<rect x="{x:.1f}" y="{y}" width="{wd:.1f}" '
+                           f'height="19" fill="{cs[w]}"/>')
+                x += wd
+            _text(out, p, x + 8, y + 15,
+                  f"{m}  ({' / '.join(str(int(v)) for v in by)})", 14,
+                  anchor="start")
+        yl = y0 + n * 28 + 22
+    legend = [(f"worker {w}", c) for w, c in enumerate(cs)]
+    legend += [("path", p["gold"])]
+    yl = _legend(out, p, legend, yl, W)
+    line = ("summary" if summary else
+            f"frame {j} of {count - 2}, {k} expansions per frame")
+    _text(out, p, W - 24, yl + 24, line + "; a line from a worker in its "
+          "color: the nodes it sent to the other one", 13, p["muted"],
+          anchor="end")
+    return svg_page("".join(out), W, yl + 36, W)
 
 
 def hda_race_player(results, frames=100, speed=8.0):
     """HDA* with the distributions of results, all on the same grid and
-    with the same number of workers, side by side [see hda_race_svg()]."""
+    with the same number of workers, side by side, and a last frame with
+    the summary [see hda_race_svg()]; the results must hold the events
+    expand, generate and message."""
     reps = [_GridReplay(r) for r in results]
     longest = max(r.n for r in reps)
     k = max(1, -(-longest // frames))
-    count = -(-longest // k) + 1
+    count = -(-longest // k) + 2
     return Player(list(range(count)),
                   lambda player, j: hda_race_svg(reps, j, k, count), speed)

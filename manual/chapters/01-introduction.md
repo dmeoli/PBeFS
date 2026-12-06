@@ -1171,25 +1171,61 @@ is a binding of the library by nanobind: it runs A$^*$ (weighted, or
 Dijkstra's algorithm with the heuristic zero), IDA$^*$, GBFS and
 HDA$^*$ on the sliding-tile
 puzzles (with the pattern databases 5-5-5 and 6-6-3 of the 15-puzzle) and
-on grid maps, and returns the result of a search with the events of its
-`TraceRecorder` as NumPy arrays; its `GraphReplanner` keeps an
+on grid maps, HDA$^*$ with the distributions Z, A, H and P and those that
+`make_distribution()` builds on a sample of the search (among them the
+code CZ of `coded_kernel()`, see
+[§10.8](10-auto-distributions.md#sec-10-8)), and returns the result of a
+search with the events of its `TraceRecorder` as NumPy arrays, and with
+the communication overhead and the load balance of its
+`SearchStats`; its `GraphReplanner` keeps an
 incremental search on a `DynamicGraph` (`LPAStar`, `DStarLite` and, where
 threads can be started, `HDLPAStar` and `HDDStarLite`) between the changes
 of the costs of the arcs, of the blocked nodes, of the cells of a grid
 (`DynamicGraph::grid()` and `set_cell()`) and of the place of a robot, or
 runs A$^*$ from scratch at each of them, and the trace of each solve holds
-the right-hand sides set by the repair (the events `update`). The
+the right-hand sides set by the repair (the events `update`); its
+`branch_and_bound()` runs the branch-and-bound of a 0-1 knapsack
+(`BasicKnapsack`) by a scheme of `parallel_branch_and_bound()` and a
+selection, the events `evaluate`, `branch`, `prune` and `solution` naming a
+node by its index in the binary tree of the decisions, and its
+`KnapsackReplanner` keeps an `IncrementalBranchAndBound` between the changes
+of the capacity and of the profits, each solve giving also the counters of
+the repair and the leaves of the kept tree. The
 notebooks (in the directory
 notebooks) replay those traces with widgets; they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
 the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
 `InterleavedExecutor` (the directory lite builds the site); the notebook
-search-fog walks a robot that sees only the cells near it, replanning
+hda-distributions draws the owners of the cells of a grid by five
+distributions, CZ among them, the cells that each worker expands, the
+nodes sent from each worker to each other one, and the communication
+overhead and the load balance of each distribution with 4 to 16 workers;
+the notebook search-fog walks a robot that sees only the cells near it, replanning
 with D$^*$ Lite and with A$^*$ from scratch, and lets one add walls by a
 click, which LPA$^*$ repairs, and the notebook search-traffic finds the
 route of a car again after each change of the traffic of a city, by
 LPA$^*$, by D$^*$ Lite for a car that drives and by A$^*$ from scratch
-(see [§6.8](06-bounded-suboptimal.md#sec-6-8)).
+(see [§6.8](06-bounded-suboptimal.md#sec-6-8)), and the notebook
+search-knapsack draws the tree of the branch-and-bound of a knapsack by
+three selections, by three parallel schemes on 4 workers (only the
+sequential search runs in WebAssembly, where the others are replayed from
+a recorded trace) and by the incremental branch-and-bound after each change
+of the data, against the search from scratch (see
+[§13.12](13-branch-and-bound.md#sec-13-12)), and the notebook search-hanoi
+solves the Towers of Hanoi with four pegs by A$^*$, blind and with the
+additive tables of ranges of disks
+([§5.16](05-heuristics.md#sec-5-16)), and compares the bytes of A$^*$
+with the wide and the compact layout
+([§3.7](03-data-structures.md#sec-3-7)) and of the sorted DDD-A$^*$
+([§4.6](04-memory-bounded.md#sec-4-6)), whose layers $f$ below the
+optimum are those of A$^*$. The notebook search-rubik solves a scramble of
+Rubik's cube of 12 moves by IDA$^*$ with the corners alone and with two
+sets of 4 or 6 edges, each iteration counted, turns the cube along the
+solution (in three.js by anywidget, or as SVG), compares the encodings of
+the tables of Korf (their bytes against the nodes generated) and runs
+PIDA$^*$ on 4 workers; the tables are built natively and kept in a cache,
+and in WebAssembly a recorded day is replayed (see
+[§5.16](05-heuristics.md#sec-5-16)).
 
 ## 1.7 The plan of the book {#sec-1-7}
 

@@ -1767,7 +1767,10 @@ $\max\{h_D(s), H(s)\}$ for a callable `H` of the states (such as a
 `PermutationHeuristic` or the `HanoiPDB` of
 [§5.16](05-heuristics.md#sec-5-16)). It forwards the members of `D`, and
 `OperatorDomain`, `TreeOperatorDomain`, `FeatureDomain`,
-`IncrementalFeatureDomain` and `PerfectHashDomain` when `D` models them; it
+`IncrementalFeatureDomain`, `PerfectHashDomain` and `ReversibleDomain` when
+`D` models them, and `unit_undirected`, `bipartite` and `perfect_unhash`
+as in `D`, so that the sorted DDD-A$^*$ of
+[§4.6](04-memory-bounded.md#sec-4-6) searches a puzzle with its tables; it
 passes to the expansions of `D` the heuristic of `D` itself (and thus an
 incremental heuristic of `D` stays right), and computes `H` anew for each
 successor. We quote the declarations by hand:
@@ -2008,6 +2011,11 @@ using RubikPDBHeuristic = BasicRubikPDBHeuristic<>;
 
 `BasicRubikPDBHeuristic< T >` stores the same tables by `T`
 (e.g., `Mod3Table`), and converts those of `RubikPDBHeuristic`.
+`RubiksCube::edge_sets( k )` gives the two sets of $k$ edges (1 to 8) of
+the tables of the edges, the first $k$ of UR, UF, UL, UB, FR, FL, BL, BR
+and their images by the half turn about the axis of L and R, so that the
+two tables have the same values; `PDBBench --edges` and the notebook
+search-rubik take their tables from it.
 
 ### The additive tables of the Towers of Hanoi
 

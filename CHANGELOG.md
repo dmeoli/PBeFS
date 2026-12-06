@@ -9,6 +9,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
+  Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
+  forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash
+  of its domain, so that the sorted DDD-A* searches a puzzle with its
+  tables; the test hanoi checks both on 8 disks
+- pbefs: Hanoi, the Towers of Hanoi with four pegs and 8, 10 or 12 disks
+  with the larger of the additive pattern databases of partitions of the
+  disks, frame_stewart(), the layout of astar() (compact or wide, with the
+  counter bytes) and sorted_ddd(), with the expansions of each layer f and
+  the bytes of CLOSED and of OPEN in its report; pbefs.hanoi draws an
+  optimal solution with the heuristics of each state against the moves
+  that remain, and the expansions and the memory of the searches; the
+  notebook search-hanoi, the GIF hanoi in the README, the tests
+  test_hanoi_searches and test_hanoi_views, and section 1.6 of the manual
+- pbefs solves Rubik's cube: Cube (the states of RubiksCube, scrambles,
+  random walks and moves), solve_cube() (IDA* iteration by iteration, as
+  PDBBench --mode iter counts them, or PIDA* on threads workers, with the
+  corners alone or with two sets of 4, 5 or 6 edges, stored in 4 or 8
+  bits, as residues modulo 3 or as the least of 2 or 4 entries) and
+  cube_tables() (the bytes and the histograms of the tables), the tables
+  built natively at their first use and kept, also in a cache directory;
+  pbefs.rubik draws the cube in three dimensions as SVG with a layer
+  turning, replays the solution with the heuristic of each table on each
+  cube of it against the moves left (CubeResult.path_h, by
+  rubik_heuristics of the binding), and gives the charts of the iterations,
+  of the encodings and of the workers of PIDA*, with the cube in three.js
+  by anywidget where it is installed; RubiksCube::edge_sets( k ), the two
+  sets of k edges of the tables, taken by PDBBench --edges; the notebook
+  search-rubik with its day recorded for JupyterLite, the GIF rubik in the
+  README, and sections 1.6 and 5.16 of the manual
+- pbefs runs HDA* with any distribution of make_distribution() built on a
+  sample of the search (dist = "CZ", the GF(2) code of coded_kernel(), or
+  KZ, GAZ, GRAZ, FAZ, OZ, DAHDA, AHDA; sample and seed), through the same
+  choice of the distribution as Z, A, H and P, Grid.owners() gives the
+  owners of the cells by the same distribution on the grid of the search,
+  and the stats of a result hold the communication overhead and the load
+  balance of SearchStats (co, lb); hda_race_player() draws under each
+  panel the nodes sent from each worker to each other one and ends on a
+  frame with the expansions, CO and LB of each distribution; the notebook
+  hda-distributions has CZ beside Z, A, H and P, the GIF hda-distributions
+  of the README is recorded again with it, the test distributions checks
+  that each cell is expanded by its owner and that the messages of the
+  trace are the nodes sent; sections 1.6 and 10.8 of the manual
+- BasicKnapsack::solution( n ), the items of the greedy completion of the
+  node n, whose profit is its feasible value, and
+  IncrementalBranchAndBound::leaves(), the leaves of the kept tree as the
+  last solve() left them; the test bb-incremental checks both; sections
+  13.2 and 13.12 of the manual
+- branch_and_bound() of pbefs, the branch-and-bound of a 0-1 knapsack
+  (Knapsack, with the classes of correlation of Pisinger) by a scheme of
+  parallel_branch_and_bound() and a selection, with the selection by
+  locality, its events evaluate, branch, prune and solution naming a node by
+  its index in the binary tree of the decisions, and KnapsackReplanner, the
+  IncrementalBranchAndBound of the library between the changes of the
+  capacity and of the profits, each solve with the counters of the repair
+  and the leaves of the kept tree, against scratch(); pbefs.knapsack draws
+  the tree of each search (the selections side by side, the workers in
+  turn, the incumbent in gold) and the repair after each change against the
+  search from scratch, with buttons that change the data; the notebook
+  search-knapsack, its recorded parallel runs in
+  notebooks/traces/knapsack-parallel.json for the browser, where only the
+  sequential search runs, the GIF knapsack-bnb in the README, the tests
+  test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
+  manual
 - DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
   cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
   Grid and with its heuristic, and set_cell( m , x , y ), which turns a
@@ -1097,6 +1161,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   largest cost of reference where a benchmark maximizes; fetch.sh builds
   BranchAndBoundBench, fetches the DIMACS graphs of the maximum clique and,
   when named, CliSAT, a file of a repository checked by its git hash
+- the players of pbefs share one layout: a panel per search with its name
+  above it, two lines under each panel, the bars of the comparison, the
+  legend and the step, and a last frame that sums up the run in the same
+  rows (gridviews._footer(), and _bar_rows() for bars split by worker),
+  the bar of a search in the color of its marks in the panel;
+  path_player() is drawn so too, race_player() and grid_race_player() end
+  on a summary, and the labels say in words what they counted ("updated,
+  not expanded" instead of "rhs set", the share sent and the load instead
+  of CO and LB, the best value so far instead of the incumbent); the
+  notebooks search-fog and search-traffic explain the cells updated and not
+  expanded, test_players_keep_their_size checks that every frame of a
+  player has the size of the first, and verify_browser.py records each GIF
+  at the width of its view, so that the GIFs of the README are all recorded
+  in Chromium at the scale of the views; section 1.6 of the manual
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs
@@ -1324,7 +1402,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packaging/test against the installed package on Linux, macOS and
   Windows, and runs the tests of each of the other sets of data structures
   once more under AddressSanitizer and UndefinedBehaviorSanitizer, with the
-  preconditions of ADS checked
+  preconditions of ADS checked, on main and every night, since each set
+  takes hours under the sanitizers
 - the tests cover the limit cases of every search, on every runtime and
   over MPI: an initial state that is the goal, one move, a node limit of 5,
   an unsolvable instance, more workers than states, and the parameters at

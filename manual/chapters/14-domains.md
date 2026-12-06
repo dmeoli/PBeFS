@@ -1576,7 +1576,11 @@ merged move is legal, since the disk is on top of its first peg and the top
 disk of its last peg is the same before and after the first move. As features
 we take the $4D$ pairs (disk, peg), and the features changed by a move are
 those of the one disk that differs, i.e., of the lowest pair of bits in which
-the two words differ; the perfect hash is the word.
+the two words differ; the perfect hash is the word. A move is undone by
+moving its disk back to the peg of its operator, `predecessor( s , op )`,
+which makes `TowersOfHanoi` a `ReversibleDomain`: its A$^*$ keeps nodes
+without the parent and rebuilds the path from the goal backward
+([§3.7](03-data-structures.md#sec-3-7)).
 
 <a id="prop-14-29"></a>**Proposition 14.29** (The moves of the Towers of
 Hanoi). A state has at most 6 moves, and any state reaches any other one.

@@ -748,8 +748,9 @@ The pointer to the parent can be spared when the domain undoes its operators,
 i.e., when it models `ReversibleDomain`: an `OperatorDomain`
 whose `predecessor( s , op )` is the state that the operator `op` turns into
 $s$, as the sliding-tile puzzles (the tile in the cell `op` goes back to the
-blank), the grids (one step back along the move) and the pancakes (the same
-flip). On such a domain the node of `AStar` and `HDAStar` is by default a
+blank), the grids (one step back along the move), the pancakes (the same
+flip) and the Towers of Hanoi (the disk back to the peg it left), and the
+`PDBDomain` of any of them ([§5.16](05-heuristics.md#sec-5-16)). On such a domain the node of `AStar` and `HDAStar` is by default a
 `CompactNode`, which has the fields above but the parent (24 bytes in the
 example above), and `trace_back` rebuilds the path from the goal $t$ backward:
 the parent of a state $v \neq s_0$ is the predecessor of $v$ by the operator of

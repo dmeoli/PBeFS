@@ -24,6 +24,8 @@
 
 #include <functional>
 
+#include <limits>
+
 #include <map>
 
 #include <queue>
@@ -326,6 +328,9 @@ SASPatternDatabase::SASPatternDatabase( const SASTask & task ,
  const std::size_t n = task.num_vars();
  std::vector< int > where( n , -1 );     // the place of v in the pattern
  std::size_t size = 1;
+ // at most 2^40 states, and no more than a std::size_t counts
+ const std::size_t max_size = std::size_t( std::min< std::uint64_t >(
+  std::uint64_t( 1 ) << 40 , std::numeric_limits< std::size_t >::max() ) );
  for( std::size_t k = 0 ; k < v_pattern.size() ; ++k ) {
   const int v = v_pattern[ k ];
   if( ( v < 0 ) || ( std::size_t( v ) >= n ) )
@@ -334,7 +339,7 @@ SASPatternDatabase::SASPatternDatabase( const SASTask & task ,
   where[ std::size_t( v ) ] = int( k );
   v_mult.push_back( size );
   const auto r = std::size_t( task.range[ std::size_t( v ) ] );
-  if( size > ( std::size_t( 1 ) << 40 ) / r )
+  if( size > max_size / r )
    throw( std::invalid_argument(
              "SASPatternDatabase::SASPatternDatabase: too many states" ) );
   size *= r;

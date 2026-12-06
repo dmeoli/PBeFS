@@ -23,11 +23,14 @@ else
 fi
 wheel="$(basename "$(ls "$HERE"/pbefs-*.whl | head -1)")"
 
-# 2. The wheels of ipywidgets, of the versions of the frontend built into
-#    the site by requirements-lite.txt.
+# 2. The wheels of ipywidgets and anywidget, of the versions of the
+#    frontend built into the site by requirements-lite.txt, pure Python
+#    ones for Pyodide (psygnal has also wheels compiled for the host).
 rm -rf "$HERE/pypi"
-widgets='^(ipywidgets|jupyterlab[-_]widgets|comm|widgetsnbextension)=='
+widgets='^(ipywidgets|jupyterlab[-_]widgets|comm|widgetsnbextension'
+widgets+='|anywidget|psygnal)=='
 python -m pip download --quiet --no-deps --only-binary=:all: \
+    --platform any --implementation py --python-version 3.14 \
     --dest "$HERE/pypi" \
     $(python -m pip list --format=freeze | grep -iE "$widgets")
 

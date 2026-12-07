@@ -34,6 +34,8 @@
 
 #include <cstdint>
 
+#include <functional>
+
 #include <memory>
 
 #include <mutex>
@@ -74,8 +76,9 @@ enum class PlanningHeuristic {
  lmcut ,        ///< the landmark-cut heuristic, admissible
  mas ,          ///< merge-and-shrink, admissible
  cegar ,        ///< a Cartesian abstraction refined by CEGAR, admissible
- cegar_add      ///< the Cartesian abstractions of the goal facts under
+ cegar_add ,    ///< the Cartesian abstractions of the goal facts under
                 ///< saturated cost partitioning, admissible
+ external       ///< PlanningOptions::external, admissible if it is
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -122,6 +125,11 @@ struct PlanningOptions {
  /// if positive, the largest fraction of the facts that the variables of
  /// the abstraction of the nblocks may hold
  double nblock_facts = 0;
+
+ /// the heuristic external: the value of a state from the values of its
+ /// variables, one per variable, or dead_end; the searches call it from
+ /// several threads at once, hence it has to be safe for that
+ std::function< int( const std::vector< int > & ) > external;
 
  };  // end( struct( PlanningOptions ) )
 //! [planning-sig-options]
@@ -354,6 +362,8 @@ class PlanningBase {
  std::shared_ptr< const SASTask > p_task;          ///< the task
  std::shared_ptr< const StripsTask > p_strips;     ///< its STRIPS view
  PlanningHeuristic f_heuristic;                    ///< the heuristic
+ std::function< int( const std::vector< int > & ) > f_external;
+                                                   ///< the external one
  std::shared_ptr< const RelaxedHeuristic > p_relaxed;
                                                    ///< h^max, h^add, h^FF
  std::shared_ptr< const LMCut > p_lmcut;           ///< LM-cut

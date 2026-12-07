@@ -24,10 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   heuristic_or_dead() for any Domain; Planning is both, and A* on a
   DeferredDomain computes the heuristic only for the states not yet in
   CLOSED (the counter evaluated), storing a dead end closed, with the same
-  expansions, as HDA* does at the owner of each state; lazy GBFS keeps the operators and drops the dead ends on such
-  a domain, and path_cost() of Planning no longer evaluates the states of
+  expansions, as HDA* does at the owner of each state; lazy GBFS keeps
+  the operators and drops the dead ends on such a domain, and path_cost() of Planning no longer evaluates the states of
   the path; the test planning checks the evaluations of A* with LM-cut and
   of HDA*, and sections 1.5, 2.3, 9.2 and 16.3 of the manual say so
+- the heuristic `external` of a Planning domain, given by the function
+  PlanningOptions::external of the values of the variables of a state, so
+  that a program gives the search a heuristic of its own; the test planning
+  checks that LM-cut given that way has the plan and the expansions of
+  LM-cut, and section 16.3 of the manual says so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash

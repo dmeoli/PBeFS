@@ -22,6 +22,8 @@
 
 #include <chrono>
 
+#include <cstdint>
+
 #include <functional>
 
 #include <limits>
@@ -55,6 +57,67 @@ void clear( MinQueue & q )
  while( ! q.empty() )
   q.pop();
  }
+
+/// a min-queue of the facts by an integer key, a bucket queue or a heap
+class FactQueue {
+
+ public:
+
+ /// empties the queue, which becomes a bucket queue if buckets
+ void reset( bool buckets ) {
+  f_buckets = buckets;
+  if( f_n > 0 )
+   for( auto & b : v_bucket )
+    b.clear();
+  f_n = 0;
+  clear( f_heap );
+  }
+
+ /// adds f with the key c >= 0
+ void push( int c , int f ) {
+  if( ! f_buckets ) {
+   f_heap.emplace( c , f );
+   return;
+   }
+  const auto k = std::size_t( c );
+  if( k >= v_bucket.size() )
+   v_bucket.resize( k + 1 );
+  v_bucket[ k ].push_back( f );
+  if( ( f_n == 0 ) || ( k < f_cur ) )
+   f_cur = k;
+  ++f_n;
+  }
+
+ /// takes a fact f of least key c, false if the queue is empty
+ bool pop( int & c , int & f ) {
+  if( ! f_buckets ) {
+   if( f_heap.empty() )
+    return( false );
+   c = f_heap.top().first;
+   f = f_heap.top().second;
+   f_heap.pop();
+   return( true );
+   }
+  if( f_n == 0 )
+   return( false );
+  while( v_bucket[ f_cur ].empty() )
+   ++f_cur;
+  c = int( f_cur );
+  f = v_bucket[ f_cur ].back();
+  v_bucket[ f_cur ].pop_back();
+  --f_n;
+  return( true );
+  }
+
+ private:
+
+ bool f_buckets = false;                    ///< a bucket queue
+ std::vector< std::vector< int > > v_bucket; ///< the facts by key
+ std::size_t f_cur = 0;                     ///< no smaller key is used
+ std::size_t f_n = 0;                       ///< the facts in the buckets
+ MinQueue f_heap;                           ///< the heap
+
+ };
 
 }  // end( anonymous namespace )
 
@@ -179,139 +242,197 @@ int RelaxedHeuristic::operator()( const std::vector< int > & s ) const
 LMCut::LMCut( const StripsTask & task )
  : f_task( task ) , f_true( task.num_facts ) , f_goal( task.num_facts + 1 )
 {
- for( const auto & op : task.ops ) {
-  Op x{ op.pre , op.add , op.cost };
-  if( x.pre.empty() )
-   x.pre.push_back( f_true );
-  v_op.push_back( std::move( x ) );
-  }
- v_op.push_back( { task.goal , { f_goal } , 0 } );
- if( v_op.back().pre.empty() )
-  v_op.back().pre.push_back( f_true );
- v_pre_of.resize( std::size_t( task.num_facts ) + 2 );
- v_add_of.resize( std::size_t( task.num_facts ) + 2 );
- for( std::size_t o = 0 ; o < v_op.size() ; ++o ) {
-  for( int p : v_op[ o ].pre )
-   v_pre_of[ std::size_t( p ) ].push_back( int( o ) );
-  for( int a : v_op[ o ].add )
-   v_add_of[ std::size_t( a ) ].push_back( int( o ) );
-  }
+ const auto nf = std::size_t( task.num_facts ) + 2;
+ const auto no = task.ops.size() + 1;
+ v_pre_first.push_back( 0 );
+ v_add_first.push_back( 0 );
+ int max_cost = 0;
+ const auto push = [ & ]( const std::vector< int > & pre ,
+                          const std::vector< int > & add , int cost ) {
+  if( pre.empty() )
+   v_pre.push_back( f_true );
+  else
+   v_pre.insert( v_pre.end() , pre.begin() , pre.end() );
+  v_add.insert( v_add.end() , add.begin() , add.end() );
+  v_pre_first.push_back( int( v_pre.size() ) );
+  v_add_first.push_back( int( v_add.size() ) );
+  v_cost.push_back( cost );
+  max_cost = std::max( max_cost , cost );
+  };
+ for( const auto & op : task.ops )
+  push( op.pre , op.add , op.cost );
+ push( task.goal , { f_goal } , 0 );
+
+ // the transposed lists, by counting
+ const auto transpose = [ & ]( const std::vector< int > & first ,
+                               const std::vector< int > & list ,
+                               std::vector< int > & tfirst ,
+                               std::vector< int > & tlist ) {
+  tfirst.assign( nf + 1 , 0 );
+  for( int f : list )
+   ++tfirst[ std::size_t( f ) + 1 ];
+  for( std::size_t f = 0 ; f < nf ; ++f )
+   tfirst[ f + 1 ] += tfirst[ f ];
+  tlist.resize( list.size() );
+  std::vector< int > at( tfirst.begin() , tfirst.end() - 1 );
+  for( std::size_t o = 0 ; o < no ; ++o )
+   for( int k = first[ o ] ; k < first[ o + 1 ] ; ++k )
+    tlist[ std::size_t( at[ std::size_t( list[ std::size_t( k ) ] ) ]++ ) ] =
+     int( o );
+  };
+ transpose( v_pre_first , v_pre , v_of_first , v_of );
+ transpose( v_add_first , v_add , v_by_first , v_by );
+ f_buckets = std::size_t( max_cost ) * nf <= ( std::size_t( 1 ) << 18 );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
 int LMCut::operator()( const std::vector< int > & s ) const
 {
- thread_local std::vector< int > cost , cur , left , opc , pcf , stack;
- thread_local std::vector< char > zone , seen , cut , done;
- thread_local MinQueue q;
- const std::size_t nf = std::size_t( f_task.num_facts ) + 2;
- const std::size_t no = v_op.size();
- cur.resize( no );
+ constexpr std::uint8_t zone = 1;            // in the goal zone
+ constexpr std::uint8_t seen = 2;            // reached before the zone
+ thread_local std::vector< int > hm , cur , left , supp , stack , touched;
+ thread_local std::vector< int > cut;
+ thread_local std::vector< std::uint8_t > mark;
+ thread_local FactQueue q;
+ const auto nf = std::size_t( f_task.num_facts ) + 2;
+ const auto no = v_cost.size();
+ hm.assign( nf , dead_end );
+ mark.assign( nf , 0 );
+ cur.assign( v_cost.begin() , v_cost.end() );
+ supp.assign( no , -1 );
+ left.resize( no );
  for( std::size_t o = 0 ; o < no ; ++o )
-  cur[ o ] = v_op[ o ].cost;
+  left[ o ] = v_pre_first[ o + 1 ] - v_pre_first[ o ];
+ q.reset( f_buckets );
 
- int h = 0;
- for( ; ; ) {
-  // h^max with the current costs
-  cost.assign( nf , dead_end );
-  done.assign( nf , 0 );
-  opc.assign( no , 0 );
-  left.resize( no );
-  for( std::size_t o = 0 ; o < no ; ++o )
-   left[ o ] = int( v_op[ o ].pre.size() );
-  clear( q );
-  const auto relax = [ & ]( int f , int c ) {
-   if( c < cost[ std::size_t( f ) ] ) {
-    cost[ std::size_t( f ) ] = c;
-    q.emplace( c , f );
-    }
-   };
-  for( std::size_t v = 0 ; v < s.size() ; ++v )
-   relax( f_task.fact( int( v ) , s[ v ] ) , 0 );
-  relax( f_true , 0 );
-  while( ! q.empty() ) {
-   const auto [ c , f ] = q.top();
-   q.pop();
-   if( done[ std::size_t( f ) ] )
-    continue;
-   done[ std::size_t( f ) ] = 1;
-   for( int o : v_pre_of[ std::size_t( f ) ] ) {
-    opc[ std::size_t( o ) ] = std::max( opc[ std::size_t( o ) ] , c );
-    if( --left[ std::size_t( o ) ] == 0 )
-     for( int a : v_op[ std::size_t( o ) ].add )
-      relax( a , opc[ std::size_t( o ) ] + cur[ std::size_t( o ) ] );
+ const auto relax_adds = [ & ]( std::size_t o , int c ) {
+  for( int k = v_add_first[ o ] ; k < v_add_first[ o + 1 ] ; ++k ) {
+   const auto a = std::size_t( v_add[ std::size_t( k ) ] );
+   if( c < hm[ a ] ) {
+    hm[ a ] = c;
+    q.push( c , int( a ) );
     }
    }
-  const int hg = cost[ std::size_t( f_goal ) ];
-  if( hg == dead_end )
-   return( dead_end );
-  if( hg == 0 )
-   return( h );
+  };
 
-  // the precondition choice function
-  pcf.assign( no , -1 );
-  for( std::size_t o = 0 ; o < no ; ++o )
-   if( left[ o ] == 0 ) {
-    int b = v_op[ o ].pre.front();
-    for( int p : v_op[ o ].pre )
-     if( cost[ std::size_t( p ) ] > cost[ std::size_t( b ) ] )
-      b = p;
-    pcf[ o ] = b;
+ // the first precondition of o of largest h^max
+ const auto first_largest = [ & ]( std::size_t o ) {
+  int b = v_pre[ std::size_t( v_pre_first[ o ] ) ];
+  for( int j = v_pre_first[ o ] + 1 ; j < v_pre_first[ o + 1 ] ; ++j ) {
+   const int p = v_pre[ std::size_t( j ) ];
+   if( hm[ std::size_t( p ) ] > hm[ std::size_t( b ) ] )
+    b = p;
+   }
+  return( b );
+  };
+
+ // h^max, with the precondition chosen when the operator is reached
+ for( std::size_t v = 0 ; v < s.size() ; ++v ) {
+  const auto f = std::size_t( f_task.fact( int( v ) , s[ v ] ) );
+  hm[ f ] = 0;
+  q.push( 0 , int( f ) );
+  }
+ hm[ std::size_t( f_true ) ] = 0;
+ q.push( 0 , f_true );
+ int c , f;
+ while( q.pop( c , f ) ) {
+  if( c != hm[ std::size_t( f ) ] )
+   continue;
+  for( int k = v_of_first[ std::size_t( f ) ] ;
+       k < v_of_first[ std::size_t( f ) + 1 ] ; ++k ) {
+   const auto o = std::size_t( v_of[ std::size_t( k ) ] );
+   if( --left[ o ] == 0 ) {
+    supp[ o ] = first_largest( o );
+    relax_adds( o , c + cur[ o ] );
     }
+   }
+  }
+ if( hm[ std::size_t( f_goal ) ] == dead_end )
+  return( dead_end );
 
+ int h = 0;
+ while( hm[ std::size_t( f_goal ) ] > 0 ) {
   // the goal zone: the facts reaching the goal through cost zero
-  zone.assign( nf , 0 );
-  zone[ std::size_t( f_goal ) ] = 1;
+  touched.assign( 1 , f_goal );
+  mark[ std::size_t( f_goal ) ] = zone;
   stack.assign( 1 , f_goal );
   while( ! stack.empty() ) {
-   const int g = stack.back();
+   const auto g = std::size_t( stack.back() );
    stack.pop_back();
-   for( int o : v_add_of[ std::size_t( g ) ] )
-    if( ( pcf[ std::size_t( o ) ] >= 0 ) && ( cur[ std::size_t( o ) ] == 0 )
-        && ! zone[ std::size_t( pcf[ std::size_t( o ) ] ) ] ) {
-     zone[ std::size_t( pcf[ std::size_t( o ) ] ) ] = 1;
-     stack.push_back( pcf[ std::size_t( o ) ] );
+   for( int k = v_by_first[ g ] ; k < v_by_first[ g + 1 ] ; ++k ) {
+    const auto o = std::size_t( v_by[ std::size_t( k ) ] );
+    const int p = supp[ o ];
+    if( ( p >= 0 ) && ( cur[ o ] == 0 ) && ! mark[ std::size_t( p ) ] ) {
+     mark[ std::size_t( p ) ] = zone;
+     touched.push_back( p );
+     stack.push_back( p );
      }
+    }
    }
 
   // the cut: the operators into the zone from the facts reached before it
-  seen.assign( nf , 0 );
-  cut.assign( no , 0 );
   stack.clear();
   for( std::size_t v = 0 ; v < s.size() ; ++v )
    stack.push_back( f_task.fact( int( v ) , s[ v ] ) );
   stack.push_back( f_true );
-  for( int f : stack )
-   seen[ std::size_t( f ) ] = 1;
+  for( int x : stack )
+   mark[ std::size_t( x ) ] = seen;
+  touched.insert( touched.end() , stack.begin() , stack.end() );
+  cut.clear();
   int m = dead_end;
   while( ! stack.empty() ) {
-   const int f = stack.back();
+   const int x = stack.back();
    stack.pop_back();
-   for( int o : v_pre_of[ std::size_t( f ) ] ) {
-    if( pcf[ std::size_t( o ) ] != f )
+   for( int k = v_of_first[ std::size_t( x ) ] ;
+        k < v_of_first[ std::size_t( x ) + 1 ] ; ++k ) {
+    const auto o = std::size_t( v_of[ std::size_t( k ) ] );
+    if( supp[ o ] != x )
      continue;
-    for( int a : v_op[ std::size_t( o ) ].add )
-     if( zone[ std::size_t( a ) ] ) {
-      if( ! cut[ std::size_t( o ) ] ) {
-       cut[ std::size_t( o ) ] = 1;
-       m = std::min( m , cur[ std::size_t( o ) ] );
-       }
-      }
+    bool into = false;
+    for( int j = v_add_first[ o ] ; j < v_add_first[ o + 1 ] ; ++j ) {
+     const auto a = std::size_t( v_add[ std::size_t( j ) ] );
+     if( mark[ a ] == zone )
+      into = true;
      else
-      if( ! seen[ std::size_t( a ) ] ) {
-       seen[ std::size_t( a ) ] = 1;
-       stack.push_back( a );
+      if( ! mark[ a ] ) {
+       mark[ a ] = seen;
+       touched.push_back( int( a ) );
+       stack.push_back( int( a ) );
        }
+     }
+    if( into ) {
+     cut.push_back( int( o ) );
+     m = std::min( m , cur[ o ] );
+     }
     }
    }
   if( ( m == dead_end ) || ( m <= 0 ) )
    throw( std::logic_error( "LMCut::operator(): an empty cut" ) );
   h += m;
-  for( std::size_t o = 0 ; o < no ; ++o )
-   if( cut[ o ] )
-    cur[ o ] -= m;
+  for( int x : touched )
+   mark[ std::size_t( x ) ] = 0;
+
+  // h^max again, from the effects of the cut, whose costs decrease
+  for( int o : cut ) {
+   cur[ std::size_t( o ) ] -= m;
+   relax_adds( std::size_t( o ) , hm[ std::size_t( supp[ std::size_t( o ) ] ) ]
+                                  + cur[ std::size_t( o ) ] );
+   }
+  while( q.pop( c , f ) ) {
+   if( c != hm[ std::size_t( f ) ] )
+    continue;
+   for( int k = v_of_first[ std::size_t( f ) ] ;
+        k < v_of_first[ std::size_t( f ) + 1 ] ; ++k ) {
+    const auto o = std::size_t( v_of[ std::size_t( k ) ] );
+    if( supp[ o ] != f )
+     continue;
+    supp[ o ] = first_largest( o );
+    relax_adds( o , hm[ std::size_t( supp[ o ] ) ] + cur[ o ] );
+    }
+   }
   }
+ return( h );
  }
 
 /*--------------------------------------------------------------------------*/

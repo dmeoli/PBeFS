@@ -624,6 +624,20 @@ concept DeadEndDomain = Domain< D > &&
                                     typename D::cost_type >;
   };
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain with a cheap admissible heuristic besides its own
+/** cheap_heuristic( s ) is a lower bound on the cost from s to a goal,
+ * meant to be much cheaper to compute than heuristic( s ) (and weaker);
+ * the lazy A* orders a new state by it until the state is selected [see
+ * SearchOptions::lazy_heuristic]. */
+
+template< class D >
+concept CheapHeuristicDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.cheap_heuristic( s ) } -> std::convertible_to<
+                                  typename D::cost_type >;
+  };
+
 /*--------------------------------------------------------------------------*/
 /// a FeatureDomain whose goal is a conjunction of features
 /** for_each_goal_feature( f ) calls f( i ) for every feature i of the goal,
@@ -805,6 +819,21 @@ template< Domain D >
   return( cost_t< D >( d.heuristic_or_dead( s ) ) );
  else
   return( cost_t< D >( d.heuristic( s ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the cheap heuristic of s [see CheapHeuristicDomain], 0 if D has none
+
+template< Domain D >
+[[nodiscard]] cost_t< D > cheap_heuristic( const D & d ,
+                                           const state_t< D > & s ) {
+ if constexpr( CheapHeuristicDomain< D > )
+  return( cost_t< D >( d.cheap_heuristic( s ) ) );
+ else {
+  static_cast< void >( d );
+  static_cast< void >( s );
+  return( cost_t< D >( 0 ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

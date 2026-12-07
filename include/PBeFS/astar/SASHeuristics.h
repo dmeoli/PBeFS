@@ -136,7 +136,15 @@ class RelaxedHeuristic {
  * the least cost \f$ m \f$ of its operators is added to the heuristic and
  * subtracted from the cost of each of them, until \f$ h^{\max} \f$ of the
  * goal is 0. The sum of the \f$ m \f$ is admissible, and it dominates
- * \f$ h^{\max} \f$. */
+ * \f$ h^{\max} \f$.
+ *
+ * The precondition chosen for an operator is the first of the largest in
+ * the order of its sorted preconditions, and it is chosen again only when
+ * the value of the operator changes. After a cut, \f$ h^{\max} \f$ is not recomputed from scratch: since the
+ * costs only decrease, only the facts whose value decreases, starting from
+ * the effects of the operators of the cut, are settled again. With integer
+ * costs that are small w.r.t. the number of facts, the queue of the
+ * Dijkstra algorithm is a bucket queue. */
 
 class LMCut {
 
@@ -154,18 +162,19 @@ class LMCut {
 
  private:
 
- struct Op {
-  std::vector< int > pre;                    ///< the preconditions
-  std::vector< int > add;                    ///< the add list
-  int cost;                                  ///< the cost
-  };
-
  const StripsTask & f_task;                  ///< the task
  int f_true;                                 ///< the fact that always holds
  int f_goal;                                 ///< the fact of the goal
- std::vector< Op > v_op;                     ///< with the goal operator
- std::vector< std::vector< int > > v_pre_of; ///< the ops of a precondition
- std::vector< std::vector< int > > v_add_of; ///< the ops adding a fact
+ bool f_buckets;                             ///< a bucket queue
+ std::vector< int > v_cost;                  ///< with the goal operator
+ std::vector< int > v_pre_first;             ///< CSR of the preconditions
+ std::vector< int > v_pre;                   ///< of each operator
+ std::vector< int > v_add_first;             ///< CSR of the add lists
+ std::vector< int > v_add;                   ///< of each operator
+ std::vector< int > v_of_first;              ///< CSR of the operators
+ std::vector< int > v_of;                    ///< by precondition
+ std::vector< int > v_by_first;              ///< CSR of the operators
+ std::vector< int > v_by;                    ///< by added fact
 
  };  // end( class( LMCut ) )
 

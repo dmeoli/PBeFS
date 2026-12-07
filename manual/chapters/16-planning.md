@@ -491,7 +491,7 @@ In the library, the class `RelaxedHeuristic` computes the three:
 Its constructor splits each operator into its *unary operators*
 $\mathrm{pre}(o) \to q$, one for each $q \in \mathrm{add}(o)$, and indexes them
 by their preconditions. Then `operator()( s )`
-([`src/SASHeuristics.cpp:87`][SASHeuristics.cpp:87]) evaluates the values `s`,
+([`src/SASHeuristics.cpp:152`][SASHeuristics.cpp:152]) evaluates the values `s`,
 one per variable, by the generalized Dijkstra algorithm of Bonet and Geffner
 [[135]](Z-bibliography.md#ref-135), which we transcribe in the following
 procedure (the header has no pseudocode of it).
@@ -593,7 +593,7 @@ Its constructor adds to the STRIPS view a fact $\top$ that always holds, given
 as a precondition to the operators that have none, and a fact $G^\star$ added
 by a *goal operator* of cost 0 whose preconditions are the goal facts; thus the
 goal is the single fact $G^\star$, and each operator has a precondition. Each
-evaluation ([`src/SASHeuristics.cpp:201`][SASHeuristics.cpp:201]) runs, on a
+evaluation ([`src/SASHeuristics.cpp:290`][SASHeuristics.cpp:290]) runs, on a
 copy $c'$ of the costs, the rounds that the header describes and that we
 transcribe in the following procedure.
 
@@ -653,7 +653,7 @@ whereas $\mathrm{pcf}(o) \in N^0$ and $N^0 \cap N^* = \emptyset$; hence $m >
 0$. $\square$
 
 In fact, the code throws `std::logic_error` if a cut is empty or has $m \le 0$
-([`src/SASHeuristics.cpp:307`][SASHeuristics.cpp:307]), which cannot happen by
+([`src/SASHeuristics.cpp:411`][SASHeuristics.cpp:411]), which cannot happen by
 Lemma 16.11.
 
 <a id="thm-16-12"></a>**Theorem 16.12** (LM-cut is admissible). LM-cut ends
@@ -683,7 +683,15 @@ it, since it reopens a closed state reached by a cheaper path
 ([§2.7](02-best-first.md#sec-2-7)). Each round costs a computation of
 $h^{\max}$, i.e., a Dijkstra search over the facts in $O((|F| + U) \log |F|)$
 time for $|F|$ facts and $U$ arcs of the operators. The number of the rounds is
-usually small, but we know no bound on it better than the sum of the costs.
+usually small, but we know no bound on it better than the sum of the costs. Only
+the first round runs the whole search, however: line 12 only lowers costs, so
+that $h^{\max}$ can only decrease, and the code settles again only the facts
+whose value decreases, starting from the facts added by the operators of the
+cut, and recomputes the precondition chosen for an operator only when its own
+value decreases. With integer costs $c \le C$ and $C |F|$ at most $2^{18}$, the
+queue of the search is a bucket queue indexed by the value, which removes the
+logarithm; the operators, their preconditions and their added facts are stored
+in compressed arrays, one per relation.
 
 ## 16.6 Abstraction heuristics {#sec-16-6}
 
@@ -721,7 +729,7 @@ The *projection* onto a set $P$ of variables (the *pattern*) maps a state onto
 its values on $P$; the abstract system has the partial states on $P$, the
 transitions of the operators restricted to $P$ and the goal restricted to $P$,
 and it satisfies Definition 16.13. The class `SASPatternDatabase`
-([`src/SASHeuristics.cpp:319`][SASHeuristics.cpp:319]) stores the distances of
+([`src/SASHeuristics.cpp:442`][SASHeuristics.cpp:442]) stores the distances of
 all its abstract states:
 
 ```cpp
@@ -744,7 +752,7 @@ in $O(|P|)$, `pattern()` returns the pattern and `size()` the number of the
 abstract states.
 
 When the options give no pattern, `greedy_pattern( task , max_size )`
-([`src/SASHeuristics.cpp:453`][SASHeuristics.cpp:453]) chooses one. It first
+([`src/SASHeuristics.cpp:579`][SASHeuristics.cpp:579]) chooses one. It first
 adds the goal variables in the order of the goal, skipping those that would
 take the product of the ranges beyond `max_size`. Then, repeatedly, it adds the
 first variable, in the order of the indices, that fits and is a parent of a
@@ -772,7 +780,7 @@ N)$ by the binary heap. $\square$
 ### Merge-and-shrink
 
 The class `SASMergeAndShrink`
-([`src/SASHeuristics.cpp:667`][SASHeuristics.cpp:667]) builds an abstraction
+([`src/SASHeuristics.cpp:793`][SASHeuristics.cpp:793]) builds an abstraction
 that is not, in general, a projection, by the method of Helmert, Haslum,
 Hoffmann and Nissim [[140]](Z-bibliography.md#ref-140):
 
@@ -817,7 +825,7 @@ In the interface, `variables()` returns the variables in the order of the
 merge, and `size()` the number of the final abstract states. The *shrink* is
 the greedy bisimulation of Nissim, Hoffmann and Helmert
 [[168]](Z-bibliography.md#ref-168) (`shrink_map` of
-[`src/SASHeuristics.cpp:610`][SASHeuristics.cpp:610]). It starts from the
+[`src/SASHeuristics.cpp:736`][SASHeuristics.cpp:736]). It starts from the
 partition of the states by their distance $h$ to the goal (the largest values
 being merged into one block if there are more of them than the bound allows).
 Then it refines the partition by the signatures of the states, i.e., by the
@@ -872,7 +880,7 @@ final system, and Lemma 16.14 applies. $\square$
 ### Cartesian abstractions refined by counterexamples
 
 The class `SASCartesianAbstraction`
-([`src/SASHeuristics.cpp:1173`][SASHeuristics.cpp:1173]) builds an abstraction
+([`src/SASHeuristics.cpp:1299`][SASHeuristics.cpp:1299]) builds an abstraction
 by counterexample-guided abstraction refinement (CEGAR), the method of Seipp
 and Helmert [[200]](Z-bibliography.md#ref-200),
 [[201]](Z-bibliography.md#ref-201). Instead of fixing a set of variables in
@@ -990,7 +998,7 @@ A single abstraction of the task usually spends its abstract states on one goal
 fact after another. Instead, Seipp and Helmert
 [[202]](Z-bibliography.md#ref-202) build one abstraction for each goal fact and
 add their values under *saturated cost partitioning*, which the class
-`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1258`][SASHeuristics.cpp:1258])
+`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1384`][SASHeuristics.cpp:1384])
 implements:
 
 ```cpp
@@ -1424,15 +1432,15 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.h:540]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L540
 [Planning.h:606]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L606
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
-[SASHeuristics.cpp:1173]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1173
-[SASHeuristics.cpp:1258]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1258
-[SASHeuristics.cpp:201]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L201
-[SASHeuristics.cpp:307]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L307
-[SASHeuristics.cpp:319]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L319
-[SASHeuristics.cpp:453]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L453
-[SASHeuristics.cpp:610]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L610
-[SASHeuristics.cpp:667]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L667
-[SASHeuristics.cpp:87]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L87
+[SASHeuristics.cpp:1299]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1299
+[SASHeuristics.cpp:1384]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1384
+[SASHeuristics.cpp:152]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L152
+[SASHeuristics.cpp:290]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L290
+[SASHeuristics.cpp:411]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L411
+[SASHeuristics.cpp:442]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L442
+[SASHeuristics.cpp:579]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L579
+[SASHeuristics.cpp:736]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L736
+[SASHeuristics.cpp:793]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L793
 [SASHeuristics.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SASHeuristics.h
 [SASTask.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp
 [SASTask.cpp:126]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp#L126

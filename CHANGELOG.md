@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the lazy A* of Tolpin et al. (IJCAI 2013), SearchOptions::lazy_heuristic:
+  on a DeferredDomain, A* stores a new state with the larger of its cheap
+  heuristic (the concept CheapHeuristicDomain, cheap_heuristic()) and of
+  f of the parent less its g, marked by the field cheap of the nodes (in
+  their padding), and computes the heuristic when it selects the state,
+  putting it back in OPEN if its key grows; the test planning compares it
+  with A* on four tasks, and sections 1.5 and 2.3 of the manual say so
 - the concepts DeferredOperatorDomain (the successors without their
   heuristic, with their operators and without the move back) and
   DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and
@@ -1137,6 +1144,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- LMCut runs the whole h^max search only in its first round: after a cut
+  it settles again only the facts whose value decreases, from the effects
+  of the cut, and chooses again the precondition of an operator only when
+  the value of the operator changes (the heuristic is unchanged); the queue
+  is a bucket queue when the costs are small integers, and the operators
+  are stored in compressed arrays; section 16.5 of the manual says so
 - the players of pbefs share one layout: a panel per search with its name
   above it, two lines under each panel, the bars of the comparison, the
   legend and the step, and a last frame that sums up the run in the same

@@ -433,7 +433,7 @@ The parallel searches whose OPEN is shared or relaxed (MultiQueue A$^*$
 and PA$^*$SE of [Chapter 8](08-shared-memory.md#ch-8)) compare the keys
 of the entries as single machine words; a comparison, or an atomic read
 of a key, is then one instruction. For integer costs, `packed_fg`
-([`Node.h:204-210`][Node.h:204-210]) puts $f = g + h$ in the high half of
+([`Node.h:207-213`][Node.h:207-213]) puts $f = g + h$ in the high half of
 a word of 64 bits and the complement of $g$ in the low one.
 
 **Algorithm 3.4** (The packed key of $(g, h)$).
@@ -551,7 +551,7 @@ would then be reopened with the smaller, and its subtree expanded again,
 although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
 g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
-[`Node.h:163-196`][Node.h:163-196]), and the cost returned may exceed $C^*$ by
+[`Node.h:166-199`][Node.h:166-199]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
 276, 24 of which were reopened by the rounding alone. However, the order of
@@ -724,21 +724,22 @@ the place 7 holds $w$.](../figures/data-structures-probe.svg){#fig-3-5}
 
 ## 3.7 The arena of the nodes {#sec-3-7}
 
-A node (`Node`, [`Node.h:79-95`][Node.h:79-95]) has the following fields, in
+A node (`Node`, [`Node.h:80-97`][Node.h:80-97]) has the following fields, in
 this order: (i) the state; (ii) $g$, the cost of the best path found from
 $s_0$; (iii) $h$; (iv) the pointer to its parent on that path ($\mathrm{nil}$
 at the root); (v) the flag *closed*, set when the node is expanded with its
 current $g$ and cleared when $g$ improves; (vi) the flag *expanded*, set at the
 first expansion and never cleared, by which the re-expansions are counted
 ([§2.3](02-best-first.md#sec-2-3)); (vii) the operator that generated the
-state, of one byte (`no_op` at the root, used only by an `OperatorDomain`); and
-(viii) a 32-bit key of the state for its owner, used only by the distributions
-of the parallel searches that follow the moves ([Chapter
-9](09-hash-distributed.md#ch-9)). The member `f()` returns $g + h$. For
-instance, with a state of one word and integer costs of 32 bits, a node takes
-32 bytes: 8 for the state, 4 each for $g$ and $h$, 8 for the parent, and 8 for
-the two flags, the operator and the key, which fit in what would otherwise be
-the padding after the flags. In [`Node.h`][Node.h], the infinite cost of a cost
+state, of one byte (`no_op` at the root, used only by an `OperatorDomain`);
+(viii) the flag *cheap*, set by the lazy A$^*$ on a node whose $h$ is still a
+lower bound ([§2.3](02-best-first.md#sec-2-3)); and (ix) a 32-bit key of the
+state for its owner, used only by the distributions of the parallel searches
+that follow the moves ([Chapter 9](09-hash-distributed.md#ch-9)). The member
+`f()` returns $g + h$. For instance, with a state of one word and integer costs
+of 32 bits, a node takes 32 bytes: 8 for the state, 4 each for $g$ and $h$, 8
+for the parent, and 8 for the three flags, the operator and the key, which fit
+in what would otherwise be the padding after the flags. In [`Node.h`][Node.h], the infinite cost of a cost
 type, which stands for no incumbent and for the bound of a search not yet cut,
 is `infinite_cost()`, i.e., the infinity of a floating-point type and the
 largest value of an integer one. Finally, the path to a goal is rebuilt by
@@ -1196,9 +1197,9 @@ does the power of 2 of `slots_for( n )` ([Lemma
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:163-196]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L163-L196
-[Node.h:204-210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L204-L210
-[Node.h:79-95]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L79-L95
+[Node.h:166-199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L166-L199
+[Node.h:207-213]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L207-L213
+[Node.h:80-97]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L80-L97
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures

@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:725`][Domain.h:725]). Its argument
+template `for_each_child` ([`Domain.h:739`][Domain.h:739]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:340`][Domain.h:340]) is the operator
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:702`][Domain.h:702]), which is an empty type when `D` is not
+([`Domain.h:716`][Domain.h:716]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -735,6 +735,7 @@ the chapter that describes each one.
 | `DeferredDomain` | `for_each_successor_state( s , f )` | A$^*$ ([§2.3](02-best-first.md#sec-2-3)), lazy GBFS ([§2.12](02-best-first.md#sec-2-12)) |
 | `DeferredOperatorDomain` | `for_each_successor_state( s , op , f )` | the same, skipping the move back ([§2.9](02-best-first.md#sec-2-9)) |
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)) |
+| `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `RelevantFeatureDomain` | `for_each_relevant_feature( s , f )` | BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `DistanceDomain` | `distance( s )` | the focal searches ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
@@ -812,6 +813,10 @@ We now describe them in the order of the table.
   [Chapter 16](16-planning.md#ch-16) is all three; no other domain of the
   library is, since their heuristics cost no more than a move, and the test
   `gbfs` wraps the 15-puzzle in a `DeferredDomain` to count the evaluations.
+  A `CheapHeuristicDomain` gives by `cheap_heuristic( s )` a second
+  admissible heuristic, weaker and cheaper than `heuristic( s )`, by which
+  the lazy A$^*$ orders a state until it selects it
+  ([§2.3](02-best-first.md#sec-2-3); since the next release).
 *  `GoalFeatureDomain` is a `FeatureDomain` whose goal is a conjunction of
   features, enumerated by `for_each_goal_feature( f )`: a state is a goal if
   and only if it has all of them. The serialized width search achieves them one
@@ -1445,8 +1450,8 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:340]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L340
 [Domain.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L356
 [Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
-[Domain.h:702]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L702
-[Domain.h:725]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L725
+[Domain.h:716]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L716
+[Domain.h:739]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L739
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

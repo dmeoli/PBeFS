@@ -245,7 +245,8 @@ void test_planning( const std::string & data )
    ( void ) exp;
    ( void ) exp_gen;
   #endif
-  check( ok , "the expansions of A* with LM-cut on " + name );
+  check( ok , "the expansions of A* with LM-cut on " + name + " (" +
+              std::to_string( e ) + " and " + std::to_string( eg ) + ")" );
   }
 
  // A* computes the heuristic of a state only when it is new: once per node
@@ -255,6 +256,25 @@ void test_planning( const std::string & data )
   check( r.solved() && ( r.stats.evaluated + 1 == r.stats.stored ) &&
          ( r.stats.evaluated < r.stats.generated ) ,
          "A* evaluates only the new states on " + name );
+  }
+
+ // the lazy A*, with the f of the parent as the bound of a new state
+ // (Planning has no cheap heuristic): the same cost, with no more
+ // evaluations than A*
+ SearchOptions lazy;
+ lazy.lazy_heuristic = true;
+ for( const std::string name : { "blocks-6-2.sas" , "logistics-4-0.sas" ,
+                                  "driverlog-03.sas" , "gripper-01.sas" } ) {
+  const auto d = planning( data , name , PlanningHeuristic::lmcut );
+  const auto r = astar( d );
+  const auto z = astar( d , OpenKind::automatic , lazy );
+  check( z.solved() && ( z.cost == r.cost ) &&
+         ( z.stats.evaluated <= r.stats.evaluated ) &&
+         ( z.stats.evaluated < z.stats.stored ) ,
+         "the lazy A* on " + name + " (" +
+         std::to_string( z.stats.evaluated ) + " evaluations, A* " +
+         std::to_string( r.stats.evaluated ) + ")" );
+  check_plan( d , z , r.cost , "the lazy A* on " + name );
   }
 
  // the goal test at generation: with the blind heuristic A* expands

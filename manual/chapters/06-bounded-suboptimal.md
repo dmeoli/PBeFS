@@ -243,7 +243,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:316-346`][Weight.h:316-346]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:201-204`][AStar.h:201-204]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:245-248`][AStar.h:245-248]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -454,7 +454,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:241-251`][AStar.h:241-251]). The pseudocode is that
+([`AStar.h:288-301`][AStar.h:288-301]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -2487,8 +2487,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:201-204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L201-L204
-[AStar.h:241-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L241-L251
+[AStar.h:245-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L245-L248
+[AStar.h:288-301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L288-L301
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h

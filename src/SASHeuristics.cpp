@@ -316,12 +316,12 @@ int LMCut::operator()( const std::vector< int > & s ) const
    }
   };
 
- // the first precondition of o of largest h^max
- const auto first_largest = [ & ]( std::size_t o ) {
+ // the last precondition of o of largest h^max
+ const auto last_largest = [ & ]( std::size_t o ) {
   int b = v_pre[ std::size_t( v_pre_first[ o ] ) ];
   for( int j = v_pre_first[ o ] + 1 ; j < v_pre_first[ o + 1 ] ; ++j ) {
    const int p = v_pre[ std::size_t( j ) ];
-   if( hm[ std::size_t( p ) ] > hm[ std::size_t( b ) ] )
+   if( hm[ std::size_t( p ) ] >= hm[ std::size_t( b ) ] )
     b = p;
    }
   return( b );
@@ -343,7 +343,7 @@ int LMCut::operator()( const std::vector< int > & s ) const
        k < v_of_first[ std::size_t( f ) + 1 ] ; ++k ) {
    const auto o = std::size_t( v_of[ std::size_t( k ) ] );
    if( --left[ o ] == 0 ) {
-    supp[ o ] = first_largest( o );
+    supp[ o ] = last_largest( o );
     relax_adds( o , c + cur[ o ] );
     }
    }
@@ -427,7 +427,7 @@ int LMCut::operator()( const std::vector< int > & s ) const
     const auto o = std::size_t( v_of[ std::size_t( k ) ] );
     if( supp[ o ] != f )
      continue;
-    supp[ o ] = first_largest( o );
+    supp[ o ] = last_largest( o );
     relax_adds( o , hm[ std::size_t( supp[ o ] ) ] + cur[ o ] );
     }
    }

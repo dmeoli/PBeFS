@@ -1149,7 +1149,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - LMCut runs the whole h^max search only in its first round: after a cut
   it settles again only the facts whose value decreases, from the effects
   of the cut, and chooses again the precondition of an operator only when
-  the value of the operator changes (the heuristic is unchanged); the queue
+  the value of the operator changes; the precondition chosen is the last of
+  the largest in the sorted order instead of the first, which takes A* from
+  61706 to 22795 expansions on depot p03 and from 500830 to 193846 on
+  logistics-10 (those of Fast Downward); the queue
   is a bucket queue when the costs are small integers, and the operators
   are stored in compressed arrays; section 16.5 of the manual says so
 - the players of pbefs share one layout: a panel per search with its name

@@ -138,7 +138,7 @@ class RelaxedHeuristic {
  * goal is 0. The sum of the \f$ m \f$ is admissible, and it dominates
  * \f$ h^{\max} \f$.
  *
- * The precondition chosen for an operator is the first of the largest in
+ * The precondition chosen for an operator is the last of the largest in
  * the order of its sorted preconditions, and it is chosen again only when
  * the value of the operator changes. After a cut, \f$ h^{\max} \f$ is not recomputed from scratch: since the
  * costs only decrease, only the facts whose value decreases, starting from

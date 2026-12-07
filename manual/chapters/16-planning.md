@@ -618,8 +618,11 @@ transcribe in the following procedure.
 
 In the pseudocode, `TOP` stands for $\top$, `N₀` for $N^0$ and `N*` for $N^*$.
 The arcs $\mathrm{pcf}(o) \to q$ form the *justification graph*, in which each
-operator is reduced to its most costly precondition (the code takes the first
-of the largest ones, in the order of the sorted preconditions), and $h^{\max}$
+operator is reduced to its most costly precondition (the code takes the last
+of the largest ones, in the order of the sorted preconditions: on the tasks 9
+and 10 of logistics, A$^*$ then makes the expansions of A$^*$ with LM-cut in
+Fast Downward, and on the task 3 of depot about a third of those with the
+first of the largest ones), and $h^{\max}$
 of a fact is then the cost of a shortest path in that graph. [Figure
 16.2](#fig-16-2) shows the first round on the task of Figure 16.1.
 

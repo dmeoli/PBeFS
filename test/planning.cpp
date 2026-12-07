@@ -231,8 +231,9 @@ void test_planning( const std::string & data )
  // the selection (the default) and at the generation
  for( const auto & [ name , exp , exp_gen ] :
       std::vector< std::tuple< std::string , std::size_t , std::size_t > >{
-       { "blocks-6-2.sas" , 284 , 283 } , { "logistics-4-0.sas" , 77 , 76 } ,
-       { "driverlog-03.sas" , 23 , 22 } , { "gripper-01.sas" , 83 , 82 } } ) {
+       { "blocks-6-2.sas" , 287 , 286 } , { "logistics-4-0.sas" , 77 , 76 } ,
+       { "driverlog-03.sas" , 23 , 22 } ,
+       { "gripper-01.sas" , 103 , 102 } } ) {
   const auto d = planning( data , name , PlanningHeuristic::lmcut );
   const std::size_t e = astar( d ).stats.expanded;
   const std::size_t eg = astar( d , OpenKind::automatic , gen ).stats.expanded;
@@ -245,7 +246,66 @@ void test_planning( const std::string & data )
    ( void ) exp;
    ( void ) exp_gen;
   #endif
-  check( ok , "the expansions of A* with LM-cut on " + name );
+  check( ok , "the expansions of A* with LM-cut on " + name + " (" +
+              std::to_string( e ) + " and " + std::to_string( eg ) + ")" );
+  }
+
+ // A* computes the heuristic of a state only when it is new: once per node
+ // stored but the initial one, and fewer times than the states generated
+ for( const std::string name : { "blocks-6-2.sas" , "logistics-4-0.sas" } ) {
+  const auto r = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+  check( r.solved() && ( r.stats.evaluated + 1 == r.stats.stored ) &&
+         ( r.stats.evaluated < r.stats.generated ) ,
+         "A* evaluates only the new states on " + name );
+  }
+
+ // the lazy A*, with the f of the parent as the bound of a new state
+ // (Planning has no cheap heuristic): the same cost, with no more
+ // evaluations than A*
+ SearchOptions lazy;
+ lazy.lazy_heuristic = true;
+ for( const std::string name : { "blocks-6-2.sas" , "logistics-4-0.sas" ,
+                                  "driverlog-03.sas" , "gripper-01.sas" } ) {
+  const auto d = planning( data , name , PlanningHeuristic::lmcut );
+  const auto r = astar( d );
+  const auto z = astar( d , OpenKind::automatic , lazy );
+  check( z.solved() && ( z.cost == r.cost ) &&
+         ( z.stats.evaluated <= r.stats.evaluated ) &&
+         ( z.stats.evaluated < z.stats.stored ) ,
+         "the lazy A* on " + name + " (" +
+         std::to_string( z.stats.evaluated ) + " evaluations, A* " +
+         std::to_string( r.stats.evaluated ) + ")" );
+  check_plan( d , z , r.cost , "the lazy A* on " + name );
+  }
+
+ // the external heuristic: LM-cut given as a function, the plan and the
+ // expansions of LM-cut; without the function, the domain is refused
+ for( const std::string name : { "blocks-6-2.sas" , "gripper-01.sas" } ) {
+  SASTask t = SASTask::read_file( data + "/planning/" + name );
+  const auto st = std::make_shared< const StripsTask >( t );
+  const auto lm = std::make_shared< const LMCut >( *st );
+  PlanningOptions o;
+  o.heuristic = PlanningHeuristic::external;
+  o.external = [ st , lm ]( const std::vector< int > & s ) {
+   return( ( *lm )( s ) );
+   };
+  const PlanningD de( std::move( t ) , o );
+  const auto re = astar( de );
+  const auto rl = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+  check( re.solved() && ( re.cost == rl.cost ) &&
+         ( re.stats.expanded == rl.stats.expanded ) ,
+         "the external heuristic is LM-cut on " + name );
+  }
+ {
+  PlanningOptions o;
+  o.heuristic = PlanningHeuristic::external;
+  bool thrown = false;
+  try {
+   const PlanningD d( SASTask::read_file( data + "/planning/gripper-01.sas" ) ,
+                      o );
+   }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "the external heuristic wants its function" );
   }
 
  // the goal test at generation: with the blind heuristic A* expands
@@ -519,14 +579,18 @@ void test_planning( const std::string & data )
   }
 
  // IDA* and the delayed duplicate detection on the disk
- // (IDA* on the tasks with few transpositions within the optimal cost)
+ // (IDA* on the tasks with few transpositions within the optimal cost,
+ // DDD A* with the pattern database, since it needs a consistent heuristic
+ // and LM-cut is not)
  for( const char * name : { "blocks-5-1.sas" , "gripper-02.sas" ,
                             "logistics-5-2.sas" , "driverlog-01.sas" } ) {
   const auto d = planning( data , name , PlanningHeuristic::lmcut );
   const int opt = astar( d ).cost;
   if( std::string( name ) != "gripper-02.sas" )
    check_plan( d , idastar( d ) , opt , std::string( "IDA* " ) + name );
-  check_plan( d , ddd_astar( d ) , opt , std::string( "DDD A* " ) + name );
+  const auto dp = planning( data , name , PlanningHeuristic::pdb );
+  check_plan( dp , ddd_astar( dp ) , opt ,
+              std::string( "DDD A* " ) + name );
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -569,8 +633,24 @@ void test_planning_parallel( const std::string & data )
    check_plan( d , HDAStar< PlanningD , decltype( a ) , Executor >( d , a , o )
                    .solve() , opt , "HDA*[A]" + tag );
    const StateHashDistribution< PlanningD > h( d );
-   check_plan( d , HDAStar< PlanningD , decltype( h ) , Executor >( d , h , o )
-                   .solve() , opt , "HDA*[H]" + tag );
+   const auto rh = HDAStar< PlanningD , decltype( h ) , Executor >( d , h ,
+                                                                   o ).solve();
+   check_plan( d , rh , opt , "HDA*[H]" + tag );
+   // the owner of a state computes its heuristic once, when it stores it
+   check( rh.stats.evaluated == rh.stats.stored ,
+          "HDA*[H] evaluates only the new states" + tag );
+   // the lazy HDA*: the owner computes the heuristic when it selects
+   ParallelOptions lo = o;
+   lo.lazy_heuristic = true;
+   const auto rl = HDAStar< PlanningD , decltype( h ) , Executor >( d , h ,
+                                                                  lo ).solve();
+   check_plan( d , rl , opt , "lazy HDA*[H]" + tag );
+   // (at most once each, and not those left in OPEN above the optimum)
+   check( rl.stats.evaluated <= rl.stats.stored ,
+          "lazy HDA*[H] evaluates at most the states it stores" + tag +
+          " (" + std::to_string( rl.stats.evaluated ) + " of " +
+          std::to_string( rl.stats.stored ) + ", HDA*[H] " +
+          std::to_string( rh.stats.evaluated ) + ")" );
    check_plan( d , FarmAStar< PlanningD , Executor >( d , o ).solve() , opt ,
                "FarmAStar" + tag );
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );

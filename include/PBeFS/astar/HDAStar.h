@@ -245,7 +245,16 @@ struct LockedChannelsOf {
  * until it runs and publishes its f again: one without a core (more
  * workers than cores) does not gather in its inbox the best nodes of the
  * others, which would then advance by one generation at each turn of the
- * scheduler while the workers that run expand above the optimum.
+ * scheduler while the workers that run expand above the optimum. On a
+ * DeferredDomain the successors travel with h = 0, and their owner
+ * computes h only for the states not yet in its CLOSED list, once each
+ * (the counter evaluated, summed over the workers), as AStar does; a dead
+ * end [see DeadEndDomain] is stored closed by its owner, and counted in
+ * generated and sent, since only the owner proves it. With
+ * SearchOptions::lazy_heuristic, the successors travel with f of the
+ * parent less their g, and the owner stores them with the larger of that
+ * and of the cheap heuristic [see CheapHeuristicDomain], computing h when
+ * it selects the state, as AStar does.
  * Observer is called at the events of the search [see SearchObserver.h],
  * with a message for each node sent. */
 
@@ -364,6 +373,7 @@ class HDAStar {
    st.expanded += x->f_st.expanded;
    st.reexpanded += x->f_st.reexpanded;
    st.generated += x->f_st.generated;
+   st.evaluated += x->f_st.evaluated;
    st.duplicates += x->f_st.duplicates;
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
@@ -606,6 +616,23 @@ class HDAStar {
     f_obs.on_open_pop( f_id , f_open.size() );
     if( ! w.unit() && w.prunes( e.g , e.node->h , z ) )
      continue;                  // with the weight 1, live is f < z already
+    if constexpr( DeferredDomain< D > )
+     if( e.node->cheap ) {      // the lazy A*: the heuristic at the selection
+      NodeT * u = e.node;
+      u->cheap = false;
+      const Cost hu = heuristic_or_dead( f_a.f_domain , u->state );
+      ++f_st.evaluated;
+      if( hu == infinite_cost< Cost >() ) {
+       u->closed = true;        // a dead end, kept closed
+       continue;
+       }
+      if( hu > u->h ) {
+       u->h = hu;
+       f_open.push( u , u->g , w.key( u->g , hu ) );
+       f_obs.on_open_push( f_id , f_open.size() );
+       continue;
+       }
+      }
     n = e.node;
     break;
     }
@@ -694,9 +721,8 @@ class HDAStar {
   void generate( const W & w , const State & s , Cost gs , Cost h ,
                  std::uint8_t op , std::uint32_t key , NodeT * n ) {
    const auto owner = successor_owners< D >( f_dist , s , key , f_sh.p );
-   for_each_child( f_a.f_domain , s , h , op ,
-                   [ & ]( const State & t , Cost c , Cost ht ,
-                          std::uint8_t ot ) {
+   const auto each = [ & ]( const State & t , Cost c , Cost ht ,
+                            std::uint8_t ot ) {
     ++f_st.generated;
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
@@ -720,7 +746,18 @@ class HDAStar {
     ++f_st.sent;
     if constexpr( observes< Observer > )
      f_obs.on_message( f_id , dst , 1 );
-    } );
+    };
+   if constexpr( DeferredDomain< D > )   // h 0 until the owner computes it
+    for_each_deferred_child( f_a.f_domain , s , op ,
+                             [ & ]( const State & t , Cost c ,
+                                    std::uint8_t ot ) {
+     // or, for the lazy A*, f of the parent less g
+     each( t , c , f_a.f_options.lazy_heuristic && ( h > c ) ? Cost( h - c )
+                                                           : Cost( 0 ) ,
+           ot );
+     } );
+   else
+    for_each_child( f_a.f_domain , s , h , op , each );
    // the successors kept, whose slots are now prefetched
    for( std::size_t k = 0 ; k < v_local.size() ; ++k )
     insert( w , v_local[ k ] , v_lhash[ k ] );
@@ -751,26 +788,50 @@ class HDAStar {
   // duplicate
   template< class W >
   void insert( const W & w , const Msg & m , std::uint64_t h ) {
-   if( w.prunes( m.g , m.h , f_sh.incumbent.load(
-                                         std::memory_order_relaxed ) ) )
+   const auto prunes = [ & ]( Cost hm ) {
+    return( w.prunes( m.g , hm , f_sh.incumbent.load(
+                                          std::memory_order_relaxed ) ) );
+    };
+   if( prunes( m.h ) )
     return;
+   Cost hm = m.h;
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
+    if constexpr( DeferredDomain< D > ) {
+     if( f_a.f_options.lazy_heuristic )
+      hm = std::max( hm , cheap_heuristic( f_a.f_domain , m.s ) );
+     else {
+      hm = heuristic_or_dead( f_a.f_domain , m.s );
+      ++f_st.evaluated;
+      }
+     }
     NodeT * y = f_pool.allocate();
-    *y = make_node< NodeT >( m.s , m.g , m.h , parent_of( m ) , m.o.op ,
+    *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
                              m.key );
+    if constexpr( DeferredDomain< D > )
+     y->cheap = f_a.f_options.lazy_heuristic;
     return( y );
     } );
+   if constexpr( DeferredDomain< D > ) {
+    if( ! fresh )
+     hm = x->h;
+    if( hm == infinite_cost< Cost >() ) {
+     x->closed = true;   // a dead end, kept closed
+     return;
+     }
+    if( prunes( hm ) )   // stored, pushed if reached by a cheaper path
+     return;
+    }
    if( fresh ) {
-    f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_open.push( x , m.g , w.key( m.g , hm ) );
     f_obs.on_open_push( f_id , f_open.size() );
     return;
     }
    if( w.improves( x->g , m.g , x->closed ,
-                   [ & ] { return( parent_h( m ) ); } , m.h ) ) {
+                   [ & ] { return( parent_h( m ) ); } , hm ) ) {
     x->g = m.g;
     set_parent( *x , parent_of( m ) , m.o.op );
     x->closed = false;
-    f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_open.push( x , m.g , w.key( m.g , hm ) );
     f_obs.on_open_push( f_id , f_open.size() );
     }
    else {

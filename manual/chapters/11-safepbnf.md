@@ -107,7 +107,7 @@ edge between them, as condition (i) of Definition 11.1
 requires.](../figures/safepbnf-abstraction.svg){#fig-11-1}
 
 In the library, a `Domain` provides an abstraction by modeling the concept
-`NBlockDomain` ([`Domain.h:254`][Domain.h:254]), i.e., by three members:
+`NBlockDomain` ([`Domain.h:270`][Domain.h:270]), i.e., by three members:
 `num_nblocks()`, the number $N$ of nblocks; `nblock( s )`, the nblock
 $\phi(s) \in \{0, \ldots, N - 1\}$ of a state; and
 `for_each_nblock_successor( b , f )`, which calls `f(a)` for each
@@ -116,7 +116,7 @@ below). Figure 11.1 gives the picture on a grid; in the library, three domains
 model the concept, as follows (one can of course add the three members to any
 other `Domain` that has a "natural" abstraction).
 
-* `Grid< Moves >` ([`Grid.h:766-792`][Grid.h:766-792]): the nblocks are the
+* `Grid< Moves >` ([`Grid.h:747-773`][Grid.h:747-773]): the nblocks are the
   rectangles of `nblock_width()` $\times$ `nblock_height()` cells given by the
   `GridNBlocks` of the constructor (squares of $s \times s$ cells, $s = 20$, by
   default, and 20 in `AStarBench`; `GridNBlocks::coarse` gives a number of
@@ -1603,9 +1603,9 @@ called under the lock of the graph, as SETHOT does?
 
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:254]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L254
+[Domain.h:270]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L270
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
-[Grid.h:766-792]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L766-L792
+[Grid.h:747-773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L747-L773
 [NBlockMap.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h
 [NBlockMap.h:114-142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L114-L142
 [NBlockMap.h:15-16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L15-L16

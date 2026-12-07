@@ -231,6 +231,15 @@ struct SearchOptions {
  /// a node is selected
  bool goal_at_generation = false;
 
+ /// if true, the sequential A* on a DeferredDomain stores a new state with
+ /// the lower bound \f$ \max\{ h_c( s ) , f( u ) - g( s ) \} \f$ of its
+ /// heuristic, \f$ u \f$ being its parent and \f$ h_c \f$ the cheap
+ /// heuristic [see CheapHeuristicDomain], and computes the heuristic only
+ /// when it selects the state, putting it back in OPEN if its key grows:
+ /// the lazy A* of Tolpin et al. (IJCAI 2013), which does not evaluate
+ /// the states left in OPEN at the end
+ bool lazy_heuristic = false;
+
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]
 

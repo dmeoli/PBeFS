@@ -103,6 +103,13 @@ namespace detail {
   void operator()( const State & , Cost ) const noexcept {}
   };
 
+ /// a callable accepting a successor with its operator but no heuristic,
+ /// used only to state the concepts
+ template< class State , class Cost >
+ struct deferred_op_sink {
+  void operator()( const State & , Cost , std::uint8_t ) const noexcept {}
+  };
+
  /// a callable accepting an index, used only to state the concepts
  struct index_sink {
   void operator()( std::size_t ) const noexcept {}
@@ -565,6 +572,48 @@ concept DeferredDomain = Domain< D > &&
                                typename D::cost_type >{} );
   };
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a DeferredDomain that knows the operators
+/** for_each_successor_state( s , op , f ) calls f( t , c , op_t ) for
+ * every successor t of s but the one that the inverse of op leads to, op_t
+ * being the operator of t, without computing h( t ) [see OperatorDomain]. */
+
+template< class D >
+concept DeferredOperatorDomain = DeferredDomain< D > && OperatorDomain< D > &&
+ requires( const D & d , const typename D::state_type & s , std::uint8_t op ) {
+  d.for_each_successor_state( s , op , detail::deferred_op_sink<
+                               typename D::state_type ,
+                               typename D::cost_type >{} );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose heuristic proves dead ends
+/** heuristic_or_dead( s ) is heuristic( s ), or infinite_cost() if the
+ * heuristic proves that no goal is reachable from s. for_each_successor()
+ * does not generate such states, and a search that evaluates the
+ * successors itself [see DeferredDomain] stores them as closed. */
+
+template< class D >
+concept DeadEndDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.heuristic_or_dead( s ) } -> std::convertible_to<
+                                    typename D::cost_type >;
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain with a cheap admissible heuristic besides its own
+/** cheap_heuristic( s ) is a lower bound on the cost from s to a goal,
+ * meant to be much cheaper to compute than heuristic( s ) (and weaker);
+ * the lazy A* orders a new state by it until the state is selected [see
+ * SearchOptions::lazy_heuristic]. */
+
+template< class D >
+concept CheapHeuristicDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.cheap_heuristic( s ) } -> std::convertible_to<
+                                  typename D::cost_type >;
+  };
+
 /*--------------------------------------------------------------------------*/
 /// a FeatureDomain whose goal is a conjunction of features
 /** for_each_goal_feature( f ) calls f( i ) for every feature i of the goal,
@@ -716,6 +765,51 @@ void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
                                        cost_t< D > ht ) {
    f( t , c , ht , no_op );
    } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, without their heuristic
+/** Calls f( t , c , op_t ) for every successor t of s as for_each_child()
+ * does, without computing h( t ) [see DeferredDomain]. */
+
+template< DeferredDomain D , class F >
+void for_each_deferred_child( const D & d , const state_t< D > & s ,
+                              std::uint8_t op , F && f ) {
+ if constexpr( DeferredOperatorDomain< D > )
+  d.for_each_successor_state( s , op , std::forward< F >( f ) );
+ else
+  d.for_each_successor_state( s , [ & ]( const state_t< D > & t ,
+                                         cost_t< D > c ) {
+   f( t , c , no_op );
+   } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the heuristic of s, infinite_cost() if D proves s a dead end [see
+/// DeadEndDomain]
+
+template< Domain D >
+[[nodiscard]] cost_t< D > heuristic_or_dead( const D & d ,
+                                             const state_t< D > & s ) {
+ if constexpr( DeadEndDomain< D > )
+  return( cost_t< D >( d.heuristic_or_dead( s ) ) );
+ else
+  return( cost_t< D >( d.heuristic( s ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the cheap heuristic of s [see CheapHeuristicDomain], 0 if D has none
+
+template< Domain D >
+[[nodiscard]] cost_t< D > cheap_heuristic( const D & d ,
+                                           const state_t< D > & s ) {
+ if constexpr( CheapHeuristicDomain< D > )
+  return( cost_t< D >( d.cheap_heuristic( s ) ) );
+ else {
+  static_cast< void >( d );
+  static_cast< void >( s );
+  return( cost_t< D >( 0 ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -174,7 +174,18 @@ using search_open_t = std::conditional_t<
  * \f$ w C^* \f$; the anytime search is AnytimeAStar, and the constructor
  * throws std::invalid_argument if the options ask for it. With real costs
  * a path is cheaper only by more than cost_slack() [see cheaper()], so that
- * the rounding of two sums of the same costs does not reopen a node.
+ * the rounding of two sums of the same costs does not reopen a node. On a
+ * DeferredDomain the successors come without their heuristic, which is
+ * computed only for the states not yet in CLOSED, once each (the counter
+ * evaluated); a dead end [see DeadEndDomain] is then stored closed and not
+ * counted as generated, as if for_each_successor() had dropped it. With
+ * SearchOptions::lazy_heuristic, a new state is stored instead with a
+ * lower bound of its heuristic, the larger of the cheap heuristic [see
+ * CheapHeuristicDomain] and of f of the parent less its g, and the
+ * heuristic is computed when the state is selected: if it raises the key,
+ * the state goes back to OPEN instead of being expanded, and a dead end is
+ * then closed (it was counted as generated). The states left in OPEN at the
+ * end are thus never evaluated [see Tolpin et al., IJCAI 2013].
  *
  * Open defaults to BucketOpenList for integer costs and to HeapOpenList
  * otherwise [see OpenList.h], and its entries give the type of the nodes:
@@ -296,6 +307,22 @@ class AStar {
     continue;
 
    NodeT * n = e.node;
+   if constexpr( DeferredDomain< D > )
+    if( n->cheap ) {     // the lazy A*: the heuristic at the selection
+     n->cheap = false;
+     const Cost h = heuristic_or_dead( f_domain , n->state );
+     ++st.evaluated;
+     if( h == infinite_cost< Cost >() ) {
+      n->closed = true;  // a dead end, kept closed
+      continue;
+      }
+     if( h > n->h ) {
+      n->h = h;
+      open.push( n , n->g , w.key( n->g , h ) );
+      obs.on_open_push( 0 , open.size() );
+      continue;
+      }
+     }
    n->closed = true;
    ++st.expanded;
    if( n->expanded )
@@ -324,27 +351,57 @@ class AStar {
     table.prefetch( hash );
     kids.push_back( Kid{ t , c , ht , hash , op } );
     };
-   for_each_child( f_domain , n->state , n->h , n->op , kid );
+   if constexpr( DeferredDomain< D > )
+    for_each_deferred_child( f_domain , n->state , n->op ,
+                             [ & ]( const State & t , Cost c ,
+                                    std::uint8_t op ) {
+     kid( t , c , Cost( 0 ) , op );
+     } );
+   else
+    for_each_child( f_domain , n->state , n->h , n->op , kid );
    st.generated += kids.size();
    for( const Kid & k : kids ) {
     const Cost g = n->g + k.c;
-    obs.on_generate( 0 , k.s , & n->state , g , k.h );
+    Cost h = k.h;
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
+     if constexpr( DeferredDomain< D > ) {
+      if( f_options.lazy_heuristic ) {
+       h = cheap_heuristic( f_domain , k.s );
+       if( n->g + n->h > g )
+        h = std::max( h , Cost( n->g + n->h - g ) );
+       }
+      else {
+       h = heuristic_or_dead( f_domain , k.s );
+       ++st.evaluated;
+       }
+      }
      NodeT * x = pool.allocate();
-     *x = make_node< NodeT >( k.s , g , k.h , n , k.op );
+     *x = make_node< NodeT >( k.s , g , h , n , k.op );
+     if constexpr( DeferredDomain< D > )
+      x->cheap = f_options.lazy_heuristic;
      return( x );
      } );
+    if constexpr( DeferredDomain< D > ) {
+     if( ! fresh )
+      h = m->h;
+     if( h == infinite_cost< Cost >() ) {
+      m->closed = true;   // a dead end, kept closed and not generated
+      --st.generated;
+      continue;
+      }
+     }
+    obs.on_generate( 0 , k.s , & n->state , g , h );
     if( fresh ) {
-     open.push( m , g , w.key( g , k.h ) );
+     open.push( m , g , w.key( g , h ) );
      obs.on_open_push( 0 , open.size() );
      }
     else
      if( w.improves( m->g , g , m->closed ,
-                     [ & ] { return( n->h ); } , k.h ) ) {
+                     [ & ] { return( n->h ); } , h ) ) {
       m->g = g;           // a cheaper path: reopen
       set_parent( *m , n , k.op );
       m->closed = false;
-      open.push( m , g , w.key( g , k.h ) );
+      open.push( m , g , w.key( g , h ) );
       obs.on_open_push( 0 , open.size() );
       }
      else {
@@ -352,7 +409,7 @@ class AStar {
       obs.on_duplicate( 0 , k.s , g );
       continue;
       }
-    if( f_options.goal_at_generation && ( k.h == Cost( 0 ) ) &&
+    if( f_options.goal_at_generation && ( h == Cost( 0 ) ) &&
         ( ( ! best ) || ( m->g < best->g ) ) && f_domain.is_goal( k.s ) ) {
      best = m;
      ++st.goals_generated;

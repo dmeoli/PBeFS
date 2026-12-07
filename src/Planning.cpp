@@ -283,8 +283,11 @@ std::size_t PlanningBase::words_for( const SASTask & t )
 PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
                             std::size_t max_words )
  : p_task( std::make_shared< const SASTask >( std::move( task ) ) ) ,
-   f_heuristic( o.heuristic )
+   f_heuristic( o.heuristic ) , f_external( o.external )
 {
+ if( ( f_heuristic == PlanningHeuristic::external ) && ( ! f_external ) )
+  throw( std::invalid_argument( "PlanningBase: the external heuristic has "
+                                "no function" ) );
  const SASTask & t = *p_task;
  p_strips = std::make_shared< const StripsTask >( t );
  const std::size_t n = t.num_vars();
@@ -584,6 +587,8 @@ int PlanningBase::evaluate( const std::vector< int > & s ) const
    return( ( *p_cegar )( s ) );
   case( PlanningHeuristic::cegar_add ):
    return( ( *p_cegar_add )( s ) );
+  case( PlanningHeuristic::external ):
+   return( f_external( s ) );
   default:
    return( ( *p_relaxed )( s ) );
   }

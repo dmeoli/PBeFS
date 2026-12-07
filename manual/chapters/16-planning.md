@@ -217,8 +217,8 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:432`][Planning.h:432]), which derives from the
-class `PlanningBase` ([`Planning.h:182`][Planning.h:182]), i.e., from the part
+`Planning< W >` ([`Planning.h:445`][Planning.h:445]), which derives from the
+class `PlanningBase` ([`Planning.h:190`][Planning.h:190]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -251,6 +251,16 @@ whose fields are the following.
 * `max_nblocks` and `nblock_facts`: the largest number of nblocks (10000 by
   default) and, if positive, the largest fraction of the facts that the
   variables of the abstraction of the nblocks may hold (section 16.7).
+* `external`: the function of the heuristic `external` (since the next
+  release), which gives the value of a state from the values of its
+  variables, one per variable, or `dead_end`; the searches call it from
+  several threads at once, hence it has to be safe for that, and the domain
+  throws `std::invalid_argument` if the heuristic is `external` and the
+  function is empty. It lets a program give the search a heuristic of its
+  own (say, one computed by a linear program over the state) without
+  changing the domain; whether it is admissible and consistent is up to
+  the function. It has no name for `planning_heuristic()`, since a name
+  alone cannot give the function.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:
@@ -322,7 +332,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:339`][Planning.h:339]; the header has no pseudocode of it).
+([`Planning.h:347`][Planning.h:347]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -375,7 +385,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:540`][Planning.h:540]), which also passes the code of $o$ and
+([`Planning.h:553`][Planning.h:553]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -391,6 +401,11 @@ state, and then it returns the constant `dead_end` (the largest `int`) of
 s )` returns the value of the heuristic of the options, `dead_end` included,
 while `heuristic( s )` returns 0 instead of `dead_end`, which keeps $f$ within
 the range of the bucket queues ([Chapter 3](03-data-structures.md#ch-3)).
+The domain is also a `DeferredOperatorDomain` and a `DeadEndDomain`
+([§1.5](01-introduction.md#sec-1-5), since the next release): A$^*$ takes the successors without their heuristic and
+computes it only for the states that it has not stored yet
+([§2.3](02-best-first.md#sec-2-3)), storing a dead end closed instead of not
+generating it, which changes no plan for the reason given below.
 
 <a id="prop-16-6"></a>**Proposition 16.6** (Dead ends). A successor that the
 heuristic proves a dead end is not generated, and this changes no plan. Hence
@@ -486,7 +501,7 @@ In the library, the class `RelaxedHeuristic` computes the three:
 Its constructor splits each operator into its *unary operators*
 $\mathrm{pre}(o) \to q$, one for each $q \in \mathrm{add}(o)$, and indexes them
 by their preconditions. Then `operator()( s )`
-([`src/SASHeuristics.cpp:87`][SASHeuristics.cpp:87]) evaluates the values `s`,
+([`src/SASHeuristics.cpp:152`][SASHeuristics.cpp:152]) evaluates the values `s`,
 one per variable, by the generalized Dijkstra algorithm of Bonet and Geffner
 [[135]](Z-bibliography.md#ref-135), which we transcribe in the following
 procedure (the header has no pseudocode of it).
@@ -588,7 +603,7 @@ Its constructor adds to the STRIPS view a fact $\top$ that always holds, given
 as a precondition to the operators that have none, and a fact $G^\star$ added
 by a *goal operator* of cost 0 whose preconditions are the goal facts; thus the
 goal is the single fact $G^\star$, and each operator has a precondition. Each
-evaluation ([`src/SASHeuristics.cpp:201`][SASHeuristics.cpp:201]) runs, on a
+evaluation ([`src/SASHeuristics.cpp:290`][SASHeuristics.cpp:290]) runs, on a
 copy $c'$ of the costs, the rounds that the header describes and that we
 transcribe in the following procedure.
 
@@ -613,8 +628,15 @@ transcribe in the following procedure.
 
 In the pseudocode, `TOP` stands for $\top$, `N₀` for $N^0$ and `N*` for $N^*$.
 The arcs $\mathrm{pcf}(o) \to q$ form the *justification graph*, in which each
-operator is reduced to its most costly precondition (the code takes the first
-of the largest ones, in the order of the sorted preconditions), and $h^{\max}$
+operator is reduced to its most costly precondition (among the largest ones,
+the code takes, when line 8 needs the choice of an operator that adds a fact
+of $N^*$, one already in $N^*$, else one that no operator of cost $c' = 0$
+adds, else the last in the order of the sorted preconditions, and elsewhere the
+last; this is the goal zone and border detection of Lauer and Fickert
+[[217]](Z-bibliography.md#ref-217), which keeps $N^*$ and the cuts small: on the
+task 3 of depot it takes A$^*$ from 61706 expansions with the first of the
+largest ones to 9025, and on the tasks 9 and 10 of logistics to the expansions
+of A$^*$ with LM-cut in Fast Downward), and $h^{\max}$
 of a fact is then the cost of a shortest path in that graph. [Figure
 16.2](#fig-16-2) shows the first round on the task of Figure 16.1.
 
@@ -648,7 +670,7 @@ whereas $\mathrm{pcf}(o) \in N^0$ and $N^0 \cap N^* = \emptyset$; hence $m >
 0$. $\square$
 
 In fact, the code throws `std::logic_error` if a cut is empty or has $m \le 0$
-([`src/SASHeuristics.cpp:307`][SASHeuristics.cpp:307]), which cannot happen by
+([`src/SASHeuristics.cpp:468`][SASHeuristics.cpp:468]), which cannot happen by
 Lemma 16.11.
 
 <a id="thm-16-12"></a>**Theorem 16.12** (LM-cut is admissible). LM-cut ends
@@ -678,7 +700,15 @@ it, since it reopens a closed state reached by a cheaper path
 ([§2.7](02-best-first.md#sec-2-7)). Each round costs a computation of
 $h^{\max}$, i.e., a Dijkstra search over the facts in $O((|F| + U) \log |F|)$
 time for $|F|$ facts and $U$ arcs of the operators. The number of the rounds is
-usually small, but we know no bound on it better than the sum of the costs.
+usually small, but we know no bound on it better than the sum of the costs. Only
+the first round runs the whole search, however: line 12 only lowers costs, so
+that $h^{\max}$ can only decrease, and the code settles again only the facts
+whose value decreases, starting from the facts added by the operators of the
+cut, and recomputes the precondition chosen for an operator only when its own
+value decreases. With integer costs $c \le C$ and $C |F|$ at most $2^{18}$, the
+queue of the search is a bucket queue indexed by the value, which removes the
+logarithm; the operators, their preconditions and their added facts are stored
+in compressed arrays, one per relation.
 
 ## 16.6 Abstraction heuristics {#sec-16-6}
 
@@ -716,7 +746,7 @@ The *projection* onto a set $P$ of variables (the *pattern*) maps a state onto
 its values on $P$; the abstract system has the partial states on $P$, the
 transitions of the operators restricted to $P$ and the goal restricted to $P$,
 and it satisfies Definition 16.13. The class `SASPatternDatabase`
-([`src/SASHeuristics.cpp:319`][SASHeuristics.cpp:319]) stores the distances of
+([`src/SASHeuristics.cpp:499`][SASHeuristics.cpp:499]) stores the distances of
 all its abstract states:
 
 ```cpp
@@ -739,7 +769,7 @@ in $O(|P|)$, `pattern()` returns the pattern and `size()` the number of the
 abstract states.
 
 When the options give no pattern, `greedy_pattern( task , max_size )`
-([`src/SASHeuristics.cpp:453`][SASHeuristics.cpp:453]) chooses one. It first
+([`src/SASHeuristics.cpp:636`][SASHeuristics.cpp:636]) chooses one. It first
 adds the goal variables in the order of the goal, skipping those that would
 take the product of the ranges beyond `max_size`. Then, repeatedly, it adds the
 first variable, in the order of the indices, that fits and is a parent of a
@@ -767,7 +797,7 @@ N)$ by the binary heap. $\square$
 ### Merge-and-shrink
 
 The class `SASMergeAndShrink`
-([`src/SASHeuristics.cpp:667`][SASHeuristics.cpp:667]) builds an abstraction
+([`src/SASHeuristics.cpp:850`][SASHeuristics.cpp:850]) builds an abstraction
 that is not, in general, a projection, by the method of Helmert, Haslum,
 Hoffmann and Nissim [[140]](Z-bibliography.md#ref-140):
 
@@ -812,7 +842,7 @@ In the interface, `variables()` returns the variables in the order of the
 merge, and `size()` the number of the final abstract states. The *shrink* is
 the greedy bisimulation of Nissim, Hoffmann and Helmert
 [[168]](Z-bibliography.md#ref-168) (`shrink_map` of
-[`src/SASHeuristics.cpp:610`][SASHeuristics.cpp:610]). It starts from the
+[`src/SASHeuristics.cpp:793`][SASHeuristics.cpp:793]). It starts from the
 partition of the states by their distance $h$ to the goal (the largest values
 being merged into one block if there are more of them than the bound allows).
 Then it refines the partition by the signatures of the states, i.e., by the
@@ -867,7 +897,7 @@ final system, and Lemma 16.14 applies. $\square$
 ### Cartesian abstractions refined by counterexamples
 
 The class `SASCartesianAbstraction`
-([`src/SASHeuristics.cpp:1173`][SASHeuristics.cpp:1173]) builds an abstraction
+([`src/SASHeuristics.cpp:1356`][SASHeuristics.cpp:1356]) builds an abstraction
 by counterexample-guided abstraction refinement (CEGAR), the method of Seipp
 and Helmert [[200]](Z-bibliography.md#ref-200),
 [[201]](Z-bibliography.md#ref-201). Instead of fixing a set of variables in
@@ -985,7 +1015,7 @@ A single abstraction of the task usually spends its abstract states on one goal
 fact after another. Instead, Seipp and Helmert
 [[202]](Z-bibliography.md#ref-202) build one abstraction for each goal fact and
 add their values under *saturated cost partitioning*, which the class
-`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1258`][SASHeuristics.cpp:1258])
+`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1441`][SASHeuristics.cpp:1441])
 implements:
 
 ```cpp
@@ -1060,7 +1090,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:606`][Planning.h:606])
+`for_each_feature_change( s , t , f )` ([`Planning.h:641`][Planning.h:641])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1100,7 +1130,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:269`][Planning.h:269]) calls `f( i , j )` for each operator, each
+([`Planning.h:277`][Planning.h:277]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1115,7 +1145,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:511`][Planning.cpp:511])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:514`][Planning.cpp:514])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1409,25 +1439,25 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.cpp:207]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L207
 [Planning.cpp:230]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L230
 [Planning.cpp:283]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L283
-[Planning.cpp:511]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L511
+[Planning.cpp:514]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L514
 [Planning.cpp:78]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L78
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:182]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L182
-[Planning.h:269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L269
-[Planning.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L339
-[Planning.h:432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L432
-[Planning.h:540]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L540
-[Planning.h:606]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L606
+[Planning.h:190]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L190
+[Planning.h:277]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L277
+[Planning.h:347]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L347
+[Planning.h:445]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L445
+[Planning.h:553]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L553
+[Planning.h:641]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L641
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
-[SASHeuristics.cpp:1173]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1173
-[SASHeuristics.cpp:1258]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1258
-[SASHeuristics.cpp:201]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L201
-[SASHeuristics.cpp:307]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L307
-[SASHeuristics.cpp:319]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L319
-[SASHeuristics.cpp:453]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L453
-[SASHeuristics.cpp:610]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L610
-[SASHeuristics.cpp:667]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L667
-[SASHeuristics.cpp:87]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L87
+[SASHeuristics.cpp:1356]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1356
+[SASHeuristics.cpp:1441]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1441
+[SASHeuristics.cpp:152]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L152
+[SASHeuristics.cpp:290]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L290
+[SASHeuristics.cpp:468]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L468
+[SASHeuristics.cpp:499]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L499
+[SASHeuristics.cpp:636]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L636
+[SASHeuristics.cpp:793]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L793
+[SASHeuristics.cpp:850]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L850
 [SASHeuristics.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SASHeuristics.h
 [SASTask.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp
 [SASTask.cpp:126]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp#L126

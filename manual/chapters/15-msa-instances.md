@@ -763,7 +763,7 @@ the refusal of a board of another size and of a repeated cell.
 
 ### The boards of Burns et al.
 
-`GridBoard::read( in , from_bottom )` ([`Grid.h:198`][Grid.h:198], the `struct
+`GridBoard::read( in , from_bottom )` ([`Grid.h:196`][Grid.h:196], the `struct
 GridBoard`) reads a pathfinding instance in the format of Burns et al.
 [[3]](Z-bibliography.md#ref-3). Such a file gives the height $H$ and the width
 $W$, the word `Board:`, $H$ lines of $W$ characters (`#` a blocked cell, any
@@ -994,7 +994,7 @@ the sample.
 [files.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp
 [fromkorf8.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/fromkorf8.txt
 [grid]: https://github.com/dmeoli/PBeFS/tree/main/data/grid
-[Grid.h:198]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L198
+[Grid.h:196]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L196
 [instances100.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances100.txt
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [korf10.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/rubik/korf10.txt

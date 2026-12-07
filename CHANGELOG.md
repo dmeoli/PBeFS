@@ -24,6 +24,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BBObjectiveChanged::shift, a constant correction of every node
   concerned, which two changes of the whole objective merge by a sum with
   no allocation; section 13.12 of the manual
+- the lazy A* of Tolpin et al. (IJCAI 2013), SearchOptions::lazy_heuristic:
+  on a DeferredDomain, A* stores a new state with the larger of its cheap
+  heuristic (the concept CheapHeuristicDomain, cheap_heuristic()) and of
+  f of the parent less its g, marked by the field cheap of the nodes (in
+  their padding), and computes the heuristic when it selects the state,
+  putting it back in OPEN if its key grows, and HDA* likewise at the owner
+  of each state, the successors traveling with f of the parent less their
+  g; the test planning compares it with A* on four tasks and checks HDA*,
+  and sections 1.5, 2.3 and 9.2 of the manual say so
+- the concepts DeferredOperatorDomain (the successors without their
+  heuristic, with their operators and without the move back) and
+  DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and
+  heuristic_or_dead() for any Domain; Planning is both, and A* on a
+  DeferredDomain computes the heuristic only for the states not yet in
+  CLOSED (the counter evaluated), storing a dead end closed, with the same
+  expansions, as HDA* does at the owner of each state; lazy GBFS keeps the
+  operators and drops the dead ends on such a domain, and path_cost() of
+  Planning no longer evaluates the states of the path; the test planning
+  checks the evaluations of A* with LM-cut and of HDA*, and sections 1.5,
+  2.3, 9.2 and 16.3 of the manual say so
+- the heuristic `external` of a Planning domain, given by the function
+  PlanningOptions::external of the values of the variables of a state, so
+  that a program gives the search a heuristic of its own; the test planning
+  checks that LM-cut given that way has the plan and the expansions of
+  LM-cut, and section 16.3 of the manual says so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash
@@ -1187,6 +1212,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shift (or no correction), summing the shifts, and keeps apart those with
   a correction of each node, whose closures it no longer nests;
   BasicFlowshop::set_time() tells its constant correction as a shift
+- LMCut runs the whole h^max search only in its first round: after a cut
+  it settles again only the facts whose value decreases, from the effects
+  of the cut, and chooses again the precondition of an operator only when
+  the value of the operator changes; among the preconditions of largest
+  h^max it chooses one in the goal zone, else one that no operator of cost
+  zero adds, else the last in the sorted order (Lauer and Fickert, HSDIP
+  2020) instead of the first, which takes A* from 61706 to 9025 expansions
+  on depot p03 and from 500830 to 193846 on logistics-10 (those of Fast
+  Downward); DDD A* in the test planning takes the pattern database, since
+  LM-cut is not consistent; the queue
+  is a bucket queue when the costs are small integers, and the operators
+  are stored in compressed arrays; section 16.5 of the manual says so
 - the players of pbefs share one layout: a panel per search with its name
   above it, two lines under each panel, the bars of the comparison, the
   legend and the step, and a last frame that sums up the run in the same

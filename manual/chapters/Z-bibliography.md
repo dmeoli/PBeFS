@@ -435,3 +435,5 @@ given with its doi where it has one.
 <a id="ref-215"></a>[215] P. San Segundo, F. Furini, D. Álvarez and P. M. Pardalos, [*CliSAT: a new exact algorithm for hard maximum clique problems*](https://doi.org/10.1016/j.ejor.2022.10.028), European Journal of Operational Research 307(3), 1008-1025, 2023.
 
 <a id="ref-216"></a>[216] D. Tolpin, T. Beja, S. E. Shimony, A. Felner and E. Karpas, [*Towards rational deployment of multiple heuristics in A\**](https://www.ijcai.org/Abstract/13/106), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 674-680, 2013.
+
+<a id="ref-217"></a>[217] P. Lauer and M. Fickert, [*Beating LM-cut with LM-cut: quick cutting and practical tie breaking for the precondition choice function*](https://icaps20subpages.icaps-conference.org/wp-content/uploads/2020/10/proceedings-2.pdf#page=13), Proceedings of the Workshop on Heuristics and Search for Domain-Independent Planning (HSDIP) 12, 9-15, 2020.

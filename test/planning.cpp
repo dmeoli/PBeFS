@@ -231,8 +231,9 @@ void test_planning( const std::string & data )
  // the selection (the default) and at the generation
  for( const auto & [ name , exp , exp_gen ] :
       std::vector< std::tuple< std::string , std::size_t , std::size_t > >{
-       { "blocks-6-2.sas" , 284 , 283 } , { "logistics-4-0.sas" , 77 , 76 } ,
-       { "driverlog-03.sas" , 23 , 22 } , { "gripper-01.sas" , 83 , 82 } } ) {
+       { "blocks-6-2.sas" , 287 , 286 } , { "logistics-4-0.sas" , 77 , 76 } ,
+       { "driverlog-03.sas" , 23 , 22 } ,
+       { "gripper-01.sas" , 103 , 102 } } ) {
   const auto d = planning( data , name , PlanningHeuristic::lmcut );
   const std::size_t e = astar( d ).stats.expanded;
   const std::size_t eg = astar( d , OpenKind::automatic , gen ).stats.expanded;
@@ -578,14 +579,18 @@ void test_planning( const std::string & data )
   }
 
  // IDA* and the delayed duplicate detection on the disk
- // (IDA* on the tasks with few transpositions within the optimal cost)
+ // (IDA* on the tasks with few transpositions within the optimal cost,
+ // DDD A* with the pattern database, since it needs a consistent heuristic
+ // and LM-cut is not)
  for( const char * name : { "blocks-5-1.sas" , "gripper-02.sas" ,
                             "logistics-5-2.sas" , "driverlog-01.sas" } ) {
   const auto d = planning( data , name , PlanningHeuristic::lmcut );
   const int opt = astar( d ).cost;
   if( std::string( name ) != "gripper-02.sas" )
    check_plan( d , idastar( d ) , opt , std::string( "IDA* " ) + name );
-  check_plan( d , ddd_astar( d ) , opt , std::string( "DDD A* " ) + name );
+  const auto dp = planning( data , name , PlanningHeuristic::pdb );
+  check_plan( dp , ddd_astar( dp ) , opt ,
+              std::string( "DDD A* " ) + name );
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

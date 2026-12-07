@@ -292,7 +292,7 @@ int LMCut::operator()( const std::vector< int > & s ) const
  constexpr std::uint8_t zone = 1;            // in the goal zone
  constexpr std::uint8_t seen = 2;            // reached before the zone
  thread_local std::vector< int > hm , cur , left , supp , stack , touched;
- thread_local std::vector< int > cut;
+ thread_local std::vector< int > cut , chosen , listed , into;
  thread_local std::vector< std::uint8_t > mark;
  thread_local FactQueue q;
  const auto nf = std::size_t( f_task.num_facts ) + 2;
@@ -301,6 +301,9 @@ int LMCut::operator()( const std::vector< int > & s ) const
  mark.assign( nf , 0 );
  cur.assign( v_cost.begin() , v_cost.end() );
  supp.assign( no , -1 );
+ chosen.assign( no , 0 );                    // the round of the choice
+ listed.assign( no , 0 );                    // the round of the listing
+ int rnd = 0;
  left.resize( no );
  for( std::size_t o = 0 ; o < no ; ++o )
   left[ o ] = v_pre_first[ o + 1 ] - v_pre_first[ o ];
@@ -323,6 +326,39 @@ int LMCut::operator()( const std::vector< int > & s ) const
    const int p = v_pre[ std::size_t( j ) ];
    if( hm[ std::size_t( p ) ] >= hm[ std::size_t( b ) ] )
     b = p;
+   }
+  return( b );
+  };
+
+ // the precondition of o in the justification graph, among those of
+ // largest h^max: one in the goal zone, else one that no operator of cost
+ // zero adds, else the last in the sorted order [see Lauer and Fickert,
+ // HSDIP 2020]
+ const auto choose = [ & ]( std::size_t o ) {
+  const int hv = hm[ std::size_t( supp[ o ] ) ];
+  int b = supp[ o ] , rank = -1;
+  for( int j = v_pre_first[ o ] ; j < v_pre_first[ o + 1 ] ; ++j ) {
+   const int p = v_pre[ std::size_t( j ) ];
+   if( hm[ std::size_t( p ) ] != hv )
+    continue;
+   int r = 0;
+   if( mark[ std::size_t( p ) ] == zone )
+    r = 2;
+   else {
+    r = 1;
+    for( int k = v_by_first[ std::size_t( p ) ] ;
+         k < v_by_first[ std::size_t( p ) + 1 ] ; ++k ) {
+     const auto a = std::size_t( v_by[ std::size_t( k ) ] );
+     if( ( cur[ a ] == 0 ) && ( supp[ a ] >= 0 ) ) {
+      r = 0;
+      break;
+      }
+     }
+    }
+   if( r >= rank ) {
+    rank = r;
+    b = p;
+    }
    }
   return( b );
   };
@@ -353,7 +389,10 @@ int LMCut::operator()( const std::vector< int > & s ) const
 
  int h = 0;
  while( hm[ std::size_t( f_goal ) ] > 0 ) {
-  // the goal zone: the facts reaching the goal through cost zero
+  // the goal zone: the facts reaching the goal through cost zero, the
+  // precondition of an operator into it chosen when it is first needed
+  ++rnd;
+  into.clear();
   touched.assign( 1 , f_goal );
   mark[ std::size_t( f_goal ) ] = zone;
   stack.assign( 1 , f_goal );
@@ -362,14 +401,32 @@ int LMCut::operator()( const std::vector< int > & s ) const
    stack.pop_back();
    for( int k = v_by_first[ g ] ; k < v_by_first[ g + 1 ] ; ++k ) {
     const auto o = std::size_t( v_by[ std::size_t( k ) ] );
+    if( supp[ o ] < 0 )
+     continue;
+    if( cur[ o ] > 0 ) {                     // chosen when the zone is known
+     if( listed[ o ] != rnd ) {
+      listed[ o ] = rnd;
+      into.push_back( int( o ) );
+      }
+     continue;
+     }
+    if( chosen[ o ] != rnd ) {
+     chosen[ o ] = rnd;
+     supp[ o ] = choose( o );
+     }
     const int p = supp[ o ];
-    if( ( p >= 0 ) && ( cur[ o ] == 0 ) && ! mark[ std::size_t( p ) ] ) {
+    if( ! mark[ std::size_t( p ) ] ) {
      mark[ std::size_t( p ) ] = zone;
      touched.push_back( p );
      stack.push_back( p );
      }
     }
    }
+  for( int o : into )
+   if( chosen[ std::size_t( o ) ] != rnd ) {
+    chosen[ std::size_t( o ) ] = rnd;
+    supp[ std::size_t( o ) ] = choose( std::size_t( o ) );
+    }
 
   // the cut: the operators into the zone from the facts reached before it
   stack.clear();

@@ -138,13 +138,16 @@ class RelaxedHeuristic {
  * goal is 0. The sum of the \f$ m \f$ is admissible, and it dominates
  * \f$ h^{\max} \f$.
  *
- * The precondition chosen for an operator is the last of the largest in
- * the order of its sorted preconditions, and it is chosen again only when
- * the value of the operator changes. After a cut, \f$ h^{\max} \f$ is not recomputed from scratch: since the
- * costs only decrease, only the facts whose value decreases, starting from
- * the effects of the operators of the cut, are settled again. With integer
- * costs that are small w.r.t. the number of facts, the queue of the
- * Dijkstra algorithm is a bucket queue. */
+ * Among the preconditions of largest \f$ h^{\max} \f$ of an operator, the
+ * one chosen when the goal zone is built is one already in the zone, else
+ * one that no operator of cost zero adds, else the last in the sorted
+ * order [see Lauer and Fickert, HSDIP 2020], which keeps the zone and the
+ * cuts small; elsewhere it is the last. After a cut, \f$ h^{\max} \f$ is
+ * not recomputed from scratch: since the costs only decrease, only the
+ * facts whose value decreases, starting from the effects of the operators
+ * of the cut, are settled again. With integer costs that are small w.r.t.
+ * the number of facts, the queue of the Dijkstra algorithm is a bucket
+ * queue. */
 
 class LMCut {
 

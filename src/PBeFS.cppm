@@ -850,6 +850,7 @@ using PBeFS_di_unipi_it::DomainModifications;
 using PBeFS_di_unipi_it::EdgeCostChanged;
 using PBeFS_di_unipi_it::EdgeCostLowered;
 using PBeFS_di_unipi_it::EdgeCostRaised;
+using PBeFS_di_unipi_it::edge_change;
 using PBeFS_di_unipi_it::GoalAdded;
 using PBeFS_di_unipi_it::GoalChanged;
 using PBeFS_di_unipi_it::GoalRemoved;

@@ -1438,10 +1438,12 @@ typed events declared in [`ModelEvents.h`][ModelEvents.h], with the static
 effects and role of the events of ADS:
 
 ```cpp
-template< class State , class Cost >
-struct EdgeCostRaised : EdgeCostChanged< State , Cost > {};   // effect up
-template< class State , class Cost >
-struct EdgeCostLowered : EdgeCostChanged< State , Cost > {};  // effect down
+template< class State , class Cost >                          // effect up
+using EdgeCostRaised = ADS::mod::Raised< ADS::mod::Cost ,
+                                         ADS::mod::Arc< State > , Cost >;
+template< class State , class Cost >                          // effect down
+using EdgeCostLowered = ADS::mod::Lowered< ADS::mod::Cost ,
+                                           ADS::mod::Arc< State > , Cost >;
 template< class State > struct StateBlocked { State s; };
 template< class State > struct StateFreed { State s; };
 template< class State > struct GoalAdded : GoalChanged< State > {};
@@ -1454,7 +1456,10 @@ using DomainModifications = ADS::mod::list< EdgeCostRaised< State , Cost > ,
   TargetMoved< State > >;
 ```
 
-The direction of a change of cost is in the type, and not in a field, so that
+The changes of cost are those of ADS for the cost of an arc, with the arc
+$(u, v)$ in the field `h` and the costs in `from` and `to` (`edge_change( e )`
+gives the `EdgeCostChanged` of either). The direction of a change of cost is in
+the type, and not in a field, so that
 the repair of each direction is a function of its own (`on( const
 EdgeCostRaised & )` and `on( const EdgeCostLowered & )`), of which a search on
 a domain that declares `cost_changes` compiles only one. A state blocked or

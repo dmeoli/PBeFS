@@ -202,21 +202,27 @@ struct GoalChanged {
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the cost of the edge ( u , v ) rose from from to to [see EdgeCostChanged]
+/// the cost of the edge ( u , v ) rose from from to to: the rise of ADS of
+/// the cost of the arc h = ( u , v ) [see EdgeCostChanged, ADS::mod::Arc]
 
 template< class State , class Cost >
-struct EdgeCostRaised : EdgeCostChanged< State , Cost > {
- static constexpr unsigned effects = ADS::mod::effect::up;  ///< a rise
- static constexpr ADS::mod::Role role = ADS::mod::Role::Change;
- };
+using EdgeCostRaised = ADS::mod::Raised< ADS::mod::Cost ,
+                                         ADS::mod::Arc< State > , Cost >;
 
-/// the cost of the edge ( u , v ) fell from from to to [see EdgeCostChanged]
+/// the cost of the edge ( u , v ) fell from from to to [see EdgeCostRaised]
 
 template< class State , class Cost >
-struct EdgeCostLowered : EdgeCostChanged< State , Cost > {
- static constexpr unsigned effects = ADS::mod::effect::down;  ///< a fall
- static constexpr ADS::mod::Role role = ADS::mod::Role::Change;
- };
+using EdgeCostLowered = ADS::mod::Lowered< ADS::mod::Cost ,
+                                           ADS::mod::Arc< State > , Cost >;
+
+/// the EdgeCostChanged of a rise or of a fall e
+
+template< class State , class Cost , unsigned Dir >
+EdgeCostChanged< State , Cost > edge_change(
+ const ADS::mod::Changed< ADS::mod::Cost , ADS::mod::Arc< State > , Cost ,
+                          Dir > & e ) {
+ return( EdgeCostChanged< State , Cost >{ e.h.u , e.h.v , e.from , e.to } );
+ }
 
 /// the state s blocked: the edges into it and out of it are absent, and
 /// told as EdgeCostRaised to \f$ \infty \f$
@@ -284,10 +290,10 @@ void tell_edge( const State & u , const State & v , Cost from , Cost to ,
                 F && tell )
 {
  if( to > from )
-  tell( EdgeCostRaised< State , Cost >{ { u , v , from , to } } );
+  tell( EdgeCostRaised< State , Cost >{ { u , v } , from , to } );
  else
   if( to < from )
-   tell( EdgeCostLowered< State , Cost >{ { u , v , from , to } } );
+   tell( EdgeCostLowered< State , Cost >{ { u , v } , from , to } );
  }
 
 /*--------------------------------------------------------------------------*/

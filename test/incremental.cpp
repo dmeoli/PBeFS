@@ -471,13 +471,13 @@ struct ModRecorder {
  using S = std::uint32_t;
  std::vector< std::string > seen;
  void on( const EdgeCostRaised< S , int > & e ) {
-  seen.push_back( "up " + std::to_string( e.u ) + ">" + std::to_string( e.v )
-                  + " " + std::to_string( e.from ) + ":" +
-                  std::to_string( e.to ) );
+  seen.push_back( "up " + std::to_string( e.h.u ) + ">" +
+                  std::to_string( e.h.v ) + " " + std::to_string( e.from ) +
+                  ":" + std::to_string( e.to ) );
   }
  void on( const EdgeCostLowered< S , int > & e ) {
-  seen.push_back( "down " + std::to_string( e.u ) + ">" +
-                  std::to_string( e.v ) + " " + std::to_string( e.from ) +
+  seen.push_back( "down " + std::to_string( e.h.u ) + ">" +
+                  std::to_string( e.h.v ) + " " + std::to_string( e.from ) +
                   ":" + std::to_string( e.to ) );
   }
  void on( const StateBlocked< S > & e ) {
@@ -843,11 +843,11 @@ static std::string event_text( const GraphEvent & x )
   using S = std::uint32_t;
   const auto n = []( auto v ) { return( std::to_string( v ) ); };
   if constexpr( std::is_same_v< E , EdgeCostRaised< S , int > > )
-   return( "up " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
+   return( "up " + n( e.h.u ) + ">" + n( e.h.v ) + " " + n( e.from ) + ":" +
            n( e.to ) );
   else if constexpr( std::is_same_v< E , EdgeCostLowered< S , int > > )
-   return( "down " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
-           n( e.to ) );
+   return( "down " + n( e.h.u ) + ">" + n( e.h.v ) + " " + n( e.from ) +
+           ":" + n( e.to ) );
   else if constexpr( std::is_same_v< E , StateBlocked< S > > )
    return( "block " + n( e.s ) );
   else if constexpr( std::is_same_v< E , StateFreed< S > > )
@@ -925,8 +925,8 @@ static std::vector< std::string > reference_net(
   parts |= 1u << p;
   Net n{ p , 0 , 0 , 0 , 0 };
   std::visit( [ & ]< class E >( const E & y ) {
-   if constexpr( requires { y.u; } )
-    n = Net{ 0 , y.u , y.v , y.from , y.to };
+   if constexpr( requires { y.h.u; } )
+    n = Net{ 0 , y.h.u , y.h.v , y.from , y.to };
    else if constexpr( requires { y.s; } )
     n = Net{ 1 , y.s , y.s , std::is_same_v< E , StateBlocked< S > > ? 0 : 1 ,
              std::is_same_v< E , StateBlocked< S > > ? 1 : 0 };

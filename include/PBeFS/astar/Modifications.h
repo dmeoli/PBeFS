@@ -220,7 +220,7 @@ struct coalesce_traits< list<
    else if constexpr( std::is_same_v< E , Rebuilt > )
     return( Key{ 4 , S() , S() } );
    else
-    return( Key{ 0 , e.u , e.v } );
+    return( Key{ 0 , e.h.u , e.h.v } );
    } , x ) );
   }
 
@@ -231,9 +231,9 @@ struct coalesce_traits< list<
   std::optional< Var > out;
   std::visit( [ & ]< class Y >( const Y & a ) {
    std::visit( [ & ]< class X >( const X & b ) {
-    if constexpr( requires { a.from; a.u; } ) {
-     if constexpr( requires { b.to; b.u; } )
-      tell_edge( a.u , a.v , a.from , b.to , [ & ]( const auto & e ) {
+    if constexpr( requires { a.from; a.h.u; } ) {
+     if constexpr( requires { b.to; b.h.u; } )
+      tell_edge( a.h.u , a.h.v , a.from , b.to , [ & ]( const auto & e ) {
        out.emplace( e );
        } );
      }
@@ -367,10 +367,8 @@ class EventLog {
  void drain_events( F && f ) {
   for( const Var & x : f_net.take() )
    std::visit( [ & ]< class E >( const E & e ) {
-    if constexpr( std::is_base_of_v< EdgeCostChanged< state_type ,
-                                                      cost_type > , E > )
-     f( static_cast< const EdgeCostChanged< state_type , cost_type > & >(
-                                                                     e ) );
+    if constexpr( requires { e.h.u; } )
+     f( edge_change( e ) );
     else if constexpr( std::is_base_of_v< GoalChanged< state_type > , E > )
      f( static_cast< const GoalChanged< state_type > & >( e ) );
     } , x );

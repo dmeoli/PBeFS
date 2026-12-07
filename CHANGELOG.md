@@ -1199,6 +1199,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- EdgeCostRaised and EdgeCostLowered are the changes of ADS of the cost
+  of an arc, ADS::mod::Raised and Lowered< ADS::mod::Cost ,
+  ADS::mod::Arc< State > , Cost >, with the edge in the field h, and
+  edge_change( e ) gives the EdgeCostChanged of either; BBBatch keeps the
+  effects of its events, their classes for a search and their number in an
+  ADS::mod::ClassSummary instead of counters of its own; sections 6.8 and
+  13.12 of the manual
 - Grid and DynamicGraph keep no record of their changes: the pull
   interface of the events is the EventLog of the search that takes them,
   attached to the subject of an observable Domain, so that a Domain with no

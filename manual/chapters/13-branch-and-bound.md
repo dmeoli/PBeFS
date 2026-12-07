@@ -2493,8 +2493,10 @@ line 11 is that of a recompute policy of ADS (the concept `ADS::ReoptPolicy`),
 by default `ADS::EffectsPolicy< BBRestartPolicy >`, which decides as
 `BBRestartPolicy`, whose events are the leaves of $S$ and whose size is $E$;
 its statistics also carry the union of the effects of ADS of the batch and
-their counts by effect (`BBBatch::effects()` and `by_effect()`), from which a
-policy may decide in $O(1)$, and `set_policy()` replaces it. We remark that
+their counts by effect (`BBBatch::effects()` and `by_effect()`, which the batch
+keeps together with the classes of its events for a search in an
+`ADS::mod::ClassSummary`), from which a policy may decide in $O(1)$, and
+`set_policy()` replaces it. We remark that
 the test is (arguably) a rather crude guess, since neither cost is known in
 advance. Also, `repair_stats()` gives the counters of the last repair
 (`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown

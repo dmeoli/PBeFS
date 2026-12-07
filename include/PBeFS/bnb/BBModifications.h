@@ -364,6 +364,23 @@ namespace detail {
    std::visit( [ & ]( const auto & x ) { s.tell( x ); } , e );
   }
 
+ /// the classes of an event of the B&B P for the summary of a batch: its
+ /// class for a search in the sense of P [see search_effects_of()], and the
+ /// bit objective if it is an ObjectiveChanged
+
+ template< BranchAndBound P >
+ struct bb_classes {
+  static constexpr unsigned objective = 32u;   ///< an ObjectiveChanged
+
+  template< class E >
+  unsigned operator()( const E & x ) const {
+   return( search_effects_of( x , P::sense ) |
+           ( std::is_same_v< E , BBObjectiveChanged< typename P::node_type ,
+                                                     bb_value_t< P > > > ?
+             objective : 0u ) );
+   }
+  };
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -480,7 +497,7 @@ class BBBatch {
  /// the events told, before the coalescing
 
  [[nodiscard]] std::size_t told_count( void ) const noexcept {
-  return( f_told );
+  return( f_sum.events );
   }
 
  /// true if no event of the batch may drop the bounds: restrictions of the
@@ -490,26 +507,28 @@ class BBBatch {
  [[nodiscard]] bool restricting( void ) const {
   constexpr unsigned lose = SearchEffect::bounds_may_drop |
                             SearchEffect::forget;
-  return( ( f_effects & lose ) == 0 );
+  return( ( f_sum.classes & lose ) == 0 );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the union of the effects of ADS of the events told [see
  /// ADS::mod::effects_of], 0 if none
 
- [[nodiscard]] unsigned effects( void ) const noexcept { return( f_ads ); }
+ [[nodiscard]] unsigned effects( void ) const noexcept {
+  return( f_sum.effects );
+  }
 
  /// true if the batch has an ObjectiveChanged, which changes the values of
  /// the leaves even when it keeps their bounds
 
  [[nodiscard]] bool changes_objective( void ) const noexcept {
-  return( f_objective );
+  return( ( f_sum.classes & Classes::objective ) != 0 );
   }
 
  /// the events told with each effect of ADS: grows, shrinks, up and down
 
  [[nodiscard]] const std::array< std::size_t , 4 > & by_effect( void ) const
-  noexcept { return( v_by ); }
+  noexcept { return( f_sum.byEffect ); }
 
 /*-------------------------------- APPLYING --------------------------------*/
  /// applies the events to the leaf l (in the minimization)
@@ -614,11 +633,7 @@ class BBBatch {
   static_cast< void >( f_pend.take() );
   v_ev.clear();
   f_dirty = false;
-  f_told = 0;
-  f_effects = 0;
-  f_ads = 0;
-  v_by = {};
-  f_objective = false;
+  f_sum.reset();
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
@@ -635,23 +650,7 @@ class BBBatch {
 
  // adds e to the batch
  void push( Modification && e ) {
-  ++f_told;
-  f_effects |= std::visit( []< class E >( const E & x ) {
-                return( search_effects_of( x , P::sense ) ); } , e );
-  const unsigned a = std::visit( []< class E >( const E & x ) {
-                      using ADS::mod::effect;
-                      if constexpr( requires { x.direction(); } )
-                       return( ( ADS::mod::effects_of< E > &
-                                 ~( effect::up | effect::down ) ) |
-                               unsigned( x.direction() ) );
-                      else
-                       return( ADS::mod::effects_of< E > );
-                      } , e );
-  f_ads |= a;
-  f_objective = f_objective ||
-   std::holds_alternative< BBObjectiveChanged< Node , Value > >( e );
-  for( unsigned b = 0 ; b < 4 ; ++b )
-   v_by[ b ] += ( a >> b ) & 1u;
+  std::visit( [ & ]( const auto & x ) { f_sum.add( x ); } , e );
   if( ! v_ev.empty() ) {             // read since: merged again with e
    for( const auto & x : v_ev )
     f_pend.push( x );
@@ -680,12 +679,9 @@ class BBBatch {
   f_pend;                                       ///< the events consolidated
  mutable std::vector< Modification > v_ev;      ///< ... taken from f_pend
  mutable bool f_dirty = false;                  ///< v_ev to compute again
- std::size_t f_told = 0;                        ///< the events told
- unsigned f_effects = 0;                        ///< the union of their
-                                                ///< classes for a search
- unsigned f_ads = 0;                            ///< ... of their effects
- std::array< std::size_t , 4 > v_by{};          ///< ... by each effect
- bool f_objective = false;                      ///< an ObjectiveChanged told
+ using Classes = detail::bb_classes< P >;      // the classes of an event
+ ADS::mod::ClassSummary< Classes > f_sum;       ///< the summary of the
+                                                ///< events told
  Value f_z = BBValueTraits< Value >::infinity();  ///< the incumbent value
  std::optional< Node > f_node;                  ///< ... and its node
 

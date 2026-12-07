@@ -689,14 +689,14 @@ class LPAStar {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a goal added [see on( EdgeCostRaised )]
@@ -1038,14 +1038,14 @@ class DStarLite {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the robot moved [see on( EdgeCostRaised )]

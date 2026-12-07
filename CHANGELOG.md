@@ -1227,7 +1227,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   IncrementalBranchAndBound is ADS::EffectsPolicy< BBRestartPolicy > by
   default, with the same decisions; the changes told to HDLPAStar between
   two searches stay in their order, interleaved with those of the goals;
-  ADS pinned at its main bc686315, whose bounds of 16 bytes are published by
+  ADS pinned at its main 3e687e1e, whose bounds of 16 bytes are published by
   a seqlock and need no libatomic; sections 6.9, 13.12 and 14.15 of the
   manual
 

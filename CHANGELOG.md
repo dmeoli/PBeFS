@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   heuristic (the concept CheapHeuristicDomain, cheap_heuristic()) and of
   f of the parent less its g, marked by the field cheap of the nodes (in
   their padding), and computes the heuristic when it selects the state,
-  putting it back in OPEN if its key grows; the test planning compares it
-  with A* on four tasks, and sections 1.5 and 2.3 of the manual say so
+  putting it back in OPEN if its key grows, and HDA* likewise at the owner
+  of each state, the successors traveling with f of the parent less their
+  g; the test planning compares it with A* on four tasks and checks HDA*,
+  and sections 1.5, 2.3 and 9.2 of the manual say so
 - the concepts DeferredOperatorDomain (the successors without their
   heuristic, with their operators and without the move back) and
   DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and

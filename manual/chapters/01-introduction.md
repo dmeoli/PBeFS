@@ -1057,7 +1057,7 @@ the random draws of the searches that make some (the queues of the MultiQueue
 A$^*$ and of several branch-and-bound schemes), while a work distribution of
 HDA$^*$ takes a separate seed in its constructor. In turn, the options of the
 parallel graph searches are `ParallelOptions`
-([`HDAStar.h:148`][HDAStar.h:148]), which derives from both `SearchOptions` and
+([`HDAStar.h:153`][HDAStar.h:153]), which derives from both `SearchOptions` and
 `ParallelParams` and adds no field; hence, a node limit is per worker (the
 expected number of states is not used by the parallel searches), and the
 searches with further parameters derive their options from it (`PBNFOptions` in
@@ -1453,7 +1453,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:716]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L716
 [Domain.h:739]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L739
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L148
+[HDAStar.h:153]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L153
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h

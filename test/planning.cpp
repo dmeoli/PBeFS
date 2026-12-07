@@ -604,6 +604,18 @@ void test_planning_parallel( const std::string & data )
    // the owner of a state computes its heuristic once, when it stores it
    check( rh.stats.evaluated == rh.stats.stored ,
           "HDA*[H] evaluates only the new states" + tag );
+   // the lazy HDA*: the owner computes the heuristic when it selects
+   ParallelOptions lo = o;
+   lo.lazy_heuristic = true;
+   const auto rl = HDAStar< PlanningD , decltype( h ) , Executor >( d , h ,
+                                                                  lo ).solve();
+   check_plan( d , rl , opt , "lazy HDA*[H]" + tag );
+   // (at most once each, and not those left in OPEN above the optimum)
+   check( rl.stats.evaluated <= rl.stats.stored ,
+          "lazy HDA*[H] evaluates at most the states it stores" + tag +
+          " (" + std::to_string( rl.stats.evaluated ) + " of " +
+          std::to_string( rl.stats.stored ) + ", HDA*[H] " +
+          std::to_string( rh.stats.evaluated ) + ")" );
    check_plan( d , FarmAStar< PlanningD , Executor >( d , o ).solve() , opt ,
                "FarmAStar" + tag );
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );

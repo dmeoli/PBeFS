@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:245-318`][HDAStar.h:245-318], where they come with their bodies,
+[`HDAStar.h:272-407`][HDAStar.h:272-407], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -293,6 +293,11 @@ its CLOSED list does not hold, once per state stored, and then prunes by it
 (since the next release). The evaluation
 thus moves to the owner, whose states are spread by the distribution as its
 expansions are; a dead end (a `DeadEndDomain`) is stored closed by its owner.
+With the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)), the successors travel
+instead with $\max\{ 0 , h(u) - c \}$, i.e., $f(u)$ less their $g$, which is
+admissible and prunes more; the owner stores them with the larger of that bound
+and of the cheap heuristic, and computes $h$ only when it takes the state from
+its OPEN list at line 7, putting it back if its key grows.
 
 ![Figure 9.1. One expansion of HDA$^*$ with three workers. Before
 (left), worker 0 takes $u$, the first node of its OPEN list; after
@@ -1516,8 +1521,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:421`][HDAStar.h:421]
-  and `:353`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:449`][HDAStar.h:449]
+  and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1764,8 +1769,8 @@ hand-made projection.
 [Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
-[HDAStar.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L421
+[HDAStar.h:272-407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L272-L407
+[HDAStar.h:449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L449
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125

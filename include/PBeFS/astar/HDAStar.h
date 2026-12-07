@@ -250,7 +250,11 @@ struct LockedChannelsOf {
  * computes h only for the states not yet in its CLOSED list, once each
  * (the counter evaluated, summed over the workers), as AStar does; a dead
  * end [see DeadEndDomain] is stored closed by its owner, and counted in
- * generated and sent, since only the owner proves it.
+ * generated and sent, since only the owner proves it. With
+ * SearchOptions::lazy_heuristic, the successors travel with f of the
+ * parent less their g, and the owner stores them with the larger of that
+ * and of the cheap heuristic [see CheapHeuristicDomain], computing h when
+ * it selects the state, as AStar does.
  * Observer is called at the events of the search [see SearchObserver.h],
  * with a message for each node sent. */
 
@@ -612,6 +616,23 @@ class HDAStar {
     f_obs.on_open_pop( f_id , f_open.size() );
     if( ! w.unit() && w.prunes( e.g , e.node->h , z ) )
      continue;                  // with the weight 1, live is f < z already
+    if constexpr( DeferredDomain< D > )
+     if( e.node->cheap ) {      // the lazy A*: the heuristic at the selection
+      NodeT * u = e.node;
+      u->cheap = false;
+      const Cost hu = heuristic_or_dead( f_a.f_domain , u->state );
+      ++f_st.evaluated;
+      if( hu == infinite_cost< Cost >() ) {
+       u->closed = true;        // a dead end, kept closed
+       continue;
+       }
+      if( hu > u->h ) {
+       u->h = hu;
+       f_open.push( u , u->g , w.key( u->g , hu ) );
+       f_obs.on_open_push( f_id , f_open.size() );
+       continue;
+       }
+      }
     n = e.node;
     break;
     }
@@ -730,7 +751,10 @@ class HDAStar {
     for_each_deferred_child( f_a.f_domain , s , op ,
                              [ & ]( const State & t , Cost c ,
                                     std::uint8_t ot ) {
-     each( t , c , Cost( 0 ) , ot );
+     // or, for the lazy A*, f of the parent less g
+     each( t , c , f_a.f_options.lazy_heuristic && ( h > c ) ? Cost( h - c )
+                                                           : Cost( 0 ) ,
+           ot );
      } );
    else
     for_each_child( f_a.f_domain , s , h , op , each );
@@ -773,12 +797,18 @@ class HDAStar {
    Cost hm = m.h;
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     if constexpr( DeferredDomain< D > ) {
-     hm = heuristic_or_dead( f_a.f_domain , m.s );
-     ++f_st.evaluated;
+     if( f_a.f_options.lazy_heuristic )
+      hm = std::max( hm , cheap_heuristic( f_a.f_domain , m.s ) );
+     else {
+      hm = heuristic_or_dead( f_a.f_domain , m.s );
+      ++f_st.evaluated;
+      }
      }
     NodeT * y = f_pool.allocate();
     *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
                              m.key );
+    if constexpr( DeferredDomain< D > )
+     y->cheap = f_a.f_options.lazy_heuristic;
     return( y );
     } );
    if constexpr( DeferredDomain< D > ) {

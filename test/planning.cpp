@@ -70,6 +70,63 @@ static bool sas_refused( const char * m ,
   }
  return( false );
  }
+// the symmetry of the task t that swaps the objects a and b in the names
+// of the values, if the variables and the values so renamed are those of
+// the task; else one that is not a symmetry (all the variables onto 0)
+
+static PlanningSymmetry rename_symmetry( const SASTask & t ,
+                                         const std::string & a ,
+                                         const std::string & b )
+{
+ const auto swap = [ & ]( std::string s ) {
+  std::string r;
+  for( std::size_t i = 0 ; i < s.size() ; ) {
+   bool done = false;
+   for( const auto & [ x , y ] : { std::pair{ a , b } , std::pair{ b , a } } )
+    if( ( s.compare( i , x.size() , x ) == 0 ) &&
+        ( ( i + x.size() == s.size() ) ||
+          ( s[ i + x.size() ] == ',' ) || ( s[ i + x.size() ] == ')' ) ) ) {
+     r += y;
+     i += x.size();
+     done = true;
+     break;
+     }
+   if( ! done )
+    r += s[ i++ ];
+   }
+  return( r );
+  };
+ const std::size_t n = t.num_vars();
+ PlanningSymmetry g;
+ g.var.assign( n , 0 );
+ g.val.resize( n );
+ for( std::size_t v = 0 ; v < n ; ++v ) {
+  std::vector< std::string > names;
+  for( const auto & x : t.values[ v ] )
+   names.push_back( swap( x ) );
+  for( std::size_t w = 0 ; w < n ; ++w ) {
+   std::vector< int > m;
+   for( const auto & x : names ) {
+    const auto it = std::find( t.values[ w ].begin() , t.values[ w ].end() ,
+                               x );
+    if( it == t.values[ w ].end() )
+     break;
+    m.push_back( int( it - t.values[ w ].begin() ) );
+    }
+   if( ( m.size() == names.size() ) &&
+       ( names.size() == t.values[ w ].size() ) ) {
+    g.var[ v ] = int( w );
+    g.val[ v ] = m;
+    break;
+    }
+   }
+  if( g.val[ v ].empty() ) {
+   g.var.assign( n , 0 );
+   return( g );
+   }
+  }
+ return( g );
+ }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the reader, the heuristics and the sequential searches on the planning
 // tasks, against their optimal costs
@@ -329,6 +386,82 @@ void test_planning( const std::string & data )
    }
   catch( const std::invalid_argument & ) { thrown = true; }
   check( thrown , "the stubborn sets want a fraction in [ 0 , 1 ]" );
+  }
+
+ // the orbit space search on gripper-01, the symmetries given by the
+ // renamings of its balls and grippers: the optimal cost and a plan of
+ // the real task rebuilt by the trace-forward, with fewer expansions than
+ // A*, alone, with the stubborn sets and with the lazy heuristic; a map
+ // that is not a symmetry is refused, and so is the graph of the nblocks
+ {
+  const std::string name = "gripper-01.sas";
+  const SASTask t = SASTask::read_file( data + "/planning/" + name );
+  const int opt = std::find_if( tasks.begin() , tasks.end() ,
+                                [ & ]( const auto & x ) {
+                                 return( x.first == name );
+                                 } )->second;
+  PlanningOptions so;
+  so.symmetries = true;
+  for( const auto & [ a , b ] : { std::pair{ "ball1" , "ball2" } ,
+                                  std::pair{ "ball2" , "ball3" } ,
+                                  std::pair{ "ball3" , "ball4" } ,
+                                  std::pair{ "left" , "right" } } )
+   so.generators.push_back( rename_symmetry( t , a , b ) );
+  const PlanningD ds( t , so );
+  check( ds.symmetries() && ( ds.generators().size() == 4 ) ,
+         "the renamings are symmetries of " + name );
+  const auto r = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+  const auto z = astar( ds );
+  check_plan( ds , z , opt , "the orbit space search on " + name );
+  check( z.stats.expanded < r.stats.expanded ,
+         "the orbit space search expands fewer states on " + name + " (" +
+         std::to_string( z.stats.expanded ) + " and " +
+         std::to_string( r.stats.expanded ) + ")" );
+  SearchOptions lazy;
+  lazy.lazy_heuristic = true;
+  check_plan( ds , astar( ds , OpenKind::automatic , lazy ) , opt ,
+              "the lazy orbit space search on " + name );
+  PlanningOptions sb = so;
+  sb.stubborn_sets = true;
+  sb.stubborn_switch_off = false;
+  const PlanningD db( t , sb );
+  check_plan( db , astar( db ) , opt ,
+              "the orbit space search with stubborn sets on " + name );
+  bool thrown = false;
+  try {
+   ds.for_each_nblock_successor( 0 , []( std::size_t ) {} );
+   }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "the orbits refuse the graph of the nblocks" );
+  PlanningOptions bad;
+  bad.symmetries = true;
+  bad.generators.push_back( ds.identity() );
+  std::swap( bad.generators[ 0 ].var[ 2 ] , bad.generators[ 0 ].var[ 6 ] );
+  std::swap( bad.generators[ 0 ].val[ 2 ] , bad.generators[ 0 ].val[ 6 ] );
+  thrown = false;
+  try {
+   const PlanningD d( t , bad );
+   }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "a map that is not a symmetry is refused" );
+  // the generators of bliss, if PBeFS has it
+  PlanningOptions bo;
+  bo.symmetries = true;
+  try {
+   const PlanningD dk( t , bo );
+   const auto zk = astar( dk );
+   check_plan( dk , zk , opt , "the orbit space search with the "
+               "generators of bliss on " + name + " (" +
+               std::to_string( dk.generators().size() ) + " generators, " +
+               std::to_string( zk.stats.expanded ) + " expansions)" );
+   }
+  catch( const std::invalid_argument & e ) {
+   check( false , std::string( "the generators of bliss: " ) + e.what() );
+   }
+  catch( const std::logic_error & e ) {        // a build without bliss
+   std::cout << "skipped: the generators of bliss (" << e.what() << ")"
+             << std::endl;
+   }
   }
 
  // the external heuristic: LM-cut given as a function, the plan and the
@@ -715,6 +848,22 @@ void test_planning_parallel( const std::string & data )
    check_plan( ds , HDAStar< PlanningD , decltype( hs ) , Executor >( ds ,
                      hs , o ).solve() , opt , "HDA*[H] with stubborn sets" +
                tag );
+   // the orbit space search, the canonical state a function of the state
+   if( std::string( name ) == "gripper-01.sas" ) {
+    const SASTask t = SASTask::read_file( data + "/planning/" + name );
+    PlanningOptions sy = po1;
+    sy.symmetries = true;
+    for( const auto & [ a , b ] : { std::pair{ "ball1" , "ball2" } ,
+                                    std::pair{ "ball2" , "ball3" } ,
+                                    std::pair{ "ball3" , "ball4" } ,
+                                    std::pair{ "left" , "right" } } )
+     sy.generators.push_back( rename_symmetry( t , a , b ) );
+    const PlanningD dy( t , sy );
+    const StateHashDistribution< PlanningD > hy( dy );
+    check_plan( dy , HDAStar< PlanningD , decltype( hy ) , Executor >( dy ,
+                      hy , o ).solve() , opt , "HDA*[H] on the orbits" +
+                tag );
+    }
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );
    const auto r1 = HDAStar< Planning< 1 > , decltype( ph ) , Executor >(
                     d1 , ph , o ).solve();

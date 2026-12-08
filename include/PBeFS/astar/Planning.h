@@ -93,6 +93,24 @@ enum class PlanningHeuristic {
 [[nodiscard]] PlanningHeuristic planning_heuristic( const std::string & n );
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a permutation of the facts of a SAS+ task that maps the facts of a
+/// variable onto those of a variable: the fact \f$ v = d \f$ goes to
+/// \f$ \mathrm{var}[ v ] = \mathrm{val}[ v ][ d ] \f$
+
+struct PlanningSymmetry {
+ std::vector< int > var;                   ///< the image of each variable
+ std::vector< std::vector< int > > val;    ///< that of each of its values
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the generators of a group of structural symmetries of the task t,
+/// found by bliss on its problem description graph [see Shleyfman et al.,
+/// AAAI 2015]; throws std::logic_error if PBeFS was built without bliss
+
+[[nodiscard]] std::vector< PlanningSymmetry > find_symmetries(
+                                                       const SASTask & t );
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the options of a Planning domain
 
 struct PlanningOptions {
@@ -150,6 +168,14 @@ struct PlanningOptions {
 
  /// the states after which the stubborn sets may be given up
  std::uint64_t stubborn_after = 1000;
+
+ /// whether the states are the canonical representatives of their orbits
+ /// under the symmetries of the task [see PlanningBase::canonical()]
+ bool symmetries = false;
+
+ /// the generators of the symmetries; if empty, those that bliss finds
+ /// [see find_symmetries()]
+ std::vector< PlanningSymmetry > generators;
 
  };  // end( struct( PlanningOptions ) )
 //! [planning-sig-options]
@@ -318,10 +344,16 @@ class PlanningBase {
   }
 
  /// calls f( b' ) for each nblock b' reached from b by one operator, or
- /// reaching b by one operator
+ /// reaching b by one operator; throws std::invalid_argument with the
+ /// symmetries, since the canonical successor of a state need not lie in
+ /// a successor of its nblock, which Safe PBNF and PSDD rely on
 
  template< class F >
  void for_each_nblock_successor( std::size_t b , F && f ) const {
+  if( p_sym )
+   throw( std::invalid_argument( "Planning: the graph of the nblocks does "
+                                 "not hold on the orbits of the "
+                                 "symmetries" ) );
   const NBlocks & x = nblocks();
   for( auto k = x.first[ b ] ; k < x.first[ b + 1 ] ; ++k )
    f( std::size_t( x.succ[ k ] ) );
@@ -400,6 +432,60 @@ class PlanningBase {
  /// the counters of the stubborn sets, zero if they are off
 
  [[nodiscard]] StubbornStats stubborn_stats( void ) const;
+
+/*------------------------------ SYMMETRIES --------------------------------*/
+ /// whether the states are the canonical ones of their orbits
+
+ [[nodiscard]] bool symmetries( void ) const noexcept {
+  return( p_sym != nullptr );
+  }
+
+ /// the generators of the symmetries, none if they are off
+
+ [[nodiscard]] const std::vector< PlanningSymmetry > & generators( void )
+  const noexcept;
+
+ /// true if g maps the variables onto variables of the same range, the
+ /// goal onto itself and the operators onto operators with the same
+ /// preconditions, effects and cost, all mapped by g
+ /** These are the structural symmetries of Shleyfman et al. (AAAI 2015),
+  * under which the cost of an optimal plan of a state is that of its
+  * image; the initial state need not be mapped onto itself. */
+
+ [[nodiscard]] bool is_symmetry( const PlanningSymmetry & g ) const;
+
+ /// replaces the values x, one per variable, by the canonical ones of
+ /// their orbit, and if p is not nullptr composes into it the symmetry
+ /// that maps the old x onto the new one
+ /** The canonical state is that of the greedy search of Pochter et al.
+  * (AAAI 2011): while a generator maps x onto values lexicographically
+  * smaller, x becomes them. Two states with the same canonical state are
+  * in the same orbit, though two states of an orbit may have different
+  * canonical states, which costs pruning and not correctness; the search
+  * on the canonical states is the orbit space search, optimal with every
+  * admissible heuristic, and with the stubborn sets as well [see Wehrle
+  * et al., IJCAI 2015]. */
+
+ void canonical( std::vector< int > & x ,
+                 PlanningSymmetry * p = nullptr ) const;
+
+ /// the identity of the facts of the task
+
+ [[nodiscard]] PlanningSymmetry identity( void ) const;
+
+ /// the symmetry that undoes g
+
+ [[nodiscard]] static PlanningSymmetry invert( const PlanningSymmetry & g );
+
+ /// the symmetry a after b
+
+ [[nodiscard]] static PlanningSymmetry compose( const PlanningSymmetry & a ,
+                                                const PlanningSymmetry & b );
+
+ /// the values of the image under g of the values x, one per variable
+
+ [[nodiscard]] static std::vector< int > image( const PlanningSymmetry & g ,
+                                                const std::vector< int > & x );
 
 /*----------------------- PROTECTED PART OF THE CLASS ----------------------*/
 
@@ -518,6 +604,9 @@ class PlanningBase {
  std::shared_ptr< Stubborn > p_ss;                 ///< the stubborn sets,
                                                    ///< nullptr if off
 
+ /// the generators of the symmetries, nullptr if off
+ std::shared_ptr< const std::vector< PlanningSymmetry > > p_sym;
+
  };  // end( class( PlanningBase ) )
 
 /*--------------------------------------------------------------------------*/
@@ -556,6 +645,7 @@ class Planning : public PlanningBase {
   : PlanningBase( std::move( task ) , o , W ) {
   for( std::size_t i = 0 ; i < W ; ++i )
    f_init[ i ] = i < f_words ? v_init[ i ] : 0;
+  f_start = canonical( f_init );
   }
 
 /*----------------------------- PACKED STATES ------------------------------*/
@@ -575,6 +665,14 @@ class Planning : public PlanningBase {
   return( x );
   }
 
+ /// writes into x the values of the variables in s
+
+ void unpack( const state_type & s , std::vector< int > & x ) const {
+  x.resize( p_task->num_vars() );
+  for( std::size_t v = 0 ; v < x.size() ; ++v )
+   x[ v ] = value( s , int( v ) );
+  }
+
  /// the state of the values x, one per variable
 
  [[nodiscard]] state_type pack( const std::vector< int > & x ) const {
@@ -587,7 +685,19 @@ class Planning : public PlanningBase {
 /*------------------------- METHODS OF THE DOMAIN --------------------------*/
 
  [[nodiscard]] state_type initial_state( void ) const noexcept {
-  return( f_init );
+  return( f_start );
+  }
+
+ /// the canonical state of the orbit of s, s if the symmetries are off
+ /// [see PlanningBase::canonical()]
+
+ [[nodiscard]] state_type canonical( const state_type & s ) const {
+  if( ! p_sym )
+   return( s );
+  thread_local std::vector< int > x;
+  unpack( s , x );
+  PlanningBase::canonical( x );
+  return( pack( x ) );
   }
 
  [[nodiscard]] bool is_goal( const state_type & s ) const noexcept {
@@ -675,8 +785,16 @@ class Planning : public PlanningBase {
                                 F && f ) const {
   const auto get = [ & ]( int v ) { return( value( s , v ) ); };
   auto each = [ & ]( std::uint32_t o ) {
-   if( ! undoes( op , o ) )
+   if( undoes( op , o ) )
+    return;
+   if( ! p_sym ) {
     f( apply( s , o ) , v_cost[ o ] , v_code[ o ] );
+    return;
+    }
+   // the inverses of o lead back to s only if the successor is canonical
+   const state_type t = apply( s , o );
+   const state_type c = canonical( t );
+   f( c , v_cost[ o ] , c == t ? v_code[ o ] : std::uint8_t( no_op ) );
    };
   if( p_ss && ! p_ss->off.load( std::memory_order_relaxed ) ) {
    // a buffer per depth, since f may generate the successors of t
@@ -724,20 +842,53 @@ class Planning : public PlanningBase {
  [[nodiscard]] std::vector< std::string > plan(
                                  const std::vector< state_type > & path ) const
  {
-  std::vector< std::string > p;
-  for( std::size_t i = 1 ; i < path.size() ; ++i ) {
-   const state_type & s = path[ i - 1 ];
+  // the cheapest operator from s whose state, made canonical if canon,
+  // is t; -1 if none
+  const auto step = [ & ]( const state_type & s , const state_type & t ,
+                           bool canon ) {
    long best = -1;
    const auto get = [ & ]( int v ) { return( value( s , v ) ); };
    auto each = [ & ]( std::uint32_t o ) {
-    if( ( apply( s , o ) == path[ i ] ) &&
+    const state_type u = canon ? canonical( apply( s , o ) ) : apply( s , o );
+    if( ( u == t ) &&
         ( ( best < 0 ) || ( v_cost[ o ] < v_cost[ std::size_t( best ) ] ) ) )
      best = long( o );
     };
    visit( 0 , get , each );
    if( best < 0 )
     throw( std::invalid_argument( "Planning::plan: not a path" ) );
-   p.push_back( p_task->ops[ std::size_t( best ) ].name );
+   return( std::uint32_t( best ) );
+   };
+  std::vector< std::string > p;
+  if( ! p_sym ) {
+   for( std::size_t i = 1 ; i < path.size() ; ++i )
+    p.push_back( p_task->ops[ step( path[ i - 1 ] , path[ i ] ,
+                                    false ) ].name );
+   return( p );
+   }
+  // the trace-forward [see Domshlak et al., ICAPS 2012]: r is the real
+  // state, and pi maps it onto the canonical path[ i ]
+  if( path.empty() )
+   return( p );
+  std::vector< int > r = unpack( f_init );
+  PlanningSymmetry pi = identity();
+  {
+   std::vector< int > c = r;
+   PlanningBase::canonical( c , & pi );
+   if( pack( c ) != path[ 0 ] )
+    throw( std::invalid_argument( "Planning::plan: not a path" ) );
+   }
+  for( std::size_t i = 1 ; i < path.size() ; ++i ) {
+   const std::uint32_t o = step( path[ i - 1 ] , path[ i ] , true );
+   std::vector< int > t = unpack( apply( path[ i - 1 ] , o ) );
+   PlanningSymmetry rho = identity();
+   std::vector< int > c = t;
+   PlanningBase::canonical( c , & rho );
+   const std::vector< int > next = image( invert( pi ) , t );
+   p.push_back( p_task->ops[ step( pack( r ) , pack( next ) ,
+                                   false ) ].name );
+   pi = compose( rho , pi );
+   r = next;
    }
   return( p );
   }
@@ -800,6 +951,7 @@ class Planning : public PlanningBase {
  private:
 
  state_type f_init;                               ///< the initial state
+ state_type f_start;                              ///< its canonical one
 
  };  // end( class( Planning ) )
 

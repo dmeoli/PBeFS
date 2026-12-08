@@ -168,6 +168,8 @@
  *               0 for no limit>                            (0)
  *     --stubborn off | on | always  <the strong stubborn sets of planning,
  *               given up by the switch-off if on>          (off)
+ *     --sym     off | on  <the orbit space search of planning, on the
+ *               symmetries of find_symmetries()>           (off)
  *     --gengoal 0 | 1  <the goal test of A* at the generation [see
  *               SearchOptions], honoured by astar>  (1 for planning, 0)
  *     --slow    <iterations of busy work per expansion>    (0)
@@ -428,6 +430,9 @@ static void run_planning( void )
                                 "always" ) );
  o.stubborn_sets = ss != "off";
  o.stubborn_switch_off = ss == "on";
+ if( ( opt[ "sym" ] != "off" ) && ( opt[ "sym" ] != "on" ) )
+  throw( std::invalid_argument( "run_planning: --sym is not off or on" ) );
+ o.symmetries = opt[ "sym" ] == "on";
  const std::size_t w = PlanningBase::words_for( t );
  const int repeat = std::stoi( opt[ "repeat" ] );
  const auto run = [ & ]( const auto & d ) {

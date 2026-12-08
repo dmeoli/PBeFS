@@ -31,6 +31,7 @@
 
 PBeFSOBJ = $(PBeFSSDR)/obj/Grid.o \
            $(PBeFSSDR)/obj/Planning.o \
+           $(PBeFSSDR)/obj/PlanningNoBliss.o \
            $(PBeFSSDR)/obj/SASHeuristics.o \
            $(PBeFSSDR)/obj/SASTask.o \
            $(PBeFSSDR)/obj/Solution.o
@@ -184,6 +185,11 @@ $(PBeFSSDR)/obj/Grid.o: $(PBeFSSDR)/src/Grid.cpp $(PBeFSH)
 
 $(PBeFSSDR)/obj/Planning.o: $(PBeFSSDR)/src/Planning.cpp $(PBeFSH)
 	$(CC) -c $(PBeFSSDR)/src/Planning.cpp -o $@ $(PBeFSINC) -fPIC $(SW)
+
+$(PBeFSSDR)/obj/PlanningNoBliss.o: $(PBeFSSDR)/src/PlanningNoBliss.cpp \
+	$(PBeFSH)
+	$(CC) -c $(PBeFSSDR)/src/PlanningNoBliss.cpp -o $@ $(PBeFSINC) -fPIC \
+	$(SW)
 
 $(PBeFSSDR)/obj/SASHeuristics.o: $(PBeFSSDR)/src/SASHeuristics.cpp $(PBeFSH)
 	$(CC) -c $(PBeFSSDR)/src/SASHeuristics.cpp -o $@ $(PBeFSINC) -fPIC \

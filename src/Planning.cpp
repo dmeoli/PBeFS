@@ -20,6 +20,8 @@
 
 #include <algorithm>
 
+#include <array>
+
 #include <bit>
 
 #include <iterator>
@@ -545,6 +547,23 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
   ss->after = o.stubborn_after;
   p_ss = std::move( ss );
   }
+
+ // the symmetries: the generators given, or those of bliss, all checked
+ if( o.symmetries ) {
+  auto gens = o.generators.empty() ? find_symmetries( t ) : o.generators;
+  const PlanningSymmetry id = identity();
+  std::vector< PlanningSymmetry > kept;
+  for( auto & g : gens ) {
+   if( ! is_symmetry( g ) )
+    throw( std::invalid_argument( "PlanningBase: a generator is not a "
+                                  "symmetry of the task" ) );
+   if( ( g.var != id.var ) || ( g.val != id.val ) )
+    kept.push_back( std::move( g ) );
+   }
+  if( ! kept.empty() )
+   p_sym = std::make_shared< const std::vector< PlanningSymmetry > >(
+                                                       std::move( kept ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -687,6 +706,179 @@ PlanningBase::StubbornStats PlanningBase::stubborn_stats( void ) const
   r.off = p_ss->off.load( std::memory_order_relaxed );
   }
  return( r );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+const std::vector< PlanningSymmetry > & PlanningBase::generators( void )
+ const noexcept
+{
+ static const std::vector< PlanningSymmetry > none;
+ return( p_sym ? *p_sym : none );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::identity( void ) const
+{
+ PlanningSymmetry g;
+ const std::size_t n = p_task->num_vars();
+ for( std::size_t v = 0 ; v < n ; ++v ) {
+  g.var.push_back( int( v ) );
+  g.val.emplace_back( std::size_t( p_task->range[ v ] ) );
+  for( int d = 0 ; d < p_task->range[ v ] ; ++d )
+   g.val.back()[ std::size_t( d ) ] = d;
+  }
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::invert( const PlanningSymmetry & g )
+{
+ PlanningSymmetry h;
+ h.var.resize( g.var.size() );
+ h.val.resize( g.val.size() );
+ for( std::size_t v = 0 ; v < g.var.size() ; ++v ) {
+  const auto w = std::size_t( g.var[ v ] );
+  h.var[ w ] = int( v );
+  h.val[ w ].resize( g.val[ v ].size() );
+  for( std::size_t d = 0 ; d < g.val[ v ].size() ; ++d )
+   h.val[ w ][ std::size_t( g.val[ v ][ d ] ) ] = int( d );
+  }
+ return( h );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::compose( const PlanningSymmetry & a ,
+                                        const PlanningSymmetry & b )
+{
+ PlanningSymmetry c;
+ c.var.resize( b.var.size() );
+ c.val.resize( b.val.size() );
+ for( std::size_t v = 0 ; v < b.var.size() ; ++v ) {
+  const auto w = std::size_t( b.var[ v ] );
+  c.var[ v ] = a.var[ w ];
+  c.val[ v ].resize( b.val[ v ].size() );
+  for( std::size_t d = 0 ; d < b.val[ v ].size() ; ++d )
+   c.val[ v ][ d ] = a.val[ w ][ std::size_t( b.val[ v ][ d ] ) ];
+  }
+ return( c );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+std::vector< int > PlanningBase::image( const PlanningSymmetry & g ,
+                                        const std::vector< int > & x )
+{
+ std::vector< int > y( x.size() );
+ for( std::size_t v = 0 ; v < x.size() ; ++v )
+  y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+ return( y );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
+{
+ const SASTask & t = *p_task;
+ const std::size_t n = t.num_vars();
+ if( ( g.var.size() != n ) || ( g.val.size() != n ) )
+  return( false );
+ std::vector< char > hit( n , 0 );
+ for( std::size_t v = 0 ; v < n ; ++v ) {
+  const int w = g.var[ v ];
+  if( ( w < 0 ) || ( std::size_t( w ) >= n ) || hit[ std::size_t( w ) ] ||
+      ( t.range[ std::size_t( w ) ] != t.range[ v ] ) ||
+      ( g.val[ v ].size() != std::size_t( t.range[ v ] ) ) )
+   return( false );
+  hit[ std::size_t( w ) ] = 1;
+  std::vector< char > hd( g.val[ v ].size() , 0 );
+  for( const int d : g.val[ v ] ) {
+   if( ( d < 0 ) || ( std::size_t( d ) >= hd.size() ) ||
+       hd[ std::size_t( d ) ] )
+    return( false );
+   hd[ std::size_t( d ) ] = 1;
+   }
+  }
+ const auto fact = [ & ]( int v , int d ) {
+  return( SASTask::Fact{ g.var[ std::size_t( v ) ] ,
+                         g.val[ std::size_t( v ) ][ std::size_t( d ) ] } );
+  };
+ const auto less = []( const SASTask::Fact & a , const SASTask::Fact & b ) {
+  return( ( a.var < b.var ) || ( ( a.var == b.var ) && ( a.val < b.val ) ) );
+  };
+
+ // the goal onto itself
+ std::vector< SASTask::Fact > goal = t.goal , mapped;
+ for( const auto & f : t.goal )
+  mapped.push_back( fact( f.var , f.val ) );
+ std::sort( goal.begin() , goal.end() , less );
+ std::sort( mapped.begin() , mapped.end() , less );
+ for( std::size_t k = 0 ; k < goal.size() ; ++k )
+  if( ( goal[ k ].var != mapped[ k ].var ) ||
+      ( goal[ k ].val != mapped[ k ].val ) )
+   return( false );
+
+ // the operators onto operators, as multisets of their signatures: the
+ // cost, the sorted prevail conditions and the sorted effects
+ const auto signature = [ & ]( const SASTask::Operator & op , bool map ) {
+  std::vector< std::array< int , 3 > > pre , eff;
+  for( const auto & f : op.prevail ) {
+   const auto m = map ? fact( f.var , f.val ) : f;
+   pre.push_back( { m.var , m.val , 0 } );
+   }
+  for( const auto & e : op.effects ) {
+   const auto v = std::size_t( e.var );
+   if( map )
+    eff.push_back( { g.var[ v ] ,
+                     e.pre < 0 ? -1 : g.val[ v ][ std::size_t( e.pre ) ] ,
+                     g.val[ v ][ std::size_t( e.post ) ] } );
+   else
+    eff.push_back( { e.var , e.pre , e.post } );
+   }
+  std::sort( pre.begin() , pre.end() );
+  std::sort( eff.begin() , eff.end() );
+  std::vector< int > s{ op.cost , int( pre.size() ) };
+  for( const auto & a : pre )
+   s.insert( s.end() , { a[ 0 ] , a[ 1 ] } );
+  for( const auto & a : eff )
+   s.insert( s.end() , a.begin() , a.end() );
+  return( s );
+  };
+ std::vector< std::vector< int > > ops , images;
+ for( const auto & op : t.ops ) {
+  ops.push_back( signature( op , false ) );
+  images.push_back( signature( op , true ) );
+  }
+ std::sort( ops.begin() , ops.end() );
+ std::sort( images.begin() , images.end() );
+ return( ops == images );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+void PlanningBase::canonical( std::vector< int > & x ,
+                              PlanningSymmetry * p ) const
+{
+ if( ! p_sym )
+  return;
+ thread_local std::vector< int > y;
+ for( bool smaller = true ; smaller ; ) {
+  smaller = false;
+  for( const PlanningSymmetry & g : *p_sym ) {
+   y.resize( x.size() );
+   for( std::size_t v = 0 ; v < x.size() ; ++v )
+    y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+   if( y < x ) {
+    x.swap( y );
+    if( p )
+     *p = compose( g , *p );
+    smaller = true;
+    }
+   }
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

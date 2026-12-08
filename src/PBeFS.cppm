@@ -546,6 +546,8 @@ using PBeFS_di_unipi_it::Planning;
 using PBeFS_di_unipi_it::PlanningBase;
 using PBeFS_di_unipi_it::PlanningHeuristic;
 using PBeFS_di_unipi_it::PlanningOptions;
+using PBeFS_di_unipi_it::PlanningSymmetry;
+using PBeFS_di_unipi_it::find_symmetries;
 using PBeFS_di_unipi_it::planning_heuristic;
 
 // astar/PotentialSearch.h

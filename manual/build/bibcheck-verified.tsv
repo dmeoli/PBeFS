@@ -202,3 +202,6 @@ arxiv:2609.11944	Asynchronous Parallel Search for Exact Multi-Objective Shortest
 10.3233/978-1-61499-098-7-891	A Stubborn Set Algorithm for Optimal Planning
 10.1609/icaps.v24i1.13638	Efficient Stubborn Sets: Generalized Algorithms and Selection Strategies
 10.1609/socs.v11i1.18535	An Atom-Centric Perspective on Stubborn Sets
+10.1609/aaai.v25i1.8014	Exploiting Problem Symmetries in State-Based Planners
+10.1609/icaps.v22i1.13531	Enhanced Symmetry Breaking in Cost-Optimal Planning as Forward Search
+10.1609/aaai.v29i1.9649	Heuristics and Symmetries in Classical Planning

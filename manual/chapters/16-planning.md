@@ -217,8 +217,8 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:540`][Planning.h:540]), which derives from the
-class `PlanningBase` ([`Planning.h:210`][Planning.h:210]), i.e., from the part
+`Planning< W >` ([`Planning.h:629`][Planning.h:629]), which derives from the
+class `PlanningBase` ([`Planning.h:236`][Planning.h:236]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -269,6 +269,14 @@ whose fields are the following.
   `stubborn_min_pruned` (0.2) of the applicable operators (on by default);
   see the end of section 16.3. The constructor throws
   `std::invalid_argument` if `stubborn_min_pruned` is not in $[0, 1]$.
+* `symmetries` and `generators` (since the next release): whether the
+  states are the canonical representatives of their orbits under a group of
+  symmetries of the task (off by default), and the generators of the group,
+  each a `PlanningSymmetry`; if they are empty, those of `find_symmetries(
+  task )` are taken, which throws `std::logic_error` when PBeFS is built
+  without an automorphism tool. The constructor throws
+  `std::invalid_argument` if a generator is not a symmetry of the task; see
+  the end of section 16.3.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:
@@ -277,7 +285,7 @@ declared as follows:
 --8<-- "snippets/planning-sig-base.cpp"
 ```
 
-In [`src/Planning.cpp:283`][Planning.cpp:283], the constructor takes the task
+In [`src/Planning.cpp:285`][Planning.cpp:285], the constructor takes the task
 by value and keeps it, with its STRIPS view, behind shared pointers, which the
 copies of a domain share. It packs the variables into at most `max_words` words
 (throwing `std::invalid_argument` if they do not fit), builds the successor
@@ -309,7 +317,7 @@ $O(e)$ for $e$ effects, and two states are compared and hashed in $O(W)$.
 
 *Proof.* The bits of $b_v$ are those of `std::bit_width( |D_v| - 1 )`, at least
 1, which hold the values $0, \ldots, |D_v| - 1$. The function `fields` of
-[`src/Planning.cpp:207`][Planning.cpp:207] opens a new word when
+[`src/Planning.cpp:209`][Planning.cpp:209] opens a new word when
 `used + b > 64`, and hence each field lies in one word. Then `value( s , v )`
 is `( s[ word ] >> shift ) & mask`, and `apply( s , o )` clears and sets the
 field of each effect. Both the comparison of `std::array` and the hash, which
@@ -332,7 +340,7 @@ tree tests a variable $v$, has a child for each value of $v$ required by some
 operator below it and a *don't care* child for the operators that require no
 value of $v$, and lists the operators whose preconditions have all been tested
 on the way to it. It is built by the recursive procedure `GenBuilder::build` of
-[`src/Planning.cpp:78`][Planning.cpp:78], applied to all the operators, each
+[`src/Planning.cpp:80`][Planning.cpp:80], applied to all the operators, each
 with the index 0 of its next precondition in the sorted list $\mathrm{pre}(o)$.
 At each node, the operators whose preconditions are exhausted are listed and
 the node tests the least variable $v$ among the next preconditions of the
@@ -340,7 +348,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:422`][Planning.h:422]; the header has no pseudocode of it).
+([`Planning.h:508`][Planning.h:508]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -393,7 +401,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:648`][Planning.h:648]), which also passes the code of $o$ and
+([`Planning.h:758`][Planning.h:758]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -457,7 +465,7 @@ of $o$ and no other, each to the value $p$ that $o$ required before, i.e., to
 $s_v$; the other variables are those of $s$. $\square$
 
 The conditions of Lemma 16.7 are checked by the function `inverse` of
-[`src/Planning.cpp:230`][Planning.cpp:230] (with the same number of effects,
+[`src/Planning.cpp:232`][Planning.cpp:232] (with the same number of effects,
 each variable of $o$ being found among those of $o'$). The constructor gives
 the first 255 operators that have an inverse the codes $0, \ldots, 254$
 (`code( o )`) and the others the code `no_op`. It also keeps the list of the
@@ -501,7 +509,7 @@ serial or parallel, may use it, whichever worker expands the state; the
 heuristic, being computed on fewer successors, is not changed.
 
 `PlanningBase::stubborn( x , out )`, in
-[`src/Planning.cpp:545`][Planning.cpp:545], computes the set from the facts
+[`src/Planning.cpp:571`][Planning.cpp:571], computes the set from the facts
 rather than from the operators, as Röger et al. do
 [[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
 lists the achievers and the dependers (the operators with the fact as a
@@ -551,6 +559,71 @@ logistics the expansions drop by more than two thirds); it checks the optimal
 cost with the switch-off as well, that a pruning ratio of 1 gives up the
 pruning after 10 states, and, in `planning-thread`, HDA$^*$ with the
 distribution H and the stubborn sets on four tasks.
+
+### Symmetries and orbit space search
+
+A task may also have states that are the same up to a renaming of its
+objects, e.g., the balls of gripper, which are interchangeable, and A$^*$
+then expands each of them. A `PlanningSymmetry` $\sigma$ maps the facts of a
+variable onto those of a variable (the fact $v = d$ onto $\mathrm{var}[v] =
+\mathrm{val}[v][d]$), and it is a *structural symmetry* of the task, as
+Shleyfman et al. define it [[223]](Z-bibliography.md#ref-223), if it maps
+each variable onto one of the same range, the goal onto itself and each
+operator onto an operator of the same cost whose preconditions and effects
+are the images of its own; the initial state need not be mapped onto
+itself. Since then $\sigma$ maps the plans of a state onto plans of
+$\sigma(s)$ of the same cost, the two states have the same $h^*$, and a
+search may keep one state per orbit of the group generated by the
+symmetries. `is_symmetry( g )` checks these conditions on the task, at a
+cost of $O(|A| \log |A|)$ (the operators and their images are compared as
+sorted multisets of their cost, preconditions and effects), and the
+constructor applies it to every generator, so that a wrong generator cannot
+make the search unsound.
+
+The representative of the orbit of $x$ is the canonical state of Pochter et
+al. [[221]](Z-bibliography.md#ref-221): `canonical( x , p )` applies the
+generators to the values $x$ and keeps the image whenever it is
+lexicographically smaller, until no generator gives a smaller one (if `p`
+is given, it composes into it the symmetry that maps the old values onto the
+new ones). Two states with the same canonical state are in the same orbit,
+while two states of one orbit may end in different local minima, which costs
+pruning and not correctness. With the symmetries, `initial_state()` is the
+canonical initial state, and the form of `for_each_successor` of
+`OperatorDomain` gives, for each operator $o$ applicable in the canonical
+state $s$, the canonical state of $o(s)$, with the code of $o$ only if
+$o(s)$ is canonical itself (otherwise the inverse of $o$ does not lead back
+to $s$, and the code is `no_op`). This is the orbit space search of
+Domshlak, Katz and Shleyfman, whose correctness Wehrle et al.
+[[224]](Z-bibliography.md#ref-224) prove (their Theorem 1) together with that
+of any strongly safe pruning of the successors, the stubborn sets of this
+section among them; therefore the two options combine, the stubborn set
+being that of the canonical state expanded. The heuristic is computed on the
+canonical state, which is admissible, since the canonical state is a state
+of the task with the same $h^*$; LM-cut is not invariant under the
+symmetries with its deterministic tie-breaking (Theorem 12 of
+[[223]](Z-bibliography.md#ref-223)), so that its value, and with it the
+expansions, may depend on the canonicalization.
+
+The plan is rebuilt by the trace-forward of Domshlak et al.
+[[222]](Z-bibliography.md#ref-222): `plan( path )` keeps the real state $r$
+(initially the initial state) and a symmetry $\pi$ with $\pi(r) =
+\mathrm{path}[i]$, finds the cheapest operator $o'$ of $\mathrm{path}[i]$
+whose canonical state is $\mathrm{path}[i + 1]$, together with the symmetry
+$\rho$ of that canonicalization, sets the next real state to $\pi^{-1}(o'(
+\mathrm{path}[i]))$, names the cheapest operator from $r$ to it, and goes on
+with $\rho \circ \pi$. The graph of the nblocks does not hold on the
+orbits, since the canonical successor of a state need not lie in a
+successor of its nblock, and Safe PBNF and PSDD rely on it; hence
+`for_each_nblock_successor()` throws `std::invalid_argument` with the
+symmetries, while the abstract state of AHDA$^*$, the features of Zobrist
+hashing and the perfect hash of `Planning< 1 >` stay valid, being functions
+of the state. On gripper-01, with the four generators that swap two
+consecutive balls and the two grippers, the case `planning` checks that
+A$^*$ with LM-cut finds the optimal cost with 16 expansions instead of 103,
+and a plan of the real task of that cost, alone, with the lazy heuristic and
+with the stubborn sets, and that a map that is not a symmetry and the graph
+of the nblocks are refused, while `planning-thread` checks the plan of
+HDA$^*$ with the distribution H on the orbits of the same task.
 
 ## 16.4 The delete relaxation: $h^{\max}$, $h^{\rm add}$ and $h^{\rm FF}$ {#sec-16-4}
 
@@ -1176,7 +1249,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:757`][Planning.h:757])
+`for_each_feature_change( s , t , f )` ([`Planning.h:908`][Planning.h:908])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1216,7 +1289,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:297`][Planning.h:297]) calls `f( i , j )` for each operator, each
+([`Planning.h:323`][Planning.h:323]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1231,7 +1304,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:687`][Planning.cpp:687])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:706`][Planning.cpp:706])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1347,10 +1420,11 @@ variables left out of the abstraction of AZH (0.3), `--nblocks` (the most
 nblocks, 10000), `--nbfacts` (the largest fraction of the facts in the nblocks,
 0 for no limit), `--stubborn off | on | always` (the stubborn sets, with the
 switch-off if `on`, off by default; their counters are written on the
-standard error) and `--gengoal`. For instance, `AStarBench --domain planning
---file data/planning/logistics-6-0.sas --heur mas --algo hda --dist AZ
---threads 8` solves the task with HDA$^*$ on 8 workers, the distribution of
-FAZHDA$^*$ and merge-and-shrink.
+standard error), `--sym off | on` (the orbit space search on the generators
+of `find_symmetries`, off by default) and `--gengoal`. For instance,
+`AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur
+mas --algo hda --dist AZ --threads 8` solves the task with HDA$^*$ on 8
+workers, the distribution of FAZHDA$^*$ and merge-and-shrink.
 
 ## 16.10 The tasks of the data {#sec-16-10}
 
@@ -1524,19 +1598,19 @@ the value `dead_end` of its initial state, as the case checks.
 [pddl2sas.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/pddl2sas.py
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp
-[Planning.cpp:207]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L207
-[Planning.cpp:230]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L230
-[Planning.cpp:283]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L283
-[Planning.cpp:545]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L545
-[Planning.cpp:687]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L687
-[Planning.cpp:78]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L78
+[Planning.cpp:209]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L209
+[Planning.cpp:232]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L232
+[Planning.cpp:285]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L285
+[Planning.cpp:571]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L571
+[Planning.cpp:706]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L706
+[Planning.cpp:80]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L80
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L210
-[Planning.h:297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L297
-[Planning.h:422]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L422
-[Planning.h:540]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L540
-[Planning.h:648]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L648
-[Planning.h:757]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L757
+[Planning.h:236]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L236
+[Planning.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L323
+[Planning.h:508]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L508
+[Planning.h:629]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L629
+[Planning.h:758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L758
+[Planning.h:908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L908
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
 [SASHeuristics.cpp:1356]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1356
 [SASHeuristics.cpp:1441]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1441

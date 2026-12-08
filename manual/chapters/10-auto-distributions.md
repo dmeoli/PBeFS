@@ -222,7 +222,7 @@ since the blank has no feature.) A planning task ([Chapter
 facts $v = d$, whence a state has exactly one feature per group. An operator
 with an effect $v := d'$ gives the arc to $d'$ from each value $d \ne d'$ that
 its precondition on $v$ allows (from all the values if it has none)
-([`Planning.h:279-303`][Planning.h:279-303]). In the test `distributions`, we
+([`Planning.h:305-329`][Planning.h:305-329]). In the test `distributions`, we
 check that each group of a sample of a planning task is one of its variables
 and that its DTG edges join facts of one variable. A `Domain` that is neither
 has its groups inferred from the moves and its DTG weighed by the distinct
@@ -1980,7 +1980,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Domain.h:244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L244
 [Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
-[Planning.h:279-303]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L279-L303
+[Planning.h:305-329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L305-L329
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:458-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L458-L484
 [SlidingTile.h:515-537]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L515-L537

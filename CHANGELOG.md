@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The orbit space search of Planning (PlanningOptions::symmetries and
+  generators, off by default): the states are the canonical ones of their
+  orbits under the structural symmetries of the task given by the
+  generators, each a PlanningSymmetry checked by PlanningBase::is_symmetry(),
+  the canonical state being that of the greedy search of Pochter et al.
+  (canonical()); the successors are canonical, the code of an operator is
+  kept only when its successor is, plan() rebuilds the plan of the real task
+  by the trace-forward of Domshlak et al., the graph of the nblocks throws,
+  and the stubborn sets combine with it; find_symmetries(), which throws
+  without an automorphism tool; the option --sym of AStarBench; the checks
+  of the case planning on gripper-01 (16 expansions instead of 103 with
+  LM-cut); the end of section 16.3 of the manual and the references
+  [221]-[224].
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

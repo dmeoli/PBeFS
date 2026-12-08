@@ -443,3 +443,11 @@ given with its doi where it has one.
 <a id="ref-219"></a>[219] M. Wehrle and M. Helmert, [*Efficient stubborn sets: generalized algorithms and selection strategies*](https://doi.org/10.1609/icaps.v24i1.13638), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 323-331, 2014.
 
 <a id="ref-220"></a>[220] G. Röger, M. Helmert, J. Seipp and S. Sievers, [*An atom-centric perspective on stubborn sets*](https://doi.org/10.1609/socs.v11i1.18535), Proceedings of the Symposium on Combinatorial Search (SoCS) 11, 57-65, 2020.
+
+<a id="ref-221"></a>[221] N. Pochter, A. Zohar and J. S. Rosenschein, [*Exploiting problem symmetries in state-based planners*](https://doi.org/10.1609/aaai.v25i1.8014), Proceedings of the AAAI Conference on Artificial Intelligence 25, 1004-1009, 2011.
+
+<a id="ref-222"></a>[222] C. Domshlak, M. Katz and A. Shleyfman, [*Enhanced symmetry breaking in cost-optimal planning as forward search*](https://doi.org/10.1609/icaps.v22i1.13531), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 22, 343-347, 2012.
+
+<a id="ref-223"></a>[223] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
+
+<a id="ref-224"></a>[224] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.

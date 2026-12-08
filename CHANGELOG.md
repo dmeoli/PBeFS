@@ -1199,6 +1199,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- section 8.1 of the manual says that a parallel search started inside a
+  worker of another one needs an executor of its own, and that two searches
+  run at the same time in one process are better run without PBEFS_PIN
 - EdgeCostRaised and EdgeCostLowered are the changes of ADS of the cost
   of an arc, ADS::mod::Raised and Lowered< ADS::mod::Cost ,
   ADS::mod::Arc< State > , Cost >, with the edge in the field h, and

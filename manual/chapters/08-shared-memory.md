@@ -138,7 +138,17 @@ and, for the farm, have at least `threads` + 1 threads. Without
 body of each worker on it, by `run_workers()` in SPA$^*$, MQA$^*$ and PA$^*$SE
 and by the farm of the executor in the farm, and each body is pinned to a core
 when `PBEFS_PIN` is set, unless it runs on the thread of the caller
-([§1.6](01-introduction.md#sec-1-6)). As in the sequential search, a `Solution`
+([§1.6](01-introduction.md#sec-1-6)). We remark that an executor runs one set
+of long-lived workers at a time, so that a parallel search started inside a
+worker of another one on the same executor (e.g., by a heuristic, or by the
+bound of a branch-and-bound, that searches in parallel) waits for the end of
+the enclosing search, which in turn waits for it: such a search must be given
+an executor of its own, while the parallel loops nested in a worker
+(`bulk()`) are helped by the threads that wait for them. Also, `PBEFS_PIN`
+binds the worker $i$ of every search to the $i$-th core of the affinity mask,
+so that two searches that run at the same time in one process share their
+cores, and are better run without it (or in two processes, each bound to its
+own cores). As in the sequential search, a `Solution`
 holds the status (`solved`, `unsolvable` or `node_limit`), the cost and the
 path, which is rebuilt from the goal through the parent pointers after all the
 workers have returned. It also holds the counters of `SearchStats`

@@ -1436,7 +1436,12 @@ are those of the operators, or 1 for a task without metric. The successors may
 also come without their heuristic (the domain is a `DeferredOperatorDomain`),
 and A* then computes it only for the states that it has not stored yet, or,
 as the lazy A* of Tolpin et al. [[216]](#ref-216) (`lazy_heuristic`), only
-for those that it selects.
+for those that it selects. With `stubborn_sets`, the successors of a state are
+only those of the applicable operators of a strong stubborn set of it
+[[218]](#ref-218), [[219]](#ref-219), computed from the facts as Röger et al.
+do [[220]](#ref-220), which every optimal search keeps optimal; the pruning is
+given up if, after the first 1000 states, it has removed at most 20% of the
+applicable operators.
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:
@@ -2353,3 +2358,9 @@ at the University of Pisa.
 <a id="ref-216"></a>[216] D. Tolpin, T. Beja, S. E. Shimony, A. Felner and E. Karpas, [*Towards rational deployment of multiple heuristics in A\**](https://www.ijcai.org/Abstract/13/106), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 674-680, 2013.
 
 <a id="ref-217"></a>[217] P. Lauer and M. Fickert, [*Beating LM-cut with LM-cut: quick cutting and practical tie breaking for the precondition choice function*](https://icaps20subpages.icaps-conference.org/wp-content/uploads/2020/10/proceedings-2.pdf#page=13), Proceedings of the Workshop on Heuristics and Search for Domain-Independent Planning (HSDIP) 12, 9-15, 2020.
+
+<a id="ref-218"></a>[218] Y. Alkhazraji, M. Wehrle, R. Mattmüller and M. Helmert, [*A stubborn set algorithm for optimal planning*](https://doi.org/10.3233/978-1-61499-098-7-891), Proceedings of the European Conference on Artificial Intelligence (ECAI) 20, 891-892, 2012.
+
+<a id="ref-219"></a>[219] M. Wehrle and M. Helmert, [*Efficient stubborn sets: generalized algorithms and selection strategies*](https://doi.org/10.1609/icaps.v24i1.13638), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 323-331, 2014.
+
+<a id="ref-220"></a>[220] G. Röger, M. Helmert, J. Seipp and S. Sievers, [*An atom-centric perspective on stubborn sets*](https://doi.org/10.1609/socs.v11i1.18535), Proceedings of the Symposium on Combinatorial Search (SoCS) 11, 57-65, 2020.

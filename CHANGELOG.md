@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
+  by default): the successors of a state that is not a goal are only those
+  of the applicable operators of a strong stubborn set of it, computed from
+  the achievers and the dependers of the facts as Röger et al. (SoCS 2020)
+  do, with the quick skip and the static order of the variables, which
+  keeps every optimal search optimal and, being a function of the state,
+  serves the parallel searches as well; the switch-off of the planners that
+  use them (stubborn_switch_off, on by default), which gives up the pruning
+  if after stubborn_after = 1000 states it has removed at most
+  stubborn_min_pruned = 20% of the applicable operators, with counters
+  shared by the workers; PlanningBase::stubborn() and stubborn_stats();
+  the option --stubborn off | on | always of AStarBench; the checks of the
+  cases planning and planning-thread; the end of section 16.3 of the manual
+  and the references [218]-[220].
 - EventLog< D >, the changes of the edges and of the goals of an observable
   Domain kept by one consumer: an observer attached to the subject of D,
   which consolidates them as a batch does and hands them in their order to

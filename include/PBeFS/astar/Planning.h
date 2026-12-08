@@ -30,9 +30,13 @@
 
 #include <array>
 
+#include <atomic>
+
 #include <cstddef>
 
 #include <cstdint>
+
+#include <deque>
 
 #include <functional>
 
@@ -130,6 +134,22 @@ struct PlanningOptions {
  /// variables, one per variable, or dead_end; the searches call it from
  /// several threads at once, hence it has to be safe for that
  std::function< int( const std::vector< int > & ) > external;
+
+ /// whether the successors of a state are only those of the applicable
+ /// operators of a strong stubborn set of it [see PlanningBase::stubborn()]
+ bool stubborn_sets = false;
+
+ /// whether the stubborn sets are given up for good when, after the first
+ /// stubborn_after states, they have kept more than 1 - stubborn_min_pruned
+ /// of the applicable operators [see Röger et al., SoCS 2020, section 6]
+ bool stubborn_switch_off = true;
+
+ /// the least fraction of the applicable operators pruned that keeps the
+ /// stubborn sets [see stubborn_switch_off]
+ double stubborn_min_pruned = 0.2;
+
+ /// the states after which the stubborn sets may be given up
+ std::uint64_t stubborn_after = 1000;
 
  };  // end( struct( PlanningOptions ) )
 //! [planning-sig-options]
@@ -326,6 +346,61 @@ class PlanningBase {
   return( false );
   }
 
+/*----------------------------- STUBBORN SETS ------------------------------*/
+ /// the counters of the stubborn sets [see stubborn()]
+
+ struct StubbornStats {
+  std::uint64_t states = 0;       ///< the states whose operators were counted
+  std::uint64_t applicable = 0;   ///< their applicable operators
+  std::uint64_t kept = 0;         ///< ... and those kept
+  bool off = false;               ///< whether the sets have been given up
+  };
+
+ /// whether the successors are pruned by the stubborn sets
+
+ [[nodiscard]] bool stubborn_sets( void ) const noexcept {
+  return( p_ss != nullptr );
+  }
+
+ /// the operators applicable where the variables have the values x, one
+ /// per variable, that are in a strong stubborn set of that state
+ /** A set \f$ T \f$ of operators is a strong stubborn set of a state
+  * \f$ s \f$ that is not a goal if it holds all the achievers of a fact of
+  * the goal false in \f$ s \f$, all the achievers of a false precondition
+  * of each of its operators not applicable in \f$ s \f$, and all the
+  * operators that interfere with each of its operators applicable in
+  * \f$ s \f$ (that set a variable of a precondition of it to another value,
+  * that have a precondition on a variable it sets to another value, or that
+  * set a variable it sets to another value); A* that applies only the
+  * operators of \f$ T \f$ applicable in \f$ s \f$ stays optimal [see
+  * Alkhazraji et al., ECAI 2012, Theorem 1, and Wehrle and Helmert, ICAPS
+  * 2014, Theorem 1, with the operators of cost 0]. The set is computed
+  * from the facts, not from the operators [see Röger et al., SoCS 2020,
+  * Algorithm 2]: an operator added asks for the achievers or the dependers
+  * (the operators with a fact as precondition) of some facts, each fact
+  * served once, in time \f$ O( |A| ( p\,d + 1 ) ) \f$ per state, \f$ p \f$
+  * being the most preconditions and effects of an operator and \f$ d \f$
+  * the largest domain. The goal fact is the false one of the first
+  * variable, and the false precondition is the first one, in the order of
+  * the variables, whose achievers are already asked for, else the first
+  * one [see Wehrle and Helmert, section 5, and Röger et al., quick skip].
+  *
+  * Returns false, filling nothing, if x satisfies the goal or if the
+  * stubborn sets are off or have been given up: by the options [see
+  * PlanningOptions::stubborn_switch_off], after the first stubborn_after
+  * states (the states of all the copies of the domain, which share the
+  * counters, and therefore of all the workers of a search) if the
+  * operators kept were more than 1 - stubborn_min_pruned of those
+  * applicable; until then, it also counts the applicable operators by the
+  * successor generator. */
+
+ bool stubborn( const std::vector< int > & x ,
+                std::vector< std::uint32_t > & out ) const;
+
+ /// the counters of the stubborn sets, zero if they are off
+
+ [[nodiscard]] StubbornStats stubborn_stats( void ) const;
+
 /*----------------------- PROTECTED PART OF THE CLASS ----------------------*/
 
  protected:
@@ -422,6 +497,26 @@ class PlanningBase {
  void build_nblocks( void ) const;
 
  std::shared_ptr< NBlocks > p_nb;                  ///< the nblocks
+
+ /// the stubborn sets: the achievers and the dependers of each fact, and
+ /// the counters of the switch-off, shared by the copies of the domain
+ struct Stubborn {
+  std::vector< std::uint32_t > ach_first;          ///< CSR of the
+  std::vector< std::uint32_t > ach;                ///< achievers by fact
+  std::vector< std::uint32_t > dep_first;          ///< CSR of the
+  std::vector< std::uint32_t > dep;                ///< dependers by fact
+  bool switch_off = true;                          ///< the options
+  double min_pruned = 0.2;
+  std::uint64_t after = 1000;
+  std::atomic< std::uint64_t > states{ 0 };        ///< the counters
+  std::atomic< std::uint64_t > applicable{ 0 };
+  std::atomic< std::uint64_t > kept{ 0 };
+  std::atomic< bool > decided{ false };            ///< whether kept or
+  std::atomic< bool > off{ false };                ///< given up
+  };
+
+ std::shared_ptr< Stubborn > p_ss;                 ///< the stubborn sets,
+                                                   ///< nullptr if off
 
  };  // end( class( PlanningBase ) )
 
@@ -583,6 +678,27 @@ class Planning : public PlanningBase {
    if( ! undoes( op , o ) )
     f( apply( s , o ) , v_cost[ o ] , v_code[ o ] );
    };
+  if( p_ss && ! p_ss->off.load( std::memory_order_relaxed ) ) {
+   // a buffer per depth, since f may generate the successors of t
+   thread_local std::deque< std::vector< std::uint32_t > > buf;
+   thread_local std::size_t depth = 0;
+   thread_local std::vector< int > x;
+   if( buf.size() <= depth )
+    buf.emplace_back();
+   std::vector< std::uint32_t > & kept = buf[ depth ];
+   x.resize( p_task->num_vars() );
+   for( std::size_t v = 0 ; v < x.size() ; ++v )
+    x[ v ] = value( s , int( v ) );
+   if( stubborn( x , kept ) ) {
+    struct Depth {
+     std::size_t & d;
+     ~Depth() { --d; }
+     } guard{ ++depth };
+    for( const std::uint32_t o : kept )
+     each( o );
+    return;
+    }
+   }
   visit( 0 , get , each );
   }
 

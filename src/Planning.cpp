@@ -22,6 +22,8 @@
 
 #include <bit>
 
+#include <iterator>
+
 #include <stdexcept>
 
 #include <utility>
@@ -507,6 +509,184 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
   default:
    break;
   }
+
+ // the stubborn sets: the achievers and the dependers of each fact
+ if( o.stubborn_sets ) {
+  if( ! ( ( o.stubborn_min_pruned >= 0 ) && ( o.stubborn_min_pruned <= 1 ) ) )
+   throw( std::invalid_argument( "PlanningBase: stubborn_min_pruned is not "
+                                 "in [ 0 , 1 ]" ) );
+  auto ss = std::make_shared< Stubborn >();
+  const StripsTask & st = *p_strips;
+  const auto csr = [ & ]( auto list , std::vector< std::uint32_t > & first ,
+                          std::vector< std::uint32_t > & by ) {
+   first.assign( std::size_t( st.num_facts ) + 1 , 0 );
+   for( const auto & op : st.ops )
+    for( const int f : list( op ) )
+     ++first[ std::size_t( f ) + 1 ];
+   for( std::size_t f = 0 ; f < std::size_t( st.num_facts ) ; ++f )
+    first[ f + 1 ] += first[ f ];
+   by.resize( first.back() );
+   std::vector< std::uint32_t > next( first.begin() , first.end() - 1 );
+   for( std::size_t a = 0 ; a < st.ops.size() ; ++a )
+    for( const int f : list( st.ops[ a ] ) )
+     by[ next[ std::size_t( f ) ]++ ] = std::uint32_t( a );
+   };
+  // an effect v := d asking v = d achieves nothing, and is left out
+  csr( []( const StripsTask::Operator & op ) {
+        std::vector< int > a;
+        std::set_difference( op.add.begin() , op.add.end() ,
+                             op.pre.begin() , op.pre.end() ,
+                             std::back_inserter( a ) );
+        return( a ); } , ss->ach_first , ss->ach );
+  csr( []( const StripsTask::Operator & op ) { return( op.pre ); } ,
+       ss->dep_first , ss->dep );
+  ss->switch_off = o.stubborn_switch_off;
+  ss->min_pruned = o.stubborn_min_pruned;
+  ss->after = o.stubborn_after;
+  p_ss = std::move( ss );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::stubborn( const std::vector< int > & x ,
+                             std::vector< std::uint32_t > & out ) const
+{
+ out.clear();
+ if( ( ! p_ss ) || p_ss->off.load( std::memory_order_relaxed ) )
+  return( false );
+ Stubborn & ss = *p_ss;
+ const StripsTask & st = *p_strips;
+ const auto var = [ & ]( int f ) {
+  return( v_fact_var[ std::size_t( f ) ] );
+  };
+ const auto holds = [ & ]( int f ) {
+  const std::size_t v = var( f );
+  return( x[ v ] == f - st.offset[ v ] );
+  };
+
+ // the false fact of the goal of the first variable
+ int g = -1;
+ for( const int f : st.goal )
+  if( ! holds( f ) ) {
+   g = f;
+   break;
+   }
+ if( g < 0 )
+  return( false );
+
+ // the marks of the operators and of the facts served, by a stamp
+ thread_local std::vector< std::uint32_t > op_mark , ach_mark , dep_mark;
+ thread_local std::vector< std::uint32_t > queue;
+ thread_local std::uint32_t stamp = 0;
+ if( ( op_mark.size() != st.ops.size() ) ||
+     ( ach_mark.size() != std::size_t( st.num_facts ) ) ) {
+  op_mark.assign( st.ops.size() , 0 );
+  ach_mark.assign( std::size_t( st.num_facts ) , 0 );
+  dep_mark.assign( std::size_t( st.num_facts ) , 0 );
+  }
+ if( ++stamp == 0 ) {
+  std::fill( op_mark.begin() , op_mark.end() , 0 );
+  std::fill( ach_mark.begin() , ach_mark.end() , 0 );
+  std::fill( dep_mark.begin() , dep_mark.end() , 0 );
+  stamp = 1;
+  }
+ queue.clear();
+
+ const auto add_op = [ & ]( std::uint32_t a ) {
+  if( op_mark[ a ] != stamp ) {
+   op_mark[ a ] = stamp;
+   queue.push_back( a );
+   }
+  };
+ const auto achievers = [ & ]( int f ) {
+  if( ach_mark[ std::size_t( f ) ] != stamp ) {
+   ach_mark[ std::size_t( f ) ] = stamp;
+   for( auto k = ss.ach_first[ std::size_t( f ) ] ;
+        k < ss.ach_first[ std::size_t( f ) + 1 ] ; ++k )
+    add_op( ss.ach[ k ] );
+   }
+  };
+ const auto dependers = [ & ]( int f ) {
+  if( dep_mark[ std::size_t( f ) ] != stamp ) {
+   dep_mark[ std::size_t( f ) ] = stamp;
+   for( auto k = ss.dep_first[ std::size_t( f ) ] ;
+        k < ss.dep_first[ std::size_t( f ) + 1 ] ; ++k )
+    add_op( ss.dep[ k ] );
+   }
+  };
+ // calls h( f' ) for each other value f' of the variable of the fact f
+ const auto siblings = [ & ]( int f , const auto & h ) {
+  const std::size_t v = var( f );
+  const int first = st.offset[ v ];
+  for( int d = 0 ; d < p_task->range[ v ] ; ++d )
+   if( first + d != f )
+    h( first + d );
+  };
+
+ achievers( g );
+ for( std::size_t i = 0 ; i < queue.size() ; ++i ) {
+  const std::uint32_t a = queue[ i ];
+  const StripsTask::Operator & op = st.ops[ a ];
+  int miss = -1;                       // a false precondition
+  for( const int p : op.pre )
+   if( ! holds( p ) ) {
+    if( miss < 0 )
+     miss = p;
+    if( ach_mark[ std::size_t( p ) ] == stamp ) {  // quick skip
+     miss = p;
+     break;
+     }
+    }
+  if( miss >= 0 )
+   achievers( miss );
+  else {                               // applicable: who interferes
+   out.push_back( a );
+   for( const int p : op.pre )
+    siblings( p , achievers );
+   for( const int e : op.add )
+    siblings( e , [ & ]( int f ) {
+     achievers( f );
+     dependers( f );
+     } );
+   }
+  }
+
+ // the switch-off, counting the applicable operators until it decides
+ if( ss.switch_off && ! ss.decided.load( std::memory_order_relaxed ) ) {
+  std::uint64_t all = 0;
+  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
+  auto count = [ & ]( std::uint32_t ) { ++all; };
+  visit( 0 , get , count );
+  const std::uint64_t n = ss.states.fetch_add( 1 ,
+                                               std::memory_order_relaxed ) + 1;
+  const std::uint64_t na = ss.applicable.fetch_add(
+                            all , std::memory_order_relaxed ) + all;
+  const std::uint64_t nk = ss.kept.fetch_add(
+                            out.size() , std::memory_order_relaxed ) +
+                           out.size();
+  if( ( n >= ss.after ) &&
+      ! ss.decided.exchange( true , std::memory_order_relaxed ) ) {
+   const double pruned = na > 0 ? 1 - double( nk ) / double( na ) : 0;
+   if( pruned <= ss.min_pruned )
+    ss.off.store( true , std::memory_order_relaxed );
+   }
+  }
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningBase::StubbornStats PlanningBase::stubborn_stats( void ) const
+{
+ StubbornStats r;
+ if( p_ss ) {
+  r.states = p_ss->states.load( std::memory_order_relaxed );
+  r.applicable = p_ss->applicable.load( std::memory_order_relaxed );
+  r.kept = p_ss->kept.load( std::memory_order_relaxed );
+  r.off = p_ss->off.load( std::memory_order_relaxed );
+  }
+ return( r );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -278,6 +278,59 @@ void test_planning( const std::string & data )
   check_plan( d , z , r.cost , "the lazy A* on " + name );
   }
 
+ // the strong stubborn sets: with A* and LM-cut, the optimal cost on every
+ // task light for LM-cut and fewer expansions in all, the pruning kept
+ // throughout (on a task where the sets keep almost every operator, as in
+ // blocks, only the order of the successors changes, and with it the ties
+ // at the optimal f, so that a task may expand a few states more); with
+ // the switch-off of the options, the optimal cost
+ {
+  std::uint64_t e_all = 0 , e_ss = 0;
+  for( const auto & [ name , opt ] : tasks ) {
+   if( heavy.at( PlanningHeuristic::lmcut ).count( name ) )
+    continue;
+   PlanningOptions so;
+   so.stubborn_sets = true;
+   so.stubborn_switch_off = false;
+   const PlanningD ds( SASTask::read_file( data + "/planning/" + name ) ,
+                       so );
+   const auto r = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+   const auto z = astar( ds );
+   check_plan( ds , z , opt , "A* with stubborn sets on " + name +
+               " (A* " + std::to_string( r.stats.expanded ) +
+               " expansions)" );
+   e_all += r.stats.expanded;
+   e_ss += z.stats.expanded;
+   so.stubborn_switch_off = true;
+   const PlanningD dw( SASTask::read_file( data + "/planning/" + name ) ,
+                       so );
+   check_plan( dw , astar( dw ) , opt ,
+               "A* with stubborn sets and the switch-off on " + name );
+   }
+  check( e_ss < e_all , "the stubborn sets expand fewer states in all (" +
+                        std::to_string( e_ss ) + " and " +
+                        std::to_string( e_all ) + ")" );
+  PlanningOptions so;
+  so.stubborn_sets = true;
+  so.stubborn_after = 10;
+  so.stubborn_min_pruned = 1;          // given up after 10 states
+  const PlanningD dw( SASTask::read_file( data +
+                                          "/planning/logistics-4-0.sas" ) ,
+                      so );
+  const auto z = astar( dw );
+  const auto s = dw.stubborn_stats();
+  check( z.solved() && s.off && ( s.states == 10 ) &&
+         ( s.kept <= s.applicable ) , "the stubborn sets are given up" );
+  bool thrown = false;
+  try {
+   so.stubborn_min_pruned = 2;
+   const PlanningD d( SASTask::read_file( data + "/planning/gripper-01.sas" ) ,
+                      so );
+   }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "the stubborn sets want a fraction in [ 0 , 1 ]" );
+  }
+
  // the external heuristic: LM-cut given as a function, the plan and the
  // expansions of LM-cut; without the function, the domain is refused
  for( const std::string name : { "blocks-6-2.sas" , "gripper-01.sas" } ) {
@@ -653,6 +706,15 @@ void test_planning_parallel( const std::string & data )
           std::to_string( rh.stats.evaluated ) + ")" );
    check_plan( d , FarmAStar< PlanningD , Executor >( d , o ).solve() , opt ,
                "FarmAStar" + tag );
+   // the stubborn sets, a function of the state whichever worker expands it
+   PlanningOptions so = po1;
+   so.stubborn_sets = true;
+   const PlanningD ds( SASTask::read_file( data + "/planning/" + name ) ,
+                       so );
+   const StateHashDistribution< PlanningD > hs( ds );
+   check_plan( ds , HDAStar< PlanningD , decltype( hs ) , Executor >( ds ,
+                     hs , o ).solve() , opt , "HDA*[H] with stubborn sets" +
+               tag );
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );
    const auto r1 = HDAStar< Planning< 1 > , decltype( ph ) , Executor >(
                     d1 , ph , o ).solve();

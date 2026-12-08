@@ -166,6 +166,8 @@
  *     --nblocks <most nblocks of planning>                 (10000)
  *     --nbfacts <largest fraction of the facts in the nblocks of planning,
  *               0 for no limit>                            (0)
+ *     --stubborn off | on | always  <the strong stubborn sets of planning,
+ *               given up by the switch-off if on>          (off)
  *     --gengoal 0 | 1  <the goal test of A* at the generation [see
  *               SearchOptions], honoured by astar>  (1 for planning, 0)
  *     --slow    <iterations of busy work per expansion>    (0)
@@ -423,11 +425,23 @@ static void run_planning( void )
  o.ignored = std::stod( opt[ "ignored" ] );
  o.max_nblocks = std::stoul( opt[ "nblocks" ] );
  o.nblock_facts = std::stod( opt[ "nbfacts" ] );
+ const std::string & ss = opt[ "stubborn" ];
+ if( ( ss != "off" ) && ( ss != "on" ) && ( ss != "always" ) )
+  throw( std::invalid_argument( "run_planning: --stubborn is not off, on or "
+                                "always" ) );
+ o.stubborn_sets = ss != "off";
+ o.stubborn_switch_off = ss == "on";
  const std::size_t w = PlanningBase::words_for( t );
  const int repeat = std::stoi( opt[ "repeat" ] );
  const auto run = [ & ]( const auto & d ) {
   for( int r = 0 ; r < repeat ; ++r )
    print( opt[ "file" ] , solve_maybe_slow( d ) );
+  if( d.stubborn_sets() ) {
+   const auto s = d.stubborn_stats();
+   std::cerr << "# stubborn sets: " << s.kept << " of " << s.applicable
+             << " applicable operators kept in " << s.states << " states"
+             << ( s.off ? ", then given up" : "" ) << std::endl;
+   }
   };
  if( w <= 2 )
   run( Planning< 2 >( std::move( t ) , o ) );

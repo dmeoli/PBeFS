@@ -199,3 +199,6 @@ arxiv:2609.11944	Asynchronous Parallel Search for Exact Multi-Objective Shortest
 10.1109/ictai.2013.143	Combining MaxSAT Reasoning and Incremental Upper Bound for the Maximum Clique Problem
 10.1016/j.cor.2017.02.017	On minimization of the number of branches in branch-and-bound algorithms for the maximum clique problem
 10.1016/j.ejor.2022.10.028	CliSAT: A new exact algorithm for hard maximum clique problems
+10.3233/978-1-61499-098-7-891	A Stubborn Set Algorithm for Optimal Planning
+10.1609/icaps.v24i1.13638	Efficient Stubborn Sets: Generalized Algorithms and Selection Strategies
+10.1609/socs.v11i1.18535	An Atom-Centric Perspective on Stubborn Sets

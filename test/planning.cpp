@@ -449,6 +449,7 @@ void test_planning( const std::string & data )
   bo.symmetries = true;
   try {
    const PlanningD dk( t , bo );
+   check( dk.symmetries() , "bliss finds symmetries of " + name );
    const auto zk = astar( dk );
    check_plan( dk , zk , opt , "the orbit space search with the "
                "generators of bliss on " + name + " (" +

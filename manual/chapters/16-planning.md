@@ -273,8 +273,9 @@ whose fields are the following.
   states are the canonical representatives of their orbits under a group of
   symmetries of the task (off by default), and the generators of the group,
   each a `PlanningSymmetry`; if they are empty, those of `find_symmetries(
-  task )` are taken, which throws `std::logic_error` when PBeFS is built
-  without an automorphism tool. The constructor throws
+  task )` are taken, i.e., those that bliss finds, which throws
+  `std::logic_error` when PBeFS is built without bliss. The constructor
+  throws
   `std::invalid_argument` if a generator is not a symmetry of the task; see
   the end of section 16.3.
 
@@ -580,6 +581,26 @@ sorted multisets of their cost, preconditions and effects), and the
 constructor applies it to every generator, so that a wrong generator cannot
 make the search unsound.
 
+Unless they are given, the generators are found by `find_symmetries( task
+)` as Shleyfman et al. do, i.e., as the automorphisms of the *problem
+description graph* of the task, which bliss
+[[225]](Z-bibliography.md#ref-225) computes. The graph has a vertex for
+each variable and one for each of its facts, joined to it, the facts of the
+goal in a color of their own; a vertex for each operator, in a color for
+each of its costs; and, for each precondition and each effect of an
+operator, a vertex of the color of its kind joined to the operator and to
+the fact. An automorphism of the graph maps then the variables onto
+variables of the same range, the goal onto itself and the operators onto
+operators of the same cost with the images of their preconditions and
+effects, and its restriction to the facts is a structural symmetry; those
+that only exchange operators with the same preconditions, effects and cost
+are the identity on the facts, and the constructor drops them. bliss is
+built with PBeFS when the CMake option `PBEFS_WITH_BLISS` is on (the
+default): its sources are taken from `BLISS_ROOT`, or else the release 0.77
+is downloaded and checked against its SHA-256, and they are compiled into
+the library, of which bliss is then a part, under its LGPL-3.0 license as
+PBeFS; the makefiles compile them if they are in `BLISS_ROOT`.
+
 The representative of the orbit of $x$ is the canonical state of Pochter et
 al. [[221]](Z-bibliography.md#ref-221): `canonical( x , p )` applies the
 generators to the values $x$ and keeps the image whenever it is
@@ -607,23 +628,24 @@ expansions, may depend on the canonicalization.
 The plan is rebuilt by the trace-forward of Domshlak et al.
 [[222]](Z-bibliography.md#ref-222): `plan( path )` keeps the real state $r$
 (initially the initial state) and a symmetry $\pi$ with $\pi(r) =
-\mathrm{path}[i]$, finds the cheapest operator $o'$ of $\mathrm{path}[i]$
-whose canonical state is $\mathrm{path}[i + 1]$, together with the symmetry
-$\rho$ of that canonicalization, sets the next real state to $\pi^{-1}(o'(
+\mathrm{path}[i]$, finds the cheapest operator $o'$ of $\mathrm{path}[i]$ whose
+canonical state is $\mathrm{path}[i + 1]$, together with the symmetry $\rho$ of
+that canonicalization, sets the next real state to $\pi^{-1}(o'(
 \mathrm{path}[i]))$, names the cheapest operator from $r$ to it, and goes on
-with $\rho \circ \pi$. The graph of the nblocks does not hold on the
-orbits, since the canonical successor of a state need not lie in a
-successor of its nblock, and Safe PBNF and PSDD rely on it; hence
-`for_each_nblock_successor()` throws `std::invalid_argument` with the
-symmetries, while the abstract state of AHDA$^*$, the features of Zobrist
-hashing and the perfect hash of `Planning< 1 >` stay valid, being functions
-of the state. On gripper-01, with the four generators that swap two
-consecutive balls and the two grippers, the case `planning` checks that
-A$^*$ with LM-cut finds the optimal cost with 16 expansions instead of 103,
-and a plan of the real task of that cost, alone, with the lazy heuristic and
-with the stubborn sets, and that a map that is not a symmetry and the graph
-of the nblocks are refused, while `planning-thread` checks the plan of
-HDA$^*$ with the distribution H on the orbits of the same task.
+with $\rho \circ \pi$. The graph of the nblocks does not hold on the orbits,
+since the canonical successor of a state need not lie in a successor of its
+nblock, and Safe PBNF and PSDD rely on it; hence `for_each_nblock_successor()`
+throws `std::invalid_argument` with the symmetries, while the abstract state of
+AHDA$^*$, the features of Zobrist hashing and the perfect hash of
+`Planning< 1 >` stay valid, being functions of the state. On gripper-01, with the four
+generators that swap two consecutive balls and the two grippers, the case
+`planning` checks that A$^*$ with LM-cut finds the optimal cost with 16
+expansions instead of 103, and a plan of the real task of that cost, alone,
+with the lazy heuristic and with the stubborn sets, and that a map that is not
+a symmetry and the graph of the nblocks are refused; it also checks that bliss
+finds four generators, with which the search makes the same 16 expansions,
+while `planning-thread` checks the plan of HDA$^*$ with the distribution H on
+the orbits of the same task.
 
 ## 16.4 The delete relaxation: $h^{\max}$, $h^{\rm add}$ and $h^{\rm FF}$ {#sec-16-4}
 

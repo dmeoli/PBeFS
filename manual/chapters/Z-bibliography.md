@@ -451,3 +451,5 @@ given with its doi where it has one.
 <a id="ref-223"></a>[223] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
 
 <a id="ref-224"></a>[224] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
+
+<a id="ref-225"></a>[225] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.

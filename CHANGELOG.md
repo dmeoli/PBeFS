@@ -17,11 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (canonical()); the successors are canonical, the code of an operator is
   kept only when its successor is, plan() rebuilds the plan of the real task
   by the trace-forward of Domshlak et al., the graph of the nblocks throws,
-  and the stubborn sets combine with it; find_symmetries(), which throws
-  without an automorphism tool; the option --sym of AStarBench; the checks
-  of the case planning on gripper-01 (16 expansions instead of 103 with
-  LM-cut); the end of section 16.3 of the manual and the references
-  [221]-[224].
+  and the stubborn sets combine with it; find_symmetries(), the generators
+  of the automorphisms of the problem description graph of Shleyfman et al.
+  found by bliss 0.77, compiled into the library from BLISS_ROOT or
+  downloaded and checked by its SHA-256 (CMake option PBEFS_WITH_BLISS, on
+  by default and off in the packages built offline), which throws without
+  it; the option --sym of AStarBench; the checks of the case planning on
+  gripper-01 (16 expansions instead of 103 with LM-cut, with the generators
+  given and with the 4 of bliss); the end of section 16.3 of the manual,
+  the build options of the README and the references [221]-[225].
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

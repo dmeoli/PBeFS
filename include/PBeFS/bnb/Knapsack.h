@@ -92,9 +92,11 @@ namespace PBeFS_di_unipi_it
  * at most that of Dantzig. The nodes travel between the processes of MPI by
  * serialize() and deserialize(). set_capacity() and set_profit() change
  * the data and return the typed modifications that tell an incremental
- * search what changed [see IncrementalBranchAndBound]. */
+ * search what changed [see IncrementalBranchAndBound], which they also
+ * tell to the observers of subject(), a subject of the policy Obs of ADS
+ * (none with ADS::NoObservers, the default, at no cost). */
 
-template< class V = double >
+template< class V = double , class Obs = ADS::NoObservers >
 struct BasicKnapsack {
 
  using value_type = V;            ///< the type of the values
@@ -338,11 +340,21 @@ struct BasicKnapsack {
  /// fractional bound of the node or of an ancestor, or of a child itself
  /// with explicit_children); throws std::logic_error for an enlargement
  /// without explicit_children, whose children that did not fit were never
- /// generated
- std::vector< Modification > set_capacity( long c ) {
+ /// generated. The event is built only if returned or if an observer of
+ /// subject() wants it, and the vector is empty unless returned
+ std::vector< Modification > set_capacity( long c , bool returned = true ) {
   std::vector< Modification > ev;
   if( c == cap )
    return( ev );
+  if( ( c > cap ) && ! explicit_children )
+   throw( std::logic_error( "BasicKnapsack::set_capacity: a larger "
+                            "capacity needs explicit_children" ) );
+  if( ! ( returned ||
+          f_sub.template wants< BBRegionRestricted< node_type , V > >() ||
+          f_sub.template wants< BBRegionEnlarged< node_type , V > >() ) ) {
+   cap = c;
+   return( ev );
+   }
   std::vector< long > rest( w.size() + 1 , 0 );   // the weight of i, ...
   for( std::size_t i = w.size() ; i-- > 0 ; )
    rest[ i ] = rest[ i + 1 ] + w[ i ];
@@ -352,9 +364,6 @@ struct BasicKnapsack {
                    return( n.weight + rest[ n.k ] > c );
                    } } );
   else {
-   if( ! explicit_children )
-    throw( std::logic_error( "BasicKnapsack::set_capacity: a larger "
-                             "capacity needs explicit_children" ) );
    const long d = c - cap , old = cap;
    ev.push_back( BBRegionEnlarged< node_type , V >{
                   [ rest , c , old ]( const node_type & n ) {
@@ -374,6 +383,9 @@ struct BasicKnapsack {
                    } } );
    }
   cap = c;
+  detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 
@@ -383,8 +395,10 @@ struct BasicKnapsack {
  /// change of the profit if they take it and by at most it otherwise, and
  /// the profits stored in the nodes are recomputed (by the problem, which
  /// must outlive the events); throws std::invalid_argument if pj is out of
- /// the range
- std::vector< Modification > set_profit( std::size_t j , long pj ) {
+ /// the range. The events are built only if returned or wanted by an
+ /// observer of subject(), and the vector is empty unless returned
+ std::vector< Modification > set_profit( std::size_t j , long pj ,
+                                         bool returned = true ) {
   const auto [ lo , hi ] = profit_range( j );
   if( ( pj < lo ) || ( pj > hi ) )
    throw( std::invalid_argument( "BasicKnapsack::set_profit: the items "
@@ -393,13 +407,20 @@ struct BasicKnapsack {
   const long d = pj - p[ j ];
   if( d == 0 )
    return( ev );
+  if( ! ( returned ||
+          f_sub.template wants< BBObjectiveChanged< node_type , V > >() ||
+          f_sub.template wants< BBNodesUpdated< node_type > >() ) ) {
+   p[ j ] = pj;
+   return( ev );
+   }
   ev.push_back( BBObjectiveChanged< node_type , V >{
                  [ j ]( const node_type & n ) {
                   return( ( n.k <= j ) || n.x[ j ] );
                   } ,
                  [ j , d ]( const node_type & n ) -> std::optional< V > {
                   return( V( n.k > j ? d : std::max( d , 0L ) ) );
-                  } } );
+                  } , d > 0 ? ADS::mod::effect::up
+                            : ADS::mod::effect::down } );
   ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & n ) {
                  n.profit = 0;
                  for( std::size_t i = 0 ; i < n.k ; ++i )
@@ -407,6 +428,9 @@ struct BasicKnapsack {
                    n.profit += p[ i ];
                  } } );
   p[ j ] = pj;
+  detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 
@@ -509,6 +533,25 @@ struct BasicKnapsack {
   return( ( wt == n.weight ) && ( pt == n.profit ) && ( wt <= cap ) &&
           ( V( greedy( n ) ) == v ) );
   }
+
+ public:
+
+ /// the events of the problem, which set_capacity() and set_profit() also
+ /// tell to the observers of subject()
+ using modifications = BBModifications< node_type , V >;
+
+ /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]
+ using Subject = typename ADS::mod::SubjectMember< Obs ,
+                                                   modifications >::Subject;
+
+ /// the subject, to attach the observers (e.g., an incremental search)
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+ private:
+
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Obs , modifications > f_sub;
 
  };  // end( struct( BasicKnapsack ) )
 

@@ -89,7 +89,7 @@ $z$ the incumbent value, Q a queue of open nodes and $p$ the number of workers.
 ## 13.1 The problem and its interface {#sec-13-1}
 
 A problem is given to the B&B layer as a type `P` that satisfies the
-concept `BranchAndBound` ([`BranchAndBound.h:452`][BranchAndBound.h:452]),
+concept `BranchAndBound` ([`BranchAndBound.h:448`][BranchAndBound.h:448]),
 i.e., that provides
 
 * the copyable type `node_type` of its nodes, a copy of a node being a node
@@ -100,7 +100,7 @@ i.e., that provides
 * optionally, the type `value_type` of its values, `double` if it gives
   none;
 * either the methods `evaluate( n )` and `branch( n , sink )` of a
-  `BBEvaluator` ([`BranchAndBound.h:396`][BranchAndBound.h:396]), which have to
+  `BBEvaluator` ([`BranchAndBound.h:392`][BranchAndBound.h:392]), which have to
   be safe to call concurrently in a parallel search, or the method
   `make_worker( i )`, which returns the `BBEvaluator` of the worker $i$.
 
@@ -147,10 +147,10 @@ node to bytes and read it back.
 
 The values (the bounds, the feasible values, the incumbent and the absolute
 tolerance) are of the type `V = bb_value_t< P >`, which has to satisfy the
-concept `BBValue` ([`BranchAndBound.h:302`][BranchAndBound.h:302]), i.e., to be
+concept `BBValue` ([`BranchAndBound.h:298`][BranchAndBound.h:298]), i.e., to be
 a copyable, totally ordered type, constructible from an `int`, with negation
 and subtraction. In addition, the traits class `BBValueTraits< V >`
-([`BranchAndBound.h:245`][BranchAndBound.h:245]) gives the infinity of the type
+([`BranchAndBound.h:241`][BranchAndBound.h:241]) gives the infinity of the type
 (that of a floating point type, the largest value of an integer one) and the
 value of a solution with no feasible value (a quiet NaN, or the infinity); it
 also gives the size of the tolerance of a gap, and decides whether a bound is
@@ -162,7 +162,7 @@ solutions are integer, since one can then round the bound of a node
 (cf. [§13.2](#sec-13-2)).
 
 Options are given as a `BasicBBOptions< V >`
-([`BranchAndBound.h:547`][BranchAndBound.h:547]), whose fields and defaults are
+([`BranchAndBound.h:543`][BranchAndBound.h:543]), whose fields and defaults are
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-options.cpp"
@@ -210,7 +210,7 @@ schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
 ([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:692`][BranchAndBound.h:692]), which holds the status
+([`BranchAndBound.h:688`][BranchAndBound.h:688]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
@@ -440,7 +440,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1547`][BranchAndBound.h:1547], or the function
+([`BranchAndBound.h:1543`][BranchAndBound.h:1543], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -523,13 +523,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1432`][BranchAndBound.h:1432]), which all the searches of
+([`BranchAndBound.h:1428`][BranchAndBound.h:1428]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:1135`][BranchAndBound.h:1135]), which keeps the least bound
+([`BranchAndBound.h:1131`][BranchAndBound.h:1131]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -740,7 +740,7 @@ at most the optimum). On the example the bound is $\max \{ 15, 14.14, 13.71, 15
 
 Since [Lemma 13.4](#lem-13-4) holds whatever the order in which the open
 nodes are extracted, the order is a policy, the `Selection` of the
-options ([`BranchAndBound.h:141`][BranchAndBound.h:141]): it decides how many
+options ([`BranchAndBound.h:137`][BranchAndBound.h:137]): it decides how many
 nodes are evaluated and how much memory the queue takes, while the value
 returned is within the tolerance anyway. In the queue we order the nodes by a
 key, i.e., the bound with best-first and plunging, minus the depth with
@@ -885,7 +885,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1753`][BranchAndBound.h:1753]) the child $k$ of line 10 is
+([`BranchAndBound.h:1749`][BranchAndBound.h:1749]) the child $k$ of line 10 is
 the first given by the problem among the children of least bound. The test
 of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -898,7 +898,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:751`][BranchAndBound.h:751]), whose nodes are in an array
+([`BranchAndBound.h:747`][BranchAndBound.h:747]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -2370,7 +2370,67 @@ rules. The class `BBBatch` keeps the events and computes this composition,
 applying all of them to a leaf in one pass over the tree when the next search
 starts. Before that, as in the combining of Ramalingam and
 Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
-makes useless and merges those that compose into one.
+makes useless and merges those that compose into one, consolidating them as
+they arrive in a holder of ADS (`ADS::mod::Pending`, the key of a
+`BBObjectiveChanged` of all the nodes with a constant `shift` being the run of
+such events it belongs to, their shifts summed with no allocation, and a
+`BBBoundsInvalidated` of all the nodes dropping, when it arrives, the
+restrictions, enlargements, changes of the objective and invalidations told
+before it); a change of the objective with a correction of each node (the
+knapsack) is kept as it is. The events act on a leaf in the order in which
+they were told, since some pairs do not commute under the rules of `BBBatch`:
+a change of the objective and an enlargement (the correction $\delta$ holds on
+the region for which it was given, and the bound of the enlarged region is
+computed from the bound the tree holds, so that the two orders agree only when
+the bound is additive), two enlargements (the second reads the bound written
+by the first), a revaluation of the incumbent with a restriction, a change of
+the objective, an invalidation of the incumbent or another revaluation (the
+incumbent is a single item, and the last writer wins), and an update of the
+data of the nodes with any event whose tests or callables read them. A
+restriction and an enlargement, on the contrary, commute under these rules,
+since the first only drops the value of a leaf and the second only moves its
+bound and reopens it, although the regions restricted and then enlarged are
+not those enlarged and then restricted. Hence the order of ADS by role (the
+erasures first, then the changes, then the insertions, for an observer that
+asks for it) is not used: it would move an invalidation of the incumbent
+before a revaluation told earlier, and a change of the objective before an
+enlargement told earlier.
+
+Each event has the static effects and role of the events of ADS and its class
+for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
+13.2: `BBRegionRestricted` keeps the bounds and may drop the incumbent, a
+`BBRegionEnlarged` may drop the bounds, a `BBBoundsInvalidated` forgets them,
+the events of the incumbent keep the bounds, and `BBNodesUpdated` changes only
+data. A `BBObjectiveChanged` carries the direction of the change when the
+problem knows it (`dir`, `ADS::mod::effect::up` when no value falls, `down`
+when none rises, both by default), and its class follows from it and from the
+sense ([`search_effects_of()`][ModelEvents.h]): a rise keeps the bounds of a
+minimization, since $v' \ge v$ on every subset, and may drop its incumbent,
+and a fall does the same in a maximization; the knapsack and the flowshop
+give the direction of each change of a profit or of a time. Hence
+`BBBatch::restricting()`, the case (ii) of [Proposition 13.24](#prop-13-24)
+extended to the changes of the objective that keep the bounds, is a batch
+none of whose events may drop the bounds, known in $O(1)$ from the union of
+the classes of the events told; with `BBRepair::per_batch`, such a batch keeps
+the bounds and the infeasible leaves, and drops the values of the leaves if it
+changes the objective. Their list is
+`BBModifications< Node , V >`, and `BBModification` is its variant. A problem
+may hold a subject of ADS of that list, as the domains of section 6.8 do:
+`BasicKnapsack< V , Obs >`, `BasicMaxClique< Obs >` and `BasicFlowshop< Obs >`
+(of which `Knapsack`, `MaxClique` and `Flowshop` are the instances without
+observers, at no cost) tell the events that their setters return to the
+observers of `subject()`, and `IncrementalBranchAndBound` is such an observer
+(`kp.subject().attach( inc )`), with an `on()` for each event that never
+throws (the kept tree is dropped, and the next search is from the root, if an
+event cannot be kept). The list ends with `ADS::mod::Rebuilt`, the change of
+anything: `on( Rebuilt )` drops the kept tree and the events told, so that
+the next `solve()` searches from the root, and `restart()` is a shorthand for
+it. A setter builds its events only if it returns them (its last argument,
+`returned`, true by default) or if an observer of `subject()` wants them, so
+that with neither it changes the data and nothing else. Since the incumbent
+follows each event as it is
+reported, a batch of ADS hands these events over as they were told, and
+`BBBatch` coalesces them.
 
 <a id="prop-13-26"></a>**Proposition 13.26** (The coalescing). A
 `BBBoundsInvalidated` of all the nodes may drop the events (M1) to (M4)
@@ -2428,7 +2488,15 @@ their ancestors. For this reason, line 11 restarts from the root, with the
 incumbent $z_0$, when $S$ has more leaves than $\rho$ times the nodes $E$
 evaluated by the last search from the root ($\rho$ is set by `set_restart()`,
 1 by default, and 0 never restarts), much as an incremental search of a graph
-falls back to a search from scratch when "too much" changes. We remark that
+falls back to a search from scratch when "too much" changes. The test of
+line 11 is that of a recompute policy of ADS (the concept `ADS::ReoptPolicy`),
+by default `ADS::EffectsPolicy< BBRestartPolicy >`, which decides as
+`BBRestartPolicy`, whose events are the leaves of $S$ and whose size is $E$;
+its statistics also carry the union of the effects of ADS of the batch and
+their counts by effect (`BBBatch::effects()` and `by_effect()`, which the batch
+keeps together with the classes of its events for a search in an
+`ADS::mod::ClassSummary`), from which a policy may decide in $O(1)$, and
+`set_policy()` replaces it. We remark that
 the test is (arguably) a rather crude guess, since neither cost is known in
 advance. Also, `repair_stats()` gives the counters of the last repair
 (`BBRepairStats`: the leaves given back, kept closed, corrected, made unknown
@@ -2617,8 +2685,8 @@ in place of, or besides, `branch( n , sink )`. This method returns a *cursor*,
 i.e., a model of the concept `BBCursor`, whose `next()` gives the next child of
 the evaluated node `n` with its estimate, as a `BBChild`, or nothing when there
 is no more. The child and the cursor are the following
-([`BranchAndBound.h:221`][BranchAndBound.h:221] and
-[`BranchAndBound.h:347`][BranchAndBound.h:347]):
+([`BranchAndBound.h:217`][BranchAndBound.h:217] and
+[`BranchAndBound.h:343`][BranchAndBound.h:343]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-child.cpp"
@@ -2630,8 +2698,8 @@ is no more. The child and the cursor are the following
 
 The concept `BBEvaluator` of [§13.1](#sec-13-1) accepts an evaluator that
 gives either method, and two refinements of it name the evaluators that
-give the optional ones ([`BranchAndBound.h:410`][BranchAndBound.h:410]
-and [`BranchAndBound.h:419`][BranchAndBound.h:419]):
+give the optional ones ([`BranchAndBound.h:406`][BranchAndBound.h:406]
+and [`BranchAndBound.h:415`][BranchAndBound.h:415]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-lazy.cpp"
@@ -2703,7 +2771,7 @@ effect there.
 ### The modes
 
 The *mode* of the options (`BBMode`,
-[`BranchAndBound.h:187`][BranchAndBound.h:187]) states what the search
+[`BranchAndBound.h:183`][BranchAndBound.h:183]) states what the search
 looks for:
 
 ```cpp
@@ -5102,23 +5170,23 @@ the parallel searches meet the order of "expensive" nodes.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1135
-[BranchAndBound.h:141]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L141
-[BranchAndBound.h:1432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1432
-[BranchAndBound.h:1547]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1547
-[BranchAndBound.h:1753]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1753
-[BranchAndBound.h:187]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L187
-[BranchAndBound.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L221
-[BranchAndBound.h:245]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L245
-[BranchAndBound.h:302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L302
-[BranchAndBound.h:347]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L347
-[BranchAndBound.h:396]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L396
-[BranchAndBound.h:410]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L410
-[BranchAndBound.h:419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L419
-[BranchAndBound.h:452]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L452
-[BranchAndBound.h:547]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L547
-[BranchAndBound.h:692]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L692
-[BranchAndBound.h:751]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L751
+[BranchAndBound.h:1131]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1131
+[BranchAndBound.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L137
+[BranchAndBound.h:1428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1428
+[BranchAndBound.h:1543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1543
+[BranchAndBound.h:1749]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1749
+[BranchAndBound.h:183]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L183
+[BranchAndBound.h:217]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L217
+[BranchAndBound.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L241
+[BranchAndBound.h:298]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L298
+[BranchAndBound.h:343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L343
+[BranchAndBound.h:392]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L392
+[BranchAndBound.h:406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L406
+[BranchAndBound.h:415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L415
+[BranchAndBound.h:448]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L448
+[BranchAndBound.h:543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L543
+[BranchAndBound.h:688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L688
+[BranchAndBound.h:747]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L747
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -5135,6 +5203,7 @@ the parallel searches meet the order of "expensive" nodes.
 [Knapsack.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Knapsack.h
 [MaxClique.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MaxClique.h
 [MaxCommonSubgraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MaxCommonSubgraph.h
+[ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [MPIBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h#L107
 [MPIBranchAndBound.h:175]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h#L175

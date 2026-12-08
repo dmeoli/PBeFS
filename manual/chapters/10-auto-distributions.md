@@ -124,7 +124,7 @@ of the table, `identity( n )` maps each feature to itself, and `table()`
 returns $R[x] = R'[A(x)]$ for each feature $x$, with $R'$ a table of random
 words drawn from the seed. For a feature that the projection ignores (whose
 abstract feature is the constant `no_abstract_feature` of
-[`Domain.h:334`][Domain.h:334]), $R[x] = 0$. Unlike the distributions of
+[`Domain.h:323`][Domain.h:323]), $R[x] = 0$. Unlike the distributions of
 [Chapter 9](09-hash-distributed.md#ch-9), whose name is a static method, a
 table distribution has its name as a member, since it depends on the
 construction.
@@ -180,12 +180,12 @@ Each construction reads the structure of the moves, and two refinements of the
 sample.
 
 <a id="def-10-2"></a>**Definition 10.2** (Feature groups and ground
-transitions). A `FeatureGroupDomain` ([`Domain.h:238`][Domain.h:238]) maps each
+transitions). A `FeatureGroupDomain` ([`Domain.h:227`][Domain.h:227]) maps each
 feature $i$ to a *group* `feature_group( i )` among the `num_feature_groups()`
 groups, the features of a group being mutually exclusive, as the values of a
 variable of SAS+ (an *atom group*): a move that deletes a feature of a group
 adds another one of the same group. A `FeatureTransitionDomain`
-([`Domain.h:255`][Domain.h:255]) lists its ground transitions:
+([`Domain.h:244`][Domain.h:244]) lists its ground transitions:
 `for_each_feature_transition( f )` calls `f( i , j )` for each ground operator
 and each feature $i$ that it deletes and $j$ that it adds in the same group. We
 call *domain transition graph* (DTG) of a group the undirected graph on its
@@ -222,7 +222,7 @@ since the blank has no feature.) A planning task ([Chapter
 facts $v = d$, whence a state has exactly one feature per group. An operator
 with an effect $v := d'$ gives the arc to $d'$ from each value $d \ne d'$ that
 its precondition on $v$ allows (from all the values if it has none)
-([`Planning.h:250-275`][Planning.h:250-275]). In the test `distributions`, we
+([`Planning.h:259-283`][Planning.h:259-283]). In the test `distributions`, we
 check that each group of a sample of a planning task is one of its variables
 and that its DTG edges join facts of one variable. A `Domain` that is neither
 has its groups inferred from the moves and its DTG weighed by the distinct
@@ -1981,12 +1981,12 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Distribution.h:335-402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335-L402
 [distributions.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/distributions.cpp
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L238
-[Domain.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L255
-[Domain.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L334
+[Domain.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L227
+[Domain.h:244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L244
+[Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
-[Planning.h:250-275]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L250-L275
+[Planning.h:259-283]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L259-L283
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:458-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L458-L484
 [SlidingTile.h:515-537]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L515-L537

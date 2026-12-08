@@ -95,11 +95,14 @@ namespace PBeFS_di_unipi_it
 {
 
 /*--------------------------------------------------------------------------*/
-/*---------------------------- CLASS Flowshop ------------------------------*/
+/*-------------------------- CLASS BasicFlowshop ---------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the permutation flowshop of the least makespan
+/// the permutation flowshop of the least makespan; the events of set_time()
+/// are also told to the observers of subject(), a subject of the policy Obs
+/// of ADS (none with ADS::NoObservers, the default, at no cost)
 
-struct Flowshop {
+template< class Obs = ADS::NoObservers >
+struct BasicFlowshop {
 
  using value_type = int;          ///< the type of the values
 
@@ -143,7 +146,7 @@ struct Flowshop {
  /// the generator of the paper (the uniform integers of [1, 99] drawn
  /// machine by machine, job by job)
 
- static Flowshop taillard( int id ) {
+ static BasicFlowshop taillard( int id ) {
   static const long seeds[ 120 ] = {
    873654221 , 379008056 , 1866992158 , 216771124 , 495070989 ,
    402959317 , 1369363414 , 2021925980 , 573109518 , 88325120 ,
@@ -171,7 +174,7 @@ struct Flowshop {
    19268348 , 1298201670 , 2041736264 , 379756761 , 28837162 };
   if( ( id < 1 ) || ( id > 120 ) )
    throw( std::invalid_argument( "Flowshop::taillard: no instance" ) );
-  Flowshop f;
+  BasicFlowshop f;
   f.n = id > 110 ? 500 : id > 90 ? 200 : id > 60 ? 100 : id > 30 ? 50 : 20;
   const int g = ( id - 1 ) / 10;       // the group of ten
   static const int machines[ 12 ] = { 5 , 10 , 20 , 5 , 10 , 20 , 5 , 10 ,
@@ -198,9 +201,9 @@ struct Flowshop {
  /// a random instance of n jobs and m machines, the times uniform in
  /// [ 1 , 99 ]
 
- static Flowshop random( int n , int m , std::uint64_t seed ) {
+ static BasicFlowshop random( int n , int m , std::uint64_t seed ) {
   std::mt19937_64 gen( seed );
-  Flowshop f;
+  BasicFlowshop f;
   f.n = n;
   f.m = m;
   f.p.resize( std::size_t( n ) * std::size_t( m ) );
@@ -512,7 +515,7 @@ struct Flowshop {
 
  struct Worker {
 
-  const Flowshop * f;
+  const BasicFlowshop * f;
   int ub = INT_MAX;
 
   void cutoff( int z ) { ub = z; }
@@ -555,22 +558,31 @@ struct Flowshop {
  /// makespan of a sequence rising by at most the rise of the time and
  /// falling by at most its fall, so that the bounds hold if the time rises
  /// and fall by the fall otherwise, and the nodes are brought up to date
- /// [see update()] by the problem, which must outlive the events
+ /// [see update()] by the problem, which must outlive the events; they are
+ /// built only if returned or wanted by an observer of subject(), and the
+ /// vector is empty unless returned
 
- std::vector< Modification > set_time( int k , int j , int t ) {
+ std::vector< Modification > set_time( int k , int j , int t ,
+                                       bool returned = true ) {
   std::vector< Modification > ev;
   const int d = t - time( k , j );
   if( d == 0 )
    return( ev );
   p[ std::size_t( k ) * std::size_t( n ) + std::size_t( j ) ] = t;
   prepare();
-  ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr ,
-                 [ c = std::min( d , 0 ) ]( const node_type & ) {
-                  return( std::optional< int >( c ) );
-                  } } );
+  if( ! ( returned ||
+          f_sub.template wants< BBObjectiveChanged< node_type , int > >() ||
+          f_sub.template wants< BBNodesUpdated< node_type > >() ) )
+   return( ev );
+  ev.push_back( BBObjectiveChanged< node_type , int >{ nullptr , nullptr ,
+                 d > 0 ? ADS::mod::effect::up : ADS::mod::effect::down ,
+                 std::min( d , 0 ) } );
   ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & x ) {
                  update( x );
                  } } );
+  detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 
@@ -658,7 +670,30 @@ struct Flowshop {
  std::vector< int > tail;          ///< the least tails
  std::vector< Pair > pairs;        ///< the pairs of machines
 
- };  // end( struct( Flowshop ) )
+ public:
+
+ /// the events of the problem, which [] also tells to the observers of
+ /// subject()
+ using modifications = BBModifications< node_type , int >;
+
+ /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]
+ using Subject = typename ADS::mod::SubjectMember< Obs ,
+                                                   modifications >::Subject;
+
+ /// the subject, to attach the observers (e.g., an incremental search)
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+ private:
+
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Obs , modifications > f_sub;
+
+ };  // end( struct( BasicFlowshop ) )
+
+/// the problem with no subject, as most callers use it
+
+using Flowshop = BasicFlowshop<>;
 
 /*--------------------------------------------------------------------------*/
 

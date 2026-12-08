@@ -62,22 +62,22 @@ goal state $t$, for which a bidirectional search needs, besides a `Domain`, the
 goal (from which the backward search starts), the predecessors of a state
 (along which that search moves) and a heuristic toward $s$ (by which it is
 guided). These are the requirements of the concept `BidirectionalDomain`
-([`Domain.h:496`][Domain.h:496]): a `Domain` that also has `goal_state()`, the
+([`Domain.h:488`][Domain.h:488]): a `Domain` that also has `goal_state()`, the
 one state for which `is_goal()` holds, `backward_heuristic( s )`, an estimate
 of the cost of a path from the initial state to `s`, and `for_each_predecessor(
 s , hb_s , f )`. This function calls `f( t , c , hb_t )` for each state `t`
 with an edge $(t, s)$ of cost `c`, where `hb_t` is the backward heuristic of
 `t`, computed from that of `s` (incrementally, if the domain can do it). The
-refinement `BackwardOperatorDomain` ([`Domain.h:516`][Domain.h:516]) has,
+refinement `BackwardOperatorDomain` ([`Domain.h:508`][Domain.h:508]) has,
 moreover, `for_each_predecessor( s , hb , op , f )`, which skips the
 predecessor reached by the inverse of `op`, the operator by which the backward
 search generated `s`; this is the backward form of the skip by which an
 `OperatorDomain` avoids the move back to the parent of a successor ([Lemma
 1.8](01-introduction.md#lem-1-8)). The function template `for_each_parent`
-([`Domain.h:793`][Domain.h:793]) is the backward counterpart of
+([`Domain.h:872`][Domain.h:872]) is the backward counterpart of
 `for_each_child` (Algorithm 1.1): it calls the form with the operator when the
 domain has it, and the plain one otherwise. Finally, `MinCostDomain`
-([`Domain.h:532`][Domain.h:532]) is a `Domain` with `min_edge_cost()`, a lower
+([`Domain.h:524`][Domain.h:524]) is a `Domain` with `min_edge_cost()`, a lower
 bound $\varepsilon \ge 0$ on the cost of an edge, which several of the bounds
 below use. We remark that these concepts are satisfied by the sliding-tile
 puzzles (whose predecessors are their successors, since the moves are
@@ -1643,10 +1643,10 @@ consistent, but not on this graph.
 [Bidirectional.h:640]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L640
 [Bidirectional.h:709]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L709
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L496
-[Domain.h:516]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L516
-[Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
-[Domain.h:793]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L793
+[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L488
+[Domain.h:508]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L508
+[Domain.h:524]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L524
+[Domain.h:872]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L872
 [DVCBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h
 [DVCBS.h:123-134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L123-L134
 [DVCBS.h:199-232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L199-L232

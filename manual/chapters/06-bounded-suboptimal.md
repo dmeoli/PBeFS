@@ -243,7 +243,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:316-346`][Weight.h:316-346]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:201-204`][AStar.h:201-204]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:245-248`][AStar.h:245-248]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -454,7 +454,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:241-251`][AStar.h:241-251]). The pseudocode is that
+([`AStar.h:288-301`][AStar.h:288-301]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -611,7 +611,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:561-581`][HDAStar.h:561-581]), and
+  $z$ prunes (the loop of [`HDAStar.h:603-642`][HDAStar.h:603-642]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -1366,8 +1366,7 @@ template< class State > struct GoalChanged {
   State t;  bool added;                         // t became a goal, or not
   };
 enum class CostChanges { increase_only , decrease_only , both };
-template< class D > concept EventDomain;          // PredecessorDomain, and
-                                                  // d.drain_events( f )
+template< class E > concept EventSource;          // e.drain_events( f )
 template< class D > constexpr CostChanges cost_changes_of( void ) noexcept;
 ```
 
@@ -1377,18 +1376,21 @@ while a state blocked or freed is the change of each edge into it and out of it
 (as in Ramalingam and Reps [[144]](Z-bibliography.md#ref-144)). The old cost is
 in the event for two reasons: the domain no longer knows it, and the repair
 treats a decrease in $O(1)$ and an increase only when the edge was the one of
-the parent (see below). An `EventDomain` gives, by `drain_events( f )`, the
+the parent (see below). An `EventSource` gives, by `drain_events( f )`, the
 events since the last call (an `EdgeCostChanged` or a `GoalChanged` each), and
 forgets them. The events of one edge are coalesced into one, from the cost
-before the first change to the cost after the last, and those that change no
-cost are dropped. A domain may declare the static member `cost_changes`, of
-type `CostChanges`, which `cost_changes_of< D >()` returns (`both` if there is
-none); an incremental search then compiles out the repair of the direction that
-never happens, and refuses the changes of that direction. The heuristic must
-stay consistent for all the costs that the edges take.
+before the first change to the cost after the last, but not across a change of
+a goal told between them, and those that change no cost are dropped. The source
+is not the domain but the `EventLog` of the search that takes the events (see
+"The typed modifications" below), so that a domain that nobody observes keeps
+no record of its changes. A domain may declare the static member
+`cost_changes`, of type `CostChanges`, which `cost_changes_of< D >()` returns
+(`both` if there is none); an incremental search then compiles out the repair
+of the direction that never happens, and refuses the changes of that direction.
+The heuristic must stay consistent for all the costs that the edges take.
 
-Two domains of the library are event domains: the first, `DynamicGraph< Cost >`
-([`DynamicGraph.h`][DynamicGraph.h]) is a directed graph on the nodes $0,
+Two domains of the library tell their changes: the first, `DynamicGraph< Cost
+>` ([`DynamicGraph.h`][DynamicGraph.h]) is a directed graph on the nodes $0,
 \ldots, n - 1$ whose arcs change their costs (`set_cost( e , c )`, the arcs
 being numbered in the order of `add_edge()`), whose nodes are blocked and freed
 (`set_blocked()`, an arc with a blocked end being absent) and whose goals
@@ -1402,46 +1404,46 @@ one. Since an incremental search computes the $h$ of a state once, a set of
 goals that changes under these distances needs the fixed set of
 `set_heuristic_goals()`, i.e., the union of the goals of all the searches;
 hence $h$ stays consistent, and 0 on the goals of each search. The function
-`grid( w , h , c )` builds a four-connected gridworld, and `grid( m , moves ,
-s , cut_corners )` the gridworld of the cells of a map `m` (a `GridMap`, or
-any type with its `width()`, `height()`, `cost( x , y )` and `min_cost()`)
-with 4 or 8 moves, whose arcs cost as the moves of `Grid` below (the cost of
-the cell left, times $\sqrt{2}$ to a corner, $\infty$ to a blocked cell or
-through one) and whose heuristic is that of `Grid`; after a change of the
-cost of a cell of `m`, `set_cell( m , x , y )` sets the costs of the arcs that
-the cell can change, so that the change reaches the searches as changes of
-arcs (with 8 moves, `Cost` is a floating type). `gridworld( w , block , gen )`
-and `perturb( frac , blocks , gen )` build the gridworlds of the experiments
-of Koenig, Likhachev and Furcy
-(cf. [[54]](Z-bibliography.md#ref-54), section 7) and their changes. These have
-$51 \times 51$ cells, and either the arcs of cost 1 or 2 are drawn uniformly
-and a fraction of them is redrawn after each search (their figure 8), or the
-cells are blocked with probability 0.2 and some of them are blocked and freed
-after each search (their figure 9).
+`grid( w , h , c )` builds a four-connected gridworld, and `grid( m , moves , s
+, cut_corners )` the gridworld of the cells of a map `m` (a `GridMap`, or any
+type with its `width()`, `height()`, `cost( x , y )` and `min_cost()`) with 4
+or 8 moves, whose arcs cost as the moves of `Grid` below (the cost of the cell
+left, times $\sqrt{2}$ to a corner, $\infty$ to a blocked cell or through one)
+and whose heuristic is that of `Grid`; after a change of the cost of a cell of
+`m`, `set_cell( m , x , y )` sets the costs of the arcs that the cell can
+change, so that the change reaches the searches as changes of arcs (with 8
+moves, `Cost` is a floating type). `gridworld( w , block , gen )` and `perturb(
+frac , blocks , gen )` build the gridworlds of the experiments of Koenig,
+Likhachev and Furcy (cf. [[54]](Z-bibliography.md#ref-54), section 7) and their
+changes. These have $51 \times 51$ cells, and either the arcs of cost 1 or 2
+are drawn uniformly and a fraction of them is redrawn after each search (their
+figure 8), or the cells are blocked with probability 0.2 and some of them are
+blocked and freed after each search (their figure 9).
 
-The grids of [`Grid.h`][Grid.h] ([Chapter 14](14-domains.md#ch-14)) are event
-domains as well. After a change of the cost of a cell by `GridMap::set_cost()`,
-`Grid::cell_changed( x , y , old )` patches the moves around the cell and
-records the change of each move between two of the $3 \times 3$ cells around
-it, which are the only moves that the cell can change (the moves out of the
-cell, those into it and, unless the corners may be cut, the diagonals that cut
-it), at the costs that `for_each_successor` gives; then `drain_events()` hands
-them to the search. The heuristic must stay admissible as for
-`Grid::refresh()`, i.e., the new costs of the free cells must not go below the
-smallest cost of the map when the grid was built.
+The grids of [`Grid.h`][Grid.h] ([Chapter 14](14-domains.md#ch-14)) tell their
+changes as well. After a change of the cost of a cell by `GridMap::set_cost()`,
+`Grid::cell_changed( x , y , old )` patches the moves around the cell and tells
+the change of each move between two of the $3 \times 3$ cells around it, which
+are the only moves that the cell can change (the moves out of the cell, those
+into it and, unless the corners may be cut, the diagonals that cut it), at the
+costs that `for_each_successor` gives. The heuristic must stay admissible as
+for `Grid::refresh()`, i.e., the new costs of the free cells must not go below
+the smallest cost of the map when the grid was built.
 
 ### The typed modifications
 
-The events above are pulled by the search. The same changes are also pushed, at
-the moment they are made, to the searches attached to an *observable* domain,
-through the subjects of the typed modifications of ADS, as
-typed events declared in [`Modifications.h`][Modifications.h]:
+The changes are pushed, at the moment they are made, to the observers of an
+*observable* domain, through the subjects of the typed modifications of ADS, as
+typed events declared in [`ModelEvents.h`][ModelEvents.h], with the static
+effects and role of the events of ADS:
 
 ```cpp
-template< class State , class Cost >
-struct EdgeCostRaised : EdgeCostChanged< State , Cost > {};   // effect up
-template< class State , class Cost >
-struct EdgeCostLowered : EdgeCostChanged< State , Cost > {};  // effect down
+template< class State , class Cost >                          // effect up
+using EdgeCostRaised = ADS::mod::Raised< ADS::mod::Cost ,
+                                         ADS::mod::Arc< State > , Cost >;
+template< class State , class Cost >                          // effect down
+using EdgeCostLowered = ADS::mod::Lowered< ADS::mod::Cost ,
+                                           ADS::mod::Arc< State > , Cost >;
 template< class State > struct StateBlocked { State s; };
 template< class State > struct StateFreed { State s; };
 template< class State > struct GoalAdded : GoalChanged< State > {};
@@ -1454,7 +1456,10 @@ using DomainModifications = ADS::mod::list< EdgeCostRaised< State , Cost > ,
   TargetMoved< State > >;
 ```
 
-The direction of a change of cost is in the type, and not in a field, so that
+The changes of cost are those of ADS for the cost of an arc, with the arc
+$(u, v)$ in the field `h` and the costs in `from` and `to` (`edge_change( e )`
+gives the `EdgeCostChanged` of either). The direction of a change of cost is in
+the type, and not in a field, so that
 the repair of each direction is a function of its own (`on( const
 EdgeCostRaised & )` and `on( const EdgeCostLowered & )`), of which a search on
 a domain that declares `cost_changes` compiles only one. A state blocked or
@@ -1465,21 +1470,107 @@ it as parent, since after the change the domain no longer enumerates them).
 search backward of D$^*$ Lite moves its target and adds $h(a, b)$ to $k_m$,
 while the forward searches keep the start they were built with.
 
+Each event is told after its change, when everything that an observer may
+read of the domain (the moves that `for_each_successor` and
+`for_each_predecessor` give, the goals and the start) is already up to date,
+as in the subjects of ADS: a search attached outside a batch repairs at the
+moment the event arrives, reading the costs of the domain, and an event told
+before the change would make it compute the right-hand sides of the old costs.
+Hence `Grid::cell_changed()` patches the moves around the cell before it tells
+their changes, `DynamicGraph::set_goal()` updates the goals that `goals()`
+returns before it tells `GoalAdded` or `GoalRemoved`, and `set_start()` moves
+the start before it tells `TargetMoved`; within a batch the order does not
+matter, since the events reach the searches at its end.
+
 `DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >` hold the subject of the
-policy `Obs` of ADS in a `DomainSubject`, which a copy of the domain does not
-copy (the copy has no observers), and tell a change of cost by `tell_edge()`,
-which builds the event of its direction. With `ADS::NoObservers`, the default, the subject is an
-empty member and the test that guards each event is false at compile time, so
-that the domain compiles to its code without observers. With
-`ADS::Dynamic<>`, `subject().attach( s )` attaches a search, and a change that
-nobody wants costs the test of a mask. A batch, `auto b = ADS::batch( g )`,
-collects the events until its end and then sends their net effect by the
-coalescing of Ramalingam and Reps [[144]](Z-bibliography.md#ref-144), which
-the specialization of `ADS::mod::coalesce_traits` for the list above gives: the changes of one edge
-become one, from the cost before the first to the cost after the last, typed
-by its net direction and dropped if it changes nothing; a state blocked and
-freed, or a goal added and removed, cancel; and the moves of the target become
-one. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
+policy `Obs` of ADS in a `DomainSubject` ([`Modifications.h`][Modifications.h]),
+the `ADS::mod::SubjectMember` of that policy, which a copy of the domain does
+not copy (the copy has no observers), and tell a change of cost by
+`tell_edge()`, which builds the event of its direction. With
+`ADS::NoObservers`, the default, the subject is an empty member and the test
+that guards each event is false at compile time, so that the domain compiles
+to its code without observers. With `ADS::Dynamic<>`,
+`subject().attach( s )` attaches a search, and a change that nobody wants
+costs the test of a mask. A batch, `auto b = ADS::batch( g )`, collects the
+events until its end and then sends their net effect by the coalescing of
+Ramalingam and Reps [[144]](Z-bibliography.md#ref-144), which the
+specialization of `ADS::mod::coalesce_traits` for the list above writes on
+`ADS::mod::Pending` (the key of an event being its edge, its state, its goal
+or the target, within its run; see below): within a run, the changes of one
+edge become one, from the cost before the first to the cost after the last,
+typed by its net direction and dropped if it changes nothing; a state blocked
+and freed, or a goal added and removed, cancel; and the moves of the target
+become one. The list ends with
+`ADS::mod::Rebuilt`, the change of anything (as `Grid::refresh()` tells, which
+reads the whole map again): a batch drops the events before it, and each
+search, by its `on( Rebuilt )` (which never throws), searches again from
+scratch at its next `solve()`, as its `restart()` does; `LPAStar` makes the
+states reached before new at their next use, in $O(1)$.
+
+Consolidating the events by their key, as `ADS::mod::Pending` does, moves the
+later events of a key to the place of the first, and hence it is correct only
+where the events of different keys commute; elsewhere the events are kept in
+the order in which they arrive, as the solvers of a block-structured model
+process their modifications (first in, first out). The trait
+`domain_commutes< X , Y >` ([`Modifications.h`][Modifications.h]) says which
+kinds commute, as the strictest consumer, `HDLPAStar`, needs it: the changes
+of the edges among themselves, the goals among themselves, the moves of the
+target among themselves (they compose), and a state blocked or freed with any
+event (no search reads it, and its edges are told apart); not a change of an
+edge with one of a goal or a move of the target, which `HDLPAStar` applies
+later and on different workers, nor a goal with a move, which D$^*$ Lite turns
+into a goal removed and one added, nor `ADS::mod::Rebuilt` with anything. The
+key `CommutingRuns` ([`ModelEvents.h`][ModelEvents.h]) cuts the events into
+maximal runs of kinds that commute pairwise, at the cost of a test of a mask
+per event, and gives each event the number of its run with its key, so that
+`Pending` merges the events of a key only within a run and the runs keep
+their order: in a batch where an edge changes, a goal changes and the same
+edge changes again, the two changes of the edge stay apart, on the two sides
+of the goal. The trait is written as the commutation trait that ADS will
+offer to `Pending`, which it will then replace.
+
+The `EventLog< D >` of an observable domain `D` is the same consolidation
+kept online by one consumer:
+
+```cpp
+template< class D > class EventLog {
+ public:
+  explicit EventLog( D & d );                  // attached to d.subject()
+  ~EventLog();                                 // detached
+  template< class F > void drain_events( F && f );
+  [[nodiscard]] bool empty( void ) const;
+  };
+```
+
+The log is attached to the subject of the domain, whose policy must allow it
+(e.g., `ADS::Dynamic<>`), and keeps the changes of the edges and of the goals
+that it receives in a `Pending` keyed by `CommutingRuns`; `drain_events( f )`
+hands their net effect, as `EdgeCostChanged` and `GoalChanged`, in their
+order, and forgets them. It is the `EventSource` of the `take_events()` of the
+incremental searches, and it is the queue of its consumer, not of the domain:
+a domain with no observer keeps nothing, and two searches that take the
+changes of one domain later hold a log each. The states blocked and freed, the
+moves of the target and `ADS::mod::Rebuilt` are not kept, and a search that
+must see them is attached to the subject itself.
+
+The class of an event for a search in the sense `S` (`Sense::minimize` by
+default), `search_effects_v< E , S >`, is a set of the bits of
+`SearchEffect`: `bounds_kept` (the bounds held by a search stay valid),
+`bounds_may_drop`, `incumbent_dropped` (the solution kept may become worse or
+infeasible), `data_only` and `forget`. An event may declare it; otherwise it
+follows from its four effects and from the sense: the bounds are kept when
+the region does not grow and the objective does not move in the direction
+that improves (down in a minimization, up in a maximization), and the
+incumbent may be dropped when the region may shrink or the objective move in
+the direction that worsens, while `ADS::mod::Rebuilt` forgets everything.
+Hence a rise of a cost keeps the lower bounds and may drop the incumbent, a
+fall may drop the lower bounds, and a state freed (a region that grows) may
+drop them too. `search_effects_of( e , s )` gives the class of an event with
+the direction it carries at run time (`e.direction()`, e.g., a change of the
+objective known to rise), which a summary of a batch then uses in place of
+both directions. The events of the branch-and-bound declare theirs, but for
+the change of the objective (section 13.12), and the repairs of both read
+it. `LPAStar`, `DStarLite`, `HDLPAStar` and `HDDStarLite` are observers of
 these events; hence an episode is, for the caller, a batch of changes on the
 domain followed by `solve()` on each search attached to it. The
 `GraphReplanner` of the Python package keeps one of these searches on a
@@ -1595,7 +1686,7 @@ class LPAStar {
   explicit LPAStar( const D & domain , const SearchOptions & options = {} );
   [[nodiscard]] SolutionT solve( void );
   void edge_changed( const State & u , const State & v , Cost from , Cost to );
-  template< class E > void take_events( E & d ) requires EventDomain< E >;
+  template< class E > void take_events( E & d ) requires EventSource< E >;
   void update( const State & v );
   void goal_changed( const State & t , bool added );
   void shift_keys( Cost delta );
@@ -1605,16 +1696,16 @@ class LPAStar {
 The first `solve()` is a search from scratch. Then the caller changes the costs
 in the domain, which `LPAStar` reads and does not copy, and it reports each
 change by `edge_changed( u , v , from , to )` (lines 16 to 18), or all of them
-by `take_events()` on an `EventDomain`, and each goal added or removed by
-`goal_changed()`. The next `solve()` repairs the search and returns the
-shortest path with the new costs, with `bound` equal to its cost. The changes
-of one edge are reported once, from the cost before the first to the cost after
-the last, after all of them are made in the domain. When the old costs are not
-known (e.g., after `Grid::refresh()`, on the $3 \times 3$ cells around each
-cell changed), one uses `update( v )`, which recomputes $\mathrm{rhs}(v)$ over
-all the predecessors. The start is the initial state of the domain when the
-`LPAStar` is built, and the constructor refuses a weight other than 1. The
-costs have to be positive, as in [Theorem
+by `take_events()` on the `EventLog` of the domain, and each goal added or
+removed by `goal_changed()`. The next `solve()` repairs the search and returns
+the shortest path with the new costs, with `bound` equal to its cost. The
+changes of one edge are reported once, from the cost before the first to the
+cost after the last, after all of them are made in the domain. When the old
+costs are not known (e.g., after `Grid::refresh()`, on the $3 \times 3$ cells
+around each cell changed), one uses `update( v )`, which recomputes
+$\mathrm{rhs}(v)$ over all the predecessors. The start is the initial state of
+the domain when the `LPAStar` is built, and the constructor refuses a weight
+other than 1. The costs have to be positive, as in [Theorem
 6.20](06-bounded-suboptimal.md#thm-6-20), which excludes, e.g., the life costs
 of the grids (0 on the row 0). With real costs, line 5 compares the keys by
 `lpa_below()`, which also takes as below $[B + k_m; B]$ a key whose first
@@ -1766,13 +1857,15 @@ class DStarLite {
              const SearchOptions & options = {} );
   [[nodiscard]] SolutionT solve( void );      // path.front() is the robot
   void edge_changed( const State & u , const State & v , Cost from , Cost to );
-  void take_events( void ) requires EventDomain< D >;
+  template< class E > void take_events( E & d ) requires EventSource< E >;
   void move_to( const State & r );
   [[nodiscard]] const State & robot( void ) const;
   };
 ```
 
-The call `move_to( r )` moves the robot from $a$ to $r$: it removes the goal
+The call `take_events( log )` takes the changes of the edges of `D` from its
+`EventLog`, reversed, and `move_to( r )` moves the robot from $a$ to $r$: it
+removes the goal
 $a$, adds the goal $r$, and calls `shift_keys( h(a, r) )`. The latter adds the
 estimate of the move to $k_m$, and it makes each state compute its $h$ again at
 its next use, by a version of the heuristic kept in the search and in each
@@ -1872,7 +1965,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:903-915`][HDLPAStar.h:903-915]).
+state is then frozen ([`HDLPAStar.h:949-961`][HDLPAStar.h:949-961]).
 
 ### The interface
 
@@ -1888,7 +1981,7 @@ class HDLPAStar {
   [[nodiscard]] SolutionT solve( void );
   void edge_changed( const State & u , const State & v , Cost from , Cost to );
   void goal_changed( const State & t , bool added );
-  template< class E > void take_events( E & d ) requires EventDomain< E >;
+  template< class E > void take_events( E & d ) requires EventSource< E >;
   void shift_keys( Cost delta );
   void restart( void ) noexcept;
   [[nodiscard]] std::uint32_t max_raises( void ) const;
@@ -1903,10 +1996,18 @@ underconsistent expansions of one state in the last episode. The distribution
 ([Chapter 9](09-hash-distributed.md#ch-9)) must give each state always the same
 owner, which a `static_assert` checks against the distributions that change it.
 The queue `Queue` of each worker is `LPADefaultQueue`, i.e., `LPABuckets` for
-integer costs and `LPAHeap` otherwise. With an `EventDomain` that declares
+integer costs and `LPAHeap` otherwise. With a domain that declares
 `CostChanges::decrease_only` (or `increase_only`), `edge_changed()` refuses a
 change of the other direction, and the repair of that direction is compiled
-out. The options `HDLPAOptions` derive from the `ParallelOptions`
+out. The changes told between two calls of `solve()` are kept in the order in
+which they were told and are not merged by edge: the changes of the goals (the
+moves of the target of `HDDStarLite`) are interleaved with those of the edges,
+and merging the changes of an edge into the place of the first would apply a
+later one before a change of a goal told before it (merged so, the audit of
+the tests finds a right-hand side that is not exact). For the same reason, a
+batch of an observable domain and an `EventLog` merge the changes of an edge
+only within a run of events that commute (section 6.8). The options
+`HDLPAOptions` derive from the `ParallelOptions`
 of [§8.1](08-shared-memory.md#sec-8-1), i.e., the number of workers, the size
 of the batches of the messages, the period of the flushes and the seed (which
 places $t^*$), and from
@@ -2118,7 +2219,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1152-1219`][HDLPAStar.h:1152-1219]). We remark that the window
+([`HDLPAStar.h:1198-1265`][HDLPAStar.h:1198-1265]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2205,11 +2306,14 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1359-1397`][HDLPAStar.h:1359-1397]). A repair
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1443-1480`][HDLPAStar.h:1443-1480]). A repair
 that expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped
 and restarted; the workers check the expansions of all of them at each flush of
 their outboxes; before the first restart $\hat S$ is unknown, and no budget
-applies.
+applies. The choice is a recompute policy of ADS (the concept
+`ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as the
+events and $\hat S$ as the work of a computation from scratch, its
+`abandon()` is the budget, and its `record()` of a restart updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2487,8 +2591,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:201-204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L201-L204
-[AStar.h:241-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L241-L251
+[AStar.h:245-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L245-L248
+[AStar.h:288-301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L288-L301
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2498,16 +2602,17 @@ heuristic is computed once per state stored.
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:561-581]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L561-L581
+[HDAStar.h:603-642]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L603-L642
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1152-1219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1152-L1219
-[HDLPAStar.h:1359-1397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1359-L1397
-[HDLPAStar.h:903-915]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L903-L915
+[HDLPAStar.h:1198-1265]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1198-L1265
+[HDLPAStar.h:1443-1480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1443-L1480
+[HDLPAStar.h:949-961]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L949-L961
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h
 [LPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/LPAStar.h
+[ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
 [Modifications.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Modifications.h
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h

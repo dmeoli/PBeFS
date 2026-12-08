@@ -182,28 +182,31 @@ namespace PBeFS_di_unipi_it
  * repair and \f$ S \f$ the restart, i.e., at most
  * \f$ ( 1 + \beta ) \max( 1 , 1 / \beta ) \min( R , S ) \f$ (with beta = 1,
  * the deterministic bound 2 of ski rental). The means weigh the last value by
- * mean_weight. The policies repair and restart always do that. freeze is the
- * rule of phase 1: Freeze::all holds back every state expanded underconsistent
- * in the episode until phase 2, so that none is expanded underconsistent
- * twice; Freeze::raised_parent only those whose parent has been expanded
- * underconsistent too, which ends as well, since a state is lowered in phase 1
- * only through a parent not yet raised, and expands fewer states. window, if
- * not negative (0 by default), is the first width \f$ \Delta \f$ of a window
- * on the least key: each worker publishes the least first key of its eligible
- * states, and expands a state only if its first key is at most
- * \f$ k_{\min} + \Delta \f$, \f$ k_{\min} \f$ the least of those published; a
- * worker held back stays active, \f$ \Delta \f$ doubles (from the least of 1
- * and the costs of the edges seen, if 0) after 65 polls held back in a row and
- * shrinks by a quarter, down to window, at each expansion of a state already
- * expanded in the episode, so that the workers stay near the order of LPA* and
- * expand fewer states again (with one worker there is no window). coalesce
- * merges in the outbox of a worker the Relax messages for one state by the
- * least value, as long as no Invalidate for it lies between them (the
- * policy CoalesceBy of the mailbox of ADS, for the states that
- * std::hash hashes; lemma 4 of the page of theory). audit checks the
- * invariants of the search at the end of every phase (theorems 1 to 4),
- * and makes solve() throw std::logic_error if one fails; it is on by
- * default in the builds without NDEBUG. */
+ * mean_weight. The policies repair and restart always do that. The choice
+ * is made by a recompute policy of ADS [see ADS::ReoptPolicy], whose
+ * events are the changes that matter, whose work of a computation from
+ * scratch is \f$ \hat S \f$ and which records the expansions of each
+ * restart. freeze is the rule of phase 1: Freeze::all holds back every state
+ * expanded underconsistent in the episode until phase 2, so that none is
+ * expanded underconsistent twice; Freeze::raised_parent only those whose
+ * parent has been expanded underconsistent too, which ends as well, since a
+ * state is lowered in phase 1 only through a parent not yet raised, and
+ * expands fewer states. window, if not negative (0 by default), is the first
+ * width \f$ \Delta \f$ of a window on the least key: each worker publishes the
+ * least first key of its eligible states, and expands a state only if its
+ * first key is at most \f$ k_{\min} + \Delta \f$, \f$ k_{\min} \f$ the least
+ * of those published; a worker held back stays active, \f$ \Delta \f$ doubles
+ * (from the least of 1 and the costs of the edges seen, if 0) after 65 polls
+ * held back in a row and shrinks by a quarter, down to window, at each
+ * expansion of a state already expanded in the episode, so that the workers
+ * stay near the order of LPA* and expand fewer states again (with one worker
+ * there is no window). coalesce merges in the outbox of a worker the Relax
+ * messages for one state by the least value, as long as no Invalidate for it
+ * lies between them (the policy CoalesceBy of the mailbox of ADS, for the
+ * states that std::hash hashes; lemma 4 of the page of theory). audit checks
+ * the invariants of the search at the end of every phase (theorems 1 to 4),
+ * and makes solve() throw std::logic_error if one fails; it is on by default
+ * in the builds without NDEBUG. */
 
 //! [bounded-suboptimal-sig-incremental]
 struct IncrementalOptions {
@@ -261,6 +264,48 @@ namespace detail {
   using type = LPABuckets< T , Cost >;
   };
 
+ /// the choice of an episode of HDLPAStar as a recompute policy of ADS
+ /// [see ADS::ReoptPolicy and IncrementalOptions]: the events are the
+ /// changes that matter, the work of a scratch is the mean of the
+ /// expansions of the restarts, predicted the expansions that the repair is
+ /// predicted to cost, and record() of a restart updates that mean
+ struct incremental_reopt {
+  using P = IncrementalOptions::Policy;
+  P policy;                                     ///< the choice
+  double rho , gamma , beta , weight;           ///< of the options
+  double mean = 0;                              ///< of the restarts
+  double predicted = 0;                         ///< of the repair
+
+  explicit incremental_reopt( const IncrementalOptions & o )
+   : policy( o.policy ) , rho( o.rho ) , gamma( o.gamma ) , beta( o.beta ) ,
+     weight( o.mean_weight ) {}
+
+  /// whether to restart
+  [[nodiscard]] bool scratch( const ADS::ReoptStats & s ) const {
+   if( policy == P::restart )
+    return( true );
+   if( ( policy == P::repair ) || ( s.lastScratch <= 0 ) )
+    return( false );
+   if( double( s.events ) > rho * s.lastScratch )
+    return( true );
+   return( predicted > gamma * s.lastScratch );
+   }
+
+  /// whether to stop a repair that expanded w states
+  [[nodiscard]] bool abandon( const ADS::ReoptStats & s , double w ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) &&
+           ( w > beta * s.lastScratch ) );
+   }
+
+  /// the mean of the restarts, after one of w expansions
+  void record( int outcome , double w ) {
+   if( outcome == ADS::Reopt::SCRATCH )
+    mean = mean > 0 ? ( 1 - weight ) * mean + weight * w : w;
+   }
+  };
+
+ static_assert( ADS::ReoptPolicy< incremental_reopt > );
+
  }  // end( namespace detail )
 
 /// LPABuckets for integer costs, LPAHeap otherwise
@@ -275,7 +320,7 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
 /// parallel by the owners of the states
 /** The use is that of LPAStar: the first solve() searches from scratch, the
  * caller changes the Domain and tells each change by edge_changed() and
- * goal_changed() (or take_events() for an EventDomain), and the next
+ * goal_changed() (or take_events() on an EventLog), and the next
  * solve() repairs the search, or restarts it [see IncrementalOptions]; the
  * changes of one edge are told once, from the cost before the first to the
  * cost after the last. shift_keys() adds to \f$ k_m \f$ and tells that the
@@ -326,7 +371,8 @@ class HDLPAStar {
 
  HDLPAStar( const D & domain , const Dist & dist ,
             const HDLPAOptions & options = {} )
-  : f_domain( domain ) , f_dist( dist ) , f_options( options ) {
+  : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
+    f_reopt( options ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "HDLPAStar: no weight" ) );
   f_options.normalize();
@@ -468,10 +514,11 @@ class HDLPAStar {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// edge_changed() and goal_changed() for each event of the EventDomain d
+ /// edge_changed() and goal_changed() for each event of the EventSource d
+ /// (an EventLog of the Domain), in the order of d
 
  template< class E >
- void take_events( E & d ) requires EventDomain< E > {
+ void take_events( E & d ) requires EventSource< E > {
   d.drain_events( [ & ]( const auto & e ) {
    if constexpr( requires { e.from; } )
     edge_changed( e.u , e.v , e.from , e.to );
@@ -488,14 +535,14 @@ class HDLPAStar {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a fall of the cost of an edge [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a goal added [see on( EdgeCostRaised )]
@@ -505,6 +552,14 @@ class HDLPAStar {
  /// a goal removed [see on( EdgeCostRaised )]
 
  void on( const GoalRemoved< State > & e ) { goal_changed( e.t , false ); }
+
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & ) noexcept {
+  v_events.clear();
+  restart();
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
@@ -1229,7 +1284,7 @@ class HDLPAStar {
         const std::uint64_t all = f_a.f_spent.fetch_add(
          spent , std::memory_order_relaxed ) + spent;
         spent = 0;
-        if( double( all ) > f_a.f_budget ) {
+        if( f_a.f_reopt.abandon( f_a.f_rstats , double( all ) ) ) {
          f_a.f_aborted.store( true , std::memory_order_relaxed );
          mail.stop();
          }
@@ -1332,16 +1387,19 @@ class HDLPAStar {
     const Cost b = f_B.load( std::memory_order_relaxed );
     const bool rose = f_target_rose || ( f_B_end < b );
     f_target_rose = false;
-    if( f_fresh || decide_restart( up + down ) )
+    f_rstats = ADS::ReoptStats{};
+    f_rstats.events = std::size_t( up + down );
+    f_rstats.effects = ( up > 0 ? ADS::mod::effect::up : 0u ) |
+                       ( down > 0 ? ADS::mod::effect::down : 0u );
+    f_rstats.byEffect = { 0 , 0 , std::size_t( up ) , std::size_t( down ) };
+    f_rstats.lastScratch = f_reopt.mean;
+    if( f_fresh || decide_restart() )
      next = Stage::restart;
     else
      if( ( up > 0 ) || rose )
       next = Stage::phase1;
      else
       next = Stage::phase2;
-    f_budget = ( f_S > 0 ) && ( f_options.policy ==
-                                IncrementalOptions::Policy::adaptive )
-               ? f_options.beta * f_S : HUGE_VAL;
     break;
     }
    case( Stage::phase1 ):
@@ -1394,16 +1452,9 @@ class HDLPAStar {
   return( n );
   }
 
- // whether the changes that matter, n of them, and the prediction of the
- // repair ask for a restart [see IncrementalOptions]
- bool decide_restart( std::uint64_t n ) {
-  using P = IncrementalOptions::Policy;
-  if( f_options.policy == P::restart )
-   return( true );
-  if( ( f_options.policy == P::repair ) || ( f_S <= 0 ) )
-   return( false );
-  if( double( n ) > f_options.rho * f_S )
-   return( true );
+ // whether the changes that matter and the prediction of the repair ask
+ // for a restart [see IncrementalOptions and detail::incremental_reopt]
+ bool decide_restart( void ) {
   double r = 0;
   for( std::size_t b = 0 ; b < 8 ; ++b ) {
    std::uint64_t c = 0;
@@ -1412,7 +1463,8 @@ class HDLPAStar {
    v_heads[ b ] = c;
    r += double( c ) * f_r[ b ];
    }
-  return( r > f_options.gamma * f_S );
+  f_reopt.predicted = r;
+  return( f_reopt.scratch( f_rstats ) );
   }
 
  // the means of the restarts and of the repairs, after an episode of e
@@ -1420,7 +1472,7 @@ class HDLPAStar {
  void learn( std::uint64_t e , std::uint64_t r ) {
   const double w = f_options.mean_weight;
   if( f_restarted ) {
-   f_S = f_S > 0 ? ( 1 - w ) * f_S + w * double( r ) : double( r );
+   f_reopt.record( ADS::Reopt::SCRATCH , double( r ) );
    return;
    }
   std::uint64_t h = 0;
@@ -1581,7 +1633,7 @@ class HDLPAStar {
  alignas( cache_line ) std::atomic< std::uint64_t > f_spent{ 0 };
                                               ///< expansions of the repair
  std::atomic< bool > f_aborted{ false };              ///< repair stopped
- double f_budget = HUGE_VAL;                          ///< of the repair
+ ADS::ReoptStats f_rstats;                             ///< of the episode
  Cost f_B_end = infinite_cost< Cost >();              ///< B at the last end
  Cost f_km = Cost( 0 );                               ///< k_m
  std::uint32_t f_hv = 0;                              ///< version of h
@@ -1593,7 +1645,7 @@ class HDLPAStar {
  std::uint64_t f_batches = 0;                         ///< of the episode
  std::uint64_t f_merged = 0;                          ///< of the episode
  std::uint64_t f_phases = 0;                          ///< of the episode
- double f_S = 0;                              ///< mean of the restarts
+ detail::incremental_reopt f_reopt;           ///< repair or restart
  double f_r[ 8 ] = {};                        ///< expansions per head
  std::uint64_t v_heads[ 8 ] = {};             ///< heads by bucket
  std::string f_audit_error;                   ///< the first failure
@@ -1657,10 +1709,15 @@ class HDDStarLite {
   f_s.edge_changed( v , u , from , to );
   }
 
- /// edge_changed() for each event of D
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of D), whose goals are not those of the robot
 
- void take_events( void ) requires EventDomain< D > {
-  f_s.take_events( f_r );
+ template< class E >
+ void take_events( E & d ) requires EventSource< E > {
+  d.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    edge_changed( e.u , e.v , e.from , e.to );
+   } );
   }
 
  /// the observer of the observable D [see Modifications.h]: the changes
@@ -1669,19 +1726,24 @@ class HDDStarLite {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the robot moved [see on( EdgeCostRaised )]
 
  void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & e ) noexcept { f_s.on( e ); }
 
  /// the most underconsistent expansions of one state in the last episode
  /// [see HDLPAStar::max_raises()]

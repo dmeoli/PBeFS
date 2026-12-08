@@ -334,8 +334,8 @@ class LPABuckets {
  * move of the robot stay lower bounds once \f$ k_m \f$ grows by the
  * estimate of the move [see Koenig and Likhachev, IEEE T-RO 2005, figure
  * 5, line {30''}].
- * The events of D are handed with their edges reversed; the hashes, the
- * features, the abstract states and the perfect hash are those of D. This
+ * The hashes, the features, the abstract states and the perfect hash are
+ * those of D. This
  * is the search space of D* Lite [see DStarLite]. */
 
 template< class D >
@@ -404,17 +404,6 @@ class RobotDomain {
    } );
   }
 
- /// the edge events of D since the last call, reversed
-
- template< class F >
- void drain_events( F && f ) requires EventDomain< D > {
-  f_d->drain_events( [ & ]( const auto & e ) {
-   if constexpr( requires { e.from; } )
-    f( EdgeCostChanged< state_type , cost_type >{ e.v , e.u , e.from ,
-                                                  e.to } );
-   } );
-  }
-
  /// the number of features of D
 
  [[nodiscard]] std::size_t num_features( void ) const
@@ -471,7 +460,8 @@ class RobotDomain {
 /** The first solve() is a search from scratch; then the caller changes the
  * costs of some edges in the Domain (which LPAStar reads, and does not
  * copy), tells LPAStar of each change by edge_changed( u , v , from , to )
- * (or, for an EventDomain, by take_events() on the Domain), and of each
+ * (or by take_events() on an EventLog of the Domain, or by its on() when
+ * attached to the subject of an observable Domain), and of each
  * goal added or removed by goal_changed(), and the next solve() repairs the
  * search and returns the shortest path with the new costs. The changes of
  * one edge are told once, from the cost before the first to the cost after
@@ -544,6 +534,8 @@ class LPAStar {
    f_run = & f_obs.get( "LPAStar" );
    f_run->on_start( 1 );
    }
+  if( f_rebuilt )
+   restart();
   compute();
   if( f_limit_hit )
    sol.status = Status::node_limit;
@@ -589,7 +581,7 @@ class LPAStar {
  {
   if( from == to )
    return;
-  LNode * un = f_table.find( u , f_domain.hash( u ) );
+  LNode * un = cur( f_table.find( u , f_domain.hash( u ) ) );
   if( to < from ) {
    if( ! un || ( un->g == infinite_cost< Cost >() ) )
     return;
@@ -602,17 +594,18 @@ class LPAStar {
     }
    return;
    }
-  LNode * vn = f_table.find( v , f_domain.hash( v ) );
+  LNode * vn = cur( f_table.find( v , f_domain.hash( v ) ) );
   if( vn && un && ( vn->parent == un ) )
    update_vertex( vn );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// edge_changed() for each event of the EventDomain d, and goal_changed()
- /// for each goal added or removed
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of the Domain), and goal_changed() for each goal added or
+ /// removed, in the order of d
 
  template< class E >
- void take_events( E & d ) requires EventDomain< E > {
+ void take_events( E & d ) requires EventSource< E > {
   d.drain_events( [ & ]( const auto & e ) {
    if constexpr( requires { e.from; } )
     edge_changed( e.u , e.v , e.from , e.to );
@@ -634,7 +627,7 @@ class LPAStar {
 
  void goal_changed( const State & t , bool added ) {
   LNode * n = added ? node( t , Cost( f_domain.heuristic( t ) ) )
-                    : f_table.find( t , f_domain.hash( t ) );
+                    : cur( f_table.find( t , f_domain.hash( t ) ) );
   if( ! n || ( n->goal == added ) )
    return;
   if( added && ( n->gid < 0 ) ) {
@@ -650,6 +643,33 @@ class LPAStar {
    }
   enqueue( n );
   }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// forgets the last search, so that the next solve() searches from
+ /// scratch with the current costs: in O(1), each state reached before
+ /// being made new (g = rhs = ∞, no parent, h and goal read again) at its
+ /// next use
+
+ void restart( void ) {
+  f_rebuilt = false;
+  ++f_gen;
+  ++f_hv;
+  f_u.clear();
+  f_mu.clear();
+  f_gu.clear();
+  v_goals.clear();
+  v_touched.clear();
+  f_km = Cost( 0 );
+  const State s0 = f_domain.initial_state();
+  f_start = node( s0 , Cost( f_domain.heuristic( s0 ) ) );
+  f_start->rhs = Cost( 0 );
+  enqueue( f_start );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// anything of the Domain may have changed: restart() at the next solve()
+
+ void on( const ADS::mod::Rebuilt & ) noexcept { f_rebuilt = true; }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
@@ -669,14 +689,14 @@ class LPAStar {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a goal added [see on( EdgeCostRaised )]
@@ -712,6 +732,7 @@ class LPAStar {
   Cost g0;                                        // g before the solve()
   LNode * parent;
   std::uint32_t hv;                               // the version of h
+  std::uint32_t gen;                              // ... of the search
   int gid;                                        // the index of a goal
   bool inq;
   bool goal;
@@ -743,13 +764,33 @@ class LPAStar {
                                                [ & ] {
    LNode * x = f_pool.allocate();
    *x = LNode{ s , infinite_cost< Cost >() , infinite_cost< Cost >() , h ,
-               Key{} , Cost() , nullptr , f_hv , -1 , false ,
+               Key{} , Cost() , nullptr , f_hv , f_gen , -1 , false ,
                bool( f_domain.is_goal( s ) ) , false };
    return( x );
    } );
-  if( fresh && n->goal ) {
+  if( ! fresh )
+   return( cur( n ) );
+  if( n->goal ) {
    n->gid = int( v_goals.size() );
    v_goals.push_back( n );
+   }
+  return( n );
+  }
+
+ // n, made new (g = rhs = ∞, no parent, h and goal read again) if it was
+ // reached before the last restart() [see restart()]
+ LNode * cur( LNode * n ) {
+  if( n && ( n->gen != f_gen ) ) {
+   n->g = n->rhs = infinite_cost< Cost >();
+   n->parent = nullptr;
+   n->inq = n->touched = false;
+   n->gen = f_gen;
+   n->goal = bool( f_domain.is_goal( n->state ) );
+   n->gid = -1;
+   if( n->goal ) {
+    n->gid = int( v_goals.size() );
+    v_goals.push_back( n );
+    }
    }
   return( n );
   }
@@ -798,7 +839,7 @@ class LPAStar {
    n->parent = nullptr;
    f_domain.for_each_predecessor( n->state , [ & ]( const State & t ,
                                                     Cost c ) {
-    LNode * p = f_table.find( t , f_domain.hash( t ) );
+    LNode * p = cur( f_table.find( t , f_domain.hash( t ) ) );
     if( ! p )
      return;
     const Cost x = add_cost( p->g , c );
@@ -919,6 +960,8 @@ class LPAStar {
  SearchStats f_st;                                   ///< the counters
  Cost f_km = Cost( 0 );                              ///< k_m
  std::uint32_t f_hv = 0;                             ///< version of h
+ std::uint32_t f_gen = 0;                            ///< ... of the search
+ bool f_rebuilt = false;                             ///< restart() to do
  bool f_limit_hit = false;                           ///< the limit is hit
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  Observer * f_run = nullptr;               ///< the observer of a solve()
@@ -978,10 +1021,15 @@ class DStarLite {
   f_lpa.edge_changed( v , u , from , to );
   }
 
- /// edge_changed() for each event of D
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of D), whose goals are not those of the robot
 
- void take_events( void ) requires EventDomain< D > {
-  f_lpa.take_events( f_r );
+ template< class E >
+ void take_events( E & d ) requires EventSource< E > {
+  d.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    edge_changed( e.u , e.v , e.from , e.to );
+   } );
   }
 
  /// the observer of the observable D [see Modifications.h]: the changes
@@ -990,19 +1038,28 @@ class DStarLite {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the robot moved [see on( EdgeCostRaised )]
 
  void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// anything of the Domain may have changed: the next solve() searches
+ /// from scratch [see LPAStar::restart()]
+
+ void on( const ADS::mod::Rebuilt & e ) noexcept { f_lpa.on( e ); }
+
+ /// forgets the last search [see LPAStar::restart()]
+
+ void restart( void ) { f_lpa.restart(); }
 
  /// moves the robot to r
 

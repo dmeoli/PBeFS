@@ -1162,7 +1162,7 @@ class HDGBFS {
   void insert( const Msg & m , std::uint64_t h ) {
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     NodeT * y = f_pool.allocate();
-    *y = NodeT{ m.s , m.g , m.h , m.parent , false , false , m.o.op ,
+    *y = NodeT{ m.s , m.g , m.h , m.parent , false , false , m.o.op , false ,
                 m.key };
     return( y );
     } );

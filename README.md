@@ -239,10 +239,11 @@ grid cell its free neighbors at the cost of leaving them, and those of a graph
 node its arcs reversed, kept apart. Finally, `DynamicGraph.h` holds a directed
 graph whose arc costs, blocked nodes and goals change, with the gridworlds of
 the experiments of Koenig, Likhachev and Furcy [[54]](#ref-54) and their
-changes. An `EventDomain` (as `Grid` and `DynamicGraph`) reports each change of
-the cost of an edge with the cost before and after it, coalesced per edge, as
+changes. `Grid` and `DynamicGraph` tell each change of the cost of an edge,
+with the cost before and after it, to the observers of their subject, as
 Ramalingam and Reps [[144]](#ref-144) report insertions and deletions as
-changes from and to $\infty$.
+changes from and to $\infty$, and keep no record of them; the `EventLog` of a
+search keeps them for it, coalesced per edge between two changes of a goal.
 
 ## The algorithms
 
@@ -614,7 +615,7 @@ the Dynamic Potential Search of Gilon, Felner and Stern [[53]](#ref-53)
 Last, `LPAStar` (`LPAStar.h`) is the Lifelong Planning A* of Koenig, Likhachev
 and Furcy [[54]](#ref-54). The caller changes the costs of some edges in the
 domain and reports each change with its old and new cost (`edge_changed()`, or
-`take_events()` of an `EventDomain`; `update( v )` when the old cost is not
+`take_events()` of an `EventLog`; `update( v )` when the old cost is not
 known). Then `solve()` repairs the previous search instead of starting anew. A
 decrease costs $O(1)$, an increase a scan of the predecessors only where the
 edge was the one of the parent, and the test of the end $O(1)$ whatever the
@@ -1431,13 +1432,18 @@ problems. A state packs the values of the variables into an array of W words of
 64 bits (`Planning< W >`), each variable in a field of the bits its range needs
 and none across two words. Successors are enumerated by a decision tree over
 the variables, as the successor generator of Fast Downward does, and the costs
-are those of the operators, or 1 for a task without metric.
+are those of the operators, or 1 for a task without metric. The successors may
+also come without their heuristic (the domain is a `DeferredOperatorDomain`),
+and A* then computes it only for the states that it has not stored yet, or,
+as the lazy A* of Tolpin et al. [[216]](#ref-216) (`lazy_heuristic`), only
+for those that it selects.
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:
 
 - the $h^{\max}$ of Bonet and Geffner [[135]](#ref-135);
-- the landmark-cut heuristic of Helmert and Domshlak [[136]](#ref-136);
+- the landmark-cut heuristic of Helmert and Domshlak [[136]](#ref-136), with
+  the tie breaking of Lauer and Fickert [[217]](#ref-217);
 - a pattern database of a projection of the task onto a set of variables (by
   default the goal variables and then their parents in the causal graph, as
   long as the abstract space has at most $2^{16}$ states), computed once by a
@@ -2343,3 +2349,7 @@ at the University of Pisa.
 <a id="ref-214"></a>[214] C.-M. Li, H. Jiang and F. Manyà, [*On minimization of the number of branches in branch-and-bound algorithms for the maximum clique problem*](https://doi.org/10.1016/j.cor.2017.02.017), Computers & Operations Research 84, 1-15, 2017.
 
 <a id="ref-215"></a>[215] P. San Segundo, F. Furini, D. Álvarez and P. M. Pardalos, [*CliSAT: a new exact algorithm for hard maximum clique problems*](https://doi.org/10.1016/j.ejor.2022.10.028), European Journal of Operational Research 307(3), 1008-1025, 2023.
+
+<a id="ref-216"></a>[216] D. Tolpin, T. Beja, S. E. Shimony, A. Felner and E. Karpas, [*Towards rational deployment of multiple heuristics in A\**](https://www.ijcai.org/Abstract/13/106), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 674-680, 2013.
+
+<a id="ref-217"></a>[217] P. Lauer and M. Fickert, [*Beating LM-cut with LM-cut: quick cutting and practical tie breaking for the precondition choice function*](https://icaps20subpages.icaps-conference.org/wp-content/uploads/2020/10/proceedings-2.pdf#page=13), Proceedings of the Workshop on Heuristics and Search for Domain-Independent Planning (HSDIP) 12, 9-15, 2020.

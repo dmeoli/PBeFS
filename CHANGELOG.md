@@ -9,6 +9,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- EventLog< D >, the changes of the edges and of the goals of an observable
+  Domain kept by one consumer: an observer attached to the subject of D,
+  which consolidates them as a batch does and hands them in their order to
+  the take_events() of LPAStar, DStarLite, HDLPAStar and HDDStarLite (the
+  concept EventSource); domain_commutes< X , Y >, the trait of the events
+  of a Domain that commute, and CommutingRuns, the key of ADS::mod::Pending
+  by which the events of one key are merged only within a maximal run of
+  events that commute, at the cost of a test of a mask per event; the
+  checks of incremental.cpp that a batch and a log keep a change of an arc
+  after the change of a goal or the move of the robot told before it, on
+  random batches against a plain FIFO consolidation, with the four
+  searches against A*; sections 6.8 and 6.9 of the manual
+- BBObjectiveChanged::shift, a constant correction of every node
+  concerned, which two changes of the whole objective merge by a sum with
+  no allocation; section 13.12 of the manual
+- the lazy A* of Tolpin et al. (IJCAI 2013), SearchOptions::lazy_heuristic:
+  on a DeferredDomain, A* stores a new state with the larger of its cheap
+  heuristic (the concept CheapHeuristicDomain, cheap_heuristic()) and of
+  f of the parent less its g, marked by the field cheap of the nodes (in
+  their padding), and computes the heuristic when it selects the state,
+  putting it back in OPEN if its key grows, and HDA* likewise at the owner
+  of each state, the successors traveling with f of the parent less their
+  g; the test planning compares it with A* on four tasks and checks HDA*,
+  and sections 1.5, 2.3 and 9.2 of the manual say so
+- the concepts DeferredOperatorDomain (the successors without their
+  heuristic, with their operators and without the move back) and
+  DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and
+  heuristic_or_dead() for any Domain; Planning is both, and A* on a
+  DeferredDomain computes the heuristic only for the states not yet in
+  CLOSED (the counter evaluated), storing a dead end closed, with the same
+  expansions, as HDA* does at the owner of each state; lazy GBFS keeps the
+  operators and drops the dead ends on such a domain, and path_cost() of
+  Planning no longer evaluates the states of the path; the test planning
+  checks the evaluations of A* with LM-cut and of HDA*, and sections 1.5,
+  2.3, 9.2 and 16.3 of the manual say so
+- the heuristic `external` of a Planning domain, given by the function
+  PlanningOptions::external of the values of the variables of a state, so
+  that a program gives the search a heuristic of its own; the test planning
+  checks that LM-cut given that way has the plan and the expansions of
+  LM-cut, and section 16.3 of the manual says so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash
@@ -97,6 +137,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the random graphs with each bound, from the initial clique too, and the
   nodes of brock200_1; section 13.20 of the manual, with Lemma 13.42 (the
   later statements of chapter 13 renumbered)
+- core/ModelEvents.h, the events of a model for the searches attached to it:
+  the events of an observable Domain (EdgeCostRaised, EdgeCostLowered,
+  StateBlocked, StateFreed, GoalAdded, GoalRemoved, TargetMoved, with
+  EdgeCostChanged and GoalChanged, before in astar/Modifications.h and
+  astar/Domain.h, which include it), ending with ADS::mod::Rebuilt (the
+  change of anything, which Grid::refresh() tells and after which each
+  search starts from scratch, LPAStar and DStarLite by a restart() in O(1)),
+  and their class for a search in the sense S, search_effects_v< E , S > of
+  the bits of SearchEffect (bounds kept, bounds that may drop, incumbent
+  dropped, data only, forget), declared by an event or following from its
+  four effects of ADS and from the sense (Sense, before in
+  bnb/BranchAndBound.h), and search_effects_of( e , s ), which reads the
+  direction of an event that carries one; the events of a B&B problem
+  declare their effects, role and class, and BBBatch::restricting() reads
+  it; the rule by which the events are consolidated by key only where those
+  of different keys commute; sections 6.8 and 13.12 of the manual
+- BBModifications< Node , V >, the list of ADS of the events of a B&B
+  problem, of which BBModification is the variant; BasicKnapsack< V , Obs >,
+  BasicMaxClique< Obs > and BasicFlowshop< Obs > (Knapsack, MaxClique and
+  Flowshop their instances with ADS::NoObservers, at no cost) hold a
+  subject of ADS whose observers their setters tell, and
+  IncrementalBranchAndBound is such an observer, with an on() for each
+  event that never throws and restart(), the shorthand for on( Rebuilt );
+  BBObjectiveChanged carries the direction of the change, which the
+  knapsack and the flowshop give, so that a batch of rises of a
+  minimization keeps the bounds (BBBatch::restricting()); the setters take
+  a last argument returned, true by default, and build their events only
+  if they return them or an observer wants them; BBRestartPolicy, the recompute policy of ADS of
+  its restart from the root, which set_policy() replaces, and the choice of
+  an episode of HDLPAStar as a recompute policy of ADS, with the same
+  decisions as before; section 13.12 of the manual
+
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of
@@ -1127,6 +1199,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- section 8.1 of the manual says that a parallel search started inside a
+  worker of another one needs an executor of its own, and that two searches
+  run at the same time in one process are better run without PBEFS_PIN
+- EdgeCostRaised and EdgeCostLowered are the changes of ADS of the cost
+  of an arc, ADS::mod::Raised and Lowered< ADS::mod::Cost ,
+  ADS::mod::Arc< State > , Cost >, with the edge in the field h, and
+  edge_change( e ) gives the EdgeCostChanged of either; BBBatch keeps the
+  effects of its events, their classes for a search and their number in an
+  ADS::mod::ClassSummary instead of counters of its own; sections 6.8 and
+  13.12 of the manual
+- Grid and DynamicGraph keep no record of their changes: the pull
+  interface of the events is the EventLog of the search that takes them,
+  attached to the subject of an observable Domain, so that a Domain with no
+  observer pays nothing; drain_events() of Grid and DynamicGraph and the
+  concept EventDomain are removed, take_events() of LPAStar and HDLPAStar
+  take an EventSource, and DStarLite::take_events() and
+  HDDStarLite::take_events() take the log of the Domain; the tests, the
+  GraphReplanner of pbefs and AStarBench follow; sections 6.8 and 14.15 of
+  the manual
+- BBBatch merges the changes of the whole objective only when they carry a
+  shift (or no correction), summing the shifts, and keeps apart those with
+  a correction of each node, whose closures it no longer nests;
+  BasicFlowshop::set_time() tells its constant correction as a shift
+- LMCut runs the whole h^max search only in its first round: after a cut
+  it settles again only the facts whose value decreases, from the effects
+  of the cut, and chooses again the precondition of an operator only when
+  the value of the operator changes; among the preconditions of largest
+  h^max it chooses one in the goal zone, else one that no operator of cost
+  zero adds, else the last in the sorted order (Lauer and Fickert, HSDIP
+  2020) instead of the first, which takes A* from 61706 to 9025 expansions
+  on depot p03 and from 500830 to 193846 on logistics-10 (those of Fast
+  Downward); DDD A* in the test planning takes the pattern database, since
+  LM-cut is not consistent; the queue
+  is a bucket queue when the costs are small integers, and the operators
+  are stored in compressed arrays; section 16.5 of the manual says so
 - PDBBench takes --dist (Z or a distribution built on a sample of the
   instance, the code of GF(2) CZ among them), --sample, --cost and
   --layout for its A* and HDA*, and its line of the mode search ends with
@@ -1187,6 +1294,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default; 0, the bucket of least g), and the workflow Counts runs the
   sorted DDD-A* both ways on one worker and, on request, only the jobs that
   its input only names (algo-threads-dive)
+- DomainSubject is ADS::mod::SubjectMember, and the coalescing of the
+  events of an observable Domain within a batch of ADS is written on
+  ADS::mod::coalesceByKey; BBBatch consolidates the events as they arrive
+  in an ADS::mod::Pending (each run of ObjectiveChanged of every node
+  merged, the events that a BoundsInvalidated of every node makes useless
+  dropped when it arrives) and restricting() reads the union of their
+  classes for a search in O(1); the changes of the moves of
+  Grid::cell_changed() are kept in an ADS::mod::Pending too, one per move;
+  the statistics of the recompute policies carry the union of the effects
+  of ADS of a batch and their counts by effect (BBBatch::effects() and
+  by_effect(), and those of an episode of HDLPAStar), and the policy of
+  IncrementalBranchAndBound is ADS::EffectsPolicy< BBRestartPolicy > by
+  default, with the same decisions; the changes told to HDLPAStar between
+  two searches stay in their order, interleaved with those of the goals;
+  ADS pinned at its main 3e687e1e, whose bounds of 16 bytes are published by
+  a seqlock and need no libatomic; sections 6.9, 13.12 and 14.15 of the
+  manual
+
 - tools/bench/structures.sh ends each line with the peak resident memory of
   the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI
   maps (MAPS), the repetitions (REPS), a limit per run (TLIM) and the NUMA
@@ -1431,6 +1556,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that make -j compiles them in parallel
 
 ### Fixed
+
+- Grid::cell_changed() told the changes of the moves around the cell
+  before it patched the adjacency that the searches read, so that an LPA*
+  or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change
+  outside a batch repaired on the old costs and gave a wrong path; the
+  moves are now patched first, and DynamicGraph::set_goal() and
+  set_start() update the goals and the start before they tell the change,
+  every event of the models being told after its change; the checks of
+  incremental.cpp with LPA*, D* Lite, HD-LPA* and HD-D* Lite attached to
+  grids of 4 and 8 moves changed cell by cell against A*; section 6.8 of
+  the manual
+- the coalescing of a batch of an observable Domain (Modifications.h) and
+  the events of DynamicGraph::drain_events() moved a change of an edge told
+  after a change of a goal or a move of the target before it (by merging it
+  into the first change of the edge, or by handing all the edges before
+  all the goals), against the order that HDLPAStar needs; the events of
+  one edge are now merged only within a run of events that commute, the
+  runs kept in their order; section 6.8 of the manual
+- DynamicGraph told the change of each arc as the change of its edge, so
+  that a batch merged the changes of two parallel arcs (from one tail to
+  one head) into one, losing the rise of the cheaper one and giving LPA*
+  a wrong path; the arcs of one edge are now told as one, of the least of
+  their costs; the check of incremental.cpp on random digraphs changed in
+  batches
+- section 13.12 of the manual said that a restriction and an enlargement
+  of the region do not commute: under the rules of BBBatch they do, and
+  the pairs that do not are a change of the objective with an enlargement,
+  two enlargements, a revaluation of the incumbent with a restriction, a
+  change of the objective, an invalidation or another revaluation, and an
+  update of the nodes with any event that reads them
 
 - tools/bench/sota: the tables of the 24-puzzle that drivers/korf24pdb
   writes for hda are built with the blank ignored, as those of Korf and

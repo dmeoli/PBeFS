@@ -112,7 +112,7 @@ that a selection examines (64, and 0 for all of them), and `prune` (true), with
 which the workers do not expand the states through which no goal can be cheaper
 than the bound allows. The field `expected_nodes` of the options, which
 presizes the closed list of the sequential A$^*$, is not read by the parallel
-searches. PA$^*$SE needs a `PairwiseDomain` ([`Domain.h:295`][Domain.h:295]),
+searches. PA$^*$SE needs a `PairwiseDomain` ([`Domain.h:284`][Domain.h:284]),
 i.e., a `Domain` with a function `pairwise_heuristic( s , t )` that estimates
 the cost of a path from $s$ to $t$ (we state its requirements
 in [§8.8](08-shared-memory.md#sec-8-8)), and the searches by edges
@@ -138,7 +138,17 @@ and, for the farm, have at least `threads` + 1 threads. Without
 body of each worker on it, by `run_workers()` in SPA$^*$, MQA$^*$ and PA$^*$SE
 and by the farm of the executor in the farm, and each body is pinned to a core
 when `PBEFS_PIN` is set, unless it runs on the thread of the caller
-([§1.6](01-introduction.md#sec-1-6)). As in the sequential search, a `Solution`
+([§1.6](01-introduction.md#sec-1-6)). We remark that an executor runs one set
+of long-lived workers at a time, so that a parallel search started inside a
+worker of another one on the same executor (e.g., by a heuristic, or by the
+bound of a branch-and-bound, that searches in parallel) waits for the end of
+the enclosing search, which in turn waits for it: such a search must be given
+an executor of its own, while the parallel loops nested in a worker
+(`bulk()`) are helped by the threads that wait for them. Also, `PBEFS_PIN`
+binds the worker $i$ of every search to the $i$-th core of the affinity mask,
+so that two searches that run at the same time in one process share their
+cores, and are better run without it (or in two processes, each bound to its
+own cores). As in the sequential search, a `Solution`
 holds the status (`solved`, `unsolvable` or `node_limit`), the cost and the
 path, which is rebuilt from the goal through the parent pointers after all the
 workers have returned. It also holds the counters of `SearchStats`
@@ -393,7 +403,7 @@ in [Chapter 9](09-hash-distributed.md#ch-9).
 Finally, as the sequential A$^*$ does ([§2.9](02-best-first.md#sec-2-9)
 and [[4]](Z-bibliography.md#ref-4)), all the parallel searches of the library
 skip the move back to the parent in an `OperatorDomain`
-([`Domain.h:356`][Domain.h:356]): the inverse of a move costs as much as the
+([`Domain.h:345`][Domain.h:345]): the inverse of a move costs as much as the
 move, and therefore the parent is never reached more cheaply through its child,
 while the lookup of about one successor in three of the sliding-tile puzzles is
 saved. This keeps the searches well-formed, as in the proof of [Proposition
@@ -1155,7 +1165,7 @@ admissible, and (H3) $h(t) \le h(t, s) + h(s)$ for all $t$ and $s$. Condition
 triangle inequality that the paper states for $h(\cdot, \cdot)$, written in the
 form that the proofs below use; it holds when $h(t)$ is the pairwise heuristic
 to the nearest goal. The library leaves (H) to the `Domain`
-([`Domain.h:295`][Domain.h:295]). The library has three pairwise heuristics,
+([`Domain.h:284`][Domain.h:284]). The library has three pairwise heuristics,
 each with the matching heuristic $h$: the distance between two cells of a grid
 (with the distance to the goal cell), the sum of the displacements of the tiles
 of a sliding-tile puzzle (with the Manhattan distance) and the number of the
@@ -1583,7 +1593,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:645`][Domain.h:645]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:679`][Domain.h:679]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1593,11 +1603,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:661`][Domain.h:661]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:695`][Domain.h:695]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:677`][Domain.h:677]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:711`][Domain.h:711]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2248,11 +2258,11 @@ and whose bounds do not exceed $C^*$.
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
 [ConcurrentClosed.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/structures/std/ConcurrentClosed.h#L134
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:295]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L295
-[Domain.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L356
-[Domain.h:645]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L645
-[Domain.h:661]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L661
-[Domain.h:677]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L677
+[Domain.h:284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L284
+[Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
+[Domain.h:679]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L679
+[Domain.h:695]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L695
+[Domain.h:711]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L711
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
 [EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L246
 [EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L262-L271

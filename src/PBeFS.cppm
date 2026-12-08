@@ -175,17 +175,18 @@ using PBeFS_di_unipi_it::AbstractStateDomain;
 using PBeFS_di_unipi_it::BackwardOperatorDomain;
 using PBeFS_di_unipi_it::BatchHeuristicDomain;
 using PBeFS_di_unipi_it::BidirectionalDomain;
+using PBeFS_di_unipi_it::CheapHeuristicDomain;
 using PBeFS_di_unipi_it::CostChanges;
+using PBeFS_di_unipi_it::DeadEndDomain;
 using PBeFS_di_unipi_it::DeferredDomain;
+using PBeFS_di_unipi_it::DeferredOperatorDomain;
 using PBeFS_di_unipi_it::DistanceDomain;
 using PBeFS_di_unipi_it::Domain;
-using PBeFS_di_unipi_it::EdgeCostChanged;
 using PBeFS_di_unipi_it::EdgeDomain;
-using PBeFS_di_unipi_it::EventDomain;
+using PBeFS_di_unipi_it::EventSource;
 using PBeFS_di_unipi_it::FeatureDomain;
 using PBeFS_di_unipi_it::FeatureGroupDomain;
 using PBeFS_di_unipi_it::FeatureTransitionDomain;
-using PBeFS_di_unipi_it::GoalChanged;
 using PBeFS_di_unipi_it::GoalFeatureDomain;
 using PBeFS_di_unipi_it::HeterogeneousEdgeDomain;
 using PBeFS_di_unipi_it::IncrementalFeatureDomain;
@@ -204,12 +205,15 @@ using PBeFS_di_unipi_it::PreferredDomain;
 using PBeFS_di_unipi_it::RelevantFeatureDomain;
 using PBeFS_di_unipi_it::ReversibleDomain;
 using PBeFS_di_unipi_it::TreeOperatorDomain;
+using PBeFS_di_unipi_it::cheap_heuristic;
 using PBeFS_di_unipi_it::cost_changes_of;
 using PBeFS_di_unipi_it::cost_t;
 using PBeFS_di_unipi_it::for_each_child;
+using PBeFS_di_unipi_it::for_each_deferred_child;
 using PBeFS_di_unipi_it::for_each_parent;
 using PBeFS_di_unipi_it::for_each_tree_child;
 using PBeFS_di_unipi_it::heuristic_of;
+using PBeFS_di_unipi_it::heuristic_or_dead;
 using PBeFS_di_unipi_it::heuristics_of;
 using PBeFS_di_unipi_it::no_abstract_feature;
 using PBeFS_di_unipi_it::no_op;
@@ -347,16 +351,10 @@ using PBeFS_di_unipi_it::MQAStar;
 using PBeFS_di_unipi_it::MissionariesCannibals;
 
 // astar/Modifications.h
-using PBeFS_di_unipi_it::DomainModifications;
 using PBeFS_di_unipi_it::DomainSubject;
-using PBeFS_di_unipi_it::EdgeCostLowered;
-using PBeFS_di_unipi_it::EdgeCostRaised;
-using PBeFS_di_unipi_it::GoalAdded;
-using PBeFS_di_unipi_it::GoalRemoved;
-using PBeFS_di_unipi_it::StateBlocked;
-using PBeFS_di_unipi_it::StateFreed;
-using PBeFS_di_unipi_it::TargetMoved;
-using PBeFS_di_unipi_it::tell_edge;
+using PBeFS_di_unipi_it::EventLog;
+using PBeFS_di_unipi_it::domain_commutes;
+using PBeFS_di_unipi_it::domain_commutes_v;
 
 // astar/MultiAStar.h
 using PBeFS_di_unipi_it::MultiAStar;
@@ -721,6 +719,7 @@ using PBeFS_di_unipi_it::BBBoundsInvalidated;
 using PBeFS_di_unipi_it::BBIncumbentInvalidated;
 using PBeFS_di_unipi_it::BBIncumbentRevalued;
 using PBeFS_di_unipi_it::BBModification;
+using PBeFS_di_unipi_it::BBModifications;
 using PBeFS_di_unipi_it::BBNodeTest;
 using PBeFS_di_unipi_it::BBNodeValue;
 using PBeFS_di_unipi_it::BBNodesUpdated;
@@ -753,7 +752,6 @@ using PBeFS_di_unipi_it::HashedBranchAndBound;
 using PBeFS_di_unipi_it::IndexedBBEvaluator;
 using PBeFS_di_unipi_it::LazyBBEvaluator;
 using PBeFS_di_unipi_it::Selection;
-using PBeFS_di_unipi_it::Sense;
 using PBeFS_di_unipi_it::bb_value_t;
 using PBeFS_di_unipi_it::branch_and_bound;
 
@@ -770,11 +768,13 @@ using PBeFS_di_unipi_it::DeterministicBranchAndBound;
 using PBeFS_di_unipi_it::FarmBranchAndBound;
 
 // bnb/Flowshop.h
+using PBeFS_di_unipi_it::BasicFlowshop;
 using PBeFS_di_unipi_it::Flowshop;
 
 // bnb/IncrementalBranchAndBound.h
 using PBeFS_di_unipi_it::BBRepair;
 using PBeFS_di_unipi_it::BBRepairStats;
+using PBeFS_di_unipi_it::BBRestartPolicy;
 using PBeFS_di_unipi_it::IncrementalBranchAndBound;
 
 // bnb/IntervalBranchAndBound.h
@@ -798,6 +798,7 @@ using PBeFS_di_unipi_it::MPIHubBranchAndBoundSearch;
 #endif
 
 // bnb/MaxClique.h
+using PBeFS_di_unipi_it::BasicMaxClique;
 using PBeFS_di_unipi_it::BitGraph;
 using PBeFS_di_unipi_it::BitSet;
 using PBeFS_di_unipi_it::MaxClique;
@@ -842,6 +843,25 @@ using PBeFS_di_unipi_it::SubgraphIsomorphism;
 // bnb/UTS.h
 using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
+
+// core/ModelEvents.h
+using PBeFS_di_unipi_it::CommutingRuns;
+using PBeFS_di_unipi_it::DomainModifications;
+using PBeFS_di_unipi_it::EdgeCostChanged;
+using PBeFS_di_unipi_it::EdgeCostLowered;
+using PBeFS_di_unipi_it::EdgeCostRaised;
+using PBeFS_di_unipi_it::GoalAdded;
+using PBeFS_di_unipi_it::GoalChanged;
+using PBeFS_di_unipi_it::GoalRemoved;
+using PBeFS_di_unipi_it::SearchEffect;
+using PBeFS_di_unipi_it::Sense;
+using PBeFS_di_unipi_it::StateBlocked;
+using PBeFS_di_unipi_it::StateFreed;
+using PBeFS_di_unipi_it::TargetMoved;
+using PBeFS_di_unipi_it::edge_change;
+using PBeFS_di_unipi_it::search_effects_of;
+using PBeFS_di_unipi_it::search_effects_v;
+using PBeFS_di_unipi_it::tell_edge;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;

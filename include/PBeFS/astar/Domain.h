@@ -45,6 +45,8 @@
 
 #include <vector>
 
+#include "PBeFS/core/ModelEvents.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
@@ -56,37 +58,8 @@ namespace PBeFS_di_unipi_it
 {
 
 /*--------------------------------------------------------------------------*/
-/*--------------------------------- EVENTS ---------------------------------*/
+/*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the cost of the edge ( u , v ) changed from from to to
-/** An absent edge costs \f$ \infty \f$ [see infinite_cost()], so that an
- * edge that appears is a change from \f$ \infty \f$ and one that
- * disappears a change to \f$ \infty \f$, and a state blocked or freed is
- * the change of each edge into it and out of it [see Ramalingam and Reps,
- * TR 1087, 1992, footnote 1]. The old cost is in the event because the
- * Domain no longer knows it, and because the repair of an incremental
- * search treats a decrease in \f$ O( 1 ) \f$ and an increase only when the
- * edge was the one of the parent [see figure 7 of Koenig, Likhachev and
- * Furcy, AIJ 2004]. */
-
-template< class State , class Cost >
-struct EdgeCostChanged {
- State u;                                         ///< the tail
- State v;                                         ///< the head
- Cost from;                                       ///< the cost before
- Cost to;                                         ///< the cost after
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the state t became a goal (added) or stopped being one
-
-template< class State >
-struct GoalChanged {
- State t;                                         ///< the state
- bool added;                                      ///< whether now a goal
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the direction of the changes of costs that a Domain makes: an
 /// incremental search compiles out the repair of the direction that never
 /// happens
@@ -128,6 +101,13 @@ namespace detail {
  template< class State , class Cost >
  struct state_sink {
   void operator()( const State & , Cost ) const noexcept {}
+  };
+
+ /// a callable accepting a successor with its operator but no heuristic,
+ /// used only to state the concepts
+ template< class State , class Cost >
+ struct deferred_op_sink {
+  void operator()( const State & , Cost , std::uint8_t ) const noexcept {}
   };
 
  /// a callable accepting an index, used only to state the concepts
@@ -453,21 +433,24 @@ concept PredecessorDomain = Domain< D > &&
   };
 
 /*--------------------------------------------------------------------------*/
-/// a PredecessorDomain that tells the changes of its edges and goals
+/// a source of the changes of the edges and goals of a Domain
 /** drain_events( f ) calls f( e ) for every event e since the last call, an
  * EdgeCostChanged or a GoalChanged, and forgets them; the events of one
  * edge are coalesced into one, from the cost before the first change to
  * the cost after the last, and those that change nothing are dropped [see
- * Ramalingam and Reps, TR 1087, 1992, p. 2]. A Domain may declare the
- * static member cost_changes, of type CostChanges [see cost_changes_of()].
- * The heuristic must stay consistent for every cost the edges take. */
+ * Ramalingam and Reps, TR 1087, 1992, p. 2], but not across a change of a
+ * goal told between them. It is the EventLog of an observable Domain
+ * [see Modifications.h], the queue of the search that takes the events,
+ * so that the Domain keeps none; the heuristic of the Domain must stay
+ * consistent for every cost the edges take. */
 
-template< class D >
-concept EventDomain = PredecessorDomain< D > &&
- requires( D & d ) {
-  d.drain_events( detail::event_sink< typename D::state_type ,
-                                      typename D::cost_type >{} );
-  };
+template< class E >
+concept EventSource = requires( E & e ) {
+ typename E::state_type;
+ typename E::cost_type;
+ e.drain_events( detail::event_sink< typename E::state_type ,
+                                     typename E::cost_type >{} );
+ };
 
 /*--------------------------------------------------------------------------*/
 /// the direction of the changes of costs of D: its member cost_changes if
@@ -587,6 +570,48 @@ concept DeferredDomain = Domain< D > &&
   d.for_each_successor_state( s , detail::state_sink<
                                typename D::state_type ,
                                typename D::cost_type >{} );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a DeferredDomain that knows the operators
+/** for_each_successor_state( s , op , f ) calls f( t , c , op_t ) for
+ * every successor t of s but the one that the inverse of op leads to, op_t
+ * being the operator of t, without computing h( t ) [see OperatorDomain]. */
+
+template< class D >
+concept DeferredOperatorDomain = DeferredDomain< D > && OperatorDomain< D > &&
+ requires( const D & d , const typename D::state_type & s , std::uint8_t op ) {
+  d.for_each_successor_state( s , op , detail::deferred_op_sink<
+                               typename D::state_type ,
+                               typename D::cost_type >{} );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose heuristic proves dead ends
+/** heuristic_or_dead( s ) is heuristic( s ), or infinite_cost() if the
+ * heuristic proves that no goal is reachable from s. for_each_successor()
+ * does not generate such states, and a search that evaluates the
+ * successors itself [see DeferredDomain] stores them as closed. */
+
+template< class D >
+concept DeadEndDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.heuristic_or_dead( s ) } -> std::convertible_to<
+                                    typename D::cost_type >;
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain with a cheap admissible heuristic besides its own
+/** cheap_heuristic( s ) is a lower bound on the cost from s to a goal,
+ * meant to be much cheaper to compute than heuristic( s ) (and weaker);
+ * the lazy A* orders a new state by it until the state is selected [see
+ * SearchOptions::lazy_heuristic]. */
+
+template< class D >
+concept CheapHeuristicDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.cheap_heuristic( s ) } -> std::convertible_to<
+                                  typename D::cost_type >;
   };
 
 /*--------------------------------------------------------------------------*/
@@ -740,6 +765,51 @@ void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
                                        cost_t< D > ht ) {
    f( t , c , ht , no_op );
    } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, without their heuristic
+/** Calls f( t , c , op_t ) for every successor t of s as for_each_child()
+ * does, without computing h( t ) [see DeferredDomain]. */
+
+template< DeferredDomain D , class F >
+void for_each_deferred_child( const D & d , const state_t< D > & s ,
+                              std::uint8_t op , F && f ) {
+ if constexpr( DeferredOperatorDomain< D > )
+  d.for_each_successor_state( s , op , std::forward< F >( f ) );
+ else
+  d.for_each_successor_state( s , [ & ]( const state_t< D > & t ,
+                                         cost_t< D > c ) {
+   f( t , c , no_op );
+   } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the heuristic of s, infinite_cost() if D proves s a dead end [see
+/// DeadEndDomain]
+
+template< Domain D >
+[[nodiscard]] cost_t< D > heuristic_or_dead( const D & d ,
+                                             const state_t< D > & s ) {
+ if constexpr( DeadEndDomain< D > )
+  return( cost_t< D >( d.heuristic_or_dead( s ) ) );
+ else
+  return( cost_t< D >( d.heuristic( s ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the cheap heuristic of s [see CheapHeuristicDomain], 0 if D has none
+
+template< Domain D >
+[[nodiscard]] cost_t< D > cheap_heuristic( const D & d ,
+                                           const state_t< D > & s ) {
+ if constexpr( CheapHeuristicDomain< D > )
+  return( cost_t< D >( d.cheap_heuristic( s ) ) );
+ else {
+  static_cast< void >( d );
+  static_cast< void >( s );
+  return( cost_t< D >( 0 ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

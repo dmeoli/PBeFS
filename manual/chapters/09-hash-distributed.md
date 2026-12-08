@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:245-318`][HDAStar.h:245-318], where they come with their bodies,
+[`HDAStar.h:272-407`][HDAStar.h:272-407], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -157,22 +157,22 @@ Each distribution requires of the `Domain` the least that it uses, through a
 refinement of the concept `Domain` of [Chapter 1](01-introduction.md#ch-1) (all
 in [`Domain.h`][Domain.h]).
 
-* `FeatureDomain` ([`Domain.h:193`][Domain.h:193]): a state is a set of
+* `FeatureDomain` ([`Domain.h:182`][Domain.h:182]): a state is a set of
   propositions, the *features*, taken from a universe of `num_features()` of
   them, and `for_each_feature( s , f )` calls `f( i )` for each feature $i$
   that holds in $s$. Zobrist hashing needs it.
-* `IncrementalFeatureDomain` ([`Domain.h:209`][Domain.h:209]): moreover,
+* `IncrementalFeatureDomain` ([`Domain.h:198`][Domain.h:198]): moreover,
   `for_each_feature_change( s , t , f )` calls `f( i )` for each feature
   that holds in exactly one of $s$ and of its successor $t$, i.e., for
   the features of the symmetric difference of the two sets.
-* `AbstractFeatureDomain` ([`Domain.h:221`][Domain.h:221]): moreover, a
+* `AbstractFeatureDomain` ([`Domain.h:210`][Domain.h:210]): moreover, a
   projection `abstract_feature( i )` of the features onto
   `num_abstract_features()` abstract features, which is the projection
   $A$ of Abstract Zobrist hashing.
-* `AbstractStateDomain` ([`Domain.h:267`][Domain.h:267]): a map
+* `AbstractStateDomain` ([`Domain.h:256`][Domain.h:256]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]): an injective map
+* `PerfectHashDomain` ([`Domain.h:417`][Domain.h:417]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
 On the sliding-tile puzzles ([`SlidingTile.h:417-502`][SlidingTile.h:417-502])
@@ -284,6 +284,20 @@ and the successor that the inverse operator leads to is never generated, since
 it is never cheaper than the parent (cf. [§2.9](02-best-first.md#sec-2-9)). On
 the sliding-tile puzzles this typically saves about one successor out of three
 and, in HDA$^*$, its message as well.
+
+On a `DeferredDomain` ([§1.5](01-introduction.md#sec-1-5)), as A$^*$ does
+([§2.3](02-best-first.md#sec-2-3)), the successors travel with $h = 0$, which
+keeps the pruning of lines 12 and 20 valid (since $g' \ge z$ implies $g' + h
+\ge z$), and their owner computes $h$ at line 22, i.e., only for a state that
+its CLOSED list does not hold, once per state stored, and then prunes by it
+(since the next release). The evaluation
+thus moves to the owner, whose states are spread by the distribution as its
+expansions are; a dead end (a `DeadEndDomain`) is stored closed by its owner.
+With the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)), the successors travel
+instead with $\max\{ 0 , h(u) - c \}$, i.e., $f(u)$ less their $g$, which is
+admissible and prunes more; the owner stores them with the larger of that bound
+and of the cheap heuristic, and computes $h$ only when it takes the state from
+its OPEN list at line 7, putting it back if its key grows.
 
 ![Figure 9.1. One expansion of HDA$^*$ with three workers. Before
 (left), worker 0 takes $u$, the first node of its OPEN list; after
@@ -1125,7 +1139,7 @@ its key and its owner are computed and updated by the procedures of Algorithm
 projection written out as a `FeatureAbstraction`
 ([`Distribution.h:274`][Distribution.h:274]), i.e., the vector of the abstract
 feature of each feature (or
-`no_abstract_feature`, [`Domain.h:334`][Domain.h:334], for a feature that the
+`no_abstract_feature`, [`Domain.h:323`][Domain.h:323], for a feature that the
 projection ignores) and the number of the abstract features. Its
 `table( seed )` holds $R'[A(x)]$ at each feature $x$, with $R'$ drawn from the
 seed, and 0 at the ignored ones, while `of()` builds it from a vector and
@@ -1151,7 +1165,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:416`][Domain.h:416]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:405`][Domain.h:405]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1507,8 +1521,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:421`][HDAStar.h:421]
-  and `:353`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:449`][HDAStar.h:449]
+  and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1746,17 +1760,17 @@ hand-made projection.
 [Distribution.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L631
 [Distribution.h:660]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L660
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L193
-[Domain.h:209]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L209
-[Domain.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L221
-[Domain.h:267]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L267
-[Domain.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L334
-[Domain.h:416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L416
-[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
+[Domain.h:182]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L182
+[Domain.h:198]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L198
+[Domain.h:210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L210
+[Domain.h:256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L256
+[Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
+[Domain.h:405]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L405
+[Domain.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L417
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
-[HDAStar.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L421
+[HDAStar.h:272-407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L272-L407
+[HDAStar.h:449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L449
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125

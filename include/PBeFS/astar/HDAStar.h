@@ -131,6 +131,8 @@
 
 #include "PBeFS/core/SearchUtils.h"
 
+#include "ADS/concurrent/EventCount.h"
+
 #include "ADS/parallel/Channels.h"
 
 #include "ADS/parallel/Mailbox.h"
@@ -170,6 +172,11 @@ struct HDAOptions : public ParallelOptions {
  /// worker whose best f is the least among those not smaller than its f
  /// plus outsource, which expands it at once; 0 for none
  double outsource = 0;
+
+ /// true for a worker with nothing to expand, once its backoff has stopped
+ /// spinning, to sleep until a batch is pushed to it or the search ends;
+ /// false to yield the processor at each turn instead
+ bool idle_sleep = false;
 
  HDAOptions( void ) = default;
 
@@ -375,6 +382,7 @@ class HDAStar {
    st.generated += x->f_st.generated;
    st.evaluated += x->f_st.evaluated;
    st.duplicates += x->f_st.duplicates;
+   st.sleeps += x->f_st.sleeps;
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
    st.stored += x->f_pool.size();
@@ -433,7 +441,7 @@ class HDAStar {
 
   Shared( unsigned np , std::size_t nb , const Stopwatch & c )
    : p( np ) , batch( nb ) , mail( np , nb ) , clock( c ) ,
-     best( new Best[ np ] ) {}
+     best( new Best[ np ] ) , idle( new ADS::EventCount[ np ] ) {}
 
   // the best f of a worker and the turns of its loop, which it publishes
   struct alignas( cache_line ) Best {
@@ -456,6 +464,7 @@ class HDAStar {
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   std::unique_ptr< Best[] > best;               // the best f of each one
+  std::unique_ptr< ADS::EventCount[] > idle;    // the sleep of each one
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -476,11 +485,12 @@ class HDAStar {
     if( f_id == f_sh.root_owner )
      insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
     v_beat.assign( f_sh.p , 0 );
+    v_dirty.assign( f_sh.p , 0 );
     }
    if( f_sh.mail.stopped() )
     return( false );
    f_sh.best[ f_id ].beat.store( ++f_beat , std::memory_order_relaxed );
-   v_in.clear();
+   // after the messages that idle() has received, if any
    f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
     v_in.push_back( std::move( m ) );
     } );
@@ -497,6 +507,7 @@ class HDAStar {
       expand_lent( w , v_in[ k ] );
      else
       insert( w , v_in[ k ] , v_hash[ k ] );
+    v_in.clear();
     }
 
    f_open_peak = std::max( f_open_peak , f_open.size() );
@@ -525,23 +536,91 @@ class HDAStar {
         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
      f_sh.limit_hit.store( true );
      f_sh.mail.stop();
+     wake_all();
      }
+    notify_pushes();
     return( true );
     }
 
    // nothing to expand: send everything, and end if no worker has work
    // and no message is in transit
-   if( f_sh.mail.quiescent( f_id ) )
+   if( f_sh.mail.quiescent( f_id ) ) {
+    wake_all();
     return( false );
-   pause();
+    }
+   idle();
    return( true );
    }
 
   // the wait of a worker with nothing to do: the backoff on threads,
   // nothing in turns, where the next turn goes to another worker
   void pause( void ) {
-   if constexpr( ! InterleavesTurns< Executor > )
+   if constexpr( ! InterleavesTurns< Executor > ) {
+    notify_pushes();
     f_backoff.pause();
+    }
+   }
+
+  // the wait of a worker with nothing to expand and its outboxes empty,
+  // passive in the mailbox: the backoff while it spins, then, with
+  // idle_sleep, the sleep on the event count until its inbox has messages,
+  // which it keeps in v_in for the next turn, or the search has ended;
+  // the others are told of its batches first, so that two workers never
+  // sleep each waiting for the messages of the other
+  void idle( void ) {
+   if constexpr( ! InterleavesTurns< Executor > ) {
+    notify_pushes();
+    if( ( ! f_a.f_options.idle_sleep ) || f_backoff.spinning() ||
+        ( f_sh.mail.pending( f_id ) > 0 ) ) {
+     f_backoff.pause();
+     return;
+     }
+    ++f_st.sleeps;
+    f_sh.idle[ f_id ].await( [ & ] {
+     return( f_sh.mail.terminated() ||
+             ( f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
+                v_in.push_back( std::move( m ) );
+                } ) > 0 ) );
+     } , 0 );
+    }
+   }
+
+  // the worker to written in the outboxes, for notify_pushes()
+  void sent_to( unsigned to ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( ! v_dirty[ to ] ) {
+     v_dirty[ to ] = 1;
+     v_dests.push_back( to );
+     }
+   }
+
+  // if this worker has pushed a batch since the last call, wakes the
+  // workers written in its outboxes since they were last all empty, among
+  // which are the receivers of the batch; a fence and a read for each one
+  // that does not sleep [see ADS::EventCount]
+  void notify_pushes( void ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( f_a.f_options.idle_sleep ) {
+     const std::uint64_t b = f_sh.mail.batches( f_id );
+     if( b == f_pushed )
+      return;
+     f_pushed = b;
+     for( unsigned j : v_dests )
+      f_sh.idle[ j ].notify();
+     if( f_sh.mail.pending( f_id ) == 0 ) {
+      for( unsigned j : v_dests )
+       v_dirty[ j ] = 0;
+      v_dests.clear();
+      }
+     }
+   }
+
+  // wakes all the sleeping workers, at the end of the search
+  void wake_all( void ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( f_a.f_options.idle_sleep )
+     for( unsigned j = 0 ; j < f_sh.p ; ++j )
+      f_sh.idle[ j ].notify();
    }
 
   // yields the processor, up to 64 times, until the worker j has turned its
@@ -556,10 +635,11 @@ class HDAStar {
     std::this_thread::yield();
    }
 
-  // the outboxes pushed
+  // the outboxes pushed, and the sleeping workers woken
   void flush( void ) {
    f_sh.mail.flush( f_id );
    f_sent_key = infinite_cost< double >();
+   notify_pushes();
    }
 
   // true if a node sent since the last flush has a key smaller than that of
@@ -668,6 +748,7 @@ class HDAStar {
    n->expanded = true;
    f_hold.send( to , msg( n->state , n->g , n->h , n , n->op , n->key ,
                           true ) );
+   sent_to( to );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
    f_obs.on_message( f_id , to , 1 );
@@ -739,6 +820,7 @@ class HDAStar {
      return;
      }
     f_hold.send( dst , msg( t , g , ht , n , ot , key ) );
+    sent_to( dst );
     if( const double k = double( w.key( g , ht ) ) ; k < f_sent_key ) {
      f_sent_key = k;
      f_sent_to = dst;
@@ -863,6 +945,9 @@ class HDAStar {
   bool f_started = false;                       // its first turn made
   unsigned f_since_flush = 0;                   // expansions since a flush
   ADS::Backoff f_backoff;                       // its wait for work
+  std::uint64_t f_pushed = 0;                   // its batches told
+  std::vector< char > v_dirty;                  // the workers in v_dests
+  std::vector< unsigned > v_dests;     // written since the outboxes emptied
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 

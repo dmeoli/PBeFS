@@ -144,6 +144,10 @@
  *     --sync    0 | 1: the synchronous sends of HDA*        (0)
  *     --recv    lockfree | locked: the inboxes of HDA*      (lockfree)
  *     --lend    <f gap at which HDA* lends a node>          (0, never)
+ *     --idle    sleep | yield: an idle worker of HDA* sleeps after its
+ *               backoff, or yields the processor          (yield)
+ *     --syncstats 0 | 1  the locks of the nblock graph of pbnf and the
+ *               sleeps of the idle workers on stderr      (0)
  *     --growth  <growth of the bounds of IDA*-CR, ida, idpsdd, tds> (0)
  *     --optimal 0 | 1: the iteration of the goal completed     (1)
  *     --nblock  <side of the nblocks of PBNF>        (20, msa 16), or for a

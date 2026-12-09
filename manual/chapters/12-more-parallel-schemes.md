@@ -91,8 +91,9 @@ the states, as `HDAStar` does ([§9.4](09-hash-distributed.md#sec-9-4)).
 We quote below by hand from the headers, where they come with their
 bodies, the class templates and the members that a user calls; as in the
 previous chapters, the parameter `Open` defaults to the bucket queue for
-integer costs and to the binary heap otherwise, and the executor to the
-thread pool.
+integer costs, its keys stored less an offset in the nblocks of
+[`PSDD.h`][PSDD.h] (`nblock_open_t`, [§11.7](11-safepbnf.md#sec-11-7)), and to
+the binary heap otherwise, and the executor to the thread pool.
 
 ```cpp
 template< bool BestFirst , NBlockDomain D , WorkerExecutor Executor ,

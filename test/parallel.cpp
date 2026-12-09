@@ -155,6 +155,16 @@ void test_hda( const std::string & data )
    check_solution( d , HDAStar< FifteenPuzzle , decltype( z ) , Executor >(
                         d , z , lo ).solve() , ki.cost ,
                    "HDA*[Z] lending at a gap of 2" + tag );
+   // the idle workers that sleep instead of yielding the processor; with
+   // one worker none waits
+   HDAOptions yo( o );
+   yo.idle_sleep = true;
+   const auto ys = HDAStar< FifteenPuzzle , decltype( z ) , Executor >(
+                    d , z , yo ).solve();
+   check_solution( d , ys , ki.cost , "HDA*[Z] idle workers sleeping" + tag );
+   check( ( cz.stats.sleeps == 0 ) &&
+          ( ( p > 1 ) || ( ys.stats.sleeps == 0 ) ) ,
+          "HDA*[Z] sleeps only with idle_sleep and more workers" + tag );
    // the distributions built on a sample, and two hand-made ones
    const FeatureModel< FifteenPuzzle > m( d , 4096 );
    std::vector< TableZobristDistribution< FifteenPuzzle > > tz;
@@ -410,6 +420,18 @@ void test_pbnf( const std::string & data )
    if( r4.solved() )
     check_solution( g4 , SafePBNF< Grid< 4 > , Executor >( g4 , o ).solve() ,
                     r4.cost , "SafePBNF grid 4, p " + std::to_string( p ) );
+   if( r4.solved() && ( p == 1 ) ) {
+    // one worker is deterministic: the offset of the keys of the nblocks
+    // changes no expansion, and the worker never sleeps
+    using Plain = BucketOpenList< Node< state_t< Grid< 4 > > , int > >;
+    const auto a = SafePBNF< Grid< 4 > , Executor >( g4 , o ).solve();
+    const auto b = SafePBNF< Grid< 4 > , Executor , Plain >( g4 , o ).solve();
+    check( ( a.cost == b.cost ) && ( a.stats.expanded == b.stats.expanded ) &&
+           ( a.stats.generated == b.stats.generated ) &&
+           ( a.stats.locks == b.stats.locks ) && ( a.stats.locks > 0 ) &&
+           ( a.stats.sleeps == 0 ) ,
+           "SafePBNF grid 4, p 1, the same search with plain buckets" );
+    }
    const Grid< 8 > g8( m , 0 , gh - 1 , gw - 1 , gh - 1 , 100 , 10 );
    const auto r8 = astar( Blind< Grid< 8 > >{ g8 } );
    if( r8.solved() )

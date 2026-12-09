@@ -424,6 +424,7 @@ inline auto run_hda( const D & d , const Dist & dist ,
   HDAOptions ho( o );
   ho.sync_send = opt[ "sync" ] != "0";
   ho.outsource = std::stod( opt[ "lend" ] );
+  ho.idle_sleep = opt[ "idle" ] == "sleep";
   using NodeT = search_node_t< D >;
   using Open = std::conditional_t< std::is_integral_v< cost_t< D > > ,
                                    BucketOpenList< NodeT > ,

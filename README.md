@@ -350,7 +350,10 @@ and its typical behavior.
   sent a node better than its next one, or whose next node is worse than that
   of a worker that has not run lately, pushes its outboxes and yields the
   processor to that worker, so that the expansions above the optimum stay
-  bounded.
+  bounded. With `idle_sleep` (`--idle sleep` of `AStarBench`), a worker with
+  nothing to expand sleeps on an event count once its backoff stops
+  spinning, until a batch is pushed to it or the search ends, instead of
+  yielding the processor at each turn.
 - The distributions of `AutoDistribution.h` are built from the structure of a
   `FeatureDomain`, as Jinnai and Fukunaga do for planning [[5]](#ref-5),
   [[141]](#ref-141), [[138]](#ref-138). A `FeatureModel` expands a sample of
@@ -462,7 +465,12 @@ and its typical behavior.
   search of Burns et al. [[3]](#ref-3), in which an abstraction partitions the
   state space into nblocks. A worker expands for a while the nodes of an nblock
   whose duplicate detection scope (its abstract successors) is not in use by
-  another worker; hence, no lock is taken on the single node. With the option
+  another worker; hence, no lock is taken on the single node, and the lock of
+  the nblock graph is taken only when a worker may switch nblock, the test
+  being made first on published values. Each nblock keeps its OPEN list in a
+  bucket queue whose keys are stored less an offset (`OffsetOpenList`), so
+  that the memory does not grow with the number of nblocks times the largest
+  $f$. With the option
   `safe` false it is plain PBNF, in which a worker leaves its nblock only for a
   better free one, and which may livelock on an infinite state space.
 - `PSDD`, `BFPSDD`, `IDPSDD` and `DynamicBoundedPSDD` (`PSDD.h`) acquire the

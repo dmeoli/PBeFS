@@ -1541,6 +1541,23 @@ implementation, and we use it as follows.
   the receiver on the counter of [Definition 9.6](#def-9-6)
   ([Proposition 9.5](#prop-9-5)), and a passive worker only reads that
   counter.
+* The wait of line 17 of Algorithm 9.2, of a passive worker with nothing to
+  expand, is the backoff of [§8.4](08-shared-memory.md#sec-8-4) while it
+  spins; then, with the option `idle_sleep` (false by default, since the
+  next release), the worker sleeps on its own event count of ADS until its
+  inbox holds a message or the search has ended, instead of yielding the
+  processor at each turn, which costs system time on every core of a
+  starved worker. A worker that has pushed a batch notifies the event
+  counts of the workers written in its outboxes since they were last all
+  empty, the receivers of the batch among them, which costs a fence and a
+  read for each one that does not sleep, and a worker that ends or stops
+  the search notifies them all; a worker notifies its own batches before
+  it sleeps, so that two
+  workers never sleep each waiting for a batch of the other, and a worker
+  held by its outboxes (line 9) never sleeps, since it waits for a receiver
+  to drain its channel and not for a message. The counter `sleeps` of
+  `SearchStats` counts the sleeps (`--syncstats 1` of `AStarBench`, and
+  `--idle sleep` for the wait with them).
 
 ## 9.8 Benchmark {#sec-9-8}
 

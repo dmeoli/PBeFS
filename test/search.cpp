@@ -265,11 +265,55 @@ static void check_open( const std::string & name )
    }
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// OffsetOpenList against the bucket queue that it wraps, on the same pushes
+// and pops: the same nodes in the same order, the ties of f and g included,
+// with keys far from 0 that fall below the first one of a filling, so that
+// the offset moves down, and with the list emptied now and then
+
+static void check_offset_order( void )
+{
+ using N = Node< unsigned int , int >;
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  std::mt19937_64 rng( seed );
+  std::deque< N > nodes;
+  BucketOpenList< N > plain;
+  OffsetOpenList< BucketOpenList< N > > shifted;
+  bool ok = true;
+  int base = 100000;
+  for( int i = 0 ; ( i < 20000 ) && ok ; ++i ) {
+   if( ( rng() % 3 != 0 ) || plain.empty() ) {
+    if( rng() % 500 == 0 )
+     base -= static_cast< int >( rng() % 3000 );   // a band far below
+    const int g = static_cast< int >( rng() % 300 );
+    const int f = base + static_cast< int >( rng() % 40 );
+    nodes.push_back( N{ 0u , g , f - g , nullptr , false , false } );
+    plain.push( &nodes.back() , g );
+    shifted.push( &nodes.back() , g );
+    }
+   else {
+    ok = plain.top_f() == shifted.top_f();
+    const auto a = plain.pop() , b = shifted.pop();
+    ok = ok && ( a.node == b.node ) && ( a.g == b.g );
+    }
+   ok = ok && ( plain.size() == shifted.size() );
+   }
+  while( ok && ! plain.empty() )
+   ok = plain.pop().node == shifted.pop().node;
+  check( ok && shifted.empty() , "the buckets with an offset pop as the "
+                                 "plain ones, seed " +
+                                 std::to_string( seed ) );
+  }
+ }
+
 void test_open( void )
 {
  using N = Node< unsigned int , int >;
  check_open< HeapOpenList< N > >( "the heap against an ordered set" );
  check_open< BucketOpenList< N > >( "the buckets against an ordered set" );
+ check_open< OffsetOpenList< BucketOpenList< N > > >(
+  "the buckets with an offset against an ordered set" );
+ check_offset_order();
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

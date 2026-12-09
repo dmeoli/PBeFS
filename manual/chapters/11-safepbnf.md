@@ -584,7 +584,8 @@ into an nblock $a \neq b$ lower its published value as well.
 31     while the free list is empty do
 32        if no nblock is in use then done ← true;  wake all;  return nil
 33        sleep until woken
-34     b ← the first nblock of the free list;  ACQUIRE(b);  return b
+34     b ← the first nblock of the free list;  ACQUIRE(b);  wake one
+          if the free list is not empty;  return b
 ```
 
 The check (lines 17 to 22) is made after $m$ expansions at least, and always
@@ -602,16 +603,34 @@ and a worker keeps $b$ if, in the meantime, it has become the best again. Line
 30 drops from the free list the nblocks whose key is not below the incumbent
 (they were free when $z$ was larger), which is a scan of the entries with a key
 not below $z$ only. Lines 31 to 33 are the end and the wait: a worker that
-finds no free nblock sleeps on a condition variable until FREE wakes it, and
-the last worker to find no nblock in use declares the end.
+finds no free nblock sleeps on a condition variable until it is woken, and
+the last worker to find no nblock in use declares the end. The sleepers are
+woken one at a time (since the next release), in a chain: FREE wakes one when
+the free list was empty (line 61), and a worker that acquires an nblock wakes
+one more if the list still holds some (line 34), so that a release that frees
+several nblocks does not wake all the sleepers for each of them, and no
+sleeper is left while the list is not empty (Proposition 11.17 (iii)).
+
+The check of lines 17 to 22 first reads, without the lock (since the next
+release), the done flag, $f(\text{free list})$, which the holders of the lock
+publish in an atomic value after each change of the free list, the published
+values of $I(b)$ and $\sigma_h(b)$, which only the holders of the lock write;
+if the search is not over, $f(\text{free list}) \ge f(b)$, $f(b') \ge f(b)$
+and $\sigma_h(b) = 0$, it returns false without taking the lock. These are
+the values on which lines 18 to 22 return false and change nothing, since
+$I$ is symmetric (Lemma 11.4), and a hot nblock of $I(b)$ therefore counts in
+$\sigma_h(b)$; hence the check takes the lock only when the worker may switch
+or has a hot nblock to set cold, and its outcome is that of the check under
+the lock on values that may be slightly out of date (see "Relaxed values" in
+section 11.7).
 
 With `safe` false (plain PBNF), line 18 reads no scope, the test of line 19
 becomes $f(\text{free list}) < f(b)$, lines 20 and 22 are not executed, and
 the test of line 28 drops $f(b) \le f(b')$; a worker therefore never sets
 an nblock hot, $\sigma_h \equiv 0$, and it keeps its nblock unless a free
-one is better ([`SafePBNF.h:655-725`][SafePBNF.h:655-725]). The check takes
-the lock of the graph as often as in Safe PBNF, but reads no interference
-scope under it.
+one is better ([`SafePBNF.h:655-725`][SafePBNF.h:655-725]). The check
+reads no interference scope, and takes the lock of the graph only when a
+free nblock is better.
 
 The weight $w > 1$ of `SearchOptions` makes the search wPBNF (section 6 of
 [[3]](Z-bibliography.md#ref-3)). The OPEN lists, the values $f(b)$ and the free
@@ -668,7 +687,8 @@ under its lock).
 58           FREE(n)
 59  procedure FREE(n)
 60     if n is not in use, σ(n) = σ_h(n) = 0 and f(n) < z then
-61        put n in the free list, with the key f(n);  wake all
+61        put n in the free list, with the key f(n);  wake one if
+             the free list was empty
 ```
 
 Note that FREE is the only way into the free list, and it tests exactly
@@ -818,7 +838,8 @@ deadlock needs a (short) argument.
 
 <a id="prop-11-10"></a>**Proposition 11.10** (No deadlock). No worker
 waits forever for a lock, and a worker that sleeps at line 33 is woken
-when an nblock enters the free list or the search ends.
+when an nblock enters the free list, or after the end of the search, as
+Proposition 11.17 (iii) states.
 
 *Proof.* We recall that the two locks of the search are those of the graph and
 of the incumbent; the creation of an nblock takes no lock (Algorithm 11.4). The
@@ -829,7 +850,7 @@ of the incumbent under that of the graph, while no worker takes the lock of the
 graph while it holds that of the incumbent. Hence the locks are always taken in
 the order graph, incumbent, and a cycle of waits is impossible. The condition
 variable of line 33 is waited on under the lock of the graph and notified under
-it by FREE and at line 32, and therefore no notification is lost. Also, a
+it by FREE and at lines 32 and 34, and therefore no notification is lost. Also, a
 worker that sleeps has released its nblock at line 29, or had none. $\square$
 
 This is section 3.2.2 of Burns et al. for the one lock of their
@@ -1008,7 +1029,8 @@ smaller than that of its parent; hence, until $B$ is acquired, no node of $f
 leave the list only when it is acquired: an nblock of $I(B)$ cannot be acquired
 before it (it is behind $B$ in the list), and SETHOT($x$) with $B \in I(x)$
 needs $f(x) < f(\text{free list}) = \varphi$ at line 20, which no $x \neq B$
-has. A worker that sleeps was woken when $B$ entered the list. A worker that
+has. A worker that sleeps is woken while $B$ is in the list, by
+Proposition 11.17 (iii). A worker that
 holds an nblock $c$ finds at its next check, by (A1), $f(\text{free list}) =
 \varphi < f(c)$, and it does not set anything hot ($f(b') > \varphi$, since
 $\sigma(B) = 0$ means that no nblock in use interferes with $B$); it then
@@ -1058,10 +1080,10 @@ end). (i) When `done` is set at line 32, no worker holds an nblock or
 expands a node, and no OPEN list holds an entry that is not stale with
 $f < z$; hence the incumbent is final, and Theorem 11.12 applies.
 (ii) Under (A1) and (A2) of section 11.6, once `done` is set (at line 32 or by
-the node limit), all the workers return in finite time. (iii) A worker that
-sleeps at
-line 33 when the search is not over is woken by the next FREE that puts
-an nblock in the free list, or by the setting of `done`.
+the node limit), all the workers return in finite time. (iii) While the search is not over, whenever the lock of the graph is free,
+the free list is not empty and a worker sleeps at line 33, some sleeper has
+been notified and has not yet taken the lock again; once `done` is set, all
+the sleepers are notified.
 
 *Proof.* (i) Line 32 runs under the lock of the graph, with the free
 list empty after line 30 and no nblock in use. No worker expands a node
@@ -1083,10 +1105,19 @@ expansions and returns true on reading `done`
 try-lock that fails only returns to the expansions, which reach the next check,
 and by (A2) it does not fail forever), does not keep $b$ (its test reads
 `done`), releases it and returns at the test of `done`. (iii) The waits and the
-notifications are under the same lock, and the notification of FREE (line 61)
-follows the insertion into the free list. A worker tests the free list and the
-flag under the lock before each wait, and a spurious wakeup only repeats the
-test; hence, no notification is lost. $\square$
+notifications are under the same lock, and a worker tests the free list and
+the flag under the lock before each wait, so that it sleeps only with the free
+list empty, and a spurious wakeup only repeats the test. We show that each
+critical section keeps the property. A section that leaves the free list
+empty, or no sleeper, keeps it trivially. A FREE that inserts into an empty
+list with a sleeper notifies one (line 61), which has not yet taken the lock.
+A section that finds the list not empty and leaves it so, with a sleeper,
+found the property true on entry, and a notified sleeper that has not taken
+the lock is still such, unless the section is its own; in that case the
+sleeper finds the list not empty at line 31, acquires an nblock, and at
+line 34 notifies another sleeper if the list is still not empty. Finally,
+`done` is set with a notification of all the sleepers (line 32, and the node
+limit). $\square$
 
 Note that the node limit leaves the worker that reaches it holding its nblock
 (it returns at once), and therefore the counter of the nblocks in use does not
@@ -1124,7 +1155,8 @@ Algorithms 11.1 to 11.3.
 
 An nblock ([`SafePBNF.h:354-369`][SafePBNF.h:354-369]), which typically groups
 many states (400 cells on the grids of the benchmark), holds its OPEN list (the
-bucket queue for integer costs and the binary heap otherwise) and its table of
+bucket queue for integer costs, its keys stored less an offset, and the binary
+heap otherwise) and its table of
 nodes (the CLOSED list, which starts with 16 slots and grows by doubling). It
 also holds its scope and its interference scope as vectors of ids, the counters
 $\sigma$ and $\sigma_h$, the flags hot, in use and in the free list, its key in
@@ -1243,7 +1275,8 @@ graph).
 73     if n ∈ F, n is in use, σ(n) ≠ 0 or σ_h(n) ≠ 0 then return
 74     drop the stale entries at the top of OPEN(n);  φ ← their least f, or ∞
 75     if φ ≥ z then return
-76     key(n) ← φ;  publish f(n) ← φ;  F ← F ∪ {(φ, n)};  wake all
+76     key(n) ← φ;  publish f(n) ← φ;  F ← F ∪ {(φ, n)}
+          publish f(F);  wake one if F was empty
 77  procedure BUSY(n)                          ▷ "n leaves the free list"
 78     if n ∈ F then F ← F ∖ {(key(n), n)}
 79  procedure PRUNEFREE()                      ▷ line 30
@@ -1294,14 +1327,17 @@ line 76. $\square$
 By Lemma 11.19, $\Delta \le 24$ on the grids and $\Delta \le 4$ in the vacuum
 world; hence the critical sections cost $O(\log N)$ on the domains of the
 library. The number of the critical sections is bounded as well. A worker takes
-the lock of the graph at a check only after $m$ expansions in its nblock, or
-when its OPEN list is empty: in the first case at most twice (lines 17 and 26),
+the lock of the graph at a check only after $m$ expansions in its nblock, and
+only if the test without the lock of section 11.5 fails, or when its OPEN list
+is empty: in the first case at most twice (lines 17 and 26),
 in the second once (line 26), and the counter $k$ of line 5 starts again from 0
 after each check. Hence, if $E$ is the number of the expansions of the search
 and $Y$ the number of the times that a worker finds its OPEN list empty (or
 empties it at line 8), the lock is taken at most $2 E / m + Y + p$ times ($p$
 for the first call of NEXTNBLOCK of each worker), the waits at line 33 apart
-(the creations of the nblocks take no lock). Note that this bound gives nothing
+(the creations of the nblocks take no lock), and in practice far fewer, since
+a worker that keeps its nblock takes no lock at the check; the counter `locks`
+of `SearchStats` counts them (`--syncstats 1` of `AStarBench`). Note that this bound gives nothing
 on the time that a worker spends waiting for the lock, which depends on the
 scheduling; the try-lock of line 25 is there to keep that time "small".
 
@@ -1400,7 +1436,9 @@ $10^8$ ids would cost about 800 MB before the first expansion.
 In fact, we read the published values $f(b)$ without the lock and with
 relaxed order (lines 18 and 28, and line 47 for the hot nblocks), and
 therefore a check may see a value slightly out of date (typically by a
-few expansions). This changes the order of expansion and the choice of
+few expansions); so does the test of a check before it takes the lock
+(section 11.5), on $f(\text{free list})$ and $\sigma_h(b)$, which may miss
+an nblock freed or set hot a moment before, until the next check. This changes the order of expansion and the choice of
 the hot nblock, but none of Lemma 11.7, Theorem 11.8, Theorem 11.12,
 Theorem 11.13 and Proposition 11.17, whose proofs read only the
 counters, the flags and the lists under the lock (FREE computes $f(n)$

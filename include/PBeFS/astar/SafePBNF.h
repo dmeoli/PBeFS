@@ -272,7 +272,7 @@ class SafePBNF {
 
  explicit SafePBNF( const D & domain , const PBNFOptions & options = {} )
   : f_domain( domain ) , f_options( options ) ,
-    f_w( options.schedule.empty() ? Weight< Cost >( options )
+    f_w( options.schedule.empty() ? Weight< Cost >( domain , options )
                                   : Weight< Cost >( 1 ) ) {
   f_options.normalize();
   if( f_options.min_expansions == 0 )

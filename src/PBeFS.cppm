@@ -176,6 +176,7 @@ using PBeFS_di_unipi_it::BackwardOperatorDomain;
 using PBeFS_di_unipi_it::BatchHeuristicDomain;
 using PBeFS_di_unipi_it::BidirectionalDomain;
 using PBeFS_di_unipi_it::CheapHeuristicDomain;
+using PBeFS_di_unipi_it::ConsistencyDomain;
 using PBeFS_di_unipi_it::CostChanges;
 using PBeFS_di_unipi_it::DeadEndDomain;
 using PBeFS_di_unipi_it::DeferredDomain;

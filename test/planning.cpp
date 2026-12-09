@@ -427,6 +427,59 @@ void test_planning( const std::string & data )
   const PlanningD db( t , sb );
   check_plan( db , astar( db ) , opt ,
               "the orbit space search with stubborn sets on " + name );
+  // the heuristics that stay consistent on the orbits, and the duplicates
+  // that a weighted A* reopens instead of dropping them on the others
+  bool cons = ds.consistent_heuristic() == false;
+  for( const auto h : { PlanningHeuristic::blind , PlanningHeuristic::hmax ,
+                        PlanningHeuristic::pdb , PlanningHeuristic::mas ,
+                        PlanningHeuristic::cegar_add ,
+                        PlanningHeuristic::lmcut } ) {
+   PlanningOptions ho = so;
+   ho.heuristic = h;
+   const bool invariant = ( h == PlanningHeuristic::blind ) ||
+                          ( h == PlanningHeuristic::hmax );
+   const PlanningD dh( t , ho );
+   ho.symmetries = false;
+   ho.generators.clear();
+   const PlanningD dn( t , ho );
+   cons = cons && ( dh.consistent_heuristic() == invariant ) &&
+          dn.consistent_heuristic();
+   }
+  check( cons , "the heuristics consistent on the orbits of " + name );
+  // a pattern database not invariant: the pattern of the variable of one
+  // ball, on the states that differ by the exchange of two balls
+  {
+   const PlanningSymmetry & g = so.generators[ 0 ];
+   std::size_t v1 = 0;
+   while( std::size_t( g.var[ v1 ] ) == v1 )
+    ++v1;
+   const auto v2 = std::size_t( g.var[ v1 ] );
+   const SASPatternDatabase p1( t , { int( v1 ) } );
+   bool differ = false;
+   for( int d = 0 ; d < t.range[ v2 ] ; ++d ) {
+    std::vector< int > x = t.init;
+    x[ v2 ] = d;
+    differ = differ || ( p1( x ) != p1( PlanningBase::image( g , x ) ) );
+    }
+   check( differ , "a pattern database is not invariant under the "
+          "symmetries of " + name );
+   }
+  SearchOptions wd;
+  wd.weight = 2;
+  wd.drop_duplicates = true;
+  PlanningOptions mo = so;
+  mo.heuristic = PlanningHeuristic::mas;
+  const PlanningD dm( t , mo );
+  mo.symmetries = false;
+  mo.generators.clear();
+  const PlanningD dmn( t , mo );
+  check( ! Weight< int >( dm , wd ).drops() &&
+         Weight< int >( dmn , wd ).drops() ,
+         "the duplicates are reopened on the orbits with merge-and-shrink" );
+  const auto zw = astar( dm , OpenKind::automatic , wd );
+  check( zw.solved() && ( zw.cost <= 2 * opt ) ,
+         "the weighted A* with duplicate dropping on the orbits of " + name +
+         " (cost " + std::to_string( zw.cost ) + ")" );
   bool thrown = false;
   try {
    ds.for_each_nblock_successor( 0 , []( std::size_t ) {} );

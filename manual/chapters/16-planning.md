@@ -217,7 +217,7 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:629`][Planning.h:629]), which derives from the
+`Planning< W >` ([`Planning.h:647`][Planning.h:647]), which derives from the
 class `PlanningBase` ([`Planning.h:236`][Planning.h:236]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
@@ -350,7 +350,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:508`][Planning.h:508]; the header has no pseudocode of it).
+([`Planning.h:523`][Planning.h:523]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -403,7 +403,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:758`][Planning.h:758]), which also passes the code of $o$ and
+([`Planning.h:773`][Planning.h:773]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -419,7 +419,8 @@ state, and then it returns the constant `dead_end` (the largest `int`) of
 s )` returns the value of the heuristic of the options, `dead_end` included,
 while `heuristic( s )` returns 0 instead of `dead_end`, which keeps $f$ within
 the range of the bucket queues ([Chapter 3](03-data-structures.md#ch-3)).
-The domain is also a `DeferredOperatorDomain` and a `DeadEndDomain`
+The domain is also a `DeferredOperatorDomain`, a `DeadEndDomain` and a
+`ConsistencyDomain`
 ([§1.5](01-introduction.md#sec-1-5), since the next release): A$^*$ takes the successors without their heuristic and
 computes it only for the states that it has not stored yet
 ([§2.3](02-best-first.md#sec-2-3)), storing a dead end closed instead of not
@@ -656,10 +657,30 @@ admissible on every state (their values depend on the state alone, and the
 pattern database and the Cartesian abstractions compute the distances of all
 their abstract states). The value of a heuristic that is not invariant is not
 consistent on the graph of the canonical states in general, which costs
-reopenings, and searches that never reopen a node lose optimality with it;
-LM-cut is not invariant under the symmetries with its deterministic
-tie-breaking (Theorem 12 of [[223]](Z-bibliography.md#ref-223)), so that its
-value, and with it the expansions, may depend on the canonicalization. An
+reopenings, and searches that never reopen a node lose optimality with it.
+Hence, with the symmetries, `consistent_heuristic()` is true only for blind
+and $h^{\max}$, which a structural symmetry maps onto themselves (the facts,
+the operators and their costs are mapped onto facts, operators and costs
+of the same values, and so are the fixpoint equations of Definition 16.9),
+and not for the abstractions, which depend on the variables they take (a
+pattern that holds one ball of gripper and not the others gives two
+different values to two states that differ by the exchange of two balls),
+nor for merge-and-shrink without pruning, whose linear merge order is not
+mapped onto itself; then the searches that would drop the duplicates
+reopen them ([§1.5](01-introduction.md#sec-1-5)). Without the symmetries it
+is true for every heuristic, so that `drop_duplicates` behaves as before;
+we remark that, with an admissible heuristic that is not consistent, such
+as LM-cut, the duplicate dropping need not keep the bound $w C^*$
+([Chapter 6](06-bounded-suboptimal.md#ch-6)). With the weight 1, the
+other searches of the library that run on this domain lose nothing: those
+with a closed list reopen a node reached by a cheaper path (A$^*$ and its
+parallel versions, `IDDAStar`), those without one (IDA$^*$ and its kin)
+need only admissibility, and those that cannot reopen a node (`DDDAStar`
+and the forward searches of `PEMSearch`) throw `std::logic_error` on an
+inconsistent edge; Safe PBNF and PSDD refuse the symmetries. LM-cut is not
+invariant under the symmetries with its deterministic tie-breaking (Theorem
+12 of [[223]](Z-bibliography.md#ref-223)), so that its value, and with it
+the expansions, may depend on the canonicalization. An
 `external` heuristic has to be admissible on every state, or invariant.
 
 The plan is rebuilt by the trace-forward of Domshlak et al.
@@ -1313,7 +1334,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:908`][Planning.h:908])
+`for_each_feature_change( s , t , f )` ([`Planning.h:923`][Planning.h:923])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1368,7 +1389,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:890`][Planning.cpp:890])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:899`][Planning.cpp:899])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1667,14 +1688,14 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.cpp:285]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L285
 [Planning.cpp:575]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L575
 [Planning.cpp:80]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L80
-[Planning.cpp:890]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L890
+[Planning.cpp:899]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L899
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
 [Planning.h:236]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L236
 [Planning.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L323
-[Planning.h:508]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L508
-[Planning.h:629]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L629
-[Planning.h:758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L758
-[Planning.h:908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L908
+[Planning.h:523]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L523
+[Planning.h:647]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L647
+[Planning.h:773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L773
+[Planning.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L923
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
 [SASHeuristics.cpp:1358]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1358
 [SASHeuristics.cpp:1443]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1443

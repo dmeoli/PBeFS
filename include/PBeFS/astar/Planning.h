@@ -444,6 +444,21 @@ class PlanningBase {
   return( p_sym != nullptr );
   }
 
+ /// false if the symmetries make the heuristic inconsistent, which makes
+ /// the domain a ConsistencyDomain
+ /** With the symmetries an edge leads from \f$ s \f$ to the canonical
+  * state \f$ \sigma( o( s ) ) \f$ of \f$ o( s ) \f$, and \f$ h \f$ is
+  * consistent there only if \f$ h( \sigma( t ) ) = h( t ) \f$ for every
+  * symmetry \f$ \sigma \f$ of the group: blind and \f$ h^{\max} \f$
+  * are, which a structural symmetry maps onto themselves, while the
+  * abstractions depend on the variables they take, and LM-cut on its
+  * tie-breaking; for them it is false. Without the symmetries it is true
+  * for every heuristic, so that the searches keep the duplicate dropping
+  * that the options ask, even if the heuristic, such as LM-cut, is not
+  * consistent and the bound \f$ w C^* \f$ may then fail [see Weight]. */
+
+ [[nodiscard]] bool consistent_heuristic( void ) const noexcept;
+
  /// the generators of the symmetries, none if they are off
 
  [[nodiscard]] const std::vector< PlanningSymmetry > & generators( void )
@@ -625,9 +640,9 @@ class PlanningBase {
  * AbstractFeatureDomain, an AbstractStateDomain, an NBlockDomain, an
  * OperatorDomain, a DeferredOperatorDomain (the successors without their
  * heuristic, which A* then computes only for the states it has not seen)
- * and a DeadEndDomain, and with W = 1 a PerfectHashDomain too (the packed
- * word), so that every search and every distribution of the library runs
- * on it. */
+ * a DeadEndDomain and a ConsistencyDomain, and with W = 1 a
+ * PerfectHashDomain too (the packed word), so that every search and every
+ * distribution of the library runs on it. */
 
 template< std::size_t W = 4 >
 class Planning : public PlanningBase {

@@ -145,7 +145,7 @@ class HDAStarMPI {
              const ParallelOptions & options = {} ,
              MPI_Comm comm = MPI_COMM_WORLD )
   : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
-    f_comm( comm ) , f_w( options ) {
+    f_comm( comm ) , f_w( domain , options ) {
   f_options.normalize();
   }
 

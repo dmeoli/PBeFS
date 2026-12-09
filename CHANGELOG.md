@@ -24,17 +24,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prune_unreachable of SASMergeAndShrink, true by default), which would
   otherwise be dead ends and make the search miss the optimal plans (cost 5
   instead of 4 on mystery prob03 with 50000 abstract states), and
-  Proposition 16.8 of the manual gives the condition on the heuristic;
-  find_symmetries(), the generators of the automorphisms of the problem
-  description graph of Shleyfman et al. found by bliss 0.77, compiled into
-  the library from BLISS_ROOT or downloaded and checked by its SHA-256
-  (CMake option PBEFS_WITH_BLISS, on by default and off in the packages
-  built offline), which throws without it; the option --sym of AStarBench;
-  the checks of the case planning on gripper-01 (16 expansions instead of
-  103 with LM-cut, with the generators given and with the 4 of bliss, and
-  that merge-and-shrink with the symmetries finds the optimal plan of a task
-  whose canonical initial state is not reachable from the initial one); the
-  end of section 16.3 of the manual, the build options of the README and the
+  Proposition 16.8 of the manual gives the condition on the heuristic; the
+  concept ConsistencyDomain, by which a domain says whether its heuristic is
+  consistent, and the constructor Weight( domain , options ), with which
+  AStar, SPAStar, MQAStar, FarmAStar, HDAStar, HDAStarMPI and SafePBNF
+  reopen the duplicates instead of dropping them (drop_duplicates) when it
+  is not, since the bound w C* may then fail; Planning is one, false only
+  with the symmetries and a heuristic not invariant under them (all but
+  blind and h^max), so that without the symmetries the duplicate dropping is
+  unchanged (with LM-cut, which is not consistent, it does not keep the
+  bound w C*, as the manual and Weight now say); find_symmetries(), the
+  generators of the automorphisms of the problem description graph of
+  Shleyfman et al. found by bliss 0.77, compiled into the library from
+  BLISS_ROOT or downloaded and checked by its SHA-256 (CMake option
+  PBEFS_WITH_BLISS, on by default and off in the packages built offline),
+  which throws without it; the option --sym of AStarBench; the checks of the
+  case planning on gripper-01 (16 expansions instead of 103 with LM-cut,
+  with the generators given and with the 4 of bliss, and that
+  merge-and-shrink with the symmetries finds the optimal plan of a task
+  whose canonical initial state is not reachable from the initial one, and
+  which heuristics are consistent on the orbits, with the duplicates
+  reopened by a weighted A* with merge-and-shrink on them); the end of
+  section 16.3 of the manual, the build options of the README and the
   references [221]-[225].
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those

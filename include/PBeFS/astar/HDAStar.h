@@ -318,7 +318,7 @@ class HDAStar {
  HDAStar( const D & domain , const Dist & dist ,
           const HDAOptions & options = {} )
   : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
-    f_w( options ) {
+    f_w( domain , options ) {
   f_options.normalize();
   }
 

@@ -863,6 +863,15 @@ bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
+bool PlanningBase::consistent_heuristic( void ) const noexcept
+{
+ return( ( p_sym == nullptr ) ||
+         ( f_heuristic == PlanningHeuristic::blind ) ||
+         ( f_heuristic == PlanningHeuristic::hmax ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
 void PlanningBase::canonical( std::vector< int > & x ,
                               PlanningSymmetry * p ) const
 {

@@ -628,7 +628,7 @@ With `safe` false (plain PBNF), line 18 reads no scope, the test of line 19
 becomes $f(\text{free list}) < f(b)$, lines 20 and 22 are not executed, and
 the test of line 28 drops $f(b) \le f(b')$; a worker therefore never sets
 an nblock hot, $\sigma_h \equiv 0$, and it keeps its nblock unless a free
-one is better ([`SafePBNF.h:691-776`][SafePBNF.h:691-776]). The check
+one is better ([`SafePBNF.h:713-805`][SafePBNF.h:713-805]). The check
 reads no interference scope, and takes the lock of the graph only when a
 free nblock is better.
 
@@ -1096,7 +1096,7 @@ places: asleep at line 33, in a check or a call of NEXTNBLOCK, or in
 the expansions of lines 7 to 13. The flag is set under the lock and
 followed by a notification of all the sleepers under the same lock
 (`wake all`); a sleeper wakes, takes the lock and returns at its next
-test of `done` ([`SafePBNF.h:757-758`][SafePBNF.h:757-758]), and a worker that
+test of `done` ([`SafePBNF.h:781-782`][SafePBNF.h:781-782]), and a worker that
 waits for the lock does the same once it has it. A worker in its expansions
 reaches a check in finite time by (A1); there, either OPEN($b$) is empty and
 NEXTNBLOCK takes the lock, or SHOULDSWITCH takes it after $m$
@@ -1257,7 +1257,7 @@ hence $|I(b)| \le 16$, a bound that we have not checked to be tight.
 
 ACQUIRE and RELEASE are lines 35 to 45 of the pseudocode, and SETHOT and
 SETCOLD are lines 46 to 58, with the same names in lowercase in the code
-([`SafePBNF.h:477-540`][SafePBNF.h:477-540]); SETHOT reads the published values
+([`SafePBNF.h:491-555`][SafePBNF.h:491-555]); SETHOT reads the published values
 of the hot nblocks of $I(b)$ to apply case 2 of Burns et al. We keep the free
 list $F$ in an ordered map (a B-tree of the default data structures) keyed by
 the pairs $(f(b), b)$. Hence, the first entry is the best nblock, the ties go
@@ -1345,7 +1345,7 @@ scheduling; the try-lock of line 25 is there to keep that time "small".
 
 The check and the choice of the next nblock follow Algorithm 11.2
 (`should_switch` and `next_nblock`,
-[`SafePBNF.h:691-776`][SafePBNF.h:691-776]). The lock of the graph is the one
+[`SafePBNF.h:713-805`][SafePBNF.h:713-805]). The lock of the graph is the one
 of the executor (`Executor::lock_type`), so that the same code runs on the
 threads of C++ and on OpenMP, and a worker waits on a
 `std::condition_variable_any`, which works with any lock. The expansion is that
@@ -1391,7 +1391,7 @@ where pruning by a past value of $z$ is shown to be sound). The insertion into
 a neighboring nblock lowers its published value with a relaxed atomic store at
 line 96, which is safe since only the worker that holds the scope writes it (a
 reader may see a "stale" value, as discussed below). Each worker allocates its
-nodes from a private arena (`f_pool`, [`SafePBNF.h:877`][SafePBNF.h:877]),
+nodes from a private arena (`f_pool`, [`SafePBNF.h:906`][SafePBNF.h:906]),
 whose nodes are never moved; hence, the parent pointers that cross the workers
 stay valid until the end, and they are followed only after all the workers have
 returned. The worker object is aligned to a cache line
@@ -1658,16 +1658,16 @@ called under the lock of the graph, as SETHOT does?
 [SafePBNF.h:344-348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L344-L348
 [SafePBNF.h:362-377]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L362-L377
 [SafePBNF.h:416-457]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L416-L457
-[SafePBNF.h:477-540]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L477-L540
+[SafePBNF.h:491-555]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L491-L555
 [SafePBNF.h:558-605]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L558-L605
 [SafePBNF.h:634]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L634
 [SafePBNF.h:675-685]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L675-L685
 [SafePBNF.h:678-685]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L678-L685
-[SafePBNF.h:691-776]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L691-L776
 [SafePBNF.h:703-704]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L703-L704
-[SafePBNF.h:757-758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L757-L758
+[SafePBNF.h:713-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L713-L805
 [SafePBNF.h:780-859]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L780-L859
-[SafePBNF.h:877]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L877
+[SafePBNF.h:781-782]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L781-L782
+[SafePBNF.h:906]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L906
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:549-585]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L549-L585
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h

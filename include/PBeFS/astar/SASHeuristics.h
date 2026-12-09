@@ -271,10 +271,13 @@ class SASPatternDatabase {
  * by the labels and the blocks of the transitions \f$ ( a , o , b ) \f$
  * with \f$ h( a ) = c( o ) + h( b ) \f$, as long as the number of blocks
  * stays within the bound; a greedy bisimulation keeps \f$ h \f$ exact, and
- * any partition keeps it admissible. After each product the states not
- * reachable from the initial one or that reach no goal are pruned (the
- * latter are dead ends). The variables that are not ancestors of the goal
- * in the causal graph are left out, which is a further abstraction.
+ * any partition keeps it admissible. After each product the states that
+ * reach no goal are pruned (they are dead ends), and so are, if
+ * prune_unreachable, those not reachable from the initial one, which makes
+ * the heuristic admissible only on the states reachable from the initial
+ * state of the task: on another state it may return dead_end although a
+ * goal is reachable from it. The variables that are not ancestors of the
+ * goal in the causal graph are left out, which is a further abstraction.
  *
  * A state of the task is mapped to its abstract state by a table per merge
  * step, from the pair ( abstract state so far , value of the variable
@@ -286,9 +289,11 @@ class SASMergeAndShrink {
 
  //! [planning-sig-mas]
  /// constructor, building the abstraction of the task, of at most
- /// max_states states
+ /// max_states states, with the abstract states not reachable from the
+ /// abstract initial state pruned if prune_unreachable
 
- SASMergeAndShrink( const SASTask & task , std::size_t max_states );
+ SASMergeAndShrink( const SASTask & task , std::size_t max_states ,
+                    bool prune_unreachable = true );
  //! [planning-sig-mas]
 
  /// the distance of the abstract state of the values s, one per variable;

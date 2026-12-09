@@ -740,7 +740,7 @@ worker publishes, before each expansion, the $f$ of the node that it is about
 to expand ($\infty$ when it has none). Then the worker $i$ that is about to
 expand $u$, not a goal, *lends* it to the worker $j$ whose published value is
 the least among those not smaller than $f(u) + \delta$, if there is one
-([`HDAStar.h:727-756`][HDAStar.h:727-756]); the published value of $j$ is
+([`HDAStar.h:729-758`][HDAStar.h:729-758]); the published value of $j$ is
 lowered to $f(u)$ by a compare-and-swap, and if $j$ has published another value
 meanwhile the node is not lent, but expanded by $i$. The borrower expands the
 node as soon as it receives it and sends its successors to their owners, while
@@ -789,7 +789,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:447`][HDAStar.h:447]). An idle worker
+a separate cache line ([`HDAStar.h:449`][HDAStar.h:449]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -1877,7 +1877,7 @@ path of fewest edges on the map of Romania (Arad, Sibiu, Fagaras,
 Bucharest, of cost 450 against the optimum 418), and the status
 `unsolvable` on a grid split by a wall.
 
-Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:346`][IDAStar.h:346])
+Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:372`][IDAStar.h:372])
 is `IDAStar< D >( d , o ).solve( β )`, i.e., the first call of the depth-first
 search of IDA$^*$ with the bound $\beta$ and no other
 ([§4.4](04-memory-bounded.md#sec-4-4)). It returns a path whose nodes all have
@@ -2116,10 +2116,10 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:353]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L353
-[HDAStar.h:447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L447
-[HDAStar.h:727-756]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L727-L756
+[HDAStar.h:449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L449
+[HDAStar.h:729-758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L729-L758
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
+[IDAStar.h:372]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L372
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
 [MultiAStar.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L143
 [MultiAStar.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L73

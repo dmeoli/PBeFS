@@ -224,8 +224,11 @@ using nblock_open_t = std::conditional_t<
  * ClosedSlots::wide are the layout of the nodes and of CLOSED with the
  * pointers, the same search in more memory. The counter bytes of the
  * Solution is that of the nodes, of the places of CLOSED and of the
- * entries of OPEN at its largest. Observer is called at the events of
- * the search [see SearchObserver.h]. */
+ * entries of OPEN at its largest, which bytes_nodes, bytes_closed and
+ * bytes_open give apart. With SearchOptions::expected_nodes CLOSED is
+ * built at the start with the places of that many nodes at the load
+ * 7 / 10, and does not grow if the search stores no more. Observer is
+ * called at the events of the search [see SearchObserver.h]. */
 
 template< Domain D ,
           class Open = astar_open_t< D > ,
@@ -253,7 +256,7 @@ class AStar {
  /// constructor, taking the Domain (which must outlive the AStar)
 
  explicit AStar( const D & domain , const SearchOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   if( f_w.anytime() )
    throw( std::invalid_argument( "AStar: the anytime search is "
                                  "AnytimeAStar" ) );
@@ -452,8 +455,10 @@ class AStar {
    }
 
   st.stored = pool.size();
-  st.bytes = pool.bytes() + table.bytes() +
-             open_peak * open_entry_bytes< Open >();
+  st.bytes_nodes = pool.bytes();
+  st.bytes_closed = table.bytes();
+  st.bytes_open = open_peak * open_entry_bytes< Open >();
+  st.bytes = st.bytes_nodes + st.bytes_closed + st.bytes_open;
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
   st.seconds = clock.seconds();

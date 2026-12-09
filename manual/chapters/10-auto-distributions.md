@@ -222,7 +222,7 @@ since the blank has no feature.) A planning task ([Chapter
 facts $v = d$, whence a state has exactly one feature per group. An operator
 with an effect $v := d'$ gives the arc to $d'$ from each value $d \ne d'$ that
 its precondition on $v$ allows (from all the values if it has none)
-([`Planning.h:279-303`][Planning.h:279-303]). In the test `distributions`, we
+([`Planning.h:309-333`][Planning.h:309-333]). In the test `distributions`, we
 check that each group of a sample of a planning task is one of its variables
 and that its DTG edges join facts of one variable. A `Domain` that is neither
 has its groups inferred from the moves and its DTG weighed by the distinct
@@ -643,12 +643,12 @@ The estimates have measured counterparts in the `SearchStats` of a run
 ([§8.2](08-shared-memory.md#sec-8-2)). Here `communication_overhead()` is the
 CO of [Definition 8.2](08-shared-memory.md#def-8-2), and `load_balance()` the
 LB of [Definition 8.3](08-shared-memory.md#def-8-3) on the expansions of each
-worker. Also, `storage_balance()` ([`Solution.h:135`][Solution.h:135]) is the
+worker. Also, `storage_balance()` ([`Solution.h:139`][Solution.h:139]) is the
 same ratio on the nodes stored by each worker at the end (`stored_by`, the
 states that it owns and has received), which is the LB of equation (3) of
 [[5]](Z-bibliography.md#ref-5), measured on all the states generated instead of
 those of $f < C^*$. Finally, `search_overhead( sequential )`
-([`Solution.h:148`][Solution.h:148]) is the SO of [Definition
+([`Solution.h:152`][Solution.h:152]) is the SO of [Definition
 8.1](08-shared-memory.md#def-8-1), $\mathrm{expanded} / \mathrm{sequential} -
 1$, given the expansions of a sequential run (and 0 if they are 0). Like
 `load_balance()`, the storage balance returns 1 when the vector is empty or all
@@ -2060,12 +2060,12 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
-[Planning.h:279-303]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L279-L303
+[Planning.h:309-333]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L309-L333
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:458-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L458-L484
 [SlidingTile.h:515-537]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L515-L537
 [SlidingTile.h:932-963]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L932-L963
 [Solution.cpp:42-65]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L42-L65
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L135
-[Solution.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L148
+[Solution.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L139
+[Solution.h:152]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L152

@@ -216,7 +216,8 @@ inline std::map< std::string , std::string > opt = {
  { "optimal" , "1" } , { "heur" , "lmcut" } , { "pdbsize" , "65536" } ,
  { "massize" , "1000" } , { "cegarsize" , "1000" } , { "cegartime" , "0" } ,
  { "ignored" , "0.3" } , { "nblocks" , "10000" } ,
- { "nbfacts" , "0" } , { "stubborn" , "off" } , { "gengoal" , "" } ,
+ { "nbfacts" , "0" } , { "stubborn" , "off" } , { "sym" , "off" } ,
+ { "gengoal" , "" } ,
  { "sample" , "32768" } ,
  { "cost" , "1" } , { "so" , "0" } , { "estimate" , "0" } ,
  { "episodes" , "100" } , { "change" , "0.006" } , { "flips" , "0" } ,
@@ -370,7 +371,8 @@ inline void print( const std::string & instance , const S & s )
  else
   std::cout << ",,,";
  std::cout << ',' << extra.chosen << ',' << opt[ "layout" ] << ','
-           << st.bytes << ',' << st.sent_bytes << std::endl;
+           << st.bytes << ',' << st.sent_bytes << ',' << st.bytes_nodes
+           << ',' << st.bytes_closed << ',' << st.bytes_open << std::endl;
  if( opt[ "syncstats" ] == "1" )
   std::cerr << "sync," << instance << ',' << st.locks << ',' << st.sleeps
             << std::endl;

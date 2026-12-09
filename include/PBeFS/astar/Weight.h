@@ -32,8 +32,11 @@
  * \f$ g( v ) \leq g( u ) + w c( u , v ) \f$, i.e., when the saving is at
  * most \f$ ( w - 1 ) c( u , v ) \f$, while \f$ ( w - 1 ) ( h( u ) - h( v ) )
  * \leq ( w - 1 ) c( u , v ) \f$. With an inconsistent heuristic the bound
- * may fail [see Example 6.5 of the manual], and the duplicates are better
- * reopened.
+ * may fail [see Example 6.5 of the manual], also an admissible one such as
+ * LM-cut, and the duplicates are better reopened: a ConsistencyDomain that
+ * declares its heuristic inconsistent has them reopened whatever the
+ * options [see Weight( d , o )], while the other domains keep the dropping
+ * that the options ask.
  *
  * An anytime search goes on after the first goal: it prunes the nodes with
  * \f$ f \geq z \f$ only, and it ends when OPEN is empty, i.e., when the
@@ -66,6 +69,8 @@
 #include <stdexcept>
 
 #include <type_traits>
+
+#include "PBeFS/astar/Domain.h"
 
 #include "PBeFS/astar/Node.h"
 
@@ -133,6 +138,17 @@ class Weight {
 
  explicit Weight( const SearchOptions & o )
   : Weight( o.weight , o.anytime , o.drop_duplicates ) {}
+
+ /// constructor, taking the weight and the modes of the options of a
+ /// search on the Domain d: the duplicates are not dropped if d is a
+ /// ConsistencyDomain whose heuristic is not consistent
+
+ template< Domain D >
+ Weight( const D & d , const SearchOptions & o ) : Weight( o ) {
+  if constexpr( ConsistencyDomain< D > )
+   if( ! d.consistent_heuristic() )
+    f_drop = false;
+  }
 
 /*-------------------------------- THE KEYS --------------------------------*/
  /// the key of a node in OPEN: \f$ b g + a h \f$ with integer costs,

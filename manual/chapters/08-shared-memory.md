@@ -97,11 +97,11 @@ class SPAStar {
 
 `ParallelOptions` joins the options of the sequential search (among others, the
 node limit) with the `ParallelParams`
-of [`include/PBeFS/core/SearchUtils.h:101`][SearchUtils.h:101], i.e., the number
-of workers `threads` ($p$, 1 by default), the nodes per message `batch` (64),
-the expansions between two flushes of an outbox `flush_period` (64) and the
-`seed` of the random choices (1); `normalize()` sets to 1 any of the first
-three that is 0 ([`SearchUtils.h:109`][SearchUtils.h:109]). Of these, the
+of [`include/PBeFS/core/SearchUtils.h:104`][SearchUtils.h:104], i.e., the
+number of workers `threads` ($p$, 1 by default), the nodes per message `batch`
+(64), the expansions between two flushes of an outbox `flush_period` (64) and
+the `seed` of the random choices (1); `normalize()` sets to 1 any of the first
+three that is 0 ([`SearchUtils.h:112`][SearchUtils.h:112]). Of these, the
 searches of this chapter read `threads`, the farm also `batch` (the nodes per
 task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
@@ -531,8 +531,8 @@ one, and hence the pruning is the one that condition (b)
 of [§8.3](08-shared-memory.md#sec-8-3) allows. The goal is recorded under a
 separate mutex, taken only when a goal is selected. Furthermore, the lock of
 OPEN starts a cache line, followed by OPEN and busy, which it protects
-([`SPAStar.h:216`][SPAStar.h:216]), and the incumbent starts another one
-([`SPAStar.h:220`][SPAStar.h:220]), and therefore the reads of $z$ at line 11
+([`SPAStar.h:228`][SPAStar.h:228]), and the incumbent starts another one
+([`SPAStar.h:232`][SPAStar.h:232]), and therefore the reads of $z$ at line 11
 do not share a line with the lock. Also, each worker starts a new line with its
 counters ([`SPAStar.h:235`][SPAStar.h:235]), and thus the counters of two
 workers never share a line.
@@ -1175,7 +1175,7 @@ count of the moves that remain, for which the triangle inequality holds. OPEN
 is ordered by $f' = g + w h$, with $w \ge 1$ the weight of the options (1 for
 PA$^*$SE), and the inflation $\varepsilon_p$ of the test below is at least $w$
 (the constructor raises it to $w$ when it is
-smaller, [`PASE.h:222-239`][PASE.h:222-239]).
+smaller, [`PASE.h:227-244`][PASE.h:227-244]).
 
 <a id="def-8-20"></a>**Definition 8.20** (Independence and safety). For
 $\varepsilon_p \ge 1$, a state $s$ is *independent* of a state $t$ if
@@ -1320,7 +1320,7 @@ integer and $b = 256$ otherwise ($a$ rounded up, so that the weight is not
 smaller than the one given), and the key is $b g + a h$, exact, packed with $g$
 in one word, which needs $b g + a h < 2^{32}$. The `Solution` of a goal of cost
 $c$ carries the lower bound $\lceil c / \varepsilon_p \rceil$ ($c /
-\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:222-239`][PASE.h:222-239]
+\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:227-244`][PASE.h:227-244]
 and `287-295`).
 
 ![Figure 8.13. A selection of PA$^*$SE. (a) $w_0$ expands $t$;
@@ -1539,7 +1539,7 @@ per successor. $\square$
 
 We now turn to the implementation, which we have kept close to the pseudocode.
 OPEN and BE are ordered sets (B-trees of the default data
-structures, [`PASE.h:357-358`][PASE.h:357-358]). The scan of line 6 is bounded
+structures, [`PASE.h:379-380`][PASE.h:379-380]). The scan of line 6 is bounded
 by $K$ states, which bounds the time under $L$ (a state further down would have
 to be checked against a longer and longer prefix of OPEN), and by Proposition
 8.23 the bound costs no progress under its condition. Also, the hashes of the
@@ -1593,7 +1593,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:679`][Domain.h:679]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:694`][Domain.h:694]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1603,11 +1603,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:695`][Domain.h:695]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:710`][Domain.h:710]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:711`][Domain.h:711]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:726`][Domain.h:726]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2260,9 +2260,9 @@ and whose bounds do not exceed $C^*$.
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L284
 [Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
-[Domain.h:679]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L679
-[Domain.h:695]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L695
-[Domain.h:711]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L711
+[Domain.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L694
+[Domain.h:710]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L710
+[Domain.h:726]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L726
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
 [EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L246
 [EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L262-L271
@@ -2286,18 +2286,18 @@ and whose bounds do not exceed $C^*$.
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PASE.h:18]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L18
-[PASE.h:222-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L222-L239
+[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L227-L244
 [PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L238
-[PASE.h:357-358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L357-L358
 [PASE.h:377-441]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L377-L441
+[PASE.h:379-380]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L379-L380
 [PASE.h:399-416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L399-L416
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
 [PWAStar.h:201-345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L201-L345
 [robot-nav-2d]: https://github.com/dmeoli/PBeFS/tree/main/data/robot-nav-2d
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101
-[SearchUtils.h:109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L109
+[SearchUtils.h:104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L104
+[SearchUtils.h:112]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L112
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69
@@ -2305,8 +2305,8 @@ and whose bounds do not exceed $C^*$.
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
-[SPAStar.h:216]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L216
-[SPAStar.h:220]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L220
+[SPAStar.h:228]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L228
+[SPAStar.h:232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L232
 [SPAStar.h:235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L235
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h

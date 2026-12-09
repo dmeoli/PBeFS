@@ -13,9 +13,18 @@
 #    With --check nothing is written: the exit status is 1 if a span that     #
 #    looks like a path is not a link, or if a link names a path missing in    #
 #    the tree or a line past the end of its file; the tables written by       #
-#    tables.py in manual/generated are checked as well.                       #
+#    tables.py in manual/generated are checked as well. With --strict, which  #
+#    implies --check, a link to a single line that follows a name in code,    #
+#    e.g., `BBQueue` ([`BranchAndBound.h:805`][...]), fails as well if that   #
+#    line does not declare the name (the line holds it outside a comment,     #
+#    after the template header or attributes that open there); one of the    #
+#    names in code of the same clause that end at most 16 characters before   #
+#    the link, and 40 before each other, must pass. Any link to a line, or    #
+#    to a range a-b, fails if the line, or a, is blank or only braces, and    #
+#    a link to a line fails if the line is a rule of dashes or the mark       #
+#    //! [name] of a snippet.                                                 #
 #                                                                             #
-#        python3 manual/build/srclinks.py [--check]                           #
+#        python3 manual/build/srclinks.py [--check] [--strict]                #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -238,8 +247,102 @@ def process(text, name, errors, count):
     return text
 
 
+# the links of --strict: to a line or a range, the names in code before
+# them, the blank lines and those of braces, the comments, the rules of
+# dashes and the marks of the snippets, and the lines that open a
+# declaration whose name comes on a later line
+LINE = re.compile(r'\[`(?P<path>[\w.*/+-]+?):(?P<a>\d+)(?:-(?P<b>\d+))?`\]'
+                  r'\[[^\]\n]+\]')
+NAME = re.compile(r'(?<![`\\])`(?P<x>[^`\n]+)`')
+EMPTY = re.compile(r'^[\s{}();]*$')
+COMMENT = re.compile(r'^\s*(//|/\*|\*|#)')
+OPENER = re.compile(r'^\s*(template\b|\[\[|requires\b)')
+RULE = re.compile(r'^\s*(/\*[- ]*-[- ]*(\w[^*]*)?[- ]*\*/|//! \[)')
+
+
+def identifier(x):
+    """the name declared by a name in code, X of N::X, X< T >, X( a , b )
+    and X(), or None if x is not such a name"""
+    for _ in range(3):
+        x = re.sub(r'<[^<>]*>', '', x)
+    x = re.sub(r'\(.*\)\s*$', '', x).strip()
+    x = x.split('::')[-1].strip()
+    return x if re.match(r'^~?[A-Za-z_]\w*$', x) else None
+
+
+def declares(src, n, name):
+    """whether the line n of src, with the lines after it when it opens a
+    template header or attributes, holds name outside a comment"""
+    word = re.compile(r'(?<![A-Za-z0-9])%s(?!\w)' % re.escape(name))
+    for line in src[n - 1:n + 5]:
+        if COMMENT.match(line):
+            return False
+        if word.search(line):
+            return True
+        if not OPENER.match(line):
+            return False
+    return False
+
+
+def names_before(text, start):
+    """the names in code of the clause before start, but those of one
+    letter (the parameters of a template): the last one ends at most 16
+    characters before it, each other at most 40 before the next"""
+    before = text[max(0, start - 200):start]
+    cut = max(before.rfind('. '), before.rfind('; '), before.rfind(': '),
+              before.rfind('\n\n'), before.rfind('`]['), before.rfind(']('))
+    before = before[cut + 1:]
+    names = []
+    end = len(before)
+    for c in reversed(list(NAME.finditer(before))):
+        if end - c.end() > (40 if names else 16):
+            break
+        end = c.start()
+        x = c.group('x')
+        if pathlike(x) is None and len(identifier(x) or '') > 1:
+            names.append(identifier(x))
+    return names[::-1]
+
+
+def strict(text, name, errors):
+    """the links to a line, or to a range a-b, whose line, or a, is blank
+    or braces, and the links to a line that is a rule of dashes, a mark of
+    a snippet, or that does not declare any of the names in code just
+    before them"""
+    if MARK in text:
+        text = text[:text.index(MARK)]
+    fenced = []
+    inside = False
+    for line in text.split('\n'):
+        if FENCE.match(line):
+            inside = not inside
+            fenced.append(True)
+        else:
+            fenced.append(inside)
+    for m in LINE.finditer(text):
+        no = text.count('\n', 0, m.start())
+        r = resolve(m.group('path'))
+        if fenced[no] or r is None or r[0] != 'blob':
+            continue
+        with open(os.path.join(ROOT, r[1]), encoding='utf-8',
+                  errors='replace') as f:
+            src = f.read().split('\n')
+        n = int(m.group('a'))
+        where = '%s:%d: `%s:%d`' % (name, no + 1, m.group('path'), n)
+        if n <= len(src) and EMPTY.match(src[n - 1]):
+            errors.append(where + ' is a blank line or braces')
+            continue
+        if not m.group('b') and n <= len(src) and RULE.match(src[n - 1]):
+            errors.append(where + ' is a rule or a mark of a snippet')
+            continue
+        names = [] if m.group('b') else names_before(text, m.start())
+        if names and not any(declares(src, n, x) for x in names):
+            errors.append(where + ' does not declare ' +
+                          ' or '.join('`%s`' % x for x in names))
+
+
 def main():
-    check = '--check' in sys.argv[1:]
+    check = '--check' in sys.argv[1:] or '--strict' in sys.argv[1:]
     errors = []
     files = sorted(glob.glob(os.path.join(MANUAL, 'chapters', '*.md')))
     files.append(os.path.join(MANUAL, 'index.md'))
@@ -253,6 +356,8 @@ def main():
         count = [0]
         rel = os.path.relpath(f, ROOT)
         new = process(text, rel, errors, count)
+        if '--strict' in sys.argv[1:] and f not in tables:
+            strict(text, rel, errors)
         if new != text:
             if check or f in tables:
                 errors.append('%s: some files of the tree are not links '

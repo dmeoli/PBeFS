@@ -132,6 +132,28 @@ using PBeFS_di_unipi_it::forward_side;
 using PBeFS_di_unipi_it::BreadthFirst;
 using PBeFS_di_unipi_it::breadth_first;
 
+// astar/CostPartitioning.h
+using PBeFS_di_unipi_it::Abstraction;
+using PBeFS_di_unipi_it::CostPartitionDomain;
+using PBeFS_di_unipi_it::CostPartitionStore;
+using PBeFS_di_unipi_it::DiverseOrders;
+using PBeFS_di_unipi_it::ExplicitAbstraction;
+using PBeFS_di_unipi_it::LabelledSpace;
+using PBeFS_di_unipi_it::LabelledTransitions;
+using PBeFS_di_unipi_it::ProjectionMap;
+using PBeFS_di_unipi_it::ProjectionMaps;
+using PBeFS_di_unipi_it::ProjectionOptions;
+using PBeFS_di_unipi_it::cp_dead_end;
+using PBeFS_di_unipi_it::cp_infinity;
+using PBeFS_di_unipi_it::cp_minus_infinity;
+using PBeFS_di_unipi_it::cp_table;
+using PBeFS_di_unipi_it::goal_distances;
+using PBeFS_di_unipi_it::greedy_order;
+using PBeFS_di_unipi_it::projection;
+using PBeFS_di_unipi_it::random_order;
+using PBeFS_di_unipi_it::saturated_costs;
+using PBeFS_di_unipi_it::saturated_partition;
+
 // astar/DDDAStar.h
 using PBeFS_di_unipi_it::DDDAStar;
 using PBeFS_di_unipi_it::DDDOptions;
@@ -177,6 +199,7 @@ using PBeFS_di_unipi_it::BackwardOperatorDomain;
 using PBeFS_di_unipi_it::BatchHeuristicDomain;
 using PBeFS_di_unipi_it::BidirectionalDomain;
 using PBeFS_di_unipi_it::CheapHeuristicDomain;
+using PBeFS_di_unipi_it::ConsistencyDomain;
 using PBeFS_di_unipi_it::CostChanges;
 using PBeFS_di_unipi_it::DeadEndDomain;
 using PBeFS_di_unipi_it::DeferredDomain;
@@ -236,6 +259,20 @@ using PBeFS_di_unipi_it::ehc;
 
 // astar/ExplicitGraph.h
 using PBeFS_di_unipi_it::ExplicitGraph;
+
+// astar/FactoredDomain.h
+using PBeFS_di_unipi_it::BulkFactoredDomain;
+using PBeFS_di_unipi_it::ConditionalFactoredDomain;
+using PBeFS_di_unipi_it::ContiguousFactoredDomain;
+using PBeFS_di_unipi_it::FactoredDomain;
+using PBeFS_di_unipi_it::FactoredFact;
+using PBeFS_di_unipi_it::MutexFactoredDomain;
+using PBeFS_di_unipi_it::NamedFactoredDomain;
+using PBeFS_di_unipi_it::factored_values;
+using PBeFS_di_unipi_it::for_each_eff;
+using PBeFS_di_unipi_it::for_each_pre;
+using PBeFS_di_unipi_it::has_conditional_effects;
+using PBeFS_di_unipi_it::scaled_cost;
 
 // astar/FarmAStar.h
 using PBeFS_di_unipi_it::FarmAStar;
@@ -519,6 +556,8 @@ using PBeFS_di_unipi_it::Partition;
 using PBeFS_di_unipi_it::PatternTable;
 using PBeFS_di_unipi_it::SlidingTilePDB;
 using PBeFS_di_unipi_it::SparseEntries;
+using PBeFS_di_unipi_it::TileAbstraction;
+using PBeFS_di_unipi_it::TileFactoredView;
 using PBeFS_di_unipi_it::TilePattern;
 using PBeFS_di_unipi_it::partition_15_5_5_5;
 using PBeFS_di_unipi_it::partition_15_6_6_3;
@@ -549,6 +588,8 @@ using PBeFS_di_unipi_it::Planning;
 using PBeFS_di_unipi_it::PlanningBase;
 using PBeFS_di_unipi_it::PlanningHeuristic;
 using PBeFS_di_unipi_it::PlanningOptions;
+using PBeFS_di_unipi_it::PlanningSymmetry;
+using PBeFS_di_unipi_it::find_symmetries;
 using PBeFS_di_unipi_it::planning_heuristic;
 
 // astar/PotentialSearch.h

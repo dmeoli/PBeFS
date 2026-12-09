@@ -16,6 +16,8 @@
 # the sequential A*
 astar               -         both OPEN lists on the 8-puzzle and the 15-puzzle
 layout              -         compact and wide nodes and CLOSED, same counts
+headroom            -         bytes of nodes, CLOSED, OPEN; growth of CLOSED
+headroom-limit      -         CLOSED of 0.7 2^27 + 1 nodes in 1 GiB, ulimit -v
 open                -         the OPEN lists, rounded keys too, against a set
 grid                -         random grids with 4 and 8 moves, against Dijkstra
 idastar             -         IDA* against A* and the exact distances
@@ -37,6 +39,7 @@ domains             -         the example domains: states, heuristics, answers
 pdb                 -         the pattern databases, their encodings and files
 pdb-search          -         A*, HDA* and SPA* with the pattern databases
 pdb-failure         -         tables whose allocation fails: std::bad_alloc
+cost-partition      -         saturated and general cost partitionings, stores
 permutation         -         the lex, tree and Myrvold-Ruskey rankings
 abstraction         -         the tables of abstract spaces, files and cache
 pancake             -         the pancakes, burned too, gaps and tables

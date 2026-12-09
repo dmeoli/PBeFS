@@ -1582,6 +1582,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HDLPAStar and HDDStarLite with more than one worker: when a change
+  raised a goal whose parents of finite g were all frozen, B stayed
+  infinite through phase 1, which expanded every overconsistent state of U
+  beyond the cost of the episode (up to twice a restart on Berlin_0_512
+  with the ties of A*); phase 1 now puts aside, until phase 2, the
+  overconsistent states not eligible with the B of its start.
 - Grid::cell_changed() told the changes of the moves around the cell
   before it patched the adjacency that the searches read, so that an LPA*
   or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change

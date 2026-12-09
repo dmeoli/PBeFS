@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   launched, the runners, the outputs (counts only) and the scripts of its
   tables, with a README giving, table by table, the build and how the table
   is made; the section on the benchmarks of the README points to it.
+- QuantizedOpenList< Base , Bits >, an OPEN list whose real keys are rounded
+  to the multiples of 2^-Bits (24 by default) with g kept exact, so that the
+  values of f equal but for the rounding of their sums are ties broken by the
+  larger g; open_key(), the incumbent on the scale of the keys;
+  astar_open_t; OpenKind::heap_qkey and the option --open qkey of
+  AStarBench; the checks of the cases open and grid; section 3.5 of the
+  manual. The rows astar-exact and astar-gengoal of the Moving AI maps in
+  tools/bench/sota/campaign.py.
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1240,6 +1248,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on the 24-puzzle older than the tables with the blank ignored that
   fetch.sh writes (those of before 04/12/2026 used the tables with the
   blank minimized, on which its A* finds longer paths).
+- AStar and astar() with real costs order OPEN by the rounded keys of
+  QuantizedOpenList by default (OpenKind::heap keeps the exact comparison),
+  which changes their counts: on the 500 Moving AI problems of the campaign
+  A* expands 5724728 nodes instead of 5841187, as many as HOG2 on each
+  problem, with the same costs; with the goal test at the generation the
+  incumbent is compared with the rounded keys.
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

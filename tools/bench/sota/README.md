@@ -95,7 +95,10 @@ SoCS 2012 paper (A* with nested buckets, Table 3, and IDA*, Table 1); `hog2`
 gives A*, IDA* and the parallel IDA* of hog2 on the 15-puzzle, and A* on
 the hardest 10 buckets of the scenarios of five maps of Dragon Age: Origins
 (8 moves, no corner cut), as a reference of implementation with no
-published times to reproduce.
+published times to reproduce; on these maps PBeFS also runs A* with the keys
+of f compared exactly (`astar-exact`, `--open heap`, the default before the
+rounded keys of section 3.5 of the manual) and with the goal test at the
+generation (`astar-gengoal`, `--gengoal 1`).
 
 The Rubik's cube runs PBeFS alone, with the tables of Korf (AAAI 1997):
 IDA* on the instances 1 and 2 of Korf, the parallel IDA* on 16, 96 and 192

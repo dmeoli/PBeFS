@@ -405,7 +405,7 @@ static void run( const D & d )
   };
  Solution< state_t< D > , cost_t< D > > sol;
  if( a == "astar" )
-  sol = solve( AStar< D , search_open_t< D > , ClosedSlots::index , R >(
+  sol = solve( AStar< D , astar_open_t< D > , ClosedSlots::index , R >(
                 d , o ) );
  else
   if( a == "idastar" )

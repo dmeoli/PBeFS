@@ -870,9 +870,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
   else
    throw( std::invalid_argument( "sddd needs a SortedDDDDomain" ) );
   }
- const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
-                     : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
-                                               : OpenKind::buckets;
+ const OpenKind ok = open_option();
  if( algo == "astar" )
   return( astar( d , ok , o , layout_option() ) );
  if( algo == "batch" ) {

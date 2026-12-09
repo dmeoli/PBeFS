@@ -292,19 +292,23 @@ also those of [Chapter 6](06-bounded-suboptimal.md#ch-6) (as is the status
 status is `solved`.
 
 The OPEN list `Open` defaults to the bucket queue (`BucketOpenList`) for
-integer costs and to the heap (`HeapOpenList`) otherwise. The function `astar(
-domain , open , options )` ([`AStar.h:471`][AStar.h:471]) chooses it at run
-time by an `OpenKind`, i.e., `automatic` (the default of the class), `heap`,
-`buckets` or `heap_low_g` (the heap whose ties go to the smaller $g$, of
-[Chapter 6](06-bounded-suboptimal.md#ch-6)); for a domain whose costs are not
-integers, the choice `buckets` runs the heap, since the bucket queue needs
-integer keys. Both lists are described in [Chapter
+integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
+rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
+go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
+since the next release). The function `astar( domain , open , options )`
+([`AStar.h:488`][AStar.h:488]) chooses it at run time by an `OpenKind`, i.e.,
+`automatic` (the default of the class), `heap` (with real costs, the keys
+compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
+smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
+heap with the rounded keys); for a domain whose costs are not integers, the
+choice `buckets` runs the heap with the rounded keys, since the bucket queue
+needs integer keys. Both lists are described in [Chapter
 3](03-data-structures.md#ch-3). We quote their declarations by hand, since in
 the header they come with their bodies.
 
 ```cpp
 template< Domain D , class Open = /* buckets if cost_t< D > is integral,
-                                     else the heap */ >
+                                     else the heap with rounded keys */ >
 class AStar {
  public:
  explicit AStar( const D & domain , const SearchOptions & options = {} );
@@ -2569,6 +2573,7 @@ a path that is not optimal.
 [AStar.h:259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L259
 [AStar.h:287]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L287
 [AStar.h:433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L433
+[AStar.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L488
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h

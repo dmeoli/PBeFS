@@ -319,6 +319,16 @@ inline ParallelOptions parallel_options( void )
  return( o );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the OPEN list of astar of --open
+
+inline OpenKind open_option( void )
+{
+ const std::string & o = opt[ "open" ];
+ return( o == "heap" ? OpenKind::heap : o == "lowg" ? OpenKind::heap_low_g
+         : o == "qkey" ? OpenKind::heap_qkey : OpenKind::buckets );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the layout of the nodes and of CLOSED of --layout
 
 inline NodeLayout layout_option( void )

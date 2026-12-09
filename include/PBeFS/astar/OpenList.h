@@ -46,7 +46,12 @@
 /*--------------------------------------------------------------------------*/
 
 #include <algorithm>
+
+#include <cmath>
+
 #include <cstddef>
+
+#include <cstdint>
 
 #include <limits>
 
@@ -73,11 +78,14 @@ namespace PBeFS_di_unipi_it
 //! [data-structures-sig-openkind]
 /// the kind of OPEN list a search uses
 enum class OpenKind {
- automatic ,  ///< buckets for integer costs, heap otherwise
+ automatic ,  ///< buckets for integer costs, heap otherwise (heap_qkey
+              ///< in astar())
  heap ,       ///< HeapOpenList
  buckets ,    ///< BucketOpenList (integer costs only)
- heap_low_g   ///< HeapOpenList with the ties to the smaller g [see
+ heap_low_g , ///< HeapOpenList with the ties to the smaller g [see
               ///< LowGOpenList]
+ heap_qkey    ///< HeapOpenList with the real keys rounded [see
+              ///< QuantizedOpenList], automatic where it is not offered
  };
 //! [data-structures-sig-openkind]
 
@@ -186,6 +194,106 @@ class LowGOpenList {
 
  };  // end( class( LowGOpenList ) )
 
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS QuantizedOpenList -------------------------*/
+/*--------------------------------------------------------------------------*/
+/// an OPEN list Base whose real keys are rounded to the multiples of
+/// \f$ 2^{-B} \f$, so that the ties of f up to the rounding go to the
+/// larger g
+/** With real costs, two values of f that are sums of the same edge costs
+ * in another order may differ in their last bits, and a heap that compares
+ * them exactly takes them in the order of those bits instead of breaking
+ * the tie by g. QuantizedOpenList pushes each entry with its key k (f, or
+ * the key of the weighted searches) replaced by
+ * \f$ q( k ) = 2^{-B} \, \mathrm{round}( 2^B k ) \f$, \f$ B \f$ being
+ * Bits, and keeps g exact, so that the order is that of the pairs
+ * \f$ ( q( k ) , -g ) \f$: lexicographic on a function of the entry, hence
+ * transitive and safe for a heap, while the values of f within the
+ * rounding of each other almost always have the same \f$ q \f$ (they
+ * have different ones only when they straddle a midpoint of the grid
+ * \f$ 2^{-B} \mathbb{Z} \f$). The scaling by a power of 2 and the
+ * rounding to an integer are exact in floating point, so that \f$ q( k )
+ * \f$ is a cost of the same type, compared exactly by Base; above
+ * \f$ 2^{52 - B} \f$ the key is already a multiple of \f$ 2^{-B} \f$
+ * and stays as it is. Since \f$ | q( k ) - k | \leq 2^{-B-1} \f$, a goal
+ * selected first costs at most \f$ C^* + 2^{-B} \f$ with an admissible
+ * heuristic; with costs whose distinct values of f differ by less than
+ * \f$ 2^{-B} \f$ these are taken as ties, and B should be raised. With
+ * integer costs the keys are left as they are. top_f() gives the rounded
+ * key, and key( z ) the rounding of a cost z, to be compared with it. */
+
+template< class Base , int Bits = 24 >
+class QuantizedOpenList {
+
+ using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
+                                                .top().node ) >;
+ using Cost = decltype( NodeT::g );
+
+ static_assert( ( Bits >= 0 ) && ( Bits < 52 ) ,
+                "QuantizedOpenList: Bits in [ 0 , 52 )" );
+
+ public:
+
+ /// pushes a node with its current f and g
+ void push( NodeT * node ) { push( node , node->g ); }
+
+ /// pushes a node with the given g (and f = g + h)
+ void push( NodeT * node , Cost g ) { push( node , g , Cost( g + node->h ) ); }
+
+ /// pushes a node with the given g and key, the key rounded
+ void push( NodeT * node , Cost g , Cost key ) {
+  f_base.push( node , g , QuantizedOpenList::key( key ) );
+  }
+
+ /// the entry with the least rounded key and the largest g among those
+ [[nodiscard]] OpenEntry< NodeT > top( void ) { return( f_base.top() ); }
+
+ /// the rounded key of top()
+ [[nodiscard]] Cost top_f( void ) { return( f_base.top_f() ); }
+
+ /// removes and returns top()
+ OpenEntry< NodeT > pop( void ) { return( f_base.pop() ); }
+
+ /// true if there is no entry
+ [[nodiscard]] bool empty( void ) const { return( f_base.empty() ); }
+
+ /// the number of entries, the stale ones included
+ [[nodiscard]] std::size_t size( void ) const { return( f_base.size() ); }
+
+ /// the bytes that an entry takes in Base
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( open_entry_bytes< Base >() );
+  }
+
+ /// \f$ q( z ) \f$, the cost z rounded as the keys, z itself with
+ /// integer costs or if z is infinite
+ [[nodiscard]] static Cost key( Cost z ) noexcept {
+  if constexpr( std::is_floating_point_v< Cost > ) {
+   constexpr Cost scale = Cost( std::uint64_t( 1 ) << Bits );
+   return( Cost( std::round( z * scale ) / scale ) );
+   }
+  else
+   return( z );
+  }
+
+ private:
+
+ Base f_base;                                          ///< the OPEN list
+
+ };  // end( class( QuantizedOpenList ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the cost z on the scale of the keys of the OPEN list Open: its key( z )
+/// if it has one [see QuantizedOpenList], z otherwise
+
+template< class Open , class Cost >
+[[nodiscard]] Cost open_key( Cost z ) noexcept
+{
+ if constexpr( requires { Open::key( z ); } )
+  return( Open::key( z ) );
+ else
+  return( z );
+ }
 
 /*--------------------------------------------------------------------------*/
 

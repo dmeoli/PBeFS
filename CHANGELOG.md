@@ -25,7 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   smt at fixed cores and perf stat at the most cores (placement); the peak
   memory of A* against search on Korf 100, of kind rss (rss); the estimate
   of the hours of each block; Fast Downward in refs.txt, fetched and built
-  by fetch.sh only when named and run as an external binary.
+  by fetch.sh only when named and run as an external binary; campaign.py
+  run --skip-counts, which leaves the runs of counts and of memory to
+  campaign.py counts on another machine.
 
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those

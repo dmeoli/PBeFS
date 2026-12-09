@@ -108,7 +108,8 @@ therefore expand once, sequentially, the iterations of bound d - 1 and d - 2
 (the earlier ones are below 1% of them), and the tables give, for every run,
 the complete iterations apart from the part of the last one. Those counts do
 not depend on the load and can be made before the campaign on any machine
-(`campaign.py counts`). The disk-based search of Korf (2008), the compressed
+(`campaign.py counts`), and `campaign.py run --skip-counts` leaves them,
+with the runs of kind `rss`, out of the timed campaign. The disk-based search of Korf (2008), the compressed
 tables of Breyer and Korf (2010) and the GPU searches DeepCubeA and BWAS are
 not run; their published figures are only a term of comparison.
 

@@ -1907,6 +1907,8 @@ def cmd_run(args, smoke=False, counts=False):
     if counts:
         runs = [r for r in runs if r.kind in ('count', 'rss')]
         smoke = True
+    elif args.skip_counts:
+        runs = [r for r in runs if r.kind not in ('count', 'rss')]
     csvp = os.path.join(args.out, 'sota.csv')
     drop_stale(args, csvp)
     done = done_ids(csvp)
@@ -2162,6 +2164,9 @@ def main():
     a.add_argument('--rubik-pida', default='1',
                    help='cubes of the parallel IDA* on 1 to 32 cores '
                    '(block pida)')
+    a.add_argument('--skip-counts', action='store_true',
+                   help='run leaves the runs of counts and of resident memory '
+                   'to campaign.py counts, on another machine')
     a.add_argument('--fd', action='store_true',
                    help='Fast Downward in the block lmcut even if fetch.sh '
                    'did not build it')

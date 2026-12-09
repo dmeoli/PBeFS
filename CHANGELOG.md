@@ -1265,6 +1265,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   LM-cut is not consistent; the queue
   is a bucket queue when the costs are small integers, and the operators
   are stored in compressed arrays; section 16.5 of the manual says so
+- PDBBench takes --dist (Z or a distribution built on a sample of the
+  instance, the code of GF(2) CZ among them), --sample, --cost and
+  --layout for its A* and HDA*, and its line of the mode search ends with
+  the distribution, the layout, the nodes sent, LB and CO (read by
+  campaign.py and pdb.sh, the lines of before too); AStarBench and PDBBench
+  choose the layout, HDA* in the wide layout and the distributions built
+  on a sample through tools/BenchSearch.h; AStarBench --dump writes the
+  worlds of lpaworld with blocked cells and their episodes, which the LPA*
+  and the D* Lite of vss2sn/path_planning replay in the campaign of
+  tools/bench/sota (drivers/pathplanning.cpp, against which the
+  incremental searches are compared on the worlds of figure 9), whose
+  worlds now check every episode against A* from scratch; the campaign has
+  the code of GF(2) and the wide layout on the 24-puzzle too, and estimate
+  counts the alignments and the maps of Moving AI where their instances
+  are not there; sections 3.7 and 10.9 of the manual
+- the campaign of tools/bench/sota measures the variants of PBeFS against
+  the state of the art: the distribution of HDA* by a code of GF(2)
+  (hda-CZ) on the 15-puzzle and the grids, the compact and the wide layout
+  of A* and HDA*, DDD-A*, PEM-A* and the sorted DDD-A* (largest and least g)
+  on the 15-puzzle, LPA*, D* Lite, HD-LPA* and HD-D* Lite against the
+  searches from scratch on the worlds of Koenig et al. (the benchmarks
+  lpa-fig8, lpa-fig9, lpa-robot), the bounds of MaxClique with and without
+  the initial clique on 25 DIMACS graphs against CliSAT (its binary release
+  only with --clisat), the B&B schemes with the selection by locality, and
+  the incremental B&B against the search from the root (counts); the
+  parsers of the episodes of lpaworld, of the lines of BranchAndBoundBench
+  and of its batches of --changes, and of CliSAT; check compares the
+  repair of the incremental B&B with the root; tables.py gives the time of
+  the best reference over that of each variant, the bytes per node of the
+  two layouts, the replanning against the search from scratch and the
+  evaluations of the repairs over those from the root, and takes the
+  largest cost of reference where a benchmark maximizes; fetch.sh builds
+  BranchAndBoundBench, fetches the DIMACS graphs of the maximum clique and,
+  when named, CliSAT, a file of a repository checked by its git hash
 - the players of pbefs share one layout: a panel per search with its name
   above it, two lines under each panel, the bars of the comparison, the
   legend and the step, and a last frame that sums up the run in the same
@@ -1525,7 +1559,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Windows, and runs the tests of each of the other sets of data structures
   once more under AddressSanitizer and UndefinedBehaviorSanitizer, with the
   preconditions of ADS checked, on main and every night, since each set
-  takes hours under the sanitizers
+  takes hours under the sanitizers; a night whose commit has already
+  passed the CI on main runs no job but that check
 - the tests cover the limit cases of every search, on every runtime and
   over MPI: an initial state that is the goal, one move, a node limit of 5,
   an unsolvable instance, more workers than states, and the parameters at

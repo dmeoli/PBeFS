@@ -112,6 +112,8 @@
 
 #include "PBeFS/astar/WaterJugs.h"
 
+#include "BenchSearch.h"
+
 #ifdef PBEFS_BENCH_MPI
  #include "PBeFS/astar/HDAStarMPI.h"
  #include "PBeFS/astar/ParallelIDAStarMPI.h"
@@ -223,7 +225,7 @@ inline std::map< std::string , std::string > opt = {
  { "window" , "default" } , { "square" , "0" } , { "rho" , "default" } ,
  { "gamma" , "default" } , { "beta" , "default" } ,
  { "changes" , "0" } , { "where" , "any" } , { "rgraph" , "" } ,
- { "check" , "1" } , { "coalesce" , "1" } ,
+ { "check" , "1" } , { "coalesce" , "1" } , { "dump" , "" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
  { "symstats" , "0" } };
@@ -322,10 +324,7 @@ inline ParallelOptions parallel_options( void )
 
 inline NodeLayout layout_option( void )
 {
- const std::string & l = opt[ "layout" ];
- if( ( l != "compact" ) && ( l != "wide" ) )
-  throw( std::invalid_argument( "--layout wants compact or wide" ) );
- return( l == "wide" ? NodeLayout::wide : NodeLayout::compact );
+ return( bench::layout_of( opt[ "layout" ] ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

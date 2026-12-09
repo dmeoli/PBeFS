@@ -36,6 +36,14 @@
  *     --algo     astar | ida | hda; astar | astar-layers | ddd | pema |
  *                sddd in the mode layers                   (astar)
  *     --threads  <workers of HDA*, pema and sddd>          (1)
+ *     --dist     Z | <a distribution built on a sample>: that of HDA*, Z or
+ *                one of those of AStarBench --dist from GAZ to AUTO (CZ
+ *                the code of GF(2)) [see BenchSearch.h]  (Z)
+ *     --sample   <expansions of the sample of --dist>      (32768)
+ *     --cost     <cost of a message over a generation>     (1)
+ *     --layout   compact | wide: the nodes and CLOSED of astar and hda,
+ *                wide with the pointer to the parent and places of 16
+ *                bytes (hda wide with --dist Z only)      (compact)
  *     --dive     0 | 1  the bucket of largest g first in sddd (1)
  *     --dir      <directory of the files of ddd and pema>  (temporary)
  *     --limit    <nodes, expansions for IDA*, of a run>    (none)
@@ -134,6 +142,8 @@
 
 #include "PBeFS/astar/SortedDDDAStar.h"
 
+#include "BenchSearch.h"
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- NAMESPACE AND USING ---------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -153,7 +163,8 @@ static std::map< std::string , std::string > opt = {
  { "build" , "0" } , { "algo" , "astar" } , { "threads" , "1" } ,
  { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } ,
  { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } ,
- { "dive" , "1" } , { "dir" , "" } };
+ { "dive" , "1" } , { "dir" , "" } , { "dist" , "Z" } ,
+ { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -239,7 +250,10 @@ static void print( int id , const S & s )
            << opt[ "reflect" ] << ',' << opt[ "algo" ] << ','
            << opt[ "threads" ] << ',' << status[ int( s.status ) ] << ','
            << s.cost << ',' << st.expanded << ',' << st.reexpanded << ','
-           << st.generated << ',' << st.seconds << std::endl;
+           << st.generated << ',' << st.seconds << ',' << opt[ "dist" ]
+           << ',' << opt[ "layout" ] << ',' << st.sent << ','
+           << st.load_balance() << ',' << st.communication_overhead()
+           << std::endl;
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -250,20 +264,43 @@ static void solve( int id , const D & d )
 {
  SearchOptions so;
  so.node_limit = std::stoul( opt[ "limit" ] );
+ const NodeLayout layout = bench::layout_of( opt[ "layout" ] );
+ const std::string & dist = opt[ "dist" ];
  for( int r = std::stoi( opt[ "repeat" ] ) ; r > 0 ; --r )
   if( opt[ "algo" ] == "astar" )
-   print( id , AStar< D >( d , so ).solve() );
+   print( id , astar( d , OpenKind::automatic , so , layout ) );
   else
    if( opt[ "algo" ] == "ida" )
     print( id , IDAStar< D >( d , so ).solve() );
    else
     if( opt[ "algo" ] == "hda" ) {
-     ParallelOptions po;
+     HDAOptions po;
      static_cast< SearchOptions & >( po ) = so;
      po.threads = unsigned( std::stoul( opt[ "threads" ] ) );
-     const ZobristDistribution< D > z( d );
-     print( id , HDAStar< D , ZobristDistribution< D > , ADS::ThreadPool >(
-                  d , z , po ).solve() );
+     if( bench::sampled_distribution( dist ) ) {
+      if( layout == NodeLayout::wide )
+       throw( std::invalid_argument( "--layout wide: hda with --dist Z "
+                                     "only" ) );
+      if constexpr( FeatureDomain< D > )
+       bench::with_sampled_distribution( d , dist , po.threads ,
+        std::stoul( opt[ "sample" ] ) , std::stod( opt[ "cost" ] ) ,
+        [ & ]( const auto & , const auto & x , const std::string & ) {
+         print( id , HDAStar< D , std::remove_cvref_t< decltype( x ) > ,
+                              ADS::ThreadPool >( d , x , po ).solve() );
+         } );
+      else
+       throw( std::invalid_argument( "--dist " + dist + ": no features" ) );
+      }
+     else {
+      if( dist != "Z" )
+       throw( std::invalid_argument( "unknown distribution " + dist ) );
+      const ZobristDistribution< D > z( d );
+      if( layout == NodeLayout::wide )
+       print( id , bench::hda_wide( d , z , po ) );
+      else
+       print( id , HDAStar< D , ZobristDistribution< D > ,
+                            ADS::ThreadPool >( d , z , po ).solve() );
+      }
      }
     else
      throw( std::invalid_argument( "unknown search " + opt[ "algo" ] ) );
@@ -825,7 +862,8 @@ int main( int argc , char * argv[] )
                   ? "heur,enc,compress,blank,reflect,entries,bytes,bits,"
                     "source,seconds,mean_h,mean_manhattan,ns_lookup,sink"
                   : "instance,heur,enc,compress,blank,reflect,algo,threads,"
-                    "status,cost,expanded,reexpanded,generated,seconds" )
+                    "status,cost,expanded,reexpanded,generated,seconds,"
+                    "dist,layout,sent,LB,CO" )
              << std::endl;
 
   const std::string & e = opt[ "enc" ];

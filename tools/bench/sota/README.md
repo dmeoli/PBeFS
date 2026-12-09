@@ -22,6 +22,7 @@ tables of the comparison.
 | `hda` | 142a676 | Jinnai and Fukunaga, AAAI 2016 and JAIR 60 (2017), section 4 | 15-puzzle, 24-puzzle, MSA |
 | `search` | 3f9b846 | Burns, Hatem, Leighton and Ruml, SoCS 2012 | 15-puzzle (A*, IDA*) |
 | `hog2` | af9d42d | Sturtevant (Moving AI), no table of times | 15-puzzle, Moving AI maps |
+| `path-planning` | d8f9eda | Koenig and Likhachev (LPA*, D* Lite), the library of vss2sn | the worlds of Koenig et al. |
 
 `pbnf` runs A*, Safe PBNF (blank, 1 and 2 tiles, i.e., 3360 nblocks, 16
 expansions at least per nblock), AHDA* (the abstraction on tiles 1, 2 and 3,
@@ -110,6 +111,85 @@ not depend on the load and can be made before the campaign on any machine
 tables of Breyer and Korf (2010) and the GPU searches DeepCubeA and BWAS are
 not run; their published figures are only a term of comparison.
 
+## The variants of PBeFS against the state of the art
+
+The campaign also measures the variants of PBeFS that the papers do not
+have, each against the best reference available, so that the tables say
+by how much each one improves over the state of the art (the column "best
+reference over it", the time of the fastest reference code at the same
+cores over that of the variant, above 1 when PBeFS is faster):
+
+- the distribution of HDA* by a code of GF(2) built on a sample of the
+  instance (`hda-CZ`, `--dist CZ`), next to Z and AZ at the same cores on
+  the 15-puzzle, the 24-puzzle (`PDBBench --dist CZ`, on the tables
+  6-6-6-6) and the grids, with its messages (CO) and its balance (LB);
+- the layout of the nodes and of CLOSED, compact (the default) against wide
+  (`astar-wide`, `hda-Z-wide`, `--layout wide`), on the 15-puzzle and the
+  24-puzzle: the tables give the bytes per stored node (on the 15-puzzle
+  only, since `PDBBench` prints no bytes of the search) and the peak
+  resident memory of both;
+- A* with delayed duplicate detection on the 15-puzzle: DDD-A* (External A*
+  with the detection by hashing, its files on disk) and PEM-A* on p
+  workers, against the sorted DDD-A* in memory taking first the bucket of
+  largest g (`sddd`, sequential and on p workers) or of least g
+  (`sddd-least`), and against A*, with the peak resident memory of each;
+- the incremental searches on the worlds of Koenig, Likhachev and Furcy
+  (AIJ 2004, figures 8 and 9, 51 x 51 cells, 100 worlds of 100 episodes):
+  LPA*, D* Lite and HD-LPA* with the start fixed, D* Lite and HD-D* Lite
+  with the robot that walks, against A* (and HDA*) from scratch at each
+  episode; the tables give the time and the expansions of the replanning
+  of the search from scratch over those of each incremental search. Every
+  run checks each episode against A* from scratch, and the robot follows
+  the path of that A*, so that all the codes see the same episodes, which
+  the first run of A* of each world writes (`AStarBench --dump`); the
+  reference is the LPA* and the D* Lite of the library `vss2sn/path_planning`
+  (BSD-3), which `drivers/pathplanning.cpp` drives on those episodes,
+  calling the procedures of the papers (`Initialize`, `UpdateVertex` on the
+  changed cells and their neighbours, `ComputeShortestPath`, and for D* Lite
+  the move of the robot with the increase of k_m) and not its `Plan`, which
+  prints the grid at every step, adds obstacles only, moves the robot by its
+  own path and, in D* Lite, takes the last start from its argument instead
+  of the current one. `fetch.sh` makes the procedures public, gives the
+  heuristic the Manhattan distance of the 4 moves (the library has the
+  Euclidean one, weaker on these worlds) and counts the extractions from U.
+  What remains different from our searches is the order of the ties of U
+  (a priority queue of the standard library with lazy removals) and the
+  counter, which in D* Lite also counts the extractions that only reinsert
+  a node with its new key; the costs must agree. The library has unit costs
+  and blocked cells only, so that it runs on the worlds of figure 9
+  (`lpa-fig9`, `lpa-robot`) and not on those of figure 8, whose arcs change
+  their costs; the published figures of Koenig et al. are reproduced by
+  `tools/bench/dynamic.sh` (counts);
+- the bounds of the maximum clique (the greedy coloring, the
+  infra-chromatic bound of BBMCX, the maximum satisfiability of IncMaxCLQ
+  and MoMC, the filtering of CliSAT), each without and with the initial
+  clique, in the depth-first search with `prune_level` of the papers, and
+  the work stealing with the bound of maximum satisfiability, on 25 DIMACS
+  graphs of the tables of CliSAT (San Segundo, Furini, Alvarez and
+  Pardalos, EJOR 307, 2023), against CliSAT itself with its two orderings
+  and its initial heuristic. CliSAT is released only as a binary (the
+  repository `psanse/CliSAT`, Unlicense, holds the binaries, the instances
+  and no source): `fetch.sh` fetches it only when named (`fetch.sh <work>
+  clisat`, checked by its git hash) and the campaign runs it only with
+  `--clisat`, so that running a binary on the machine is a choice made by
+  hand; the instances come from the same repository;
+- the B&B schemes on the problems of `BranchAndBoundBench` (knapsacks of
+  Pisinger, traveling salesperson problems, flowshops of Taillard and a
+  knapsack whose evaluations are slow): the sequential search, the shared
+  queue, the work stealing and the affinity, and the selection by locality
+  (`-local`, `-local25`), with no reference code;
+- the incremental B&B (`IncrementalBranchAndBound`) on batches of random
+  changes of knapsacks, cliques and flowshops, against the search from the
+  root of each changed instance, which `BranchAndBoundBench` makes in the
+  same process: runs of kind `count`, whose evaluations do not depend on
+  the load.
+
+The check of the dry run compares the costs of all the codes on every
+instance (the size of a clique, the profit of a knapsack, the sum of the
+costs of the episodes of a world), the repair of the incremental B&B with
+the root at every batch, and every episode of a world with A* from scratch
+where the run checks them.
+
 ## The protocol
 
 Every run is a process of its own on one instance, started as
@@ -180,9 +260,11 @@ loses none of its runs, and `campaign.py check` then compares the costs.
 expansion rates of the papers, not from a measure, and therefore within a
 factor of 2 at best), `plan` lists them, and `--only bench=...,code=...`,
 `--ids <bench>=<ids>`, `--reps`, `--threads` and `--threads2` reduce them.
-With the defaults the timed runs are about 65000, for about 78 hours (27 on
-the 15-puzzle, 17 on the cube, 15 on the alignments, 10 on the grids, 8 on
-the 24-puzzle); the counts of the cube (`campaign.py counts`, about 90
+With the defaults (and `--clisat`) the timed runs are about 90000, for
+about 124 hours (31 on the 15-puzzle, 26 on the cliques, 17 on the cube, 16
+on the 24-puzzle, 15 on the alignments, 11 on the grids, 5 on the
+incremental searches, 2 on the B&B schemes, 0.5 on the maps of Moving AI);
+the counts of the cube (`campaign.py counts`, about 90
 hours on one core, of which 85 for the instances 5 to 10) do not need an
 idle machine, and their lines, made elsewhere with the same `--node`, are
 taken as done once appended to `sota.csv`. The work directory takes about

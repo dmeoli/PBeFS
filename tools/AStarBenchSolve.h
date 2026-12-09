@@ -442,12 +442,7 @@ inline auto run_hda( const D & d , const Dist & dist ,
         || ( opt[ "algo" ] != "hda" ) )
      throw( std::invalid_argument( "--layout wide: hda on the threads, "
                                    "lockfree" ) );
-    using W = Node< state_t< D > , cost_t< D > >;
-    using E = ADS::ThreadPool;
-    return( HDAStar< D , Dist , E , std::conditional_t<
-             std::is_integral_v< cost_t< D > > , BucketOpenList< W > ,
-             HeapOpenList< W > > , ADS::ChannelsOf< E > ,
-             ClosedSlots::wide >( d , dist , ho ).solve() );
+    return( bench::hda_wide( d , dist , ho ) );
     }
    else
     throw( std::invalid_argument( "--layout wide: hda with --dist Z only "
@@ -539,16 +534,13 @@ inline bool solve_sampled( const D & d , const ParallelOptions & o ,
 {
  const std::string & dist = opt[ "dist" ];
  const std::string base = dist.substr( 0 , dist.find( ':' ) );
- const std::vector< std::string > built = { "GAZ" , "GRAZ" , "GRAZS" ,
-                                            "GRAZE" , "FAZ" , "OZ" , "OZP" ,
-                                            "DAHDA" , "AHDA" , "KZ" , "CZ" ,
-                                            "AUTO" , "tile" };
- if( std::find( built.begin() , built.end() , base ) == built.end() )
+ if( ! bench::sampled_distribution( dist ) && ( base != "tile" ) )
   return( false );
  if constexpr( sampled_domain< D > ) {
-  const FeatureModel< D > m( d , std::stoul( opt[ "sample" ] ) );
+  const std::size_t sample = std::stoul( opt[ "sample" ] );
   const double c = std::stod( opt[ "cost" ] );
-  const auto run = [ & ]( const TableZobristDistribution< D > & x ) {
+  const auto run = [ & ]( const FeatureModel< D > & m ,
+                          const TableZobristDistribution< D > & x ) {
    extra.estimated = true;
    extra.est = m.estimate( x , o.threads , c );
    #ifdef PBEFS_BENCH_MPI
@@ -563,22 +555,24 @@ inline bool solve_sampled( const D & d , const ParallelOptions & o ,
            d , x , o ).solve();
    #endif
    };
-  if( base == "AUTO" ) {
-   const auto x = auto_distribution( m , o.threads , c );
-   extra.chosen = x.name();
-   run( x );
-   return( true );
-   }
   if( base != "tile" ) {
-   run( make_distribution( m , dist , c , 1 , o.threads ) );
+   bench::with_sampled_distribution( d , dist , o.threads , sample , c ,
+    [ & ]( const FeatureModel< D > & m ,
+           const TableZobristDistribution< D > & x ,
+           const std::string & chosen ) {
+     if( ! chosen.empty() )
+      extra.chosen = chosen;
+     run( m , x );
+     } );
    return( true );
    }
   if constexpr( requires { D::tile_abstraction( TileRegions::single ); } ) {
+   const FeatureModel< D > m( d , sample );
    const auto c1 = dist.find( ':' ) , c2 = dist.find( ':' , c1 + 1 );
    const auto a = FeatureAbstraction::of( D::tile_abstraction(
     tile_regions( dist.substr( c1 + 1 , c2 - c1 - 1 ) ) ,
     parse_tiles( c2 == std::string::npos ? "" : dist.substr( c2 + 1 ) ) ) );
-   run( TableZobristDistribution< D >( d , a , 1 , dist ) );
+   run( m , TableZobristDistribution< D >( d , a , 1 , dist ) );
    return( true );
    }
   }

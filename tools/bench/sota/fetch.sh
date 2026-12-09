@@ -18,12 +18,16 @@
 #   and Fukunaga are linked with jemalloc, as in their papers, built from its #
 #   release 5.3.0 in <work>/jemalloc. The log is <work>/build.log, and        #
 #   <work>/bin/VERSIONS lists the commits, the compilers and the flags. The   #
-#   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI  #
-#   and PDBBench) with the same flags, installs its package for               #
-#   drivers/korf24pdb and writes with it the tables of the 24-puzzle of hda   #
-#   in <work>/pdb/korf24, with the blank ignored, which drivers/pdbcheck24    #
-#   checks through the heuristic of hda; the names dao-map and dao-scen fetch #
-#   the maps of Moving AI.                                                    #
+#   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI, #
+#   PDBBench and BranchAndBoundBench) with the same flags, installs its       #
+#   package for drivers/korf24pdb and writes with it the tables of the        #
+#   24-puzzle of hda in <work>/pdb/korf24, with the blank ignored, which      #
+#   drivers/pdbcheck24 checks through the heuristic of hda; the names dao-map #
+#   and dao-scen fetch the maps of Moving AI; dimacs-clique fetches the       #
+#   DIMACS graphs of the maximum clique from the repository of CliSAT into    #
+#   <work>/inst/dimacs-clique, and clisat, only when named, the binary        #
+#   release of CliSAT into <work>/bin/CliSAT (a file of a repository is       #
+#   checked by its git hash).                                                 #
 #                                                                             #
 #   The changes to the copies:                                                #
 #   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s and #
@@ -39,7 +43,13 @@
 #   - search: the solver of the 15-puzzle is tiles/main_mdist.cc compiled     #
 #     with -DWIDTH=4 -DHEIGHT=4, as tiles/defs.sh gives;                      #
 #   - hog2: the main program is drivers/hog2.cpp, over the few sources of     #
-#     hog2 it needs.                                                          #
+#     hog2 it needs;                                                          #
+#   - path-planning: the main program is drivers/pathplanning.cpp, over the   #
+#     LPA*, the D* Lite and the utilities of the library, whose members are   #
+#     made public (the driver calls the procedures of the papers, not Plan),  #
+#     whose heuristic is the Manhattan distance of its 4 moves instead of the #
+#     Euclidean one, and whose ComputeShortestPath counts the extractions     #
+#     from U in pbefs_pops.                                                   #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -76,8 +86,8 @@ while read -r a b _; do
 done < "$HERE/refs.txt"
 NAMES=("$@")
 [ ${#NAMES[@]} -gt 0 ] ||
-  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 instances dao-map dao-scen
-         pbefs)
+  NAMES=(jemalloc pbnf pbnf-jinnai hda search hog2 path-planning instances
+         dao-map dao-scen dimacs-clique pbefs)
 
 say() { echo "[fetch $(date +%T)] $*" | tee -a "$LOG" >&2; }
 trap 'say "failed at line $LINENO: $BASH_COMMAND"' ERR
@@ -122,11 +132,42 @@ fresh() {
     (cd "$WORK/build/$1" && tar -xf -)
   }
 
-# a file of a URL checked by its sha256, in $WORK/src
+# a file of a URL checked by its sha256, or by its git hash (blob:), in
+# $WORK/src
 fetch_file() {
   local n=$1 f=$WORK/src/$(basename "${URL[$1]}")
   [ -s "$f" ] || curl -sSfL -o "$f" "${URL[$n]}"
-  echo "${COMMIT[$n]}  $f" | sha256sum -c --quiet
+  case ${COMMIT[$n]} in
+    blob:*) [ "$(git hash-object "$f")" = "${COMMIT[$n]#blob:}" ] || {
+              say "$n: $f has not the git hash of refs.txt"; rm -f "$f"
+              exit 1; } ;;
+    *) echo "${COMMIT[$n]}  $f" | sha256sum -c --quiet ;;
+  esac
+  }
+
+# the DIMACS graphs of the maximum clique: the files .clq of the archive of
+# CliSAT, by their base names, in $WORK/inst/dimacs-clique
+fetch_cliques() {
+  fetch_file dimacs-clique
+  local d=$WORK/inst/dimacs-clique
+  mkdir -p "$d"
+  python3 -I - "$WORK/src/dimacs.zip" "$d" <<'EOF'
+import os, sys, zipfile
+z, d = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(z) as f:
+    for m in f.infolist():
+        b = os.path.basename(m.filename)
+        if b.endswith('.clq') and not m.is_dir():
+            with f.open(m) as i, open(os.path.join(d, b), 'wb') as o:
+                o.write(i.read())
+EOF
+  }
+
+# the binary release of CliSAT, in $WORK/bin/CliSAT
+fetch_clisat() {
+  fetch_file clisat
+  cp "$WORK/src/CliSAT_2024_07_06" "$BIN/CliSAT"
+  chmod +x "$BIN/CliSAT"
   }
 
 JE=$WORK/jemalloc
@@ -237,6 +278,51 @@ build_hog2() {
   cd - > /dev/null
   }
 
+# the LPA* and the D* Lite of vss2sn/path_planning under drivers/
+# pathplanning.cpp, each change of the copy checked by the number of lines
+# it changes
+build_pathplanning() {
+  fresh path-planning
+  local b=$WORK/build/path-planning
+  # edit <lines that must match> <regular expression> <sed script> <files>
+  edit() {
+    local want=$1 re=$2 script=$3 n
+    shift 3
+    n=$(cat "$@" | grep -c -- "$re")
+    [ "$n" = "$want" ] || { say "path-planning: $re matched $n lines"
+                           exit 1; }
+    sed -i "$script" "$@"
+    }
+  local lpa=src/lpa_star.cpp dsl=src/d_star_lite.cpp
+  local euclid='std::sqrt(std::pow(n1.x_ - n2.x_, 2) + '
+  euclid+='std::pow(n1.y_ - n2.y_, 2))'
+  local manhattan='std::abs(n1.x_ - n2.x_) + std::abs(n1.y_ - n2.y_)'
+  cd "$b"
+  # some sources of the library end their lines by CR LF, which the anchored
+  # expressions below would not match
+  sed -i 's/\r$//' "$lpa" "$dsl" include/path_planning/lpa_star.hpp \
+    include/path_planning/d_star_lite.hpp lib/utils/include/utils/utils.hpp \
+    include/path_planning/planner.hpp
+  edit 2 '^ private:' 's/^ private:/ public:/' \
+    include/path_planning/lpa_star.hpp include/path_planning/d_star_lite.hpp
+  # the grid of the base class, which the driver reads and changes
+  edit 1 '^ protected:' 's/^ protected:/ public:/' \
+    include/path_planning/planner.hpp
+  edit 2 "$euclid" "s|$euclid|$manhattan|" "$lpa" "$dsl"
+  edit 2 '^    U_\.pop();$' \
+    's/^    U_\.pop();$/    U_.pop();\n    ++pbefs_pops;/' "$lpa" "$dsl"
+  edit 1 '^#endif  // UTILS_H' \
+    's|^#endif  // UTILS_H|inline long long pbefs_pops = 0;\n&|' \
+    lib/utils/include/utils/utils.hpp
+  local fl="-std=c++17 $FLAGS -w -DRUN_TESTS -Iinclude -Ilib/utils/include"
+  # shellcheck disable=SC2086
+  compile "$CXX" "$fl" -- "$lpa" "$dsl" lib/utils/src/utils.cpp
+  # shellcheck disable=SC2086
+  capped "$CXX" $fl -o "$BIN/pathplanning" "$DRV/pathplanning.cpp" obj/*.o
+  cd - > /dev/null
+  }
+
+
 # PBeFS from this source tree: AStarBench, AStarBenchMPI and PDBBench with
 # the flags FLAGS (Release and the options of PBEFS_CXX_OPTIONS), the
 # package installed in $WORK/pbefs-install for drivers/korf24pdb, and the
@@ -256,7 +342,8 @@ build_pbefs() {
   grep -q AStarBenchMPI "$b/targets.txt" &&
     t="$t AStarBenchMPI"
   # shellcheck disable=SC2086
-  capped cmake --build "$b" -j "$JOBS" --target $t PDBBench
+  capped cmake --build "$b" -j "$JOBS" --target $t PDBBench \
+    BranchAndBoundBench
   # the package from a build of the library alone, since the install rules
   # of the tools want all of them built
   capped cmake -S "$src" -B "$WORK/pbefs-lib" -DCMAKE_BUILD_TYPE=Release \
@@ -306,8 +393,11 @@ for n in "${NAMES[@]}"; do
     hda) fetch_git hda; build_jemalloc; build_hda ;;
     search) fetch_git search; build_search ;;
     hog2) fetch_git hog2; build_hog2 ;;
+    path-planning) fetch_git path-planning; build_pathplanning ;;
     instances) fetch_git instances ;;
     dao-map|dao-scen) fetch_file "$n" ;;
+    dimacs-clique) fetch_cliques ;;
+    clisat) fetch_clisat ;;
     pbefs) build_pbefs ;;
     *) say "unknown code $n"; exit 1 ;;
   esac

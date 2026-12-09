@@ -1727,13 +1727,17 @@ Also, `--sample` sets the expansions of the sample (32768) and `--cost` the
 cost $c$ of a message (1). We offer the constructions on the domains that are
 an `AbstractFeatureDomain` or a `FeatureGroupDomain` (the puzzles, the grids
 and the planning tasks), and run on the C++ threads or over MPI
-([`tools/AStarBenchSolve.h:500-587`][AStarBenchSolve.h:500-587]). Each run
+([`tools/AStarBenchSolve.h:495-581`][AStarBenchSolve.h:495-581]). Each run
 prints the estimates of its distribution on the sample (the columns `estCO`,
 `estLB`, `sparsity` and `effesti`) next to the measured `CO`, `LB` and
 `LBstored` (the storage balance), and, with `--so 1`, the search overhead `SO`
 against a run of A$^*$ on the same instance; with `--estimate 1`, the
 distributions of [Chapter 9](09-hash-distributed.md#ch-9) are estimated as
-well.
+well. The option `--dist` of [`tools/PDBBench.cpp`][PDBBench.cpp] takes `Z` and
+the same names built on a sample, for HDA$^*$ on the puzzles with pattern
+databases (the 24-puzzle with the tables 6-6-6-6, for instance), and `--layout`
+of both tools chooses the layout of the nodes and of CLOSED; both choose them
+through [`tools/BenchSearch.h`][BenchSearch.h].
 
 ## 10.10 The engineering of the implementation {#sec-10-10}
 
@@ -1948,7 +1952,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
-[AStarBenchSolve.h:500-587]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L500-L587
+[AStarBenchSolve.h:495-581]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L495-L581
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
 [AutoDistribution.h:1021]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1021
 [AutoDistribution.h:1060-1117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1060-L1117
@@ -1970,6 +1974,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [AutoDistribution.h:954]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954
 [AutoDistribution.h:954-1919]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954-L1919
 [AutoDistribution.h:998]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L998
+[BenchSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/tools/BenchSearch.h
 [Distribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h
 [Distribution.h:274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L274
 [Distribution.h:335]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335
@@ -1979,6 +1984,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Domain.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L227
 [Domain.h:244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L244
 [Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
+[PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:305-329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L305-L329
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h

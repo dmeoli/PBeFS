@@ -239,6 +239,13 @@ SOTA_SEQ = {'korf100': 'astar-buckets', 'tiles24': 'astar',
             'grid-jinnai': 'astar', 'msa': 'astar', 'movingai': 'astar',
             'rubik': 'ida'}
 SOTA_IDA = ('ida', 'idastar', 'pida')
+# the benchmarks that maximize (the size of a clique, the profit of a
+# knapsack): their cost of reference is the largest of the sequential runs
+SOTA_MAX = ('clique', 'bnb-knapsack', 'bnb-knapsack-slow')
+
+
+def sota_maximize(bench):
+    return bench in SOTA_MAX
 
 
 def quantiles(v):
@@ -262,7 +269,151 @@ def sota_seq_of(bench, variant):
     if bench == 'korf100' and any(variant.startswith(x)
                                   for x in SOTA_IDA):
         return 'ida'
+    if bench.startswith('bnb-'):
+        return 'sequential'
+    if bench == 'clique':
+        return 'coloring'
     return SOTA_SEQ.get(bench, 'astar')
+
+
+def sota_layout(timed):
+    """the bytes per node of the two layouts of A* and HDA* (compact, the
+    default, and wide), and the peak resident memory, medians over the
+    instances solved by both"""
+    pairs = (('astar-buckets', 'astar-wide'), ('astar', 'astar-wide'),
+             ('hda-Z', 'hda-Z-wide'))
+    by = collections.defaultdict(list)
+    for r in timed:
+        if (r['code'] == 'pbefs' and r['status'] == 'solved' and
+                any(r['variant'] in p for p in pairs)):
+            # PDBBench gives no bytes of the search: the memory only
+            bpn = (int(r['bytes']) / int(r['stored'])
+                   if r['bytes'] and r['stored'] and int(r['stored']) > 0
+                   else None)
+            by[(r['bench'], r['variant'], r['cores'], r['inst'])].append(
+                (bpn, int(r['maxrss_kb'] or 0) / 1048576))
+    if not by:
+        return
+    print('### The layout of the nodes\n')
+    print('Medians over the instances solved in both layouts of the bytes '
+          'per stored node (the counter bytes of the search over its stored '
+          'nodes) and of the peak resident memory in GB, and of the ratio '
+          'of the wide layout over the compact one.\n')
+    print('| benchmark | search | cores | instances | bytes per node, '
+          'compact | wide | wide over compact | GB, compact | GB, wide |')
+    print('|---|---|---|---|---|---|---|---|---|')
+    keys = sorted({(k[0], k[2]) for k in by})
+    for bench, cores in keys:
+        for comp, wide in pairs:
+            insts = [k[3] for k in by if k[:3] == (bench, comp, cores) and
+                     (bench, wide, cores, k[3]) in by]
+            if not insts:
+                continue
+            def bpn(var, i):
+                v = [x[0] for x in by[(bench, var, cores, i)]
+                     if x[0] is not None]
+                return statistics.median(v) if v else None
+            bc = [bpn(comp, i) for i in insts]
+            bw = [bpn(wide, i) for i in insts]
+            gc = [statistics.median(x[1] for x in by[(bench, comp, cores,
+                                                      i)]) for i in insts]
+            gw = [statistics.median(x[1] for x in by[(bench, wide, cores,
+                                                      i)]) for i in insts]
+            have = [(c, w) for c, w in zip(bc, bw)
+                    if c is not None and w is not None]
+            print('| %s | %s | %s | %d | %s | %s | %s | %.2f | %.2f |'
+                  % (bench, comp, cores, len(insts),
+                     '%.1f' % statistics.median(c for c, _ in have)
+                     if have else '',
+                     '%.1f' % statistics.median(w for _, w in have)
+                     if have else '',
+                     sota_cell([w / c for c, w in have if c > 0]),
+                     statistics.median(gc), statistics.median(gw)))
+    print()
+
+
+def sota_replanning(timed):
+    """the incremental searches against A* (and HDA*) from scratch on the
+    worlds of Koenig et al.: per world, the median over the instances of
+    the seconds and of the expansions of the replanning (the episodes after
+    the first) of the search from scratch over those of each incremental
+    search, at the same cores"""
+    lpa = [r for r in timed if r['bench'].startswith('lpa-') and
+           r['code'] == 'pbefs' and r['status'] == 'solved']
+    if not lpa:
+        return
+    med = collections.defaultdict(list)
+    for r in lpa:
+        med[(r['bench'], r['variant'], r['cores'], r['inst'])].append(
+            (float(r['seconds']), int(r['expanded'] or 0)))
+    print('### Replanning against the search from scratch\n')
+    print('For each world of Koenig, Likhachev and Furcy (AIJ 2004), the '
+          'median over the instances of the seconds and of the expansions '
+          'of the replanning (all the episodes after the first) of A* from '
+          'scratch, on 1 core, or of HDA* from scratch, on more, over those '
+          'of each incremental search (above 1, the incremental search is '
+          'faster).\n')
+    print('| world | search | cores | instances | seconds | time of the '
+          'search from scratch over it | expansions from scratch over it |')
+    print('|---|---|---|---|---|---|---|')
+    keys = sorted({k[:3] for k in med if k[1] not in ('astar', 'hda')},
+                  key=lambda k: (k[0], int(k[2]), k[1]))
+    for bench, var, cores in keys:
+        base = 'astar' if cores == '1' else 'hda'
+        insts = [k[3] for k in med if k[:3] == (bench, var, cores) and
+                 (bench, base, cores, k[3]) in med]
+        if not insts:
+            continue
+        sec, tr, er = [], [], []
+        for i in insts:
+            s0 = statistics.median(x[0] for x in med[(bench, var, cores, i)])
+            e0 = statistics.median(x[1] for x in med[(bench, var, cores, i)])
+            sb = statistics.median(x[0] for x in med[(bench, base, cores,
+                                                      i)])
+            eb = statistics.median(x[1] for x in med[(bench, base, cores,
+                                                      i)])
+            sec.append(s0)
+            if s0 > 0:
+                tr.append(sb / s0)
+            if e0 > 0:
+                er.append(eb / e0)
+        print('| %s | %s | %s | %d | %s | %s | %s |'
+              % (bench, var, cores, len(insts), sota_cell(sec),
+                 sota_cell(tr), sota_cell(er)))
+    print()
+
+
+def sota_incremental_bnb(rows):
+    """the incremental B&B against the search from the root of each changed
+    instance (counts): the median over the instances of the evaluations of
+    the repairs over those of the searches from the root"""
+    inc = [r for r in rows if r['bench'].startswith('bnb-inc-') and
+           r['expanded'] and r['evaluated']]
+    if not inc:
+        return
+    print('### The incremental B&B\n')
+    print('For each problem, the median over the instances of the '
+          'evaluations of the repairs of IncrementalBranchAndBound after '
+          'the batches of changes over those of the searches from the root '
+          'of the changed instances (below 1, the repair evaluates fewer '
+          'nodes), and the restarts the repair chose; "wrong" counts the '
+          'runs whose repair found another value than the root.\n')
+    print('| problem | scheme | cores | instances | repair over root | '
+          'restarts | wrong |')
+    print('|---|---|---|---|---|---|---|')
+    grp = collections.defaultdict(list)
+    for r in inc:
+        grp[(r['bench'], r['variant'], r['cores'])].append(r)
+    for k in sorted(grp):
+        v = grp[k]
+        ok = [r for r in v if r['status'] == 'solved' and
+              int(r['evaluated']) > 0]
+        print('| %s | %s | %s | %d | %s | %s | %s |'
+              % (k + (len(v), sota_cell([int(r['expanded']) /
+                                         int(r['evaluated']) for r in ok]),
+                      sum(int(r['iterations'] or 0) for r in v),
+                      len(v) - len(ok) or '')))
+    print()
 
 
 def sota(out):
@@ -286,7 +437,11 @@ def sota(out):
     for r in timed:
         if r['status'] == 'solved' and r['cores'] == '1':
             k = (r['bench'], r['inst'])
-            best[k] = min(best.get(k, float('inf')), float(r['cost']))
+            c = float(r['cost'])
+            if sota_maximize(r['bench']):
+                best[k] = max(best.get(k, -float('inf')), c)
+            else:
+                best[k] = min(best.get(k, float('inf')), c)
     by = collections.defaultdict(list)       # run -> [ seconds ]
     wrong = collections.Counter()
     for r in timed:
@@ -312,17 +467,26 @@ def sota(out):
               'median seconds; median of the '
               'time over the time of PBeFS (%s, or its parallel variant of '
               'the same family, at the same cores); median speedup over the '
-              'sequential search of the same code; the brackets give the '
+              'sequential search of the same code; for a search of PBeFS, '
+              'the median of the time of the fastest reference code at the '
+              'same cores over its time (above 1, PBeFS is faster), where '
+              'the benchmark has reference codes; the brackets give the '
               'interquartile interval over the instances.\n'
-              % SOTA_SEQ.get(bench, 'astar'))
+              % sota_seq_of(bench, ''))
         print('| code | variant | cores | solved | wrong | seconds | '
-              'over PBeFS | speedup |')
-        print('|---|---|---|---|---|---|---|---|')
+              'over PBeFS | speedup | best reference over it |')
+        print('|---|---|---|---|---|---|---|---|---|')
         for code, var in keys:
             for c in cores:
                 ks = [i for i in insts
                       if (bench, code, var, str(c), i) in med]
                 if not ks:
+                    # every run found another cost: a reference code
+                    # misconfigured, or a search of PBeFS wrong, shown
+                    if wrong[(bench, code, var, str(c))]:
+                        print('| %s | %s | %d | 0 | %d | | | | |'
+                              % (code, var, c,
+                                 wrong[(bench, code, var, str(c))]))
                     continue
                 secs = [med[(bench, code, var, str(c), i)] for i in ks]
                 # PBeFS: its sequential search on 1 core, else the fastest
@@ -352,10 +516,20 @@ def sota(out):
                         if s1 and med[(bench, code, var, str(c), i)] > 0:
                             sp.append(min(s1) /
                                       med[(bench, code, var, str(c), i)])
-                print('| %s | %s | %d | %d | %s | %s | %s | %s |'
+                gain = []
+                if code == 'pbefs':
+                    for i in ks:
+                        refs = [med[k] for k in med
+                                if k[0] == bench and k[1] != 'pbefs' and
+                                k[3] == str(c) and k[4] == i]
+                        mine = med[(bench, code, var, str(c), i)]
+                        if refs and mine > 0:
+                            gain.append(min(refs) / mine)
+                print('| %s | %s | %d | %d | %s | %s | %s | %s | %s |'
                       % (code, var, c, len(ks),
                          wrong[(bench, code, var, str(c))] or '',
-                         sota_cell(secs), sota_cell(ratio), sota_cell(sp)))
+                         sota_cell(secs), sota_cell(ratio), sota_cell(sp),
+                         sota_cell(gain)))
         gaps = [(max(v) - min(v)) / max(v)
                 for k, v in by.items() if k[0] == bench and len(v) > 1 and
                 max(v) > 0]
@@ -368,6 +542,9 @@ def sota(out):
                      len(g)))
         else:
             print()
+    sota_layout(timed)
+    sota_replanning(timed)
+    sota_incremental_bnb(rows)
     perf = [r for r in rows if r['kind'] == 'perf' and
             r['status'] == 'solved' and r['expanded'] and
             int(r['expanded']) > 0]

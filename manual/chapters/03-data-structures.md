@@ -778,7 +778,9 @@ operator and key, and `set_parent`, which records the parent and the operator
 of a node whose $g$ improves (the parent being dropped by both when the node
 has no field for it). Finally, `NodeLayout::wide`, given to `astar()`, runs
 the same search with `Node` and the places of 16 bytes, with the same
-expansions, successors and duplicates (the case `layout` of the tester).
+expansions, successors and duplicates (the case `layout` of the tester);
+the option `--layout wide` of AStarBench and of PDBBench runs it, and HDA$^*$
+with it on the C++ threads and the distribution Z.
 
 The nodes are allocated from an *arena* (`NodePool`): a block of $B =
 2^{16}$ nodes is taken from the system when the previous one is full,

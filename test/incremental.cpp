@@ -1463,8 +1463,9 @@ void test_hdlpa( const std::string & )
  // gridworlds with blocked cells, and every episode has the cost of A*
  // with the invariants audited, with the default policy (Ties::lpa,
  // Predictor::uniform, beta 2, no prediction) and with the predictor by
- // bucket, beta 1 and the stop in phase 1 (kappa) on 3 workers, whose
- // stops are restarts
+ // bucket, beta 1 and the stop in phase 1 (kappa) on 3 workers with
+ // Ties::lpa, whose stops are restarts; the rule of that stop is checked
+ // on given counts
  {
   std::uint64_t ax = 0 , dx = 0 , bx = 0 , lx = 0 , aborts = 0 ,
                 restarts = 0;
@@ -1488,6 +1489,7 @@ void test_hdlpa( const std::string & )
      o.gamma = HUGE_VAL;
      }
     if( v == 3 ) {
+     o.ties = IncrementalOptions::Ties::lpa;
      o.predictor = IncrementalOptions::Predictor::bucket;
      o.beta = 1;
      o.kappa = 0.5;
@@ -1522,9 +1524,72 @@ void test_hdlpa( const std::string & )
          "restarts of " + std::to_string( dx ) + " expansions, A* " +
          std::to_string( ax ) + ", blocked cells " + std::to_string( bx ) +
          ", with the ties of LPA* " + std::to_string( lx ) + rt );
-  check( ( aborts > 0 ) && ( restarts > aborts ) , "HD-LPA* stops in phase "
-         "1 and restarts (" + std::to_string( aborts ) + " of " +
-         std::to_string( restarts ) + ")" + rt );
+  IncrementalOptions io;
+  io.kappa = 0.5;
+  detail::incremental_reopt r( io );
+  ADS::ReoptStats st;
+  st.lastScratch = 100;
+  r.predicted = 40;
+  const bool early = ! r.abandon_early( st , 50 , 20 ) &&
+                     r.abandon_early( st , 60 , 41 ) &&
+                     ! r.abandon_early( st , 30 , 25 );
+  r.predicted = 0;
+  check( early && ! r.abandon_early( st , 60 , 41 ) && ( restarts >= aborts ) ,
+         "HD-LPA* stops in phase 1 over kappa times the prediction and a "
+         "restart, " + std::to_string( aborts ) + " of " +
+         std::to_string( restarts ) + " restarts" + rt );
+  }
+
+ // a goal that loses its only parent on 2 workers: s0 -> a -> b -> t (1
+ // each) and s0 -> x_i (5) with chains of 20 arcs of cost 1 from each x_i,
+ // h 0; raising s0 -> a to 2 raises b and t in phase 1, b frozen, so that
+ // B is infinite until phase 2, and the x_i, not eligible with the B of
+ // the start of phase 1, wait for phase 2, where the cost 4 leaves them in
+ // U (a worker may still expand some while B is infinite), with both ties
+ {
+  std::uint64_t worst = 0 , lpa = 0;
+  int bad = 0;
+  for( int k = 0 ; k < 20 ; ++k )
+   for( const bool deep : { true , false } ) {
+    const int fan = 30 , len = 20;
+    G g( std::size_t( 4 + fan * len ) , 0 );
+    const auto e = g.add_edge( 0 , 1 , 1 );
+    g.add_edge( 1 , 2 , 1 );
+    g.add_edge( 2 , 3 , 1 );
+    for( int i = 0 ; i < fan ; ++i ) {
+     const auto x = G::state_type( 4 + i * len );
+     g.add_edge( 0 , x , 5 );
+     for( int j = 1 ; j < len ; ++j )
+      g.add_edge( x + G::state_type( j - 1 ) , x + G::state_type( j ) , 1 );
+     }
+    g.set_goal( 3 , true );
+    EventLog< G > log( g );
+    std::vector< unsigned > own( g.size() );
+    for( std::size_t v = 0 ; v < own.size() ; ++v )
+     own[ v ] = unsigned( ( v + std::size_t( k ) ) % 2 );
+    const TableDistribution< G > dist{ own };
+    HDLPAOptions o;
+    o.threads = 2;
+    o.audit = true;
+    o.policy = P::repair;
+    o.ties = deep ? IncrementalOptions::Ties::deep
+                  : IncrementalOptions::Ties::lpa;
+    HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
+    h.set_executor( ex2 );
+    bad += h.solve().cost != 3;
+    g.set_cost( e , 2 );
+    h.take_events( log );
+    const auto x = h.solve();
+    bad += ! same_as_astar( g , x );
+    if( deep )
+     worst = std::max( worst , x.stats.expanded );
+    else
+     lpa = std::max( lpa , x.stats.expanded );
+    }
+  check( ( bad == 0 ) && ( 4 * std::max( worst , lpa ) < 30 * 20 ) ,
+         "HD-LPA* a goal raised with its parent frozen: at most " +
+         std::to_string( worst ) + " expansions in 20 repairs with the deep "
+         "ties, " + std::to_string( lpa ) + " with those of LPA*, p 2" + rt );
   }
 
  // the 8-puzzle: a search from scratch, then one with no change

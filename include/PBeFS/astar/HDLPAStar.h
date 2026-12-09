@@ -201,7 +201,11 @@ namespace PBeFS_di_unipi_it
  * 2, so that none is expanded underconsistent twice; Freeze::raised_parent
  * only those whose parent has been expanded underconsistent too, which ends as
  * well, since a state is lowered in phase 1 only through a parent not yet
- * raised, and expands fewer states. ties is the order of the overconsistent
+ * raised, and expands fewer states. With more than one worker, phase 1 also
+ * puts aside until phase 2 the overconsistent states not eligible with the
+ * \f$ B \f$ of its start, which a goal raised while the parents that would
+ * lower it are frozen would otherwise all make eligible, \f$ B \f$ being
+ * infinite until phase 2. ties is the order of the overconsistent
  * states with integer costs: with Ties::deep, among those of
  * equal first key the one of largest g comes first, after the
  * underconsistent ones, and an overconsistent state is eligible only if its
@@ -1054,6 +1058,17 @@ class HDLPAStar {
            ( n->par->raised.load( std::memory_order_relaxed ) == e ) );
    }
 
+  // whether n, of key k, is held back in phase 1: with more than one
+  // worker, an overconsistent state eligible below the key kt of t* but not
+  // below that of the B of the start of the phase, which a rise of B (a
+  // goal raised while the parents that would lower it are frozen) does not
+  // make eligible before phase 2
+  bool deferred( const LNode * n , const Key & k , const Key & kt ) const {
+   return( ( f_a.f_p > 1 ) &&
+           ( n->g.load( std::memory_order_relaxed ) > n->rhs ) &&
+           eligible( n , k , kt ) && ! eligible( n , k , f_a.start_key() ) );
+   }
+
   // the least eligible state of U, removed; nullptr if none [see line 5]
   LNode * next( Cost b , int phase ) {
    const Key kt{ add_cost( b , f_a.f_km ) , b };
@@ -1073,7 +1088,7 @@ class HDLPAStar {
      n->q = q;
      continue;
      }
-    if( ( phase == 1 ) && frozen( n ) ) {
+    if( ( phase == 1 ) && ( frozen( n ) || deferred( n , k , kt ) ) ) {
      f_u.pop();
      put_aside( n );
      continue;
@@ -1428,6 +1443,11 @@ class HDLPAStar {
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the key of t* with the B of the start of phase 1
+ [[nodiscard]] Key start_key( void ) const {
+  return( Key{ add_cost( f_B_s , f_km ) , f_B_s } );
+  }
+
  // the bucket of a head of value m (its least of g and rhs) between the
  // start and B, in 8 parts
  static std::size_t bucket( Cost m , Cost b ) {
@@ -1478,8 +1498,10 @@ class HDLPAStar {
     if( f_fresh || decide_restart() )
      next = Stage::restart;
     else
-     if( ( up > 0 ) || rose )
+     if( ( up > 0 ) || rose ) {
       next = Stage::phase1;
+      f_B_s = b;
+      }
      else
       next = Stage::phase2;
     break;
@@ -1673,14 +1695,17 @@ class HDLPAStar {
      }
     if( g == v->rhs )
      continue;
-    const bool fz = after_phase1 && w->frozen( v );
+    const Key k = w->key( v );
+    const bool fz = after_phase1 &&
+                    ( w->frozen( v ) ||
+                      ( ( f_p > 1 ) && ( g > v->rhs ) &&
+                        ! w->eligible( v , k , start_key() ) ) );
     if( ! v->inq && ! fz )
      fail( "an inconsistent state not in U" );
     if( fz )
      continue;
-    const Key k = w->key( v );
-      const bool low = ( f_deep && ( g > v->rhs ) ) ? ( k.k1 < kt.k1 )
-                                                  : ( k < kt );
+    const bool low = ( f_deep && ( g > v->rhs ) ) ? ( k.k1 < kt.k1 )
+                                                : ( k < kt );
     if( low || ( v->goal && ! ( kt < k ) ) )
      fail( "an inconsistent state below the key of t*" );
     }
@@ -1761,6 +1786,7 @@ class HDLPAStar {
  std::atomic< bool > f_aborted{ false };              ///< repair stopped
  ADS::ReoptStats f_rstats;                             ///< of the episode
  Cost f_B_end = infinite_cost< Cost >();              ///< B at the last end
+ Cost f_B_s = infinite_cost< Cost >();                ///< B at phase 1
  Cost f_km = Cost( 0 );                               ///< k_m
  std::uint32_t f_hv = 0;                              ///< version of h
  std::uint32_t f_episode = 0;                         ///< of the solve()

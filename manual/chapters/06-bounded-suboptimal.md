@@ -1967,7 +1967,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1040-1055`][HDLPAStar.h:1040-1055]).
+state is then frozen ([`HDLPAStar.h:1044-1059`][HDLPAStar.h:1044-1059]).
 
 ### The interface
 
@@ -2222,7 +2222,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1104-1124`][HDLPAStar.h:1104-1124]). We remark that the window
+([`HDLPAStar.h:1119-1138`][HDLPAStar.h:1119-1138]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2309,7 +2309,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1536-1616`][HDLPAStar.h:1536-1616]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1559-1637`][HDLPAStar.h:1559-1637]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2443,6 +2443,36 @@ the A$^*$ of [Chapter 2](02-best-first.md#ch-2), up to the order among the
 states of equal $f$ and $g$, and the audit checks (Q$'$) in place of (Q). A
 repair also profits, since it no longer expands the states of first key $B +
 k_m$ that the previous episode left in $U$, unless $B$ rises.
+
+With more than one worker, phase 1 needs one more rule (since the next
+release). When a change raises a state of the path to a goal whose parents of
+finite $g$ all lie on that path, phase 1 raises the states of the path after
+it, and with them the goal; these states are frozen (their parents were
+raised too), and none can lower the goal again before phase 2, so that its
+$\mathrm{rhs}$ becomes infinite, and so does $B$; every overconsistent state
+of $U$ is then eligible, and phase 1 goes on expanding them, in the order of
+their keys, beyond the cost of the episode. Hence phase 1 puts aside the
+overconsistent states that are not eligible with $B_s$, the value of $B$ at
+its start (i.e., below $[B_s + k_m; B_s]$, or with `Ties::deep` of first key
+below $B_s + k_m$), as it does with the frozen ones, and phase 2 puts them
+back in $U$. The proofs above do not change: a state put aside is a frozen
+one for Theorem 6.27 and for the audit, and the underconsistent states keep
+their rule, so that phase 2 still meets none. The case is rare with
+`Ties::lpa`, whose restarts give a finite $g$ to the parents of a goal on the
+plateau of $f$ equal to the cost, and frequent with `Ties::deep`, whose
+restarts leave them in $U$: on `Berlin_0_512` with 2 workers and 100 changes
+far from the robot, phase 1 expanded, before this rule, up to about 100000
+states (twice a restart), of first keys up to 110 above a cost that the
+episode did not change. The underconsistent states are not held back, and a
+repair with `Ties::deep` still raises all the states of the path below the
+change and their descendants of finite $g$, to lower them again in phase 2
+(some thousands of expansions on that map, where `Ties::lpa` raises a few
+hundred); this part of the cost belongs to the rule, since with fewer states
+of finite $g$ more of them lose their only parent. Moreover, $B$ stays
+infinite at the start of phase 2, until the frozen states lower the goal
+again, and in that interval a worker that holds none of them still expands
+the overconsistent states of larger key; the window bounds this, but does
+not remove it.
 
 ## 6.10 Benchmark {#sec-6-10}
 
@@ -2698,9 +2728,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:683-722]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L683-L722
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1040-1055]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1040-L1055
-[HDLPAStar.h:1104-1124]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1104-L1124
-[HDLPAStar.h:1536-1616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1536-L1616
+[HDLPAStar.h:1044-1059]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1044-L1059
+[HDLPAStar.h:1119-1138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1119-L1138
+[HDLPAStar.h:1559-1637]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1559-L1637
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

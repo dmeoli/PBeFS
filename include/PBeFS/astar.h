@@ -129,7 +129,9 @@
  * (TowersOfHanoi), take the pattern databases of any abstraction of
  * AbstractionPDB.h and PermutationPDB.h [see Permutation.h for the
  * rankings], and DimacsGraph.h reads the road graphs of DIMACS into an
- * ExplicitGraph.
+ * ExplicitGraph. CostPartitioning.h sums the tables of abstractions that
+ * share moves by cost partitionings, over labelled abstractions such as
+ * the projections of a FactoredDomain [see FactoredDomain.h].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -169,6 +171,8 @@
 
 #include "PBeFS/astar/BreadthFirst.h"
 
+#include "PBeFS/astar/CostPartitioning.h"
+
 #include "PBeFS/astar/DDDAStar.h"
 
 #include "PBeFS/astar/DimacsGraph.h"
@@ -186,6 +190,8 @@
 #include "PBeFS/astar/EPASE.h"
 
 #include "PBeFS/astar/ExplicitGraph.h"
+
+#include "PBeFS/astar/FactoredDomain.h"
 
 #include "PBeFS/astar/FarmAStar.h"
 

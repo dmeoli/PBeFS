@@ -29,7 +29,8 @@
  *     --heur     manhattan | 555 | 663 | 78 | 6666         (78)
  *     --enc      byte | nibble | mod3 | bit | min | sparse (nibble)
  *     --compress <ranks per entry of min>                  (1)
- *     --blank    ignored | minimized                       (ignored)
+ *     --blank    ignored | minimized; ignored | included with --cp
+ *                                                          (ignored)
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
@@ -55,6 +56,10 @@
  *                objects in reverse order                  (0)
  *     --bound    <the last bound of the mode iter>         (0)
  *     --jobs     <instances of rubik solved at once>       (1)
+ *     --cp       none | scp | max: the heuristic of a store of cost
+ *                partitionings over the patterns of --heur (none)
+ *     --order    greedy | random: the first order of scp   (greedy)
+ *     --orders   <orders of scp, the others random>        (1)
  *
  * With --puzzle rubik the heuristic is the maximum of the tables of the 8
  * corners and of two sets of --edges edges (the second the image of the
@@ -82,6 +87,19 @@
  * of a random walk of the blank from the goal, seeded by i, that never
  * undoes its last move.
  *
+ * With --cp (15-puzzle, mode search) the heuristic is the maximum of the
+ * Manhattan distance and of a CostPartitionStore [see
+ * CostPartitioning.h] over the TileAbstraction of each pattern of --heur,
+ * with the blank ignored or, with --blank included, in every abstract
+ * state: max puts in the store one order per pattern, the pattern alone
+ * with the whole costs (the maximum of the tables); scp puts the
+ * saturated cost partitionings of --orders orders, the first by the
+ * greedy order of the start of each instance (--order greedy) or random,
+ * the others random (seeds 1, 2, ...). The column enc is then
+ * cp-<cp>-<order>-<orders> and blank ignored or included; with the blank
+ * ignored, scp is the additive sum of the tables, which
+ * --cp none --reflect 0 gives too.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -108,6 +126,8 @@
 
 #include <random>
 
+#include <span>
+
 #include <sstream>
 
 #include <stdexcept>
@@ -121,6 +141,8 @@
 #include <vector>
 
 #include "PBeFS/astar/AStar.h"
+
+#include "PBeFS/astar/CostPartitioning.h"
 
 #include "PBeFS/astar/DDDAStar.h"
 
@@ -164,7 +186,8 @@ static std::map< std::string , std::string > opt = {
  { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } ,
  { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } ,
  { "dive" , "1" } , { "dir" , "" } , { "dist" , "Z" } ,
- { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } };
+ { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } ,
+ { "cp" , "none" } , { "order" , "greedy" } , { "orders" , "1" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -378,6 +401,84 @@ static void search( void )
  for( int id : parse_ids( opt[ "ids" ] , int( boards.size() ) ) )
   solve( id , SlidingTilePDB< W , H , Enc >( boards.at( std::size_t( id - 1 )
                                                        ) , pdb ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the mode search with --cp on the board W x H [see the file header]
+
+template< int W , int H >
+static void search_cp( void )
+{
+ using D = SlidingTile< W , H >;
+ using A = TileAbstraction< W , H >;
+ using Tables = std::vector< std::vector< std::int32_t > >;
+ const auto boards = instances< D >();
+ const std::string & mode = opt[ "cp" ] , & first = opt[ "order" ];
+ if( ( opt[ "blank" ] != "ignored" ) && ( opt[ "blank" ] != "included" ) )
+  throw( std::invalid_argument( "--cp: --blank ignored or included" ) );
+ if( ( first != "greedy" ) && ( first != "random" ) )
+  throw( std::invalid_argument( "unknown order " + first ) );
+ const bool blank = opt[ "blank" ] == "included";
+ const unsigned k = unsigned( std::stoul( opt[ "orders" ] ) );
+ std::vector< A > abs;
+ for( const auto & p : partition() )
+  abs.emplace_back( p , blank , D::korf_goal() );
+ const std::span< const A > sa( abs );
+ const std::vector< std::int64_t > cost( abs.front().num_labels() , 1 );
+ const std::span< const std::int64_t > sc( cost );
+ std::vector< Tables > shared;          // the orders of every instance
+ if( mode == "max" )
+  for( std::size_t i = 0 ; i < abs.size() ; ++i ) {
+   Tables t( abs.size() );
+   t[ i ] = cp_table( goal_distances( abs[ i ] , sc ) );
+   shared.push_back( std::move( t ) );
+   }
+ else
+  if( mode == "scp" ) {
+   const unsigned random = first == "greedy" ? k - 1 : k;
+   for( unsigned j = 1 ; j <= random ; ++j ) {
+    const auto o = random_order( abs.size() , j );
+    shared.push_back( saturated_partition(
+     sa , std::span< const std::uint32_t >( o ) , sc ) );
+    }
+   }
+  else
+   throw( std::invalid_argument( "unknown --cp " + mode ) );
+ // the distances and saturated costs under the whole costs, for the
+ // greedy orders, and the partitionings of the orders met so far
+ const bool greedy = ( mode == "scp" ) && ( first == "greedy" ) && ( k > 0 );
+ std::vector< std::vector< std::int64_t > > hf , sf;
+ if( greedy )
+  for( const A & a : abs ) {
+   hf.push_back( goal_distances( a , sc ) );
+   sf.push_back( saturated_costs( a , std::span< const std::int64_t >(
+                                       hf.back() ) ) );
+   }
+ std::map< std::vector< std::uint32_t > , Tables > done;
+ opt[ "enc" ] = "cp-" + mode + "-" + first + "-" + opt[ "orders" ];
+ opt[ "reflect" ] = "0";
+ for( int id : parse_ids( opt[ "ids" ] , int( boards.size() ) ) ) {
+  const D d( boards.at( std::size_t( id - 1 ) ) );
+  CostPartitionStore< typename D::state_type > st( sa );
+  for( const Tables & t : shared )
+   st.add_order( t );
+  if( greedy ) {
+   std::vector< std::uint64_t > at;
+   for( const A & a : abs )
+    at.push_back( a.abstract_state( d.initial_state() ) );
+   const auto o = greedy_order(
+    std::span< const std::vector< std::int64_t > >( hf ) ,
+    std::span< const std::vector< std::int64_t > >( sf ) ,
+    std::span< const std::uint64_t >( at ) );
+   auto it = done.find( o );
+   if( it == done.end() )
+    it = done.emplace( o , saturated_partition(
+                            sa , std::span< const std::uint32_t >( o ) ,
+                            sc ) ).first;
+   st.add_order( it->second );
+   }
+  solve( id , CostPartitionDomain< D >( d , st ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -866,6 +967,12 @@ int main( int argc , char * argv[] )
                     "dist,layout,sent,LB,CO" )
              << std::endl;
 
+  if( opt[ "cp" ] != "none" ) {
+   if( ( opt[ "mode" ] != "search" ) || ( opt[ "puzzle" ] != "15" ) )
+    throw( std::invalid_argument( "--cp: mode search, puzzle 15" ) );
+   search_cp< 4 , 4 >();
+   return( 0 );
+   }
   const std::string & e = opt[ "enc" ];
   if( e == "byte" )
    run< ByteEntries >();

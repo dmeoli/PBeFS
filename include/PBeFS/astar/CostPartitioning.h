@@ -1,0 +1,1211 @@
+/*--------------------------------------------------------------------------*/
+/*------------------------ File CostPartitioning.h -------------------------*/
+/*--------------------------------------------------------------------------*/
+/** @file
+ * Header file for the cost partitionings over abstractions of any Domain
+ * whose abstractions are explicit transition systems with labelled
+ * transitions: the concepts LabelledSpace and Abstraction, the class
+ * ExplicitAbstraction, the goal distances of an abstraction under a cost
+ * function with general costs, its saturated cost function, the saturated
+ * cost partitioning of an order, the greedy and the random orders, the
+ * store CostPartitionStore of the tables of many orders, and the Domain
+ * CostPartitionDomain, which searches with their maximum.
+ *
+ * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
+ * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
+ * Domain has a label \f$ l \in [ 0 , L ) \f$ (e.g., the index of the
+ * operator of a factored Domain [see FactoredDomain.h]), and the move from
+ * s to t of label l gives the abstract transition
+ * \f$ \alpha( s ) \xrightarrow{l} \alpha( t ) \f$, a self-loop if
+ * \f$ \alpha( s ) = \alpha( t ) \f$. Under a cost function
+ * \f$ c : [ 0 , L ) \to \mathbb{Z} \cup \{ \pm\infty \} \f$, the goal
+ * distance \f$ h^c_\alpha( a ) \f$ is the least cost of an abstract path
+ * from a to an abstract goal, \f$ +\infty \f$ if there is none and
+ * \f$ -\infty \f$ if a path reaches a cycle of negative cost on the way to
+ * a goal; \f$ h^c_\alpha( \alpha( s ) ) \f$ is at most the cost under c of
+ * any path of the Domain from s to a goal. The saturated cost function of
+ * \f$ \alpha \f$ is
+ *
+ * \f[
+ *   \mathrm{scf}( l ) = \max \{ h( a ) - h( b ) :
+ *     a \xrightarrow{l} b , \; h( a ) , h( b ) \text{ finite} \} ,
+ * \f]
+ *
+ * \f$ -\infty \f$ if no transition counts, with \f$ h = h^c_\alpha \f$
+ * (Seipp, Keller and Helmert, JAIR 2020): the least costs that keep
+ * \f$ h \f$ on the states whose distance is finite. The saturated cost
+ * partitioning of an order \f$ \alpha_1 , \ldots , \alpha_n \f$ gives each
+ * abstraction what is left by those before it:
+ *
+ * \code{.unparsed}
+ *  1  function SCP(α_1, ..., α_n, c)
+ *  2     r ← c
+ *  3     for i = 1, ..., n do
+ *  4        h_i ← goal distances of α_i under r
+ *  5        s_i ← saturated cost function of α_i and h_i
+ *  6        r ← r − s_i                ▷ +∞ where s_i = −∞
+ *  7     return h_1, ..., h_n
+ * \endcode
+ *
+ * and the heuristic of an order is \f$ \sum_i h_i( \alpha_i( s ) ) \f$,
+ * that of a store the maximum over its orders. Since \f$ s_i \leq r \f$,
+ * the costs left stay \f$ \geq 0 \f$ if c is, and every h_i is a search of
+ * Dijkstra; an order computed elsewhere, e.g., from the duals of a linear
+ * program (the general cost partitionings of Pommerening et al., AAAI
+ * 2015), enters the store by CostPartitionStore::add_order(), with tables
+ * of integers or of reals. The admissibility of both is proven in the
+ * chapter "Pattern databases" of the manual.
+ *
+ * \author Donato Meoli \n
+ *         Dipartimento di Informatica \n
+ *         Università di Pisa \n
+ *
+ * \copyright &copy; by Donato Meoli
+ */
+/*--------------------------------------------------------------------------*/
+/*------------------------------ DEFINITIONS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+#ifndef __PBeFS_CostPartitioning
+ #define __PBeFS_CostPartitioning
+                      /* self-identification: #endif at the end of the file */
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- INCLUDES --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+#include <algorithm>
+
+#include <array>
+
+#include <atomic>
+
+#include <bit>
+
+#include <cmath>
+
+#include <concepts>
+
+#include <cstddef>
+
+#include <cstdint>
+
+#include <deque>
+
+#include <functional>
+
+#include <limits>
+
+#include <memory>
+
+#include <mutex>
+
+#include <numeric>
+
+#include <queue>
+
+#include <random>
+
+#include <span>
+
+#include <stdexcept>
+
+#include <utility>
+
+#include <vector>
+
+#include "PBeFS/astar/Domain.h"
+
+#include "PBeFS/astar/FactoredDomain.h"
+
+#include "PBeFS/astar/Node.h"
+
+#include "PBeFS/astar/PermutationPDB.h"
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- NAMESPACE --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/// namespace for the Parallel Best-First Search library
+namespace PBeFS_di_unipi_it
+{
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- CONSTANTS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the cost \f$ +\infty \f$ of a cost function and of a goal distance; its
+/// opposite is \f$ -\infty \f$
+
+inline constexpr std::int64_t cp_infinity =
+ std::numeric_limits< std::int64_t >::max() / 4;
+
+/// the entry of a table of an order for an abstract state that reaches no
+/// goal
+
+inline constexpr std::int32_t cp_dead_end =
+ std::numeric_limits< std::int32_t >::max();
+
+/// the entry of a table of an order for an abstract state whose goal
+/// distance is \f$ -\infty \f$
+
+inline constexpr std::int32_t cp_minus_infinity =
+ std::numeric_limits< std::int32_t >::min();
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- CONCEPTS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// a callable accepting an abstract state, used only to state the
+ /// concepts
+ struct cp_state_sink {
+  void operator()( std::uint64_t ) const noexcept {}
+  };
+
+ /// a callable accepting an abstract state and a label, used only to
+ /// state the concepts
+ struct cp_label_sink {
+  void operator()( std::uint64_t , std::uint32_t ) const noexcept {}
+  };
+
+ }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/// an abstract space whose transitions are labelled
+/** A type S is a LabelledSpace if it provides:
+ *
+ * - size(), the number N of the abstract states, which are
+ *   \f$ [ 0 , N ) \f$, and num_labels(), the number L of the labels;
+ *
+ * - for_each_goal( f ), which calls f( a ) for each abstract goal a;
+ *
+ * - for_each_labelled_predecessor( b , f ), which calls f( a , l ) for each
+ *   transition \f$ a \xrightarrow{l} b \f$, self-loops included, but those
+ *   of the irrelevant labels;
+ *
+ * - is_irrelevant( l ), true if every transition of the label l is a
+ *   self-loop and one of them is at a state that reaches a goal, so that
+ *   its saturated cost is 0 under every cost function: the labels that
+ *   change nothing of the abstraction, whose loops are not listed.
+ *
+ * All of them are const and may be called by many threads at once. */
+
+//! [heuristics-sig-labelledspace]
+template< class S >
+concept LabelledSpace = requires( const S & s , std::uint64_t r ,
+                                  std::uint32_t l ) {
+ { s.size() } -> std::convertible_to< std::uint64_t >;
+ { s.num_labels() } -> std::convertible_to< std::size_t >;
+ { s.is_irrelevant( l ) } -> std::convertible_to< bool >;
+ s.for_each_goal( detail::cp_state_sink{} );
+ s.for_each_labelled_predecessor( r , detail::cp_label_sink{} );
+ };
+//! [heuristics-sig-labelledspace]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a LabelledSpace that is the abstraction of the states of type State
+/** abstract_state( s ) is \f$ \alpha( s ) \f$; each move of the Domain from
+ * s to t of label l must be the transition \f$ \alpha( s ) \xrightarrow{l}
+ * \alpha( t ) \f$ of the space, and each goal of the Domain must map to an
+ * abstract goal. */
+
+template< class A , class State >
+concept Abstraction = LabelledSpace< A > &&
+ requires( const A & a , const State & s ) {
+  { a.abstract_state( s ) } -> std::convertible_to< std::uint64_t >;
+  };
+
+/*--------------------------------------------------------------------------*/
+/*----------------------- STRUCT LabelledTransitions -----------------------*/
+/*--------------------------------------------------------------------------*/
+/// a transition system given by the list of the transitions of each label
+/** The states are \f$ [ 0 , n ) \f$, init the initial one (-1 if none),
+ * goal[ a ] tells whether a is a goal, tr[ l ] holds the transitions
+ * ( a , b ) of the label l, and irrelevant[ l ] tells that l has a
+ * self-loop at every state and nothing else (its transitions are then not
+ * listed). This is the form of the transition systems that merge and
+ * shrink combines; ExplicitAbstraction is the LabelledSpace of one. */
+
+struct LabelledTransitions {
+ int n = 0;                                          ///< the states
+ int init = 0;                                       ///< the initial one
+ std::vector< char > goal;                           ///< the goal states
+ std::vector< std::vector< std::pair< int , int > > > tr;  ///< by label
+ std::vector< char > irrelevant;                     ///< by label
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the distances of the states of x to its goal states under cost, a
+/// cost \f$ \geq 0 \f$ for each label, by a search of Dijkstra backward;
+/// std::numeric_limits< int >::max() for the states that reach none
+
+[[nodiscard]] inline std::vector< int > goal_distances(
+ const LabelledTransitions & x , const std::vector< int > & cost )
+{
+ using Item = std::pair< int , int >;
+ std::priority_queue< Item , std::vector< Item > , std::greater< Item > > q;
+ constexpr int dead = std::numeric_limits< int >::max();
+ std::vector< std::vector< std::pair< int , int > > > pred(
+                                                   std::size_t( x.n ) );
+ for( std::size_t o = 0 ; o < x.tr.size() ; ++o )
+  if( ! x.irrelevant[ o ] )
+   for( const auto & [ a , b ] : x.tr[ o ] )
+    if( a != b )
+     pred[ std::size_t( b ) ].emplace_back( a , cost[ o ] );
+ std::vector< int > d( std::size_t( x.n ) , dead );
+ for( int s = 0 ; s < x.n ; ++s )
+  if( x.goal[ std::size_t( s ) ] ) {
+   d[ std::size_t( s ) ] = 0;
+   q.emplace( 0 , s );
+   }
+ while( ! q.empty() ) {
+  const auto [ c , s ] = q.top();
+  q.pop();
+  if( c > d[ std::size_t( s ) ] )
+   continue;
+  for( const auto & [ a , w ] : pred[ std::size_t( s ) ] )
+   if( c + w < d[ std::size_t( a ) ] ) {
+    d[ std::size_t( a ) ] = c + w;
+    q.emplace( c + w , a );
+    }
+  }
+ return( d );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS ExplicitAbstraction -----------------------*/
+/*--------------------------------------------------------------------------*/
+/// an Abstraction of the states of type State given by its transitions
+/** The transitions are stored by their target, in compressed rows of
+ * 8 bytes each; the map from the states of the Domain to the abstract
+ * states is a callable. */
+
+template< class State >
+class ExplicitAbstraction {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// the map from the states of the Domain to the abstract states
+ using map_type = std::function< std::uint64_t( const State & ) >;
+
+ /// a transition a --label--> b
+ struct Transition {
+  std::uint32_t a;                     ///< the source
+  std::uint32_t label;                 ///< the label
+  std::uint32_t b;                     ///< the target
+  };
+
+/*------------------------------ CONSTRUCTORS ------------------------------*/
+ /// the abstraction with n states, the goals, the transitions, the labels
+ /// in [ 0 , labels ), those of irrelevant being irrelevant [see
+ /// LabelledSpace], and the map
+ /** Throws std::invalid_argument if a state or a label is out of range. */
+
+ ExplicitAbstraction( std::uint32_t n , std::vector< std::uint32_t > goals ,
+                      const std::vector< Transition > & transitions ,
+                      std::uint32_t labels ,
+                      const std::vector< std::uint32_t > & irrelevant ,
+                      map_type map )
+  : f_n( n ) , v_goals( std::move( goals ) ) ,
+    v_irrelevant( labels , 0 ) , f_map( std::move( map ) ) {
+  for( std::uint32_t g : v_goals )
+   if( g >= n )
+    throw( std::invalid_argument( "ExplicitAbstraction: bad goal" ) );
+  for( std::uint32_t l : irrelevant ) {
+   if( l >= labels )
+    throw( std::invalid_argument( "ExplicitAbstraction: bad label" ) );
+   v_irrelevant[ l ] = 1;
+   }
+  v_start.assign( std::size_t( n ) + 1 , 0 );
+  for( const Transition & t : transitions ) {
+   if( ( t.a >= n ) || ( t.b >= n ) || ( t.label >= labels ) )
+    throw( std::invalid_argument( "ExplicitAbstraction: bad transition" ) );
+   ++v_start[ t.b + 1 ];
+   }
+  std::partial_sum( v_start.begin() , v_start.end() , v_start.begin() );
+  v_pred.resize( transitions.size() );
+  std::vector< std::uint64_t > next( v_start.begin() , v_start.end() - 1 );
+  for( const Transition & t : transitions )
+   v_pred[ next[ t.b ]++ ] = { t.a , t.label };
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the abstraction of a transition system [see LabelledTransitions],
+ /// with the map
+
+ ExplicitAbstraction( const LabelledTransitions & x , map_type map )
+  : ExplicitAbstraction( std::uint32_t( x.n ) , goals_of( x ) ,
+                         transitions_of( x ) ,
+                         std::uint32_t( x.tr.size() ) , irrelevant_of( x ) ,
+                         std::move( map ) ) {}
+
+/*------------------------ THE LABELLED SPACE ------------------------------*/
+
+ [[nodiscard]] std::uint64_t size( void ) const noexcept { return( f_n ); }
+
+ [[nodiscard]] std::size_t num_labels( void ) const noexcept {
+  return( v_irrelevant.size() );
+  }
+
+ [[nodiscard]] bool is_irrelevant( std::uint32_t l ) const noexcept {
+  return( v_irrelevant[ l ] != 0 );
+  }
+
+ template< class F >
+ void for_each_goal( F && f ) const {
+  for( std::uint32_t g : v_goals )
+   f( std::uint64_t( g ) );
+  }
+
+ template< class F >
+ void for_each_labelled_predecessor( std::uint64_t b , F && f ) const {
+  for( std::uint64_t i = v_start[ b ] ; i < v_start[ b + 1 ] ; ++i )
+   f( std::uint64_t( v_pred[ i ].first ) , v_pred[ i ].second );
+  }
+
+ [[nodiscard]] std::uint64_t abstract_state( const State & s ) const {
+  return( f_map( s ) );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ static std::vector< std::uint32_t > goals_of(
+  const LabelledTransitions & x ) {
+  std::vector< std::uint32_t > g;
+  for( int a = 0 ; a < x.n ; ++a )
+   if( x.goal[ std::size_t( a ) ] )
+    g.push_back( std::uint32_t( a ) );
+  return( g );
+  }
+
+ static std::vector< Transition > transitions_of(
+  const LabelledTransitions & x ) {
+  std::vector< Transition > t;
+  for( std::size_t l = 0 ; l < x.tr.size() ; ++l )
+   if( ! x.irrelevant[ l ] )
+    for( const auto & [ a , b ] : x.tr[ l ] )
+     t.push_back( { std::uint32_t( a ) , std::uint32_t( l ) ,
+                    std::uint32_t( b ) } );
+  return( t );
+  }
+
+ static std::vector< std::uint32_t > irrelevant_of(
+  const LabelledTransitions & x ) {
+  std::vector< std::uint32_t > v;
+  for( std::size_t l = 0 ; l < x.irrelevant.size() ; ++l )
+   if( x.irrelevant[ l ] && ( x.n > 0 ) )
+    v.push_back( std::uint32_t( l ) );
+  return( v );
+  }
+
+ std::uint32_t f_n;                             ///< the states
+ std::vector< std::uint32_t > v_goals;          ///< the goals
+ std::vector< char > v_irrelevant;              ///< by label
+ std::vector< std::uint64_t > v_start;          ///< rows of v_pred
+ std::vector< std::pair< std::uint32_t , std::uint32_t > > v_pred;
+                                       ///< ( source , label ) by target
+ map_type f_map;                                ///< the map
+
+ };  // end( class( ExplicitAbstraction ) )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE PROJECTIONS ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the options of a projection [see projection()]
+
+struct ProjectionOptions {
+ /// drop the abstract states that break a mutex [see MutexFactoredDomain]
+ bool mutexes = false;
+ /// drop the abstract states that the image of the initial state does not
+ /// reach
+ bool reachable_only = false;
+ /// the most abstract states, beyond which projection() throws
+ std::uint64_t max_states = std::uint64_t( 1 ) << 26;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the projection of the FactoredDomain d on the variables pattern
+/** The abstract state of s is \f$ \sum_j s[ v_j ] \prod_{i < j} | D_{v_i} |
+ * \f$, \f$ v_0 , v_1 , \ldots \f$ being the variables of pattern in their
+ * order; the labels are the operators of d. An operator with no effect on
+ * the pattern is irrelevant; one with an effect has a transition from each
+ * abstract state that satisfies its precondition restricted to the
+ * pattern, to the state that its effects restricted to the pattern give,
+ * a self-loop if they change nothing; an effect on v with no precondition
+ * on v gives a transition from every value of v. The goals are the
+ * abstract states that satisfy the goal restricted to the pattern.
+ *
+ * With options.mutexes, and if d is a MutexFactoredDomain, the abstract
+ * states that satisfy both facts of a mutex lose their transitions and are
+ * not goals; with options.reachable_only, so are those that the image of
+ * the initial state does not reach. Both keep the numbering of the states,
+ * and give an infinite distance to a state of d that maps to a state
+ * dropped: they must stay off when the heuristic is evaluated on states
+ * that need not be reachable [see FactoredDomain.h].
+ *
+ * The map refers to d, which must outlive the abstraction. Throws
+ * std::invalid_argument if a variable of pattern is out of range or
+ * twice, if d has conditional effects, or if the abstract states would be
+ * more than options.max_states. */
+
+template< FactoredDomain D >
+[[nodiscard]] ExplicitAbstraction< typename D::state_type > projection(
+ const D & d , const std::vector< std::uint32_t > & pattern ,
+ const ProjectionOptions & options = {} )
+{
+ using State = typename D::state_type;
+ if( has_conditional_effects( d ) )
+  throw( std::invalid_argument( "projection: conditional effects" ) );
+ const std::size_t nv = d.num_variables() , k = pattern.size();
+ std::vector< int > where( nv , -1 );
+ std::vector< std::uint64_t > mult( k );
+ std::vector< std::uint32_t > range( k );
+ std::uint64_t n = 1;
+ for( std::size_t j = 0 ; j < k ; ++j ) {
+  const std::uint32_t v = pattern[ j ];
+  if( ( v >= nv ) || ( where[ v ] >= 0 ) )
+   throw( std::invalid_argument( "projection: bad pattern" ) );
+  where[ v ] = int( j );
+  range[ j ] = std::uint32_t( d.range( v ) );
+  mult[ j ] = n;
+  if( ( range[ j ] == 0 ) ||
+      ( n > std::min< std::uint64_t >( options.max_states ,
+                                       0xFFFFFFFFu ) / range[ j ] ) )
+   throw( std::invalid_argument( "projection: too many states" ) );
+  n *= range[ j ];
+  }
+ auto digit = [ & ]( std::uint64_t a , std::size_t j ) {
+  return( std::uint32_t( ( a / mult[ j ] ) % range[ j ] ) );
+  };
+ // the states kept
+ std::vector< char > keep( n , 1 );
+ if constexpr( MutexFactoredDomain< D > )
+  if( options.mutexes )
+   d.for_each_mutex( [ & ]( FactoredFact p , FactoredFact q ) {
+    if( ( p.var >= nv ) || ( q.var >= nv ) || ( where[ p.var ] < 0 ) ||
+        ( where[ q.var ] < 0 ) )
+     return;
+    const std::size_t jp = std::size_t( where[ p.var ] ) ,
+                      jq = std::size_t( where[ q.var ] );
+    for( std::uint64_t a = 0 ; a < n ; ++a )
+     if( ( digit( a , jp ) == p.value ) && ( digit( a , jq ) == q.value ) )
+      keep[ a ] = 0;
+    } );
+ // the transitions of each operator with an effect on the pattern
+ std::vector< typename ExplicitAbstraction< State >::Transition > tr;
+ std::vector< std::uint32_t > irrelevant;
+ const std::size_t no = d.num_operators();
+ std::vector< std::int64_t > pre( k ) , eff( k );
+ for( std::uint32_t o = 0 ; o < no ; ++o ) {
+  std::fill( pre.begin() , pre.end() , -1 );
+  std::fill( eff.begin() , eff.end() , -1 );
+  bool touches = false;
+  for_each_pre( d , o , [ & ]( std::uint32_t v , std::uint32_t x ) {
+   if( ( v < nv ) && ( where[ v ] >= 0 ) )
+    pre[ std::size_t( where[ v ] ) ] = x;
+   } );
+  for_each_eff( d , o , [ & ]( std::uint32_t v , std::uint32_t x ) {
+   if( ( v < nv ) && ( where[ v ] >= 0 ) ) {
+    eff[ std::size_t( where[ v ] ) ] = x;
+    touches = true;
+    }
+   } );
+  if( ! touches ) {
+   irrelevant.push_back( o );
+   continue;
+   }
+  for( std::uint64_t a = 0 ; a < n ; ++a ) {
+   if( ! keep[ a ] )
+    continue;
+   bool ok = true;
+   std::uint64_t b = a;
+   for( std::size_t j = 0 ; ok && ( j < k ) ; ++j ) {
+    const std::uint32_t x = digit( a , j );
+    ok = ( pre[ j ] < 0 ) || ( std::uint32_t( pre[ j ] ) == x );
+    if( eff[ j ] >= 0 )
+     b = b - x * mult[ j ] + std::uint64_t( eff[ j ] ) * mult[ j ];
+    }
+   if( ok && keep[ b ] )
+    tr.push_back( { std::uint32_t( a ) , o , std::uint32_t( b ) } );
+   }
+  }
+ // the goals
+ std::vector< std::int64_t > goal( k , -1 );
+ d.for_each_goal_fact( [ & ]( std::uint32_t v , std::uint32_t x ) {
+  if( ( v < nv ) && ( where[ v ] >= 0 ) )
+   goal[ std::size_t( where[ v ] ) ] = x;
+  } );
+ // the map
+ std::vector< std::uint32_t > pat( pattern );
+ auto map = [ & d , pat , mult ]( const State & s ) {
+  std::uint64_t a = 0;
+  for( std::size_t j = 0 ; j < pat.size() ; ++j )
+   a += std::uint64_t( d.value( s , pat[ j ] ) ) * mult[ j ];
+  return( a );
+  };
+ if( options.reachable_only ) {
+  std::vector< std::vector< std::uint32_t > > succ( n );
+  for( const auto & t : tr )
+   succ[ t.a ].push_back( t.b );
+  std::vector< char > seen( n , 0 );
+  const std::uint64_t a0 = map( d.initial_state() );
+  std::vector< std::uint64_t > stack;
+  if( keep[ a0 ] ) {
+   seen[ a0 ] = 1;
+   stack.push_back( a0 );
+   }
+  while( ! stack.empty() ) {
+   const std::uint64_t a = stack.back();
+   stack.pop_back();
+   for( std::uint32_t b : succ[ a ] )
+    if( ! seen[ b ] ) {
+     seen[ b ] = 1;
+     stack.push_back( b );
+     }
+   }
+  for( std::uint64_t a = 0 ; a < n ; ++a )
+   keep[ a ] = keep[ a ] && seen[ a ];
+  std::erase_if( tr , [ & ]( const auto & t ) {
+   return( ! keep[ t.a ] || ! keep[ t.b ] );
+   } );
+  }
+ std::vector< std::uint32_t > goals;
+ for( std::uint64_t a = 0 ; a < n ; ++a ) {
+  bool ok = keep[ a ] != 0;
+  for( std::size_t j = 0 ; ok && ( j < k ) ; ++j )
+   ok = ( goal[ j ] < 0 ) || ( std::uint32_t( goal[ j ] ) == digit( a , j ) );
+  if( ok )
+   goals.push_back( std::uint32_t( a ) );
+  }
+ return( ExplicitAbstraction< State >( std::uint32_t( n ) ,
+                                       std::move( goals ) , tr ,
+                                       std::uint32_t( no ) , irrelevant ,
+                                       std::move( map ) ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the goal distances of the states of s under cost, one per label
+/** cost[ l ] is an integer, cp_infinity (the label is not usable) or
+ * -cp_infinity; the distances are integers, cp_infinity for the states
+ * that reach no goal and -cp_infinity for those that reach a cycle of
+ * negative cost on a path to a goal. With all the costs \f$ \geq 0 \f$ it
+ * is a search of Dijkstra backward from the goals; otherwise the search
+ * corrects the labels in the order of a queue, and a state lowered more
+ * than N times lies on a path to a negative cycle and gets \f$ -\infty
+ * \f$, as all the states that reach it. Throws std::invalid_argument if
+ * cost has not num_labels() entries. */
+
+template< LabelledSpace S >
+[[nodiscard]] std::vector< std::int64_t > goal_distances(
+ const S & s , std::span< const std::int64_t > cost )
+{
+ if( cost.size() != s.num_labels() )
+  throw( std::invalid_argument( "goal_distances: one cost per label" ) );
+ const std::uint64_t n = s.size();
+ std::vector< std::int64_t > d( n , cp_infinity );
+ const bool general = std::any_of( cost.begin() , cost.end() ,
+                                   []( std::int64_t c ) { return( c < 0 ); } );
+ auto usable = [ & ]( std::uint64_t a , std::uint64_t b , std::uint32_t l ) {
+  return( ( a != b ) && ! s.is_irrelevant( l ) &&
+          ( cost[ l ] < cp_infinity ) );
+  };
+ if( ! general ) {
+  using Item = std::pair< std::int64_t , std::uint64_t >;
+  std::priority_queue< Item , std::vector< Item > , std::greater< Item > > q;
+  s.for_each_goal( [ & ]( std::uint64_t g ) {
+   d[ g ] = 0;
+   q.emplace( 0 , g );
+   } );
+  while( ! q.empty() ) {
+   const auto [ c , b ] = q.top();
+   q.pop();
+   if( c > d[ b ] )
+    continue;
+   s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                               std::uint32_t l ) {
+    if( usable( a , b , l ) && ( c + cost[ l ] < d[ a ] ) ) {
+     d[ a ] = c + cost[ l ];
+     q.emplace( d[ a ] , a );
+     }
+    } );
+   }
+  return( d );
+  }
+ // label correcting, then -infinity spread backward
+ std::vector< std::uint32_t > lowered( n , 0 );
+ std::vector< char > queued( n , 0 );
+ std::deque< std::uint64_t > q , minus;
+ s.for_each_goal( [ & ]( std::uint64_t g ) {
+  d[ g ] = 0;
+  q.push_back( g );
+  queued[ g ] = 1;
+  } );
+ while( ! q.empty() ) {
+  const std::uint64_t b = q.front();
+  q.pop_front();
+  queued[ b ] = 0;
+  if( d[ b ] == -cp_infinity )
+   continue;
+  s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                              std::uint32_t l ) {
+   if( ! usable( a , b , l ) || ( d[ a ] == -cp_infinity ) )
+    return;
+   const std::int64_t v = cost[ l ] <= -cp_infinity ? -cp_infinity
+                                                    : d[ b ] + cost[ l ];
+   if( v >= d[ a ] )
+    return;
+   if( ( v == -cp_infinity ) || ( ++lowered[ a ] > n ) ) {
+    d[ a ] = -cp_infinity;
+    minus.push_back( a );
+    return;
+    }
+   d[ a ] = v;
+   if( ! queued[ a ] ) {
+    queued[ a ] = 1;
+    q.push_back( a );
+    }
+   } );
+  }
+ while( ! minus.empty() ) {
+  const std::uint64_t b = minus.front();
+  minus.pop_front();
+  s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                              std::uint32_t l ) {
+   if( usable( a , b , l ) && ( d[ a ] != -cp_infinity ) ) {
+    d[ a ] = -cp_infinity;
+    minus.push_back( a );
+    }
+   } );
+  }
+ return( d );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the saturated cost function of s and of its goal distances h
+/** One cost per label [see the file header]: 0 for the irrelevant labels,
+ * -cp_infinity for a label of no transition between two states of finite
+ * distance. Throws std::invalid_argument if h has not size() entries. */
+
+template< LabelledSpace S >
+[[nodiscard]] std::vector< std::int64_t > saturated_costs(
+ const S & s , std::span< const std::int64_t > h )
+{
+ if( h.size() != s.size() )
+  throw( std::invalid_argument( "saturated_costs: one distance per "
+                                "state" ) );
+ auto finite = []( std::int64_t x ) {
+  return( ( x < cp_infinity ) && ( x > -cp_infinity ) );
+  };
+ std::vector< std::int64_t > scf( s.num_labels() , -cp_infinity );
+ for( std::uint32_t l = 0 ; l < scf.size() ; ++l )
+  if( s.is_irrelevant( l ) )
+   scf[ l ] = 0;
+ for( std::uint64_t b = 0 ; b < s.size() ; ++b )
+  if( finite( h[ b ] ) )
+   s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                               std::uint32_t l ) {
+    if( finite( h[ a ] ) && ! s.is_irrelevant( l ) )
+     scf[ l ] = std::max( scf[ l ] , h[ a ] - h[ b ] );
+    } );
+ return( scf );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the table of an order from the goal distances h
+/** cp_dead_end for \f$ +\infty \f$, cp_minus_infinity for \f$ -\infty \f$.
+ * Throws std::overflow_error if a finite distance does not fit 32 bits. */
+
+[[nodiscard]] inline std::vector< std::int32_t > cp_table(
+ std::span< const std::int64_t > h )
+{
+ std::vector< std::int32_t > t( h.size() );
+ for( std::size_t i = 0 ; i < h.size() ; ++i )
+  if( h[ i ] >= cp_infinity )
+   t[ i ] = cp_dead_end;
+  else
+   if( h[ i ] <= -cp_infinity )
+    t[ i ] = cp_minus_infinity;
+   else {
+    if( ( h[ i ] >= cp_dead_end ) || ( h[ i ] <= cp_minus_infinity ) )
+     throw( std::overflow_error( "cp_table: a distance exceeds 32 bits" ) );
+    t[ i ] = std::int32_t( h[ i ] );
+    }
+ return( t );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the tables of the saturated cost partitioning of the spaces s in the
+/// order given, under the costs cost
+/** One table per space [see the file header], empty for those not in
+ * order, which then count 0. Throws std::invalid_argument if order has an
+ * index out of range or twice, or if cost has not the labels of a
+ * space. */
+
+template< LabelledSpace S >
+[[nodiscard]] std::vector< std::vector< std::int32_t > > saturated_partition(
+ std::span< const S > s , std::span< const std::uint32_t > order ,
+ std::span< const std::int64_t > cost )
+{
+ std::vector< std::vector< std::int32_t > > tables( s.size() );
+ std::vector< char > seen( s.size() , 0 );
+ std::vector< std::int64_t > r( cost.begin() , cost.end() );
+ for( std::uint32_t i : order ) {
+  if( ( i >= s.size() ) || seen[ i ] )
+   throw( std::invalid_argument( "saturated_partition: bad order" ) );
+  seen[ i ] = 1;
+  const auto h = goal_distances( s[ i ] , std::span< const std::int64_t >(
+                                                                     r ) );
+  const auto scf = saturated_costs( s[ i ] ,
+                                    std::span< const std::int64_t >( h ) );
+  for( std::size_t l = 0 ; l < r.size() ; ++l )
+   if( r[ l ] < cp_infinity ) {
+    if( scf[ l ] <= -cp_infinity )
+     r[ l ] = cp_infinity;
+    else
+     r[ l ] -= scf[ l ];
+    }
+  tables[ i ] = cp_table( h );
+  }
+ return( tables );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a random order of n spaces, drawn by the seed
+
+[[nodiscard]] inline std::vector< std::uint32_t > random_order(
+ std::size_t n , std::uint64_t seed )
+{
+ std::vector< std::uint32_t > o( n );
+ std::iota( o.begin() , o.end() , 0u );
+ std::mt19937_64 gen( seed );
+ std::shuffle( o.begin() , o.end() , gen );
+ return( o );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the greedy order of the spaces of distances h and saturated costs scf
+/// under a cost function, for the abstract states at
+/** Each space \f$ \alpha \f$ gets the score
+ * \f$ h_\alpha( a_\alpha ) / \max( 1 , \sum_l \mathrm{stolen}_\alpha( l ) )
+ * \f$, where \f$ h_\alpha \f$ and \f$ \mathrm{scf}_\alpha \f$ are its
+ * distances and its saturated costs under the whole cost function,
+ * \f$ a_\alpha \f$ = at[ \f$ \alpha \f$ ] and
+ *
+ * \f[
+ *   \mathrm{stolen}_\alpha( l ) = \max\Bigl( 0 , \min\bigl(
+ *     \mathrm{scf}_\alpha( l ) , \textstyle\sum_{\beta \neq \alpha}
+ *     \max( 0 , \mathrm{scf}_\beta( l ) ) \bigr) \Bigr) ,
+ * \f]
+ *
+ * the costs that \f$ \alpha \f$ takes from the others (the score h/stolen
+ * of Seipp, Keller and Helmert, JAIR 2020); the order is that of the
+ * decreasing scores, the index breaking the ties. A space whose state is
+ * a dead end comes first. Throws std::invalid_argument if h, scf and at
+ * differ in length. */
+
+[[nodiscard]] inline std::vector< std::uint32_t > greedy_order(
+ std::span< const std::vector< std::int64_t > > h ,
+ std::span< const std::vector< std::int64_t > > scf ,
+ std::span< const std::uint64_t > at )
+{
+ if( ( at.size() != h.size() ) || ( scf.size() != h.size() ) )
+  throw( std::invalid_argument( "greedy_order: one state per space" ) );
+ const std::size_t m = h.size();
+ const std::size_t labels = m > 0 ? scf[ 0 ].size() : 0;
+ std::vector< double > hv( m ) , positive( labels , 0 );
+ for( std::size_t i = 0 ; i < m ; ++i ) {
+  const std::int64_t v = h[ i ][ at[ i ] ];
+  hv[ i ] = v >= cp_infinity ? std::numeric_limits< double >::infinity()
+            : v <= -cp_infinity ? 0 : double( std::max< std::int64_t >( v ,
+                                                                        0 ) );
+  for( std::size_t l = 0 ; l < labels ; ++l )
+   positive[ l ] += double( std::max< std::int64_t >( scf[ i ][ l ] , 0 ) );
+  }
+ std::vector< double > score( m );
+ for( std::size_t i = 0 ; i < m ; ++i ) {
+  double stolen = 0;
+  for( std::size_t l = 0 ; l < labels ; ++l ) {
+   const double mine = double( std::max< std::int64_t >( scf[ i ][ l ] ,
+                                                         0 ) );
+   stolen += std::max( 0.0 , std::min( mine , positive[ l ] - mine ) );
+   }
+  score[ i ] = hv[ i ] / std::max( 1.0 , stolen );
+  }
+ std::vector< std::uint32_t > o( m );
+ std::iota( o.begin() , o.end() , 0u );
+ std::stable_sort( o.begin() , o.end() , [ & ]( std::uint32_t a ,
+                                                std::uint32_t b ) {
+  return( score[ a ] > score[ b ] );
+  } );
+ return( o );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the greedy order of the spaces s for the abstract states at, under cost
+/** The order above, with the distances and the saturated costs of each
+ * space under cost computed here. */
+
+template< LabelledSpace S >
+[[nodiscard]] std::vector< std::uint32_t > greedy_order(
+ std::span< const S > s , std::span< const std::uint64_t > at ,
+ std::span< const std::int64_t > cost )
+{
+ std::vector< std::vector< std::int64_t > > h( s.size() ) , scf( s.size() );
+ for( std::size_t i = 0 ; i < s.size() ; ++i ) {
+  h[ i ] = goal_distances( s[ i ] , cost );
+  scf[ i ] = saturated_costs( s[ i ] ,
+                              std::span< const std::int64_t >( h[ i ] ) );
+  }
+ return( greedy_order( std::span< const std::vector< std::int64_t > >( h ) ,
+                       std::span< const std::vector< std::int64_t > >( scf ) ,
+                       at ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- CLASS CostPartitionStore -----------------------*/
+/*--------------------------------------------------------------------------*/
+/// the tables of the cost partitionings of several orders over the same
+/// abstractions, and the maximum of their sums
+/** The store holds m abstractions, each by its number of abstract states
+ * and its map from the states of type State, and the orders added by
+ * add_order(): an order is a table of 32-bit entries per abstraction
+ * (empty if the order does not use it), the entries being the goal
+ * distances times its scale. The value of an order at s is
+ * \f$ \sum_i t_i[ \alpha_i( s ) ] / \mathrm{scale} \f$, that of the store
+ * the maximum over the orders, and the heuristic, with integral costs,
+ * \f$ \lceil v - \epsilon \rceil \f$ (since the optimal cost is an
+ * integer), with \f$ \epsilon \f$ the error of the floating-point division,
+ * and at least 0. An entry cp_dead_end makes s a dead end; an entry
+ * cp_minus_infinity makes its order count nothing at s.
+ *
+ * The orders are appended and never moved: add_order() may run while
+ * searches read the store on other threads, which see each order once it
+ * is complete; the heuristic of a state may then grow during a search,
+ * and stays admissible. */
+
+template< class State >
+class CostPartitionStore {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// the map of an abstraction
+ using map_type = std::function< std::uint64_t( const State & ) >;
+
+/*------------------------------ CONSTRUCTORS ------------------------------*/
+ /// the store of the abstractions with the numbers of states sizes and
+ /// the maps maps; integral tells that the costs of the Domain are
+ /// integers
+ /** Throws std::invalid_argument if sizes and maps differ in length. */
+
+ CostPartitionStore( std::vector< std::uint64_t > sizes ,
+                     std::vector< map_type > maps , bool integral = true )
+  : v_sizes( std::move( sizes ) ) , v_maps( std::move( maps ) ) ,
+    f_integral( integral ) {
+  if( v_sizes.size() != v_maps.size() )
+   throw( std::invalid_argument( "CostPartitionStore: one map per size" ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the store of the abstractions a, which must outlive it
+
+ template< class A >
+  requires Abstraction< A , State >
+ explicit CostPartitionStore( std::span< const A > a ,
+                              bool integral = true )
+  : f_integral( integral ) {
+  for( const A & x : a ) {
+   v_sizes.push_back( x.size() );
+   v_maps.emplace_back( [ p = &x ]( const State & s ) {
+    return( std::uint64_t( p->abstract_state( s ) ) );
+    } );
+   }
+  }
+
+ CostPartitionStore( const CostPartitionStore & ) = delete;
+
+ CostPartitionStore & operator=( const CostPartitionStore & ) = delete;
+
+/*--------------------------- ADDING THE ORDERS ----------------------------*/
+ /// appends the order of the tables, whose entries are the distances
+ /// times scale; returns its index
+ /** Throws std::invalid_argument if the tables are not one per
+  * abstraction, each empty or of its size, or if scale is not > 0. */
+
+ std::size_t add_order( std::vector< std::vector< std::int32_t > > tables ,
+                        double scale = 1 ) {
+  if( tables.size() != v_sizes.size() )
+   throw( std::invalid_argument( "CostPartitionStore::add_order: one table "
+                                 "per abstraction" ) );
+  for( std::size_t i = 0 ; i < tables.size() ; ++i )
+   if( ! tables[ i ].empty() && ( tables[ i ].size() != v_sizes[ i ] ) )
+    throw( std::invalid_argument( "CostPartitionStore::add_order: a table "
+                                  "of the wrong size" ) );
+  if( ! ( scale > 0 ) )
+   throw( std::invalid_argument( "CostPartitionStore::add_order: scale "
+                                 "must be > 0" ) );
+  auto o = std::make_unique< Order >();
+  o->scale = scale;
+  for( std::size_t i = 0 ; i < tables.size() ; ++i )
+   if( ! tables[ i ].empty() )
+    o->used.push_back( std::uint32_t( i ) );
+  o->tables = std::move( tables );
+  const std::lock_guard< std::mutex > lock( f_mutex );
+  const std::size_t k = f_count.load( std::memory_order_relaxed );
+  if( scale != 1 )
+   f_unit.store( false , std::memory_order_relaxed );
+  slot( k ) = std::move( o );
+  f_count.store( k + 1 , std::memory_order_release );
+  return( k );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// appends the order of the real tables, each entry rounded down to a
+ /// multiple of 1 / scale (\f$ \pm\infty \f$ kept); returns its index
+
+ std::size_t add_order( const std::vector< std::vector< double > > & tables ,
+                        double scale ) {
+  std::vector< std::vector< std::int32_t > > t( tables.size() );
+  for( std::size_t i = 0 ; i < tables.size() ; ++i ) {
+   t[ i ].resize( tables[ i ].size() );
+   for( std::size_t r = 0 ; r < tables[ i ].size() ; ++r ) {
+    const double x = std::floor( tables[ i ][ r ] * scale );
+    t[ i ][ r ] = x >= double( cp_dead_end ) ? cp_dead_end
+                  : x <= double( cp_minus_infinity ) ? cp_minus_infinity
+                  : std::int32_t( x );
+    }
+   }
+  return( add_order( std::move( t ) , scale ) );
+  }
+
+/*---------------------- METHODS FOR READING THE DATA ----------------------*/
+ /// the number of the abstractions
+
+ [[nodiscard]] std::size_t num_abstractions( void ) const noexcept {
+  return( v_sizes.size() );
+  }
+
+ /// the number of the orders added so far
+
+ [[nodiscard]] std::size_t num_orders( void ) const noexcept {
+  return( f_count.load( std::memory_order_acquire ) );
+  }
+
+ /// the table of the abstraction i in the order k
+
+ [[nodiscard]] const std::vector< std::int32_t > & table( std::size_t k ,
+                                                          std::size_t i )
+  const {
+  return( slot( k )->tables[ i ] );
+  }
+
+/*-------------------------------- LOOKUPS ---------------------------------*/
+ /// the value of the store at s: the maximum over the orders, \f$ +\infty
+ /// \f$ for a dead end, 0 without orders
+
+ [[nodiscard]] double value( const State & s ) const {
+  const std::size_t n = num_orders();
+  std::uint64_t at[ 64 ];
+  std::vector< std::uint64_t > big;
+  std::uint64_t * r = at;
+  if( v_maps.size() > 64 ) {
+   big.resize( v_maps.size() );
+   r = big.data();
+   }
+  for( std::size_t i = 0 ; i < v_maps.size() ; ++i )
+   r[ i ] = v_maps[ i ]( s );
+  double best = 0;
+  for( std::size_t k = 0 ; k < n ; ++k ) {
+   const Order & o = *slot( k );
+   std::int64_t sum = 0;
+   bool minus = false;
+   for( std::uint32_t i : o.used ) {
+    const std::int32_t v = o.tables[ i ][ r[ i ] ];
+    if( v == cp_dead_end )
+     return( std::numeric_limits< double >::infinity() );
+    if( v == cp_minus_infinity )
+     minus = true;
+    else
+     sum += v;
+    }
+   if( ! minus )
+    best = std::max( best , double( sum ) / o.scale );
+   }
+  return( best );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the heuristic of s in the cost type Cost: infinite_cost< Cost >() for
+ /// a dead end, otherwise the value, rounded up when the costs are
+ /// integral [see the class]
+
+ template< class Cost = std::int64_t >
+ [[nodiscard]] Cost heuristic( const State & s ) const {
+  const double v = value( s );
+  if( v == std::numeric_limits< double >::infinity() )
+   return( infinite_cost< Cost >() );
+  if( ! f_integral )
+   return( Cost( v ) );
+  if( f_unit.load( std::memory_order_relaxed ) )
+   return( Cost( v ) );          // sums of integers, exact
+  return( Cost( std::max( 0.0 , std::ceil( v - 1e-9 * ( 1 + v ) ) ) ) );
+  }
+
+ /// the heuristic of s
+
+ [[nodiscard]] std::int64_t operator()( const State & s ) const {
+  return( heuristic< std::int64_t >( s ) );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ /// an order
+ struct Order {
+  std::vector< std::vector< std::int32_t > > tables;  ///< by abstraction
+  std::vector< std::uint32_t > used;       ///< the nonempty tables
+  double scale = 1;                        ///< entries per unit of cost
+  };
+
+ static constexpr unsigned c_segments = 40;     ///< up to 2^40 orders
+
+ // the slot of the order k, in the segment of 2^j slots, j = log2( k + 1 )
+ std::unique_ptr< Order > & slot( std::size_t k ) const {
+  const unsigned j = unsigned( std::bit_width( k + 1 ) ) - 1;
+  const std::size_t i = k + 1 - ( std::size_t( 1 ) << j );
+  if( ! a_segments[ j ] )
+   a_segments[ j ].reset( new std::unique_ptr< Order >[ std::size_t( 1 ) <<
+                                                        j ] );
+  return( a_segments[ j ][ i ] );
+  }
+
+ std::vector< std::uint64_t > v_sizes;          ///< the abstract states
+ std::vector< map_type > v_maps;                ///< the maps
+ bool f_integral;                               ///< integral costs
+ std::atomic< bool > f_unit{ true };            ///< every scale is 1
+ std::atomic< std::size_t > f_count{ 0 };       ///< the orders
+ std::mutex f_mutex;                            ///< for add_order()
+ mutable std::array< std::unique_ptr< std::unique_ptr< Order >[] > ,
+                     c_segments > a_segments;   ///< the slots
+
+ };  // end( class( CostPartitionStore ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- CLASS CostPartitionDomain ----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the heuristic of a store in the cost type of a Domain
+ template< class State , class Cost >
+ struct cp_lookup {
+  const CostPartitionStore< State > * store;
+  [[nodiscard]] Cost operator()( const State & s ) const {
+   return( store->template heuristic< Cost >( s ) );
+   }
+  };
+
+ /// holds the lookup before the PDBDomain that refers to it
+ template< class State , class Cost >
+ struct cp_lookup_holder {
+  cp_lookup< State , Cost > f_lookup;
+  };
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose heuristic is the maximum of its own and of a
+/// CostPartitionStore, which proves the dead ends
+/** A PDBDomain [see PermutationPDB.h] with the store as heuristic, plus
+ * heuristic_or_dead() [see DeadEndDomain]: the successors that the store
+ * proves dead ends are not generated. A*, IDA*, HDA* and the other
+ * searches take it as any Domain. */
+
+template< Domain D >
+class CostPartitionDomain
+ : private detail::cp_lookup_holder< state_t< D > , cost_t< D > > ,
+   public PDBDomain< D , detail::cp_lookup< state_t< D > , cost_t< D > > > {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ using state_type = state_t< D >;                 ///< the state type
+ using cost_type = cost_t< D >;                   ///< the cost type
+ using Holder = detail::cp_lookup_holder< state_type , cost_type >;
+ using Base = PDBDomain< D , detail::cp_lookup< state_type , cost_type > >;
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// constructor, taking the Domain and the store (which must outlive the
+ /// CostPartitionDomain)
+
+ CostPartitionDomain( const D & d , const CostPartitionStore< state_type > &
+                      store )
+  : Holder{ { &store } } , Base( d , this->f_lookup ) {}
+
+ CostPartitionDomain( const CostPartitionDomain & x )
+  : Holder{ x.f_lookup } , Base( x.domain() , this->f_lookup ) {}
+
+/*------------------------- METHODS OF THE DOMAIN --------------------------*/
+
+ [[nodiscard]] cost_type heuristic_or_dead( const state_type & s ) const {
+  return( Base::heuristic( s ) );
+  }
+
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type h , F && f ) const
+ {
+  Base::for_each_successor( s , h , [ & ]( const state_type & t ,
+                                           cost_type c , cost_type ht ) {
+   if( ht != infinite_cost< cost_type >() )
+    f( t , c , ht );
+   } );
+  }
+
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type h ,
+                          std::uint8_t op , F && f ) const
+  requires OperatorDomain< D > {
+  Base::for_each_successor( s , h , op , [ & ]( const state_type & t ,
+                                                cost_type c , cost_type ht ,
+                                                std::uint8_t o ) {
+   if( ht != infinite_cost< cost_type >() )
+    f( t , c , ht , o );
+   } );
+  }
+
+ template< class F >
+ void for_each_tree_successor( const state_type & s , cost_type h ,
+                               std::uint8_t op , F && f ) const
+  requires TreeOperatorDomain< D > {
+  Base::for_each_tree_successor( s , h , op , [ & ]( const state_type & t ,
+                                                     cost_type c ,
+                                                     cost_type ht ,
+                                                     std::uint8_t o ) {
+   if( ht != infinite_cost< cost_type >() )
+    f( t , c , ht , o );
+   } );
+  }
+
+ };  // end( class( CostPartitionDomain ) )
+
+/*--------------------------------------------------------------------------*/
+
+}  // end( namespace PBeFS_di_unipi_it )
+
+/*--------------------------------------------------------------------------*/
+
+#endif  /* __PBeFS_CostPartitioning */
+
+/*--------------------------------------------------------------------------*/
+/*---------------------- End File CostPartitioning.h -----------------------*/
+/*--------------------------------------------------------------------------*/

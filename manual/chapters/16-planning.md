@@ -218,7 +218,7 @@ public collections (section 16.10).
 
 A task becomes a `Domain` of the library through the class template
 `Planning< W >` ([`Planning.h:647`][Planning.h:647]), which derives from the
-class `PlanningBase` ([`Planning.h:236`][Planning.h:236]), i.e., from the part
+class `PlanningBase` ([`Planning.h:240`][Planning.h:240]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -287,7 +287,7 @@ declared as follows:
 --8<-- "snippets/planning-sig-base.cpp"
 ```
 
-In [`src/Planning.cpp:285`][Planning.cpp:285], the constructor takes the task
+In [`src/Planning.cpp:287`][Planning.cpp:287], the constructor takes the task
 by value and keeps it, with its STRIPS view, behind shared pointers, which the
 copies of a domain share. It packs the variables into at most `max_words` words
 (throwing `std::invalid_argument` if they do not fit), builds the successor
@@ -319,7 +319,7 @@ $O(e)$ for $e$ effects, and two states are compared and hashed in $O(W)$.
 
 *Proof.* The bits of $b_v$ are those of `std::bit_width( |D_v| - 1 )`, at least
 1, which hold the values $0, \ldots, |D_v| - 1$. The function `fields` of
-[`src/Planning.cpp:209`][Planning.cpp:209] opens a new word when
+[`src/Planning.cpp:211`][Planning.cpp:211] opens a new word when
 `used + b > 64`, and hence each field lies in one word. Then `value( s , v )`
 is `( s[ word ] >> shift ) & mask`, and `apply( s , o )` clears and sets the
 field of each effect. Both the comparison of `std::array` and the hash, which
@@ -342,7 +342,7 @@ tree tests a variable $v$, has a child for each value of $v$ required by some
 operator below it and a *don't care* child for the operators that require no
 value of $v$, and lists the operators whose preconditions have all been tested
 on the way to it. It is built by the recursive procedure `GenBuilder::build` of
-[`src/Planning.cpp:80`][Planning.cpp:80], applied to all the operators, each
+[`src/Planning.cpp:91`][Planning.cpp:91], applied to all the operators, each
 with the index 0 of its next precondition in the sorted list $\mathrm{pre}(o)$.
 At each node, the operators whose preconditions are exhausted are listed and
 the node tests the least variable $v$ among the next preconditions of the
@@ -350,7 +350,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:523`][Planning.h:523]; the header has no pseudocode of it).
+([`Planning.h:527`][Planning.h:527]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -403,7 +403,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:773`][Planning.h:773]), which also passes the code of $o$ and
+([`Planning.h:777`][Planning.h:777]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -468,7 +468,7 @@ of $o$ and no other, each to the value $p$ that $o$ required before, i.e., to
 $s_v$; the other variables are those of $s$. $\square$
 
 The conditions of Lemma 16.7 are checked by the function `inverse` of
-[`src/Planning.cpp:232`][Planning.cpp:232] (with the same number of effects,
+[`src/Planning.cpp:234`][Planning.cpp:234] (with the same number of effects,
 each variable of $o$ being found among those of $o'$). The constructor gives
 the first 255 operators that have an inverse the codes $0, \ldots, 254$
 (`code( o )`) and the others the code `no_op`. It also keeps the list of the
@@ -1334,7 +1334,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:923`][Planning.h:923])
+`for_each_feature_change( s , t , f )` ([`Planning.h:927`][Planning.h:927])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1374,7 +1374,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:323`][Planning.h:323]) calls `f( i , j )` for each operator, each
+([`Planning.h:327`][Planning.h:327]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1683,19 +1683,19 @@ the value `dead_end` of its initial state, as the case checks.
 [pddl2sas.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/pddl2sas.py
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp
-[Planning.cpp:209]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L209
-[Planning.cpp:232]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L232
-[Planning.cpp:285]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L285
+[Planning.cpp:211]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L211
+[Planning.cpp:234]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L234
+[Planning.cpp:287]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L287
 [Planning.cpp:575]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L575
-[Planning.cpp:80]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L80
 [Planning.cpp:899]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L899
+[Planning.cpp:91]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L91
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:236]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L236
-[Planning.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L323
-[Planning.h:523]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L523
+[Planning.h:240]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L240
+[Planning.h:327]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L327
+[Planning.h:527]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L527
 [Planning.h:647]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L647
-[Planning.h:773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L773
-[Planning.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L923
+[Planning.h:777]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L777
+[Planning.h:927]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L927
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
 [SASHeuristics.cpp:1319]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1319
 [SASHeuristics.cpp:1404]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1404

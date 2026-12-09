@@ -240,7 +240,7 @@ Of these searches, we implement A$^*$ ([`AStar.h`][AStar.h]), and it gets the
 algorithm of Dijkstra from it with a domain whose heuristic is zero. A wrapper
 of a `Domain` that returns 0 from `heuristic` and passes 0 as the heuristic of
 each successor is all that one needs; the tests use one (`Blind`,
-[`test/test.h:354`][test.h:354]) to check A$^*$ on the grids against the costs
+[`test/test.h:391`][test.h:391]) to check A$^*$ on the grids against the costs
 of Dijkstra (test `grid`). On a domain with unit costs the same wrapper gives a
 breadth-first search, up to the order of the ties within a layer. Also, the
 library has a breadth-first search as a search of its own, `BreadthFirst`, with
@@ -269,7 +269,7 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:170`][AStar.h:170]) is
+The class template `AStar< D , Open >` ([`AStar.h:237`][AStar.h:237]) is
 constructed from the domain, which must outlive it, and from the
 `SearchOptions` of [`Solution.h:206`][Solution.h:206]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
@@ -384,7 +384,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:302`][AStar.h:302]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:273`][AStar.h:273]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -1048,7 +1048,7 @@ state is expanded at most once. $\square$
 For instance, one can check that a search whose initial state is a goal returns
 at line 10 of its first iteration, with `expanded` $= 1$, `generated` $= 0$ and
 `stored` $= 1$, a path of one state and the cost 0 (the edge cases checked by
-`check_astar_edges`, [`test/test.h:515`][test.h:515]). From the counters one
+`check_astar_edges`, [`test/test.h:552`][test.h:552]). From the counters one
 can derive the *effective branching factor* `generated / expanded`, the
 fraction of the successors that are duplicates and the rate of expansions per
 second; the number $I$ of the improvements is not counted on its own, but it
@@ -2309,8 +2309,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:274`][AStar.h:274]) and read before it
-returns ([`AStar.h:448`][AStar.h:448]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:285`][AStar.h:285]) and read before it
+returns ([`AStar.h:464`][AStar.h:464]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2440,7 +2440,7 @@ node is reopened.
 
 **Exercise 2.3** (`ctest -R PBeFS.grid`). Show that A$^*$ on a domain whose
 heuristic is zero is the algorithm of Dijkstra, and that the wrapper `Blind` of
-[`test/test.h:354`][test.h:354] gives it from any domain. On a grid with 4
+[`test/test.h:391`][test.h:391] gives it from any domain. On a grid with 4
 moves of unit cost, compare the cells expanded with $h = 0$ and with the
 Manhattan distance (cf. [Figure 2.6](02-best-first.md#fig-2-6)), and explain by
 [Theorem 2.15](02-best-first.md#thm-2-15) why the second never expands a cell
@@ -2487,7 +2487,7 @@ at least six moves from the goal of the 8-puzzle makes the search return
 `node_limit` with between 5 and $\max(4, 1) + 4 = 8$ stored nodes ([Proposition
 2.17](02-best-first.md#prop-2-17)). The test checks the edge cases of a start
 that is a goal, a start one move away and the node limit of 5
-(`check_astar_edges`, [`test/test.h:515`][test.h:515]).
+(`check_astar_edges`, [`test/test.h:552`][test.h:552]).
 
 **Exercise 2.9** (`ctest -R PBeFS.reopen`). Prove that the pointers
 `parent` of A$^*$ never form a cycle even when nodes are reopened
@@ -2571,10 +2571,10 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:170]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L170
-[AStar.h:274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L274
-[AStar.h:302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L302
-[AStar.h:448]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L448
+[AStar.h:237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L237
+[AStar.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L273
+[AStar.h:285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L285
+[AStar.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L464
 [AStar.h:505]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L505
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -2599,6 +2599,6 @@ a path that is not optimal.
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
-[test.h:354]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L354
-[test.h:515]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L515
+[test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391
+[test.h:552]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L552
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

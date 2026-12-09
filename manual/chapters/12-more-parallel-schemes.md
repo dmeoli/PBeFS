@@ -1877,7 +1877,7 @@ path of fewest edges on the map of Romania (Arad, Sibiu, Fagaras,
 Bucharest, of cost 450 against the optimum 418), and the status
 `unsolvable` on a grid split by a wall.
 
-Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:346`][IDAStar.h:346])
+Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:372`][IDAStar.h:372])
 is `IDAStar< D >( d , o ).solve( β )`, i.e., the first call of the depth-first
 search of IDA$^*$ with the bound $\beta$ and no other
 ([§4.4](04-memory-bounded.md#sec-4-4)). It returns a path whose nodes all have
@@ -2119,7 +2119,7 @@ BTS and the order of the commits under the three executors.
 [HDAStar.h:449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L449
 [HDAStar.h:729-758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L729-L758
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
+[IDAStar.h:372]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L372
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
 [MultiAStar.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L143
 [MultiAStar.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L73

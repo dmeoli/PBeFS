@@ -461,7 +461,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:303-316`][AStar.h:303-316]). The pseudocode is that
+([`AStar.h:316-330`][AStar.h:316-330]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -902,7 +902,7 @@ none is in use. Then the worker that finds no nblock in use, with the graph
 locked, orders OPEN $\cup$ INCONS of all the nblocks by the next weight and
 empties the CLOSED lists; it records the incumbent with the bound $\min(z, \min
 f)$ over OPEN $\cup$ INCONS, and it frees the nblocks again, until the bound
-reaches $z$ ([`SafePBNF.h:554-601`][SafePBNF.h:554-601]). The weights after the
+reaches $z$ ([`SafePBNF.h:570-616`][SafePBNF.h:570-616]). The weights after the
 schedule are 1, and the constructor refuses a schedule that does not decrease
 strictly or has a weight below 1. In the paper the lists are ordered again at
 each new incumbent, with all the workers stopped by a dedicated protocol; we do
@@ -926,7 +926,7 @@ each iteration being a wPBNF that ends by [Theorem
 11.12](11-safepbnf.md#thm-11-12) (with the rules of `Weight`, as in [Theorem
 6.9](06-bounded-suboptimal.md#thm-6-9)). At the node limit the search returns
 the path of its incumbent with the bound $\min(L, z)$ of the last iteration
-ended ([`SafePBNF.h:336-343`][SafePBNF.h:336-343]). $\square$
+ended ([`SafePBNF.h:352-359`][SafePBNF.h:352-359]). $\square$
 
 ## 6.6 Searches with a second order {#sec-6-6}
 
@@ -2739,7 +2739,7 @@ heuristic is computed once per state stored.
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStar.h:260-263]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L260-L263
-[AStar.h:303-316]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L303-L316
+[AStar.h:316-330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L316-L330
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2766,8 +2766,8 @@ heuristic is computed once per state stored.
 [OptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OptimisticSearch.h
 [PotentialSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PotentialSearch.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
-[SafePBNF.h:336-343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L336-L343
-[SafePBNF.h:554-601]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L554-L601
+[SafePBNF.h:352-359]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L352-L359
+[SafePBNF.h:570-616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L570-L616
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h

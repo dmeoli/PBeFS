@@ -51,9 +51,10 @@ jobs:
       - name: the cross-references
         run: python3 manual/build/refcheck.py
       # every file of the tree named by the manual is a link to it on
-      # GitHub, and every such link names a file and a line of the tree
+      # GitHub, every such link names a file and a line of the tree, and
+      # a link after a name points to the declaration of that name
       - name: the links to the sources
-        run: python3 manual/build/srclinks.py --check
+        run: python3 manual/build/srclinks.py --strict
       # the figures from their TikZ sources, then the PDF; a reference
       # that LaTeX cannot resolve is an error
       - name: the PDF

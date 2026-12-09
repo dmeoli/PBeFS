@@ -2089,7 +2089,7 @@ the number of expansions, which does not depend on the machine, and the
 median of the 10 wall-clock times in milliseconds. Note that the time is
 the field `seconds` of the `Solution`, measured by the `Stopwatch`
 started at the beginning of `run()`, which `solve()` calls
-([`AStar.h:274`][AStar.h:274]), and read after the path has been traced;
+([`AStar.h:287`][AStar.h:287]), and read after the path has been traced;
 it does not include the start of the process, the construction of the
 domain (the reading or the drawing of the map, the precomputed tables of
 the puzzle), nor the printing of the path. Its note gives
@@ -2298,7 +2298,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 
 [*.cpp]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [24-puzzle]: https://github.com/dmeoli/PBeFS/tree/main/data/24-puzzle
-[AStar.h:274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L274
+[AStar.h:287]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L287
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [data]: https://github.com/dmeoli/PBeFS/tree/main/data

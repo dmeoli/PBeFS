@@ -101,6 +101,8 @@ struct SearchStats {
                                   ///< worker
  std::uint64_t phases = 0;        ///< phases run by HDLPAStar
  std::uint64_t restarts = 0;      ///< searches restarted from scratch
+ std::uint64_t aborts = 0;        ///< restarts of a repair stopped by
+                                  ///< its budget, of the restarts
  std::uint64_t delta = 0;         ///< states whose g differs from the
                                   ///< one before the search
  std::uint64_t waits = 0;         ///< polls of a worker held back by the

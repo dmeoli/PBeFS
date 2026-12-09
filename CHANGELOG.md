@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The options ties, predictor and kappa of IncrementalOptions (HDLPAStar,
+  HDDStarLite), each off by default: Ties::deep breaks the ties of the
+  overconsistent states toward the larger g and makes them eligible only
+  below the first key of t*, so that phase 2 and a restart expand as A*
+  with those ties (integer costs only; lemma 6.31 of the manual);
+  Predictor::bucket predicts a repair with one estimate per bucket and per
+  direction of the change, fitted by a normalized least-mean-squares step;
+  kappa stops a repair in phase 1 when its underconsistent expansions
+  exceed kappa times the prediction. SearchStats::aborts counts the
+  restarts of a stopped repair, AStarBench takes --ties, --predictor and
+  --kappa, and its lpaworld CSV ends with the column aborted.
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

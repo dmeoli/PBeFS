@@ -1231,11 +1231,12 @@ because its search overhead depends on how its threads are scheduled on a
 loaded machine: e.g., on the instance 66 it expanded 546, 251 and 97 million
 nodes with ADS, std and Boost, against 72 million of A*. Hence, its row is on
 the 96 instances that it solved with the three sets. Also, on searches of fewer
-than about $10^5$ nodes the counter of ADS may exceed those of the others,
-since its arena counts its chunks of $2^{16}$ nodes whole (e.g., 173 bytes per
-node against 91 with std on the last three scenarios of `den520d`, of about
-14000 nodes each); however, the pages that the arena does not touch are not
-resident, and RSS is the same as with std.
+than about $10^5$ nodes the counter of ADS exceeded those of the others, since
+its arena counted its chunks of $2^{16}$ nodes whole (e.g., 173 bytes per node
+against 91 with std on the last three scenarios of `den520d`, of about 14000
+nodes each), whereas since the next release it counts the nodes allocated;
+the pages that the arena does not touch are not resident, and RSS is the same
+as with std.
 
 In the second table, ADS has the fewest misses on all the rows: at the first
 level, from 1.3 to 1.9 times fewer than Boost and from 2.3 to 4.7 times fewer

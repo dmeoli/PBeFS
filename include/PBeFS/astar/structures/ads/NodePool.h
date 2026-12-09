@@ -6,11 +6,14 @@
  * of ADS [see Structures.h], the arena the nodes of A* are allocated from,
  * on the Arena of ADS, on huge pages; Node.h includes it in place of its
  * own. The arena grows by chunks that never move, so that a growth copies
- * no node; a chunk takes 16 MB at least by default, since the allocator of
- * huge pages may add up to a huge page of 2 MB to align it and round it up
- * to whole ones, address space that a limit on it (ulimit -v) counts
- * although no page of it is touched, which is thus at most a quarter of
- * the chunk (an eighth if the chunk is a whole number of huge pages)
+ * no node. A chunk of at least a huge page (2 MB) is aligned to a huge
+ * page and rounded up to whole ones by the allocator of huge pages, which
+ * may add up to 2 MB more of address space to align it, untouched but
+ * counted by a limit on it (ulimit -v), and a smaller one is taken from
+ * the C library as it is. A chunk thus has \f$ 2^{16} \f$ nodes by
+ * default if they take less than a huge page, with no such waste, and
+ * otherwise as many as take 16 MB at least, so that the waste is at most a
+ * quarter of the chunk (an eighth if it is a whole number of huge pages)
  * instead of as much as the chunk itself.
  *
  * \author Donato Meoli \n
@@ -30,8 +33,6 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
-
-#include <algorithm>
 
 #include <bit>
 
@@ -61,14 +62,16 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
 
  public:
 
- /// the nodes of a chunk by default: the least power of 2, at least
- /// \f$ 2^{16} \f$, whose chunk takes 16 MB at least [see the file]
+ /// the nodes of a chunk by default: \f$ 2^{16} \f$ if they take less than
+ /// a huge page, otherwise the least power of 2 whose chunk takes 16 MB at
+ /// least [see the file]
 
  [[nodiscard]] static constexpr std::size_t default_chunk( void ) noexcept {
-  return( std::bit_ceil( std::max( std::size_t( 1 ) << 16 ,
-                                   ( ( std::size_t( 1 ) << 24 ) +
-                                     sizeof( NodeT ) - 1 ) /
-                                   sizeof( NodeT ) ) ) );
+  constexpr std::size_t b = std::size_t( 1 ) << 16;
+  if( b * sizeof( NodeT ) < ( std::size_t( 1 ) << 21 ) )
+   return( b );
+  return( std::bit_ceil( ( ( std::size_t( 1 ) << 24 ) + sizeof( NodeT ) -
+                           1 ) / sizeof( NodeT ) ) );
   }
 
  /// constructor, taking the number of nodes of a chunk, a power of 2 (the

@@ -5,12 +5,12 @@
  * Header file for the class templates NodeTable and IndexNodeTable of the
  * set of data structures of ADS [see Structures.h], the closed list of A*
  * on the PointerTable of ADS, with places of 16 bytes on huge pages and of
- * 8 bytes on pages of 0s, as many as the nodes need (ExactSize of ADS):
- * slots_for( n ) is \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, the
- * load of a table built with it, and the largest one, is \f$ 7 / 10 \f$,
- * and a table grows by half its places, so that a growth holds
- * \f$ 5 / 2 \f$ times the places before it instead of 3 times with a
- * doubling. NodeTable.h includes it in place of its own.
+ * 8 bytes on pages of 0s (ExactSize of ADS): slots_for( n ) is
+ * \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, so that a table built
+ * with it holds the n nodes at the load \f$ 7 / 10 \f$, and a table grows
+ * to the least power of 2 at least \f$ 3 / 2 \f$ of its places, i.e.,
+ * doubles from a power of 2, as a table built with 1024 places does.
+ * NodeTable.h includes it in place of its own.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n

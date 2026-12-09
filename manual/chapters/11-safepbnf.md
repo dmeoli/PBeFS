@@ -1125,8 +1125,7 @@ Algorithms 11.1 to 11.3.
 An nblock ([`SafePBNF.h:354-369`][SafePBNF.h:354-369]), which typically groups
 many states (400 cells on the grids of the benchmark), holds its OPEN list (the
 bucket queue for integer costs and the binary heap otherwise) and its table of
-nodes (the CLOSED list, which starts with 16 slots and grows by half its slots,
-by doubling before the next release). It
+nodes (the CLOSED list, which starts with 16 slots and grows by doubling). It
 also holds its scope and its interference scope as vectors of ids, the counters
 $\sigma$ and $\sigma_h$, the flags hot, in use and in the free list, its key in
 the free list, and the published value $f(b)$, an atomic read and written with

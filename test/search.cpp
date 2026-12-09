@@ -232,10 +232,12 @@ static constexpr bool exact_closed =
 // the memory of A* on d: bytes the sum of the bytes of the nodes, of CLOSED
 // and of OPEN, those of the nodes as many as the nodes stored take; with
 // expected_nodes the nodes stored, the same cost and counts; with the
-// places of ADS, CLOSED at the end the first table of the growths by half
-// from 1024 places that holds the nodes at a load of at most 7 / 10, and
+// places of ADS, CLOSED at the end the first table of the doublings from
+// 1024 places that holds the nodes at a load of at most 7 / 10, and
 // with expected_nodes built once for them, in slots_for( n ) places, the
-// least m >= 16 with 10 n <= 7 m
+// least m >= 16 with 10 n <= 7 m; with half as many expected nodes, the
+// same search, CLOSED grown from slots_for( n / 2 ) places to the least
+// power of 2 at least 3 / 2 of them, and doubled from there
 
 template< class D >
 static void check_headroom( const D & d , const std::string & what )
@@ -261,14 +263,24 @@ static void check_headroom( const D & d , const std::string & what )
  if constexpr( exact_closed< NodeT > ) {
   std::size_t m = 1024;
   while( s.stored * 10 > m * 7 )
-   m += m / 2;
+   m *= 2;
   const std::size_t x = Table::slots_for( s.stored );
   check( s.bytes_closed == 8 * m ,
-         what + ": CLOSED grown by half from 1024 places" );
+         what + ": CLOSED doubled from 1024 places" );
   check( ( x == std::max( std::size_t( 16 ) , ( 10 * s.stored + 6 ) / 7 ) ) &&
          ( e.stats.bytes_closed == 8 * x ) &&
          ( e.stats.bytes_closed <= s.bytes_closed ) ,
          what + ": CLOSED built once for the nodes, at the load 7 / 10" );
+  o.expected_nodes = std::max( std::size_t( 1 ) , s.stored / 2 );
+  const auto u = astar( d , OpenKind::automatic , o );
+  std::size_t g = Table::slots_for( o.expected_nodes );
+  while( s.stored * 10 > g * 7 )
+   g = std::bit_ceil( g + g / 2 );
+  check( ( u.cost == a.cost ) && ( u.stats.expanded == s.expanded ) &&
+         ( u.stats.generated == s.generated ) &&
+         ( u.stats.stored == s.stored ) &&
+         ( u.stats.bytes_closed == 8 * g ) ,
+         what + ": CLOSED built for half the nodes, then grown" );
   }
  }
 

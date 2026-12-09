@@ -941,7 +941,7 @@ with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
 closed files ([Chapter 4](04-memory-bounded.md#ch-4)). The second is the number
 of states the search is expected to store, by which a sequential search sizes
-CLOSED at the start (otherwise CLOSED is grown, and rehashed, as it fills).
+CLOSED at the start (otherwise CLOSED is doubled, and rehashed, as it fills).
 `AStar` reads it, and so do most of the other sequential searches (the greedy
 and width-based searches of [Chapter 2](02-best-first.md#ch-2), and those of
 [Chapter 4](04-memory-bounded.md#ch-4) that keep a table of the states), while

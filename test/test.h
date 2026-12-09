@@ -29,6 +29,8 @@
 
 #include <atomic>
 
+#include <bit>
+
 #include <cmath>
 
 #include <cctype>

@@ -130,7 +130,10 @@
  *     --batch   <nodes per message, or per cycle of batch> (64)
  *     --flush   <expansions between flushes>               (64)
  *     --open    buckets | heap | lowg (the heap with the ties of f to the
- *               smaller g)                                 (buckets)
+ *               smaller g) | qkey (the heap with the real keys rounded
+ *               to the multiples of 2^-24, the default of astar with real
+ *               costs, whose heap then compares the keys as they are)
+ *                                                          (buckets)
  *     --layout  compact | wide: the nodes and CLOSED of astar and hda,
  *               wide with the pointer to the parent and places of 16
  *               bytes (hda wide on --runtime thread and --dist Z, or H
@@ -1181,11 +1184,9 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
   g.subject().detach( id );
   };
  if( algo == "astar" ) {
-  const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
-                      : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
-                                                : OpenKind::buckets;
   run_episodes( instance , g , rng , blocks , [ & ]( int ) {
-   return( astar( g , ok , parallel_options() , layout_option() ) );
+   return( astar( g , open_option() , parallel_options() ,
+                  layout_option() ) );
    } );
   }
  else

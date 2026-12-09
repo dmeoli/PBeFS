@@ -43,7 +43,9 @@
  *        return the path to û, of cost g(û)
  * \endcode
  *
- * where the stale entries at the top of OPEN are dropped first. If
+ * where the stale entries at the top of OPEN are dropped first, and with
+ * the keys rounded [see QuantizedOpenList] f and \f$ g( \hat{u} ) \f$
+ * are compared rounded alike. If
  * \f$ h \f$ is admissible the returned path is optimal: as long as the
  * search runs, OPEN holds an entry \f$ ( f , g , v ) \f$ of a node of an
  * optimal path with \f$ g = g^*( v ) \f$, whence \f$ f \leq C^* \f$
@@ -151,14 +153,25 @@ using default_open_t = std::conditional_t<
  HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the OPEN list by default of AStar and HDAStar, of the nodes of
-/// search_node_t< D > [see Node.h], to be named as default_open_t
+/// the OPEN list by default of HDAStar, of the nodes of search_node_t< D >
+/// [see Node.h], to be named as default_open_t
 
 template< Domain D >
 using search_open_t = std::conditional_t<
  std::is_integral_v< cost_t< D > > ,
  BucketOpenList< search_node_t< D > > ,
  HeapOpenList< search_node_t< D > > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the OPEN list by default of AStar: search_open_t for integer costs, and
+/// otherwise the heap with the keys rounded [see QuantizedOpenList], whose
+/// ties of f up to the rounding go to the larger g
+
+template< Domain D >
+using astar_open_t = std::conditional_t<
+ std::is_integral_v< cost_t< D > > ,
+ BucketOpenList< search_node_t< D > > ,
+ QuantizedOpenList< HeapOpenList< search_node_t< D > > > >;
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS AStar -------------------------------*/
@@ -187,8 +200,11 @@ using search_open_t = std::conditional_t<
  * then closed (it was counted as generated). The states left in OPEN at the
  * end are thus never evaluated [see Tolpin et al., IJCAI 2013].
  *
- * Open defaults to BucketOpenList for integer costs and to HeapOpenList
- * otherwise [see OpenList.h], and its entries give the type of the nodes:
+ * Open defaults to BucketOpenList for integer costs and otherwise to
+ * HeapOpenList with the keys rounded to the multiples of \f$ 2^{-24} \f$
+ * [see astar_open_t and QuantizedOpenList], so that the values of f equal
+ * but for the rounding of their sums are ties broken by the larger g, and
+ * its entries give the type of the nodes:
  * by default CompactNode for a ReversibleDomain, whose path is rebuilt from
  * the goal backward by the predecessors of the states [see trace_back()],
  * and Node, with the pointer to the parent, otherwise. CLOSED has the
@@ -200,10 +216,7 @@ using search_open_t = std::conditional_t<
  * the search [see SearchObserver.h]. */
 
 template< Domain D ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< search_node_t< D > > ,
-           HeapOpenList< search_node_t< D > > > ,
+          class Open = astar_open_t< D > ,
           ClosedSlots S = ClosedSlots::index ,
           class Observer = NullObserver >
 class AStar {
@@ -290,7 +303,8 @@ class AStar {
      ( void ) open.pop();
      obs.on_open_pop( 0 , open.size() );
      }
-    if( open.empty() || ! w.live( open.top_f() , best->g ) ) {
+    if( open.empty() ||
+        ! w.live( open.top_f() , open_key< Open >( best->g ) ) ) {
      sol.status = Status::solved;
      sol.bound = f_w.lower_bound( best->g );
      sol.path = path( best );
@@ -460,8 +474,11 @@ class AStar {
 /// searches a Domain with A*, choosing the OPEN list and the layout at run
 /// time
 /** Searches \p domain with A*; the OPEN list is the bucket queue for
- * integer costs and the heap otherwise, unless \p open asks for the heap,
- * or for the heap whose ties go to the smaller g [see LowGOpenList]. The
+ * integer costs and otherwise the heap with the keys rounded [see
+ * QuantizedOpenList], unless \p open asks for the heap, whose real keys
+ * are then compared as they are, or for the heap whose ties go to the
+ * smaller g [see LowGOpenList]; OpenKind::heap_qkey is the heap with the
+ * keys rounded for any cost type. The
  * nodes and CLOSED are those of AStar by default, and with \p layout
  * NodeLayout::wide the nodes with the pointer to the parent and CLOSED in
  * places of 16 bytes, so that the two layouts can be compared [see
@@ -477,10 +494,15 @@ template< Domain D >
   if( open == OpenKind::heap_low_g )
    return( AStar< D , LowGOpenList< HeapOpenList< NodeT > > , S >(
             domain , options ).solve() );
-  if constexpr( std::is_integral_v< cost_t< D > > )
-   if( open != OpenKind::heap )
+  if constexpr( std::is_integral_v< cost_t< D > > ) {
+   if( ( open != OpenKind::heap ) && ( open != OpenKind::heap_qkey ) )
     return( AStar< D , BucketOpenList< NodeT > , S >( domain , options )
             .solve() );
+   }
+  else
+   if( open != OpenKind::heap )
+    return( AStar< D , QuantizedOpenList< HeapOpenList< NodeT > > , S >(
+             domain , options ).solve() );
   return( AStar< D , HeapOpenList< NodeT > , S >( domain , options )
           .solve() );
   };

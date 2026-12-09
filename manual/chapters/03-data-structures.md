@@ -554,11 +554,35 @@ g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
 [`Node.h:166-199`][Node.h:166-199]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
-276, 24 of which were reopened by the rounding alone. However, the order of
-OPEN compares $f$ and $g$ exactly, since a comparison up to a tolerance is not
-transitive and would break the order of a heap. Hence, the values of $f$ that
-are equal but for the rounding are taken in the order of their last bits, and
-the ties among them are not broken by $g$.
+276, 24 of which were reopened by the rounding alone (with either order of
+OPEN below). The order of OPEN cannot compare $f$ up to a tolerance, since such
+a comparison is not transitive and would break the order of a heap; compared
+exactly, however, the values of $f$ that are equal but for the rounding are
+taken in the order of their last bits, and the ties among them are not broken
+by $g$. For this reason, since the next release, the heap of `AStar` with real
+costs (`astar_open_t`, i.e., `QuantizedOpenList` over `HeapOpenList`, in
+[`OpenList.h`][OpenList.h]) pushes each entry with its key $f$ replaced by
+$q(f) = 2^{-B} \operatorname{round}(2^B f)$, $B = 24$ by default, and keeps $g$
+exact. The scaling by a power of 2 and the rounding to an integer are exact in
+floating point, so that $q(f)$ is a cost of the same type compared exactly, and
+the order is the lexicographic one of the pairs $(q(f), -g)$, a function of the
+entry, hence transitive. Two values of $f$ equal but for the rounding of their
+sums have the same $q$ unless they straddle a midpoint of $2^{-B}\mathbb{Z}$,
+and their ties then go to the larger $g$, as with integer costs. Of course,
+$|q(f) - f| \le 2^{-B-1}$, and with an admissible heuristic the goal selected
+first costs at most $C^* + 2^{-B}$ (besides the slack above); the values of
+$f$ that differ by less than $2^{-B}$ are taken as ties, and a domain with such
+costs should raise $B$. On the 500 problems of the 10 hardest buckets of five
+maps of Dragon Age: Origins (Moving AI, 8 moves, no corner cut), A* thus
+expands 5724728 nodes, as many as the A* of HOG2
+[[165]](Z-bibliography.md#ref-165) on each problem, against 5841187 with the
+exact comparison (from 0.5% to 4.9% more per map), with the same costs. The
+goal test at the generation (`goal_at_generation`, `--gengoal 1` of
+`AStarBench`), which compares the keys with the incumbent rounded alike
+(`open_key()`), saves there only the expansion of the goal, 500 in all, since
+with a consistent heuristic the ties of the last layer already take the goal
+first. `OpenKind::heap` keeps the exact comparison in `astar()`, and the other
+searches with real costs, the parallel ones included, still use it.
 
 ## 3.6 CLOSED: a hash table with open addressing {#sec-3-6}
 
@@ -1048,10 +1072,14 @@ with the kinds
 ```
 
 Thus, `AStar< D , Open >` takes `BucketOpenList` by default for integer costs
-and `HeapOpenList` otherwise. In `astar`, `automatic` and `buckets` give
-`BucketOpenList` for integer costs and `heap` gives `HeapOpenList`; with costs
-that are not integers these three give `HeapOpenList` (a request of `buckets`
-is then silently served by the heap). For any cost type, `heap_low_g` gives
+and otherwise `QuantizedOpenList` over `HeapOpenList`, the heap whose real keys
+are rounded (`astar_open_t`, [§3.5](03-data-structures.md#sec-3-5); since the
+next release). In `astar`, `automatic` and `buckets` give `BucketOpenList` for
+integer costs and `heap` gives `HeapOpenList`; with costs that are not integers
+`automatic` and `buckets` give the heap with the rounded keys (a request of
+`buckets` is then silently served by it) and `heap` the heap that compares the
+keys as they are. `heap_qkey` asks for the rounded keys explicitly, and with
+integer costs it is the plain heap. For any cost type, `heap_low_g` gives
 `LowGOpenList` over `HeapOpenList`, a heap whose ties of $f$ go to the smaller
 $g$ ([§3.5](03-data-structures.md#sec-3-5)). As to the options, `SearchOptions`
 are those of [Chapter 1](01-introduction.md#ch-1), of which `expected_nodes`

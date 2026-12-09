@@ -57,6 +57,7 @@ export namespace PBeFS_di_unipi_it
 // astar/AStar.h
 using PBeFS_di_unipi_it::AStar;
 using PBeFS_di_unipi_it::astar;
+using PBeFS_di_unipi_it::astar_open_t;
 using PBeFS_di_unipi_it::default_open_t;
 using PBeFS_di_unipi_it::search_open_t;
 
@@ -430,7 +431,9 @@ using PBeFS_di_unipi_it::closed_table_t;
 using PBeFS_di_unipi_it::LowGOpenList;
 using PBeFS_di_unipi_it::OpenEntry;
 using PBeFS_di_unipi_it::OpenKind;
+using PBeFS_di_unipi_it::QuantizedOpenList;
 using PBeFS_di_unipi_it::open_entry_bytes;
+using PBeFS_di_unipi_it::open_key;
 
 // astar/OptimisticSearch.h
 using PBeFS_di_unipi_it::OptimisticOptions;

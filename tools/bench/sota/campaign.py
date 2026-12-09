@@ -884,8 +884,9 @@ def plan(args):
             for k in range(100):
                 name = '%s:%d' % (m, k)
                 for rep in reps:
-                    add(Run('movingai', 'pbefs', 'astar', name, 1, [asb],
-                            'astarbench', to, rep=rep))
+                    for var in ('astar', 'astar-exact', 'astar-gengoal'):
+                        add(Run('movingai', 'pbefs', var, name, 1, [asb],
+                                'astarbench', to, rep=rep))
                     add(Run('movingai', 'hog2', 'astar', name, 1,
                             [bins + '/hog2'], 'sota', to, rep=rep))
     for scen in scens:
@@ -904,14 +905,22 @@ def plan(args):
         for k, v in enumerate(pick):
             sx, sy, gx, gy = v[4], v[5], v[6], v[7]
             name = '%s:%d' % (os.path.basename(m)[:-4], k)
+            ma = [asb, '--domain', 'grid8', '--file', m, '--points',
+                  ','.join((sx, sy, gx, gy)), '--algo', 'astar']
             for rep in reps:
-                add(Run('movingai', 'pbefs', 'astar', name, 1,
-                        [asb, '--domain', 'grid8', '--file', m, '--points',
-                         ','.join((sx, sy, gx, gy)), '--algo', 'astar'],
+                add(Run('movingai', 'pbefs', 'astar', name, 1, ma,
                         'astarbench', to, rep=rep))
                 add(Run('movingai', 'hog2', 'astar', name, 1,
                         [bins + '/hog2', 'map', m, sx, sy, gx, gy,
                          'astar'], 'sota', to, rep=rep))
+                # the keys of f compared as they are (the default before
+                # the rounded keys of astar), and the goal test at the
+                # generation
+                add(Run('movingai', 'pbefs', 'astar-exact', name, 1,
+                        ma + ['--open', 'heap'], 'astarbench', to, rep=rep))
+                add(Run('movingai', 'pbefs', 'astar-gengoal', name, 1,
+                        ma + ['--gengoal', '1'], 'astarbench', to,
+                        rep=rep))
 
     # --- the Rubik's cube of Korf (AAAI 1997), reduced protocol ---
     rk = os.path.join(SRC, 'data', 'rubik', 'korf10.txt')

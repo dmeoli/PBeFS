@@ -270,6 +270,55 @@ void test_open( void )
  using N = Node< unsigned int , int >;
  check_open< HeapOpenList< N > >( "the heap against an ordered set" );
  check_open< BucketOpenList< N > >( "the buckets against an ordered set" );
+
+ // real keys: 0.2 + 0.1 and 0.0 + 0.3 differ in the last bit, which the
+ // exact heap follows and the rounded one takes for a tie, won by the
+ // larger g
+ using R = Node< unsigned int , double >;
+ using Q = QuantizedOpenList< HeapOpenList< R > >;
+ R a{ 1u , 0.2 , 0.1 , nullptr , false , false };
+ R b{ 2u , 0.0 , 0.3 , nullptr , false , false };
+ HeapOpenList< R > exact;
+ Q rounded;
+ for( R * n : { & a , & b } ) {
+  exact.push( n );
+  rounded.push( n );
+  }
+ check( ( a.f() != b.f() ) && ( exact.pop().node == & b ) &&
+        ( rounded.pop().node == & a ) &&
+        ( open_key< Q >( a.f() ) == open_key< Q >( b.f() ) ) &&
+        ( open_key< HeapOpenList< R > >( a.f() ) == a.f() ) ,
+        "the rounded keys break the ties of f up to the rounding by g" );
+
+ // f = i + j sqrt( 2 ) summed in two orders, against an ordered set of
+ // ( q( f ) , - g )
+ std::mt19937_64 rng( 7 );
+ std::deque< R > nodes;
+ Q open;
+ std::multiset< std::pair< double , double > > ref;
+ bool ok = true;
+ for( int k = 0 ; ( k < 20000 ) && ok ; ++k )
+  if( ( rng() % 3 != 0 ) || ref.empty() ) {
+   const int i = int( rng() % 40 ) , j = int( rng() % 40 ) ,
+             m = int( rng() % ( i + 1 ) );
+   double g = 0 , h = 0;
+   for( int t = 0 ; t < m ; ++t )
+    g += 1.0;
+   for( int t = 0 ; t < j ; ++t )
+    ( rng() % 2 ? g : h ) += grid_sqrt2;
+   for( int t = m ; t < i ; ++t )
+    h += 1.0;
+   nodes.push_back( R{ 0u , g , h , nullptr , false , false } );
+   open.push( & nodes.back() , g );
+   ref.emplace( Q::key( g + h ) , - g );
+   }
+  else {
+   const auto e = open.pop();
+   ok = ( e.g == - ref.begin()->second ) &&
+        ( Q::key( e.g + e.node->h ) == ref.begin()->first );
+   ref.erase( ref.begin() );
+   }
+ check( ok , "the rounded heap against an ordered set" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -278,6 +327,7 @@ void test_open( void )
 
 void test_grid( void )
 {
+ std::size_t rounded = 0 , exact = 0;  // the expansions on grids of 8
  for( std::uint64_t seed = 1 ; seed <= 6 ; ++seed ) {
   const auto m = GridMap::random( 300 , 200 , 0.25 , seed );
   const Grid< 4 > g4( m , 0 , 199 , 299 , 199 );
@@ -290,10 +340,25 @@ void test_grid( void )
                                     std::to_string( seed ) );
   const Grid< 8 > g8( m , 0 , 199 , 299 , 199 );
   const auto ref8 = astar( Blind< Grid< 8 > >{ g8 } );
-  if( ref8.solved() )
-   check_solution( g8 , astar( g8 ) , ref8.cost ,
-                   "grid 8, seed " + std::to_string( seed ) );
+  if( ref8.solved() ) {
+   const std::string t = ", seed " + std::to_string( seed );
+   const auto q8 = astar( g8 );
+   check_solution( g8 , q8 , ref8.cost , "grid 8" + t );
+   const auto e8 = astar( g8 , OpenKind::heap );
+   check_solution( g8 , e8 , ref8.cost , "grid 8, exact keys" + t );
+   SearchOptions go;
+   go.goal_at_generation = true;
+   const auto n8 = astar( g8 , OpenKind::automatic , go );
+   check_solution( g8 , n8 , ref8.cost , "grid 8, goal at generation" + t );
+   check( n8.stats.expanded < q8.stats.expanded ,
+          "grid 8, the goal at generation expands fewer" + t );
+   rounded += q8.stats.expanded;
+   exact += e8.stats.expanded;
+   }
   }
+ // on one grid either order of the last layer may expand fewer, not in all
+ check( rounded <= exact , "grid 8, the rounded keys expand in all no "
+                           "more than the exact ones" );
 
  // the weighted map of the old FindPath example: costs 1 to 5, 9 = wall
  GridMap w( 20 , 20 );

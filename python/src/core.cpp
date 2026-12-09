@@ -1521,18 +1521,19 @@ static std::vector< int > rubik_walk( int n , std::uint64_t seed )
 using RubikTable = PermutationPDB< LexRanking , 4 >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the tables of the cube in 4 bits, the 8 corners and the two sets of k
-// edges [see RubiksCube::edge_sets()], each built once on threads workers
-// (or read from the directory cache) and kept
+// the tables of the cube in 4 bits, the 8 corners and the first set of k
+// edges and, if second, the second [see RubiksCube::edge_sets()], each
+// built once on threads workers (or read from the directory cache) and
+// kept
 
 static std::vector< const RubikTable * > rubik_tables( unsigned edges ,
                                                        unsigned threads ,
                                                        const std::string &
-                                                       cache )
+                                                       cache , bool second )
 {
  static std::unique_ptr< RubikTable > corners;
- static std::map< unsigned , std::unique_ptr< std::pair< RubikTable ,
-                                                         RubikTable > > >
+ static std::map< unsigned , std::pair< std::unique_ptr< RubikTable > ,
+                                        std::unique_ptr< RubikTable > > >
   sets;
  const RubiksCube c;
  const auto [ a , b ] = RubiksCube::edge_sets( edges );
@@ -1543,19 +1544,24 @@ static std::vector< const RubikTable * > rubik_tables( unsigned edges ,
    corners = std::make_unique< RubikTable >(
     c , 0 , std::vector< std::uint8_t >{ 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } ,
     threads , cache );
-  if( ! e )
-   e = std::make_unique< std::pair< RubikTable , RubikTable > >(
-    RubikTable( c , 1 , a , threads , cache ) ,
-    RubikTable( c , 1 , b , threads , cache ) );
+  if( ! e.first )
+   e.first = std::make_unique< RubikTable >( c , 1 , a , threads , cache );
+  if( second && ! e.second )
+   e.second = std::make_unique< RubikTable >( c , 1 , b , threads , cache );
   }
- return( std::vector< const RubikTable * >{ corners.get() , &e->first ,
-                                            &e->second } );
+ std::vector< const RubikTable * > v{ corners.get() , e.first.get() };
+ if( second )
+  v.push_back( e.second.get() );
+ return( v );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // f( e , h ) with h the heuristic of the tables src, the corners alone
 // (corners) or with the edges (korf), stored as enc (nibble, byte, mod3,
-// min2 or min4), and e the Domain of the cube d with it
+// min2 or min4), and e the Domain of the cube d with it; without the
+// table of the second set of edges, the first is looked up at the
+// conjugate by the half turn about the axis of L and R, which gives the
+// same values [see BasicRubikPDBHeuristic]
 
 template< class F >
 static auto with_rubik( const RubiksCube & d ,
@@ -1571,7 +1577,11 @@ static auto with_rubik( const RubiksCube & d ,
   std::vector< typename H::PDB > t;
   for( std::size_t j = 0 ; j < ( heur == "korf" ? src.size() : 1 ) ; ++j )
    t.emplace_back( *src[ j ] );
-  const H h( d , std::move( t ) );
+  std::vector< PermutationLookup > l;
+  if( t.size() == 2 )
+   l = { PermutationLookup{ 0 , {} } , PermutationLookup{ 1 , {} } ,
+         PermutationLookup{ 1 , RubiksCube::symmetries()[ 1 ] } };
+  const H h( d , std::move( t ) , std::move( l ) );
   if constexpr( T::relative )
    return( f( RelativePDBDomain< RubiksCube , H , 6 >( d , h ) , h ) );
   else
@@ -1631,7 +1641,8 @@ static nb::list rubik_table_info( unsigned edges , const std::string & heur ,
                                   const std::string & enc , unsigned threads ,
                                   const std::string & cache )
 {
- const auto src = rubik_tables( edges , threads , cache );
+ const auto src = rubik_tables( edges , threads , cache ,
+                                 enc.rfind( "min" , 0 ) == 0 );
  const RubiksCube d;
  return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
                                                    const auto & h ) {
@@ -1667,7 +1678,8 @@ static nb::dict rubik_solve( const std::vector< int > & v ,
                              const std::string & algo , unsigned threads ,
                              const std::string & cache , int bound )
 {
- const auto src = rubik_tables( edges , threads , cache );
+ const auto src = rubik_tables( edges , threads , cache ,
+                                 enc.rfind( "min" , 0 ) == 0 );
  const RubiksCube d( cube_state( v ) );
  return( with_rubik( d , src , heur , enc , [ & ]( const auto & e ,
                                                    const auto & h ) {
@@ -1730,7 +1742,8 @@ static std::vector< int > rubik_heuristics(
  unsigned edges , const std::string & enc , unsigned threads ,
  const std::string & cache )
 {
- const auto src = rubik_tables( edges , threads , cache );
+ const auto src = rubik_tables( edges , threads , cache ,
+                                 enc.rfind( "min" , 0 ) == 0 );
  const RubiksCube d;
  return( with_rubik( d , src , heur , enc , [ & ]( const auto & ,
                                                    const auto & h ) {

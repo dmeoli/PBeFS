@@ -1403,7 +1403,12 @@ of Helmert [[60]](#ref-60) and its weakened GAP-x of Holte et al.
 those of the cubie model of Kociemba, with the pruning of the redundant pairs
 of moves of Korf [[59]](#ref-59) (`TreeOperatorDomain`, which `IDAStar` and
 `ParallelIDAStar` use). As heuristic, the cube takes his three tables, the
-corners and two sets of six edges. Here the tests check the size of his search
+corners and two sets of six edges, the second looked up in the table of the
+first at the conjugate of the state by the half turn about the axis of L and
+R, as Breyer and Korf [[25]](#ref-25) do; a `PermutationLookup` looks up a
+table at the conjugate by any symmetry of a permutation puzzle, and the six
+rotations of `RubiksCube::symmetries()` give, from one table of 8 edges, those
+of the 8 edges off each face (`PDBBench --lookups 6`). Here the tests check the size of his search
 tree at each depth, and the size, largest value and mean of each table, against
 his paper, and `data/rubik` holds his ten instances; `PDBBench --puzzle rubik`
 counts the nodes of IDA* on them, or of each of its iterations, with the

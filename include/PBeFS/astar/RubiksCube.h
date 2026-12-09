@@ -45,6 +45,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <array>
 
 #include <cstddef>
@@ -359,6 +361,67 @@ class RubiksCube {
   return( std::make_pair( std::move( e ) , std::move( f ) ) );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the six rotations of the cube that take the faces D, U, B, F, R and L
+ /// to the place of D, as symmetries of the permutation puzzle [see
+ /// PermutationLookup]: the cubie at the position p goes to the image of
+ /// p, with the turn that keeps the orientations of Kociemba, and the
+ /// table of the first set of edge_sets( 8 ), the edges off D, looked up
+ /// at the conjugate of a state by the i-th rotation is that of the 8
+ /// edges off the i-th face; the second, the half turn about the axis of
+ /// L and R, maps the first set of edge_sets( k ) onto the second
+
+ [[nodiscard]] static const std::vector< PermutationMove > & symmetries(
+  void ) {
+  static const std::vector< PermutationMove > v = [] {
+   // the quarter turns of the cube about the axes of R and of F, clockwise
+   // as seen from R and from F
+   static constexpr std::uint8_t xf[ 20 ] = {
+    4 , 5 , 1 , 0 , 7 , 6 , 2 , 3 ,
+    8 , 5 , 9 , 1 , 11 , 7 , 10 , 3 , 4 , 6 , 2 , 0 };
+   static constexpr std::uint8_t xt[ 20 ] = {
+    2 , 1 , 2 , 1 , 1 , 2 , 1 , 2 ,
+    0 , 1 , 0 , 1 , 0 , 1 , 0 , 1 , 0 , 0 , 0 , 0 };
+   static constexpr std::uint8_t zf[ 20 ] = {
+    1 , 5 , 6 , 2 , 0 , 4 , 7 , 3 ,
+    2 , 9 , 6 , 10 , 0 , 8 , 4 , 11 , 1 , 5 , 7 , 3 };
+   static constexpr std::uint8_t zt[ 20 ] = {
+    1 , 2 , 1 , 2 , 2 , 1 , 2 , 1 ,
+    1 , 1 , 1 , 1 , 1 , 1 , 1 , 1 , 1 , 1 , 1 , 1 };
+   // the power k of the quarter turn of positions f and turns t, the
+   // product taken as that of the moves
+   const auto power = []( const std::uint8_t * f , const std::uint8_t * t ,
+                          int k ) {
+    PermutationMove r;
+    r.from = { std::vector< std::uint8_t >( 8 ) ,
+               std::vector< std::uint8_t >( 12 ) };
+    r.turn = r.from;
+    for( unsigned i = 0 ; i < 8 ; ++i )
+     r.from[ 0 ][ i ] = std::uint8_t( i );
+    for( unsigned i = 0 ; i < 12 ; ++i )
+     r.from[ 1 ][ i ] = std::uint8_t( i );
+    for( ; k > 0 ; --k ) {
+     PermutationMove y = r;
+     for( unsigned g = 0 ; g < 2 ; ++g ) {
+      const unsigned n = g ? 12 : 8 , m = g ? 2 : 3 , o = g ? 8 : 0;
+      for( unsigned i = 0 ; i < n ; ++i ) {
+       const unsigned q = f[ o + i ];
+       y.from[ g ][ i ] = r.from[ g ][ q ];
+       y.turn[ g ][ i ] = std::uint8_t( ( r.turn[ g ][ q ] + t[ o + i ] )
+                                        % m );
+       }
+      }
+     r = std::move( y );
+     }
+    return( r );
+    };
+   return( std::vector< PermutationMove >{
+    power( xf , xt , 0 ) , power( xf , xt , 2 ) , power( xf , xt , 1 ) ,
+    power( xf , xt , 3 ) , power( zf , zt , 1 ) , power( zf , zt , 3 ) } );
+   }();
+  return( v );
+  }
+
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
@@ -440,10 +503,21 @@ class RubiksCube {
  * UR, UF, UL, UB, FR, FL and DR, DF, DL, DB, BL, BR unless given, two sets
  * that the half turn about the axis of L and R maps into each other, so
  * that both tables have the mean 7.668 of Korf (1997) (the split into the
- * first and the last six edges gives 7.619 and 7.626). With T = Mod3Table
- * the tables take 1.6 bits per entry, and the heuristic is that of
- * RelativePDBDomain [see PermutationPDB.h]; with T = AbstractionTable< 4 ,
- * C > each entry is the least of C consecutive ranks. */
+ * first and the last six edges gives 7.619 and 7.626). When the second set
+ * is the image of the first by that half turn, its table is not built:
+ * the table of the first set is looked up at the conjugate of the state
+ * by the half turn [see RubiksCube::symmetries() and PermutationLookup],
+ * which gives the values of the table of the second set with half the
+ * memory of the edges; with lookups = 6 the table of the first set is
+ * looked up at the conjugates by the six rotations, the values of the
+ * tables of the sets of edges off each face (the corners need no more
+ * lookup, since a rotation maps the group of the corners onto itself and
+ * keeps its distances). With T = Mod3Table the tables take 1.6 bits per
+ * entry, and the heuristic is that of RelativePDBDomain [see
+ * PermutationPDB.h]; with T = AbstractionTable< 4 , C > each entry is the
+ * least of C consecutive ranks, and a lookup at a conjugate is the least
+ * of a group of ranks of the first set, not the entry of a table of the
+ * second set compressed by itself. */
 
 template< class T = AbstractionTable< 4 > >
 class BasicRubikPDBHeuristic
@@ -456,7 +530,11 @@ class BasicRubikPDBHeuristic
  using PDB = typename Base::PDB;                 ///< a table
 
  /// the tables of the cube d (which must outlive the heuristic), built on
- /// threads workers (all the cores if 0) or read from the cache directory
+ /// threads workers (all the cores if 0) or read from the cache directory,
+ /// looked up 3 times (lookups = 2: the corners and the two sets of edges)
+ /// or 7 (lookups = 6, which needs the second set to be the image of the
+ /// first by the half turn about the axis of L and R); throws
+ /// std::invalid_argument otherwise
 
  explicit BasicRubikPDBHeuristic( const RubiksCube & d ,
                                   unsigned threads = 0 ,
@@ -464,10 +542,12 @@ class BasicRubikPDBHeuristic
                                   const std::vector< std::uint8_t > & edges_a
                                   = { 0 , 1 , 2 , 3 , 8 , 9 } ,
                                   const std::vector< std::uint8_t > & edges_b
-                                  = { 4 , 5 , 6 , 7 , 10 , 11 } )
-  : Base( d , tables( d , threads , cache , edges_a , edges_b ) ) {}
+                                  = { 4 , 5 , 6 , 7 , 10 , 11 } ,
+                                  unsigned lookups = 2 )
+  : Base( d , tables( d , threads , cache , edges_a , edges_b ) ,
+          lookups_of( edges_a , edges_b , lookups ) ) {}
 
- /// the tables of h, each stored by T
+ /// the tables of h, each stored by T, with its lookups
 
  template< class U >
  explicit BasicRubikPDBHeuristic( const BasicRubikPDBHeuristic< U > & h )
@@ -475,7 +555,22 @@ class BasicRubikPDBHeuristic
 
  private:
 
- // the three tables, built in place
+ // true if the set b is the image of the set a by the half turn about the
+ // axis of L and R
+ [[nodiscard]] static bool image( const std::vector< std::uint8_t > & a ,
+                                  const std::vector< std::uint8_t > & b ) {
+  const auto & x2 = RubiksCube::symmetries()[ 1 ].from[ 1 ];
+  std::vector< std::uint8_t > c;
+  for( std::uint8_t x : a )
+   c.push_back( x < 12 ? x2[ x ] : x );
+  std::vector< std::uint8_t > d = b;
+  std::sort( c.begin() , c.end() );
+  std::sort( d.begin() , d.end() );
+  return( c == d );
+  }
+
+ // the tables, built in place: the corners, the first set of edges and,
+ // unless it is the image of the first, the second
  [[nodiscard]] static std::vector< PDB > tables(
   const RubiksCube & d , unsigned threads , const std::string & cache ,
   const std::vector< std::uint8_t > & a ,
@@ -486,7 +581,27 @@ class BasicRubikPDBHeuristic
                                                        6 , 7 } ,
                   threads , cache );
   v.emplace_back( d , 1 , a , threads , cache );
-  v.emplace_back( d , 1 , b , threads , cache );
+  if( ! image( a , b ) )
+   v.emplace_back( d , 1 , b , threads , cache );
+  return( v );
+  }
+
+ // the lookups of the tables [see tables()]
+ [[nodiscard]] static std::vector< PermutationLookup > lookups_of(
+  const std::vector< std::uint8_t > & a ,
+  const std::vector< std::uint8_t > & b , unsigned lookups ) {
+  const bool twin = image( a , b );
+  if( ( lookups != 2 ) && ( ( lookups != 6 ) || ! twin ) )
+   throw( std::invalid_argument( "BasicRubikPDBHeuristic: 2 lookups of the "
+                                 "edges, or 6 of the image of a set by the "
+                                 "half turn" ) );
+  std::vector< PermutationLookup > v{ PermutationLookup{ 0 , {} } ,
+                                      PermutationLookup{ 1 , {} } };
+  if( ! twin )
+   v.push_back( PermutationLookup{ 2 , {} } );
+  else
+   for( unsigned i = 1 ; i < lookups ; ++i )
+    v.push_back( PermutationLookup{ 1 , RubiksCube::symmetries()[ i ] } );
   return( v );
   }
 

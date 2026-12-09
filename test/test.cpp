@@ -36,7 +36,7 @@
  *     test lpa | hdlpa-thread | hdlpa-openmp | hdlpa-fastflow
  *     test shift | weighted-wrapper | domains | manual
  *     test permutation | abstraction | pancake | topspin | hanoi | dimacs
- *     test rubik | rubik-pdb | compressed-pdb
+ *     test rubik | rubik-pdb | compressed-pdb | rubik-symmetry
  *     test gbfs | gbfs-queues | ehc | iterated | width | classic
  *     test realtime | hpa | pgbfs-rounds
  *     test pgbfs-thread | pgbfs-openmp | pgbfs-fastflow
@@ -243,6 +243,7 @@ static const std::vector< Case > cases = {
  { "rubik" , "-" , test_rubik } ,
  { "rubik-pdb" , "-" , test_rubik_pdb } ,
  { "compressed-pdb" , "-" , test_compressed_pdb } ,
+ { "rubik-symmetry" , "-" , test_rubik_symmetry } ,
  { "hanoi" , "-" , test_hanoi } ,
  { "dimacs" , "-" , test_dimacs } ,
  { "edge" , "-" , test_edge } ,

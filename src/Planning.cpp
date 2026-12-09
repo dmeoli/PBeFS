@@ -472,6 +472,24 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
  p_nb->max_nblocks = o.max_nblocks;
  p_nb->max_facts = o.nblock_facts;
 
+ // the symmetries: the generators given, or those of bliss, all checked;
+ // before the heuristic, which may depend on them
+ if( o.symmetries ) {
+  auto gens = o.generators.empty() ? find_symmetries( t ) : o.generators;
+  const PlanningSymmetry id = identity();
+  std::vector< PlanningSymmetry > kept;
+  for( auto & g : gens ) {
+   if( ! is_symmetry( g ) )
+    throw( std::invalid_argument( "PlanningBase: a generator is not a "
+                                  "symmetry of the task" ) );
+   if( ( g.var != id.var ) || ( g.val != id.val ) )
+    kept.push_back( std::move( g ) );
+   }
+  if( ! kept.empty() )
+   p_sym = std::make_shared< const std::vector< PlanningSymmetry > >(
+                                                       std::move( kept ) );
+  }
+
  // the heuristic
  switch( f_heuristic ) {
   case( PlanningHeuristic::hmax ):
@@ -490,7 +508,10 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
    p_lmcut = std::make_shared< const LMCut >( *p_strips );
    break;
   case( PlanningHeuristic::mas ):
-   p_mas = std::make_shared< const SASMergeAndShrink >( t , o.mas_size );
+   // with the symmetries, h is computed on canonical states, which need
+   // not be reachable from the initial state [see heuristic()]
+   p_mas = std::make_shared< const SASMergeAndShrink >( t , o.mas_size ,
+                                                        p_sym == nullptr );
    break;
   case( PlanningHeuristic::cegar ):
   case( PlanningHeuristic::cegar_add ): {
@@ -546,23 +567,6 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
   ss->min_pruned = o.stubborn_min_pruned;
   ss->after = o.stubborn_after;
   p_ss = std::move( ss );
-  }
-
- // the symmetries: the generators given, or those of bliss, all checked
- if( o.symmetries ) {
-  auto gens = o.generators.empty() ? find_symmetries( t ) : o.generators;
-  const PlanningSymmetry id = identity();
-  std::vector< PlanningSymmetry > kept;
-  for( auto & g : gens ) {
-   if( ! is_symmetry( g ) )
-    throw( std::invalid_argument( "PlanningBase: a generator is not a "
-                                  "symmetry of the task" ) );
-   if( ( g.var != id.var ) || ( g.val != id.val ) )
-    kept.push_back( std::move( g ) );
-   }
-  if( ! kept.empty() )
-   p_sym = std::make_shared< const std::vector< PlanningSymmetry > >(
-                                                       std::move( kept ) );
   }
  }
 

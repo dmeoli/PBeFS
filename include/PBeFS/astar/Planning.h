@@ -170,7 +170,11 @@ struct PlanningOptions {
  std::uint64_t stubborn_after = 1000;
 
  /// whether the states are the canonical representatives of their orbits
- /// under the symmetries of the task [see PlanningBase::canonical()]
+ /// under the symmetries of the task [see PlanningBase::canonical()]; the
+ /// heuristic is then computed on canonical states, which need not be
+ /// reachable from the initial state, and merge-and-shrink keeps the
+ /// abstract states not reachable from the abstract initial one [see
+ /// SASMergeAndShrink]
  bool symmetries = false;
 
  /// the generators of the symmetries; if empty, those that bliss finds

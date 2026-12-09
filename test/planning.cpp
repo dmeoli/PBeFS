@@ -465,6 +465,46 @@ void test_planning( const std::string & data )
    }
   }
 
+ // the orbit space search with merge-and-shrink on a task whose symmetry
+ // ( a <-> b ) does not fix the initial state ( 1 , 0 ): the canonical
+ // initial state ( 0 , 1 ) and its successor ( 0 , 2 ) are not reachable
+ // from it, and the abstraction that prunes the abstract states not
+ // reachable from the initial one maps them to dead_end, so that the
+ // search would find no plan; with the symmetries the domain keeps them
+ {
+  const SASTask t = sas( {
+   "begin_version" , "3" , "end_version" , "begin_metric" , "0" ,
+   "end_metric" , "2" ,
+   "begin_variable" , "a" , "-1" , "3" , "a0" , "a1" , "a2" ,
+   "end_variable" ,
+   "begin_variable" , "b" , "-1" , "3" , "b0" , "b1" , "b2" ,
+   "end_variable" , "0" , "begin_state" , "1" , "0" , "end_state" ,
+   "begin_goal" , "2" , "0 2" , "1 2" , "end_goal" , "4" ,
+   "begin_operator" , "inc-a-0" , "1" , "1 2" , "1" , "0 0 0 1" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "inc-a-1" , "0" , "1" , "0 0 1 2" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "inc-b-0" , "1" , "0 2" , "1" , "0 1 0 1" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "inc-b-1" , "0" , "1" , "0 1 1 2" , "1" ,
+   "end_operator" , "0" } );
+  const SASMergeAndShrink pruned( t , 1000 ) , kept( t , 1000 , false );
+  check( ( pruned( { 0 , 2 } ) == dead_end ) && ( kept( { 0 , 2 } ) == 2 ) &&
+         ( pruned( { 1 , 0 } ) == 3 ) && ( kept( { 1 , 0 } ) == 3 ) ,
+         "merge-and-shrink keeps the states not reachable from the initial "
+         "one only if asked" );
+  PlanningOptions so;
+  so.heuristic = PlanningHeuristic::mas;
+  so.symmetries = true;
+  PlanningSymmetry g;
+  g.var = { 1 , 0 };
+  g.val = { { 0 , 1 , 2 } , { 0 , 1 , 2 } };
+  so.generators.push_back( g );
+  const PlanningD ds( t , so );
+  check_plan( ds , astar( ds ) , 3 , "the orbit space search with "
+              "merge-and-shrink from a state not fixed by the symmetry" );
+  }
+
  // the external heuristic: LM-cut given as a function, the plan and the
  // expansions of LM-cut; without the function, the domain is refused
  for( const std::string name : { "blocks-6-2.sas" , "gripper-01.sas" } ) {

@@ -276,8 +276,9 @@ whose fields are the following.
   task )` are taken, i.e., those that bliss finds, which throws
   `std::logic_error` when PBeFS is built without bliss. The constructor
   throws
-  `std::invalid_argument` if a generator is not a symmetry of the task; see
-  the end of section 16.3.
+  `std::invalid_argument` if a generator is not a symmetry of the task; with
+  the symmetries, merge-and-shrink keeps the abstract states not reachable
+  from the abstract initial state. See the end of section 16.3.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:
@@ -510,7 +511,7 @@ serial or parallel, may use it, whichever worker expands the state; the
 heuristic, being computed on fewer successors, is not changed.
 
 `PlanningBase::stubborn( x , out )`, in
-[`src/Planning.cpp:571`][Planning.cpp:571], computes the set from the facts
+[`src/Planning.cpp:575`][Planning.cpp:575], computes the set from the facts
 rather than from the operators, as Röger et al. do
 [[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
 lists the achievers and the dependers (the operators with the fact as a
@@ -619,11 +620,47 @@ Domshlak, Katz and Shleyfman, whose correctness Wehrle et al.
 of any strongly safe pruning of the successors, the stubborn sets of this
 section among them; therefore the two options combine, the stubborn set
 being that of the canonical state expanded. The heuristic is computed on the
-canonical state, which is admissible, since the canonical state is a state
-of the task with the same $h^*$; LM-cut is not invariant under the
-symmetries with its deterministic tie-breaking (Theorem 12 of
-[[223]](Z-bibliography.md#ref-223)), so that its value, and with it the
-expansions, may depend on the canonicalization.
+canonical state, and the search stays optimal under the following condition.
+
+<a id="prop-16-8"></a>**Proposition 16.8** (Heuristics on the orbits).
+Let $h$ be admissible on a set $R$ of states, i.e., $h(s) \le h^*(s)$ for every
+$s \in R$. If $R$ contains the canonical state of every state reachable from
+the initial state, then A$^*$ with reopening on the canonical states, with $h$
+computed on them, finds an optimal plan. This holds if $R$ is the set of all
+states (as for blind, $h^{\max}$, LM-cut, the pattern database, the Cartesian
+abstractions and merge-and-shrink with `prune_unreachable` false), or if $h$ is
+invariant under the group ($h(\sigma(s)) = h(s)$), and then admissible on the
+reachable states is enough; it may fail for a heuristic admissible only on the
+states reachable from the initial state.
+
+*Proof.* Let $s$ be reachable and $c = \sigma(s)$ its canonical state, $\sigma$
+in the group. Since $\sigma$ maps the plans of $s$ onto plans of $c$ of the
+same cost and $\sigma^{-1}$ maps them back, $h^*(c) = h^*(s)$, and by
+assumption $h(c) \le h^*(c)$. The distance from $c$ to a goal in the graph of
+the canonical states equals $h^*(c)$ (Theorem 1 of Wehrle et al.
+[[224]](Z-bibliography.md#ref-224)), hence $h$ is admissible on that graph,
+and A$^*$ with reopening is optimal with an admissible heuristic. If $h$ is
+invariant and admissible on the reachable states, $h(c) = h(s) \le h^*(s) =
+h^*(c)$. $\square$
+
+The symmetries need not fix the initial state $s_0$, and the canonical state
+$\sigma(s)$ of a reachable state is reachable from $\sigma(s_0)$ but not
+necessarily from $s_0$, as the canonical initial state itself shows. An
+abstraction that drops the abstract states not reachable from the abstract
+initial state is admissible only on the reachable states (Theorem 16.18), and
+may return `dead_end` on a canonical state from which a goal is reachable; the
+search then drops a successor on an optimal path, or every one. Hence, with the
+symmetries, the constructor of the domain builds merge-and-shrink with
+`prune_unreachable` false, and the other heuristics of the library are
+admissible on every state (their values depend on the state alone, and the
+pattern database and the Cartesian abstractions compute the distances of all
+their abstract states). The value of a heuristic that is not invariant is not
+consistent on the graph of the canonical states in general, which costs
+reopenings, and searches that never reopen a node lose optimality with it;
+LM-cut is not invariant under the symmetries with its deterministic
+tie-breaking (Theorem 12 of [[223]](Z-bibliography.md#ref-223)), so that its
+value, and with it the expansions, may depend on the canonicalization. An
+`external` heuristic has to be admissible on every state, or invariant.
 
 The plan is rebuilt by the trace-forward of Domshlak et al.
 [[222]](Z-bibliography.md#ref-222): `plan( path )` keeps the real state $r$
@@ -658,7 +695,7 @@ plan are among those of the relaxed states), the cost $h^+(s)$ of an optimal
 relaxed plan is an admissible heuristic; however, it is NP-hard to compute, and
 the heuristics of this section approximate it.
 
-<a id="def-16-8"></a>**Definition 16.8** (The heuristics of the relaxation).
+<a id="def-16-9"></a>**Definition 16.9** (The heuristics of the relaxation).
 For a state $s$, let $h_s(q) = 0$ for the facts $q \in F(s)$ and, for the other
 facts,
 $$h_s(q) = \min_{o : q \in \mathrm{add}(o)} \Bigl( c(o) + \bigoplus_{r \in
@@ -716,8 +753,8 @@ facts do not change afterwards. All the vectors of the computation are
 `thread_local`, and therefore several workers may evaluate the heuristic at
 once.
 
-<a id="thm-16-9"></a>**Theorem 16.9** ($h^{\max}$ is admissible and
-consistent). Algorithm 16.2 computes the values $h_s$ of Definition 16.8, and
+<a id="thm-16-10"></a>**Theorem 16.10** ($h^{\max}$ is admissible and
+consistent). Algorithm 16.2 computes the values $h_s$ of Definition 16.9, and
 for each state $s$ and each operator $o$ applicable in $s$,
 $$h^{\max}(s) \le h^*(s), \qquad h^{\max}(s) \le c(o) + h^{\max}(o(s)),$$
 with $h^{\max}(s) = 0$ if $s$ satisfies the goal.
@@ -725,7 +762,7 @@ with $h^{\max}(s) = 0$ if $s$ satisfies the goal.
 *Proof.* The aggregation (maximum or sum of nonnegative values) is monotone and
 not smaller than each of its arguments, and the costs are nonnegative. Hence
 the generalized Dijkstra algorithm settles the facts in the order of their
-values and computes the least fixpoint of the equations of Definition 16.8, as
+values and computes the least fixpoint of the equations of Definition 16.9, as
 Dijkstra's algorithm does for a sum of one argument
 [[135]](Z-bibliography.md#ref-135). For the admissibility, let $\pi = o_1,
 \ldots, o_k$ be a relaxed plan from $s$, $C_i$ the cost of its prefix $o_1,
@@ -747,7 +784,7 @@ h_t(q).$$
 Taking the maximum over the goal facts gives the consistency, and the value at
 a goal state is the maximum of zeros. $\square$
 
-<a id="prop-16-10"></a>**Proposition 16.10** (The inadmissible heuristics). The
+<a id="prop-16-11"></a>**Proposition 16.11** (The inadmissible heuristics). The
 heuristics $h^{\rm add}$ and $h^{\rm FF}$ and the count of the unsatisfied goal
 facts are not admissible.
 
@@ -830,7 +867,7 @@ the single operator `unload-B`, in the accent color. The next rounds cut
 `load-A` and `drive-AB`, and the heuristic is $3 = h^*$.
 ](../figures/planning-lmcut.svg){#fig-16-2}
 
-<a id="lem-16-11"></a>**Lemma 16.11** (The cut is a landmark). In a round with
+<a id="lem-16-12"></a>**Lemma 16.12** (The cut is a landmark). In a round with
 $0 < h^{\max}(G^\star) < \infty$, each relaxed plan from $s$, and hence each
 plan, contains an operator of $L$, and $m > 0$.
 
@@ -852,9 +889,9 @@ whereas $\mathrm{pcf}(o) \in N^0$ and $N^0 \cap N^* = \emptyset$; hence $m >
 
 In fact, the code throws `std::logic_error` if a cut is empty or has $m \le 0$
 ([`src/SASHeuristics.cpp:468`][SASHeuristics.cpp:468]), which cannot happen by
-Lemma 16.11.
+Lemma 16.12.
 
-<a id="thm-16-12"></a>**Theorem 16.12** (LM-cut is admissible). LM-cut ends
+<a id="thm-16-13"></a>**Theorem 16.13** (LM-cut is admissible). LM-cut ends
 after finitely many rounds with integer costs, and its value is at most
 $h^*(s)$; it returns `dead_end` only if $s$ is a dead end of the relaxation,
 and hence of the task.
@@ -863,7 +900,7 @@ and hence of the task.
 nonempty cut and keeps them nonnegative, whence the sum of the costs decreases
 by at least 1, and there are finitely many rounds. Let $L_1, \ldots, L_r$ be
 the cuts and $m_1, \ldots, m_r$ their values, and let $\pi$ be a plan from $s$.
-In the round $i$, $L_i$ is a landmark by Lemma 16.11, and $\pi$ contains an
+In the round $i$, $L_i$ is a landmark by Lemma 16.12, and $\pi$ contains an
 operator of $L_i$. The final costs $c'$ are nonnegative and $c(o) = c'(o) +
 \sum_{i : o \in L_i} m_i$; hence
 $$c(\pi) = \sum_{o \in \pi} c(o) \ge \sum_{o \in \pi} \sum_{i : o \in L_i} m_i
@@ -899,7 +936,7 @@ abstract system are then an admissible and consistent heuristic ([Chapter
 5](05-heuristics.md#ch-5) gives the pattern databases of the permutation
 puzzles, which are built on the same principle).
 
-<a id="def-16-13"></a>**Definition 16.13** (Abstraction). An abstraction is a
+<a id="def-16-14"></a>**Definition 16.14** (Abstraction). An abstraction is a
 map $\alpha$ from the states of the task to the states of a transition system
 $\mathcal{T}$, with transitions labeled by the operators and abstract goal
 states, such that (i) for each state $s$ and operator $o$ applicable in $s$,
@@ -909,7 +946,7 @@ states to abstract goal states. The heuristic of $\alpha$ is $h^\alpha(s) =
 d_{\mathcal{T}}(\alpha(s))$, the distance in $\mathcal{T}$ from $\alpha(s)$ to
 an abstract goal state.
 
-<a id="lem-16-14"></a>**Lemma 16.14** (Abstraction heuristics). The heuristic
+<a id="lem-16-15"></a>**Lemma 16.15** (Abstraction heuristics). The heuristic
 of an abstraction is admissible and consistent, and it is $\infty$ only on dead
 ends.
 
@@ -926,7 +963,7 @@ d_{\mathcal{T}}(\alpha(o(s)))$. $\square$
 The *projection* onto a set $P$ of variables (the *pattern*) maps a state onto
 its values on $P$; the abstract system has the partial states on $P$, the
 transitions of the operators restricted to $P$ and the goal restricted to $P$,
-and it satisfies Definition 16.13. The class `SASPatternDatabase`
+and it satisfies Definition 16.14. The class `SASPatternDatabase`
 ([`src/SASHeuristics.cpp:499`][SASHeuristics.cpp:499]) stores the distances of
 all its abstract states:
 
@@ -960,7 +997,7 @@ such variable fits. Of course, the pattern may be empty if no goal variable
 fits, and then the database has a single abstract state of distance 0, i.e., it
 is the blind heuristic.
 
-<a id="prop-16-15"></a>**Proposition 16.15** (The pattern database). The
+<a id="prop-16-16"></a>**Proposition 16.16** (The pattern database). The
 distances of `SASPatternDatabase` are those of the projection, and the
 heuristic is admissible and consistent; it is built in time $O(N \log N
 \cdot |O| (|P| + R))$, $N$ being the number of the abstract states and $R$ the
@@ -971,14 +1008,14 @@ through a state yields.
 operator $o$ whose effects $j$ shows, the abstract states $i$ in which $o$ is
 applicable and from which it leads to $j$, and no other. Hence Dijkstra's
 algorithm backward from the goals computes the distances of the projection, and
-Lemma 16.14 applies. Each state settled scans the $|O|$ operators, each in
+Lemma 16.15 applies. Each state settled scans the $|O|$ operators, each in
 $O(|P|)$ for the test and $O(R)$ for the predecessors, each relaxed in $O(\log
 N)$ by the binary heap. $\square$
 
 ### Merge-and-shrink
 
 The class `SASMergeAndShrink`
-([`src/SASHeuristics.cpp:850`][SASHeuristics.cpp:850]) builds an abstraction
+([`src/SASHeuristics.cpp:851`][SASHeuristics.cpp:851]) builds an abstraction
 that is not, in general, a projection, by the method of Helmert, Haslum,
 Hoffmann and Nissim [[140]](Z-bibliography.md#ref-140):
 
@@ -1009,8 +1046,10 @@ constructor proceeds as follows.
    most $\lfloor N / |D_v| \rfloor$ states (at least 1) if it has more ($N$
    being `max_states`, clamped to $[1, 2^{24}]$), and multiplies it by the
    atomic system of $v$, whence the product has at most $N$ states. Then it
-   prunes from the product the states not reachable from its initial state
-   and those that reach no goal state (the latter are dead ends).
+   prunes from the product the states that reach no goal state (they are
+   dead ends) and, if `prune_unreachable` is true (the default; since the
+   next release, before which they were always pruned), those not
+   reachable from its initial state.
 3. The map of a state to its abstract state is kept as one table per step,
    from the pair (abstract state so far, value of the variable merged) to the
    abstract state after the step ($-1$ for a pruned one), and each table is
@@ -1023,7 +1062,7 @@ In the interface, `variables()` returns the variables in the order of the
 merge, and `size()` the number of the final abstract states. The *shrink* is
 the greedy bisimulation of Nissim, Hoffmann and Helmert
 [[168]](Z-bibliography.md#ref-168) (`shrink_map` of
-[`src/SASHeuristics.cpp:793`][SASHeuristics.cpp:793]). It starts from the
+[`src/SASHeuristics.cpp:794`][SASHeuristics.cpp:794]). It starts from the
 partition of the states by their distance $h$ to the goal (the largest values
 being merged into one block if there are more of them than the bound allows).
 Then it refines the partition by the signatures of the states, i.e., by the
@@ -1032,7 +1071,7 @@ $h(a) = c(o) + h(b)$, as long as the number of the blocks stays within the
 bound. The refinement stops at the last partition within the bound, or at a
 fixpoint, which is then a greedy bisimulation.
 
-<a id="lem-16-16"></a>**Lemma 16.16** (Shrinking by equal distances). Let a
+<a id="lem-16-17"></a>**Lemma 16.17** (Shrinking by equal distances). Let a
 partition of the states of a system $\mathcal{T}$, all of which reach a goal,
 have blocks of states of equal distance $h$, and let $\mathcal{T}'$ be the
 quotient system (a transition between two blocks for each transition between
@@ -1042,8 +1081,8 @@ $\mathcal{T}$. If the blocks of the largest distances are merged, the distance
 of the merged block is at most the least distance of its states.
 
 *Proof.* The quotient map is an abstraction of $\mathcal{T}$ in the sense of
-Definition 16.13, and the distance of a block is at most the distance of each
-of its states (Lemma 16.14). Conversely, a transition $(B, o, B')$ of
+Definition 16.14, and the distance of a block is at most the distance of each
+of its states (Lemma 16.15). Conversely, a transition $(B, o, B')$ of
 $\mathcal{T}'$ comes from a transition $(a, o, b)$ with $a \in B$, $b \in B'$,
 and $h(a) \le c(o) + h(b)$; since $h$ is constant on the blocks, $h(B) \le
 c(o) + h(B')$. Along a path of $\mathcal{T}'$ to a goal block (where $h = 0$, a
@@ -1057,28 +1096,31 @@ show [[168]](Z-bibliography.md#ref-168), the role of the greedy bisimulation is
 to keep the information that the later products need. When it stops before its
 fixpoint, the abstraction is coarser, but the heuristic remains admissible.
 
-<a id="thm-16-17"></a>**Theorem 16.17** (Merge-and-shrink). On the states
+<a id="thm-16-18"></a>**Theorem 16.18** (Merge-and-shrink). On the states
 reachable from the initial state, the heuristic of `SASMergeAndShrink` is
-admissible and consistent, and it returns `dead_end` only on dead ends.
+admissible and consistent, and it returns `dead_end` only on dead ends; with
+`prune_unreachable` false, this holds on every state of the task.
 
 *Proof.* The synchronized product of the atomic systems of a set of variables
 is the projection onto them (an operator applies to a pair of values if and
 only if it applies to each, the task having no conditional effects). Each
 shrink and each pruning is the composition with a map that merges or drops
 abstract states; the composition of the tables is the map $\alpha$ of the final
-system. Merging preserves (i) and (ii) of Definition 16.13. Dropping a state
+system. Merging preserves (i) and (ii) of Definition 16.14. Dropping a state
 not reachable from the abstract initial state affects no state reachable from
 the initial state of the task, since by (i) such a state is mapped onto an
 abstract state reachable from the abstract initial state. Dropping a state that
 reaches no abstract goal maps the states onto it to `dead_end`, which is
 correct, since a concrete path to a goal would be mapped onto an abstract one.
 Hence, on the reachable states, $\alpha$ is an abstraction of the task into the
-final system, and Lemma 16.14 applies. $\square$
+final system, and Lemma 16.15 applies. With `prune_unreachable` false only the
+second kind of dropping takes place, which is correct on every state, and the
+argument holds on all of them. $\square$
 
 ### Cartesian abstractions refined by counterexamples
 
 The class `SASCartesianAbstraction`
-([`src/SASHeuristics.cpp:1356`][SASHeuristics.cpp:1356]) builds an abstraction
+([`src/SASHeuristics.cpp:1358`][SASHeuristics.cpp:1358]) builds an abstraction
 by counterexample-guided abstraction refinement (CEGAR), the method of Seipp
 and Helmert [[200]](Z-bibliography.md#ref-200),
 [[201]](Z-bibliography.md#ref-201). Instead of fixing a set of variables in
@@ -1100,13 +1142,13 @@ variable $v$, let $\mathrm{pre}_v(o)$ be the value that $o$ requires of $v$ (by
 a prevail condition or by an effect with a value before), if any, and
 $\mathrm{post}_v(o)$ the value that it gives to $v$, if any.
 
-<a id="lem-16-18"></a>**Lemma 16.18** (Cartesian abstractions). Let $a$ and $b$
+<a id="lem-16-19"></a>**Lemma 16.19** (Cartesian abstractions). Let $a$ and $b$
 be Cartesian sets. Then $o$ leads from a state of $a$ to a state of $b$ if and
 only if, for each variable $v$, (i) $\mathrm{pre}_v(o) \in A_v$ when it is
 defined, and (ii) $\mathrm{post}_v(o) \in B_v$ when it is defined, or else
 $\mathrm{pre}_v(o) \in B_v$ when $\mathrm{pre}_v(o)$ is defined, or else $A_v
 \cap B_v \neq \emptyset$. Hence the system of Cartesian sets with these
-transitions satisfies Definition 16.13, its heuristic is admissible and
+transitions satisfies Definition 16.14, its heuristic is admissible and
 consistent on all the states, and it is `dead_end` only on dead ends.
 
 *Proof.* The conditions are necessary: a state $s \in a$ in which $o$ applies
@@ -1115,9 +1157,9 @@ if $o$ does not change $v$. They are sufficient, since in a product one can
 choose $s_v$ for each variable apart: $s_v = \mathrm{pre}_v(o)$ where it is
 defined, a value of $A_v \cap B_v$ for a variable that $o$ neither mentions nor
 changes, and any value of $A_v$ otherwise; the task having no conditional
-effects, $o$ applies in $s$ and $o(s) \in b$. Hence (i) of Definition 16.13
+effects, $o$ applies in $s$ and $o(s) \in b$. Hence (i) of Definition 16.14
 holds, with the self-loops dropped, and (ii) holds by the definition of the
-abstract goals. Thus Lemma 16.14 applies, and it applies to all the states,
+abstract goals. Thus Lemma 16.15 applies, and it applies to all the states,
 since no abstract state is pruned. $\square$
 
 Each abstract state keeps its incoming and outgoing transitions and its
@@ -1148,7 +1190,7 @@ In the pseudocode, "split $a$ by $W$ on $v$" replaces $a$ by the two Cartesian
 sets whose sets of values of $v$ are $A_v \setminus W$ and $A_v \cap W$ and
 whose other components are those of $a$. Each split is proper, i.e., both parts
 are nonempty. At line 9, $p \in A_v$ (the transition of $\pi$ out of $a$
-exists, whence (i) of Lemma 16.18) and $s_v \in A_v \setminus \{p\}$; at line
+exists, whence (i) of Lemma 16.19) and $s_v \in A_v \setminus \{p\}$; at line
 11, $o$ does not change $v$ (otherwise $o(s)_v = \mathrm{post}_v(o) \in B_v$ by
 (ii)), and hence $s_v = o(s)_v \notin B_v$, while $A_v \cap B_v \neq \emptyset$
 by (ii); at line 14, $g \in A_v$ (since $a$ is an abstract goal) and $s_v \neq
@@ -1162,9 +1204,9 @@ one, one of the strategies compared in [[201]](Z-bibliography.md#ref-201)).
 We now turn to the implementation. A split rewires only the transitions of the
 abstract state split: each incoming transition, outgoing transition and
 self-loop of $a$ is tested against the two parts by the condition of Lemma
-16.18 on the variable $v$ only (the other components did not change). Since a
+16.19 on the variable $v$ only (the other components did not change). Since a
 transition out of (or into) a part is also one of $a$, the transitions after
-the split are those of the new system (cf. Lemma 16.18). The optimal abstract
+the split are those of the new system (cf. Lemma 16.19). The optimal abstract
 plan of line 4 is found by A$^*$, with the goal distances of an earlier
 abstraction as heuristic and the new part of a split taking the distance of the
 state split. Indeed, a split may only remove transitions and abstract goals,
@@ -1185,7 +1227,7 @@ refinement ended at line 15.
 Note that the refinement terminates, since each split adds an abstract state
 and there are at most $\prod_v |D_v|$ of them. If it ends at line 15, the
 operators of $\pi$ form a plan of the task of cost $h(a_0)$, and since $h(a_0)
-\le h^*(s_0)$ by Lemma 16.18, the value of the initial state is its optimal
+\le h^*(s_0)$ by Lemma 16.19, the value of the initial state is its optimal
 cost; if it ends at line 5, the initial state is a dead end. Otherwise, the
 abstraction is the one reached within the limits, and its value on the initial
 state may be below the optimal cost.
@@ -1196,7 +1238,7 @@ A single abstraction of the task usually spends its abstract states on one goal
 fact after another. Instead, Seipp and Helmert
 [[202]](Z-bibliography.md#ref-202) build one abstraction for each goal fact and
 add their values under *saturated cost partitioning*, which the class
-`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1441`][SASHeuristics.cpp:1441])
+`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1443`][SASHeuristics.cpp:1443])
 implements:
 
 ```cpp
@@ -1218,7 +1260,7 @@ left, divided by the number of the abstractions still to be built (at least one
 state), and the construction stops after an abstraction in which the initial
 state is a dead end.
 
-<a id="thm-16-19"></a>**Theorem 16.19** (Saturated cost partitioning). For each
+<a id="thm-16-20"></a>**Theorem 16.20** (Saturated cost partitioning). For each
 $i$, $0 \le \sigma_i \le c_i$, the distances of the abstraction $h_i$ are the
 same under the costs $\sigma_i$ as under $c_i$, and $\sum_i \sigma_i \le c$.
 Hence the heuristic of `SASAdditiveCartesian` is admissible and consistent on
@@ -1232,7 +1274,7 @@ $h_i(b)$ finite has $h_i(a) \le \sigma_i(o) + h_i(b)$ by the definition of
 $\sigma_i$, and summing these inequalities along a path to a goal gives $h_i(a)
 \le$ its cost under $\sigma_i$. By induction, $\sum_{j \le i} \sigma_j = c -
 c_{i+1} \le c$. Now let $s$ have a path to a goal of cost $C$, whose operators
-$o$ cost $c(o) \ge \sum_i \sigma_i(o)$: by Lemmas 16.18 and 16.14 under the
+$o$ cost $c(o) \ge \sum_i \sigma_i(o)$: by Lemmas 16.19 and 16.15 under the
 costs $\sigma_i$, $h_i(s)$ is at most the cost of the path under $\sigma_i$,
 and the sum over $i$ is at most $C$. For consistency, the same argument on an
 operator $o$ applicable in $s$ gives $h_i(s) \le \sigma_i(o) + h_i(o(s))$ for
@@ -1326,7 +1368,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:706`][Planning.cpp:706])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:890`][Planning.cpp:890])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1347,7 +1389,7 @@ abstraction is built at its first use, under a `std::once_flag`; thus a search
 that needs no nblocks does not pay for it, and several workers may request it
 at once.
 
-<a id="prop-16-20"></a>**Proposition 16.20** (The nblocks are an abstraction).
+<a id="prop-16-21"></a>**Proposition 16.21** (The nblocks are an abstraction).
 The projection chosen by `build_nblocks`, with its undirected graph, satisfies
 the conditions (i) and (ii) of [Definition 11.1](11-safepbnf.md#def-11-1).
 Building it takes $O(n \cdot |O| \cdot N \cdot (k + e) \cdot \log_2 N)$ time,
@@ -1590,15 +1632,15 @@ case finds that a state generated by a coded operator skips its parent and no
 other successor.
 
 **Exercise 16.5** (`ctest -R PBeFS.planning`). Prove that the pattern database
-of the greedy pattern of `blocks-6-2` is consistent (Proposition 16.15) and
-that merge-and-shrink is consistent on the reachable states (Theorem 16.17);
+of the greedy pattern of `blocks-6-2` is consistent (Proposition 16.16) and
+that merge-and-shrink is consistent on the reachable states (Theorem 16.18);
 give a state, not reachable from the initial one, on which merge-and-shrink may
 return `dead_end` although a goal is reachable from it.
 
 **Exercise 16.6** (`ctest -R PBeFS.planning-thread`). Show that, under
 FAZHDA$^*$ with `ignored` $= 0.3$, the moves of the variables left out never
 change the owner of a state, and that the nblocks of the case (at most 512)
-satisfy [Definition 11.1](11-safepbnf.md#def-11-1) (Proposition 16.20). Check
+satisfy [Definition 11.1](11-safepbnf.md#def-11-1) (Proposition 16.21). Check
 that HDA$^*$, the farm, Safe PBNF, SPA$^*$ and MQA$^*$ find the optimal costs
 of the four tasks of the case with 1, 2, 3 and 8 workers.
 
@@ -1611,7 +1653,7 @@ the optimal cost 20 of `blocks-6-2` with both.
 the task of section 16.1 of one variable of three values (the operators `ab`,
 `bc` and `any-c` of Exercise 16.1), and show that it ends at line 15 with three
 abstract states and the value 6 of the initial state. Then show, by Lemma
-16.18, why the task whose only operator is `ab` gives two abstract states and
+16.19, why the task whose only operator is `ab` gives two abstract states and
 the value `dead_end` of its initial state, as the case checks.
 
 <!-- the links to the sources, written by srclinks.py -->
@@ -1623,9 +1665,9 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.cpp:209]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L209
 [Planning.cpp:232]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L232
 [Planning.cpp:285]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L285
-[Planning.cpp:571]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L571
-[Planning.cpp:706]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L706
+[Planning.cpp:575]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L575
 [Planning.cpp:80]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L80
+[Planning.cpp:890]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L890
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
 [Planning.h:236]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L236
 [Planning.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L323
@@ -1634,15 +1676,15 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.h:758]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L758
 [Planning.h:908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L908
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
-[SASHeuristics.cpp:1356]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1356
-[SASHeuristics.cpp:1441]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1441
+[SASHeuristics.cpp:1358]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1358
+[SASHeuristics.cpp:1443]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1443
 [SASHeuristics.cpp:152]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L152
 [SASHeuristics.cpp:290]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L290
 [SASHeuristics.cpp:468]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L468
 [SASHeuristics.cpp:499]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L499
 [SASHeuristics.cpp:636]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L636
-[SASHeuristics.cpp:793]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L793
-[SASHeuristics.cpp:850]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L850
+[SASHeuristics.cpp:794]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L794
+[SASHeuristics.cpp:851]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L851
 [SASHeuristics.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SASHeuristics.h
 [SASTask.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp
 [SASTask.cpp:126]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp#L126

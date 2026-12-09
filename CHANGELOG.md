@@ -12,20 +12,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The orbit space search of Planning (PlanningOptions::symmetries and
   generators, off by default): the states are the canonical ones of their
   orbits under the structural symmetries of the task given by the
-  generators, each a PlanningSymmetry checked by PlanningBase::is_symmetry(),
-  the canonical state being that of the greedy search of Pochter et al.
-  (canonical()); the successors are canonical, the code of an operator is
-  kept only when its successor is, plan() rebuilds the plan of the real task
-  by the trace-forward of Domshlak et al., the graph of the nblocks throws,
-  and the stubborn sets combine with it; find_symmetries(), the generators
-  of the automorphisms of the problem description graph of Shleyfman et al.
-  found by bliss 0.77, compiled into the library from BLISS_ROOT or
-  downloaded and checked by its SHA-256 (CMake option PBEFS_WITH_BLISS, on
-  by default and off in the packages built offline), which throws without
-  it; the option --sym of AStarBench; the checks of the case planning on
-  gripper-01 (16 expansions instead of 103 with LM-cut, with the generators
-  given and with the 4 of bliss); the end of section 16.3 of the manual,
-  the build options of the README and the references [221]-[225].
+  generators, each a PlanningSymmetry checked by
+  PlanningBase::is_symmetry(), the canonical state being that of the greedy
+  search of Pochter et al. (canonical()); the successors are canonical, the
+  code of an operator is kept only when its successor is, plan() rebuilds
+  the plan of the real task by the trace-forward of Domshlak et al., the
+  graph of the nblocks throws, and the stubborn sets combine with it; the
+  heuristic is computed on the canonical states, which need not be reachable
+  from the initial state, hence merge-and-shrink then keeps the abstract
+  states not reachable from the abstract initial state (the argument
+  prune_unreachable of SASMergeAndShrink, true by default), which would
+  otherwise be dead ends and make the search miss the optimal plans (cost 5
+  instead of 4 on mystery prob03 with 50000 abstract states), and
+  Proposition 16.8 of the manual gives the condition on the heuristic;
+  find_symmetries(), the generators of the automorphisms of the problem
+  description graph of Shleyfman et al. found by bliss 0.77, compiled into
+  the library from BLISS_ROOT or downloaded and checked by its SHA-256
+  (CMake option PBEFS_WITH_BLISS, on by default and off in the packages
+  built offline), which throws without it; the option --sym of AStarBench;
+  the checks of the case planning on gripper-01 (16 expansions instead of
+  103 with LM-cut, with the generators given and with the 4 of bliss, and
+  that merge-and-shrink with the symmetries finds the optimal plan of a task
+  whose canonical initial state is not reachable from the initial one); the
+  end of section 16.3 of the manual, the build options of the README and the
+  references [221]-[225].
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

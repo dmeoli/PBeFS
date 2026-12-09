@@ -1461,11 +1461,11 @@ void test_hdlpa( const std::string & )
  // Ties::deep a restart of one worker expands at most the states of A*
  // (its ties toward the larger g), fewer than with Ties::lpa on the
  // gridworlds with blocked cells, and every episode has the cost of A*
- // with the invariants audited, with the default policy (Ties::lpa,
- // Predictor::uniform, beta 2, no prediction) and with the predictor by
- // bucket, beta 1 and the stop in phase 1 (kappa) on 3 workers with
- // Ties::lpa, whose stops are restarts; the rule of that stop is checked
- // on given counts
+ // with the invariants audited, with the default policy on 3 workers
+ // (Ties::lpa, Predictor::uniform, beta 2, no prediction) and with the
+ // predictor by bucket, beta 1 and the stop in phase 1 (kappa) on 3
+ // workers with Ties::lpa, whose stops are restarts; the rule of that stop
+ // is checked on given counts
  {
   std::uint64_t ax = 0 , dx = 0 , bx = 0 , lx = 0 , aborts = 0 ,
                 restarts = 0;

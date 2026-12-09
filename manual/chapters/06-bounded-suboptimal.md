@@ -1903,9 +1903,9 @@ $m(t) = \min(g(t), \mathrm{rhs}(t))$ that the owner of $t$ has sent (the
 *mirror* of $t$) in an indexed heap, and it publishes the least one, $B$, in an
 atomic word; hence, the test of the end costs a load. A state $u$ is *eligible*
 when it is inconsistent and either $k(u) < [B + k_m; B]$, or $u$ is a goal and
-$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default, with integer costs)
-an overconsistent state is eligible only if $k_1(u) < B + k_m$ (see "The ties
-of A$^*$" below).
+$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
+and 4 workers or more) an overconsistent state is eligible only if $k_1(u) < B
++ k_m$ (see "The ties of A$^*$" below).
 
 Three messages cross the workers, all with absolute values: (i)
 $\mathrm{Relax}(v, x, u)$, sent after the overconsistent expansion of $u$ to
@@ -1967,7 +1967,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1044-1059`][HDLPAStar.h:1044-1059]).
+state is then frozen ([`HDLPAStar.h:1048-1063`][HDLPAStar.h:1048-1063]).
 
 ### The interface
 
@@ -2222,7 +2222,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1119-1138`][HDLPAStar.h:1119-1138]). We remark that the window
+([`HDLPAStar.h:1123-1142`][HDLPAStar.h:1123-1142]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2309,7 +2309,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1559-1637`][HDLPAStar.h:1559-1637]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1563-1641`][HDLPAStar.h:1563-1641]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2394,11 +2394,9 @@ stops at the first state not eligible requires. Thus phase 2 and a restart
 expand as A$^*$ with its ties toward the larger $g$, and the states of first
 key $B + k_m$ stay in $U$. With real costs, whose first keys are compared with
 a slack (`lpa_below()`), the order of LPA$^*$ (`Ties::lpa`) is kept.
-`Ties::lpa` is also the default: with changes far from the robot `Ties::deep`
-lowers the expansions by 5 to 10% with 4 and 16 workers, but with 2 workers on
-`Berlin_0_512` a few episodes expand tens of thousands of states more than with
-`Ties::lpa`, by an amount that changes from run to run, which we have not yet
-explained.
+The default, `Ties::automatic`, is `Ties::deep` with integer costs and 4
+workers or more, and `Ties::lpa` otherwise, for the reasons given after
+Lemma 6.31.
 
 <a id="lem-6-31"></a>**Lemma 6.31** (The ties of A$^*$). Let (Q$'$) be (Q)
 with the overconsistent states only required to have $k_1 \ge B + k_m$, i.e.,
@@ -2473,6 +2471,25 @@ infinite at the start of phase 2, until the frozen states lower the goal
 again, and in that interval a worker that holds none of them still expands
 the overconsistent states of larger key; the window bounds this, but does
 not remove it.
+
+The default `Ties::automatic` (since the next release) follows from the counts
+of expansions on the gridworlds of figures 8 and 9 and on `Berlin_0_512`,
+`den520d` and `brc202d` of [§6.10](#sec-6-10), with 1 and 100 changes per
+episode near the robot or far from it, 50 episodes each, with the rule above.
+With 4 workers the geometric mean of the ratio of the expansions to those of
+LPA$^*$ is 1.39 with `Ties::deep` against 1.42 with `Ties::lpa` for the
+changes near the robot, 1.02 against 1.12 for those far from it and 1.04
+against 1.32 on the gridworlds; with 16 workers it is 1.39 against 1.36,
+1.04 against 1.11 and 1.05 against 1.26. With 2 workers `Ties::deep` loses on
+the changes far from the robot (1.24 against 1.13, and 2.25 against 1.01 on
+`Berlin_0_512`), where the raises of the paths that have one parent of
+finite $g$ weigh most on a few workers; hence `Ties::lpa` below 4 workers,
+and with real costs, for which `Ties::deep` is not defined. We remark that
+the default pays for the lower means with a heavier tail: with 4 and 16
+workers the 0.99 quantile of the ratio per episode is between 1.4 and 7.9
+with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
+episodes, those whose change cuts a path of the previous episode, cost
+several times more than with the order of LPA$^*$.
 
 ## 6.10 Benchmark {#sec-6-10}
 
@@ -2728,9 +2745,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:683-722]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L683-L722
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1044-1059]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1044-L1059
-[HDLPAStar.h:1119-1138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1119-L1138
-[HDLPAStar.h:1559-1637]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1559-L1637
+[HDLPAStar.h:1048-1063]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1048-L1063
+[HDLPAStar.h:1123-1142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1123-L1142
+[HDLPAStar.h:1563-1641]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1563-L1641
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

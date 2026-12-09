@@ -200,7 +200,8 @@
  *                                                      (that of HDLPAOptions)
  *     --rho , --gamma , --beta , --kappa  <the policy of hdlpa>
  *                                                      (of HDLPAOptions)
- *     --ties    lpa | deep  the order of the overconsistent states of hdlpa
+ *     --ties    lpa | deep | automatic  the order of the overconsistent
+ *               states of hdlpa (automatic: deep from 4 workers on)
  *                                                      (of HDLPAOptions)
  *     --predictor uniform | bucket  the prediction of the repair of hdlpa
  *                                                      (of HDLPAOptions)
@@ -892,8 +893,9 @@ static HDLPAOptions hdlpa_options( void )
  using F = IncrementalOptions::Freeze;
  o.freeze = opt[ "freeze" ] == "all" ? F::all : F::raised_parent;
  if( opt[ "ties" ] != "default" )
-  o.ties = opt[ "ties" ] == "lpa" ? IncrementalOptions::Ties::lpa
-                                 : IncrementalOptions::Ties::deep;
+  o.ties = opt[ "ties" ] == "lpa"  ? IncrementalOptions::Ties::lpa
+         : opt[ "ties" ] == "deep" ? IncrementalOptions::Ties::deep
+                                   : IncrementalOptions::Ties::automatic;
  if( opt[ "predictor" ] != "default" )
   o.predictor = opt[ "predictor" ] == "uniform"
                 ? IncrementalOptions::Predictor::uniform

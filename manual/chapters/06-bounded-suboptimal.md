@@ -1903,7 +1903,9 @@ $m(t) = \min(g(t), \mathrm{rhs}(t))$ that the owner of $t$ has sent (the
 *mirror* of $t$) in an indexed heap, and it publishes the least one, $B$, in an
 atomic word; hence, the test of the end costs a load. A state $u$ is *eligible*
 when it is inconsistent and either $k(u) < [B + k_m; B]$, or $u$ is a goal and
-$k(u) \le [B + k_m; B]$.
+$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default, with integer costs)
+an overconsistent state is eligible only if $k_1(u) < B + k_m$ (see "The ties
+of A$^*$" below).
 
 Three messages cross the workers, all with absolute values: (i)
 $\mathrm{Relax}(v, x, u)$, sent after the overconsistent expansion of $u$ to
@@ -1965,7 +1967,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:949-961`][HDLPAStar.h:949-961]).
+state is then frozen ([`HDLPAStar.h:1040-1055`][HDLPAStar.h:1040-1055]).
 
 ### The interface
 
@@ -2026,7 +2028,8 @@ already expanded in the episode, `sent` the messages to another worker and
 `messages` their batches, and `relaxes`, `invalidates` and `wakes` the messages
 of each kind. Also, `rescans` and `remote_reads` count the rescans and the
 loads of a $g$ of another worker that they make, and `phases` the phases run,
-while `restarts` is 1 if the episode restarted, `waits` counts the polls of a
+while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
+restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
 changed. The table of each worker is a concurrent hash table that the others
 read while its owner inserts. A restart empties it in $O(1)$ by epochs, and the
@@ -2219,7 +2222,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1198-1265`][HDLPAStar.h:1198-1265]). We remark that the window
+([`HDLPAStar.h:1104-1124`][HDLPAStar.h:1104-1124]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2306,13 +2309,25 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1443-1480`][HDLPAStar.h:1443-1480]). A repair
-that expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped
-and restarted; the workers check the expansions of all of them at each flush of
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1536-1616`][HDLPAStar.h:1536-1616]): with
+`Predictor::uniform` (the default) one mean per head, given to every bucket
+touched; with `Predictor::bucket` (since the next release) one estimate per
+bucket and per direction of the change (16 in all), fitted to the expansions of
+each repair by a normalized least-mean-squares step, the buckets met for the
+first time sharing what the others do not explain, and raised toward the
+expansions of a repair stopped by the budget if below them. A repair that
+expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped and
+restarted; the workers check the expansions of all of them at each flush of
 their outboxes; before the first restart $\hat S$ is unknown, and no budget
-applies. The choice is a recompute policy of ADS (the concept
-`ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as the
-events and $\hat S$ as the work of a computation from scratch, its
+applies. With `kappa` finite (since the next release; $\infty$ by default), a
+repair is also stopped in phase 1 when its underconsistent expansions exceed
+$\kappa$ times the prediction and its expansions so far exceed $\hat S$, since
+each underconsistent expansion is usually followed by an overconsistent one in
+phase 2; the counter `aborts` of the statistics counts the restarts of a repair
+stopped in either way, and the column `aborted` of `AStarBench --domain
+lpaworld` gives it per episode. The choice is a recompute policy of ADS (the
+concept `ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as
+the events and $\hat S$ as the work of a computation from scratch, its
 `abandon()` is the budget, and its `record()` of a restart updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
@@ -2336,7 +2351,12 @@ the better of the two choices would have cost, and no $\beta$ does better. We
 remark that the prediction is a guess, which the budget makes safe but not
 necessarily good. By default it is not used ($\gamma = \infty$), and $\beta =
 2$, since the repairs that cost between one and two restarts are kept; with
-$\beta = 1$ each of them would cost twice a restart.
+$\beta = 1$ each of them would cost twice a restart. On the gridworlds and the
+maps of [§6.10](#sec-6-10), with 100 changes near the robot and 2 to 16
+workers, $\beta = 1$ raises the geometric mean of the ratio of the expansions
+to those of LPA$^*$ from about 1.8 to about 2.4, and $\gamma = 1$ with the
+predictor by bucket and $\kappa = 2$ do not bring it back; both are thus left
+as options.
 
 In the test `hdlpa-thread` we run `HDLPAStar` with 1, 2, 3 and 8 workers on six
 gridworlds whose costs change, 21 episodes each, against A$^*$ from scratch,
@@ -2350,6 +2370,79 @@ change, the episode of Example 6.23, a grid with 8 moves reported by the events
 of its cells, `HDDStarLite` with a robot that walks, a budget too small for any
 repair ($\beta = 0.01$), and a search with no change, which must expand no
 state.
+
+### The ties of A$^*$
+
+Within one first key, LPA$^*$ expands the states of least second key first,
+i.e., of least $\min(g, \mathrm{rhs})$, and it stops at the key $[B + k_m; B]$
+of $t^*$; hence a search from scratch expands every state of $f = k_1 - k_m$
+equal to the cost $B$ found and of $g$ below it, the "version 1" of A$^*$ in
+the experiments of Koenig, Likhachev and Furcy
+[[54]](Z-bibliography.md#ref-54), while the A$^*$ of [Chapter
+2](02-best-first.md#ch-2) breaks the ties toward the larger $g$ and reaches a
+goal after a part of them only. With `IncrementalOptions::ties` equal to
+`Ties::deep` (since the next release), the overconsistent states of equal first
+key come in $U$ after the underconsistent ones, those of larger $g$ first, and
+an overconsistent state is eligible only if its first key is below $B + k_m$;
+the underconsistent states keep the order and the rule of LPA$^*$, which phase
+1 needs. With integer costs the queue does it with the key $[k_1; m]$ of an
+underconsistent state and $[k_1; m + 2h + 1]$ of an overconsistent one, $m =
+\min(g, \mathrm{rhs})$: within one $k_1$ the first are those of $m \le k_1 -
+k_m$ by increasing $m$, the second those of $k_1 - k_m + h + 1$ by decreasing
+$m$, and the eligible states are thus a prefix of the queue, as the worker that
+stops at the first state not eligible requires. Thus phase 2 and a restart
+expand as A$^*$ with its ties toward the larger $g$, and the states of first
+key $B + k_m$ stay in $U$. With real costs, whose first keys are compared with
+a slack (`lpa_below()`), the order of LPA$^*$ (`Ties::lpa`) is kept.
+`Ties::lpa` is also the default: with changes far from the robot `Ties::deep`
+lowers the expansions by 5 to 10% with 4 and 16 workers, but with 2 workers on
+`Berlin_0_512` a few episodes expand tens of thousands of states more than with
+`Ties::lpa`, by an amount that changes from run to run, which we have not yet
+explained.
+
+<a id="lem-6-31"></a>**Lemma 6.31** (The ties of A$^*$). Let (Q$'$) be (Q)
+with the overconsistent states only required to have $k_1 \ge B + k_m$, i.e.,
+every overconsistent state has $k_1 \ge B + k_m$, every underconsistent state
+$k \ge [B + k_m; B]$ and every inconsistent goal $k > [B + k_m; B]$. Under
+(H1), at a point where (R) and (Q$'$) hold, $B = d(t^*)$ and the parents from a
+goal of $g = B$ give a shortest path. With `Ties::deep`, Theorems 6.25 to 6.27
+and Lemma 6.28 hold with (Q$'$) in place of (Q), and so does Corollary 6.29.
+
+*Proof.* We follow the proof of [Theorem
+6.20](06-bounded-suboptimal.md#thm-6-20) and show that the inconsistent states
+that it meets have keys that (Q$'$) excludes too. Suppose $B < d(t^*)$, and
+follow the parents from a goal $t_1$ of $g(t_1) = B$; each state $u$ met after
+$t_1$ has $g(u) < d(u)$, $g(u) + h(u) \le B$ and $g(u) \le B - c_{\min} < B$.
+If $u$ is overconsistent, $k_1(u) = \mathrm{rhs}(u) + h(u) + k_m < g(u) + h(u)
++ k_m \le B + k_m$; if it is underconsistent, $k(u) = [g(u) + h(u) + k_m; g(u)]
+< [B + k_m; B]$; and if $t_1$ is inconsistent, $m(t_1) \le B$ gives $k(t_1) \le
+[B + k_m; B]$. Each case contradicts (Q$'$), and hence the states met are
+consistent, which leads to the contradiction of that proof. Suppose $B >
+d(t^*)$; the first state $w$ of a shortest path with $g(w) > d(w)$ has
+$\mathrm{rhs}(w) \le d(w) < g(w)$, i.e., it is overconsistent, with $k_1(w) \le
+d(w) + h(w) + k_m < B + k_m$, against (Q$'$). The path follows as in that
+proof.
+
+Theorems 6.25 and 6.26 do not depend on the order of the expansions, and the
+rule above allows a subset of the expansions allowed before. The proof of
+Theorem 6.27, and with it that of Lemma 6.28, uses only that the eligibility
+of a state does not decrease when $B$ rises, which still holds; hence at the
+end of each phase no state is eligible, i.e., (Q$'$) holds outside the frozen
+states. Theorem 6.26 also uses that no underconsistent state becomes eligible
+in phase 2. After phase 1 an underconsistent state has $k \ge [B_1 + k_m;
+B_1]$, by the rule of LPA$^*$ that it keeps, and $B \le B_1$ in phase 2. When
+phase 1 is skipped, $B$ has not risen at the barrier and $k_m$ has not
+changed, the changes (decreases, goals added) make no state underconsistent,
+and the underconsistent states are those of the end of the previous episode,
+which satisfy the bound for the value of $B$ then, not below the present one;
+a restart has none. Hence (Q$'$) holds at the end of each episode, which gives
+Corollary 6.29. $\square$
+
+With one worker, a restart with `Ties::deep` therefore expands the states of
+the A$^*$ of [Chapter 2](02-best-first.md#ch-2), up to the order among the
+states of equal $f$ and $g$, and the audit checks (Q$'$) in place of (Q). A
+repair also profits, since it no longer expands the states of first key $B +
+k_m$ that the previous episode left in $U$, unless $B$ rises.
 
 ## 6.10 Benchmark {#sec-6-10}
 
@@ -2605,9 +2698,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:683-722]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L683-L722
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1198-1265]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1198-L1265
-[HDLPAStar.h:1443-1480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1443-L1480
-[HDLPAStar.h:949-961]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L949-L961
+[HDLPAStar.h:1040-1055]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1040-L1055
+[HDLPAStar.h:1104-1124]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1104-L1124
+[HDLPAStar.h:1536-1616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1536-L1616
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:186-235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L186-L235
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

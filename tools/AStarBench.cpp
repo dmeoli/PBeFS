@@ -198,7 +198,12 @@
  *     --freeze  all | parent   the rule of phase 1 of hdlpa (parent)
  *     --window  <first width of the window of hdlpa, -1 for none>
  *                                                      (that of HDLPAOptions)
- *     --rho , --gamma , --beta  <the policy of hdlpa>   (of HDLPAOptions)
+ *     --rho , --gamma , --beta , --kappa  <the policy of hdlpa>
+ *                                                      (of HDLPAOptions)
+ *     --ties    lpa | deep  the order of the overconsistent states of hdlpa
+ *                                                      (of HDLPAOptions)
+ *     --predictor uniform | bucket  the prediction of the repair of hdlpa
+ *                                                      (of HDLPAOptions)
  *     --square  <side of the square toggled per episode of lpaworld> (0)
  *     --changes <changes per episode of lpaworld, 0 for --change> (0)
  *     --where   any | near:<r> | far:<r>  where the --changes are drawn,
@@ -866,7 +871,8 @@ static void print_episode( const std::string & instance , int episode ,
            << st.rescans << ',' << st.remote_reads << ',' << st.phases << ','
            << st.restarts << ',' << st.delta << ',' << st.stored << ','
            << st.waits << ',' << st.seconds << ',' << st.merged << ','
-           << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << std::endl;
+           << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << ','
+           << st.aborts << std::endl;
  if( ! ok )
   throw( std::logic_error( "episode " + std::to_string( episode ) +
                            ": a cost other than that of A*" ) );
@@ -885,6 +891,15 @@ static HDLPAOptions hdlpa_options( void )
             : IncrementalOptions::Policy::adaptive;
  using F = IncrementalOptions::Freeze;
  o.freeze = opt[ "freeze" ] == "all" ? F::all : F::raised_parent;
+ if( opt[ "ties" ] != "default" )
+  o.ties = opt[ "ties" ] == "lpa" ? IncrementalOptions::Ties::lpa
+                                 : IncrementalOptions::Ties::deep;
+ if( opt[ "predictor" ] != "default" )
+  o.predictor = opt[ "predictor" ] == "uniform"
+                ? IncrementalOptions::Predictor::uniform
+                : IncrementalOptions::Predictor::bucket;
+ if( opt[ "kappa" ] != "default" )
+  o.kappa = std::stod( opt[ "kappa" ] );
  if( opt[ "window" ] != "default" )
   o.window = std::stod( opt[ "window" ] );
  if( opt[ "rho" ] != "default" )
@@ -1338,7 +1353,7 @@ int main( int argc , char * argv[] )
                  "policy,freeze,episode,status,cost,expanded,reexpanded,"
                  "under,generated,sent,messages,relaxes,invalidates,wakes,"
                  "rescans,remote_reads,phases,restarts,delta,stored,waits,"
-                 "seconds,merged,critical,astar_cost,ok"
+                 "seconds,merged,critical,astar_cost,ok,aborted"
               << std::endl;
    else
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"

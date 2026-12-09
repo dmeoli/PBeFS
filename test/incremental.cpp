@@ -1119,7 +1119,8 @@ static void check_unbatched_hd( Executor & ex , const std::string & rt )
 // one worker the expansions of LPA* within a tenth; the episode of the
 // count to infinity of the design, which ends; HD-D* Lite with a robot
 // that walks, and the restarts when a repair goes over its budget; both
-// attached to a grid whose cells change one at a time
+// attached to a grid whose cells change one at a time; the restarts with
+// the ties of A* against A*, the policy of before and the stop in phase 1
 
 template< class Executor >
 void test_hdlpa( const std::string & )
@@ -1454,6 +1455,76 @@ void test_hdlpa( const std::string & )
    }
   check( bad == 0 , "HD-D* Lite attached, the robot moved by TargetMoved, "
          + std::to_string( steps ) + " steps against A*, p 3" + rt );
+  }
+
+ // the order of the overconsistent states and the policy: with
+ // Ties::deep a restart of one worker expands at most the states of A*
+ // (its ties toward the larger g), fewer than with Ties::lpa on the
+ // gridworlds with blocked cells, and every episode has the cost of A*
+ // with the invariants audited, with the default policy (Ties::lpa,
+ // Predictor::uniform, beta 2, no prediction) and with the predictor by
+ // bucket, beta 1 and the stop in phase 1 (kappa) on 3 workers, whose
+ // stops are restarts
+ {
+  std::uint64_t ax = 0 , dx = 0 , bx = 0 , lx = 0 , aborts = 0 ,
+                restarts = 0;
+  int bad = 0;
+  for( int world = 0 ; world < 4 ; ++world )
+   for( int v = 0 ; v < 4 ; ++v ) {
+    std::mt19937_64 rng( 700 + std::uint64_t( world ) );
+    auto g = G::gridworld( 41 , world % 2 ? 0.25 : 0 , rng );
+    const StateHashDistribution< G > dist( g , 5 );
+    HDLPAOptions o;
+    o.audit = true;
+    o.threads = v < 2 ? 1 : 3;
+    o.ties = v == 1 ? IncrementalOptions::Ties::lpa
+                    : IncrementalOptions::Ties::deep;
+    if( v < 2 )
+     o.policy = P::restart;
+    if( v == 2 ) {
+     o.ties = IncrementalOptions::Ties::lpa;
+     o.predictor = IncrementalOptions::Predictor::uniform;
+     o.beta = 2;
+     o.gamma = HUGE_VAL;
+     }
+    if( v == 3 ) {
+     o.predictor = IncrementalOptions::Predictor::bucket;
+     o.beta = 1;
+     o.kappa = 0.5;
+     }
+    HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
+    Executor ex( o.threads );
+    h.set_executor( ex );
+    EventLog< G > log( g );
+    for( int e = 0 ; e <= 15 ; ++e ) {
+     if( e > 0 ) {
+      g.perturb( 0.03 , world % 2 ? 6 : 0 , rng );
+      h.take_events( log );
+      }
+     const auto x = h.solve();
+     bad += ! same_as_astar( g , x );
+     if( v == 0 ) {
+      ax += astar( g ).stats.expanded;
+      dx += x.stats.expanded;
+      if( world % 2 )
+       bx += x.stats.expanded;
+      }
+     if( ( v == 1 ) && ( world % 2 ) )
+      lx += x.stats.expanded;
+     aborts += x.stats.aborts;
+     restarts += x.stats.restarts;
+     bad += x.stats.aborts > x.stats.restarts;
+     }
+    }
+  check( bad == 0 , "HD-LPA* the ties and the policies, 256 episodes "
+                    "against A*" + rt );
+  check( ( 100 * dx <= 105 * ax ) && ( bx < lx ) , "HD-LPA* deep ties: "
+         "restarts of " + std::to_string( dx ) + " expansions, A* " +
+         std::to_string( ax ) + ", blocked cells " + std::to_string( bx ) +
+         ", with the ties of LPA* " + std::to_string( lx ) + rt );
+  check( ( aborts > 0 ) && ( restarts > aborts ) , "HD-LPA* stops in phase "
+         "1 and restarts (" + std::to_string( aborts ) + " of " +
+         std::to_string( restarts ) + ")" + rt );
   }
 
  // the 8-puzzle: a search from scratch, then one with no change

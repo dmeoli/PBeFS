@@ -60,7 +60,8 @@ ASB_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,open,'
                'status,cost,expanded,reexpanded,generated,duplicates,sent,'
                'messages,stored,LB,CO,seconds,weight,bound,paths,evaluated,'
                'iterations,LBstored,SO,estCO,estLB,sparsity,effesti,'
-               'chosen,layout,bytes,sent_bytes').split(',')
+               'chosen,layout,bytes,sent_bytes,bytes_nodes,bytes_closed,'
+               'bytes_open').split(',')
 PDB_COLUMNS = ('instance,heur,enc,compress,blank,reflect,algo,threads,status,'
                'cost,expanded,reexpanded,generated,seconds,dist,layout,sent,'
                'LB,CO').split(',')

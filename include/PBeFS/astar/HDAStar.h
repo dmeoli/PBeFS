@@ -378,11 +378,13 @@ class HDAStar {
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
    st.stored += x->f_pool.size();
-   st.bytes += x->f_pool.bytes() + x->f_table.bytes() +
-               x->f_open_peak * open_entry_bytes< Open >();
+   st.bytes_nodes += x->f_pool.bytes();
+   st.bytes_closed += x->f_table.bytes();
+   st.bytes_open += x->f_open_peak * open_entry_bytes< Open >();
    st.expanded_by.push_back( x->f_st.expanded );
    st.stored_by.push_back( x->f_pool.size() );
    }
+  st.bytes = st.bytes_nodes + st.bytes_closed + st.bytes_open;
   st.sent_bytes = st.sent * sizeof( Msg );
   sol.improvements = std::move( sh.improvements );
   // the node of least g of a state in CLOSED of the workers, once they
@@ -846,7 +848,11 @@ class HDAStar {
   Dist f_dist;                                  // its distribution
   OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< NodeT > f_pool;                     // its nodes
-  closed_table_t< NodeT , S > f_table{ 1024 , f_pool };  // its CLOSED list
+  // its CLOSED list, sized for the expected nodes of a worker, if any
+  closed_table_t< NodeT , S > f_table{
+   f_a.f_options.expected_nodes
+   ? closed_table_t< NodeT , S >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 , f_pool };
   Open f_open;                                  // its OPEN list
   std::size_t f_open_peak = 0;                  // the largest size of it
   std::vector< Msg > v_in;                      // the last inbox received

@@ -1368,6 +1368,8 @@ inline void check_plan( const PlanningD & d , const S & sol , int expected ,
 // [see search.cpp]
 void test_astar( const std::string & );
 void test_layout( const std::string & );
+void test_headroom( const std::string & );
+void test_headroom_limit( const std::string & );
 void test_open( void );
 void test_grid( void );
 void test_graph( void );

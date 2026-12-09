@@ -219,6 +219,104 @@ void test_layout( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// whether CLOSED of the nodes NodeT has places as many as the nodes need,
+// i.e., is the IndexNodeTable of ADS, whose places take 8 bytes (the sets
+// std and boost have one table for both places [see closed_table_t])
+
+template< class NodeT >
+static constexpr bool exact_closed =
+ ! std::is_same_v< closed_table_t< NodeT , ClosedSlots::index > ,
+                   closed_table_t< NodeT , ClosedSlots::wide > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the memory of A* on d: bytes the sum of the bytes of the nodes, of CLOSED
+// and of OPEN, those of the nodes as many as the nodes stored take; with
+// expected_nodes the nodes stored, the same cost and counts; with the
+// places of ADS, CLOSED at the end the first table of the growths by half
+// from 1024 places that holds the nodes at a load of at most 7 / 10, and
+// with expected_nodes built once for them, in slots_for( n ) places, the
+// least m >= 16 with 10 n <= 7 m
+
+template< class D >
+static void check_headroom( const D & d , const std::string & what )
+{
+ using NodeT = search_node_t< D >;
+ using Table = closed_table_t< NodeT , ClosedSlots::index >;
+ const auto a = astar( d );
+ const SearchStats & s = a.stats;
+ check( ( s.bytes == s.bytes_nodes + s.bytes_closed + s.bytes_open ) &&
+        ( s.bytes_nodes == s.stored * sizeof( NodeT ) ) &&
+        ( s.bytes_closed > 0 ) && ( s.bytes_open > 0 ) ,
+        what + ": the bytes of the nodes, of CLOSED and of OPEN" );
+ SearchOptions o;
+ o.expected_nodes = s.stored;
+ const auto e = astar( d , OpenKind::automatic , o );
+ check( ( e.cost == a.cost ) && ( e.stats.expanded == s.expanded ) &&
+        ( e.stats.generated == s.generated ) &&
+        ( e.stats.duplicates == s.duplicates ) &&
+        ( e.stats.stored == s.stored ) &&
+        ( e.stats.bytes_nodes == s.bytes_nodes ) &&
+        ( e.stats.bytes_open == s.bytes_open ) ,
+        what + ": the same search with expected_nodes" );
+ if constexpr( exact_closed< NodeT > ) {
+  std::size_t m = 1024;
+  while( s.stored * 10 > m * 7 )
+   m += m / 2;
+  const std::size_t x = Table::slots_for( s.stored );
+  check( s.bytes_closed == 8 * m ,
+         what + ": CLOSED grown by half from 1024 places" );
+  check( ( x == std::max( std::size_t( 16 ) , ( 10 * s.stored + 6 ) / 7 ) ) &&
+         ( e.stats.bytes_closed == 8 * x ) &&
+         ( e.stats.bytes_closed <= s.bytes_closed ) ,
+         what + ": CLOSED built once for the nodes, at the load 7 / 10" );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+void test_headroom( const std::string & data )
+{
+ const auto inst = korf( data );
+ for( int id : easy_korf ) {
+  const FifteenPuzzle d( inst[ id - 1 ].board );
+  check_headroom( d , "Korf #" + std::to_string( id ) );
+  }
+ for( unsigned seed = 1 ; seed <= 3 ; ++seed ) {
+  const auto m = GridMap::random( 400 , 300 , 0.25 , seed );
+  check_headroom( Grid< 8 >( m , 0 , 299 , 399 , 299 ) ,
+                  "grid seed " + std::to_string( seed ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// A* with expected_nodes 0.7 * 2^27 + 1: with the places of ADS, CLOSED is
+// built with 2^27 + 1 places of 8 bytes, 1 GiB of address space (untouched
+// but by the probes), where the least power of 2 above 10 n / 7 places,
+// 2^28, took 2 GiB; the test PBeFS.headroom-ulimit runs the case under
+// ulimit -v 1600000 (KiB), where the power of 2 throws std::bad_alloc. The
+// same cost and counts as without expected_nodes. With the sets std and
+// boost, whose tables write their buckets, the case only checks that.
+
+void test_headroom_limit( const std::string & data )
+{
+ const auto inst = korf( data );
+ const FifteenPuzzle d( inst[ easy_korf[ 0 ] - 1 ].board );
+ using NodeT = search_node_t< FifteenPuzzle >;
+ const std::size_t n = 93952410;                // 0.7 * 2^27 + 1
+ SearchOptions o;
+ o.expected_nodes = exact_closed< NodeT > ? n : 0;
+ const auto a = astar( d );
+ const auto e = astar( d , OpenKind::automatic , o );
+ check( ( e.cost == a.cost ) && ( e.stats.expanded == a.stats.expanded ) &&
+        ( e.stats.stored == a.stats.stored ) &&
+        ( ( ! exact_closed< NodeT > ) ||
+          ( e.stats.bytes_closed ==
+            8 * ( ( std::size_t( 1 ) << 27 ) + 1 ) ) ) ,
+        "Korf #" + std::to_string( easy_korf[ 0 ] ) +
+        ": CLOSED for 0.7 * 2^27 + 1 nodes in 2^27 + 1 places" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // both OPEN lists against an ordered set on random pushes and pops: the
 // least f moving back below the f of the last pop, as in a worker of HDA*,
 // and the values of g below and above D = 256, the bound between the dense

@@ -16,6 +16,8 @@
 # the sequential A*
 astar               -         both OPEN lists on the 8-puzzle and the 15-puzzle
 layout              -         compact and wide nodes and CLOSED, same counts
+headroom            -         bytes of nodes, CLOSED, OPEN; growth of CLOSED
+headroom-limit      -         CLOSED of 0.7 2^27 + 1 nodes in 1 GiB, ulimit -v
 open                -         both OPEN lists against an ordered set
 grid                -         random grids with 4 and 8 moves, against Dijkstra
 idastar             -         IDA* against A* and the exact distances

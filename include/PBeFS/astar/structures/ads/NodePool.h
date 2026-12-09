@@ -5,7 +5,13 @@
  * Header file for the class template NodePool of the set of data structures
  * of ADS [see Structures.h], the arena the nodes of A* are allocated from,
  * on the Arena of ADS, on huge pages; Node.h includes it in place of its
- * own.
+ * own. The arena grows by chunks that never move, so that a growth copies
+ * no node; a chunk takes 16 MB at least by default, since the allocator of
+ * huge pages may add up to a huge page of 2 MB to align it and round it up
+ * to whole ones, address space that a limit on it (ulimit -v) counts
+ * although no page of it is touched, which is thus at most a quarter of
+ * the chunk (an eighth if the chunk is a whole number of huge pages)
+ * instead of as much as the chunk itself.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -24,6 +30,10 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+#include <algorithm>
+
+#include <bit>
 
 #include <cstddef>
 
@@ -51,14 +61,30 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
 
  public:
 
- /// constructor, taking the number of nodes of a chunk
+ /// the nodes of a chunk by default: the least power of 2, at least
+ /// \f$ 2^{16} \f$, whose chunk takes 16 MB at least [see the file]
 
- explicit NodePool( std::size_t chunk = std::size_t( 1 ) << 16 )
+ [[nodiscard]] static constexpr std::size_t default_chunk( void ) noexcept {
+  return( std::bit_ceil( std::max( std::size_t( 1 ) << 16 ,
+                                   ( ( std::size_t( 1 ) << 24 ) +
+                                     sizeof( NodeT ) - 1 ) /
+                                   sizeof( NodeT ) ) ) );
+  }
+
+ /// constructor, taking the number of nodes of a chunk, a power of 2 (the
+ /// node of an index is then found by a shift and a mask)
+
+ explicit NodePool( std::size_t chunk = default_chunk() )
   : ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > >( chunk ) {}
 
  /// returns a new (value-initialized) node, whose address never changes
 
  [[nodiscard]] NodeT * allocate( void ) { return( this->make() ); }
+
+ /// the memory of the nodes allocated so far, in bytes (the chunks apart,
+ /// as with the other sets)
+
+ [[nodiscard]] std::size_t bytes( void ) const { return( this->usedBytes() ); }
 
  /// the node allocated i-th, from 0: the store of the places of 8 bytes of
  /// IndexNodeTable [see NodeTable.h]

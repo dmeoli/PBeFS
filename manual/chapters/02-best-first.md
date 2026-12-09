@@ -965,12 +965,14 @@ counters measure the memory in bytes rather than in nodes: `bytes`, written by
 `AStar` and `HDAStar`, adds the bytes of the arena of the nodes, those of
 CLOSED and those of the entries of OPEN at the largest size that OPEN reached,
 an entry taking the bytes that `open_entry_bytes` gives for the OPEN list
-(those of an `OpenEntry` unless the list states its own), and `sent_bytes`,
-written by `HDAStar`, adds the bytes of the nodes sent to another worker
-([Chapter 9](09-hash-distributed.md#ch-9)). For `AStar`,
-`sent` and `messages` are 0, and the two vectors have the single entries
-`expanded` and `stored`. We first prove that Algorithm 2.3, from which these
-counters are read, is Algorithm 2.2, and then the relations between them.
+(those of an `OpenEntry` unless the list states its own), and gives the three
+apart in `bytes_nodes`, `bytes_closed` and `bytes_open` (since the next
+release), and `sent_bytes`, written by `HDAStar`, adds the bytes of the nodes
+sent to another worker ([Chapter 9](09-hash-distributed.md#ch-9)). For
+`AStar`, `sent` and `messages` are 0, and the two vectors have the single
+entries `expanded` and `stored`. We first prove that Algorithm 2.3, from
+which these counters are read, is Algorithm 2.2, and then the relations
+between them.
 
 <a id="prop-2-17"></a>**Proposition 2.17** (Algorithm 2.3 is Algorithm
 2.2). Let both algorithms run with the same OPEN list and the domain

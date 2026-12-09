@@ -1121,8 +1121,9 @@ cache misses (the parallel searches do the same with the batches they receive
 and with the successors they keep), and the bucket queue prefetches at each
 pop the node of the next entry, whose test of staleness would otherwise miss
 the cache too. The counter `bytes` of a solution is the memory of the nodes, of
-CLOSED and of OPEN at its largest, and `sent_bytes` that of the messages of
-HDA*.
+CLOSED and of OPEN at its largest, which `bytes_nodes`, `bytes_closed` and
+`bytes_open` give apart (the last three columns of `AStarBench`), and
+`sent_bytes` that of the messages of HDA*.
 
 When ADS is built with [Boost](https://www.boost.org/), the table stays that of
 ADS (`ADS_POINTERTABLE_BOOST=0`), since `boost::unordered_flat_set` cannot be

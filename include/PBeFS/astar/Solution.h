@@ -110,7 +110,11 @@ struct SearchStats {
  std::vector< std::uint64_t > stored_by;    ///< nodes stored by each worker
  std::uint64_t bytes = 0;         ///< bytes of the nodes, of CLOSED and of
                                   ///< OPEN at their largest, counted by
-                                  ///< AStar and HDAStar [see AStar]
+                                  ///< AStar and HDAStar [see AStar]: the
+                                  ///< sum of the three below
+ std::uint64_t bytes_nodes = 0;   ///< of them, those of the nodes
+ std::uint64_t bytes_closed = 0;  ///< of them, those of the places of CLOSED
+ std::uint64_t bytes_open = 0;    ///< of them, those of OPEN at its largest
  std::uint64_t sent_bytes = 0;    ///< bytes of the nodes sent, counted by
                                   ///< HDAStar
 
@@ -201,10 +205,12 @@ struct SearchOptions {
  std::size_t node_limit = 0;
 
  /// the number of nodes the search is expected to store (0 = unknown): the
- /// closed list is sized for them at the start, instead of being doubled
- /// (and rehashed) as it fills, by the searches with a closed list of their
- /// own that read it (AStar, the bidirectional and the greedy searches and
- /// most of the others)
+ /// closed list is sized for them at the start, at the load 7 / 10 with the
+ /// structures of ADS, instead of being grown (and rehashed) as it fills,
+ /// by the searches with a closed list of their own that read it (AStar,
+ /// the bidirectional and the greedy searches and most of the others; in
+ /// HDAStar, the nodes of each worker); a search that stores no more nodes
+ /// never holds the places of two tables at once
  std::size_t expected_nodes = 0;
 
  /// the weight \f$ w \geq 1 \f$ of the heuristic: OPEN is ordered by

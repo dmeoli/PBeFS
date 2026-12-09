@@ -177,6 +177,7 @@ using PBeFS_di_unipi_it::BackwardOperatorDomain;
 using PBeFS_di_unipi_it::BatchHeuristicDomain;
 using PBeFS_di_unipi_it::BidirectionalDomain;
 using PBeFS_di_unipi_it::CheapHeuristicDomain;
+using PBeFS_di_unipi_it::ConsistencyDomain;
 using PBeFS_di_unipi_it::CostChanges;
 using PBeFS_di_unipi_it::DeadEndDomain;
 using PBeFS_di_unipi_it::DeferredDomain;
@@ -549,6 +550,8 @@ using PBeFS_di_unipi_it::Planning;
 using PBeFS_di_unipi_it::PlanningBase;
 using PBeFS_di_unipi_it::PlanningHeuristic;
 using PBeFS_di_unipi_it::PlanningOptions;
+using PBeFS_di_unipi_it::PlanningSymmetry;
+using PBeFS_di_unipi_it::find_symmetries;
 using PBeFS_di_unipi_it::planning_heuristic;
 
 // astar/PotentialSearch.h

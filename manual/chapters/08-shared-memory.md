@@ -1593,7 +1593,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:679`][Domain.h:679]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:694`][Domain.h:694]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1603,11 +1603,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:695`][Domain.h:695]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:710`][Domain.h:710]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:711`][Domain.h:711]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:726`][Domain.h:726]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2260,9 +2260,9 @@ and whose bounds do not exceed $C^*$.
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L284
 [Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
-[Domain.h:679]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L679
-[Domain.h:695]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L695
-[Domain.h:711]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L711
+[Domain.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L694
+[Domain.h:710]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L710
+[Domain.h:726]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L726
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
 [EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L246
 [EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L262-L271

@@ -601,6 +601,21 @@ concept DeadEndDomain = Domain< D > &&
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain that tells whether its heuristic may be taken as consistent
+/** consistent_heuristic() is false if \f$ h( s ) > c( s , t ) + h( t ) \f$
+ * may hold on an edge of the graph that the searches see, and the domain
+ * asks the searches not to rely on the consistency. The searches
+ * that would drop the duplicates [see SearchOptions::drop_duplicates]
+ * reopen them instead, as with the weight 1, since the dropping keeps the
+ * bound \f$ w C^* \f$ only with a consistent heuristic [see Weight]; a
+ * Domain that is not a ConsistencyDomain is taken as consistent. */
+
+template< class D >
+concept ConsistencyDomain = Domain< D > && requires( const D & d ) {
+ { d.consistent_heuristic() } -> std::convertible_to< bool >;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a Domain with a cheap admissible heuristic besides its own
 /** cheap_heuristic( s ) is a lower bound on the cost from s to a goal,
  * meant to be much cheaper to compute than heuristic( s ) (and weaker);

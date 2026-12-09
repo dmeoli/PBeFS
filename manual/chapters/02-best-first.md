@@ -903,7 +903,7 @@ op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:759`][Domain.h:759]) calls this form when the
+`for_each_child` ([`Domain.h:774`][Domain.h:774]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -2579,7 +2579,7 @@ a path that is not optimal.
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:158]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L158
 [Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
-[Domain.h:759]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L759
+[Domain.h:774]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L774
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h

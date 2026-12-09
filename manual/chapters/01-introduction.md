@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:759`][Domain.h:759]). Its argument
+template `for_each_child` ([`Domain.h:774`][Domain.h:774]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:329`][Domain.h:329]) is the operator
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:736`][Domain.h:736]), which is an empty type when `D` is not
+([`Domain.h:751`][Domain.h:751]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -736,6 +736,7 @@ the chapter that describes each one.
 | `DeferredOperatorDomain` | `for_each_successor_state( s , op , f )` | the same, skipping the move back ([§2.9](02-best-first.md#sec-2-9)) |
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
+| `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `RelevantFeatureDomain` | `for_each_relevant_feature( s , f )` | BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `DistanceDomain` | `distance( s )` | the focal searches ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
@@ -816,7 +817,12 @@ We now describe them in the order of the table.
   A `CheapHeuristicDomain` gives by `cheap_heuristic( s )` a second
   admissible heuristic, weaker and cheaper than `heuristic( s )`, by which
   the lazy A$^*$ orders a state until it selects it
-  ([§2.3](02-best-first.md#sec-2-3); since the next release).
+  ([§2.3](02-best-first.md#sec-2-3); since the next release). A
+  `ConsistencyDomain` tells by `consistent_heuristic()` whether the searches
+  may take its heuristic as consistent; if not, those that would drop the
+  duplicates reopen them ([Chapter 6](06-bounded-suboptimal.md#ch-6);
+  since the next release). A domain that is not a `ConsistencyDomain` is
+  taken as consistent.
 *  `GoalFeatureDomain` is a `FeatureDomain` whose goal is a conjunction of
   features, enumerated by `for_each_goal_feature( f )`: a state is a goal if
   and only if it has all of them. The serialized width search achieves them one
@@ -1450,8 +1456,8 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L329
 [Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
 [Domain.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L417
-[Domain.h:736]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L736
-[Domain.h:759]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L759
+[Domain.h:751]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L751
+[Domain.h:774]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L774
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L155
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

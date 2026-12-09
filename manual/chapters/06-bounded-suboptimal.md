@@ -167,7 +167,7 @@ duplicate).
 
 The class `Weight` is built from the weight and the two modes, or from the
 `SearchOptions`; we quote its declarations (the bodies are
-in [`Weight.h:104-302`][Weight.h:104-302]):
+in [`Weight.h:109-318`][Weight.h:109-318]):
 
 ```cpp
 template< class Cost > class Weight {
@@ -199,7 +199,7 @@ to be rounded, and a rounding could change the order of two nodes or the
 outcome of a test. Hence, the weight is the exact fraction $w = a / b$ with the
 least $b \le 10^4$ such that $w b$ is an integer (to a relative tolerance of
 $10^{-9}$), or $\lfloor 10^4 w \rfloor / 10^4$ if there is none
-([`Weight.h:114-124`][Weight.h:114-124]), and the key of a node is the integer
+([`Weight.h:119-129`][Weight.h:119-129]), and the key of a node is the integer
 $b g + a h$. The weight that the search uses, `value()` $= a / b$, is the given
 one when the latter is a fraction with a denominator up to $10^4$ (e.g., 1.5 is
 $3 / 2$ and 1.1 is $11 / 10$), and otherwise slightly smaller than it; in both
@@ -222,14 +222,14 @@ reached with $g = g^*$, is at least $k$, then $C^* \ge$ `key_lower_bound( k )`.
 
 *Proof.* (i) $b g + a h = b (g + (a / b) h) = b f'$, and $b > 0$. (ii) `scale(
 z )` is $b z$, and $b f' < b z$ if and only if $f' < z$; an anytime search
-tests only that the key is finite ([`Weight.h:173-175`][Weight.h:173-175]).
+tests only that the key is finite ([`Weight.h:189-191`][Weight.h:189-191]).
 (iii) Without duplicate dropping the test is $a (g + h) \ge b z$ in 64-bit
 arithmetic, i.e., $(a / b) f \ge z$; with it, the key is compared with $b z$ as
 in (ii); the other modes test $g + h \ge z$
-([`Weight.h:181-202`][Weight.h:181-202]). (iv) The test $b (g_{\mathrm{old}} -
+([`Weight.h:197-218`][Weight.h:197-218]). (iv) The test $b (g_{\mathrm{old}} -
 g) > (a - b)(h(u) - h(v))$ is the stated one multiplied by $b > 0$, and the
 heuristic of $u$ is computed only in this case
-([`Weight.h:211-223`][Weight.h:211-223]), since the parent may be far away
+([`Weight.h:227-239`][Weight.h:227-239]), since the parent may be far away
 (another worker, in HDA$^*$ over MPI). (v) `times( f )` is $\lfloor a f / b
 \rfloor$, and an integer is at most $w f$ if and only if it is at most its
 floor. (vi) $c \le w C^* = a C^* / b$ gives $C^* \ge b c / a$, and since $C^*$
@@ -239,7 +239,7 @@ with $g = g^*$ has the key $b g^* + a h \le a (g^* + h) \le a C^*$, since $b
 \rceil$ as in (vi). $\square$
 
 The searches are written once over the rules, as templates of the weight. Its
-variant `UnitWeight< Cost >` ([`Weight.h:316-346`][Weight.h:316-346]) has the
+variant `UnitWeight< Cost >` ([`Weight.h:332-362`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
@@ -400,6 +400,13 @@ dropping and an inconsistent heuristic in any order of expansion; with such a
 heuristic, one should not use the option `drop_duplicates`. (The test
 `weighted` runs it on one inconsistent instance, that of the test `reopen`
 of [Chapter 2](02-best-first.md#ch-2), on which the bound happens to hold.)
+This holds also for an admissible heuristic that is not consistent, such as
+LM-cut ([Chapter 16](16-planning.md#ch-16)). A domain that knows its
+heuristic not to be consistent may say so as a `ConsistencyDomain`
+([§1.5](01-introduction.md#sec-1-5)), and then the `Weight` built from it
+and from the options does not drop the duplicates, so that A$^*$, SPA$^*$,
+MQA$^*$, the farm, HDA$^*$ and Safe PBNF reopen them and keep the bound
+(since the next release).
 With a consistent heuristic one has $h(u) - h(v) \le c(u, v)$, and the budget
 is at most $(w - 1) c(u, v)$. This is the budget of the weak duplicate dropping
 of Burns et al. ([[3]](Z-bibliography.md#ref-3), section 5.2, Theorem 5), which
@@ -2764,9 +2771,9 @@ heuristic is computed once per state stored.
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h
-[Weight.h:104-302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L104-L302
-[Weight.h:114-124]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L114-L124
-[Weight.h:173-175]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L173-L175
-[Weight.h:181-202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L181-L202
-[Weight.h:211-223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L211-L223
-[Weight.h:316-346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L316-L346
+[Weight.h:109-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L109-L318
+[Weight.h:119-129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L119-L129
+[Weight.h:189-191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L189-L191
+[Weight.h:197-218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L197-L218
+[Weight.h:227-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L227-L239
+[Weight.h:332-362]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L332-L362

@@ -146,7 +146,7 @@ class MQAStar {
  /// constructor, taking the Domain (which must outlive the MQAStar)
 
  explicit MQAStar( const D & domain , const ParallelOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   f_options.normalize();
   }
 

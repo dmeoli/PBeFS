@@ -1456,7 +1456,12 @@ only those of the applicable operators of a strong stubborn set of it
 [[218]](#ref-218), [[219]](#ref-219), computed from the facts as Röger et al.
 do [[220]](#ref-220), which every optimal search keeps optimal; the pruning is
 given up if, after the first 1000 states, it has removed at most 20% of the
-applicable operators.
+applicable operators. With `symmetries`, the states are the canonical ones of
+their orbits under the structural symmetries of the task [[225]](#ref-225),
+given or found by bliss [[227]](#ref-227), computed greedily as Pochter et
+al. do [[223]](#ref-223), and the plan of the real task is rebuilt by the
+trace-forward of Domshlak et al. [[224]](#ref-224); this orbit space search
+is optimal, also with the stubborn sets [[226]](#ref-226).
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:
@@ -1550,6 +1555,12 @@ where the following options apply.
   `PBEFS_FETCH_SYLVAN` is `OFF`, downloaded at the commit
   `PBEFS_SYLVAN_COMMIT`, which needs CMake 3.23; the makefiles take it
   installed in `SYLVAN_ROOT`.
+- `PBEFS_WITH_BLISS` (`ON`) compiles into the library
+  [bliss](https://users.aalto.fi/~tjunttil/bliss/) 0.77, which finds the
+  symmetries of the planning tasks, from its sources in `BLISS_ROOT` or else
+  downloaded and checked against `PBEFS_BLISS_SHA256`; without it,
+  `find_symmetries()` throws and the symmetries are given by hand. The
+  makefiles compile it if its sources are in `BLISS_ROOT`.
 - `PBEFS_BUILD_TESTS`, `PBEFS_BUILD_EXAMPLES` and `PBEFS_BUILD_TOOLS` (`ON`
   only when PBeFS is the top-level project) build the tests, the examples and
   the benchmark.
@@ -2391,3 +2402,13 @@ at the University of Pisa.
 <a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
 
 <a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.
+
+<a id="ref-223"></a>[223] N. Pochter, A. Zohar and J. S. Rosenschein, [*Exploiting problem symmetries in state-based planners*](https://doi.org/10.1609/aaai.v25i1.8014), Proceedings of the AAAI Conference on Artificial Intelligence 25, 1004-1009, 2011.
+
+<a id="ref-224"></a>[224] C. Domshlak, M. Katz and A. Shleyfman, [*Enhanced symmetry breaking in cost-optimal planning as forward search*](https://doi.org/10.1609/icaps.v22i1.13531), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 22, 343-347, 2012.
+
+<a id="ref-225"></a>[225] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
+
+<a id="ref-226"></a>[226] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
+
+<a id="ref-227"></a>[227] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.

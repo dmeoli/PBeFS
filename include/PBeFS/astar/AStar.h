@@ -253,7 +253,7 @@ class AStar {
  /// constructor, taking the Domain (which must outlive the AStar)
 
  explicit AStar( const D & domain , const SearchOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   if( f_w.anytime() )
    throw( std::invalid_argument( "AStar: the anytime search is "
                                  "AnytimeAStar" ) );

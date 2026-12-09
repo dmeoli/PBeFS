@@ -8,8 +8,11 @@
  * ExplicitAbstraction, the goal distances of an abstraction under a cost
  * function with general costs, its saturated cost function, the saturated
  * cost partitioning of an order, the greedy and the random orders, the
- * store CostPartitionStore of the tables of many orders, and the Domain
- * CostPartitionDomain, which searches with their maximum.
+ * projections of a FactoredDomain and their maps (ProjectionMap,
+ * ProjectionMaps), the store CostPartitionStore of the tables of many
+ * orders, DiverseOrders, which adds to a store only the orders that raise
+ * its value on some sample state, and the Domain CostPartitionDomain,
+ * which searches with their maximum.
  *
  * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
  * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
@@ -370,6 +373,13 @@ class ExplicitAbstraction {
   return( f_map( s ) );
   }
 
+ /// the map, which may be copied and kept after the abstraction is gone
+ /// (e.g., once its tables are computed)
+
+ [[nodiscard]] const map_type & map( void ) const noexcept {
+  return( f_map );
+  }
+
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
@@ -429,13 +439,167 @@ struct ProjectionOptions {
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the projection of the FactoredDomain d on the variables pattern
+/// the map of the projection of the FactoredDomain D on a pattern
 /** The abstract state of s is \f$ \sum_j s[ v_j ] \prod_{i < j} | D_{v_i} |
- * \f$, \f$ v_0 , v_1 , \ldots \f$ being the variables of pattern in their
- * order; the labels are the operators of d. An operator with no effect on
- * the pattern is irrelevant; one with an effect has a transition from each
- * abstract state that satisfies its precondition restricted to the
- * pattern, to the state that its effects restricted to the pattern give,
+ * \f$, \f$ v_0 , v_1 , \ldots \f$ being the variables of the pattern in
+ * their order: the numbering of projection(), which uses this map. It
+ * refers to d, which must outlive it, and needs nothing of the
+ * transitions, which may then be freed while the tables are kept. */
+
+template< FactoredDomain D >
+class ProjectionMap {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// the map of the projection of d on pattern
+ /** Throws std::invalid_argument if a variable of pattern is out of range
+  * or twice, or if the abstract states would be more than max_states (and
+  * than \f$ 2^{32} - 1 \f$). */
+
+ ProjectionMap( const D & d , std::vector< std::uint32_t > pattern ,
+                std::uint64_t max_states = std::uint64_t( 1 ) << 26 )
+  : p_d( &d ) , v_pattern( std::move( pattern ) ) ,
+    v_mult( v_pattern.size() ) , v_range( v_pattern.size() ) {
+  const std::size_t nv = d.num_variables();
+  std::vector< char > seen( nv , 0 );
+  for( std::size_t j = 0 ; j < v_pattern.size() ; ++j ) {
+   const std::uint32_t v = v_pattern[ j ];
+   if( ( v >= nv ) || seen[ v ] )
+    throw( std::invalid_argument( "projection: bad pattern" ) );
+   seen[ v ] = 1;
+   v_range[ j ] = std::uint32_t( d.range( v ) );
+   v_mult[ j ] = f_size;
+   if( ( v_range[ j ] == 0 ) ||
+       ( f_size > std::min< std::uint64_t >( max_states , 0xFFFFFFFFu ) /
+                  v_range[ j ] ) )
+    throw( std::invalid_argument( "projection: too many states" ) );
+   f_size *= v_range[ j ];
+   }
+  }
+
+/*-------------------------------- THE MAP ---------------------------------*/
+ /// the number of the abstract states
+
+ [[nodiscard]] std::uint64_t size( void ) const noexcept { return( f_size ); }
+
+ /// the variables of the pattern
+
+ [[nodiscard]] const std::vector< std::uint32_t > & pattern( void ) const
+  noexcept { return( v_pattern ); }
+
+ /// \f$ \prod_{i < j} | D_{v_i} | \f$, by position j in the pattern
+
+ [[nodiscard]] const std::vector< std::uint64_t > & multipliers( void ) const
+  noexcept { return( v_mult ); }
+
+ /// \f$ | D_{v_j} | \f$, by position j in the pattern
+
+ [[nodiscard]] const std::vector< std::uint32_t > & ranges( void ) const
+  noexcept { return( v_range ); }
+
+ /// the abstract state of s
+
+ [[nodiscard]] std::uint64_t operator()( const typename D::state_type & s )
+  const {
+  std::uint64_t a = 0;
+  for( std::size_t j = 0 ; j < v_pattern.size() ; ++j )
+   a += std::uint64_t( p_d->value( s , v_pattern[ j ] ) ) * v_mult[ j ];
+  return( a );
+  }
+
+ /// the abstract state of the state whose values are x [see
+ /// factored_values()]
+
+ [[nodiscard]] std::uint64_t of_values( std::span< const std::uint32_t > x )
+  const noexcept {
+  std::uint64_t a = 0;
+  for( std::size_t j = 0 ; j < v_pattern.size() ; ++j )
+   a += std::uint64_t( x[ v_pattern[ j ] ] ) * v_mult[ j ];
+  return( a );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ const D * p_d;                                 ///< the Domain
+ std::vector< std::uint32_t > v_pattern;        ///< the variables
+ std::vector< std::uint64_t > v_mult;           ///< the multipliers
+ std::vector< std::uint32_t > v_range;          ///< the ranges
+ std::uint64_t f_size = 1;                      ///< the abstract states
+
+ };  // end( class( ProjectionMap ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the maps of the projections of the FactoredDomain D on many patterns,
+/// computed together
+/** operator()( s , r ) reads the values of s once [see factored_values()]
+ * and writes the abstract state of each pattern into r: the batch map of
+ * a CostPartitionStore over projections. It refers to d, which must
+ * outlive it. */
+
+template< FactoredDomain D >
+class ProjectionMaps {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// the maps of the projections of d on patterns [see ProjectionMap]
+
+ ProjectionMaps( const D & d ,
+                 const std::vector< std::vector< std::uint32_t > > & patterns ,
+                 std::uint64_t max_states = std::uint64_t( 1 ) << 26 )
+  : p_d( &d ) {
+  for( const auto & p : patterns )
+   v_maps.emplace_back( d , p , max_states );
+  }
+
+ /// the maps one by one
+
+ [[nodiscard]] const std::vector< ProjectionMap< D > > & maps( void ) const
+  noexcept { return( v_maps ); }
+
+ /// the numbers of the abstract states, one per pattern
+
+ [[nodiscard]] std::vector< std::uint64_t > sizes( void ) const {
+  std::vector< std::uint64_t > n;
+  for( const auto & m : v_maps )
+   n.push_back( m.size() );
+  return( n );
+  }
+
+ /// writes into r[ i ] the abstract state of s in the pattern i
+
+ void operator()( const typename D::state_type & s ,
+                  std::span< std::uint64_t > r ) const {
+  thread_local std::vector< std::uint32_t > x;
+  x.resize( p_d->num_variables() );
+  factored_values( *p_d , s , std::span< std::uint32_t >( x ) );
+  for( std::size_t i = 0 ; i < v_maps.size() ; ++i )
+   r[ i ] = v_maps[ i ].of_values( std::span< const std::uint32_t >( x ) );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ const D * p_d;                                 ///< the Domain
+ std::vector< ProjectionMap< D > > v_maps;      ///< by pattern
+
+ };  // end( class( ProjectionMaps ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the projection of the FactoredDomain d on the variables pattern
+/** The abstract state of s is that of ProjectionMap( d , pattern ), whose
+ * map the abstraction keeps; the labels are the operators of d. An
+ * operator with no effect on the pattern is irrelevant; one with an
+ * effect has a transition from each abstract state that satisfies its
+ * precondition restricted to the pattern, to the state that its effects
+ * restricted to the pattern give,
  * a self-loop if they change nothing; an effect on v with no precondition
  * on v gives a transition from every value of v. The goals are the
  * abstract states that satisfy the goal restricted to the pattern.
@@ -461,24 +625,14 @@ template< FactoredDomain D >
  using State = typename D::state_type;
  if( has_conditional_effects( d ) )
   throw( std::invalid_argument( "projection: conditional effects" ) );
+ const ProjectionMap< D > map( d , pattern , options.max_states );
  const std::size_t nv = d.num_variables() , k = pattern.size();
+ const std::vector< std::uint64_t > & mult = map.multipliers();
+ const std::vector< std::uint32_t > & range = map.ranges();
+ const std::uint64_t n = map.size();
  std::vector< int > where( nv , -1 );
- std::vector< std::uint64_t > mult( k );
- std::vector< std::uint32_t > range( k );
- std::uint64_t n = 1;
- for( std::size_t j = 0 ; j < k ; ++j ) {
-  const std::uint32_t v = pattern[ j ];
-  if( ( v >= nv ) || ( where[ v ] >= 0 ) )
-   throw( std::invalid_argument( "projection: bad pattern" ) );
-  where[ v ] = int( j );
-  range[ j ] = std::uint32_t( d.range( v ) );
-  mult[ j ] = n;
-  if( ( range[ j ] == 0 ) ||
-      ( n > std::min< std::uint64_t >( options.max_states ,
-                                       0xFFFFFFFFu ) / range[ j ] ) )
-   throw( std::invalid_argument( "projection: too many states" ) );
-  n *= range[ j ];
-  }
+ for( std::size_t j = 0 ; j < k ; ++j )
+  where[ pattern[ j ] ] = int( j );
  auto digit = [ & ]( std::uint64_t a , std::size_t j ) {
   return( std::uint32_t( ( a / mult[ j ] ) % range[ j ] ) );
   };
@@ -540,14 +694,6 @@ template< FactoredDomain D >
   if( ( v < nv ) && ( where[ v ] >= 0 ) )
    goal[ std::size_t( where[ v ] ) ] = x;
   } );
- // the map
- std::vector< std::uint32_t > pat( pattern );
- auto map = [ & d , pat , mult ]( const State & s ) {
-  std::uint64_t a = 0;
-  for( std::size_t j = 0 ; j < pat.size() ; ++j )
-   a += std::uint64_t( d.value( s , pat[ j ] ) ) * mult[ j ];
-  return( a );
-  };
  if( options.reachable_only ) {
   std::vector< std::vector< std::uint32_t > > succ( n );
   for( const auto & t : tr )
@@ -585,7 +731,7 @@ template< FactoredDomain D >
  return( ExplicitAbstraction< State >( std::uint32_t( n ) ,
                                        std::move( goals ) , tr ,
                                        std::uint32_t( no ) , irrelevant ,
-                                       std::move( map ) ) );
+                                       map ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -874,7 +1020,9 @@ template< LabelledSpace S >
 /// the tables of the cost partitionings of several orders over the same
 /// abstractions, and the maximum of their sums
 /** The store holds m abstractions, each by its number of abstract states
- * and its map from the states of type State, and the orders added by
+ * and its map from the states of type State (or one batch map for all of
+ * them, e.g., ProjectionMaps, which reads the values of a state once),
+ * and the orders added by
  * add_order(): an order is a table of 32-bit entries per abstraction
  * (empty if the order does not use it), the entries being the goal
  * distances times its scale. The value of an order at s is
@@ -900,6 +1048,11 @@ class CostPartitionStore {
  /// the map of an abstraction
  using map_type = std::function< std::uint64_t( const State & ) >;
 
+ /// the maps of all the abstractions at once: writes into r[ i ] the
+ /// abstract state of s in the abstraction i [e.g., ProjectionMaps]
+ using batch_type = std::function< void( const State & ,
+                                         std::span< std::uint64_t > ) >;
+
 /*------------------------------ CONSTRUCTORS ------------------------------*/
  /// the store of the abstractions with the numbers of states sizes and
  /// the maps maps; integral tells that the costs of the Domain are
@@ -912,6 +1065,19 @@ class CostPartitionStore {
     f_integral( integral ) {
   if( v_sizes.size() != v_maps.size() )
    throw( std::invalid_argument( "CostPartitionStore: one map per size" ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the store of the abstractions with the numbers of states sizes, all
+ /// mapped at once by batch (e.g., the projections of a FactoredDomain by
+ /// ProjectionMaps, which reads the values of a state once)
+
+ CostPartitionStore( std::vector< std::uint64_t > sizes , batch_type batch ,
+                     bool integral = true )
+  : v_sizes( std::move( sizes ) ) , f_batch( std::move( batch ) ) ,
+    f_integral( integral ) {
+  if( ! f_batch )
+   throw( std::invalid_argument( "CostPartitionStore: no batch map" ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -993,6 +1159,12 @@ class CostPartitionStore {
   return( v_sizes.size() );
   }
 
+ /// the number of the states of the abstraction i
+
+ [[nodiscard]] std::uint64_t size( std::size_t i ) const {
+  return( v_sizes[ i ] );
+  }
+
  /// the number of the orders added so far
 
  [[nodiscard]] std::size_t num_orders( void ) const noexcept {
@@ -1008,20 +1180,50 @@ class CostPartitionStore {
   }
 
 /*-------------------------------- LOOKUPS ---------------------------------*/
- /// the value of the store at s: the maximum over the orders, \f$ +\infty
- /// \f$ for a dead end, 0 without orders
+ /// writes into r[ i ] the abstract state of s in the abstraction i
+ /** r has num_abstractions() entries. */
 
- [[nodiscard]] double value( const State & s ) const {
-  const std::size_t n = num_orders();
-  std::uint64_t at[ 64 ];
-  std::vector< std::uint64_t > big;
-  std::uint64_t * r = at;
-  if( v_maps.size() > 64 ) {
-   big.resize( v_maps.size() );
-   r = big.data();
+ void abstract_states( const State & s , std::span< std::uint64_t > r )
+  const {
+  if( f_batch )
+   f_batch( s , r );
+  else
+   for( std::size_t i = 0 ; i < v_maps.size() ; ++i )
+    r[ i ] = v_maps[ i ]( s );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the value at the abstract states r of the order of the tables, whose
+ /// entries are the distances times scale [see add_order()]: \f$ +\infty
+ /// \f$ for a dead end, \f$ -\infty \f$ if an entry is cp_minus_infinity
+
+ [[nodiscard]] static double order_value(
+  const std::vector< std::vector< std::int32_t > > & tables , double scale ,
+  std::span< const std::uint64_t > r ) noexcept {
+  std::int64_t sum = 0;
+  bool minus = false;
+  for( std::size_t i = 0 ; i < tables.size() ; ++i ) {
+   if( tables[ i ].empty() )
+    continue;
+   const std::int32_t v = tables[ i ][ r[ i ] ];
+   if( v == cp_dead_end )
+    return( std::numeric_limits< double >::infinity() );
+   if( v == cp_minus_infinity )
+    minus = true;
+   else
+    sum += v;
    }
-  for( std::size_t i = 0 ; i < v_maps.size() ; ++i )
-   r[ i ] = v_maps[ i ]( s );
+  return( minus ? -std::numeric_limits< double >::infinity()
+                : double( sum ) / scale );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the value of the store at the abstract states r: the maximum over the
+ /// orders, \f$ +\infty \f$ for a dead end, 0 without orders
+
+ [[nodiscard]] double value_at( std::span< const std::uint64_t > r ) const
+  noexcept {
+  const std::size_t n = num_orders();
   double best = 0;
   for( std::size_t k = 0 ; k < n ; ++k ) {
    const Order & o = *slot( k );
@@ -1040,6 +1242,24 @@ class CostPartitionStore {
     best = std::max( best , double( sum ) / o.scale );
    }
   return( best );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the value of the store at s [see value_at()]
+ /** The abstract states go on the stack up to 64 abstractions, and in a
+  * buffer of the thread beyond: no allocation once the buffer is grown. */
+
+ [[nodiscard]] double value( const State & s ) const {
+  std::uint64_t at[ 64 ];
+  std::span< std::uint64_t > r( at , v_sizes.size() );
+  if( v_sizes.size() > 64 ) {
+   thread_local std::vector< std::uint64_t > big;
+   if( big.size() < v_sizes.size() )
+    big.resize( v_sizes.size() );
+   r = std::span< std::uint64_t >( big.data() , v_sizes.size() );
+   }
+  abstract_states( s , r );
+  return( value_at( r ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1090,6 +1310,7 @@ class CostPartitionStore {
 
  std::vector< std::uint64_t > v_sizes;          ///< the abstract states
  std::vector< map_type > v_maps;                ///< the maps
+ batch_type f_batch;                            ///< or all at once
  bool f_integral;                               ///< integral costs
  std::atomic< bool > f_unit{ true };            ///< every scale is 1
  std::atomic< std::size_t > f_count{ 0 };       ///< the orders
@@ -1098,6 +1319,107 @@ class CostPartitionStore {
                      c_segments > a_segments;   ///< the slots
 
  };  // end( class( CostPartitionStore ) )
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS DiverseOrders --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the diverse orders of a store on sample states
+/** Keeps the value of a CostPartitionStore at each of some sample states,
+ * and adds a candidate order to the store only if its value exceeds that
+ * of the store at some sample (the diversification of Seipp, Keller and
+ * Helmert, JAIR 2020): an order that improves no sample is dropped. The
+ * values at the samples are those of the orders added through this
+ * object, or present when it was built; the abstract states of the
+ * samples are computed once. Not to be shared by threads that add orders
+ * through it at once. */
+
+template< class State >
+class DiverseOrders {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// the filter of the orders of store on the samples, which must outlive it
+
+ DiverseOrders( CostPartitionStore< State > & store ,
+                std::span< const State > samples )
+  : p_store( &store ) , f_m( store.num_abstractions() ) ,
+    v_at( samples.size() * f_m ) , v_best( samples.size() ) {
+  for( std::size_t j = 0 ; j < samples.size() ; ++j ) {
+   const std::span< std::uint64_t > r( v_at.data() + j * f_m , f_m );
+   store.abstract_states( samples[ j ] , r );
+   v_best[ j ] = store.value_at( r );
+   }
+  }
+
+/*-------------------------------- FILTER ----------------------------------*/
+ /// the number of the samples
+
+ [[nodiscard]] std::size_t num_samples( void ) const noexcept {
+  return( v_best.size() );
+  }
+
+ /// the value kept at the sample j
+
+ [[nodiscard]] double value( std::size_t j ) const { return( v_best[ j ] ); }
+
+ /// the number of the samples whose value the order of the tables, of
+ /// the given scale, exceeds [see CostPartitionStore::add_order()]
+
+ [[nodiscard]] std::size_t improves(
+  const std::vector< std::vector< std::int32_t > > & tables ,
+  double scale = 1 ) const {
+  check( tables );
+  std::size_t c = 0;
+  for( std::size_t j = 0 ; j < v_best.size() ; ++j )
+   if( CostPartitionStore< State >::order_value( tables , scale ,
+                                                 sample( j ) ) >
+       v_best[ j ] )
+    ++c;
+  return( c );
+  }
+
+ /// adds the order of the tables to the store if it improves some sample,
+ /// and returns true if so
+
+ bool add_if_improves( std::vector< std::vector< std::int32_t > > tables ,
+                       double scale = 1 ) {
+  if( improves( tables , scale ) == 0 )
+   return( false );
+  for( std::size_t j = 0 ; j < v_best.size() ; ++j )
+   v_best[ j ] = std::max( v_best[ j ] ,
+                           CostPartitionStore< State >::order_value(
+                            tables , scale , sample( j ) ) );
+  p_store->add_order( std::move( tables ) , scale );
+  return( true );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ std::span< const std::uint64_t > sample( std::size_t j ) const {
+  return( std::span< const std::uint64_t >( v_at.data() + j * f_m , f_m ) );
+  }
+
+ void check( const std::vector< std::vector< std::int32_t > > & t ) const {
+  if( t.size() != f_m )
+   throw( std::invalid_argument( "DiverseOrders: one table per "
+                                 "abstraction" ) );
+  for( std::size_t i = 0 ; i < f_m ; ++i )
+   if( ! t[ i ].empty() && ( t[ i ].size() != p_store->size( i ) ) )
+    throw( std::invalid_argument( "DiverseOrders: a table of the wrong "
+                                  "size" ) );
+  }
+
+ CostPartitionStore< State > * p_store;         ///< the store
+ std::size_t f_m;                               ///< the abstractions
+ std::vector< std::uint64_t > v_at;             ///< by sample
+ std::vector< double > v_best;                  ///< by sample
+
+ };  // end( class( DiverseOrders ) )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CostPartitionDomain ----------------------*/

@@ -23,11 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   add_order() for orders computed elsewhere, also in reals with a scale,
   and the maximum over the orders rounded up when the costs are integral)
   and CostPartitionDomain (a PDBDomain with the store, which proves dead
-  ends); projection() of a FactoredDomain on a pattern, with optional
-  pruning of the mutexes and of the states unreachable from the initial
-  one; the concept FactoredDomain (FactoredDomain.h), with the optional
-  BulkFactoredDomain, ContiguousFactoredDomain, MutexFactoredDomain,
-  NamedFactoredDomain and ConditionalFactoredDomain; TileAbstraction and
+  ends); a batch map for the store, which maps a state to all the
+  abstractions at once, and a lookup that allocates nothing; DiverseOrders,
+  which adds to a store only the orders that raise its value on some
+  sample state; projection() of a FactoredDomain on a pattern, with
+  optional pruning of the mutexes and of the states unreachable from the
+  initial one, and its map alone (ProjectionMap, ProjectionMaps for many
+  patterns with one reading of the values), which outlives the
+  transitions; the concept FactoredDomain (FactoredDomain.h), with the
+  optional BulkFactoredDomain, ContiguousFactoredDomain,
+  MutexFactoredDomain, NamedFactoredDomain and ConditionalFactoredDomain,
+  and scaled_cost() for the problems with real costs; TileAbstraction and
   TileFactoredView (PatternDatabase.h), the patterns of the sliding-tile
   puzzles with labelled moves and the puzzle as a FactoredDomain; the
   options --cp none | scp | max, --order and --orders of PDBBench and

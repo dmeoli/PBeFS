@@ -58,6 +58,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <cmath>
+
 #include <concepts>
 
 #include <cstddef>
@@ -65,6 +67,8 @@
 #include <cstdint>
 
 #include <span>
+
+#include <stdexcept>
 
 #include <string_view>
 
@@ -141,7 +145,18 @@ namespace detail {
  * - for_each_goal_fact( f ), which calls f( v , d ) for each fact of the
  *   goal \f$ s_\star \f$.
  *
- * All of them are const and may be called by many threads at once. */
+ * All of them are const and may be called by many threads at once.
+ *
+ * The costs are integral so that the goal distances, the saturated costs
+ * and their differences are exact. A problem with real costs \f$ c( o )
+ * \geq 0 \f$ is given through a view whose costs are
+ * scaled_cost( \f$ c( o ) \f$ , k ) \f$ = \lfloor 2^k c( o ) \rfloor \f$:
+ * a path costs at most \f$ 2^k \f$ times its real cost under them, and
+ * so does any goal distance \f$ h' \f$ of an abstraction, whence
+ * \f$ h' / 2^k \f$ is admissible for the real costs; the division by a
+ * power of 2 is exact in floating point. The tables of such a view enter
+ * a CostPartitionStore with scale \f$ 2^k \f$ and integral = false [see
+ * CostPartitioning.h]. */
 
 //! [heuristics-sig-factoreddomain]
 template< class D >
@@ -293,6 +308,24 @@ template< FactoredDomain D >
  std::vector< std::uint32_t > x( d.num_variables() );
  factored_values( d , s , std::span< std::uint32_t >( x ) );
  return( x );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the real cost c in units of \f$ 2^{-k} \f$, rounded down
+/** The integral cost \f$ \lfloor 2^k c \rfloor \f$ of a view of a problem
+ * with real costs [see FactoredDomain]. Throws std::invalid_argument if c
+ * is negative or not finite, and std::overflow_error if the result does
+ * not fit 62 bits. */
+
+[[nodiscard]] inline std::int64_t scaled_cost( double c , unsigned k )
+{
+ if( ! ( c >= 0 ) || ! std::isfinite( c ) )
+  throw( std::invalid_argument( "scaled_cost: a cost must be finite and "
+                                "nonnegative" ) );
+ const double x = std::floor( std::ldexp( c , int( k ) ) );
+ if( x >= std::ldexp( 1.0 , 62 ) )
+  throw( std::overflow_error( "scaled_cost: the cost does not fit" ) );
+ return( std::int64_t( x ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

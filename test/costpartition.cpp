@@ -353,6 +353,121 @@ void test_cost_partition( const std::string & )
    check( w.solved() && ( w.cost == d ) , "HDA* with the store: optimal" );
    }
   }
+
+ // the maps of the projections without their transitions, the batch map,
+ // more than 64 abstractions, and the scaled real costs
+ {
+  const TileFactoredView< 3 , 3 > view( EightPuzzle::korf_goal() );
+  using State = TileFactoredView< 3 , 3 >::state_type;
+  ProjectionOptions mx;
+  mx.mutexes = true;
+  const std::vector< std::vector< std::uint32_t > > pats{ { 1 , 2 , 3 } ,
+                                                          { 4 , 5 , 6 } ,
+                                                          { 7 , 8 } };
+  const std::vector< std::int64_t > cv( view.num_operators() , 1 );
+  const std::span< const std::int64_t > sv( cv );
+  std::vector< std::vector< std::int32_t > > tables;
+  std::vector< CostPartitionStore< State >::map_type > kept;
+  bool same = true;
+  {
+   std::vector< ExplicitAbstraction< State > > p;
+   for( const auto & q : pats )
+    p.push_back( projection( view , q , mx ) );
+   const ProjectionMap< TileFactoredView< 3 , 3 > > m0( view , pats[ 0 ] );
+   for( const auto & [ s , d ] : dist )
+    same = same && ( m0( s ) == p[ 0 ].abstract_state( s ) );
+   tables = saturated_partition( std::span< const ExplicitAbstraction<
+                                  State > >( p ) ,
+                                 std::span< const std::uint32_t >(
+                                  random_order( 3 , 7 ) ) , sv );
+   for( const auto & x : p )
+    kept.push_back( x.map() );
+   }                               // the transitions are freed here
+  check( same , "ProjectionMap: the numbering of projection()" );
+  const ProjectionMaps< TileFactoredView< 3 , 3 > > pm( view , pats );
+  CostPartitionStore< State > one( pm.sizes() , kept ) ,
+                              batch( pm.sizes() , pm );
+  one.add_order( tables );
+  batch.add_order( tables );
+  bool equal = true;
+  for( const auto & [ s , d ] : dist )
+   equal = equal && ( one( s ) == batch( s ) ) && ( one( s ) <= d );
+  check( equal , "the kept maps and the batch map: the same heuristic" );
+  // 70 abstractions, the tables in 3 of them
+  std::vector< std::uint64_t > sizes;
+  std::vector< CostPartitionStore< State >::map_type > maps;
+  std::vector< std::vector< std::int32_t > > wide( 70 );
+  for( std::size_t i = 0 ; i < 70 ; ++i ) {
+   sizes.push_back( pm.sizes()[ i % 3 ] );
+   maps.push_back( kept[ i % 3 ] );
+   }
+  for( std::size_t i = 0 ; i < 3 ; ++i )
+   wide[ 67 + i ] = tables[ ( 67 + i ) % 3 ];
+  CostPartitionStore< State > big( sizes , maps );
+  big.add_order( wide );
+  bool same64 = true;
+  for( const auto & [ s , d ] : dist )
+   same64 = same64 && ( big( s ) == one( s ) );
+  check( same64 , "70 abstractions: the heuristic of the 3 used" );
+  check( ( scaled_cost( 1.3 , 2 ) == 5 ) && ( scaled_cost( 2.0 , 3 ) == 16 ) ,
+         "scaled_cost: rounded down in units of 2^-k" );
+  bool thrown = false;
+  try {
+   static_cast< void >( scaled_cost( -1.0 , 2 ) );
+   }
+  catch( std::invalid_argument & ) {
+   thrown = true;
+   }
+  check( thrown , "scaled_cost: a negative cost is refused" );
+  }
+
+ // the diverse orders on sample states
+ {
+  const std::vector< Tile8 > a{ Tile8( { 1 , 2 , 3 } , true ) ,
+                                Tile8( { 4 , 5 , 6 } , true ) ,
+                                Tile8( { 7 , 8 } , true ) };
+  const std::span< const Tile8 > sa( a );
+  const std::span< const std::int64_t > sc( c8 );
+  CostPartitionStore< std::uint64_t > st( sa );
+  const auto t0 = saturated_partition( sa , std::span< const std::uint32_t >(
+                                             random_order( 3 , 1 ) ) , sc );
+  st.add_order( t0 );
+  std::vector< std::uint64_t > samples;
+  for( const auto & [ s , d ] : eight_sample( dist ) )
+   samples.push_back( s );
+  DiverseOrders< std::uint64_t > div( st , std::span< const std::uint64_t >(
+                                            samples ) );
+  bool known = div.improves( t0 ) == 0;
+  known = known && ! div.add_if_improves( t0 );
+  known = known && ! div.add_if_improves( std::vector< std::vector<
+                                           std::int32_t > >( 3 ) );
+  std::size_t kept = 1 , tried = 1;
+  bool each = true;
+  for( std::uint64_t seed = 2 ; seed <= 30 ; ++seed ) {
+   const auto t = saturated_partition( sa , std::span< const std::uint32_t >(
+                                            random_order( 3 , seed ) ) , sc );
+   const std::size_t better = div.improves( t );
+   const std::size_t before = st.num_orders();
+   const bool added = div.add_if_improves( t );
+   each = each && ( added == ( better > 0 ) ) &&
+          ( st.num_orders() == before + ( added ? 1 : 0 ) );
+   kept += added ? 1 : 0;
+   ++tried;
+   }
+  bool values = true;
+  for( std::size_t j = 0 ; j < samples.size() ; ++j )
+   values = values && ( div.value( j ) == st.value( samples[ j ] ) );
+  check( known , "diverse orders: an order already there, or of value 0, "
+                 "is dropped" );
+  check( each , "diverse orders: an order is added iff it improves some "
+                "sample" );
+  check( values , "diverse orders: the values kept are those of the "
+                  "store" );
+  check_store8( st , dist , true , "diverse orders" );
+  std::cout << "  diverse orders: " << kept << " of " << tried
+            << " random orders kept on " << samples.size() << " samples"
+            << std::endl;
+  }
  }
 
 /*--------------------------------------------------------------------------*/

@@ -135,9 +135,12 @@ using PBeFS_di_unipi_it::breadth_first;
 using PBeFS_di_unipi_it::Abstraction;
 using PBeFS_di_unipi_it::CostPartitionDomain;
 using PBeFS_di_unipi_it::CostPartitionStore;
+using PBeFS_di_unipi_it::DiverseOrders;
 using PBeFS_di_unipi_it::ExplicitAbstraction;
 using PBeFS_di_unipi_it::LabelledSpace;
 using PBeFS_di_unipi_it::LabelledTransitions;
+using PBeFS_di_unipi_it::ProjectionMap;
+using PBeFS_di_unipi_it::ProjectionMaps;
 using PBeFS_di_unipi_it::ProjectionOptions;
 using PBeFS_di_unipi_it::cp_dead_end;
 using PBeFS_di_unipi_it::cp_infinity;
@@ -267,6 +270,7 @@ using PBeFS_di_unipi_it::factored_values;
 using PBeFS_di_unipi_it::for_each_eff;
 using PBeFS_di_unipi_it::for_each_pre;
 using PBeFS_di_unipi_it::has_conditional_effects;
+using PBeFS_di_unipi_it::scaled_cost;
 
 // astar/FarmAStar.h
 using PBeFS_di_unipi_it::FarmAStar;

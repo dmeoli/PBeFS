@@ -2234,16 +2234,17 @@ Proposition 5.20 needs the patterns to share no move, and the maximum of
 [Lemma 2.5](02-best-first.md#lem-2-5) wastes all the tables but one at
 each state. A *cost partitioning* (Katz and Domshlak
 [[223]](Z-bibliography.md#ref-223)) lies in between: it splits the cost
-of every move among the abstractions, so that each table counts only its
+of each move among the abstractions, so that each table counts only its
 share and the tables may be summed whatever moves they share. The header
-[`CostPartitioning.h`][CostPartitioning.h] gives the component for any
+[`CostPartitioning.h`][CostPartitioning.h] gives this component, and the
+domain that searches with the maximum of the orders in its store, for any
 domain whose abstractions are explicit transition systems with labelled
-transitions: the concepts, the goal distances under a cost function with
-general (possibly negative) costs, the saturated cost partitioning of
-Seipp, Keller and Helmert [[221]](Z-bibliography.md#ref-221), the
-general cost partitionings of Pommerening et al.
-[[222]](Z-bibliography.md#ref-222) computed elsewhere, a store of the
-tables of many orders, and the domain that searches with their maximum.
+transitions. It holds the concepts and the goal distances under a cost
+function with general (possibly negative) costs, the saturated cost
+partitioning of Seipp, Keller and Helmert
+[[221]](Z-bibliography.md#ref-221), and a store for the general cost
+partitionings of Pommerening et al. [[222]](Z-bibliography.md#ref-222)
+computed elsewhere.
 
 ### Labelled abstractions
 
@@ -2253,70 +2254,72 @@ a cost function is a map $c : [0, L) \to \mathbb{Z} \cup \{-\infty,
 +\infty\}$; the domain itself has costs $c(l) \ge 0$. An abstraction
 $\alpha$ in the sense of [Definition 5.1](05-heuristics.md#def-5-1) maps
 the move from $s$ to $t$ of label $l$ to the transition $\alpha(s)
-\xrightarrow{l} \alpha(t)$, possibly a self-loop, and its goal distance
+\xrightarrow{l} \alpha(t)$, possibly a self-loop. Its goal distance
 $h^c_\alpha(a)$ is the least cost under $c$ of a path from $a$ to an
-abstract goal: $+\infty$ if there is none, and $-\infty$ if such a path
-goes through a cycle of negative cost. A type satisfies the concept
+abstract goal, with $+\infty$ if there is none and $-\infty$ if such a
+path goes through a cycle of negative cost. A type satisfies the concept
 `LabelledSpace` if it has `size()`, `num_labels()`, `for_each_goal( f )`
 and `for_each_labelled_predecessor( b , f )`, which calls `f( a , l )` for
 each transition $a \xrightarrow{l} b$. It also has `is_irrelevant( l )`,
 true if all the transitions of $l$ are self-loops and one of them is at a
-state with a finite distance: such a label changes nothing of the
-abstraction, and its loops are not listed. The concept `Abstraction< A ,
-State >` adds `abstract_state( s )`.
+state with a finite distance: such a label leaves the
+abstraction unchanged, and its loops are not listed, while the concept
+`Abstraction< A , State >` adds `abstract_state( s )`.
 
 ```cpp
 --8<-- "snippets/heuristics-sig-labelledspace.cpp"
 ```
 
-The abstractions given by the library are three. `ExplicitAbstraction<
+Of the three abstractions given by the library, `ExplicitAbstraction<
 State >` stores the transitions by target, in rows of 8 bytes, with the
 map as a callable; it is built from a list of transitions or from a
 `LabelledTransitions`, the transition systems of merge and shrink
 ([§16.6](16-planning.md#sec-16-6)), whose `goal_distances` it shares.
 In `TileAbstraction< W , H >`, the pattern of a sliding-tile puzzle, the
-label of a move is the tile with its two cells. With the blank ignored it
+label of a move is the tile with its two cells; with the blank ignored it
 is the abstraction of [§5.3](05-heuristics.md#sec-5-3), in which the moves
-of the other tiles are irrelevant; with the blank included each label
-moves the blank, and the labels of the tiles out of the pattern share the
-transitions of the blank into the cells free of the pattern. Finally,
-`projection( d , pattern , options )` projects a domain that satisfies the
-concept `FactoredDomain` of [`FactoredDomain.h`][FactoredDomain.h], i.e.,
-whose states are the values of finitely many variables and whose moves
-are operators with a cost, a precondition and effects as partial
-assignments, as in the SAS$^+$ formalism of Bäckström and Nebel
-[[133]](Z-bibliography.md#ref-133):
+of the other tiles are irrelevant. With the blank included, instead, each
+label moves the blank, and the labels of the tiles out of the pattern
+share the transitions of the blank into the cells free of the pattern.
+Finally, the function `projection( d , pattern , options )` projects a
+domain that satisfies the concept `FactoredDomain` of
+[`FactoredDomain.h`][FactoredDomain.h]. Such a domain has states that are
+the values of finitely many variables, and operators with a cost, a
+precondition and effects as partial assignments, as in the SAS$^+$
+formalism of Bäckström and Nebel [[133]](Z-bibliography.md#ref-133).
 
 ```cpp
 --8<-- "snippets/heuristics-sig-factoreddomain.cpp"
 ```
 
-Each of $pre(o)$ and $eff(o)$ names a variable at most once, and an
-effect on $v$ without a precondition on $v$ gives the projection a
-transition of $o$ from every value of $v$ (a self-loop from the value
-that it sets), whereas an operator with no effect on the pattern is
-irrelevant. The optional concepts are `BulkFactoredDomain` (`values( s ,
-x )`, all the values at once, which `factored_values` uses when present),
-`ContiguousFactoredDomain` (the partial assignments as spans of
-`FactoredFact`, which `for_each_pre` and `for_each_eff` read when
-present), `MutexFactoredDomain` (`for_each_mutex( f )`, pairs of facts
-that no reachable state satisfies together), `NamedFactoredDomain` (the
-names of the operators, for the plans only) and
-`ConditionalFactoredDomain` (the conditional effects, which the
-projections refuse when `has_conditional_effects` is true). With
-`ProjectionOptions::mutexes` the projection drops the abstract states
+Each of $pre(o)$ and $eff(o)$ names a variable at most once. An effect
+on $v$ without a precondition on $v$ gives the projection a transition
+of $o$ from each value of $v$ (a self-loop from the value that it sets),
+whereas an operator with no effect on the pattern is irrelevant. Five
+optional concepts extend this one: with `BulkFactoredDomain` the domain
+gives all the values at once (`values( s , x )`, which `factored_values`
+uses when present), and with `ContiguousFactoredDomain` it gives the
+partial assignments as spans of `FactoredFact` (which `for_each_pre` and
+`for_each_eff` read when present). `MutexFactoredDomain` adds
+`for_each_mutex( f )`, the pairs of facts that no reachable state
+satisfies together, `NamedFactoredDomain` the names of the operators
+(for the plans only), and `ConditionalFactoredDomain` the conditional
+effects, which the projections refuse when `has_conditional_effects` is
+true.
+
+With `ProjectionOptions::mutexes` the projection drops the abstract states
 that satisfy both facts of a mutex, and with `reachable_only` those that
-the image of the initial state does not reach. Both keep the numbering
-and give an infinite distance to a state that maps to a dropped one; this
-is admissible on the reachable states only (a state reached from a
-reachable state is reachable), and therefore both must stay off when the
+the image of the initial state does not reach. Both options keep the
+numbering and give an infinite distance to a state that maps to a dropped
+one, which is admissible on the reachable states only (a state reached
+from a reachable state is reachable). Hence, both must stay off when the
 heuristic is evaluated on states that need not be reachable, e.g., on
 the representatives of the orbits of a symmetry or in a backward search.
 In `TileFactoredView< W , H >`, the sliding-tile puzzle as a
 `FactoredDomain`, the variable $t$ is the cell of the tile $t$ (the blank
 for $t = 0$), and the mutexes are the pairs of two tiles in one cell.
 Without them, the projection on a pattern of tiles lets a tile move onto
-another tile of the pattern, and it is weaker; with them, it is
+another tile of the pattern, and it is weaker. With them, it is
 `TileAbstraction` with the blank ignored, and on the blank and the tiles
 it is `TileAbstraction` with the blank included (the case
 `cost-partition` checks both on the 8-puzzle).
@@ -2344,7 +2347,7 @@ $l$, then $\mathrm{scf}(l) \le c(l)$ for every label $l$.
 second, if $c \ge 0$ every finite $h$ is nonnegative, and a transition
 $a \xrightarrow{l} b$ with $c(l)$ finite gives $h(a) \le c(l) + h(b)$
 (a path from $b$, preceded by the transition), i.e., $h(a) - h(b) \le
-c(l)$; with $c(l) = +\infty$ the bound holds trivially, and an
+c(l)$. With $c(l) = +\infty$ the bound holds trivially, and an
 irrelevant label has $\mathrm{scf}(l) = 0 \le c(l)$. $\square$
 
 The *saturated cost partitioning* of an order $\alpha_1, \ldots,
@@ -2365,9 +2368,9 @@ The *saturated cost partitioning* of an order $\alpha_1, \ldots,
 and the heuristic of the order is $h(s) = \sum_i h_i(\alpha_i(s))$, a
 dead end if some term is $+\infty$. By Proposition 5.27, $s_i \le
 r_{i-1}$ and therefore $r_i \ge 0$ for every $i$, so that line 4 is
-always a search of Dijkstra. `saturated_partition( spaces , order , cost
-)` returns the tables of the $h_i$, 32 bits per entry, empty for the
-spaces left out of the order.
+always a search of Dijkstra. The function `saturated_partition( spaces ,
+order , cost )` returns the tables of the $h_i$, with 32 bits per entry
+(empty for the spaces left out of the order).
 
 <a id="thm-5-28"></a>**Theorem 5.28** (The saturated cost partitioning
 is admissible and consistent). Let $c \ge 0$ and $h_1, \ldots, h_n$ be
@@ -2378,11 +2381,11 @@ $\sum_i h_i(\alpha_i(s)) \le c(l) + \sum_i h_i(\alpha_i(t))$.
 
 *Proof.* Let $s = s_0, s_1, \ldots, s_m$ be a path to a goal, of labels
 $l_1, \ldots, l_m$, and $a^i_j = \alpha_i(s_j)$. We show by induction on
-$i$ that $r_{i-1}(l_j)$ is finite for every $j$. It holds for $i = 1$,
+$i$ that $r_{i-1}(l_j)$ is finite for every $j$, which holds for $i = 1$
 since $r_0 = c$. If it holds for $i$, the image $a^i_0, \ldots, a^i_m$
 is a path of $\alpha_i$ to an abstract goal whose costs under $r_{i-1}$
 are finite and nonnegative; hence, every $h_i(a^i_j)$ is finite (at most
-the cost of the rest of the path, at least 0), Proposition 5.27 gives
+the cost of the rest of the path, at least 0). Then Proposition 5.27 gives
 $h_i(a^i_{j-1}) - h_i(a^i_j) \le s_i(l_j)$ for every $j$ (for a loop of
 an irrelevant label, $0 = s_i(l_j)$), and so $s_i(l_j) > -\infty$ and
 $r_i(l_j) = r_{i-1}(l_j) - s_i(l_j)$ is finite. Summing along the path,
@@ -2401,18 +2404,18 @@ properties ([Lemma 2.5](02-best-first.md#lem-2-5)). The proof also shows
 why the value $+\infty$ of line 6 is harmless: a label whose saturated
 cost is $-\infty$ in some abstraction labels no move of a path to a
 goal, and its cost never reaches a table that a solvable state looks up.
-The partitioning depends on the order, and the library gives two kinds
-of them. Besides `random_order( n , seed )`, the function `greedy_order(
-spaces , at , cost )` sorts the abstractions by the decreasing score
-$h_\alpha(a_\alpha) / \max(1, \sum_l \mathrm{stolen}_\alpha(l))$, where
-$h_\alpha$ and $\mathrm{scf}_\alpha$ are taken under the whole costs,
+The partitioning depends on the order, and besides `random_order( n ,
+seed )` the library gives `greedy_order( spaces , at , cost )`, which
+sorts the abstractions by the decreasing score
+$h_\alpha(a_\alpha) / \max(1, \sum_l \mathrm{stolen}_\alpha(l))$ (the
+score h/stolen of [[221]](Z-bibliography.md#ref-221)). Here
+$h_\alpha$ and $\mathrm{scf}_\alpha$ are taken under the costs $c$,
 $a_\alpha$ is the abstract state of a given state (e.g., the start of
 the search), and $\mathrm{stolen}_\alpha(l) = \max(0,
 \min(\mathrm{scf}_\alpha(l), \sum_{\beta \ne \alpha} \max(0,
-\mathrm{scf}_\beta(l))))$ is the cost that $\alpha$ takes from the others
-(the score h/stolen of [[221]](Z-bibliography.md#ref-221)). Yet, when each
-label moves at most one abstraction, as the tiles of a partition with the
-blank ignored do, the order does not matter:
+\mathrm{scf}_\beta(l))))$ is the cost that $\alpha$ takes from the
+others. Yet, when each label moves at most one abstraction, as the tiles
+of a partition with the blank ignored do, the order does not matter:
 
 <a id="prop-5-29"></a>**Proposition 5.29** (Disjoint labels). If every
 label is irrelevant in all the abstractions but at most one, Algorithm
@@ -2420,7 +2423,7 @@ label is irrelevant in all the abstractions but at most one, Algorithm
 tables of [§5.6](05-heuristics.md#sec-5-6).
 
 *Proof.* A label $l$ relevant only in $\alpha_j$ has $s_i(l) = 0$ for
-every $i \ne j$, and therefore $r_{j-1}(l) = c(l)$; since the goal
+every $i \ne j$, and therefore $r_{j-1}(l) = c(l)$. Since the goal
 distances of $\alpha_j$ read only the costs of its relevant labels,
 $h_j = h^c_{\alpha_j}$. $\square$
 
@@ -2439,39 +2442,55 @@ $\sum_i h_i(\alpha_i(s)) \le h^*(s)$.
 
 *Proof.* If a path of labels $l_1, \ldots, l_m$ leads from $s$ to a
 goal, its image in $\alpha_i$ is a path to an abstract goal of cost
-$\sum_j c_i(l_j)$, and hence $h_i(\alpha_i(s)) \le \sum_j c_i(l_j) <
-+\infty$; summing over $i$, $\sum_i h_i(\alpha_i(s)) \le \sum_j \sum_i
+$\sum_j c_i(l_j)$. Hence $h_i(\alpha_i(s)) \le \sum_j c_i(l_j) <
++\infty$, and summing over $i$, $\sum_i h_i(\alpha_i(s)) \le \sum_j \sum_i
 c_i(l_j) \le \sum_j c(l_j)$, with the convention $-\infty + x =
 -\infty$. $\square$
 
 The heuristic of Theorem 5.30 need not be consistent, and a term
 $-\infty$ makes its order useless at that state. The class
 `CostPartitionStore< State >` holds the maps of $m$ abstractions and the
-orders appended by `add_order( tables , scale )`, with one table of 32-bit
-entries per abstraction (empty if the order does not use it) whose entries
-are the goal distances times the scale of the order. Also, `add_order`
-takes tables of reals, rounded down to multiples of $1/\mathrm{scale}$,
-and `cp_table` turns a vector of distances into a table, with `cp_dead_end`
-for $+\infty$ and `cp_minus_infinity` for $-\infty$. The value at $s$ is
-the maximum over the orders of $\sum_i t_i[\alpha_i(s)] /
-\mathrm{scale}$, which is the heuristic when the costs are not integral;
-when they are, the heuristic is $\lceil v - \epsilon \rceil$, at least 0,
-with $\epsilon$ the error of the division in floating point (the sums of
-the entries are integers, exact below $2^{53}$). This stays admissible:
-rounding down keeps each term below $h_i$, and since $h^*(s)$ is an
-integer, $v \le h^*(s)$ implies $\lceil v \rceil \le h^*(s)$. The orders
-are kept in segments that never move, and `add_order` publishes an order
-only once it is complete; therefore, orders may be added while searches on
-other threads read the store, and the heuristic of a state may then grow
-during a search, while staying admissible. `CostPartitionDomain< D >` is the
-`PDBDomain` of $D$ with the store as heuristic, plus `heuristic_or_dead`
-(a `DeadEndDomain`, [§2.3](02-best-first.md#sec-2-3)): the
-successors that a table proves dead ends are not generated, and A$^*$,
-IDA$^*$ and HDA$^*$ search it as any domain. On the 15-puzzle, `PDBBench
---cp max | scp` takes the patterns of `--heur` with `--blank ignored |
-included`, and gives the maximum of their tables under the whole costs or
-the saturated cost partitionings of a greedy order and of random orders
-(`--orders` in all); with the blank ignored the partitioning is the sum of
+orders appended by `add_order( tables , scale )`. An order has one table
+of 32-bit entries per abstraction (empty if the order does not use it),
+and each entry is a goal distance times the scale of the order. Also,
+`add_order` takes tables of reals, rounded down to multiples of
+$1/\mathrm{scale}$, and `cp_table` turns a vector of distances into a
+table, with `cp_dead_end` for $+\infty$ and `cp_minus_infinity` for
+$-\infty$. The value at $s$ is the maximum over the orders of
+$\sum_i t_i[\alpha_i(s)] / \mathrm{scale}$, which is the heuristic when
+the costs are not integral. When they are, the heuristic is $\lceil v -
+\epsilon \rceil$, at least 0, with $\epsilon$ the error of the division
+in floating point (the sums of the entries are integers, exact below
+$2^{53}$). This stays admissible: rounding down keeps each term below
+$h_i$, and since $h^*(s)$ is an integer, $v \le h^*(s)$ implies $\lceil
+v \rceil \le h^*(s)$.
+
+The orders are kept in segments that never move, and `add_order`
+publishes an order only once it is complete. Therefore, orders may be
+added while searches on other threads read the store, and the heuristic
+of a state may then grow during a search, while staying admissible. The
+maps of the abstractions are given one by one, or by one callable that
+writes the abstract states of all of them, e.g., `ProjectionMaps`, which
+reads the values of a state once for all the patterns; a lookup then
+needs no allocation up to 64 abstractions, and beyond reuses a buffer of
+its thread. A `ProjectionMap` numbers the states as `projection()` does
+but holds no transition, and the transitions may then be freed once the
+tables are computed. Also, `DiverseOrders` evaluates a candidate order on
+sample states and adds it to the store only if it raises the value of the
+store at some of them, which is the diversification of
+[[221]](Z-bibliography.md#ref-221). A problem with real costs is given
+through costs $\lfloor 2^k c(o) \rfloor$ (`scaled_cost`), under which a
+goal distance is at most $2^k$ times its real cost, and its tables enter
+the store with scale $2^k$, whose division is exact in floating point. In
+turn, `CostPartitionDomain< D >` is the `PDBDomain` of $D$ with the store
+as heuristic, plus `heuristic_or_dead` (a `DeadEndDomain`); hence, the
+successors that a table proves dead ends are not generated (cf.
+[§2.3](02-best-first.md#sec-2-3)), and A$^*$, IDA$^*$ and HDA$^*$ search
+it as any domain. On the 15-puzzle, `PDBBench --cp max | scp` takes the
+patterns of `--heur` with `--blank ignored | included`, and gives the
+maximum of their tables under the costs of the puzzle, or the saturated cost
+partitionings of a greedy order and of random orders (`--orders` in all).
+With the blank ignored the partitioning is the sum of
 [§5.6](05-heuristics.md#sec-5-6) by Proposition 5.29, which `--cp none
 --reflect 0` also gives.
 

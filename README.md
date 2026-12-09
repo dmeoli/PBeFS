@@ -1384,7 +1384,10 @@ appended while searches read it (`add_order()`, which also takes the orders of
 general cost partitionings computed elsewhere [[222]](#ref-222), in integers
 or in reals with a scale), and gives their maximum, which
 `CostPartitionDomain` puts into A*, IDA* or HDA* as any heuristic.
-`PDBBench --cp max | scp` compares the maximum and the saturated cost
+`ProjectionMaps` maps a state to all the projections with one reading of its
+values, and outlives their transitions; `DiverseOrders` keeps only the orders
+that raise the value of the store on some sample state; `scaled_cost()` gives
+the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost
 partitioning of the patterns of `--heur` on the 15-puzzle. The proofs are in
 section 5.17 of the manual.
 

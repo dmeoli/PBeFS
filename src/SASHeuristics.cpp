@@ -713,14 +713,15 @@ TransitionSystem rename( const TransitionSystem & x ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the renaming that keeps the states of x reachable from its initial
-/// state and reaching a goal; returns the number of states kept
+/// the renaming that keeps the states of x reaching a goal and, if
+/// reachable, only those reachable from its initial state; returns the
+/// number of states kept
 
 int prune_map( const TransitionSystem & x , const std::vector< int > & cost ,
-               std::vector< int > & m )
+               bool reachable , std::vector< int > & m )
 {
- std::vector< char > seen( std::size_t( x.n ) , 0 );
- if( x.init >= 0 ) {
+ std::vector< char > seen( std::size_t( x.n ) , reachable ? 0 : 1 );
+ if( reachable && ( x.init >= 0 ) ) {
   std::vector< std::vector< int > > succ( std::size_t( x.n ) );
   for( std::size_t o = 0 ; o < x.tr.size() ; ++o )
    if( ! x.irrelevant[ o ] )
@@ -809,7 +810,8 @@ int shrink_map( const TransitionSystem & x , const std::vector< int > & cost ,
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
 SASMergeAndShrink::SASMergeAndShrink( const SASTask & task ,
-                                      std::size_t max_states )
+                                      std::size_t max_states ,
+                                      bool prune_unreachable )
 {
  const std::size_t n = task.num_vars() , no = task.ops.size();
  const int bound = int( std::clamp< std::size_t >( max_states , 1 ,
@@ -943,7 +945,7 @@ SASMergeAndShrink::SASMergeAndShrink( const SASTask & task ,
   std::vector< int > t( std::size_t( x.n ) * std::size_t( r ) );
   for( std::size_t i = 0 ; i < t.size() ; ++i )
    t[ i ] = int( i );
-  const int kept = prune_map( z , cost , m );
+  const int kept = prune_map( z , cost , prune_unreachable , m );
   for( int & e : t )
    e = m[ std::size_t( e ) ];
   v_table.push_back( std::move( t ) );

@@ -117,6 +117,8 @@ option(PBEFS_WITH_SYLVAN "Build the symbolic searches if Sylvan is found"
 
 option(PBEFS_FETCH_FASTFLOW "Download FastFlow if it is not installed" ON)
 option(PBEFS_FETCH_SYLVAN "Download Sylvan if it is not installed" ON)
+option(PBEFS_WITH_BLISS
+       "Find the symmetries of the planning tasks with bliss" ON)
 option(PBEFS_WITH_HIGHWAY
        "Prefetch through Google Highway if it is found, in a downloaded ADS"
        ON)
@@ -154,8 +156,24 @@ pbefs_pin(PBEFS_ADS_COMMIT 3e687e1eccd7ad7ff564aeb5b2216e8b7356031c
 pbefs_pin(PBEFS_SYLVAN_COMMIT b5e236c39ef79a0b481dfdfb6b215745e3f7b852
           "The commit of Sylvan to download")
 
+# the sources of bliss, which finds the symmetries of the planning tasks:
+# those in BLISS_ROOT, or else the release 0.77, downloaded and checked
+set(BLISS_ROOT "" CACHE PATH "Directory holding the sources of bliss 0.77")
+set(PBEFS_BLISS_URL
+    https://users.aalto.fi/~tjunttil/bliss/downloads/bliss-0.77.zip
+    CACHE STRING "The archive of bliss to download")
+set(PBEFS_BLISS_SHA256
+    acc8b98034f30fad24c897f365abd866c13d9f1bb207e398d0caf136875972a4
+    CACHE STRING "The SHA-256 of the archive of bliss")
+
 # ----- Requirements -------------------------------------------------------- #
 find_package(Threads REQUIRED)
+
+# the files of an archive downloaded by FetchContent take the time of the
+# extraction, so that a new archive rebuilds what depends on them
+if (POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif ()
 
 # ADS is installed (ADS_ROOT is a hint), or else the sources of the commit
 # PBEFS_ADS_COMMIT are added as a subproject, with the backends and the
@@ -262,6 +280,28 @@ if (PBEFS_WITH_SYLVAN)
     endif ()
 endif ()
 
+# bliss has no installed form that PBeFS can use: its sources (BLISS_ROOT,
+# or else the release PBEFS_BLISS_URL, checked by PBEFS_BLISS_SHA256) are
+# compiled into an object library, whose objects go into PBeFS, so that
+# nothing of bliss is installed or exported.
+set(PBEFS_HAS_BLISS OFF)
+if (PBEFS_WITH_BLISS)
+    set(blissDir ${BLISS_ROOT})
+    if (NOT EXISTS ${blissDir}/src/graph.hh)
+        include(FetchContent)
+        FetchContent_Declare(
+                bliss
+                URL ${PBEFS_BLISS_URL}
+                URL_HASH SHA256=${PBEFS_BLISS_SHA256}
+                SOURCE_SUBDIR none)
+        FetchContent_MakeAvailable(bliss)
+        set(blissDir ${bliss_SOURCE_DIR})
+    endif ()
+    if (EXISTS ${blissDir}/src/graph.hh)
+        set(PBEFS_HAS_BLISS ON)
+    endif ()
+endif ()
+
 # ----- Configuration header ------------------------------------------------ #
 # This will generate the PBeFSConfig.h header in the build directory.
 string(MAKE_C_IDENTIFIER "${modName}" modMacro)
@@ -299,6 +339,33 @@ target_sources(${modName} PRIVATE
         src/SASHeuristics.cpp
         src/SASTask.cpp
         src/Solution.cpp)
+
+# find_symmetries() is that of bliss, or else one that throws; the sources
+# of bliss are compiled with its own flags, and on MSVC as standard C++,
+# which they need for the operators "and" and "or".
+if (PBEFS_HAS_BLISS)
+    add_library(${modName}_bliss OBJECT
+            ${blissDir}/src/abstractgraph.cc
+            ${blissDir}/src/defs.cc
+            ${blissDir}/src/digraph.cc
+            ${blissDir}/src/graph.cc
+            ${blissDir}/src/orbit.cc
+            ${blissDir}/src/partition.cc
+            ${blissDir}/src/uintseqhash.cc
+            ${blissDir}/src/utils.cc)
+    target_include_directories(${modName}_bliss PUBLIC ${blissDir}/src)
+    target_compile_definitions(${modName}_bliss PRIVATE NDEBUG)
+    if (MSVC)
+        target_compile_options(${modName}_bliss PRIVATE /permissive-)
+    endif ()
+    set_target_properties(${modName}_bliss PROPERTIES
+            POSITION_INDEPENDENT_CODE ON)
+    target_sources(${modName} PRIVATE src/PlanningBliss.cpp
+            $<TARGET_OBJECTS:${modName}_bliss>)
+    target_include_directories(${modName} SYSTEM PRIVATE ${blissDir}/src)
+else ()
+    target_sources(${modName} PRIVATE src/PlanningNoBliss.cpp)
+endif ()
 
 target_include_directories(
         ${modName} PUBLIC
@@ -376,7 +443,8 @@ endif ()
 
 message(STATUS "${modName} ${PROJECT_VERSION}: OpenMP ${OpenMP_CXX_FOUND}, "
         "MPI ${MPI_CXX_FOUND}, FastFlow ${PBEFS_HAS_FASTFLOW}, "
-        "Sylvan ${PBEFS_HAS_SYLVAN}, structures ${PBEFS_STRUCTURES}")
+        "Sylvan ${PBEFS_HAS_SYLVAN}, bliss ${PBEFS_HAS_BLISS}, "
+        "structures ${PBEFS_STRUCTURES}")
 
 # ----- C++20 module -------------------------------------------------------- #
 # The module pbefs [see src/PBeFS.cppm] exports the names of the headers, so

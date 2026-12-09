@@ -169,7 +169,7 @@ class FarmAStar {
  /// threads is the number of workers, batch the nodes per task
 
  explicit FarmAStar( const D & domain , const FarmOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   f_options.normalize();
   }
 

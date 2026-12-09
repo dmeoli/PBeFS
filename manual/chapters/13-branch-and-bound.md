@@ -89,7 +89,7 @@ $z$ the incumbent value, Q a queue of open nodes and $p$ the number of workers.
 ## 13.1 The problem and its interface {#sec-13-1}
 
 A problem is given to the B&B layer as a type `P` that satisfies the
-concept `BranchAndBound` ([`BranchAndBound.h:448`][BranchAndBound.h:448]),
+concept `BranchAndBound` ([`BranchAndBound.h:450`][BranchAndBound.h:450]),
 i.e., that provides
 
 * the copyable type `node_type` of its nodes, a copy of a node being a node
@@ -100,7 +100,7 @@ i.e., that provides
 * optionally, the type `value_type` of its values, `double` if it gives
   none;
 * either the methods `evaluate( n )` and `branch( n , sink )` of a
-  `BBEvaluator` ([`BranchAndBound.h:392`][BranchAndBound.h:392]), which have to
+  `BBEvaluator` ([`BranchAndBound.h:394`][BranchAndBound.h:394]), which have to
   be safe to call concurrently in a parallel search, or the method
   `make_worker( i )`, which returns the `BBEvaluator` of the worker $i$.
 
@@ -135,11 +135,14 @@ For instance, the deterministic search of [§13.8](#sec-13-8) passes the
 incumbent of the start of its round, and an evaluation against a value that the
 other workers change meanwhile would make its outcome depend on their timing.
 
-Three refinements of the concept are tested by the searches that use them: a
+Four refinements of the concept are tested by the searches that use them: a
 `HashedBranchAndBound` gives `hash( n )`, by which the distributed searches
 send a node to its owner. Also, an `EstimatingBranchAndBound` gives `estimate(
 n )`, an estimate of the best feasible value under `n` by which the
-best-estimate selection orders the nodes. Finally, the search over MPI needs an
+best-estimate selection orders the nodes, and a `DominatingBranchAndBound`
+(since the next release) gives `dominance_key( n )` and `dominates( a , b )`,
+by which the sequential search discards the nodes dominated by others
+([§13.25](#sec-13-25)). Finally, the search over MPI needs an
 `MPIBranchAndBound` ([`MPIBranchAndBound.h:107`][MPIBranchAndBound.h:107]),
 i.e., trivially copyable values and, unless its nodes are trivially copyable
 too, the methods `serialize( n , out )` and `deserialize( in )`, which write a
@@ -147,10 +150,10 @@ node to bytes and read it back.
 
 The values (the bounds, the feasible values, the incumbent and the absolute
 tolerance) are of the type `V = bb_value_t< P >`, which has to satisfy the
-concept `BBValue` ([`BranchAndBound.h:298`][BranchAndBound.h:298]), i.e., to be
+concept `BBValue` ([`BranchAndBound.h:300`][BranchAndBound.h:300]), i.e., to be
 a copyable, totally ordered type, constructible from an `int`, with negation
 and subtraction. In addition, the traits class `BBValueTraits< V >`
-([`BranchAndBound.h:241`][BranchAndBound.h:241]) gives the infinity of the type
+([`BranchAndBound.h:243`][BranchAndBound.h:243]) gives the infinity of the type
 (that of a floating point type, the largest value of an integer one) and the
 value of a solution with no feasible value (a quiet NaN, or the infinity); it
 also gives the size of the tolerance of a gap, and decides whether a bound is
@@ -162,7 +165,7 @@ solutions are integer, since one can then round the bound of a node
 (cf. [§13.2](#sec-13-2)).
 
 Options are given as a `BasicBBOptions< V >`
-([`BranchAndBound.h:543`][BranchAndBound.h:543]), whose fields and defaults are
+([`BranchAndBound.h:589`][BranchAndBound.h:589]), whose fields and defaults are
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-options.cpp"
@@ -192,6 +195,9 @@ i.e.,
   ([§13.14](#sec-13-14));
 * `prune_level`, which states that the children come by their estimates,
   the best first ([§13.14](#sec-13-14));
+* `dominance`, which discards the nodes dominated by others in the
+  sequential search of a `DominatingBranchAndBound` (since the next
+  release, off by default, [§13.25](#sec-13-25));
 * `on_incumbent`, a function called with each new incumbent value;
 * `on_bound`, a function called with a bound on the optimum each time it
   improves, read every `bound_period` evaluations of a worker and once at
@@ -210,12 +216,13 @@ schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
 ([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:688`][BranchAndBound.h:688]), which holds the status
+([`BranchAndBound.h:739`][BranchAndBound.h:739]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
 counters of `BBStats`: the nodes evaluated, branched, generated, found
-infeasible and pruned at each of the three tests of [§13.3](#sec-13-3), the
+infeasible and pruned at each of the three tests of [§13.3](#sec-13-3), those
+discarded as dominated (`dominated`, [§13.25](#sec-13-25)), the
 improvements of the incumbent, the nodes and messages sent, the largest queue,
 the time and the evaluations of each worker. Two of these counters, the
 feasible values found (`solutions`) and the evaluations made only to rebuild a
@@ -301,16 +308,18 @@ items of profit $p_j > 0$ and weight $w_j > 0$ and a capacity $C$, one has to
 find $x \in \{0, 1\}^n$ maximizing $\sum_j p_j x_j$ subject to $\sum_j w_j x_j
 \le C$. Its items are sorted by decreasing ratio $p_j / w_j$, and a node fixes
 the first $k$ of them (the field `k`, with the weight and the profit of those
-taken). Its evaluation is the bound of the fractional relaxation of
-Dantzig [[147]](Z-bibliography.md#ref-147), in which the free items are taken
-greedily in the order of the ratio while they fit, and the first one that does
-not fit (the *critical* item) is taken in the fraction that fills the capacity.
-As feasible value, the node gives that of the greedy integer completion, which
-skips the items that do not fit and goes on with the next ones. In pseudocode,
-with $u$ a node that fixes the items $0, \ldots, k - 1$, $W(u)$ and $P(u)$ the
-weight and the profit of the items that it takes, and the items numbered from
-0, the evaluation is the following (`evaluate()` and `greedy()`
-in [`Knapsack.h`][Knapsack.h]).
+taken, and the items taken, as a chain of cells shared with the ancestors of
+the node, one cell per item taken; since the next release, in place of a
+vector of $n$ bytes per node). Its evaluation is the bound of the fractional
+relaxation of Dantzig [[147]](Z-bibliography.md#ref-147), in which the free
+items are taken greedily in the order of the ratio while they fit, and the
+first one that does not fit (the *critical* item) is taken in the fraction
+that fills the capacity. As feasible value, the node gives that of the greedy
+integer completion, which skips the items that do not fit and goes on with
+the next ones. In pseudocode, with $u$ a node that fixes the items $0,
+\ldots, k - 1$, $W(u)$ and $P(u)$ the weight and the profit of the items
+that it takes, and the items numbered from 0, the evaluation is the
+following (`evaluate()` and `greedy()` in [`Knapsack.h`][Knapsack.h]).
 
 **Algorithm 13.1** (The evaluation of a node of the knapsack).
 
@@ -370,7 +379,9 @@ which gives children that are found infeasible at their evaluation (the tests
 use this to produce infeasible leaves). With an integer `V` the bound is
 rounded down, which is still a bound since the profits are integer. Each node
 also has a hash (of `k`, the weight and the profit, mixed by SplitMix64), an
-estimate (its greedy value), and the two methods of `MPIBranchAndBound`.
+estimate (its greedy value), the two methods of `MPIBranchAndBound`, and the
+dominance of [§13.25](#sec-13-25) (a node dominates another that fixes as many
+items with a weight not smaller and a profit not larger).
 Furthermore, `optimum()` computes the optimal value by the dynamic program on
 the capacity, in $O(n C)$ time, and the tests check each search against it,
 and `solution( n )` gives the items of the greedy completion of the node $n$
@@ -440,7 +451,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1543`][BranchAndBound.h:1543], or the function
+([`BranchAndBound.h:1595`][BranchAndBound.h:1595], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -523,13 +534,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1428`][BranchAndBound.h:1428]), which all the searches of
+([`BranchAndBound.h:1480`][BranchAndBound.h:1480]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:1131`][BranchAndBound.h:1131]), which keeps the least bound
+([`BranchAndBound.h:1183`][BranchAndBound.h:1183]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -740,7 +751,7 @@ at most the optimum). On the example the bound is $\max \{ 15, 14.14, 13.71, 15
 
 Since [Lemma 13.4](#lem-13-4) holds whatever the order in which the open
 nodes are extracted, the order is a policy, the `Selection` of the
-options ([`BranchAndBound.h:137`][BranchAndBound.h:137]): it decides how many
+options ([`BranchAndBound.h:139`][BranchAndBound.h:139]): it decides how many
 nodes are evaluated and how much memory the queue takes, while the value
 returned is within the tolerance anyway. In the queue we order the nodes by a
 key, i.e., the bound with best-first and plunging, minus the depth with
@@ -885,7 +896,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1749`][BranchAndBound.h:1749]) the child $k$ of line 10 is
+([`BranchAndBound.h:1884`][BranchAndBound.h:1884]) the child $k$ of line 10 is
 the first given by the problem among the children of least bound. The test
 of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -898,7 +909,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:747`][BranchAndBound.h:747]), whose nodes are in an array
+([`BranchAndBound.h:798`][BranchAndBound.h:798]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -2685,8 +2696,8 @@ in place of, or besides, `branch( n , sink )`. This method returns a *cursor*,
 i.e., a model of the concept `BBCursor`, whose `next()` gives the next child of
 the evaluated node `n` with its estimate, as a `BBChild`, or nothing when there
 is no more. The child and the cursor are the following
-([`BranchAndBound.h:217`][BranchAndBound.h:217] and
-[`BranchAndBound.h:343`][BranchAndBound.h:343]):
+([`BranchAndBound.h:219`][BranchAndBound.h:219] and
+[`BranchAndBound.h:345`][BranchAndBound.h:345]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-child.cpp"
@@ -2698,8 +2709,8 @@ is no more. The child and the cursor are the following
 
 The concept `BBEvaluator` of [§13.1](#sec-13-1) accepts an evaluator that
 gives either method, and two refinements of it name the evaluators that
-give the optional ones ([`BranchAndBound.h:406`][BranchAndBound.h:406]
-and [`BranchAndBound.h:415`][BranchAndBound.h:415]):
+give the optional ones ([`BranchAndBound.h:408`][BranchAndBound.h:408]
+and [`BranchAndBound.h:417`][BranchAndBound.h:417]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-lazy.cpp"
@@ -2771,7 +2782,7 @@ effect there.
 ### The modes
 
 The *mode* of the options (`BBMode`,
-[`BranchAndBound.h:183`][BranchAndBound.h:183]) states what the search
+[`BranchAndBound.h:185`][BranchAndBound.h:185]) states what the search
 looks for:
 
 ```cpp
@@ -4462,7 +4473,9 @@ the master, hubs and workers). Then `--indexed`, `--spawn`, `--budget`,
 `--stealall` and `--discrepancy` set the options of the skeletons, `--race` and
 `--racenodes` the race, `--checkpoint` and `--every` the segments, `--cluster`
 and `--unit` the hubs, `--mode` the mode, `--prune` the option
-`prune_level`, and `--ties_by_depth` the option `ties_by_depth`; with
+`prune_level`, `--dominance` the option `dominance` (the nodes it discards
+are counted in the column `duplicates` with the pruned ones), and
+`--ties_by_depth` the option `ties_by_depth`; with
 `--algo affinity` it measures the affinity of [§13.24](#sec-13-24), and
 `--locality-select`, `--locality-count`, `--locality-abs`,
 `--locality-gap`, `--locality-scan` and `--locality-locked-scan` set the
@@ -5160,6 +5173,161 @@ are written by the same tool with `--threads` and `--seeds`, and with
 `--work` each evaluation first performs a loop of the given steps, so that
 the parallel searches meet the order of "expensive" nodes.
 
+## 13.25 Dominance between the nodes {#sec-13-25}
+
+In many problems the subsets of two nodes of the tree can be compared without
+exploring them: two nodes of the knapsack that fix the same $k$ items, the
+first with a weight not larger and a profit not smaller than the second, are
+such that each completion of the second fits in the first with a profit not
+smaller, and the second can be discarded. This is the *dominance* of
+Ibaraki [[222]](Z-bibliography.md#ref-222), and the principle on which the
+algorithm of Pisinger for the knapsack [[221]](Z-bibliography.md#ref-221) keeps
+only the undominated states of its dynamic programming. A
+`DominatingBranchAndBound` (since the next release) gives `dominance_key( n
+)`, which groups the nodes (two nodes of different keys are never compared),
+`dominates( a , b )`, which tells that the node of the state `a` dominates the
+node of the state `b`, and optionally `dominance_state( n )`, the state of a
+node (e.g., the part of it that the test reads, so that the search does not
+keep copies of whole nodes), the node itself if it gives none. With the
+option `dominance`, Algorithm 13.3 changes in two places, with $S$ the set of
+the states kept, empty at the start: at line 27, a child $m$ that survives
+the test of line 26 is discarded if a state of $S$ with its key dominates it,
+and otherwise its state enters $S$ and the states that it dominates leave it;
+at line 7, a node extracted that is strictly dominated by a state of $S$ (it
+dominates the node, and the node does not dominate it) is discarded. A node
+discarded is a leaf of kind `pruned` that does not lower the bound (it is not
+in `low`), it is counted in `dominated`, and it is not reported to the
+observer; each test takes $O(s)$ comparisons for the $s$ states of $S$ with
+the key of the node. The option is ignored in the mode `enumerate`, which
+counts the nodes, and by the parallel searches, whose workers would have to
+share $S$.
+
+The search stays exact under three assumptions on the dominance, with $X(n)$
+and $v$ as in [§13.4](#sec-13-4):
+
+* (D1) if `dominates( a , b )`, then for every $x \in X(b)$ there is $y \in
+  X(a)$ with $v(y) \le v(x)$, where $a$ and $b$ are also the nodes of the two
+  states;
+* (D2) `dominates` is a preorder, i.e., it is reflexive and transitive;
+* (D3) there is a rank $\rho(n) \in \mathbb{N}$ of the nodes with $\rho(m) >
+  \rho(n)$ for each child $m$ of $n$ (e.g., the depth), such that
+  `dominates( a , b )` holds only if $\rho(a) = \rho(b)$.
+
+Note that (D1) alone is not enough, since by (A1) a node "dominates" each of
+its descendants in the sense of (D1) (take $y = x$), and discarding a child
+because of its parent would lose the subset of the child; (D3) rules out
+these pairs, and more generally every chain of discards that comes back to
+where it started.
+
+<a id="thm-13-51"></a>**Theorem 13.51** (Dominance keeps the search
+exact). Under (A1) to (A4) and (D1) to (D3), and with $\tau_r \le 1$,
+Algorithm 13.3 with the option `dominance` performs a finite number of
+iterations. If no limit stops it, the conclusion of [Theorem
+13.5](#thm-13-5) holds, and whatever the status, so does that of [Theorem
+13.6](#thm-13-6), the leaves discarded not being in $L$.
+
+*Proof.* Each iteration still removes one node from the open ones and adds
+only children of it, and hence the argument of [Theorem 13.5](#thm-13-5)
+bounds the number of iterations. Let $N$ be the finite set of the nodes of $R$
+and of those put in Q or in $d$ during the search, whose states are those that
+enter $S$, and let $z^*(a) = \min \{ v(x) : x \in X(a) \}$ ($+\infty$ if $X(a)
+= \emptyset$). We let $T = \theta(z)$, $z$ being the final incumbent, when no
+limit stops the search, and $T = L$ otherwise, and we show that $z^*(a) \ge T$
+for each $a \in N$; since $R \subseteq N$, this gives $z^*_R \ge \theta(z)$,
+which is the claim of [Theorem 13.5](#thm-13-5), and $z^*_R \ge L$. For two
+nodes $a, b \in N$ of the same rank we write $b \prec a$ if the state of $a$
+strictly dominates that of $b$, or if the two states dominate each other and
+that of $a$ entered $S$ before that of $b$; by (D2), $\prec$ is a strict order
+on the finite set $N$. We proceed by induction, downward on the rank and, for
+nodes of the same rank, downward on $\prec$, i.e., we assume $z^*(a') \ge T$
+for each $a' \in N$ with $\rho(a') > \rho(a)$, or with $\rho(a') = \rho(a)$
+and $a \prec a'$. The node $a$ has one of six fates.
+(i) It is open when the search ends: then $\beta(a) \ge \theta(z)$ by the test
+of line 6 if no limit stops the search, and $\beta(a) \ge L$ otherwise, since
+$a$ is then a leaf of kind `open`; in both cases $z^*(a) \ge \beta(a) \ge T$
+by (A2). (ii) It is pruned at line 17 or 22, with the incumbent $z' \ge z$:
+then $\beta(a) \ge \theta(z') \ge \theta(z)$ by [Lemma 13.3](#lem-13-3), and
+$\beta(a) \ge L$ since $a$ lowers the bound; again $z^*(a) \ge \beta(a) \ge
+T$. (iii) It is infeasible, and $z^*(a) = +\infty$. (iv) It has no child, and
+then $z^*(a) \ge v \ge z \ge T$ by (A3), where $v$ is its feasible value. (v)
+It is discarded at line 7, being strictly dominated by the state of some $s
+\in N$: then $\rho(s) = \rho(a)$ by (D3) and $a \prec s$, and hence $z^*(a)
+\ge z^*(s) \ge T$ by (D1) and by the induction hypothesis. (vi) It is
+branched: each $x \in X(a)$ belongs by (A1) to $X(m)$ for a child $m$ of $a$,
+of rank $\rho(m) > \rho(a)$, which is pruned at line 26 (and then $v(x) \ge
+\beta(m) \ge T$, as in (ii)), or is in $N$ (and then $v(x) \ge z^*(m) \ge T$
+by the hypothesis), or is discarded at line 27, being dominated by the state
+of some $s \in N$ with $\rho(s) = \rho(m) > \rho(a)$ (and then $v(x) \ge
+z^*(m) \ge z^*(s) \ge T$ by (D1) and by the hypothesis); hence, $z^*(a) \ge
+T$. $\square$
+
+The witness $s$ of a discard need not be open: it may have been branched or
+pruned long before, which is why $S$ keeps the states of all the nodes pushed
+rather than those of the open ones, and why $S$ grows with the nodes pushed.
+With the target of the mode `decide` in place of $\theta(z)$ the same argument
+applies to that mode.
+
+<a id="prop-13-52"></a>**Proposition 13.52** (The dominance of the
+knapsack). The dominance of `BasicKnapsack`, by which the state $(k, W, P)$
+dominates $(k', W', P')$ if $k = k'$, $W \le W'$ and $P \ge P'$, satisfies
+(D1) to (D3), the values being read in the minimization of the negated
+profits, with the binary tree and with `nary`, with or without
+`explicit_children`.
+
+*Proof.* (D1) Let $x \in X(b)$, i.e., $x$ agrees with the node $b$ on the
+items $0, \ldots, k - 1$ and $W' + \sum_{j \ge k} w_j x_j \le C$. The vector
+$y$ that agrees with $a$ on the first $k$ items and with $x$ on the others
+weighs $W + \sum_{j \ge k} w_j x_j \le C$, and hence $y \in X(a)$; its profit
+is $P + \sum_{j \ge k} p_j x_j \ge P' + \sum_{j \ge k} p_j x_j$, the profit of
+$x$. (D2) The relation is the componentwise order of $(-W, P)$ on the states
+of equal $k$, which is reflexive and transitive. (D3) The rank $\rho = k$
+grows by one in the binary tree and from $k$ to $i + 1 > k$ with `nary`, and
+the relation holds only if $k = k'$. $\square$
+
+The key of the knapsack is that of $k$ and of the weight, so that the states
+compared are those of equal weight (and those of a collision of the hash,
+which the test compares exactly); hence, $S$ holds at most one state per pair
+$(k, W)$, i.e., at most $n (C + 1)$ states, those of the dynamic programming
+on the capacity. A node costs 24 bytes of `k`, weight and profit and a pointer
+to its chain, and each item taken a cell of the chain, which the descendants
+share, whereas a vector of $n$ bytes per node made several instances of
+Pisinger with $n = 1000$ run out of 64 GB.
+
+**Table 13.7.** The sequential best-first search of `BranchAndBoundBench`
+(`--values long`, a limit of $10^9$ evaluations and 64 GB of memory) on the
+instances 1 to 10 of the files of Pisinger with small coefficients of the
+classes 3 (strongly correlated), 4 (inverse strongly correlated) and 5 (almost
+strongly correlated), with $n \in \{50, 100, 200, 500, 1000\}$ and $R \in
+\{10^3, 10^4\}$, i.e., 100 instances per class, without and with
+`--dominance 1`: the instances solved, stopped by the limit and out of memory;
+the evaluations summed over the instances that both solve; and, with the
+dominance, the evaluations summed over all the instances, the largest of an
+instance and the largest peak resident memory of an instance.
+
+| class | without: solved / limit / memory | with: solved | evaluations, solved by both (without, with) | with: all | with: largest | with: memory |
+|---|---|---:|---:|---:|---:|---:|
+| 3 | 78 / 16 / 6 | 100 | 4620933722, 3612038 | 21819536 | 3054482 | 220 MB |
+| 4 | 66 / 19 / 15 | 100 | 1896719768, 2842753 | 82747952 | 12499391 | 854 MB |
+| 5 | 80 / 13 / 7 | 100 | 1576475190, 4876990 | 20748030 | 3450802 | 225 MB |
+
+With the dominance every instance is solved, at the optimum given in its file,
+and no instance solved without it evaluates more nodes with it; the ratio of
+the evaluations goes from 1 to about $4 \cdot 10^4$, with a median of 2.2,
+1.3 and 2.2 in the three classes, since most of the instances that were
+already easy stay so and the gain is on the hard ones. The memory now grows
+with the states of $S$, i.e., with the nodes pushed, rather than with the open
+nodes, and stays below 1 GB. The chain of the node alone, without the
+dominance, evaluates the same nodes as the vector, and halves the memory on
+the instances with $n = 200$ (e.g., from 10.2 GB to 5.2 GB on the instance 9
+of `knapPI_4_200_1000`, with $3.2 \cdot 10^7$ open nodes), while on 6 of the
+instances that ran out of 64 GB (of the three classes, with $n = 500$ and
+1000) it reaches the limit of $10^9$ evaluations with 8.8 GB to 29.7 GB,
+i.e., about 200 bytes per open node, against more than $n$ bytes before.
+These are counts, and the times are still to be taken on an idle machine;
+we remark that the algorithm of Pisinger also solves a core problem first and
+uses bounds stronger than that of Dantzig, which the search does not, and we
+do not compare with it here.
+
 <!-- the links to the sources, written by srclinks.py -->
 
 [AffinityBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/AffinityBranchAndBound.h
@@ -5170,23 +5338,23 @@ the parallel searches meet the order of "expensive" nodes.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1131]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1131
-[BranchAndBound.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L137
-[BranchAndBound.h:1428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1428
-[BranchAndBound.h:1543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1543
-[BranchAndBound.h:1749]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1749
-[BranchAndBound.h:183]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L183
-[BranchAndBound.h:217]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L217
-[BranchAndBound.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L241
-[BranchAndBound.h:298]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L298
-[BranchAndBound.h:343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L343
-[BranchAndBound.h:392]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L392
-[BranchAndBound.h:406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L406
-[BranchAndBound.h:415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L415
-[BranchAndBound.h:448]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L448
-[BranchAndBound.h:543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L543
-[BranchAndBound.h:688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L688
-[BranchAndBound.h:747]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L747
+[BranchAndBound.h:1183]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1183
+[BranchAndBound.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L139
+[BranchAndBound.h:1480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1480
+[BranchAndBound.h:1595]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1595
+[BranchAndBound.h:185]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L185
+[BranchAndBound.h:1884]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1884
+[BranchAndBound.h:219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L219
+[BranchAndBound.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L243
+[BranchAndBound.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L300
+[BranchAndBound.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L345
+[BranchAndBound.h:394]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L394
+[BranchAndBound.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L408
+[BranchAndBound.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L417
+[BranchAndBound.h:450]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L450
+[BranchAndBound.h:589]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L589
+[BranchAndBound.h:739]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L739
+[BranchAndBound.h:798]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L798
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh

@@ -1215,8 +1215,8 @@ using Kp = BasicKnapsack< long >;
 struct KnapsackId {
  std::uint64_t operator()( const Kp::node_type & n ) const {
   std::uint64_t id = 1;
-  for( std::size_t i = 0 ; i < n.k ; ++i )
-   id = 2 * id + std::uint64_t( n.x[ i ] );
+  for( const char t : n.items( n.k ) )
+   id = 2 * id + std::uint64_t( t );
   return( id );
   }
  };

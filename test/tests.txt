@@ -82,6 +82,7 @@ bb-farm-thread      -         the master-worker farm, 1 to 8 workers
 bb-scheme           -         the searches chosen by the name of their scheme
 bb-cutoff           -         the incumbent given to the workers by cutoff
 bb-values           -         integer and exact rational values, every scheme
+bb-dominance        -         the dominated nodes discarded, the knapsack node
 bb-skel-thread      -         the four skeletons, by nodes and by paths
 bb-ivm-thread       -         the work stealing of intervals of leaves
 bb-throw-thread     -         an evaluator that throws, every scheme and search

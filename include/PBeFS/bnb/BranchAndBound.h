@@ -109,6 +109,8 @@
 
 #include <type_traits>
 
+#include <unordered_map>
+
 #include <utility>
 
 #include <vector>
@@ -478,6 +480,47 @@ concept EstimatingBranchAndBound = BranchAndBound< P > &&
   { p.estimate( n ) } -> std::convertible_to< bb_value_t< P > >;
   };
 
+namespace detail {
+ /// the state by which the dominance of P compares the node n:
+ /// dominance_state( n ) if P gives it, a copy of n otherwise
+ template< class P >
+ auto bb_dominance_state( const P & p , const typename P::node_type & n ) {
+  if constexpr( requires { p.dominance_state( n ); } )
+   return( p.dominance_state( n ) );
+  else {
+   ( void ) p;
+   return( typename P::node_type( n ) );
+   }
+  }
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a B&B problem that gives a dominance between its nodes
+/** dominance_key( n ) groups the nodes, and dominates( a , b ) tells, for
+ * the states a and b of two nodes of the same key, that the first
+ * dominates the second; the state of a node is dominance_state( n ) if P
+ * gives it (e.g., the part of the node that the test reads), the node
+ * itself otherwise. With BasicBBOptions::dominance, the sequential search
+ * keeps the states of the nodes it pushes, discards a child dominated by
+ * one of them when it is generated and an open node strictly dominated by
+ * one of them when it is extracted [see BranchAndBoundSearch]. It stays
+ * exact if (D1) when dominates( a , b ), each element of the subset of
+ * the node of b has a value not better than that of some element of the
+ * subset of the node of a, (D2) dominates() is a preorder (reflexive and
+ * transitive), and (D3) dominates( a , b ) holds only if the two nodes have
+ * the same rank, for a rank of the nodes that grows strictly from a node
+ * to each of its children (e.g., the depth); nodes of different keys are
+ * never compared. */
+
+template< class P >
+concept DominatingBranchAndBound = BranchAndBound< P > &&
+ requires( const P & p , const typename P::node_type & n ) {
+  { p.dominance_key( n ) } -> std::convertible_to< std::uint64_t >;
+  { p.dominates( detail::bb_dominance_state( p , n ) ,
+                 detail::bb_dominance_state( p , n ) ) }
+   -> std::convertible_to< bool >;
+  };
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS BBLocalOptions --------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -538,7 +581,10 @@ struct BBLocalOptions {
  * are the children after it, which the depth-first searches with the lazy
  * children then never build [see BBEvaluator]. The mode says what the
  * search looks for [see BBMode], and target is the value of the mode
- * decide. */
+ * decide. With dominance, the sequential search of a
+ * DominatingBranchAndBound discards the nodes dominated by those it has
+ * pushed, in the modes optimize and decide (the parallel searches, and
+ * the mode enumerate, ignore it). */
 
 //! [branch-and-bound-sig-options]
 template< class V = double >
@@ -563,6 +609,7 @@ struct BasicBBOptions {
  bool keep_frontier = false;   ///< keep the leaves of the tree explored
  bool keep_open_only = false;  ///< ... only those left open by a limit
  bool prune_level = false;     ///< the children come by their estimates
+ bool dominance = false;       ///< the dominated nodes discarded
  /// the ties of the key of the selection broken by the depth, the deeper
  /// first, and then by the push, the last first (with breadth-first, the
  /// first pushed first, whatever this option); false for the push alone
@@ -611,7 +658,9 @@ using BBOptions = BasicBBOptions<>;
  * recomputed counts the evaluations made only to rebuild a node from the
  * path that leads to it [see SkeletonBranchAndBound], which evaluated
  * does not count; sent and messages count the nodes and the batches that
- * travel between the workers, or the steals of the searches by stealing. */
+ * travel between the workers, or the steals of the searches by stealing;
+ * dominated counts the nodes discarded by the dominance [see
+ * DominatingBranchAndBound], when generated or extracted. */
 
 struct BBStats {
 
@@ -622,6 +671,7 @@ struct BBStats {
  std::uint64_t pruned_generated = 0;  ///< children pruned when generated
  std::uint64_t pruned_extracted = 0;  ///< nodes pruned when extracted
  std::uint64_t pruned_evaluated = 0;  ///< nodes pruned by their bound
+ std::uint64_t dominated = 0;         ///< nodes discarded as dominated
  std::uint64_t incumbents = 0;        ///< improvements of the incumbent
  std::uint64_t solutions = 0;         ///< feasible values found
  std::uint64_t recomputed = 0;        ///< evaluations that rebuild nodes
@@ -648,6 +698,7 @@ struct BBStats {
   pruned_generated += o.pruned_generated;
   pruned_extracted += o.pruned_extracted;
   pruned_evaluated += o.pruned_evaluated;
+  dominated += o.dominated;
   incumbents += o.incumbents;
   solutions += o.solutions;
   recomputed += o.recomputed;
@@ -1012,6 +1063,7 @@ inline void bb_add_counters( BBStats & a , const BBStats & b )
  a.pruned_generated += b.pruned_generated;
  a.pruned_extracted += b.pruned_extracted;
  a.pruned_evaluated += b.pruned_evaluated;
+ a.dominated += b.dominated;
  a.incumbents += b.incumbents;
  a.solutions += b.solutions;
  a.recomputed += b.recomputed;
@@ -1559,6 +1611,71 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
  return( b == b ? b : - BBValueTraits< V >::infinity() );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the states of the nodes pushed by a search, by which it discards the
+/// dominated ones [see DominatingBranchAndBound]
+/** admit( n ) is false if a state kept dominates that of n, and otherwise
+ * keeps the state of n, dropping those that it dominates;
+ * strictly_dominated( n ) is true if a state kept dominates that of n and
+ * is not dominated by it. Both take \f$ O( s ) \f$ tests for the
+ * \f$ s \f$ states kept with the key of n. */
+
+template< DominatingBranchAndBound P >
+class BBDominance {
+
+ public:
+
+ explicit BBDominance( const P & p ) : f_p( p ) {}
+
+ /// true, keeping the state of n, if no state kept dominates it
+ bool admit( const typename P::node_type & n ) {
+  const std::uint64_t key = std::uint64_t( f_p.dominance_key( n ) );
+  State s = bb_dominance_state( f_p , n );
+  const auto [ b , e ] = f_kept.equal_range( key );
+  for( auto i = b ; i != e ; ++i )
+   if( f_p.dominates( std::as_const( i->second ) , std::as_const( s ) ) )
+    return( false );
+  for( auto i = b ; i != e ; )
+   if( f_p.dominates( std::as_const( s ) , std::as_const( i->second ) ) )
+    i = f_kept.erase( i );
+   else
+    ++i;
+  f_kept.emplace( key , std::move( s ) );
+  return( true );
+  }
+
+ /// true if a state kept dominates that of n and is not dominated by it
+ [[nodiscard]] bool strictly_dominated( const typename P::node_type & n )
+  const {
+  const std::uint64_t key = std::uint64_t( f_p.dominance_key( n ) );
+  const auto [ b , e ] = f_kept.equal_range( key );
+  if( b == e )
+   return( false );
+  const State s = bb_dominance_state( f_p , n );
+  for( auto i = b ; i != e ; ++i )
+   if( f_p.dominates( i->second , s ) && ! f_p.dominates( s , i->second ) )
+    return( true );
+  return( false );
+  }
+
+ private:
+
+ using State = decltype( bb_dominance_state(
+                          std::declval< const P & >() ,
+                          std::declval< const typename P::node_type & >() ) );
+
+ const P & f_p;                                          ///< the problem
+ std::unordered_multimap< std::uint64_t , State > f_kept;  ///< the states
+
+ };  // end( class( BBDominance ) )
+
+/// the BBDominance of P, an empty type if P gives no dominance
+template< class P >
+struct bb_dominance { struct type {}; };
+
+template< DominatingBranchAndBound P >
+struct bb_dominance< P > { using type = BBDominance< P >; };
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -1579,7 +1696,12 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
  * dive is not in it), with the index of the worker given to the
  * constructor; the nodes that the search drops all at once from the queue
  * at its end, when none of them can improve the incumbent, are not
- * reported as pruned. */
+ * reported as pruned. With BasicBBOptions::dominance and a
+ * DominatingBranchAndBound, the states of the children pushed are kept, a
+ * child dominated by one of them is discarded when generated and an open
+ * node strictly dominated by one of them when extracted; the nodes
+ * discarded are leaves of kind pruned that do not lower the bound, and
+ * they are not reported to the observer. */
 
 template< BranchAndBound P , class Observer = NullObserver >
 class BranchAndBoundSearch {
@@ -1686,6 +1808,19 @@ class BranchAndBoundSearch {
   std::vector< Item > kids;                // the children of a node
   detail::BBFrontier< Node , Value > fr( o );  // the leaves
 
+  // with the dominance, the states of the children pushed, and the test
+  // that discards a node, which is a leaf that does not lower the bound
+  std::optional< Dominance > dom;
+  if constexpr( DominatingBranchAndBound< P > )
+   if( o.dominance && ( o.mode != BBMode::enumerate ) )
+    dom.emplace( f_p );
+  [[maybe_unused]] const auto discard = [ & ]( Node && n , Value b ,
+                                               unsigned d ) {
+   ++st.dominated;
+   if( fr.kept( BBLeafKind::pruned ) )
+    fr.add( std::move( n ) , b , d , BBLeafKind::pruned , false );
+   };
+
   const auto push = [ & ]( Item && it , BBTrailPtr t ) {
    const Value key = detail::bb_key( f_p , it.node , it.bound , it.depth ,
                                       sel );
@@ -1786,11 +1921,21 @@ class BranchAndBoundSearch {
     }();
    dive.reset();
    it.bound = std::max( it.bound , sb );
+   if constexpr( DominatingBranchAndBound< P > )
+    if( dom && dom->strictly_dominated( it.node ) ) {
+     discard( std::move( it.node ) , it.bound , it.depth );
+     continue;
+     }
    kids.clear();
    const std::uint64_t before = st.evaluated;
    detail::bb_process< P >( it.node , it.bound , it.depth , w ,
                             [ & ] { return( cut ); } , improve ,
                             [ & ]( Node && c , Value b , unsigned d ) {
+                             if constexpr( DominatingBranchAndBound< P > )
+                              if( dom && ! dom->admit( c ) ) {
+                               discard( std::move( c ) , b , d );
+                               return;
+                               }
                              kids.push_back( Item{ std::move( c ) , b , d } );
                              } , o , st , fr , obs , f_worker );
    if( track && ( st.evaluated != before ) ) {
@@ -1861,6 +2006,9 @@ class BranchAndBoundSearch {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+ /// the states of the dominance, if P gives one
+ using Dominance = typename detail::bb_dominance< P >::type;
 
  const P & f_p;                                      ///< the problem
  Options f_options;                                   ///< the options

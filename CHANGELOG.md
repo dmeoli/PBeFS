@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   astar_open_t; OpenKind::heap_qkey and the option --open qkey of
   AStarBench; the checks of the cases open and grid; section 3.5 of the
   manual. The rows astar-exact and astar-gengoal of the Moving AI maps in
-  tools/bench/sota/campaign.py.
+  tools/bench/sota/campaign.py
 - CodedKernelOptions, the variants of phase 1 of coded_kernel(), all off
   by default: the projections of the change vectors on the components of
   the features as candidates (groups), the boxes of the paths of
@@ -52,19 +52,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   among those of auto_distribution()); CodedKernel::paths, block,
   start_value and value; the checks of the case distributions on an
   alignment and on a grid; the end of section 10.8 of the manual.
-- BasicBBOptions::lazy_children (off by default): the sequential search
-  takes the children of a LazyBBEvaluator one at a time, keeping in its
-  queue only the next child of each node branched, with the node and its
-  cursor, pushed in the place among the ties that the eager search gives
-  it (BBQueue::reserve() and the argument seq of BBQueue::push()), so that
-  it evaluates the same nodes; with prune_level the children after one
-  pruned when generated are never built. On the ten graphs of the DIMACS
-  challenge of the benchmark, the best-first search with prune_level then
-  builds 11 to 143 times fewer children and keeps 17 to 280 times fewer
-  open nodes (on brock200_1, 782921 and 391377 instead of 14814784 and
-  9608542, for the same 391545 nodes evaluated);
-  detail::bb_offer(), the test of a child shared by PROCESS and the lazy
-  search; the option --lazy of BranchAndBoundBench; the checks of
+- BasicBBOptions::lazy_children (off by default, ignored with
+  BasicBBOptions::dominance): the sequential search takes the children of a
+  LazyBBEvaluator one at a time, keeping in its queue only the next child of
+  each node branched, with the node and its cursor, pushed in the place
+  among the ties that the eager search gives it (BBQueue::reserve() and the
+  argument seq of BBQueue::push()), so that it evaluates the same nodes;
+  with prune_level the children after one pruned when generated are never
+  built. On the ten graphs of the DIMACS challenge of the benchmark, the
+  best-first search with prune_level then builds 11 to 143 times fewer
+  children and keeps 17 to 280 times fewer open nodes (on brock200_1, 782921
+  and 391377 instead of 14814784 and 9608542, for the same 391545 nodes
+  evaluated); detail::bb_offer(), the test of a child shared by PROCESS and
+  the lazy search; the option --lazy of BranchAndBoundBench; the checks of
   bb-domains; section 13.14 of the manual
 - DominatingBranchAndBound, the optional dominance of a problem of the
   branch-and-bound (dominance_key( n ), dominates( a , b ) and optionally
@@ -1334,7 +1334,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which changes their counts: on the 500 Moving AI problems of the campaign
   A* expands 5724728 nodes instead of 5841187, as many as HOG2 on each
   problem, with the same costs; with the goal test at the generation the
-  incumbent is compared with the rounded keys.
+  incumbent is compared with the rounded keys
 - The node of BasicKnapsack holds the items it takes as a chain of cells
   shared with its ancestors (node_type::taken, with takes( i ) and items( m
   )) in place of a vector of n bytes, so that a node costs 24 bytes and a
@@ -1718,7 +1718,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Section 13.20 of the manual gave 21 vertices (the optimum) to the
   initial clique of MaxClique::start on brock200_1, which has 19; the
-  counts from it were right.
+  counts from it were right
 - the bound MaxClique::Bound::clisat, whose SATCOL stopped at the first
   independent set of the branching set with a literal that does not fail,
   was above the bound maxsat at the same node and incumbent on 11% to 22%
@@ -1728,7 +1728,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the one that leaves the fewer colors in the branching set is kept,
   so that the bound is never above that of maxsat; the check of
   bb-domains on the trees of random graphs and the counts of brock200_1;
-  section 13.20 of the manual.
+  section 13.20 of the manual
 - Grid::cell_changed() told the changes of the moves around the cell
   before it patched the adjacency that the searches read, so that an LPA*
   or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change

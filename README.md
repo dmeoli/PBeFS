@@ -973,8 +973,10 @@ load.
 
 A problem may also give the children of a node one at a time, by a cursor, and
 then a depth-first search builds only those it visits (with `prune_level`, the
-children coming by their estimates, a child pruned ends its siblings). A
-problem may also give the child k of a node without its evaluation, and then a
+children coming by their estimates, a child pruned ends its siblings), as does
+the sequential search with `lazy_children`, which keeps in its queue only the
+next child of each node branched and evaluates the same nodes. A problem may
+also give the child k of a node without its evaluation, and then a
 node can be rebuilt from the path of its choices. On these rest the depth-first
 searches of the skeletons of Archibald et al. [[67]](#ref-67) [[68]](#ref-68)
 (`SkeletonBranchAndBound`). Their workers share the work in one of four ways:

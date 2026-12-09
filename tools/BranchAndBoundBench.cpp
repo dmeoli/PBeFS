@@ -56,6 +56,7 @@
  *     --target  <value sought by decide>                   (none)
  *     --incumbent <value> | opt: the initial incumbent     (none)
  *     --prune   0 | 1: prune_level                         (0)
+ *     --lazy    0 | 1: lazy_children                       (0)
  *     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
  *     --locality-select 0 | 1: the selection by locality    (0)
  *     --locality-count 0 | 1: the move costs counted       (0)
@@ -255,6 +256,7 @@ static const char * const c_usage = R"(Usage:
     --target  <value sought by decide>                   (none)
     --incumbent <value> | opt: the initial incumbent     (none)
     --prune   0 | 1: prune_level                         (0)
+    --lazy    0 | 1: lazy_children                       (0)
     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
     --locality-select 0 | 1: the selection by locality    (0)
     --locality-count 0 | 1: the move costs counted       (0)
@@ -300,7 +302,8 @@ static std::map< std::string , std::string > opt = {
  { "budget" , "10000" } , { "stealall" , "0" } , { "discrepancy" , "1" } ,
  { "indexed" , "0" } , { "race" , "" } , { "racenodes" , "0" } ,
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
- { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
+ { "prune" , "0" } , { "lazy" , "0" } , { "bound" , "2" } ,
+ { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
@@ -495,6 +498,7 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  o.discrepancy = opt[ "discrepancy" ] != "0";
  o.indexed = opt[ "indexed" ] != "0";
  o.prune_level = opt[ "prune" ] != "0";
+ o.lazy_children = opt[ "lazy" ] != "0";
  o.ties_by_depth = opt[ "ties_by_depth" ] != "0";
  o.locality.select = opt[ "locality-select" ] != "0";
  o.locality.count = opt[ "locality-count" ] != "0";

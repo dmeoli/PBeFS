@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- BasicBBOptions::lazy_children (off by default): the sequential search
+  takes the children of a LazyBBEvaluator one at a time, keeping in its
+  queue only the next child of each node branched, with the node and its
+  cursor, pushed in the place among the ties that the eager search gives
+  it (BBQueue::reserve() and the argument seq of BBQueue::push()), so that
+  it evaluates the same nodes; with prune_level the children after one
+  pruned when generated are never built. On the ten graphs of the DIMACS
+  challenge of the benchmark, the best-first search with prune_level then
+  builds 11 to 143 times fewer children and keeps 17 to 280 times fewer
+  open nodes (on brock200_1, 782921 and 391377 instead of 14814784 and
+  9608542, for the same 391545 nodes evaluated);
+  detail::bb_offer(), the test of a child shared by PROCESS and the lazy
+  search; the option --lazy of BranchAndBoundBench; the checks of
+  bb-domains; section 13.14 of the manual
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1571,6 +1585,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Section 13.20 of the manual gave 21 vertices (the optimum) to the
+  initial clique of MaxClique::start on brock200_1, which has 19; the
+  counts from it were right
 - Grid::cell_changed() told the changes of the moves around the cell
   before it patched the adjacency that the searches read, so that an LPA*
   or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change

@@ -746,6 +746,39 @@ void test_bb_domains( const std::string & data )
            std::to_string( s ) + ", numbering " +
            std::to_string( int( ord ) ) + ( rn ? " with Re-NUMBER" : "" ) );
     }
+  // the lazy children of the sequential search: the same value, bound and
+  // nodes evaluated, no more children built nor kept; a search stopped by
+  // a node limit and resumed from the open leaves it keeps finds the same
+  // value
+  for( const auto sl : { Selection::depth_first , Selection::best_first } ) {
+   BasicBBOptions< int > q;
+   q.selection = sl;
+   q.prune_level = true;
+   const auto e = branch_and_bound( mc , q );
+   q.lazy_children = true;
+   const auto l = branch_and_bound( mc , q );
+   const std::string what = "max clique of a random graph " +
+    std::to_string( s ) + " with lazy children" +
+    ( sl == Selection::best_first ? ", best first" : ", depth first" );
+   check( ( l.value == e.value ) && ( l.bound == e.bound ) &&
+          mc.check( *l.node ) &&
+          ( l.stats.generated <= e.stats.generated ) &&
+          ( l.stats.max_open <= e.stats.max_open ) &&
+          ( l.stats.evaluated == e.stats.evaluated ) , what );
+   q.node_limit = 20;
+   q.keep_frontier = true;
+   q.keep_open_only = true;
+   const auto a = branch_and_bound( mc , q );
+   BasicBBOptions< int > r = q;
+   r.node_limit = 0;
+   r.keep_frontier = false;
+   r.keep_open_only = false;
+   if( a.feasible() )
+    r.incumbent = a.value;
+   const auto b = branch_and_bound( mc , a.frontier , r );
+   check( ( a.status == BBStatus::node_limit ) && ( b.value == e.value ) ,
+          what + ", resumed" );
+   }
   // the bounds of the pruned set, depth first with prune_level and best
   // first, with the numbering by independent sets too; with
   // strict_children the coloring is used, the same nodes evaluated

@@ -89,7 +89,7 @@ $z$ the incumbent value, Q a queue of open nodes and $p$ the number of workers.
 ## 13.1 The problem and its interface {#sec-13-1}
 
 A problem is given to the B&B layer as a type `P` that satisfies the
-concept `BranchAndBound` ([`BranchAndBound.h:448`][BranchAndBound.h:448]),
+concept `BranchAndBound` ([`BranchAndBound.h:450`][BranchAndBound.h:450]),
 i.e., that provides
 
 * the copyable type `node_type` of its nodes, a copy of a node being a node
@@ -100,7 +100,7 @@ i.e., that provides
 * optionally, the type `value_type` of its values, `double` if it gives
   none;
 * either the methods `evaluate( n )` and `branch( n , sink )` of a
-  `BBEvaluator` ([`BranchAndBound.h:392`][BranchAndBound.h:392]), which have to
+  `BBEvaluator` ([`BranchAndBound.h:394`][BranchAndBound.h:394]), which have to
   be safe to call concurrently in a parallel search, or the method
   `make_worker( i )`, which returns the `BBEvaluator` of the worker $i$.
 
@@ -147,10 +147,10 @@ node to bytes and read it back.
 
 The values (the bounds, the feasible values, the incumbent and the absolute
 tolerance) are of the type `V = bb_value_t< P >`, which has to satisfy the
-concept `BBValue` ([`BranchAndBound.h:298`][BranchAndBound.h:298]), i.e., to be
+concept `BBValue` ([`BranchAndBound.h:300`][BranchAndBound.h:300]), i.e., to be
 a copyable, totally ordered type, constructible from an `int`, with negation
 and subtraction. In addition, the traits class `BBValueTraits< V >`
-([`BranchAndBound.h:241`][BranchAndBound.h:241]) gives the infinity of the type
+([`BranchAndBound.h:243`][BranchAndBound.h:243]) gives the infinity of the type
 (that of a floating point type, the largest value of an integer one) and the
 value of a solution with no feasible value (a quiet NaN, or the infinity); it
 also gives the size of the tolerance of a gap, and decides whether a bound is
@@ -162,7 +162,7 @@ solutions are integer, since one can then round the bound of a node
 (cf. [§13.2](#sec-13-2)).
 
 Options are given as a `BasicBBOptions< V >`
-([`BranchAndBound.h:543`][BranchAndBound.h:543]), whose fields and defaults are
+([`BranchAndBound.h:547`][BranchAndBound.h:547]), whose fields and defaults are
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-options.cpp"
@@ -192,6 +192,9 @@ i.e.,
   ([§13.14](#sec-13-14));
 * `prune_level`, which states that the children come by their estimates,
   the best first ([§13.14](#sec-13-14));
+* `lazy_children` (since the next release), which makes the sequential
+  search take the children of a lazy evaluator one at a time
+  ([§13.14](#sec-13-14));
 * `on_incumbent`, a function called with each new incumbent value;
 * `on_bound`, a function called with a bound on the optimum each time it
   improves, read every `bound_period` evaluations of a worker and once at
@@ -210,7 +213,7 @@ schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
 ([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:688`][BranchAndBound.h:688]), which holds the status
+([`BranchAndBound.h:693`][BranchAndBound.h:693]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
@@ -440,7 +443,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1543`][BranchAndBound.h:1543], or the function
+([`BranchAndBound.h:1588`][BranchAndBound.h:1588], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -523,13 +526,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1428`][BranchAndBound.h:1428]), which all the searches of
+([`BranchAndBound.h:1447`][BranchAndBound.h:1447]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:1131`][BranchAndBound.h:1131]), which keeps the least bound
+([`BranchAndBound.h:1150`][BranchAndBound.h:1150]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -740,7 +743,7 @@ at most the optimum). On the example the bound is $\max \{ 15, 14.14, 13.71, 15
 
 Since [Lemma 13.4](#lem-13-4) holds whatever the order in which the open
 nodes are extracted, the order is a policy, the `Selection` of the
-options ([`BranchAndBound.h:137`][BranchAndBound.h:137]): it decides how many
+options ([`BranchAndBound.h:139`][BranchAndBound.h:139]): it decides how many
 nodes are evaluated and how much memory the queue takes, while the value
 returned is within the tolerance anyway. In the queue we order the nodes by a
 key, i.e., the bound with best-first and plunging, minus the depth with
@@ -885,7 +888,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:1749`][BranchAndBound.h:1749]) the child $k$ of line 10 is
+([`BranchAndBound.h:1927`][BranchAndBound.h:1927]) the child $k$ of line 10 is
 the first given by the problem among the children of least bound. The test
 of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -898,7 +901,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:747`][BranchAndBound.h:747]), whose nodes are in an array
+([`BranchAndBound.h:752`][BranchAndBound.h:752]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -2685,8 +2688,8 @@ in place of, or besides, `branch( n , sink )`. This method returns a *cursor*,
 i.e., a model of the concept `BBCursor`, whose `next()` gives the next child of
 the evaluated node `n` with its estimate, as a `BBChild`, or nothing when there
 is no more. The child and the cursor are the following
-([`BranchAndBound.h:217`][BranchAndBound.h:217] and
-[`BranchAndBound.h:343`][BranchAndBound.h:343]):
+([`BranchAndBound.h:219`][BranchAndBound.h:219] and
+[`BranchAndBound.h:345`][BranchAndBound.h:345]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-child.cpp"
@@ -2698,8 +2701,8 @@ is no more. The child and the cursor are the following
 
 The concept `BBEvaluator` of [§13.1](#sec-13-1) accepts an evaluator that
 gives either method, and two refinements of it name the evaluators that
-give the optional ones ([`BranchAndBound.h:406`][BranchAndBound.h:406]
-and [`BranchAndBound.h:415`][BranchAndBound.h:415]):
+give the optional ones ([`BranchAndBound.h:408`][BranchAndBound.h:408]
+and [`BranchAndBound.h:417`][BranchAndBound.h:417]):
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-lazy.cpp"
@@ -2721,10 +2724,11 @@ the evaluator has it, and otherwise they read the cursor of `children( n )` to
 its end (`detail::bb_branch()`). Conversely, the skeletons of
 [§13.15](#sec-13-15) take the children one at a time: they use the cursor of
 `children( n )` when the evaluator gives it, and otherwise a cursor on a vector
-filled by `branch( n , sink )` (`detail::bb_children()`). Only the skeletons
-draw a benefit from the lazy children, since they are the only searches that
-may stop reading a cursor before its end; in the other searches a lazy
-evaluator builds all the children as an eager one does. Note that the cursor of
+filled by `branch( n , sink )` (`detail::bb_children()`). The skeletons draw a
+benefit from the lazy children, since they may stop reading a cursor before its
+end, and so does the sequential search with the option `lazy_children`
+described below; in the other searches a lazy evaluator builds all the
+children as an eager one does. Note that the cursor of
 a frame of a skeleton may refer to its node, which does not move while the
 frame exists (the cursor of `MaxClique` does so).
 
@@ -2768,10 +2772,59 @@ misses its optimum. In the work stealing of intervals ([§13.19](#sec-13-19))
 each child is built separately by `child( n , k )`, and the option has no
 effect there.
 
+### The lazy children in the sequential search
+
+With the option `lazy_children` (since the next release) and an evaluator that
+gives `children( n )`, the sequential search of [§13.3](#sec-13-3) does not
+push all the children of a node at line 13 of Algorithm 13.3: it keeps in Q
+only the first child of the node that survives the test of line 26, together
+with the node and its cursor (`detail::BBLazyItem`), and when that child is
+extracted and processed it takes the next one from the cursor, tests it against
+the incumbent of that moment and pushes it, with the node, in its place. Hence,
+a node branched holds one place of Q rather than one per child that survives,
+and each child is tested against an incumbent not larger than that of the
+eager search, so that some children are pruned at their generation rather than
+at their extraction. A child stands in Q with the bound of its parent, which
+bounds the children after it as well, so that the termination test of line 6
+and the bound of the Solution are still those of [Theorem 13.6](#thm-13-6);
+with `prune_level` it stands with its own bound, which bounds the later
+children by the assumption of [Proposition 13.28](#prop-13-28), and the
+children after one pruned at its generation are not built, as in the
+skeletons, unless `keep_frontier` keeps them as leaves. The children left in
+the cursors when the search ends are built only if the leaves are kept, and
+they are then recorded with their bounds as in the eager search.
+
+When the children of each node come by their keys (by their estimates with
+best-first, which is what `prune_level` states, and always with depth-first and
+breadth-first, whose keys are the depths), the eager search never extracts a
+child before the one that precedes it, and the lazy search extracts the nodes
+in the same order, provided that the ties are broken in the same way. To this
+end, each node branched reserves 1024 places in the order of the pushes of Q
+(`BBQueue::reserve()`), and its child $k$ is pushed in the place $1024 - k$ of
+them, i.e., where line 13 would have pushed it at the branching; hence, the
+search evaluates the same nodes as the eager one, and only the counters
+`generated` and `max_open` change. The children after the 1023-rd share the
+last place, and the order of the pushes, of 40 bits, lasts for $2^{30}$ nodes
+branched rather than $2^{40}$ pushes, after which only the order of the ties
+changes. The option is ignored with plunging, whose dive chooses among all the
+children of a node, with the selection by locality, and with an evaluator that
+gives only `branch( n , sink )`; the observer is told by `on_branch()` one
+child if the first one survives, and none otherwise.
+
+On the ten graphs `brock200_1` to `brock200_4`, `hamming8-4`, `keller4`,
+`MANN_a27` and `p_hat300-1` to `p_hat300-3` of the DIMACS challenge, the
+best-first search with `prune_level` and `lazy_children` evaluates the same
+nodes as without the option, builds 11 to 143 times fewer children and keeps
+17 to 280 times fewer open nodes (on `brock200_1`, 782921 children and 391377
+open nodes against 14814784 and 9608542, for 391545 nodes evaluated); without
+`prune_level` the open nodes are as few, while the children built are only
+1.3 to 2.1 times fewer. The depth-first search, whose queue is short anyway,
+builds 6 to 96 times fewer children (693915 against 7445660 on `brock200_1`).
+
 ### The modes
 
 The *mode* of the options (`BBMode`,
-[`BranchAndBound.h:183`][BranchAndBound.h:183]) states what the search
+[`BranchAndBound.h:185`][BranchAndBound.h:185]) states what the search
 looks for:
 
 ```cpp
@@ -3959,7 +4012,14 @@ of his raw results (`MCSa` and `MCSb` in the three styles: 524723, 320219,
 301726, 245146, 267102 and 257330). We evaluate one node fewer in the style 1,
 since a child takes the bound of its parent when it is less than its own
 estimate, which happens once after the incumbent improves within the subtree of
-the parent.
+the parent. With best-first, from the incumbent 0, the coloring evaluates
+391545 nodes of `brock200_1`, and 305938 when the search is given the
+incumbent 21, i.e., only the nodes whose bound exceeds the optimum; the
+difference is made by the nodes of bound 21 evaluated before a clique of 21
+vertices is found. With `renumber`, the best-first search evaluates 204433
+nodes from the incumbent 0, fewer than the coloring given the optimum, and
+204078 from the initial clique of `start` (see below); on `brock200_4` these
+four counts are 42195, 31624, 21620 and 21366.
 
 The field `bound` (`Bound`) chooses between the coloring above (`coloring`, the
 default) and three bounds of a pruned set, which follow the selective coloring
@@ -4079,10 +4139,10 @@ root, is the feasible value of the root when it is larger than $|C| = 0$, and
 therefore the incumbent of every search, sequential or parallel, from its first
 evaluation; `solution( n )` gives the clique of the feasible value of a node,
 and `vertices( n )` numbers it as in the file. On `brock200_1`, from the
-initial clique (of 21 vertices, the optimum), the best-first search evaluates
-391545 nodes with the coloring, 154607 with `infra_chromatic`, 85392 with
-`maxsat` and 165352 with `clisat`, and the depth-first search 520272, 113734,
-52028 and 85158. On the nine graphs of the DIMACS challenge that we tried
+initial clique (of 19 vertices, the optimum being 21), the best-first search
+evaluates 391545 nodes with the coloring, 154607 with `infra_chromatic`, 85392
+with `maxsat` and 165352 with `clisat`, and the depth-first search 520272,
+113734, 52028 and 85158. On the nine graphs of the DIMACS challenge that we tried
 (`brock200_1` to `brock200_4`, `hamming8-4`, `johnson16-2-4`, `keller4`,
 `MANN_a27` and `sanr200_0.7`), the best-first search from the initial clique
 evaluates fewer nodes than with the coloring with `maxsat` on all of them, with
@@ -4462,7 +4522,8 @@ the master, hubs and workers). Then `--indexed`, `--spawn`, `--budget`,
 `--stealall` and `--discrepancy` set the options of the skeletons, `--race` and
 `--racenodes` the race, `--checkpoint` and `--every` the segments, `--cluster`
 and `--unit` the hubs, `--mode` the mode, `--prune` the option
-`prune_level`, and `--ties_by_depth` the option `ties_by_depth`; with
+`prune_level`, `--lazy` the option `lazy_children` (since the next release),
+and `--ties_by_depth` the option `ties_by_depth`; with
 `--algo affinity` it measures the affinity of [§13.24](#sec-13-24), and
 `--locality-select`, `--locality-count`, `--locality-abs`,
 `--locality-gap`, `--locality-scan` and `--locality-locked-scan` set the
@@ -5170,23 +5231,23 @@ the parallel searches meet the order of "expensive" nodes.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1131]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1131
-[BranchAndBound.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L137
-[BranchAndBound.h:1428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1428
-[BranchAndBound.h:1543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1543
-[BranchAndBound.h:1749]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1749
-[BranchAndBound.h:183]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L183
-[BranchAndBound.h:217]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L217
-[BranchAndBound.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L241
-[BranchAndBound.h:298]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L298
-[BranchAndBound.h:343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L343
-[BranchAndBound.h:392]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L392
-[BranchAndBound.h:406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L406
-[BranchAndBound.h:415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L415
-[BranchAndBound.h:448]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L448
-[BranchAndBound.h:543]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L543
-[BranchAndBound.h:688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L688
-[BranchAndBound.h:747]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L747
+[BranchAndBound.h:1150]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1150
+[BranchAndBound.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L139
+[BranchAndBound.h:1447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1447
+[BranchAndBound.h:1588]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1588
+[BranchAndBound.h:185]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L185
+[BranchAndBound.h:1927]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1927
+[BranchAndBound.h:219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L219
+[BranchAndBound.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L243
+[BranchAndBound.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L300
+[BranchAndBound.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L345
+[BranchAndBound.h:394]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L394
+[BranchAndBound.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L408
+[BranchAndBound.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L417
+[BranchAndBound.h:450]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L450
+[BranchAndBound.h:547]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L547
+[BranchAndBound.h:693]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L693
+[BranchAndBound.h:752]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L752
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh

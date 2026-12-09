@@ -1,0 +1,4 @@
+i6-nibble-b16 96 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode iter --edges 6 --enc nibble --compress 1 --bound 16 --jobs 10 --header
+i6-mod3-b16 96 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode iter --edges 6 --enc mod3 --compress 1 --bound 16 --jobs 10 --header
+i7-mod3-b16 96 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode iter --edges 7 --enc mod3 --compress 1 --bound 16 --jobs 10 --header
+i8-mod3-b16 96 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode iter --edges 8 --enc mod3 --compress 1 --bound 16 --jobs 10 --header

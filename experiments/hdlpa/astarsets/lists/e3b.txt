@@ -1,0 +1,4 @@
+kf24n-7	28000	branch/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 7 --heur 6666 --blank minimized --reflect 1 --algo ida --cache run/cache2 --header
+kf24n-11	28000	branch/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 11 --heur 6666 --blank minimized --reflect 1 --algo ida --cache run/cache2 --header
+kf24n-10	28000	branch/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 10 --heur 6666 --blank minimized --reflect 1 --algo ida --cache run/cache2 --header
+kf24n-9	28000	branch/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 9 --heur 6666 --blank minimized --reflect 1 --algo ida --cache run/cache2 --header

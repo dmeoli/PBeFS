@@ -1,0 +1,2 @@
+ta5-lb2f-st16 72 BranchAndBoundBench --domain flowshop --bound 2 --branch forward --incumbent opt --ids 5 --algo stealing --threads 16
+ta5-lb2f-seq 120 BranchAndBoundBench --domain flowshop --bound 2 --branch forward --incumbent opt --ids 5 --algo sequential --threads 1

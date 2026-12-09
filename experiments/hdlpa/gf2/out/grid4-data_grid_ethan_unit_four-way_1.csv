@@ -1,0 +1,4 @@
+instance,dist,p,cost,expanded,astar,SO,CO,LB,rounds,estCO,estLB,esteff,rank,expCO,expsigma2,lblow,lbhigh,psimean,psi
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  GridMap::read_movingai: bad header
+timeout: the monitored command dumped core

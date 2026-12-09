@@ -1,0 +1,14 @@
+tab-555-ignored-0	7200	build/tools/PDBBench --mode table --heur 555 --blank ignored --reflect 0 --cache run/cache --samples 4000000 --header
+tab-555-ignored-1	7200	build/tools/PDBBench --mode table --heur 555 --blank ignored --reflect 1 --cache run/cache --samples 4000000 --header
+tab-555-minimized-0	7200	build/tools/PDBBench --mode table --heur 555 --blank minimized --reflect 0 --cache run/cache --samples 4000000 --header
+tab-555-minimized-1	7200	build/tools/PDBBench --mode table --heur 555 --blank minimized --reflect 1 --cache run/cache --samples 4000000 --header
+tab-663-ignored-0	7200	build/tools/PDBBench --mode table --heur 663 --blank ignored --reflect 0 --cache run/cache --samples 4000000 --header
+tab-663-ignored-1	7200	build/tools/PDBBench --mode table --heur 663 --blank ignored --reflect 1 --cache run/cache --samples 4000000 --header
+tab-663-minimized-0	7200	build/tools/PDBBench --mode table --heur 663 --blank minimized --reflect 0 --cache run/cache --samples 4000000 --header
+tab-663-minimized-1	7200	build/tools/PDBBench --mode table --heur 663 --blank minimized --reflect 1 --cache run/cache --samples 4000000 --header
+tab-78-ignored-0	7200	build/tools/PDBBench --mode table --heur 78 --blank ignored --reflect 0 --cache run/cache --samples 4000000 --header
+tab-78-ignored-1	7200	build/tools/PDBBench --mode table --heur 78 --blank ignored --reflect 1 --cache run/cache --samples 4000000 --header
+tab-78-minimized-0	7200	build/tools/PDBBench --mode table --heur 78 --blank minimized --reflect 0 --cache run/cache --samples 4000000 --header
+tab-78-minimized-1	7200	build/tools/PDBBench --mode table --heur 78 --blank minimized --reflect 1 --cache run/cache --samples 4000000 --header
+tab-6666-ignored-1	7200	build/tools/PDBBench --mode table --puzzle 24 --heur 6666 --blank ignored --reflect 1 --cache run/cache --samples 4000000 --header
+tab-6666-minimized-1	7200	build/tools/PDBBench --mode table --puzzle 24 --heur 6666 --blank minimized --reflect 1 --cache run/cache --samples 4000000 --header

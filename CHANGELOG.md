@@ -28,7 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by fetch.sh only when named and run as an external binary; campaign.py
   run --skip-counts, which leaves the runs of counts and of memory to
   campaign.py counts on another machine.
-
+- experiments/hdlpa, the runs of the paper on HD-LPA*: the plans as
+  launched, the runners, the outputs (counts only) and the scripts of its
+  tables, with a README giving, table by table, the build and how the table
+  is made; the section on the benchmarks of the README points to it.
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

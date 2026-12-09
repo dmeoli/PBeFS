@@ -1,0 +1,1 @@
+./fenchel-gf2.sh: line 8: 2821353 Aborted                 ( ulimit -v 64000000; timeout 4h numactl -N 0 -m 0 nice "$B" "$@" ) > "$O/$1-$(echo $2 | tr '/:' '__').csv" 2>&1

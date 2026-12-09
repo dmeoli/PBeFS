@@ -1,0 +1,1 @@
+s8-mod3-78 160 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 7,8 --jobs 2 --header

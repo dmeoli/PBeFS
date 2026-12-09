@@ -235,7 +235,7 @@ number of expansions, which samples the instance and computes the transition
 structure ([§10.2](#sec-10-2)). Its part that does not depend on the `Domain`
 is the base class `FeatureGraph`, on which each construction is written, and
 therefore the constructions are compiled once for all the domains. We quote the
-declarations from [`AutoDistribution.h:173-683`][AutoDistribution.h:173-683],
+declarations from [`AutoDistribution.h:173-732`][AutoDistribution.h:173-732],
 without their bodies and attributes.
 
 ```cpp
@@ -250,6 +250,8 @@ class FeatureGraph {
  std::size_t num_features( void ) const noexcept;
  std::size_t num_groups( void ) const noexcept;
  std::uint32_t group( std::size_t i ) const noexcept;
+ std::size_t num_components( void ) const noexcept;
+ std::uint32_t component( std::size_t i ) const noexcept;
  bool seen( std::size_t i ) const noexcept;
  double mass( std::size_t i ) const noexcept;
  const std::vector< std::uint32_t > & members( std::size_t g ) const noexcept;
@@ -288,7 +290,7 @@ objective of the cuts of GRAZHDA$^*$ a `CutObjective` ([§10.5](#sec-10-5)):
 ```
 
 The constructions are functions at namespace scope
-([`AutoDistribution.h:954-1919`][AutoDistribution.h:954-1919]):
+([`AutoDistribution.h:1003-2299`][AutoDistribution.h:1003-2299]):
 
 ```cpp
 FeatureAbstraction greedy_abstraction( const FeatureGraph & m );
@@ -312,7 +314,8 @@ LinearEstimate linear_estimate( const FeatureGraph & m ,
  const Gf2Basis & basis , unsigned p , std::uint64_t seed = 1 );
 CodedKernel coded_kernel( const FeatureGraph & m , unsigned p , double c = 1 ,
  std::uint64_t seed = 1 , const FeatureAbstraction * start = nullptr ,
- double z = 0 , std::size_t candidates = 16 );
+ double z = 0 , std::size_t candidates = 16 ,
+ const CodedKernelOptions & o = {} );
 const std::vector< std::string > & auto_distribution_names( void );
 template< FeatureDomain D >
 TableZobristDistribution< D > make_distribution( const FeatureModel< D > & m ,
@@ -325,12 +328,12 @@ TableZobristDistribution< D > auto_distribution( const FeatureModel< D > & m ,
  DistributionEstimate * est = nullptr , std::uint64_t seed = 1 );
 ```
 
-together with the class `Gf2Basis` and the structures `LinearEstimate` and
-`CodedKernel` of [§10.8](#sec-10-8). In all of them $c$ is
-the cost of sending a node relative to that of generating it, $p$ the number of
-workers, and the seed that of the random table. The following table gives the
-names that `make_distribution()` accepts
-([`AutoDistribution.h:1783-1881`][AutoDistribution.h:1783-1881]), the
+together with the class `Gf2Basis` and the structures `LinearEstimate`,
+`CodedKernel` and `CodedKernelOptions` of [§10.8](#sec-10-8). In all of them
+$c$ is the cost of sending a node relative to that of generating it, $p$ the
+number of workers, and the seed that of the random table. The following table
+gives the names that `make_distribution()` accepts
+([`AutoDistribution.h:2148-2261`][AutoDistribution.h:2148-2261]), the
 construction of each and its default parameter. A parameter other than the
 default is written after a colon (e.g., `OZ:0.1` or `AHDA:100`), and an unknown
 name throws `std::invalid_argument`.
@@ -351,6 +354,9 @@ name throws `std::invalid_argument`.
 | `KZ:GAZ`, `KZ:GRAZ`, `KZ:GRAZS`, `KZ:GRAZE`, `KZ:FAZ`, `KZ:DAHDA` | the same | (ours) | from that projection |
 | `CZ` | `coded_kernel()` for $p$ | (ours) | from Z |
 | `CZ:GAZ`, `CZ:GRAZ`, `CZ:GRAZS`, `CZ:GRAZE`, `CZ:FAZ`, `CZ:DAHDA` | the same | (ours) | from that projection |
+| `CZG` | `coded_kernel()`, `groups` | (ours) | from Z |
+| `CZO` | the same, `groups` and `ordinal` | (ours) | from Z |
+| `CZT` | the same, all the options | (ours) | from Z, 16 steps past, 32 evaluations |
 
 In the table, the column Name is the name of `make_distribution()`,
 Construction the function that builds the table (with its `CutObjective` or
@@ -384,7 +390,7 @@ the workload graph, on which the estimates are computed, and it also gives the
 transition structure (the groups, their DTGs with weights, the operators and
 their frequencies) from which the distributions are built. Algorithm 10.1 is
 `FeatureModel::sample()`
-([`AutoDistribution.h:468-682`][AutoDistribution.h:468-682]).
+([`AutoDistribution.h:493-731`][AutoDistribution.h:493-731]).
 
 **Algorithm 10.1** (The sample of a `FeatureModel`).
 
@@ -477,7 +483,7 @@ The goal is in $E$, and therefore in the load of its owner
 ([§10.3](#sec-10-3)), but it adds no edge and no mass. With an inconsistent
 heuristic a state may be reopened at line 11 and expanded again. It is then
 stored in $E$ once (the loop at
-[`AutoDistribution.h:574`][AutoDistribution.h:574] skips the later copies), and
+[`AutoDistribution.h:606`][AutoDistribution.h:606] skips the later copies), and
 therefore its load counts once, whereas its mass and its edges are counted at
 each expansion, as HDA$^*$ pays for them. With the default bound, the sample of
 an instance whose layer $f < C^*$ holds more than 32768 states is a prefix of
@@ -519,7 +525,7 @@ therefore given with its groups.
 We compute the estimates of a distribution on the sample as on a workload
 graph, following equations (3) to (5) of [[5]](Z-bibliography.md#ref-5).
 Algorithm 10.2 is `FeatureGraph::estimate_owners()`
-([`AutoDistribution.h:332-355`][AutoDistribution.h:332-355]). It is called by
+([`AutoDistribution.h:355-378`][AutoDistribution.h:355-378]). It is called by
 `FeatureModel::estimate()` with the owners that a distribution gives to the
 states of the sample, and by `FeatureGraph::estimate_table()` with those that
 the table $r$ gives, computed from the stored features of the states without
@@ -806,7 +812,7 @@ of [[5]](Z-bibliography.md#ref-5) and section 6 there). For $G$ groups the
 states are partitioned into at most $2^G$ classes, the patterns of the sides of
 their features, which Abstract Zobrist hashing maps to the workers. We build
 the projection by `detail::cut_abstraction()`
-([`AutoDistribution.h:711-738`][AutoDistribution.h:711-738]). The members of a
+([`AutoDistribution.h:760-787`][AutoDistribution.h:760-787]). The members of a
 cut group get the abstract feature of their side, two new abstract features per
 group, and the features of an ignored group are ignored. Each other feature
 (those of a group of fewer than two members, those with no group, and those of
@@ -836,7 +842,7 @@ moves. For this reason, the sampled weights measure the communication of a cut.
 
 ### GAZHDA$^*$: the greedy halves
 
-`greedy_abstraction()` ([`AutoDistribution.h:954`][AutoDistribution.h:954])
+`greedy_abstraction()` ([`AutoDistribution.h:1003`][AutoDistribution.h:1003])
 cuts each DTG by Algorithm 4 of [[5]](Z-bibliography.md#ref-5), which
 `detail::greedy_cut()` implements with the degrees and the links of the static
 DTG (Algorithm 10.3). Here the degree of a node is the number of its neighbors
@@ -880,7 +886,7 @@ onto the half of the board of [§9.4](09-hash-distributed.md#sec-9-4) (Exercise
 ### GRAZHDA$^*$: the cut of largest sparsity or efficiency
 
 `sparsest_cut_abstraction()`
-([`AutoDistribution.h:998`][AutoDistribution.h:998]) cuts each DTG at the two
+([`AutoDistribution.h:1047`][AutoDistribution.h:1047]) cuts each DTG at the two
 sides of best objective, by `detail::best_cut()`. For a cut with side masses
 $m_1 = q(S_1)$ and $m_2 = q(S_2)$ (of total $M$) and cut weight $\omega$ (of
 total $W$), the three objectives of `CutObjective` are the following.
@@ -1016,7 +1022,7 @@ graph.](../figures/auto-distributions-dtg.svg){#fig-10-3}
 A group that nearly all the moves change makes nearly all the moves change its
 abstract feature, whatever the cut of the other groups (the hand of the blocks
 world, Figure 12 of [[5]](Z-bibliography.md#ref-5)). Hence
-`fluency_abstraction()` ([`AutoDistribution.h:1021`][AutoDistribution.h:1021])
+`fluency_abstraction()` ([`AutoDistribution.h:1070`][AutoDistribution.h:1070])
 ignores the $\lfloor \phi G \rfloor$ groups of largest fluency, for the
 fraction $\phi$ (0.3 by default, the best of 10% to 70% on the planning domains
 of section 5.2.1 of [[5]](Z-bibliography.md#ref-5)), the ties going to the
@@ -1047,7 +1053,7 @@ the sample. Here the abstract state of a state for $P$ is the exclusive or of
 the words of its features in the groups of $P$ (`words()`, Definition 10.3),
 and an arc joins the abstract states of the two ends of an edge of the sample
 that changes it. Algorithm 10.6 is `detail::zhou_hansen_groups()`
-([`AutoDistribution.h:1060-1117`][AutoDistribution.h:1060-1117]).
+([`AutoDistribution.h:1109-1166`][AutoDistribution.h:1109-1166]).
 
 **Algorithm 10.6** (The greedy groups of Zhou and Hansen on the sample,
 with a stopping rule).
@@ -1070,10 +1076,10 @@ with a stopping rule).
 14     return P
 ```
 
-`state_abstraction()` ([`AutoDistribution.h:1165`][AutoDistribution.h:1165])
+`state_abstraction()` ([`AutoDistribution.h:1214`][AutoDistribution.h:1214])
 stops before the group whose addition would give more than $N_{\max}$ abstract
 states on the sample (1000 by default). Instead, `dynamic_state_abstraction()`
-([`AutoDistribution.h:1136`][AutoDistribution.h:1136]), DAHDA$^*$ of
+([`AutoDistribution.h:1185`][AutoDistribution.h:1185]), DAHDA$^*$ of
 [[138]](Z-bibliography.md#ref-138), stops before the group whose addition would
 make the groups hold more than the fraction $\rho$ of the members of all the
 groups (0.3 by default, the best of 10%, 30%, 50% and 70% in appendix A of
@@ -1132,7 +1138,7 @@ Instead of projecting the features, OZHDA$^*$ (section 4 of
 hash of an operator, the exclusive or of the entries of the features that it
 adds and deletes, is 0; a move by such an operator then keeps the hash of its
 parent. Algorithm 10.7 is `operator_table()`
-([`AutoDistribution.h:1202-1237`][AutoDistribution.h:1202-1237]).
+([`AutoDistribution.h:1251-1286`][AutoDistribution.h:1251-1286]).
 
 **Algorithm 10.7** (OZHDA$^*$: the operator-based table).
 
@@ -1215,7 +1221,7 @@ clusterings followed by a partition of the DTGs.
 
 ### The basis
 
-`Gf2Basis` ([`AutoDistribution.h:1248-1306`][AutoDistribution.h:1248-1306])
+`Gf2Basis` ([`AutoDistribution.h:1297-1355`][AutoDistribution.h:1297-1355])
 keeps a basis of a subspace of $GF(2)^n$ as rows of 64-bit words, each with a
 pivot:
 
@@ -1278,7 +1284,7 @@ are those of the loops on vectors of $\lceil n / 64 \rceil$ words. $\square$
 ### The kernel table
 
 `kernel_table()`
-([`AutoDistribution.h:1321-1337`][AutoDistribution.h:1321-1337]) draws the
+([`AutoDistribution.h:1370-1386`][AutoDistribution.h:1370-1386]) draws the
 table of Zobrist hashing from the seed and overwrites the high 32 bits of the
 entry of each pivot.
 
@@ -1324,7 +1330,7 @@ operators of a sample of the 15-puzzle.
 ### The selection of the subspace
 
 `kernel_selection_table()`
-([`AutoDistribution.h:1399-1427`][AutoDistribution.h:1399-1427]) grows $V$
+([`AutoDistribution.h:1448-1476`][AutoDistribution.h:1448-1476]) grows $V$
 greedily over the candidate operators of largest weight (1024 by default), by
 decreasing weight, from $\{0\}$ or from the subspace $V_A$ of a projection $A$
 given by the caller (Algorithm 10.10). As the value of a table we take the
@@ -1399,7 +1405,7 @@ the tables that vanish on $V$ at once. We now compute the expectations of the
 estimated CO and of the variance of the loads over these tables, which depend
 on $V$ only, and bound the expected load balance by them; then
 CZHDA$^*$ (`coded_kernel()`,
-[`AutoDistribution.h:1567-1765`][AutoDistribution.h:1567-1765]) grows $V$ by
+[`AutoDistribution.h:1769-2130`][AutoDistribution.h:1769-2130]) grows $V$ by
 these quantities, without drawing a table, and chooses the rows
 of the key that give the owner as in the design of a code, by the method of
 conditional expectations. In the notation of [Corollary 10.13](#cor-10-13),
@@ -1609,12 +1615,78 @@ of them at the price of a load balance that grows to 1.59. The grid is,
 of course, a domain whose projection (the blocks of AZH) is known in
 advance; the coded kernel is meant for those in which it is not.
 
+### The variants of phase 1
+
+Phase 1 proposes as candidates only the change vectors of the edges of the
+sample, and on some domains this set misses the subspaces that one would want
+(since the next release, the options of `CodedKernelOptions` change it, all
+off by default, so that `CZ` is unchanged). On the alignment of $n$ sequences
+([Chapter 15](15-msa-instances.md#ch-15)), a move advances a nonempty subset of
+the sequences, and its change vector is the sum of one vector
+$e_{(i, p)} + e_{(i, p + 1)}$ for each sequence $i$ that it advances; the
+$2^n - 1$ kinds of moves split the weight of the edges, each change vector is
+rare, and the subspace of AZ (the span of the differences within the boxes of
+each sequence) is reached, if at all, only through the rare moves that advance
+one sequence. We therefore call component of a feature
+(`FeatureGraph::component()`,
+[`AutoDistribution.h:235-255`][AutoDistribution.h:235-255]) its group if the
+`Domain` gives the groups, and otherwise its class in the graph that joins the
+deleted and the added feature of every move that changes one feature only
+(a sequence of the alignment, a coordinate of a grid with 4 moves), the other
+features of a group forming one component. The options are the following
+([`AutoDistribution.h:1541-1584`][AutoDistribution.h:1541-1584]).
+
+```cpp
+--8<-- "snippets/auto-distributions-sig-ckopt.cpp"
+```
+
+With `groups`, the candidates of line 7 of Algorithm 10.11 are the classes
+modulo $V$ of the change vectors of the edges and of their projections on the
+single components, the weight of a class being the number of the edges whose
+change vector contains it; the value of line 8 still counts in $\omega$ only
+the edges whose whole change vector enters $V$, and Proposition 10.24(i) holds
+as it is, since its proof uses no property of $\delta$ but its class. With
+`ordinal`, the components whose DTG is a path of consecutive features, with
+the feature of the root at one end, are extended away from the root to the
+consecutive features that no state of the sample has and that no group holds
+(a feature reached by two paths goes to the nearer end); these are the
+positions that the search reaches only after the sample, which phase 1 would
+leave to Zobrist hashing. Each such path is cut into boxes of $w$ consecutive
+features from the root, the differences of the consecutive features of a box
+are added to the start, and $w$ is the side of least value among $1, 2, 3, 4,
+6, 8, 12, \ldots$, the collision probability being that of the frontier of the
+sample, i.e., $\kappa_F(V) = \sum_j (|C_j \cap F| / |F|)^2$ for the states $F$
+generated and not expanded; this replaces the fixed side of the boxes of AZ
+(4 on the alignment, 100 on a grid) by one chosen from $p$ and from the width
+of the frontier. With `frontier`, the value of phase 1 uses $\kappa_F$ in
+place of $\kappa$, since the states that the search expands next are those of
+the frontier, whereas the expanded states of the sample lie near the root in
+a few classes and overestimate the load balance. With `beyond`, phase 1 does
+not stop at the first step that does not improve: it goes on with the
+candidate of least value for at most that many steps past the last
+improvement, and returns the best subspace met. With `local`, a local search
+from that subspace removes one of the vectors added by phase 1, adds in its
+place the best candidate if that is better, and keeps the change if the value
+decreases, for at most that many removals. Phase 2 is unchanged.
+
+The value of the subspace returned is at most that of the start of phase 1,
+i.e., of the start with the boxes (`CodedKernel::value` and `start_value`),
+since the best subspace met includes the start and the local search only
+accepts decreases; also, the side of the boxes has a value on the frontier at
+most that of no boxes. We have no other guarantee: the extension beyond the
+sample assumes that the order of the features continues along the path, which
+holds for the positions of a sequence and for the columns of a grid but is
+read from the indices only, and the rule of the nearer end may give a few
+features near the boundary of two paths to the wrong one (on a grid, the
+last columns and the last rows, which changes the collisions of a few states
+and not the correctness of the search).
+
 ## 10.9 The automatic choice {#sec-10-9}
 
 `auto_distribution()`
-([`AutoDistribution.h:1896-1919`][AutoDistribution.h:1896-1919]) builds each
+([`AutoDistribution.h:2276-2299`][AutoDistribution.h:2276-2299]) builds each
 distribution of `auto_distribution_names()`
-([`AutoDistribution.h:1772`][AutoDistribution.h:1772]), i.e., the methods of
+([`AutoDistribution.h:2137`][AutoDistribution.h:2137]), i.e., the methods of
 this chapter with their parameters at a few values around the default,
 
 ```text
@@ -1954,26 +2026,28 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarBenchSolve.h:495-581]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L495-L581
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
-[AutoDistribution.h:1021]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1021
-[AutoDistribution.h:1060-1117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1060-L1117
-[AutoDistribution.h:1136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1136
-[AutoDistribution.h:1165]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1165
-[AutoDistribution.h:1202-1237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1202-L1237
-[AutoDistribution.h:1248-1306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1248-L1306
-[AutoDistribution.h:1321-1337]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1321-L1337
-[AutoDistribution.h:1399-1427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1399-L1427
-[AutoDistribution.h:1567-1765]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1567-L1765
-[AutoDistribution.h:173-683]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L173-L683
-[AutoDistribution.h:1772]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1772
-[AutoDistribution.h:1783-1881]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1783-L1881
-[AutoDistribution.h:1896-1919]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1896-L1919
-[AutoDistribution.h:332-355]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L332-L355
-[AutoDistribution.h:468-682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L468-L682
-[AutoDistribution.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L574
-[AutoDistribution.h:711-738]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L711-L738
-[AutoDistribution.h:954]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954
-[AutoDistribution.h:954-1919]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L954-L1919
-[AutoDistribution.h:998]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L998
+[AutoDistribution.h:1003]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1003
+[AutoDistribution.h:1003-2299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1003-L2299
+[AutoDistribution.h:1047]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1047
+[AutoDistribution.h:1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1070
+[AutoDistribution.h:1109-1166]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1109-L1166
+[AutoDistribution.h:1185]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1185
+[AutoDistribution.h:1214]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1214
+[AutoDistribution.h:1251-1286]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1251-L1286
+[AutoDistribution.h:1297-1355]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1297-L1355
+[AutoDistribution.h:1370-1386]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1370-L1386
+[AutoDistribution.h:1448-1476]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1448-L1476
+[AutoDistribution.h:1541-1584]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1541-L1584
+[AutoDistribution.h:173-732]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L173-L732
+[AutoDistribution.h:1769-2130]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1769-L2130
+[AutoDistribution.h:2137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L2137
+[AutoDistribution.h:2148-2261]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L2148-L2261
+[AutoDistribution.h:2276-2299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L2276-L2299
+[AutoDistribution.h:235-255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L235-L255
+[AutoDistribution.h:355-378]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L355-L378
+[AutoDistribution.h:493-731]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L493-L731
+[AutoDistribution.h:606]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L606
+[AutoDistribution.h:760-787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L760-L787
 [BenchSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/tools/BenchSearch.h
 [Distribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h
 [Distribution.h:274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L274

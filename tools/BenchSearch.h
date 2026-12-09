@@ -78,7 +78,8 @@ inline bool sampled_distribution( const std::string & name )
 {
  const std::string base = name.substr( 0 , name.find( ':' ) );
  for( const char * b : { "GAZ" , "GRAZ" , "GRAZS" , "GRAZE" , "FAZ" , "OZ" ,
-                         "OZP" , "DAHDA" , "AHDA" , "KZ" , "CZ" , "AUTO" } )
+                         "OZP" , "DAHDA" , "AHDA" , "KZ" , "CZ" , "CZG" ,
+                         "CZO" , "CZT" , "AUTO" } )
   if( base == b )
    return( true );
  return( false );

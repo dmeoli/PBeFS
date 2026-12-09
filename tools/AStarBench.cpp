@@ -119,7 +119,8 @@
  *     --runtime thread | openmp | fastflow                 (thread)
  *     --dist    Z | AZ | A | P | H | R | HWD | GAZ | GRAZ | GRAZS | GRAZE |
  *               FAZ[:<x>] | OZ[:<x>] | OZP[:<x>] | DAHDA[:<x>] |
- *               AHDA[:<n>] | KZ[:<start>] | CZ[:<start>] | AUTO |
+ *               AHDA[:<n>] | KZ[:<start>] | CZ[:<start>] |
+ *               CZG[:<start>] | CZO[:<start>] | CZT[:<start>] | AUTO |
  *               tile:<regions>[:<tiles>]
  *                                                          (Z)
  *     --sample  <expansions of the sample of the distributions> (32768)

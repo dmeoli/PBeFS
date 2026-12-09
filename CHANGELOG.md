@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CodedKernelOptions, the variants of phase 1 of coded_kernel(), all off
+  by default: the projections of the change vectors on the components of
+  the features as candidates (groups), the boxes of the paths of
+  consecutive features extended beyond the sample, of the side chosen on
+  its frontier (ordinal), the collision probability of the frontier in the
+  value (frontier), the steps past a local minimum with the best subspace
+  kept (beyond) and a local search that removes or swaps the vectors added
+  (local); FeatureGraph::component() and num_components(); the names CZG,
+  CZO and CZT of make_distribution() and of --dist of AStarBench (not
+  among those of auto_distribution()); CodedKernel::paths, block,
+  start_value and value; the checks of the case distributions on an
+  alignment and on a grid; the end of section 10.8 of the manual.
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from

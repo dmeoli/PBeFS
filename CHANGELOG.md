@@ -66,6 +66,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   evaluated); detail::bb_offer(), the test of a child shared by PROCESS and
   the lazy search; the option --lazy of BranchAndBoundBench; the checks of
   bb-domains; section 13.14 of the manual
+- BasicBBOptions::lazy_children in SharedBranchAndBound,
+  StealingBranchAndBound and AffinityBranchAndBound (with the exceptions of
+  the sequential search, and the selection by locality in the shared queue):
+  a queue holds, for each node branched, only its next child that survives,
+  with the node and its cursor, and the worker that extracts the child
+  takes the next one from the cursor; a steal moves about half of the
+  children of the victim, each with the cursor on its siblings, and the
+  affinity hands a child to the pool with its cursor, so that the frontier,
+  the steal and the termination do not change. With 1 worker the shared
+  queue and the work stealing evaluate the nodes of the sequential search.
+  On brock200_1 the peak resident memory of the work stealing falls from
+  3.2 GB to 0.49 GB with 1 worker, and over five runs from 1.53 GB to 0.32
+  GB with 4 workers and from 0.37 GB to 0.15 GB with 16, the nodes evaluated
+  staying in the same range; on keller5 the best-first work stealing with 16
+  workers still outgrows 64 GB, between 16 and 32 million nodes evaluated
+  rather than between 8 and 16 million, and on p_hat500-3, where about one
+  child of a node survives, the nodes kept with their cursors double the
+  peak with 1 worker. detail::bb_lazy(), bb_lazy_next(),
+  bb_lazy_drop() and bb_lazy_process(), shared by the four searches; the
+  option --time of BranchAndBoundBench (the time limit); the checks of
+  bb-domains; section 13.14 of the manual
 - DominatingBranchAndBound, the optional dominance of a problem of the
   branch-and-bound (dominance_key( n ), dominates( a , b ) and optionally
   dominance_state( n )), and BasicBBOptions::dominance (off by default), by

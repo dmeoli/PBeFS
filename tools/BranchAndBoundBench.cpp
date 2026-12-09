@@ -83,6 +83,7 @@
  *     --cluster <processes of a cluster of hub>            (4)
  *     --unit    <evaluations of a unit of work of hub>     (32)
  *     --limit   <evaluated nodes>                          (none)
+ *     --time    <seconds>: the time limit                  (none)
  *     --slow    <iterations of busy work per evaluation>   (0)
  *     --repeat  <runs of each instance>                    (1)
  *     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
@@ -286,6 +287,7 @@ static const char * const c_usage = R"(Usage:
     --cluster <processes of a cluster of hub>            (4)
     --unit    <evaluations of a unit of work of hub>     (32)
     --limit   <evaluated nodes>                          (none)
+    --time    <seconds>: the time limit                  (none)
     --slow    <iterations of busy work per evaluation>   (0)
     --repeat  <runs of each instance>                    (1)
     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
@@ -301,7 +303,8 @@ static std::map< std::string , std::string > opt = {
  { "select" , "best_first" } , { "threads" , "1" } , { "batch" , "16" } ,
  { "flush" , "1" } , { "round" , "0" } , { "split" , "0" } ,
  { "dive" , "1" } , { "share" , "0" } ,
- { "limit" , "0" } , { "repeat" , "1" } , { "slow" , "0" } ,
+ { "limit" , "0" } , { "time" , "0" } , { "repeat" , "1" } ,
+ { "slow" , "0" } ,
  { "values" , "double" } , { "file" , "" } , { "spawn" , "2" } ,
  { "budget" , "10000" } , { "stealall" , "0" } , { "discrepancy" , "1" } ,
  { "indexed" , "0" } , { "race" , "" } , { "racenodes" , "0" } ,
@@ -496,6 +499,7 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  o.split_dive = opt[ "dive" ] != "0";
  o.split_shared = opt[ "share" ] != "0";
  o.node_limit = std::stoul( opt[ "limit" ] );
+ o.time_limit = std::stod( opt[ "time" ] );
  o.spawn_depth = unsigned( std::stoul( opt[ "spawn" ] ) );
  o.budget = std::stoull( opt[ "budget" ] );
  o.steal_all = opt[ "stealall" ] != "0";

@@ -196,8 +196,9 @@ i.e.,
 * `prune_level`, which states that the children come by their estimates,
   the best first ([§13.14](#sec-13-14));
 * `lazy_children` (since the next release), which makes the sequential
-  search take the children of a lazy evaluator one at a time (ignored with
-  `dominance`, [§13.14](#sec-13-14));
+  search, the shared queue, the work stealing and the affinity take the
+  children of a lazy evaluator one at a time (ignored with `dominance`,
+  [§13.14](#sec-13-14));
 * `dominance`, which discards the nodes dominated by others in the
   sequential search of a `DominatingBranchAndBound` (since the next
   release, off by default, [§13.25](#sec-13-25));
@@ -2737,11 +2738,11 @@ its end (`detail::bb_branch()`). Conversely, the skeletons of
 `children( n )` when the evaluator gives it, and otherwise a cursor on a vector
 filled by `branch( n , sink )` (`detail::bb_children()`). The skeletons draw a
 benefit from the lazy children, since they may stop reading a cursor before its
-end, and so does the sequential search with the option `lazy_children`
-described below; in the other searches a lazy evaluator builds all the
-children as an eager one does. Note that the cursor of
-a frame of a skeleton may refer to its node, which does not move while the
-frame exists (the cursor of `MaxClique` does so).
+end, and so do the sequential search, the shared queue, the work stealing and
+the affinity with the option `lazy_children` described below; in the other
+searches a lazy evaluator builds all the children as an eager one does. Note
+that the cursor of a frame of a skeleton may refer to its node, which does not
+move while the frame exists (the cursor of `MaxClique` does so).
 
 The option `prune_level` of `BasicBBOptions` states that the children of each
 node come by their estimates, the best first, i.e., by nondecreasing estimate
@@ -2831,6 +2832,71 @@ open nodes against 14814784 and 9608542, for 391545 nodes evaluated); without
 `prune_level` the open nodes are as few, while the children built are only
 1.3 to 2.1 times fewer. The depth-first search, whose queue is short anyway,
 builds 6 to 96 times fewer children (693915 against 7445660 on `brock200_1`).
+
+### The lazy children in the parallel searches
+
+Since the next release, the option `lazy_children` is taken also by the shared
+queue and the work stealing of [§13.8](#sec-13-8) and [§13.9](#sec-13-9) and by
+the affinity of [§13.24](#sec-13-24), with the same exceptions as the
+sequential search (plunging, the dominance and, in the shared queue, the
+selection by locality); the other parallel searches ignore it. In each of the
+three, a node branched is kept with its cursor (`detail::BBLazyParent`) by its
+next child that survives, which stands in a queue with the bound of the node,
+and the worker that extracts the child evaluates it, branches it, and then
+takes the next child from the cursor of its parent
+(`detail::bb_lazy_process()`), outside of the lock in the shared queue, since
+the child extracted and its parent are held by that worker alone. The dive of
+[§13.7](#sec-13-7) is not used, since the deepest child is extracted next
+anyway with depth-first.
+
+The question is what a thief takes when the nodes of its victim are children
+standing for the rest of their cursors. Either it splits a cursor, taking the
+second half of the children left in it, or it takes whole entries, i.e., each
+child with the cursor on the children after it. The first answer needs a
+cursor that can be split, which `BBCursor` does not require and the cursors of
+the domains of the library do not give; we take the second one, which changes
+neither the frontier of the work stealing nor the steal itself. A steal moves
+about half of the children of the victim, but its best one, each with the
+cursor on its siblings (with a shared pointer, since the deal of the heaps
+copies the nodes; a parent belongs to one entry at a time); the thief goes on
+with the siblings of the children it stole, and the victim with those of the
+rest. Since the bound of a child covers its siblings, the least bound of a
+queue still bounds the nodes of its worker, and [Proposition
+13.22](#prop-13-22) holds unchanged. In the affinity, likewise, a child handed
+to the pool takes the cursor on its siblings with it. A cursor may thus be
+advanced by a worker other than the one that made it, and it must not refer to
+the evaluator of that worker; those of the domains of the library refer to the
+problem and to the node only.
+
+With one worker, the shared queue and the work stealing reserve the places of
+the children of each node in the order of the pushes as the sequential search
+does, and they evaluate the same nodes as it; the affinity reserves them in
+the order of the pool, so that a child handed to the pool keeps its place among
+the ties.
+
+On `brock200_1`, by best-first with `prune_level` and the coloring bound, the
+work stealing with one worker evaluates the 391545 nodes of the sequential
+search with and without the option, and its peak of resident memory falls from
+3.2 GB to 0.49 GB. Over five runs with 4 workers, the nodes evaluated range
+from 348060 to 513543 without the option and from 355712 to 555929 with it,
+while the largest queue falls from 345684–1079569 to 36171–68661 nodes and the
+peak from 1.53 GB to 0.32 GB; with 16 workers, they range from 337442 to
+558260 and from 376898 to 459395, and the peak falls from 0.37 GB to 0.15 GB.
+The shared queue and the affinity, with 4 and 16 workers, evaluate 389655 to
+391915 nodes with and without the option, and their peak falls from 3.3–3.7 GB
+to 0.28–0.54 GB. The option does not always pay, however: on `p_hat500-3`
+with the initial clique and the bound `maxsat`, where every search evaluates
+963520 nodes (the initial clique is optimal), about one child of a node
+survives, and a node kept with its cursor, which holds the coloring of its
+candidates, is larger than the children it stands for; there the peak rises
+from 0.26 GB to 0.51 GB with one worker (the sequential search included), and
+falls only with 16 workers of the work stealing, from 0.79 GB to 0.41 GB over
+five runs. On `keller5` with the initial clique, the bound `maxsat` and 16
+workers of the work stealing, the best-first search outgrows 64 GB with the
+option as well, but later: under node limits, the peak is 30.5 GB without the
+option and 16.3 GB with it at 8 million nodes evaluated, the search without the
+option fails between 8 and 16 million, and the one with it reaches 16 million
+in 17.9 GB (with the optimal incumbent 27) and fails before 32 million.
 
 ### The modes
 
@@ -4536,7 +4602,9 @@ worker over their mean) and the communication overhead CO (the nodes sent to
 another worker over those generated). With `--slow`, each evaluation first
 performs a fixed amount of busy work, as a bound computed by an "expensive"
 relaxation would; this moves the comparison toward the regime the layer is
-meant for.
+meant for. Finally, `--limit` and `--time` (since the next release) give the
+node limit and the time limit of the options, and a run stopped by one of them
+writes its counters with the status `node_limit` or `time_limit`.
 
 On the example problems of [§13.20](#sec-13-20), the same benchmark measures
 the searches of [§13.14](#sec-13-14) to [§13.19](#sec-13-19), which its options

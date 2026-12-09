@@ -778,6 +778,28 @@ void test_bb_domains( const std::string & data )
    const auto b = branch_and_bound( mc , a.frontier , r );
    check( ( a.status == BBStatus::node_limit ) && ( b.value == e.value ) ,
           what + ", resumed" );
+   // the shared, stealing and affinity searches with the lazy children:
+   // the same value with 1 and 4 workers, and with 1 worker the nodes
+   // that the sequential search evaluates (the shared and stealing ones)
+   for( const BBScheme sc : { BBScheme::shared , BBScheme::stealing ,
+                              BBScheme::affinity } )
+    for( const unsigned p : { 1u , 4u } ) {
+     BasicParallelBBOptions< int > r;
+     r.selection = sl;
+     r.prune_level = true;
+     r.threads = p;
+     const auto pe = parallel_branch_and_bound( mc , sc , r );
+     r.lazy_children = true;
+     const auto pl = parallel_branch_and_bound( mc , sc , r );
+     const std::string pw = what + ", " +
+      std::string( bb_scheme_name( sc ) ) + " with " + std::to_string( p ) +
+      ( p == 1 ? " worker" : " workers" );
+     check( ( pe.value == e.value ) && ( pl.value == e.value ) &&
+            ( pl.bound == e.bound ) && mc.check( *pl.node ) , pw );
+     if( ( p == 1 ) && ( sc != BBScheme::affinity ) )
+      check( pl.stats.evaluated == l.stats.evaluated ,
+             pw + ", the nodes of the sequential search" );
+     }
    }
   // the bounds of the pruned set, depth first with prune_level and best
   // first, with the numbering by independent sets too; with

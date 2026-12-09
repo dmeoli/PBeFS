@@ -326,8 +326,8 @@ class IDAStar {
       child( v , c , hv , opv );
      } );
    else
-    d.for_each_successor( u , h , [ & ]( const State & v , Cost c ,
-                                         Cost hv ) {
+    for_each_expanded_successor( d , u , h , [ & ]( const State & v ,
+                                                    Cost c , Cost hv ) {
      if( found || stop )
       return;
      if( ( path.size() >= 2 ) && ( v == path[ path.size() - 2 ] ) ) {

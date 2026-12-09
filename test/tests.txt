@@ -23,6 +23,7 @@ bfs                 -         breadth-first search and cost-bounded DFS
 batch               -         the batch weighted A*, heuristic in batches
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
+pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off
 bidir               -         the bidirectional searches, in memory
 tiles24             -         the 24-puzzle, sequential and parallel
 graph               -         the map of Romania of Russell and Norvig

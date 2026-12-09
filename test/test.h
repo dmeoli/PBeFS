@@ -1375,6 +1375,7 @@ void test_limits( const std::string & );
 void test_idastar( const std::string & );
 void test_tiles24( const std::string & );
 void test_ddd( const std::string & );
+void test_pruning_search( void );
 
 // [see files.cpp]
 void test_msa( const std::string & );

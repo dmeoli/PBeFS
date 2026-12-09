@@ -31,13 +31,21 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <atomic>
+
 #include <concepts>
 
 #include <cstddef>
 
 #include <cstdint>
 
+#include <deque>
+
+#include <limits>
+
 #include <span>
+
+#include <stdexcept>
 
 #include <type_traits>
 
@@ -69,6 +77,106 @@ enum class CostChanges {
  decrease_only ,                                  ///< costs only go down
  both                                             ///< either way
  };
+
+/*--------------------------------------------------------------------------*/
+/// the counters of a successor pruning [see SuccessorPruning]
+
+struct PruningStats {
+ std::uint64_t states = 0;      ///< the states whose operators were counted
+ std::uint64_t applicable = 0;  ///< their applicable operators
+ std::uint64_t kept = 0;        ///< ... and those kept
+ bool off = false;              ///< whether the pruning has been given up
+ };
+
+/*--------------------------------------------------------------------------*/
+/// the switch-off of a successor pruning, shared by all its users
+/** A pruning object [see SuccessorPruning] that may cost more than it
+ * saves holds one: record( a , k ), called after pruning a state with
+ * \f$ a \f$ applicable operators of which \f$ k \f$ are kept, adds them
+ * to the counters, and once \f$ n \geq \f$ after states have been
+ * recorded, the pruning is given up for good, off() turning true, if the
+ * fraction pruned \f$ 1 - \sum k / \sum a \f$ is at most min_pruned
+ * (the rule of the planners with stubborn sets, 1000 states and 0.2 [see
+ * Röger et al., SoCS 2020, section 6]). counting() is true until the
+ * decision (always false with enabled = false), so that the caller counts
+ * the applicable operators only while they matter. The counters are
+ * relaxed atomics: the copies of a Domain share the object, and so do the
+ * workers of a parallel search, whence the moment of the decision depends
+ * on their interleaving. The decision only ever turns the pruning off,
+ * and since the pruning keeps, in each state on its own, what a search
+ * needs [see SuccessorPruning], a search that sees some states pruned and
+ * the others not stays exact. */
+
+class PruningSwitchOff {
+
+ public:
+
+ /// constructor; throws std::invalid_argument if min_pruned is not in
+ /// [ 0 , 1 ]
+
+ explicit PruningSwitchOff( bool enabled = true , double min_pruned = 0.2 ,
+                            std::uint64_t after = 1000 )
+  : f_enabled( enabled ) , f_min_pruned( min_pruned ) , f_after( after ) {
+  if( ! ( ( min_pruned >= 0 ) && ( min_pruned <= 1 ) ) )
+   throw( std::invalid_argument( "PruningSwitchOff: min_pruned is not in "
+                                 "[ 0 , 1 ]" ) );
+  }
+
+ /// whether the pruning has been given up
+
+ [[nodiscard]] bool off( void ) const noexcept {
+  return( f_off.load( std::memory_order_relaxed ) );
+  }
+
+ /// whether the states are still counted, i.e., the switch-off is enabled
+ /// and has not decided yet
+
+ [[nodiscard]] bool counting( void ) const noexcept {
+  return( f_enabled && ! f_decided.load( std::memory_order_relaxed ) );
+  }
+
+ /// counts a state with a applicable operators, k of them kept, and
+ /// decides once after states have been counted; const, since the
+ /// pruning objects call it from their const select()
+
+ void record( std::uint64_t a , std::uint64_t k ) const noexcept {
+  const std::uint64_t n = f_states.fetch_add( 1 , std::memory_order_relaxed )
+                          + 1;
+  const std::uint64_t na = f_applicable.fetch_add(
+                            a , std::memory_order_relaxed ) + a;
+  const std::uint64_t nk = f_kept.fetch_add( k , std::memory_order_relaxed )
+                           + k;
+  if( ( n >= f_after ) &&
+      ! f_decided.exchange( true , std::memory_order_relaxed ) ) {
+   const double pruned = na > 0 ? 1 - double( nk ) / double( na ) : 0;
+   if( pruned <= f_min_pruned )
+    f_off.store( true , std::memory_order_relaxed );
+   }
+  }
+
+ /// the counters
+
+ [[nodiscard]] PruningStats stats( void ) const noexcept {
+  PruningStats r;
+  r.states = f_states.load( std::memory_order_relaxed );
+  r.applicable = f_applicable.load( std::memory_order_relaxed );
+  r.kept = f_kept.load( std::memory_order_relaxed );
+  r.off = off();
+  return( r );
+  }
+
+ private:
+
+ bool f_enabled;                                  ///< the options
+ double f_min_pruned;
+ std::uint64_t f_after;
+ mutable std::atomic< std::uint64_t > f_states{ 0 };      ///< the
+ mutable std::atomic< std::uint64_t > f_applicable{ 0 };  ///< counters
+ mutable std::atomic< std::uint64_t > f_kept{ 0 };
+ mutable std::atomic< bool > f_decided{ false };  ///< whether decided
+ mutable std::atomic< bool > f_off{ false };      ///< whether given up
+
+ };  // end( class( PruningSwitchOff ) )
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- CONCEPTS --------------------------------*/
@@ -615,6 +723,69 @@ concept ConsistencyDomain = Domain< D > && requires( const D & d ) {
  { d.consistent_heuristic() } -> std::convertible_to< bool >;
  };
 
+/*--------------------------------------------------------------------------*/
+/// a pruning of the successors of the states of a Domain D
+/** A type P is a SuccessorPruning of D if, for a const P p, a D d and a
+ * state s of d, p.select( d , s , out ) either returns true and fills out
+ * with operators applicable in s, the only ones whose successors are then
+ * generated [see PruningDomain], or returns false, out empty, and the
+ * successors of s are all generated; p.stats() gives its counters [see
+ * PruningStats], all zero for a pruning that does not count. The
+ * switch-off belongs to P [see PruningSwitchOff], which then returns false
+ * once it has given up. Both are called by many threads at once.
+ *
+ * The searches stay exact if the pruning is strongly safe [see Wehrle and
+ * Helmert, ICAPS 2014, Proposition 1 and Theorem 1]: in each state s that
+ * is not a goal and from which a goal is reachable, the operators kept
+ * hold the first operator of a strongly optimal plan from s (an optimal
+ * plan with the fewest operators of cost 0), and what is kept depends on
+ * s only, or turns from pruned to all, as the switch-off does. Then every
+ * search that sees the state space only through the successors of the
+ * states it expands, with or without duplicate detection, with or without
+ * reopening, finds a path as cheap as without the pruning, within the same
+ * bound for a bounded suboptimal one; the orbit space search too, whose
+ * states are canonical, when the pruning is evaluated on the canonical
+ * state expanded [see Wehrle et al., IJCAI 2015, Theorem 1]. A pruning
+ * that depends on the path to s, as the sleep sets do, is not of this
+ * kind: select() sees s alone. The strong stubborn sets of planning are
+ * strongly safe [see PlanningBase::stubborn()]. */
+
+template< class P , class D >
+concept SuccessorPruning = requires( const P & p , const D & d ,
+                                     const typename D::state_type & s ,
+                                     std::vector< std::uint32_t > & out ) {
+ { p.select( d , s , out ) } -> std::convertible_to< bool >;
+ { p.stats() } -> std::convertible_to< PruningStats >;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose successors a pruning object may restrict
+/** pruning() is a pointer to its pruning object, a SuccessorPruning of D,
+ * or nullptr if there is none (e.g., when an option turns it off), and
+ * for_each_successor_of( s , op , ops , f ) calls f( t , c , op_t ) for the
+ * successor t of s by each operator of ops, which are applicable in s,
+ * but those of the inverses of op [see DeferredOperatorDomain], without
+ * computing h( t ). The searches ask the pruning object through
+ * for_each_child(), for_each_deferred_child() and for_each_tree_child(),
+ * at no cost for a Domain that is not a PruningDomain; the successors
+ * that the Domain itself gives (by for_each_successor() and the others)
+ * are all of them, which the path costs and the plans read. A search that
+ * also goes backward (the bidirectional ones) or repairs its tree after a
+ * change of the costs (the incremental ones) does not use the pruning. */
+
+template< class D >
+concept PruningDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s , std::uint8_t op ,
+           std::span< const std::uint32_t > ops ) {
+  { d.pruning() };
+  requires std::is_pointer_v< decltype( d.pruning() ) >;
+  requires SuccessorPruning< std::remove_cvref_t< decltype(
+                              *d.pruning() ) > , D >;
+  d.for_each_successor_of( s , op , ops , detail::deferred_op_sink<
+                            typename D::state_type ,
+                            typename D::cost_type >{} );
+  };
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a Domain with a cheap admissible heuristic besides its own
 /** cheap_heuristic( s ) is a lower bound on the cost from s to a goal,
@@ -764,15 +935,107 @@ struct OperatorOf< D > {
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the successors of s but its parent, when D knows the operators
-/** Calls f( t , c , h_t , op_t ) for every successor t of s, s having been
- * generated by the operator op: without the one that the inverse of op
- * leads to and with op_t the operator of t if D is an OperatorDomain, with
- * all of them and op_t = no_op otherwise. */
+namespace detail {
+
+ /// the operators kept by a pruning, one buffer per depth of nesting,
+ /// since the sink of a state may generate the successors of another
+ class PrunedOps {
+  public:
+  PrunedOps( void ) : f_depth( depth() ) {
+   if( buffers().size() <= f_depth )
+    buffers().emplace_back();
+   ++depth();
+   }
+  ~PrunedOps() { --depth(); }
+  PrunedOps( const PrunedOps & ) = delete;
+  PrunedOps & operator=( const PrunedOps & ) = delete;
+  [[nodiscard]] std::vector< std::uint32_t > & ops( void ) const {
+   return( buffers()[ f_depth ] );
+   }
+  private:
+  static std::deque< std::vector< std::uint32_t > > & buffers( void ) {
+   thread_local std::deque< std::vector< std::uint32_t > > b;
+   return( b );
+   }
+  static std::size_t & depth( void ) {
+   thread_local std::size_t n = 0;
+   return( n );
+   }
+  std::size_t f_depth;
+  };
+
+ /// if D is a PruningDomain whose pruning keeps some operators of s,
+ /// calls f( t , c , op_t ) for their successors as
+ /// for_each_successor_of() does and returns true; returns false otherwise
+ template< Domain D , class F >
+ bool for_each_pruned_child( const D & d , const state_t< D > & s ,
+                             std::uint8_t op , F && f ) {
+  if constexpr( PruningDomain< D > ) {
+   if( const auto * p = d.pruning() ) {
+    const PrunedOps buf;
+    std::vector< std::uint32_t > & ops = buf.ops();
+    ops.clear();
+    if( p->select( d , s , ops ) ) {
+     d.for_each_successor_of( s , op ,
+                              std::span< const std::uint32_t >( ops ) ,
+                              std::forward< F >( f ) );
+     return( true );
+     }
+    }
+   }
+  else {
+   static_cast< void >( d );
+   static_cast< void >( s );
+   static_cast< void >( op );
+   static_cast< void >( f );
+   }
+  return( false );
+  }
+
+ /// as for_each_pruned_child(), calling f( t , c , h_t , op_t ) with h_t
+ /// = heuristic_or_dead( t ), and not for a dead end [see DeadEndDomain]
+ template< Domain D , class F >
+ bool for_each_pruned_child_h( const D & d , const state_t< D > & s ,
+                               std::uint8_t op , F & f ) {
+  if constexpr( PruningDomain< D > ) {
+   using Cost = cost_t< D >;
+   constexpr Cost dead = std::numeric_limits< Cost >::has_infinity ?
+                         std::numeric_limits< Cost >::infinity() :
+                         std::numeric_limits< Cost >::max();
+   return( for_each_pruned_child( d , s , op , [ & ](
+                                   const state_t< D > & t , Cost c ,
+                                   std::uint8_t ot ) {
+            Cost ht;
+            if constexpr( DeadEndDomain< D > ) {
+             ht = Cost( d.heuristic_or_dead( t ) );
+             if( ht == dead )
+              return;
+             }
+            else
+             ht = Cost( d.heuristic( t ) );
+            f( t , c , ht , ot );
+            } ) );
+   }
+  else {
+   static_cast< void >( d );
+   static_cast< void >( s );
+   static_cast< void >( op );
+   static_cast< void >( f );
+   return( false );
+   }
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, all of them
+/** As for_each_child(), without the pruning of a PruningDomain: the
+ * forward side of the bidirectional searches, whose backward side sees
+ * all the edges, generates them all. */
 
 template< Domain D , class F >
-void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
-                     std::uint8_t op , F && f ) {
+void for_each_unpruned_child( const D & d , const state_t< D > & s ,
+                              cost_t< D > h , std::uint8_t op , F && f ) {
  if constexpr( OperatorDomain< D > )
   d.for_each_successor( s , h , op , std::forward< F >( f ) );
  else
@@ -783,13 +1046,48 @@ void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, when D knows the operators
+/** Calls f( t , c , h_t , op_t ) for every successor t of s, s having been
+ * generated by the operator op: without the one that the inverse of op
+ * leads to and with op_t the operator of t if D is an OperatorDomain, with
+ * all of them and op_t = no_op otherwise. If D is a PruningDomain, only
+ * the successors of the operators that its pruning keeps [see
+ * SuccessorPruning], h_t being then heuristic_or_dead( t ) and a dead end
+ * not generated [see DeadEndDomain]. */
+
+template< Domain D , class F >
+void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
+                     std::uint8_t op , F && f ) {
+ if( ! detail::for_each_pruned_child_h( d , s , op , f ) )
+  for_each_unpruned_child( d , s , h , op , std::forward< F >( f ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s that a search expands
+/** Calls f( t , c , h_t ) for every successor t of s as
+ * d.for_each_successor( s , h , f ) does, but only for the operators that
+ * the pruning keeps if D is a PruningDomain [see for_each_child()]. */
+
+template< Domain D , class F >
+void for_each_expanded_successor( const D & d , const state_t< D > & s ,
+                                  cost_t< D > h , F && f ) {
+ auto g = [ & ]( const state_t< D > & t , cost_t< D > c , cost_t< D > ht ,
+                 std::uint8_t ) { f( t , c , ht ); };
+ if( ! detail::for_each_pruned_child_h( d , s , no_op , g ) )
+  d.for_each_successor( s , h , std::forward< F >( f ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the successors of s but its parent, without their heuristic
 /** Calls f( t , c , op_t ) for every successor t of s as for_each_child()
- * does, without computing h( t ) [see DeferredDomain]. */
+ * does, without computing h( t ) [see DeferredDomain], those of the
+ * operators kept by the pruning if D is a PruningDomain. */
 
 template< DeferredDomain D , class F >
 void for_each_deferred_child( const D & d , const state_t< D > & s ,
                               std::uint8_t op , F && f ) {
+ if( detail::for_each_pruned_child( d , s , op , f ) )
+  return;
  if constexpr( DeferredOperatorDomain< D > )
   d.for_each_successor_state( s , op , std::forward< F >( f ) );
  else
@@ -830,7 +1128,8 @@ template< Domain D >
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the successors of s that a tree search tries
 /** As for_each_child(), with the moves pruned by for_each_tree_successor()
- * if D is a TreeOperatorDomain [see TreeOperatorDomain]. */
+ * if D is a TreeOperatorDomain [see TreeOperatorDomain], and then not by
+ * the pruning of a PruningDomain. */
 
 template< Domain D , class F >
 void for_each_tree_child( const D & d , const state_t< D > & s ,

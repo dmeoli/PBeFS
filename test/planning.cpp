@@ -378,6 +378,18 @@ void test_planning( const std::string & data )
   const auto s = dw.stubborn_stats();
   check( z.solved() && s.off && ( s.states == 10 ) &&
          ( s.kept <= s.applicable ) , "the stubborn sets are given up" );
+  // the stubborn sets are the pruning object of the domain, which gives
+  // all the successors by itself [see PruningDomain]
+  const auto dp = planning( data , "logistics-4-0.sas" ,
+                            PlanningHeuristic::lmcut );
+  std::size_t all = 0 , own = 0;
+  dw.for_each_successor_state( dw.initial_state() ,
+                               [ & ]( const auto & , int ) { ++own; } );
+  dp.for_each_successor_state( dp.initial_state() ,
+                               [ & ]( const auto & , int ) { ++all; } );
+  check( ( dw.pruning() != nullptr ) && ( dp.pruning() == nullptr ) &&
+         ( dw.pruning()->stats().states == s.states ) && ( own == all ) ,
+         "the stubborn sets are the pruning object of the domain" );
   bool thrown = false;
   try {
    so.stubborn_min_pruned = 2;

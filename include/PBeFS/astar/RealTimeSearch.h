@@ -271,7 +271,7 @@ class RealTimeSearch {
     ++expanded;
     ++st.expanded;
     std::vector< std::pair< State , Cost > > succ;
-    f_domain.for_each_successor( e.s , Cost( 0 ) ,
+    for_each_expanded_successor( f_domain , e.s , Cost( 0 ) ,
                                  [ & ]( const State & t , Cost c , Cost ) {
      succ.emplace_back( t , c );
      } );

@@ -16,6 +16,7 @@
  * explicit ones [see symbolic.cpp].
  *
  *     test astar | grid | graph | limits | reopen | ddd | idd
+ *     test pruning-search
  *     test msa | board | files
  *     test bidir | bidir-thread | bidir-openmp | bidir-fastflow
  *     test pem-thread | pem-openmp | pem-fastflow
@@ -199,6 +200,8 @@ static const std::vector< Case > cases = {
  { "batch" , "-" , test_batch } ,
  { "ddd" , "-" , test_ddd } ,
  { "idd" , "-" , test_idd } ,
+ { "pruning-search" , "-" ,
+   []( const std::string & ) { test_pruning_search(); } } ,
  { "bidir" , "-" , test_bidirectional } ,
  { "bidir-thread" , "-" , test_bidirectional_parallel< ADS::ThreadPool > } ,
  { "pem-thread" , "-" , test_pem< ADS::ThreadPool > } ,

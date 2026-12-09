@@ -418,7 +418,7 @@ class BiFronts {
    f_kids.push_back( Kid{ t , c , ht , hash , op } );
    };
   if( d == forward_side )
-   for_each_child( f_d , n->state , n->h[ 0 ] , n->op[ 0 ] , kid );
+   for_each_unpruned_child( f_d , n->state , n->h[ 0 ] , n->op[ 0 ] , kid );
   else
    for_each_parent( f_d , n->state , n->h[ 1 ] , n->op[ 1 ] , kid );
   st.generated += f_kids.size();

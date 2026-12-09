@@ -441,7 +441,8 @@ class ParallelBidirectional {
     kids.push_back( Kid{ t , c , ht , hash , op } );
     };
    if( d == forward_side )
-    for_each_child( dom() , n->state , n->h[ 0 ] , n->op[ 0 ] , kid );
+    for_each_unpruned_child( dom() , n->state , n->h[ 0 ] , n->op[ 0 ] ,
+                             kid );
    else
     for_each_parent( dom() , n->state , n->h[ 1 ] , n->op[ 1 ] , kid );
    st.generated += kids.size();

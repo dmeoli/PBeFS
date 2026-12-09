@@ -868,8 +868,8 @@ class DynamicBoundedPSDD {
 
   template< class F >
   void for_each_successor( const State & s , Cost , F && f ) const {
-   d.for_each_successor( s , Cost( d.heuristic( s ) ) ,
-                         [ & ]( const State & t , Cost c , Cost ht ) {
+   for_each_expanded_successor( d , s , Cost( d.heuristic( s ) ) ,
+                                [ & ]( const State & t , Cost c , Cost ht ) {
     f( t , c , inflate( ht ) );
     } );
    }
@@ -877,9 +877,9 @@ class DynamicBoundedPSDD {
   template< class F > requires OperatorDomain< D >
   void for_each_successor( const State & s , Cost , std::uint8_t op ,
                            F && f ) const {
-   d.for_each_successor( s , Cost( d.heuristic( s ) ) , op ,
-                         [ & ]( const State & t , Cost c , Cost ht ,
-                                std::uint8_t ot ) {
+   for_each_child( d , s , Cost( d.heuristic( s ) ) , op ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     f( t , c , inflate( ht ) , ot );
     } );
    }

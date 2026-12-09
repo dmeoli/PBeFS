@@ -62,22 +62,22 @@ goal state $t$, for which a bidirectional search needs, besides a `Domain`, the
 goal (from which the backward search starts), the predecessors of a state
 (along which that search moves) and a heuristic toward $s$ (by which it is
 guided). These are the requirements of the concept `BidirectionalDomain`
-([`Domain.h:488`][Domain.h:488]): a `Domain` that also has `goal_state()`, the
+([`Domain.h:596`][Domain.h:596]): a `Domain` that also has `goal_state()`, the
 one state for which `is_goal()` holds, `backward_heuristic( s )`, an estimate
 of the cost of a path from the initial state to `s`, and `for_each_predecessor(
 s , hb_s , f )`. This function calls `f( t , c , hb_t )` for each state `t`
 with an edge $(t, s)$ of cost `c`, where `hb_t` is the backward heuristic of
 `t`, computed from that of `s` (incrementally, if the domain can do it). The
-refinement `BackwardOperatorDomain` ([`Domain.h:508`][Domain.h:508]) has,
+refinement `BackwardOperatorDomain` ([`Domain.h:616`][Domain.h:616]) has,
 moreover, `for_each_predecessor( s , hb , op , f )`, which skips the
 predecessor reached by the inverse of `op`, the operator by which the backward
 search generated `s`; this is the backward form of the skip by which an
 `OperatorDomain` avoids the move back to the parent of a successor ([Lemma
 1.8](01-introduction.md#lem-1-8)). The function template `for_each_parent`
-([`Domain.h:887`][Domain.h:887]) is the backward counterpart of
+([`Domain.h:1186`][Domain.h:1186]) is the backward counterpart of
 `for_each_child` (Algorithm 1.1): it calls the form with the operator when the
 domain has it, and the plain one otherwise. Finally, `MinCostDomain`
-([`Domain.h:524`][Domain.h:524]) is a `Domain` with `min_edge_cost()`, a lower
+([`Domain.h:632`][Domain.h:632]) is a `Domain` with `min_edge_cost()`, a lower
 bound $\varepsilon \ge 0$ on the cost of an edge, which several of the bounds
 below use. We remark that these concepts are satisfied by the sliding-tile
 puzzles (whose predecessors are their successors, since the moves are
@@ -1002,7 +1002,7 @@ the two workers reads the value set by the other, and offers their sum to $U$.
 
 *Proof.* When the worker of $D$ sets $g_D(m)$ it then reads $g_{\bar D}(m)$,
 and the worker of $\bar D$ does the converse
-([`ParallelBidirectional.h:445-449`][ParallelBidirectional.h:445-449]). With
+([`ParallelBidirectional.h:446-450`][ParallelBidirectional.h:446-450]). With
 sequentially consistent accesses, there is a total order of the four operations
 compatible with the order of each worker, and the worker whose write comes
 second in that order reads after both writes, and hence reads the value of the
@@ -1039,7 +1039,7 @@ since $f_{\bar D}(y) \ge F_{\bar D}$ by Lemma 7.17. $\square$
 NBA$^*$ closes unexpanded the node $x$ popped in $D$ when $f_D(x) \ge U$, or
 when $g_D(x) + F_{\bar D} - h_{\bar D}(x) \ge U$ (section 3 of
 [[92]](Z-bibliography.md#ref-92)). The second test is the *rejection* of Lemma
-7.18 ([`ParallelBidirectional.h:472-476`][ParallelBidirectional.h:472-476]).
+7.18 ([`ParallelBidirectional.h:473-477`][ParallelBidirectional.h:473-477]).
 
 <a id="thm-7-19"></a>**Theorem 7.19** (Correctness of the parallel
 searches). With consistent heuristics, `ParallelBidirectional` returns $C^*$
@@ -1169,7 +1169,7 @@ direction of least priority, the forward one on a tie, and PEM-BAE$^*$
 alternates them. Here the workers take the partitions of a bucket from a shared
 counter, and each worker writes the children through a buffer per file of the
 buckets it fills, and the new buckets are added to the open ones when the
-bucket is done ([`PEMSearch.h:519-684`][PEMSearch.h:519-684]). At the end, the
+bucket is done ([`PEMSearch.h:519-688`][PEMSearch.h:519-688]). At the end, the
 path is traced back through the hashes of the parents, as by Algorithm 4.7,
 from each of the two records of the meeting.
 
@@ -1643,10 +1643,10 @@ consistent, but not on this graph.
 [Bidirectional.h:640]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L640
 [Bidirectional.h:709]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L709
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L488
-[Domain.h:508]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L508
-[Domain.h:524]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L524
-[Domain.h:887]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L887
+[Domain.h:1186]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1186
+[Domain.h:596]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L596
+[Domain.h:616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L616
+[Domain.h:632]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L632
 [DVCBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h
 [DVCBS.h:123-134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L123-L134
 [DVCBS.h:199-232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L199-L232
@@ -1667,12 +1667,12 @@ consistent, but not on this graph.
 [ParallelBidirectional.h:264]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L264
 [ParallelBidirectional.h:275]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L275
 [ParallelBidirectional.h:392]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L392
-[ParallelBidirectional.h:445-449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L445-L449
-[ParallelBidirectional.h:472-476]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L472-L476
+[ParallelBidirectional.h:446-450]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L446-L450
+[ParallelBidirectional.h:473-477]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L473-L477
 [pbidirectional.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pbidirectional.cpp
 [pem.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pem.cpp
 [PEMSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h
 [PEMSearch.h:23-39]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L23-L39
 [PEMSearch.h:380-406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L380-L406
-[PEMSearch.h:519-684]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L519-L684
+[PEMSearch.h:519-688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L519-L688
 [PEMSearch.h:638]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L638

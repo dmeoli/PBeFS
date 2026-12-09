@@ -788,6 +788,135 @@ void test_ddd( const std::string & data )
         "DDD-A* leaves no file, also when it stops or throws" );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// n flags, all false at the start and all true in the goal, the operator i
+// setting the flag i at cost 1; the pruning applies in a state only the
+// operator of its first false flag, a strong stubborn set (it achieves a
+// false fact of the goal, and no other operator interferes with it), so
+// that the 2^n states become the n + 1 of one order
+
+namespace {
+
+ struct Flags;
+
+ // the pruning of Flags: the operator of the first false flag
+ struct FirstFalseFlag {
+  PruningSwitchOff switch_off;
+  FirstFalseFlag( bool on , double min_pruned , std::uint64_t after )
+   : switch_off( on , min_pruned , after ) {}
+  bool select( const Flags & d , const std::uint32_t & s ,
+               std::vector< std::uint32_t > & out ) const;
+  PruningStats stats( void ) const { return( switch_off.stats() ); }
+  };
+
+ struct Flags {
+  using state_type = std::uint32_t;
+  using cost_type = int;
+  unsigned n = 0;
+  std::shared_ptr< const FirstFalseFlag > p;     // nullptr: no pruning
+  state_type initial_state( void ) const { return( 0 ); }
+  bool is_goal( state_type s ) const { return( s == ( 1u << n ) - 1 ); }
+  int heuristic( state_type ) const { return( 0 ); }
+  std::uint64_t hash( state_type s ) const { return( ADS::splitmix64( s ) ); }
+  template< class F >
+  void for_each_successor( state_type s , int , F && f ) const {
+   for( unsigned i = 0 ; i < n ; ++i )
+    if( ! ( s & ( 1u << i ) ) )
+     f( s | ( 1u << i ) , 1 , 0 );
+   }
+  const FirstFalseFlag * pruning( void ) const { return( p.get() ); }
+  template< class F >
+  void for_each_successor_of( state_type s , std::uint8_t ,
+                              std::span< const std::uint32_t > ops ,
+                              F && f ) const {
+   for( const std::uint32_t i : ops )
+    f( s | ( 1u << i ) , 1 , std::uint8_t( no_op ) );
+   }
+  };
+
+ bool FirstFalseFlag::select( const Flags & d , const std::uint32_t & s ,
+                              std::vector< std::uint32_t > & out ) const {
+  out.clear();
+  if( switch_off.off() || d.is_goal( s ) )
+   return( false );
+  unsigned i = 0;
+  while( s & ( 1u << i ) )
+   ++i;
+  out.push_back( i );
+  if( switch_off.counting() ) {
+   std::uint64_t a = 0;
+   for( unsigned j = 0 ; j < d.n ; ++j )
+    a += ( s & ( 1u << j ) ) ? 0 : 1;
+   switch_off.record( a , 1 );
+   }
+  return( true );
+  }
+
+ }  // end( namespace )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the successor pruning on Flags: the optimal cost with A*, IDA* and HDA*,
+// n expansions instead of 2^n - 1, the switch-off, and the domains of the
+// library that model the concept
+
+void test_pruning_search( void )
+{
+ static_assert( PruningDomain< Flags > );
+ static_assert( ! PruningDomain< FifteenPuzzle > );
+ static_assert( PruningDomain< Planning< 4 > > );
+ static_assert( PruningDomain< Planning< 1 > > );
+ static_assert( SuccessorPruning< PlanningBase::StubbornSets , Planning<> > );
+
+ const unsigned n = 10;
+ Flags all;
+ all.n = n;
+ const auto r = astar( all );
+ check( r.solved() && ( r.cost == int( n ) ) &&
+        ( r.stats.expanded + 1 >= ( 1u << n ) - 1 ) ,
+        "A* without the pruning expands the states of cost below n (" +
+        std::to_string( r.stats.expanded ) + ")" );
+
+ Flags one = all;
+ one.p = std::make_shared< const FirstFalseFlag >( false , 0.2 , 1000 );
+ const auto z = astar( one );
+ check( z.solved() && ( z.cost == int( n ) ) &&
+        ( z.stats.expanded <= n + 1 ) &&
+        ( one.pruning()->stats().states == 0 ) ,
+        "A* with the pruning expands one order (" +
+        std::to_string( z.stats.expanded ) + ")" );
+ const auto zi = idastar( one );
+ check( zi.solved() && ( zi.cost == int( n ) ) &&
+        ( zi.stats.expanded <= std::uint64_t( n + 1 ) * ( n + 1 ) ) ,
+        "IDA* with the pruning (" + std::to_string( zi.stats.expanded ) +
+        ")" );
+ ParallelOptions po;
+ po.threads = 2;
+ const StateHashDistribution< Flags > hd( one );
+ const auto zh = HDAStar< Flags , decltype( hd ) >( one , hd , po ).solve();
+ check( zh.solved() && ( zh.cost == int( n ) ) &&
+        ( zh.stats.expanded < r.stats.expanded ) ,
+        "HDA* with the pruning (" + std::to_string( zh.stats.expanded ) +
+        ")" );
+
+ // the switch-off: a pruning ratio of 1 gives up after 3 states, and the
+ // search goes on without the pruning
+ Flags off = all;
+ off.p = std::make_shared< const FirstFalseFlag >( true , 1 , 3 );
+ const auto zo = astar( off );
+ const PruningStats s = off.pruning()->stats();
+ check( zo.solved() && ( zo.cost == int( n ) ) && s.off &&
+        ( s.states == 3 ) && ( s.kept == 3 ) &&
+        ( s.applicable == n + ( n - 1 ) + ( n - 2 ) ) &&
+        ( zo.stats.expanded > n + 1 ) , "the switch-off of the pruning (" +
+        std::to_string( zo.stats.expanded ) + " expansions)" );
+ bool thrown = false;
+ try {
+  const PruningSwitchOff bad( true , 1.5 , 10 );
+  }
+ catch( const std::invalid_argument & ) { thrown = true; }
+ check( thrown , "the switch-off wants a fraction in [ 0 , 1 ]" );
+ }
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- End File search.cpp ---------------------------*/
 /*--------------------------------------------------------------------------*/

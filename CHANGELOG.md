@@ -109,7 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   latter counting the lookups that a maximum evaluated lazily, up to the
   first value above the bound less g, would make, and the columns lookups
   and lazy of its lines; the case rubik-symmetry of the tester; sections
-  5.15, 5.16 and 5.18 of the manual
+  5.15, 5.16 and 5.19 of the manual
 - The options ties, predictor and kappa of IncrementalOptions (HDLPAStar,
   HDDStarLite), predictor and kappa off by default and ties as said under
   Changed: Ties::deep breaks the ties of the overconsistent states toward
@@ -122,6 +122,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exceed kappa times the prediction. SearchStats::aborts counts the
   restarts of a stopped repair, AStarBench takes --ties, --predictor and
   --kappa, and its lpaworld CSV ends with the column aborted.
+- The cost partitionings over abstractions (CostPartitioning.h), for any
+  Domain whose abstractions are explicit transition systems with labelled
+  transitions: the concepts LabelledSpace and Abstraction,
+  ExplicitAbstraction (the transitions by target, built from a list or from
+  LabelledTransitions), goal_distances() under a cost function with
+  general costs (Dijkstra when they are nonnegative, a label-correcting
+  search with -infinity behind negative cycles otherwise),
+  saturated_costs(), saturated_partition() (the saturated cost partitioning
+  of an order of Seipp, Keller and Helmert, JAIR 2020), greedy_order() (the
+  score h/stolen) and random_order(), CostPartitionStore (the 32-bit tables
+  of many orders, append-only and readable while orders are added, with
+  add_order() for orders computed elsewhere, also in reals with a scale,
+  and the maximum over the orders rounded up when the costs are integral)
+  and CostPartitionDomain (a PDBDomain with the store, which proves dead
+  ends); a batch map for the store, which maps a state to all the
+  abstractions at once, and a lookup that allocates nothing; DiverseOrders,
+  which adds to a store only the orders that raise its value on some
+  sample state; projection() of a FactoredDomain on a pattern, with
+  optional pruning of the mutexes and of the states unreachable from the
+  initial one, and its map alone (ProjectionMap, ProjectionMaps for many
+  patterns with one reading of the values), which outlives the
+  transitions; the concept FactoredDomain (FactoredDomain.h), with the
+  optional BulkFactoredDomain, ContiguousFactoredDomain,
+  MutexFactoredDomain, NamedFactoredDomain and ConditionalFactoredDomain,
+  and scaled_cost() for the problems with real costs; TileAbstraction and
+  TileFactoredView (PatternDatabase.h), the patterns of the sliding-tile
+  puzzles with labelled moves and the puzzle as a FactoredDomain; the
+  options --cp none | scp | max, --order and --orders of PDBBench and
+  --blank included; the case cost-partition; section 5.17 of the manual
+  (Proposition 5.27, Theorems 5.28 and 5.30, Proposition 5.29) and the
+  references [223]-[225].
+
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1364,6 +1396,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more and Ties::lpa otherwise, so that the counts of those searches change
   with integer costs and 4 workers or more; AStarBench --ties takes
   automatic too
+- The transition systems of SASMergeAndShrink and their goal distances are
+  LabelledTransitions and goal_distances() of CostPartitioning.h, with the
+  same results.
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

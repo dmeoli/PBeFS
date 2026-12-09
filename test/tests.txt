@@ -37,6 +37,7 @@ domains             -         the example domains: states, heuristics, answers
 pdb                 -         the pattern databases, their encodings and files
 pdb-search          -         A*, HDA* and SPA* with the pattern databases
 pdb-failure         -         tables whose allocation fails: std::bad_alloc
+cost-partition      -         saturated and general cost partitionings, stores
 permutation         -         the lex, tree and Myrvold-Ruskey rankings
 abstraction         -         the tables of abstract spaces, files and cache
 pancake             -         the pancakes, burned too, gaps and tables

@@ -1376,6 +1376,31 @@ Thus, the mean grows by about one order of magnitude every 6 moves of the
 optimal cost up to 78. Within a group of costs, however, the expansions of two
 instances may differ by up to 3 orders of magnitude.
 
+### Cost partitionings over abstractions
+
+`CostPartitioning.h` sums the tables of several abstractions that share moves,
+by splitting the cost of each move among them (a cost partitioning, after Katz
+and Domshlak [[225]](#ref-225)). It serves any Domain whose abstractions are
+explicit transition systems with labelled transitions (the concept
+`LabelledSpace`): `ExplicitAbstraction` from a list of transitions,
+`TileAbstraction` for the patterns of the sliding-tile puzzles (with the blank
+ignored or included), and `projection()` for any Domain described by variables
+and operators (the concept `FactoredDomain` of `FactoredDomain.h`, with
+optional mutexes, spans and names). `saturated_partition()` is the saturated
+cost partitioning of an order [[223]](#ref-223), with `greedy_order()` and
+`random_order()`; `goal_distances()` and `saturated_costs()` also take
+negative costs, and `CostPartitionStore` keeps the tables of many orders,
+appended while searches read it (`add_order()`, which also takes the orders of
+general cost partitionings computed elsewhere [[224]](#ref-224), in integers
+or in reals with a scale), and gives their maximum, which
+`CostPartitionDomain` puts into A*, IDA* or HDA* as any heuristic.
+`ProjectionMaps` maps a state to all the projections with one reading of its
+values, and outlives their transitions; `DiverseOrders` keeps only the orders
+that raise the value of the store on some sample state; `scaled_cost()` gives
+the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost
+partitioning of the patterns of `--heur` on the 15-puzzle. The proofs are in
+section 5.17 of the manual.
+
 ### The permutation puzzles and their pattern databases
 
 `PermutationPDB.h` builds the pattern databases of any permutation puzzle,
@@ -2391,3 +2416,9 @@ at the University of Pisa.
 <a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
 
 <a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.
+
+<a id="ref-223"></a>[223] J. Seipp, T. Keller and M. Helmert, [*Saturated cost partitioning for optimal classical planning*](https://doi.org/10.1613/jair.1.11673), Journal of Artificial Intelligence Research 67, 129-167, 2020.
+
+<a id="ref-224"></a>[224] F. Pommerening, M. Helmert, G. Röger and J. Seipp, [*From non-negative to general operator cost partitioning*](https://doi.org/10.1609/aaai.v29i1.9668), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3335-3341, 2015.
+
+<a id="ref-225"></a>[225] M. Katz and C. Domshlak, [*Optimal admissible composition of abstraction heuristics*](https://doi.org/10.1016/j.artint.2010.04.021), Artificial Intelligence 174(12-13), 767-798, 2010.

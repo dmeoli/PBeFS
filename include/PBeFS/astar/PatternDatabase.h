@@ -8,11 +8,15 @@
  * the perfect ranking of their placements), PatternTable (the distances of
  * a pattern, built by a backward breadth-first search and stored by one of
  * the encodings), AdditivePDB (the sum of the tables of a partition of the
- * tiles, with the reflection about the main diagonal) and SlidingTilePDB,
+ * tiles, with the reflection about the main diagonal), SlidingTilePDB,
  * the domain SlidingTile with the additive heuristic in place of the
- * Manhattan distance. The theory (the abstraction, the admissibility of the
- * additive sum and of the reflection, the consistency, the encodings) is on
- * the page "Pattern databases" of the documentation.
+ * Manhattan distance, TileAbstraction, the abstraction of a pattern with
+ * labelled moves that the cost partitionings read [see
+ * CostPartitioning.h], and TileFactoredView, the puzzle as a
+ * FactoredDomain [see FactoredDomain.h]. The theory (the abstraction, the
+ * admissibility of the additive sum and of the reflection, the
+ * consistency, the encodings) is on the page "Pattern databases" of the
+ * documentation.
  *
  * A pattern \f$ \pi \f$ is a set of \f$ k \f$ tiles of a board of
  * \f$ n = W H \f$ cells. A placement of \f$ \pi \f$ is the vector
@@ -168,6 +172,8 @@
 
 #include <iterator>
 
+#include <span>
+
 #include <random>
 
 #include <stdexcept>
@@ -179,6 +185,8 @@
 #include <utility>
 
 #include <vector>
+
+#include "PBeFS/astar/FactoredDomain.h"
 
 #include "PBeFS/astar/SlidingTile.h"
 
@@ -2063,6 +2071,309 @@ class SlidingTilePDB : public SlidingTile< W , H > {
  const PDB & f_pdb;                              ///< the heuristic
 
  };  // end( class( SlidingTilePDB ) )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS TileAbstraction -------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the abstraction of a pattern of the sliding-tile puzzle with labelled
+/// moves, for the cost partitionings [see CostPartitioning.h]
+/** The label of the move of the tile t from the cell x to the adjacent
+ * cell y, where the blank was, is \f$ ( ( t - 1 ) n + x ) 4 + j \f$, j
+ * being the index of y among the cells next to x [see TilePattern::moves()]
+ * and n = W H. With the blank ignored the abstract states are the
+ * placements of the pattern and a move of a tile out of the pattern is a
+ * self-loop, so that its label is irrelevant: the abstraction of the
+ * tables with BlankRule::ignored. With the blank included the abstract
+ * state also has the cell of the blank, every label moves it, and the
+ * labels of the tiles out of the pattern share the same transitions,
+ * those of the blank into a cell free of the pattern; the abstract goal is
+ * the goal placement with the blank in its goal cell, and the states are
+ * \f$ n! / ( n - k - 1 )! \f$. */
+
+template< int W , int H >
+class TileAbstraction {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ PUBLIC TYPES ------------------------------*/
+
+ using Puzzle = SlidingTile< W , H >;                ///< the puzzle
+ using state_type = typename Puzzle::state_type;     ///< a packed board
+ using board_type = typename Puzzle::board_type;     ///< a board
+
+ static constexpr int cells = W * H;                 ///< the cells
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// the abstraction of the pattern tiles, with the blank if blank, for the
+ /// goal board goal
+ /** Throws std::invalid_argument as TilePattern does, or if with the
+  * blank the pattern has more than W H - 3 tiles. */
+
+ explicit TileAbstraction( const std::vector< int > & tiles ,
+                           bool blank = false ,
+                           const board_type & goal = Puzzle::korf_goal() )
+  : f_pattern( with_dummy( tiles , blank ) , goal ) , v_tiles( tiles ) ,
+    f_blank( blank ) {
+  for( int t : tiles )
+   f_in |= std::uint32_t( 1 ) << t;
+  std::uint8_t p[ cells ];
+  for( std::size_t i = 0 ; i < tiles.size() ; ++i )
+   p[ i ] = std::uint8_t( f_pattern.goal_cell( int( i ) ) );
+  if( blank )
+   for( int c = 0 ; c < cells ; ++c )
+    if( goal[ std::size_t( c ) ] == 0 )
+     p[ tiles.size() ] = std::uint8_t( c );
+  f_goal = f_pattern.rank( p );
+  }
+
+/*---------------------- METHODS FOR READING THE DATA ----------------------*/
+ /// the label of the move of the tile t from the cell x to the cell y,
+ /// adjacent to x
+
+ [[nodiscard]] static std::uint32_t label( int t , int x , int y ) noexcept {
+  const auto & m = TilePattern< W , H >::moves( x );
+  int j = 0;
+  while( ( j < m.n ) && ( m.cell[ j ] != y ) )
+   ++j;
+  return( std::uint32_t( ( ( t - 1 ) * cells + x ) * 4 + j ) );
+  }
+
+/*------------------------- THE LABELLED SPACE -----------------------------*/
+
+ [[nodiscard]] std::uint64_t size( void ) const noexcept {
+  return( f_pattern.entries() );
+  }
+
+ [[nodiscard]] std::size_t num_labels( void ) const noexcept {
+  return( std::size_t( ( cells - 1 ) * cells * 4 ) );
+  }
+
+ [[nodiscard]] bool is_irrelevant( std::uint32_t l ) const noexcept {
+  return( ! f_blank && ! ( ( f_in >> ( l / ( 4 * cells ) + 1 ) ) & 1u ) );
+  }
+
+ template< class F >
+ void for_each_goal( F && f ) const { f( f_goal ); }
+
+ template< class F >
+ void for_each_labelled_predecessor( std::uint64_t r , F && f ) const {
+  const int k = int( v_tiles.size() );
+  std::uint8_t p[ cells ];
+  f_pattern.unrank( r , p );
+  std::uint32_t occ = 0;
+  for( int i = 0 ; i < k ; ++i )
+   occ |= std::uint32_t( 1 ) << p[ i ];
+  if( ! f_blank ) {
+   for( int i = 0 ; i < k ; ++i ) {
+    const int c = p[ i ];
+    const auto & m = TilePattern< W , H >::moves( c );
+    for( int j = 0 ; j < m.n ; ++j )
+     if( ! ( ( occ >> m.cell[ j ] ) & 1u ) ) {
+      p[ i ] = std::uint8_t( m.cell[ j ] );
+      f( f_pattern.rank( p ) , label( v_tiles[ std::size_t( i ) ] ,
+                                      m.cell[ j ] , c ) );
+      p[ i ] = std::uint8_t( c );
+      }
+    }
+   return;
+   }
+  const int b = p[ k ];
+  const auto & m = TilePattern< W , H >::moves( b );
+  for( int j = 0 ; j < m.n ; ++j ) {
+   const int c = m.cell[ j ];
+   p[ k ] = std::uint8_t( c );
+   if( ( occ >> c ) & 1u ) {          // a tile of the pattern from b to c
+    int i = 0;
+    while( p[ i ] != c )
+     ++i;
+    p[ i ] = std::uint8_t( b );
+    f( f_pattern.rank( p ) , label( v_tiles[ std::size_t( i ) ] , b , c ) );
+    p[ i ] = std::uint8_t( c );
+    }
+   else {                             // a tile out of the pattern
+    const std::uint64_t q = f_pattern.rank( p );
+    for( int t = 1 ; t < cells ; ++t )
+     if( ! ( ( f_in >> t ) & 1u ) )
+      f( q , label( t , b , c ) );
+    }
+   p[ k ] = std::uint8_t( b );
+   }
+  }
+
+ [[nodiscard]] std::uint64_t abstract_state( state_type s ) const noexcept {
+  std::uint8_t q[ cells ] , p[ cells ];
+  for( int c = 0 ; c < cells ; ++c )
+   q[ Puzzle::tile( s , c ) ] = std::uint8_t( c );
+  for( std::size_t i = 0 ; i < v_tiles.size() ; ++i )
+   p[ i ] = q[ v_tiles[ i ] ];
+  if( f_blank )
+   p[ v_tiles.size() ] = q[ 0 ];
+  return( f_pattern.rank( p ) );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ // the tiles, and with the blank a tile out of them that stands for it in
+ // the ranking
+ static std::vector< int > with_dummy( std::vector< int > tiles ,
+                                       bool blank ) {
+  if( ! blank )
+   return( tiles );
+  for( int t = 1 ; t < cells ; ++t )
+   if( std::find( tiles.begin() , tiles.end() , t ) == tiles.end() ) {
+    tiles.push_back( t );
+    return( tiles );
+    }
+  throw( std::invalid_argument( "TileAbstraction: no cell for the blank" ) );
+  }
+
+ TilePattern< W , H > f_pattern;                ///< the ranking
+ std::vector< int > v_tiles;                    ///< the tiles
+ bool f_blank;                                  ///< the blank included
+ std::uint32_t f_in = 0;                        ///< the tiles, as a mask
+ std::uint64_t f_goal = 0;                      ///< the abstract goal
+
+ };  // end( class( TileAbstraction ) )
+
+/*--------------------------------------------------------------------------*/
+/*-------------------------- CLASS TileFactoredView ------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the sliding-tile puzzle as a FactoredDomain [see FactoredDomain.h]
+/** The variable t is the cell of the tile t, the blank being t = 0; the
+ * operator of the move of the tile t from the cell x to the adjacent cell
+ * y has the precondition \f$ \{ t = x , 0 = y \} \f$ and the effects
+ * \f$ \{ t = y , 0 = x \} \f$, at cost 1, and the goal fixes every
+ * variable. The mutexes are the pairs \f$ ( i = c , j = c ) \f$ of two
+ * tiles in the same cell: with them the projection on a pattern of tiles
+ * is the abstraction of TileAbstraction with the blank ignored, and with
+ * the blank in the pattern the one with the blank included [see
+ * projection()]; without them a tile of the pattern may move onto another
+ * one, and the projection is weaker. */
+
+template< int W , int H >
+class TileFactoredView {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ PUBLIC TYPES ------------------------------*/
+
+ using Puzzle = SlidingTile< W , H >;                ///< the puzzle
+ using state_type = typename Puzzle::state_type;     ///< a packed board
+ using board_type = typename Puzzle::board_type;     ///< a board
+ using cost_type = int;                              ///< the cost type
+
+ static constexpr int cells = W * H;                 ///< the cells
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+ /// the view of the puzzle from start to goal
+
+ explicit TileFactoredView( const board_type & start ,
+                            const board_type & goal = Puzzle::korf_goal() )
+  : f_init( Puzzle( start , goal ).initial_state() ) {
+  for( int c = 0 ; c < cells ; ++c )
+   v_goal.push_back( { std::uint32_t( goal[ std::size_t( c ) ] ) ,
+                       std::uint32_t( c ) } );
+  for( int t = 1 ; t < cells ; ++t )
+   for( int x = 0 ; x < cells ; ++x ) {
+    const auto & m = TilePattern< W , H >::moves( x );
+    for( int j = 0 ; j < m.n ; ++j ) {
+     const auto y = std::uint32_t( m.cell[ j ] );
+     v_pre.push_back( { std::uint32_t( t ) , std::uint32_t( x ) } );
+     v_pre.push_back( { 0 , y } );
+     v_eff.push_back( { std::uint32_t( t ) , y } );
+     v_eff.push_back( { 0 , std::uint32_t( x ) } );
+     }
+    }
+  }
+
+/*-------------------------- THE FACTORED DOMAIN ---------------------------*/
+
+ [[nodiscard]] std::size_t num_variables( void ) const noexcept {
+  return( cells );
+  }
+
+ [[nodiscard]] state_type initial_state( void ) const noexcept {
+  return( f_init );
+  }
+
+ [[nodiscard]] std::size_t range( std::uint32_t ) const noexcept {
+  return( cells );
+  }
+
+ [[nodiscard]] std::uint32_t value( state_type s , std::uint32_t t ) const
+  noexcept {
+  int c = 0;
+  while( Puzzle::tile( s , c ) != int( t ) )
+   ++c;
+  return( std::uint32_t( c ) );
+  }
+
+ void values( state_type s , std::span< std::uint32_t > x ) const noexcept {
+  for( int c = 0 ; c < cells ; ++c )
+   x[ std::size_t( Puzzle::tile( s , c ) ) ] = std::uint32_t( c );
+  }
+
+ [[nodiscard]] std::size_t num_operators( void ) const noexcept {
+  return( v_pre.size() / 2 );
+  }
+
+ [[nodiscard]] cost_type operator_cost( std::uint32_t ) const noexcept {
+  return( 1 );
+  }
+
+ [[nodiscard]] std::span< const FactoredFact > preconditions(
+  std::uint32_t o ) const noexcept {
+  return( std::span< const FactoredFact >( v_pre.data() + 2 * o , 2 ) );
+  }
+
+ [[nodiscard]] std::span< const FactoredFact > effects( std::uint32_t o )
+  const noexcept {
+  return( std::span< const FactoredFact >( v_eff.data() + 2 * o , 2 ) );
+  }
+
+ template< class F >
+ void for_each_precondition( std::uint32_t o , F && f ) const {
+  for( const FactoredFact & x : preconditions( o ) )
+   f( x.var , x.value );
+  }
+
+ template< class F >
+ void for_each_effect( std::uint32_t o , F && f ) const {
+  for( const FactoredFact & x : effects( o ) )
+   f( x.var , x.value );
+  }
+
+ template< class F >
+ void for_each_goal_fact( F && f ) const {
+  for( const FactoredFact & x : v_goal )
+   f( x.var , x.value );
+  }
+
+ template< class F >
+ void for_each_mutex( F && f ) const {
+  for( int c = 0 ; c < cells ; ++c )
+   for( int i = 0 ; i < cells ; ++i )
+    for( int j = i + 1 ; j < cells ; ++j )
+     f( FactoredFact{ std::uint32_t( i ) , std::uint32_t( c ) } ,
+        FactoredFact{ std::uint32_t( j ) , std::uint32_t( c ) } );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ state_type f_init;                             ///< the initial state
+ std::vector< FactoredFact > v_goal;            ///< the goal
+ std::vector< FactoredFact > v_pre;             ///< 2 per operator
+ std::vector< FactoredFact > v_eff;             ///< 2 per operator
+
+ };  // end( class( TileFactoredView ) )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/

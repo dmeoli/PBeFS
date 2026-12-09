@@ -447,3 +447,9 @@ given with its doi where it has one.
 <a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
 
 <a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.
+
+<a id="ref-223"></a>[223] J. Seipp, T. Keller and M. Helmert, [*Saturated cost partitioning for optimal classical planning*](https://doi.org/10.1613/jair.1.11673), Journal of Artificial Intelligence Research 67, 129-167, 2020.
+
+<a id="ref-224"></a>[224] F. Pommerening, M. Helmert, G. Röger and J. Seipp, [*From non-negative to general operator cost partitioning*](https://doi.org/10.1609/aaai.v29i1.9668), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3335-3341, 2015.
+
+<a id="ref-225"></a>[225] M. Katz and C. Domshlak, [*Optimal admissible composition of abstraction heuristics*](https://doi.org/10.1016/j.artint.2010.04.021), Artificial Intelligence 174(12-13), 767-798, 2010.

@@ -417,10 +417,10 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:1059`][Domain.h:1059]). Its argument
+template `for_each_child` ([`Domain.h:1174`][Domain.h:1174]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
-`no_op` (the value 255, [`Domain.h:437`][Domain.h:437]) is the operator
+`no_op` (the value 255, [`Domain.h:444`][Domain.h:444]) is the operator
 of $s_0$, which no move generated. When the problem knows its operators
 (the refinement `OperatorDomain` of [§1.5](#sec-1-5)), the procedure
 passes to each successor its operator and skips the move back to the
@@ -456,7 +456,7 @@ over MPI.
 
 All the searches of the library are class or function templates over the
 problem, which is a type satisfying the C++20 concept `Domain` of
-[`Domain.h:266`][Domain.h:266] or one of its refinements. Since all the
+[`Domain.h:273`][Domain.h:273] or one of its refinements. Since all the
 calls are resolved at compile time, the inner loop of a search pays no
 virtual call, which is one of the choices of a "fast" implementation
 recommended by Burns et al. [[4]](Z-bibliography.md#ref-4). A refinement
@@ -468,7 +468,7 @@ that use them are drawn in [Figure 1.5](#fig-1-5).
 
 ### The concept Domain
 
-A type `D` is a `Domain` ([`Domain.h:266`][Domain.h:266]) if it has
+A type `D` is a `Domain` ([`Domain.h:273`][Domain.h:273]) if it has
 
 * a regular `state_type`, i.e., one that is copyable and compared with
   `==`, and an arithmetic `cost_type`, the type of $g$, $h$ and the edge
@@ -594,25 +594,25 @@ the states into *nblocks*, and PA$^*$SE ([Chapter
 pairwise heuristic proves independent. In the order of
 [Figure 1.5](#fig-1-5), the refinements are the following.
 
-* `FeatureDomain` ([`Domain.h:290`][Domain.h:290]) describes a state as a set
+* `FeatureDomain` ([`Domain.h:297`][Domain.h:297]) describes a state as a set
   of propositions taken from a universe of `num_features()` features, and
   `for_each_feature( s , f )` calls `f( i )` for each feature $i$ that
   holds in $s$; the Zobrist hashing of HDA$^*$[Z] needs no more than this
   [[2]](Z-bibliography.md#ref-2).
-* `IncrementalFeatureDomain` ([`Domain.h:306`][Domain.h:306]) also gives, by
+* `IncrementalFeatureDomain` ([`Domain.h:313`][Domain.h:313]) also gives, by
   `for_each_feature_change( s , t , f )`, the features that hold in
   exactly one of $s$ and its successor $t$; the Zobrist key of $t$ is then
   computed from that of $s$ in as many lookups as the features that the
   move changes ([Proposition 9.15](09-hash-distributed.md#prop-9-15)).
-* `AbstractFeatureDomain` ([`Domain.h:318`][Domain.h:318]) adds a projection
+* `AbstractFeatureDomain` ([`Domain.h:325`][Domain.h:325]) adds a projection
   `abstract_feature( i )` of the features onto `num_abstract_features()`
   abstract ones, the projection of the Abstract Zobrist hashing of
   HDA$^*$[AZ] [[5]](Z-bibliography.md#ref-5).
-* `AbstractStateDomain` ([`Domain.h:364`][Domain.h:364]) maps a state to an
+* `AbstractStateDomain` ([`Domain.h:371`][Domain.h:371]) maps a state to an
   abstract state, coded as an integer by `abstract_state( s )`, which AHDA$^*$
   uses to keep the successors of a state on the same worker
   [[3]](Z-bibliography.md#ref-3).
-* `NBlockDomain` ([`Domain.h:378`][Domain.h:378]) partitions the state space by
+* `NBlockDomain` ([`Domain.h:385`][Domain.h:385]) partitions the state space by
   an abstraction into `num_nblocks()` nblocks, `nblock( s )` being the
   nblock of $s$, and enumerates by `for_each_nblock_successor( b , f )` the
   abstract successors of the nblock $b$, i.e., its duplicate detection
@@ -620,15 +620,15 @@ pairwise heuristic proves independent. In the order of
   [[3]](Z-bibliography.md#ref-3); the two conditions that the
   abstraction must satisfy are those of
   [Definition 11.1](11-safepbnf.md#def-11-1).
-* `PairwiseDomain` ([`Domain.h:392`][Domain.h:392]) gives a heuristic
+* `PairwiseDomain` ([`Domain.h:399`][Domain.h:399]) gives a heuristic
   `pairwise_heuristic( s , t )` between any two states, which must be
   forward-backward consistent, as PA$^*$SE
   [[6]](Z-bibliography.md#ref-6) requires.
-* `OperatorDomain` ([`Domain.h:453`][Domain.h:453]) knows the operator by which
+* `OperatorDomain` ([`Domain.h:460`][Domain.h:460]) knows the operator by which
   a state was generated: its second `for_each_successor( s , h_s , op , f )`
   skips the successor reached by the inverse of `op`, and passes to `f` the
   operator of each successor ([Lemma 1.8](#lem-1-8)).
-* `PerfectHashDomain` ([`Domain.h:525`][Domain.h:525]) gives an injective map
+* `PerfectHashDomain` ([`Domain.h:532`][Domain.h:532]) gives an injective map
   `perfect_hash( s )` of the states into the integers, which the work
   distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
   reduces modulo $p$ (see [Chapter 3](03-data-structures.md#ch-3) for
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:922`][Domain.h:922]), which is an empty type when `D` is not
+([`Domain.h:1007`][Domain.h:1007]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -737,7 +737,7 @@ the chapter that describes each one.
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
-| `PruningDomain` | `pruning()`, `for_each_successor_of( s , op , ops , f )` | every search that expands by `for_each_child` or `for_each_deferred_child` ([§16.3](16-planning.md#sec-16-3)) |
+| `PruningDomain` | `operator_type`, `pruning()`, `applicable_operators( s , v )`, `for_each_successor_of( s , op , ops , f )` or `for_each_successor_of( s , ops , f )` | every search that expands by `for_each_child` or `for_each_deferred_child` ([§16.3](16-planning.md#sec-16-3)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `RelevantFeatureDomain` | `for_each_relevant_feature( s , f )` | BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `DistanceDomain` | `distance( s )` | the focal searches ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
@@ -824,24 +824,37 @@ We now describe them in the order of the table.
   duplicates reopen them ([Chapter 6](06-bounded-suboptimal.md#ch-6);
   since the next release). A domain that is not a `ConsistencyDomain` is
   taken as consistent.
-*  `PruningDomain` (since the next release) gives, by `pruning()`, a pointer
-  to its pruning object, or `nullptr` if it has none (e.g., when an option
-  turns it off), and, by `for_each_successor_of( s , op , ops , f )`, the
-  successors of $s$ by the operators of `ops` alone, as `f( t , c , op_t )`,
-  without the move back to the parent and without computing $h(t)$. The
-  pruning object is a `SuccessorPruning` of the domain: its `select( d , s ,
+*  `PruningDomain` (since the next release) has operators of its own type
+  `operator_type` (an index, a pair, a pointer), and gives, by `pruning()`,
+  a pointer to its pruning object, or `nullptr` if it has none (e.g., when
+  an option turns it off), by `applicable_operators( s , v )` the operators
+  applicable in $s$, appended to the vector `v` in the order of the
+  successors, and the successors of $s$ by the operators of a span `ops` of
+  them alone, without computing $h(t)$: by `for_each_successor_of( s , op ,
+  ops , f )`, as `f( t , c , op_t )` and without the move back to the
+  parent, or, on a domain without the codes of the operators, by
+  `for_each_successor_of( s , ops , f )`, as `f( t , c )`. The pruning
+  object is a `SuccessorPruning` of the domain: its `select( d , s , app ,
   out )` either fills `out` with operators applicable in $s$, the only ones
   whose successors are then generated, and returns true, or returns false,
   and then all the successors of $s$ are generated; its `stats()` gives a
   `PruningStats` (the states counted, their operators applicable and kept,
-  and whether the pruning has been given up). The switch-off belongs to the
-  pruning object, not to the search: a `PruningSwitchOff`, which the object
-  updates by `record( a , k )` after a state with $a$ applicable operators of
-  which it keeps $k$, and asks by `off()` and `counting()`, gives the pruning
-  up for good when, after the first `after` states, the fraction $1 - \sum k
-  / \sum a$ pruned is at most `min_pruned` (by default 1000 states and 0.2,
-  the rule of the planners with stubborn sets
-  [[220]](Z-bibliography.md#ref-220)). The function templates
+  and whether the pruning has been given up). The argument `app` is an
+  `ApplicableOperators`, a view whose `get()` calls `applicable_operators`
+  at its first call only: a pruning that needs the applicable operators
+  takes them from it, and when it then keeps all of them the search applies
+  those of the view, so that they are generated once per expansion, while a
+  pruning that computes its set by itself never calls it and costs no
+  generation at all. The switch-off belongs to the pruning object, not to
+  the search: a `PruningSwitchOff`, which the object updates by `record( a
+  , k )` after a state with $a$ applicable operators of which it keeps $k$,
+  and asks by `off()` and `counting()`, gives the pruning up for good when,
+  after the first `after` states, the fraction $1 - \sum k / \sum a$ pruned
+  is at most `min_pruned` (by default 1000 states and 0.2, the rule of the
+  planners with stubborn sets [[220]](Z-bibliography.md#ref-220)), or below
+  it when `strict`. A state with no applicable operator is not recorded:
+  it counts neither among the `after` states nor in the fraction, which is
+  thus defined at the decision. The function templates
   `for_each_child`, `for_each_deferred_child` and
   `for_each_expanded_successor` (the latter giving `f( t , c , h_t )` as
   `for_each_successor` does) ask the pruning object at each expansion and
@@ -882,8 +895,12 @@ We now describe them in the order of the table.
   opposite faces, two commuting reversals of Top Spin) are already pruned
   along the path by `TreeOperatorDomain`. The case `pruning-search` checks
   the concept on a toy domain of $n$ independent flags, where the operator
-  of the first false flag is a strong stubborn set and A$^*$ expands $n$
-  states instead of $2^n - 1$.
+  of the first false flag, taken from the view of the applicable ones, is a
+  strong stubborn set and A$^*$ expands $n$ states instead of $2^n - 1$,
+  generating the applicable operators once per expansion; it checks the
+  switch-off with and without `strict` on a share pruned equal to
+  `min_pruned`, and that a state with no applicable operator is not
+  recorded.
 *  `GoalFeatureDomain` is a `FeatureDomain` whose goal is a conjunction of
   features, enumerated by `for_each_goal_feature( f )`: a state is a goal if
   and only if it has all of them. The serialized width search achieves them one
@@ -1507,18 +1524,18 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1059]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1059
-[Domain.h:266]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L266
-[Domain.h:290]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L290
-[Domain.h:306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L306
-[Domain.h:318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L318
-[Domain.h:364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L364
-[Domain.h:378]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L378
-[Domain.h:392]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L392
-[Domain.h:437]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L437
-[Domain.h:453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L453
-[Domain.h:525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L525
-[Domain.h:922]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L922
+[Domain.h:1007]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1007
+[Domain.h:1174]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1174
+[Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
+[Domain.h:297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L297
+[Domain.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L313
+[Domain.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L325
+[Domain.h:371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L371
+[Domain.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L385
+[Domain.h:399]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L399
+[Domain.h:444]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L444
+[Domain.h:460]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L460
+[Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L155
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

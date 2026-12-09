@@ -157,22 +157,22 @@ Each distribution requires of the `Domain` the least that it uses, through a
 refinement of the concept `Domain` of [Chapter 1](01-introduction.md#ch-1) (all
 in [`Domain.h`][Domain.h]).
 
-* `FeatureDomain` ([`Domain.h:290`][Domain.h:290]): a state is a set of
+* `FeatureDomain` ([`Domain.h:297`][Domain.h:297]): a state is a set of
   propositions, the *features*, taken from a universe of `num_features()` of
   them, and `for_each_feature( s , f )` calls `f( i )` for each feature $i$
   that holds in $s$. Zobrist hashing needs it.
-* `IncrementalFeatureDomain` ([`Domain.h:306`][Domain.h:306]): moreover,
+* `IncrementalFeatureDomain` ([`Domain.h:313`][Domain.h:313]): moreover,
   `for_each_feature_change( s , t , f )` calls `f( i )` for each feature
   that holds in exactly one of $s$ and of its successor $t$, i.e., for
   the features of the symmetric difference of the two sets.
-* `AbstractFeatureDomain` ([`Domain.h:318`][Domain.h:318]): moreover, a
+* `AbstractFeatureDomain` ([`Domain.h:325`][Domain.h:325]): moreover, a
   projection `abstract_feature( i )` of the features onto
   `num_abstract_features()` abstract features, which is the projection
   $A$ of Abstract Zobrist hashing.
-* `AbstractStateDomain` ([`Domain.h:364`][Domain.h:364]): a map
+* `AbstractStateDomain` ([`Domain.h:371`][Domain.h:371]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:525`][Domain.h:525]): an injective map
+* `PerfectHashDomain` ([`Domain.h:532`][Domain.h:532]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
 On the sliding-tile puzzles ([`SlidingTile.h:417-502`][SlidingTile.h:417-502])
@@ -1139,7 +1139,7 @@ its key and its owner are computed and updated by the procedures of Algorithm
 projection written out as a `FeatureAbstraction`
 ([`Distribution.h:274`][Distribution.h:274]), i.e., the vector of the abstract
 feature of each feature (or
-`no_abstract_feature`, [`Domain.h:431`][Domain.h:431], for a feature that the
+`no_abstract_feature`, [`Domain.h:438`][Domain.h:438], for a feature that the
 projection ignores) and the number of the abstract features. Its
 `table( seed )` holds $R'[A(x)]$ at each feature $x$, with $R'$ drawn from the
 seed, and 0 at the ignored ones, while `of()` builds it from a vector and
@@ -1165,7 +1165,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:513`][Domain.h:513]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:520`][Domain.h:520]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1785,13 +1785,13 @@ hand-made projection.
 [Distribution.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L631
 [Distribution.h:660]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L660
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:290]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L290
-[Domain.h:306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L306
-[Domain.h:318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L318
-[Domain.h:364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L364
-[Domain.h:431]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L431
-[Domain.h:513]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L513
-[Domain.h:525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L525
+[Domain.h:297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L297
+[Domain.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L313
+[Domain.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L325
+[Domain.h:371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L371
+[Domain.h:438]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L438
+[Domain.h:520]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L520
+[Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
 [HDAStar.h:279-417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L279-L417

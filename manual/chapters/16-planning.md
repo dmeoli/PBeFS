@@ -217,8 +217,8 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:668`][Planning.h:668]), which derives from the
-class `PlanningBase` ([`Planning.h:238`][Planning.h:238]), i.e., from the part
+`Planning< W >` ([`Planning.h:686`][Planning.h:686]), which derives from the
+class `PlanningBase` ([`Planning.h:243`][Planning.h:243]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -350,7 +350,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:563`][Planning.h:563]; the header has no pseudocode of it).
+([`Planning.h:581`][Planning.h:581]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -403,7 +403,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:797`][Planning.h:797]), which also passes the code of $o$ and
+([`Planning.h:816`][Planning.h:816]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -540,7 +540,7 @@ sets, with the blind heuristic and LM-cut, on a task whose optimal plan
 flips a variable twice by inverse operators of cost 0.
 
 `PlanningBase::stubborn( x , out )`, in
-[`src/Planning.cpp:574`][Planning.cpp:574], computes the set from the facts
+[`src/Planning.cpp:575`][Planning.cpp:575], computes the set from the facts
 rather than from the operators, as Röger et al. do
 [[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
 lists the achievers and the dependers (the operators with the fact as a
@@ -564,13 +564,20 @@ interface of the successor pruning ([§1.5](01-introduction.md#sec-1-5);
 since the next release): `Planning` is a `PruningDomain`, whose `pruning()`
 is the object `PlanningBase::StubbornSets` (the achievers, the dependers
 and the switch-off, shared by the copies of the domain), `nullptr` when
-`stubborn_sets` is off, and whose `for_each_successor_of( s , op , ops , f
-)` applies the operators of `ops`, still skipping the inverses of the
-operator that generated the state and giving the canonical successors when
-the symmetries are on. The `select( d , s , out )` of the object is
-`stubborn` on the values of $s$, and `for_each_child` and
+`stubborn_sets` is off, whose operators are their indices
+(`operator_type` is `std::uint32_t`), whose `applicable_operators( s , v
+)` lists those of the successor generator, and whose
+`for_each_successor_of( s , op , ops , f )` applies the operators of
+`ops`, still skipping the inverses of the operator that generated the
+state and giving the canonical successors when the symmetries are on. The
+`select( d , s , app , out )` of the object computes the set from the
+facts on the values of $s$ (`stubborn_set`), and `for_each_child` and
 `for_each_deferred_child` call it at each expansion and then
-`for_each_successor_of` on `out`; the successors that the domain gives by
+`for_each_successor_of` on `out`; it asks the view `app` for the
+applicable operators only to count them for the switch-off, so that the
+successor generator runs once per expansion while the switch-off counts
+and not at all afterwards (`stubborn( x , out )`, called outside a search,
+counts them by the generator itself); the successors that the domain gives by
 itself (`for_each_successor` and `for_each_successor_state`) are all of
 them, which `path_cost()` and `plan()` read. The expansions are those of
 the earlier versions, in which the domain pruned its own successors.
@@ -578,31 +585,30 @@ the earlier versions, in which the domain pruned its own successors.
 Since on some domains the sets keep almost all the applicable operators, and
 their cost is then pure overhead, the pruning is given up for the rest of the
 search when, after the first `stubborn_after` states, the operators kept are
-more than $1 - $ `stubborn_min_pruned` of those applicable, summed over the
-states; this rule, with 1000 states and 20%, is the one of the planners that
-use stubborn sets (section 6 of [[220]](Z-bibliography.md#ref-220)). Until
-the decision, `stubborn` also counts the applicable operators by the
-successor generator. The counters are relaxed atomics shared by the copies
-of the domain, and hence by all the workers of a parallel search, so that
-the moment of the decision (and the expansions of a parallel search) depends
-on the interleaving of the workers; `stubborn_stats()` gives them (the
+at least $1 - $ `stubborn_min_pruned` of those applicable, summed over the
+states (more than that with `stubborn_strict`), a state with no applicable
+operator not being counted; this rule, with 1000 states and 20%, is the one
+of the planners that use stubborn sets (section 6 of
+[[220]](Z-bibliography.md#ref-220)). The counters are relaxed atomics shared by
+the copies of the domain, and hence by all the workers of a parallel search, so
+that the moment of the decision (and the expansions of a parallel search)
+depends on the interleaving of the workers; `stubborn_stats()` gives them (the
 states, the operators applicable and kept, and whether the pruning has been
-given up), and are those of the search alone, since `path_cost()` does not
-ask the pruning. The switch-off is a `PruningSwitchOff` held by the pruning
-object, not by the search, and it only ever turns the pruning off; a search
-that sees some states pruned and the others not stays optimal, since each
-pruned expansion keeps on its own the first operator of a strongly optimal
-plan from its state. On the 25 tasks of
-[`data/planning`][planning] on which A$^*$ with LM-cut expands at most a few
-thousand states, the case `planning` checks that A$^*$ with the stubborn sets,
-kept throughout, finds the optimal cost, with fewer expansions than without in
-all (on the tasks of blocks, where the sets keep almost every operator, only
-the order of the successors changes, and with it the ties at the optimal $f$,
-so that a task may expand one or two states more, while on some tasks of
-logistics the expansions drop by more than two thirds); it checks the optimal
-cost with the switch-off as well, that a pruning ratio of 1 gives up the
-pruning after 10 states, and, in `planning-thread`, HDA$^*$ with the
-distribution H and the stubborn sets on four tasks.
+given up), and are those of the search alone, since `path_cost()` does not ask
+the pruning. The switch-off is a `PruningSwitchOff` held by the pruning object,
+not by the search, and it only ever turns the pruning off; a search that sees
+some states pruned and the others not stays optimal, since each pruned
+expansion keeps on its own the first operator of a strongly optimal plan from
+its state. On the 25 tasks of [`data/planning`][planning] on which A$^*$ with
+LM-cut expands at most a few thousand states, the case `planning` checks that
+A$^*$ with the stubborn sets, kept throughout, finds the optimal cost, with
+fewer expansions than without in all (on the tasks of blocks, where the sets
+keep almost every operator, only the order of the successors changes, and with
+it the ties at the optimal $f$, so that a task may expand one or two states
+more, while on some tasks of logistics the expansions drop by more than two
+thirds); it checks the optimal cost with the switch-off as well, that a pruning
+ratio of 1 gives up the pruning after 10 states, and, in `planning-thread`,
+HDA$^*$ with the distribution H and the stubborn sets on four tasks.
 
 ### Symmetries and orbit space search
 
@@ -1375,7 +1381,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:927`][Planning.h:927])
+`for_each_feature_change( s , t , f )` ([`Planning.h:956`][Planning.h:956])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1415,7 +1421,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:325`][Planning.h:325]) calls `f( i , j )` for each operator, each
+([`Planning.h:330`][Planning.h:330]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1430,7 +1436,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:874`][Planning.cpp:874])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:885`][Planning.cpp:885])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1727,16 +1733,16 @@ the value `dead_end` of its initial state, as the case checks.
 [Planning.cpp:211]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L211
 [Planning.cpp:234]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L234
 [Planning.cpp:287]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L287
-[Planning.cpp:574]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L574
-[Planning.cpp:874]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L874
+[Planning.cpp:575]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L575
+[Planning.cpp:885]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L885
 [Planning.cpp:91]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L91
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L238
-[Planning.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L325
-[Planning.h:563]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L563
-[Planning.h:668]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L668
-[Planning.h:797]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L797
-[Planning.h:927]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L927
+[Planning.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L243
+[Planning.h:330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L330
+[Planning.h:581]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L581
+[Planning.h:686]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L686
+[Planning.h:816]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L816
+[Planning.h:956]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L956
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
 [SASHeuristics.cpp:1319]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1319
 [SASHeuristics.cpp:1404]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1404

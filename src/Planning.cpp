@@ -540,7 +540,8 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
                                  "in [ 0 , 1 ]" ) );
   auto ss = std::make_shared< StubbornSets >( o.stubborn_switch_off ,
                                               o.stubborn_min_pruned ,
-                                              o.stubborn_after );
+                                              o.stubborn_after ,
+                                              o.stubborn_strict );
   const StripsTask & st = *p_strips;
   const auto csr = [ & ]( auto list , std::vector< std::uint32_t > & first ,
                           std::vector< std::uint32_t > & by ) {
@@ -574,10 +575,28 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
 bool PlanningBase::stubborn( const std::vector< int > & x ,
                              std::vector< std::uint32_t > & out ) const
 {
+ if( ! stubborn_set( x , out ) )
+  return( false );
+ // the switch-off, counting the applicable operators until it decides
+ if( p_ss->switch_off.counting() ) {
+  std::uint64_t all = 0;
+  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
+  auto count = [ & ]( std::uint32_t ) { ++all; };
+  visit( 0 , get , count );
+  p_ss->switch_off.record( all , out.size() );
+  }
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::stubborn_set( const std::vector< int > & x ,
+                                 std::vector< std::uint32_t > & out ) const
+{
  out.clear();
  if( ( ! p_ss ) || p_ss->switch_off.off() )
   return( false );
- StubbornSets & ss = *p_ss;
+ const StubbornSets & ss = *p_ss;
  const StripsTask & st = *p_strips;
  const auto var = [ & ]( int f ) {
   return( v_fact_var[ std::size_t( f ) ] );
@@ -674,14 +693,6 @@ bool PlanningBase::stubborn( const std::vector< int > & x ,
    }
   }
 
- // the switch-off, counting the applicable operators until it decides
- if( ss.switch_off.counting() ) {
-  std::uint64_t all = 0;
-  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
-  auto count = [ & ]( std::uint32_t ) { ++all; };
-  visit( 0 , get , count );
-  ss.switch_off.record( all , out.size() );
-  }
  return( true );
  }
 

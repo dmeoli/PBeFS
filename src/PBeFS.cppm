@@ -195,6 +195,7 @@ using PBeFS_di_unipi_it::successor_owners;
 // astar/Domain.h
 using PBeFS_di_unipi_it::AbstractFeatureDomain;
 using PBeFS_di_unipi_it::AbstractStateDomain;
+using PBeFS_di_unipi_it::ApplicableOperators;
 using PBeFS_di_unipi_it::BackwardOperatorDomain;
 using PBeFS_di_unipi_it::BatchHeuristicDomain;
 using PBeFS_di_unipi_it::BidirectionalDomain;
@@ -247,6 +248,7 @@ using PBeFS_di_unipi_it::heuristic_or_dead;
 using PBeFS_di_unipi_it::heuristics_of;
 using PBeFS_di_unipi_it::no_abstract_feature;
 using PBeFS_di_unipi_it::no_op;
+using PBeFS_di_unipi_it::operator_t;
 using PBeFS_di_unipi_it::path_cost;
 using PBeFS_di_unipi_it::state_t;
 

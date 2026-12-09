@@ -167,6 +167,11 @@ struct PlanningOptions {
  /// the states after which the stubborn sets may be given up
  std::uint64_t stubborn_after = 1000;
 
+ /// whether the stubborn sets are given up only if they prune less than
+ /// stubborn_min_pruned, not when they prune exactly that much [see
+ /// PruningSwitchOff]
+ bool stubborn_strict = false;
+
  /// whether the states are the canonical representatives of their orbits
  /// under the symmetries of the task [see PlanningBase::canonical()]; the
  /// heuristic is then computed on canonical states, which need not be
@@ -398,19 +403,27 @@ class PlanningBase {
   PruningSwitchOff switch_off;                     ///< the switch-off
 
   /// constructor, taking the options of the switch-off
-  StubbornSets( bool on , double min_pruned , std::uint64_t after )
-   : switch_off( on , min_pruned , after ) {}
+  StubbornSets( bool on , double min_pruned , std::uint64_t after ,
+                bool strict )
+   : switch_off( on , min_pruned , after , strict ) {}
 
-  /// the operators of s in a strong stubborn set of s, by d.stubborn()
+  /// the operators of s in a strong stubborn set of s, computed from the
+  /// facts; the applicable operators of app are generated only to count
+  /// them for the switch-off, until it decides
   template< class D >
   bool select( const D & d , const typename D::state_type & s ,
+               const ApplicableOperators< D > & app ,
                std::vector< std::uint32_t > & out ) const {
    out.clear();
    if( switch_off.off() )
     return( false );
    thread_local std::vector< int > x;
    d.unpack( s , x );
-   return( d.stubborn( x , out ) );
+   if( ! d.stubborn_set( x , out ) )
+    return( false );
+   if( switch_off.counting() )
+    switch_off.record( app.get().size() , out.size() );
+   return( true );
    }
 
   /// the counters
@@ -466,6 +479,11 @@ class PlanningBase {
 
  bool stubborn( const std::vector< int > & x ,
                 std::vector< std::uint32_t > & out ) const;
+
+ /// as stubborn(), without counting the state for the switch-off
+
+ bool stubborn_set( const std::vector< int > & x ,
+                    std::vector< std::uint32_t > & out ) const;
 
  /// the counters of the stubborn sets, zero if they are off
 
@@ -674,6 +692,7 @@ class Planning : public PlanningBase {
 /*------------------------------ PUBLIC TYPES ------------------------------*/
 
  using state_type = std::array< std::uint64_t , W >;  ///< a packed state
+ using operator_type = std::uint32_t;     ///< an operator, by its index
  using cost_type = int;                               ///< the cost type
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
@@ -838,6 +857,16 @@ class Planning : public PlanningBase {
                              F && f ) const {
   for( const std::uint32_t o : ops )
    successor( s , op , o , f );
+  }
+
+ /// appends to ops the operators applicable in s, in the order of the
+ /// successor generator [see PruningDomain]
+
+ void applicable_operators( const state_type & s ,
+                            std::vector< std::uint32_t > & ops ) const {
+  const auto get = [ & ]( int v ) { return( value( s , v ) ); };
+  auto each = [ & ]( std::uint32_t o ) { ops.push_back( o ); };
+  visit( 0 , get , each );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

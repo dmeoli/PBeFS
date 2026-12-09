@@ -969,7 +969,7 @@ four misses overlap after the four hashes, and the comparisons follow
 A *perfect hash* of the states is an injective map of the states to the
 integers, and a *minimal* one maps $n$ states onto $[0, n)$. A domain
 with a perfect hash models the concept `PerfectHashDomain`
-([`Domain.h:525`][Domain.h:525]), whose `perfect_hash( s )` is used by the
+([`Domain.h:532`][Domain.h:532]), whose `perfect_hash( s )` is used by the
 distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
 to assign the states to the workers
 ([Chapter 9](09-hash-distributed.md#ch-9)). On a grid of width $W$ and
@@ -1276,7 +1276,7 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
-[Domain.h:525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L525
+[Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h

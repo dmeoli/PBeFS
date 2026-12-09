@@ -9,25 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The successor pruning, generic over the Domain: the concepts
-  PruningDomain (pruning(), a pointer to the pruning object or nullptr, and
-  for_each_successor_of( s , op , ops , f ), the successors by the operators
-  ops alone) and SuccessorPruning (select( d , s , out ), which fills out
-  with the operators to expand or returns false for all, and stats()), the
+- The successor pruning, generic over the Domain: the concepts PruningDomain
+  (operator_type, the operators of the domain's own type; pruning(), a pointer
+  to the pruning object or nullptr; applicable_operators( s , v ), the
+  operators applicable in s; and the successors by the operators ops alone, by
+  for_each_successor_of( s , op , ops , f ) or, without the codes of the
+  operators, for_each_successor_of( s , ops , f )) and SuccessorPruning
+  (select( d , s , app , out ), which fills out with the operators to expand or
+  returns false for all, and stats()), the view ApplicableOperators, which
+  generates the applicable operators at the first get() only, so that a pruning
+  that needs them and the search share one generation per expansion, the
   counters PruningStats and the switch-off PruningSwitchOff, held by the
-  pruning object; for_each_child(), for_each_deferred_child() and the new
-  for_each_expanded_successor() ask the pruning at each expansion, at no
-  cost on another domain, so that every search that expands through them
-  uses it, and the new for_each_unpruned_child() gives the forward side of
-  the bidirectional searches all the edges; the wrappers of PSDD and of the
+  pruning object, with a strict mode (given up when the share pruned is below
+  min_pruned, not when equal) and the states with no applicable operator left
+  out of its count; for_each_child(), for_each_deferred_child() and the new
+  for_each_expanded_successor() ask the pruning at each expansion, at no cost
+  on another domain, so that every search that expands through them uses it,
+  and the new for_each_unpruned_child() gives the forward side of the
+  bidirectional searches all the edges; the wrappers of PSDD and of the
   randomized MultiAStar, the sampling of the automatic distributions, the
-  lookahead of the real-time searches and IDA* on a domain without
-  operators expand through them as well. Section 1.5 of the manual states
-  the contract (a strongly safe pruning, which depends on the state alone)
-  and the searches it is sound with, the orbit space search included
-  (Theorem 1 of Wehrle et al., IJCAI 2015); the case pruning-search checks
-  it on a toy domain of independent flags (n expansions instead of
-  2^n - 1, A*, IDA* and HDA*, the switch-off).
+  lookahead of the real-time searches and IDA* on a domain without operators
+  expand through them as well. Section 1.5 of the manual states the contract (a
+  strongly safe pruning, which depends on the state alone) and the searches it
+  is sound with, the orbit space search included (Theorem 1 of Wehrle et al.,
+  IJCAI 2015); the case pruning-search checks it on a toy domain of independent
+  flags, with 16-bit operators and no codes (n expansions instead of 2^n - 1,
+  one generation of the applicable operators per expansion, A*, IDA* and HDA*,
+  the switch-off, strict or not, and a state with no applicable operator).
 - The blocks of runs of the campaign of tools/bench/sota, selected by
   campaign.py --blocks (all by default, none in the dry run unless named,
   none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
@@ -1425,16 +1433,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The strong stubborn sets of Planning are the pruning object of the
-  domain (PlanningBase::StubbornSets, a SuccessorPruning, with
+- The strong stubborn sets of Planning are the pruning object of the domain
+  (PlanningBase::StubbornSets, a SuccessorPruning, with
   PlanningBase::StubbornStats an alias of PruningStats): the searches apply
   them through the generic interface, while for_each_successor() and
-  for_each_successor_state() of the domain give all the successors, read
-  by path_cost() and plan(), so that the counters of stubborn_stats() are
-  those of the search alone; the expansions of A* are unchanged (section
-  16.3 of the manual). Section 16.3 proves that the skip of the inverses
-  keeps the pruned searches optimal also with operators of cost 0, which
-  the case planning checks with A* and IDA* on a task whose plan flips a
+  for_each_successor_state() of the domain give all the successors, read by
+  path_cost() and plan(), so that the counters of stubborn_stats() are those of
+  the search alone; their select() computes the set from the facts and asks the
+  view of the applicable operators only to count them until the switch-off
+  decides; PlanningOptions::stubborn_strict; the expansions of A* are unchanged
+  (section 16.3 of the manual). Section 16.3 proves that the skip of the
+  inverses keeps the pruned searches optimal also with operators of cost 0,
+  which the case planning checks with A* and IDA* on a task whose plan flips a
   variable twice by inverses of cost 0.
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
   on the 24-puzzle older than the tables with the blank ignored that

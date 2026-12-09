@@ -212,8 +212,9 @@ namespace PBeFS_di_unipi_it
  * first key is below that of \f$ t^* \f$, so that phase 2 and a restart
  * expand as A* with its ties broken toward the larger g, leaving in U the
  * states of first key equal to the cost found (the underconsistent ones keep
- * the order and the rule of LPA*); Ties::lpa, the default, is the order of
- * LPA* for all.
+ * the order and the rule of LPA*); Ties::lpa is the order of LPA* for
+ * all; Ties::automatic, the default, is Ties::deep with 4 workers or more
+ * and Ties::lpa with fewer, chosen when the search is built.
  * window, if not negative (0 by default), is the first
  * width \f$ \Delta \f$ of a window on the least key: each worker publishes the
  * least first key of its eligible states, and expands a state only if its
@@ -244,7 +245,8 @@ struct IncrementalOptions {
  /// the order of the overconsistent states among those of equal first key
  enum class Ties {
   lpa ,                                          ///< least g first, as LPA*
-  deep                                           ///< largest g first, as A*
+  deep ,                                         ///< largest g first, as A*
+  automatic                                      ///< deep from 4 workers
   };
 
  /// the estimate of the expansions per head of a change
@@ -261,7 +263,7 @@ struct IncrementalOptions {
 
  Policy policy = Policy::adaptive;               ///< the choice
  Freeze freeze = Freeze::raised_parent;          ///< the rule of phase 1
- Ties ties = Ties::lpa;                          ///< of equal first key
+ Ties ties = Ties::automatic;                    ///< of equal first key
  Predictor predictor = Predictor::uniform;       ///< of the repair
  double rho = 0.5;                               ///< the bound on changes
  double gamma = HUGE_VAL;                        ///< on the predicted work
@@ -434,7 +436,9 @@ class HDLPAStar {
                                             f_p , infinite_cost< Cost >() );
   f_window = ( f_p > 1 ) && ( f_options.window >= 0 );
   f_deep = std::is_integral_v< Cost > &&
-           ( f_options.ties == IncrementalOptions::Ties::deep );
+           ( ( f_options.ties == IncrementalOptions::Ties::deep ) ||
+             ( ( f_options.ties == IncrementalOptions::Ties::automatic ) &&
+               ( f_p >= 4 ) ) );
   f_by_bucket = f_options.predictor == IncrementalOptions::Predictor::bucket;
   }
 

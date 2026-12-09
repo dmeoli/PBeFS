@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The options ties, predictor and kappa of IncrementalOptions (HDLPAStar,
-  HDDStarLite), each off by default: Ties::deep breaks the ties of the
-  overconsistent states toward the larger g and makes them eligible only
-  below the first key of t*, so that phase 2 and a restart expand as A*
+  HDDStarLite), predictor and kappa off by default and ties as said under
+  Changed: Ties::deep breaks the ties of the overconsistent states toward
+  the larger g and makes them eligible only below the first key of t*, so that phase 2 and a restart expand as A*
   with those ties (integer costs only; lemma 6.31 of the manual);
   Predictor::bucket predicts a repair with one estimate per bucket and per
   direction of the change, fitted by a normalized least-mean-squares step;
@@ -1224,6 +1224,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The default of IncrementalOptions::ties (HDLPAStar, HDDStarLite) is
+  Ties::automatic, i.e., Ties::deep with integer costs and 4 workers or
+  more and Ties::lpa otherwise, so that the counts of those searches change
+  with integer costs and 4 workers or more; AStarBench --ties takes
+  automatic too.
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

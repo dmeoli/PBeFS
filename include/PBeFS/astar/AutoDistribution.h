@@ -232,6 +232,28 @@ class FeatureGraph {
   return( v_group[ i ] );
   }
 
+ /// the number of components [see component()]
+
+ [[nodiscard]] std::size_t num_components( void ) const noexcept {
+  return( f_ncomp );
+  }
+
+ /// the component of the feature i, no_group if no move changes it: its
+ /// group if the Domain gives the groups, and otherwise the component of
+ /// the graph that joins the deleted and the added feature of each move of
+ /// the sample that deletes one feature and adds one, a feature changed by
+ /// no such move being in one component with the others of its group that
+ /// are changed by none
+ /** A move that changes several features of distinct components, e.g.,
+  * one that advances several sequences of an alignment, joins them into
+  * one group, while its change vector is the sum of one vector per
+  * component, which coded_kernel() can propose on its own [see
+  * CodedKernelOptions::groups]. */
+
+ [[nodiscard]] std::uint32_t component( std::size_t i ) const noexcept {
+  return( v_comp[ i ] );
+  }
+
  /// true if the feature i holds in a state of the sample
 
  [[nodiscard]] bool seen( std::size_t i ) const noexcept {
@@ -323,7 +345,8 @@ class FeatureGraph {
  /// constructor, for n features
 
  explicit FeatureGraph( std::size_t n )
-  : f_n( n ) , v_group( n , no_group ) , v_seen( n , false ) ,
+  : f_n( n ) , v_group( n , no_group ) , v_comp( n , no_group ) ,
+    v_seen( n , false ) ,
     v_mass( n , 0 ) , v_adj( n ) , v_sadj( n ) {}
 
  /// the estimate of the owners own[ k ] of the states of the sample among
@@ -359,6 +382,8 @@ class FeatureGraph {
  std::vector< std::pair< std::uint32_t , std::uint32_t > > v_edge;
                                          ///< the edges of the sample
  std::vector< std::uint32_t > v_group;   ///< the group of each feature
+ std::vector< std::uint32_t > v_comp;    ///< the component of each one
+ std::size_t f_ncomp = 0;                ///< the components
  std::vector< bool > v_seen;             ///< the features of the sample
  std::vector< double > v_mass;           ///< the expanded states of each
                                          ///< feature
@@ -510,6 +535,8 @@ class FeatureModel : public FeatureGraph {
   std::map< std::pair< std::uint32_t , std::uint32_t > , double > dtg ,
                                                                   sdtg;
   ADS::DisjointSets<> uf{ int( f_n ) };
+  ADS::DisjointSets<> uf1{ int( FeatureGroupDomain< D > ? 1 : f_n ) };
+  std::vector< bool > one( FeatureGroupDomain< D > ? 0 : f_n , false );
   std::vector< std::uint32_t > del , ins , chg;
 
   while( ! open.empty() && ( expanded.size() < expansions ) ) {
@@ -548,6 +575,11 @@ class FeatureModel : public FeatureGraph {
     if( del.empty() && ins.empty() )
      continue;
     ++f_moves;
+    if constexpr( ! FeatureGroupDomain< D > )
+     if( ( del.size() == 1 ) && ( ins.size() == 1 ) ) {
+      uf1.merge( int( del[ 0 ] ) , int( ins[ 0 ] ) );
+      one[ del[ 0 ] ] = one[ ins[ 0 ] ] = true;
+      }
     chg.clear();
     std::merge( del.begin() , del.end() , ins.begin() , ins.end() ,
                 std::back_inserter( chg ) );
@@ -622,6 +654,23 @@ class FeatureModel : public FeatureGraph {
    if( id[ r ] == no_group )
     id[ r ] = ng++;
    v_group[ i ] = id[ r ];
+   }
+  // the components: the groups, or else those of the moves that change
+  // one feature, the other features by group
+  if constexpr( FeatureGroupDomain< D > ) {
+   v_comp = v_group;
+   f_ncomp = ng;
+   }
+  else {
+   std::unordered_map< std::size_t , std::uint32_t > cid;
+   for( std::size_t i = 0 ; i < f_n ; ++i )
+    if( v_group[ i ] != no_group ) {
+     const std::size_t r = one[ i ] ? std::size_t( uf1.find( int( i ) ) )
+                                    : f_n + v_group[ i ];
+     v_comp[ i ] = cid.try_emplace( r , std::uint32_t( cid.size() ) )
+                   .first->second;
+     }
+   f_ncomp = cid.size();
    }
   std::vector< bool > node( f_n , false );
   for( const auto & [ e , w ] : sdtg )
@@ -1482,8 +1531,57 @@ struct CodedKernel {
  unsigned rows = 0;        ///< the rows of the key chosen, log2 p or 0
  bool capped = false;      ///< true if a row could not be chosen within
                            ///< the conditional expectation
+ std::size_t paths = 0;    ///< the open paths [see CodedKernelOptions]
+ std::size_t block = 1;    ///< the side of their boxes, 1 if none
+ double start_value = 0;   ///< the value of phase 1 at its start
+ double value = 0;         ///< the value of phase 1 at its end
 
  };  // end( struct( CodedKernel ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS CodedKernelOptions ------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the variants of phase 1 of coded_kernel(), all off by default
+/** - groups: besides the change vectors of the edges, phase 1 proposes
+ *   their projections on the components of the features [see
+ *   FeatureGraph::component()], each weighing the edges whose change vector
+ *   contains it, so that the moves that are sums of independent changes
+ *   (an alignment advancing several sequences) offer the single changes,
+ *   of which the subspace of Abstract Zobrist hashing is the span;
+ *
+ * - ordinal: the components whose DTG is a path of consecutive features,
+ *   with the feature of the root at one end (a position along a
+ *   sequence, a column of a grid), are extended beyond the sample to the
+ *   consecutive features that no state of the sample has, and cut in boxes
+ *   of w consecutive features from the root, whose differences are added to
+ *   the start; w is the side of least value with the collision probability
+ *   of the frontier of the sample [see frontier], among 1, 2, 3, 4, 6, 8,
+ *   12, ... up to the longest path;
+ *
+ * - frontier: the collision probability of the value is that of the states
+ *   generated and not expanded by the sample rather than that of the
+ *   expanded ones, i.e., of the states that the search expands next;
+ *
+ * - beyond: phase 1 goes on for at most this many steps past the last
+ *   improvement, each step adding the candidate of least value even if the
+ *   value grows, and returns the best subspace met along the way;
+ *
+ * - local: at most this many evaluations of a local search from the
+ *   subspace of phase 1, which removes one of the vectors that phase 1 has
+ *   added, and possibly adds the best candidate in its place, as long as
+ *   the value decreases. */
+
+//! [auto-distributions-sig-ckopt]
+struct CodedKernelOptions {
+
+ bool groups = false;        ///< the projections on the components too
+ bool ordinal = false;       ///< the boxes of the open paths
+ bool frontier = false;      ///< the collisions of the frontier
+ std::size_t beyond = 0;     ///< the steps past a local minimum
+ std::size_t local = 0;      ///< the evaluations of the local search
+
+ };  // end( struct( CodedKernelOptions ) )
+//! [auto-distributions-sig-ckopt]
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -1504,12 +1602,14 @@ struct CodedKernel {
   std::uint64_t collisions = 0;
   std::uint64_t largest = 0;
   std::uint64_t outside = 0;
+  std::vector< std::uint64_t > table;     // the 64 rows, by feature
+  std::unordered_map< std::uint64_t , std::uint64_t > fcount;  // frontier
+  std::uint64_t fcollisions = 0;
   };
 
  inline Gf2Classes gf2_classes( const FeatureGraph & m , const Gf2Basis & b ,
                                 std::uint64_t seed ) {
-  const auto t = kernel_table( m.num_features() , b , seed ,
-                               ~std::uint64_t( 0 ) );
+  auto t = kernel_table( m.num_features() , b , seed , ~std::uint64_t( 0 ) );
   Gf2Classes c;
   const std::size_t ns = m.num_states();
   c.key.resize( ns );
@@ -1527,7 +1627,109 @@ struct CodedKernel {
    }
   for( const auto & [ s , u ] : m.edges() )
    c.outside += c.key[ s ] != c.key[ u ];
+  for( std::size_t k = m.num_expanded() ; k < ns ; ++k )
+   ++c.fcount[ c.key[ k ] ];
+  for( const auto & [ k , a ] : c.fcount )
+   c.fcollisions += a * a;
+  c.table = std::move( t );
   return( c );
+  }
+
+/*--------------------------------------------------------------------------*/
+ // a component whose DTG is a path of the consecutive features lo to hi,
+ // the feature of the root being root, lo or hi
+ struct OpenPath {
+  std::uint32_t lo , hi , root;
+  };
+
+ // the components whose DTG (the static edges between their features) is
+ // a path of consecutive features with the feature of the root at one
+ // end, extended away from the root to the consecutive features of no
+ // group that no state of the sample has; a feature that two paths reach
+ // goes to the nearer end, and the paths that no feature extends are left
+ // out
+ inline std::vector< OpenPath > open_paths( const FeatureGraph & m ) {
+  const std::size_t n = m.num_features() , nc = m.num_components();
+  std::vector< std::vector< std::uint32_t > > mem( nc );
+  for( std::size_t i = 0 ; i < n ; ++i )
+   if( m.component( i ) != FeatureGraph::no_group )
+    mem[ m.component( i ) ].push_back( std::uint32_t( i ) );
+  std::vector< std::uint32_t > rf( nc , FeatureGraph::no_group );
+  if( m.num_states() > 0 )
+   for( auto [ i , e ] = m.state_features( 0 ) ; i != e ; ++i )
+    if( const auto c = m.component( *i ) ; c != FeatureGraph::no_group )
+     rf[ c ] = *i;
+  std::vector< OpenPath > path;
+  for( std::size_t c = 0 ; c < nc ; ++c ) {
+   const auto & v = mem[ c ];
+   if( ( v.size() < 2 ) || ( v.back() - v.front() + 1 != v.size() ) ||
+       ( ( rf[ c ] != v.front() ) && ( rf[ c ] != v.back() ) ) )
+    continue;
+   bool ok = true;
+   for( std::uint32_t x : v ) {
+    bool next = x == v.back();
+    for( const auto & a : m.static_arcs( x ) )
+     if( m.component( a.to ) == c ) {
+      if( ( a.to + 1 != x ) && ( a.to != x + 1 ) )
+       ok = false;
+      next = next || ( a.to == x + 1 );
+      }
+    ok = ok && next;
+    }
+   if( ok )
+    path.push_back( OpenPath{ v.front() , v.back() , rf[ c ] } );
+   }
+  // the features beyond each path, the nearer end on a tie of two paths
+  constexpr std::uint32_t none = 0xFFFFFFFF;
+  std::vector< std::uint32_t > by( n , none ) , dist( n , none );
+  const auto free = [ & ]( std::size_t x ) {
+   return( ( m.group( x ) == FeatureGraph::no_group ) && ! m.seen( x ) );
+   };
+  const auto claim = [ & ]( std::size_t x , std::uint32_t d ,
+                            std::uint32_t k ) {
+   if( d < dist[ x ] ) {
+    dist[ x ] = d;
+    by[ x ] = k;
+    }
+   };
+  for( std::uint32_t k = 0 ; k < path.size() ; ++k ) {
+   const auto & q = path[ k ];
+   if( q.root == q.lo )
+    for( std::size_t x = std::size_t( q.hi ) + 1 ; ( x < n ) && free( x ) ;
+         ++x )
+     claim( x , std::uint32_t( x - q.hi ) , k );
+   else
+    for( std::size_t x = q.lo ; ( x-- > 0 ) && free( x ) ; )
+     claim( x , std::uint32_t( q.lo - x ) , k );
+   }
+  std::vector< OpenPath > out;
+  for( std::uint32_t k = 0 ; k < path.size() ; ++k ) {
+   auto q = path[ k ];
+   if( q.root == q.lo )
+    while( ( std::size_t( q.hi ) + 1 < n ) && ( by[ q.hi + 1 ] == k ) )
+     ++q.hi;
+   else
+    while( ( q.lo > 0 ) && ( by[ q.lo - 1 ] == k ) )
+     --q.lo;
+   if( ( q.hi != path[ k ].hi ) || ( q.lo != path[ k ].lo ) )
+    out.push_back( q );
+   }
+  return( out );
+  }
+
+/*--------------------------------------------------------------------------*/
+ // inserts into b the differences of the consecutive features of the open
+ // paths in one box of side w, the boxes counted from the root
+ inline void insert_boxes( const std::vector< OpenPath > & path ,
+                           std::size_t w , Gf2Basis & b ) {
+  if( w < 2 )
+   return;
+  for( const auto & q : path )
+   for( std::uint32_t x = q.lo ; x < q.hi ; ++x ) {
+    const std::size_t d = q.root == q.lo ? x - q.lo : q.hi - x - 1;
+    if( d % w != w - 1 )
+     b.insert( { x , x + 1 } );
+    }
   }
 
 /*--------------------------------------------------------------------------*/
@@ -1590,16 +1792,19 @@ struct CodedKernel {
  * draws of 64 rows, so that, unless capped, \f$ \Psi \f$ of the table is at
  * most its mean over the tables that vanish on \f$ V \f$. The other rows
  * of the key are uniform in the annihilator of \f$ V \f$ and the low 32 bits
- * random, as in kernel_table(). */
+ * random, as in kernel_table(). The options \p o change phase 1 only [see
+ * CodedKernelOptions]: with the default ones it is the phase described
+ * above. */
 
 [[nodiscard]] inline CodedKernel coded_kernel( const FeatureGraph & m ,
  unsigned p , double c = 1 , std::uint64_t seed = 1 ,
  const FeatureAbstraction * start = nullptr , double z = 0 ,
- std::size_t candidates = 16 ) {
+ std::size_t candidates = 16 , const CodedKernelOptions & o = {} ) {
  const std::size_t n = m.num_features();
  const auto & edges = m.edges();
  const double pp = p ? p : 1 , ne = double( m.num_expanded() ) ,
-              nedge = double( edges.size() );
+              nedge = double( edges.size() ) ,
+              nfr = double( m.num_states() - m.num_expanded() );
  if( z <= 0 )
   z = pp > 1 ? std::sqrt( 2 * std::log( pp ) ) : 0;
  Gf2Basis basis( n );
@@ -1610,60 +1815,220 @@ struct CodedKernel {
   return( ( 1 + c * ( 1 - 1 / pp ) * omega ) *
           ( 1 + z * std::sqrt( ( pp - 1 ) * coll / ( ne * ne ) ) ) );
   };
+ // the value with the collisions of the frontier, if any
+ const auto fvalue = [ & ]( double omega , double coll ) {
+  return( ( 1 + c * ( 1 - 1 / pp ) * omega ) *
+          ( 1 + z * std::sqrt( ( pp - 1 ) * coll / ( nfr * nfr ) ) ) );
+  };
+ const bool front = o.frontier && ( nfr > 0 );
+ const auto value_of = [ & ]( const detail::Gf2Classes & q ) {
+  const double om = nedge > 0 ? double( q.outside ) / nedge : 0;
+  return( front ? fvalue( om , double( q.fcollisions ) )
+                : value( om , double( q.collisions ) ) );
+  };
+ const bool run = ( pp > 1 ) && ( ne > 0 ) && ( nedge > 0 );
+ CodedKernel out;
+
+ // the boxes of the open paths, of the side of least value on the frontier
+ if( o.ordinal && run ) {
+  const auto path = detail::open_paths( m );
+  out.paths = path.size();
+  std::size_t longest = 0;
+  for( const auto & q : path )
+   longest = std::max< std::size_t >( longest , q.hi - q.lo + 1 );
+  if( longest > 1 ) {
+   const auto fv = [ & ]( const detail::Gf2Classes & q ) {
+    const double om = double( q.outside ) / nedge;
+    return( nfr > 0 ? fvalue( om , double( q.fcollisions ) )
+                    : value( om , double( q.collisions ) ) );
+    };
+   double best_v = fv( detail::gf2_classes( m , basis , cseed ) );
+   Gf2Basis best_b = basis;
+   for( std::size_t w = 2 ; w <= longest ;
+        w = std::has_single_bit( w ) ? 3 * w / 2 : 4 * w / 3 ) {
+    Gf2Basis bw = basis;
+    detail::insert_boxes( path , w , bw );
+    if( const double v = fv( detail::gf2_classes( m , bw , cseed ) ) ;
+        v < best_v ) {
+     best_v = v;
+     best_b = std::move( bw );
+     out.block = w;
+     }
+    }
+   basis = std::move( best_b );
+   }
+  }
+ const Gf2Basis base = basis;
  auto cl = detail::gf2_classes( m , basis , cseed );
 
- // phase 1: the subspace
- using Group = std::tuple< std::uint64_t , std::uint32_t , std::uint64_t >;
- while( ( pp > 1 ) && ( ne > 0 ) && ( nedge > 0 ) ) {
-  // the edges outside V by the key of their change vector: their number,
-  // the first one and the key
-  std::unordered_map< std::uint64_t , std::pair< std::uint64_t ,
-                                                 std::uint32_t > > diff;
-  for( std::uint32_t e = 0 ; e < edges.size() ; ++e )
-   if( const auto d = cl.key[ edges[ e ].first ] ^
-                      cl.key[ edges[ e ].second ] ; d )
-    ++diff.try_emplace( d , 0 , e ).first->second.first;
-  std::vector< Group > g;
-  g.reserve( diff.size() );
-  for( const auto & [ d , we ] : diff )
-   g.emplace_back( we.first , we.second , d );
-  const std::size_t k = std::min( candidates , g.size() );
-  std::partial_sort( g.begin() , g.begin() + k , g.end() ,
-                     []( const Group & a , const Group & b ) {
-                      return( std::get< 0 >( a ) != std::get< 0 >( b ) ?
-                              std::get< 0 >( a ) > std::get< 0 >( b ) :
-                              std::get< 1 >( a ) < std::get< 1 >( b ) );
+ // the change vectors of the edges, by component, if their projections
+ // are proposed: those of the edge e in dfe[ doff[ e ] , doff[ e + 1 ] )
+ std::vector< std::uint32_t > dfe;
+ std::vector< std::size_t > doff;
+ if( o.groups && run ) {
+  doff.reserve( edges.size() + 1 );
+  doff.push_back( 0 );
+  for( const auto & [ s , t ] : edges ) {
+   const auto [ s0 , s1 ] = m.state_features( s );
+   const auto [ t0 , t1 ] = m.state_features( t );
+   const auto b0 = dfe.size();
+   std::set_symmetric_difference( s0 , s1 , t0 , t1 ,
+                                  std::back_inserter( dfe ) );
+   std::stable_sort( dfe.begin() + std::ptrdiff_t( b0 ) , dfe.end() ,
+                     [ & ]( std::uint32_t x , std::uint32_t y ) {
+                      return( m.component( x ) < m.component( y ) );
                       } );
-  const double omega = double( cl.outside ) / nedge;
-  double best_v = value( omega , double( cl.collisions ) );
-  std::size_t best = k;
-  for( std::size_t j = 0 ; j < k ; ++j ) {
-   const std::uint64_t d = std::get< 2 >( g[ j ] );
-   std::uint64_t merged = 0;
-   for( const auto & [ key , a ] : cl.count )
-    if( const auto it = cl.count.find( key ^ d ) ; it != cl.count.end() )
-     merged += a * it->second;
-   if( const double v = value( omega - double( std::get< 0 >( g[ j ] ) ) /
-                               nedge , double( cl.collisions + merged ) ) ;
-       v < best_v ) {
-    best_v = v;
-    best = j;
-    }
+   doff.push_back( dfe.size() );
    }
-  if( best == k )
-   break;
-  const auto [ s , t ] = edges[ std::get< 1 >( g[ best ] ) ];
-  const auto [ s0 , s1 ] = m.state_features( s );
-  const auto [ t0 , t1 ] = m.state_features( t );
-  std::vector< std::uint32_t > delta;
-  std::set_symmetric_difference( s0 , s1 , t0 , t1 ,
-                                 std::back_inserter( delta ) );
-  if( ! basis.insert( delta ) )
-   break;                       // a key collision, probability 2^-64
-  cl = detail::gf2_classes( m , basis , cseed );
   }
 
- CodedKernel out;
+ // a candidate of phase 1: the edges whose change vector is d modulo V,
+ // the edges whose change vector contains it, the first edge and its
+ // component (no_group for the whole change vector), and the key
+ struct Cand {
+  std::uint64_t whole , weight;
+  std::uint32_t edge , comp;
+  std::uint64_t d;
+  };
+ // the candidates heaviest by weight, and their values
+ std::unordered_map< std::uint64_t , Cand > diff;
+ std::vector< Cand > g;
+ std::vector< double > gv;
+ const auto propose = [ & ]( const detail::Gf2Classes & q ) {
+  diff.clear();
+  for( std::uint32_t e = 0 ; e < edges.size() ; ++e ) {
+   const auto d = q.key[ edges[ e ].first ] ^ q.key[ edges[ e ].second ];
+   if( ! d )
+    continue;
+   auto & x = diff.try_emplace( d , Cand{ 0 , 0 , e ,
+                                          FeatureGraph::no_group , d } )
+              .first->second;
+   ++x.whole;
+   ++x.weight;
+   if( doff.empty() )
+    continue;
+   for( auto i = doff[ e ] ; i < doff[ e + 1 ] ; ) {
+    const auto cc = m.component( dfe[ i ] );
+    std::uint64_t dg = 0;
+    for( ; ( i < doff[ e + 1 ] ) && ( m.component( dfe[ i ] ) == cc ) ; ++i )
+     dg ^= q.table[ dfe[ i ] ];
+    if( dg && ( dg != d ) )
+     ++diff.try_emplace( dg , Cand{ 0 , 0 , e , cc , dg } )
+       .first->second.weight;
+    }
+   }
+  g.clear();
+  g.reserve( diff.size() );
+  for( const auto & [ d , x ] : diff )
+   g.push_back( x );
+  const std::size_t k = std::min( candidates , g.size() );
+  std::partial_sort( g.begin() , g.begin() + std::ptrdiff_t( k ) , g.end() ,
+                     []( const Cand & a , const Cand & b ) {
+                      return( a.weight != b.weight ? a.weight > b.weight :
+                              a.edge != b.edge ? a.edge < b.edge :
+                              a.comp < b.comp );
+                      } );
+  g.resize( k );
+  const double omega = double( q.outside ) / nedge;
+  const auto & cnt = front ? q.fcount : q.count;
+  const double coll = double( front ? q.fcollisions : q.collisions );
+  gv.assign( k , 0 );
+  std::size_t best = k;
+  for( std::size_t j = 0 ; j < k ; ++j ) {
+   std::uint64_t merged = 0;
+   for( const auto & [ key , a ] : cnt )
+    if( const auto it = cnt.find( key ^ g[ j ].d ) ; it != cnt.end() )
+     merged += a * it->second;
+   const double om = omega - double( g[ j ].whole ) / nedge;
+   gv[ j ] = front ? fvalue( om , coll + double( merged ) )
+                   : value( om , coll + double( merged ) );
+   if( ( best == k ) || ( gv[ j ] < gv[ best ] ) )
+    best = j;
+   }
+  return( best );
+  };
+ // the vector of a candidate
+ const auto vector_of = [ & ]( const Cand & x ) {
+  std::vector< std::uint32_t > delta;
+  if( x.comp == FeatureGraph::no_group ) {
+   const auto [ s , t ] = edges[ x.edge ];
+   const auto [ s0 , s1 ] = m.state_features( s );
+   const auto [ t0 , t1 ] = m.state_features( t );
+   std::set_symmetric_difference( s0 , s1 , t0 , t1 ,
+                                  std::back_inserter( delta ) );
+   }
+  else
+   for( auto i = doff[ x.edge ] ; i < doff[ x.edge + 1 ] ; ++i )
+    if( m.component( dfe[ i ] ) == x.comp )
+     delta.push_back( dfe[ i ] );
+  std::sort( delta.begin() , delta.end() );
+  return( delta );
+  };
+
+ // phase 1: the subspace, the best one met if past the local minima
+ double cur = run ? value_of( cl ) : 0;
+ out.start_value = cur;
+ std::vector< std::vector< std::uint32_t > > added , best_added;
+ Gf2Basis best_basis = basis;
+ double best_cur = cur;
+ for( std::size_t since = 0 ; run ; ) {
+  const std::size_t j = propose( cl );
+  if( j == g.size() )
+   break;
+  if( ! ( gv[ j ] < cur ) && ( since >= o.beyond ) )
+   break;
+  auto delta = vector_of( g[ j ] );
+  if( ! basis.insert( delta ) )
+   break;                       // a key collision, probability 2^-64
+  added.push_back( std::move( delta ) );
+  cl = detail::gf2_classes( m , basis , cseed );
+  cur = value_of( cl );
+  if( o.beyond == 0 )
+   continue;
+  if( cur < best_cur ) {
+   best_cur = cur;
+   best_basis = basis;
+   best_added = added;
+   since = 0;
+   }
+  else
+   ++since;
+  }
+ if( ( o.beyond > 0 ) && ( added.size() != best_added.size() ) ) {
+  basis = std::move( best_basis );
+  added = std::move( best_added );
+  cl = detail::gf2_classes( m , basis , cseed );
+  cur = best_cur;
+  }
+
+ // the local search: one vector of phase 1 removed, and possibly the
+ // best candidate added in its place, while the value decreases
+ for( std::size_t left = run ? o.local : 0 , i = 0 ;
+      ( left > 0 ) && ( i < added.size() ) ; ++i , --left ) {
+  Gf2Basis b = base;
+  for( std::size_t k = 0 ; k < added.size() ; ++k )
+   if( k != i )
+    b.insert( added[ k ] );
+  auto q = detail::gf2_classes( m , b , cseed );
+  double v = value_of( q );
+  std::vector< std::uint32_t > in;
+  if( const std::size_t j = propose( q ) ;
+      ( j < g.size() ) && ( gv[ j ] < v ) ) {
+   in = vector_of( g[ j ] );
+   v = gv[ j ];
+   }
+  if( ! ( v < cur * ( 1 - 1e-12 ) ) )
+   continue;
+  added.erase( added.begin() + std::ptrdiff_t( i ) );
+  if( ! in.empty() && b.insert( in ) )
+   added.push_back( std::move( in ) );
+  basis = std::move( b );
+  cl = detail::gf2_classes( m , basis , cseed );
+  cur = value_of( cl );
+  i = std::size_t( -1 );        // from the first vector again
+  }
+ out.value = cur;
+
  out.rank = basis.rank();
  out.basis = basis;
  out.estimate = detail::linear_estimate( m , cl , p );
@@ -1791,10 +2156,14 @@ inline const std::vector< std::string > & auto_distribution_names( void ) {
  * (state_abstraction(), at most 1000 abstract states), the last five
  * followed, if they are not at their default, by a colon and the
  * parameter, e.g., OZ:0.1 or AHDA:100, KZ (kernel_selection_table()
- * for p workers, from Zobrist hashing) and CZ (coded_kernel() for p
- * workers, from Zobrist hashing), each of the last two also followed by a
- * colon and GAZ, GRAZ, GRAZS, GRAZE, FAZ or DAHDA, to start from the subspace
- * of that projection (at its default); the table is drawn from the seed.
+ * for p workers, from Zobrist hashing), CZ (coded_kernel() for p
+ * workers, from Zobrist hashing), CZG (the same with the projections on
+ * the components), CZO (CZG with the boxes of the open paths) and CZT (CZO
+ * with the collisions of the frontier, 16 steps past the local minima and
+ * 32 evaluations of local search) [see CodedKernelOptions], each of the
+ * last five also followed by a colon and GAZ, GRAZ, GRAZS, GRAZE, FAZ or
+ * DAHDA, to start from the subspace of that projection (at its default);
+ * the table is drawn from the seed.
  * Throws std::invalid_argument on an unknown name. */
 
 template< FeatureDomain D >
@@ -1858,13 +2227,24 @@ template< FeatureDomain D >
            d , kernel_selection_table( m , p , c , seed , 1024 , &a ) ,
            name ) );
   }
- if( base == "CZ" ) {
+ if( ( base == "CZ" ) || ( base == "CZG" ) || ( base == "CZO" ) ||
+     ( base == "CZT" ) ) {
+  CodedKernelOptions o;
+  o.groups = base != "CZ";
+  o.ordinal = ( base == "CZO" ) || ( base == "CZT" );
+  if( base == "CZT" ) {
+   o.frontier = true;
+   o.beyond = 16;
+   o.local = 32;
+   }
   if( colon == std::string::npos )
    return( TableZobristDistribution< D >(
-            d , coded_kernel( m , p , c , seed ).table , name ) );
+            d , coded_kernel( m , p , c , seed , nullptr , 0 , 16 , o ).table ,
+            name ) );
   const FeatureAbstraction a = start();
   return( TableZobristDistribution< D >(
-           d , coded_kernel( m , p , c , seed , &a ).table , name ) );
+           d , coded_kernel( m , p , c , seed , &a , 0 , 16 , o ).table ,
+           name ) );
   }
  if( base == "OZP" )
   return( TableZobristDistribution< D >(

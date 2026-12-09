@@ -428,7 +428,8 @@ static void run( const D & d )
        if constexpr( NBlockDomain< D > ) {
         PBNFOptions po;
         static_cast< ParallelOptions & >( po ) = o;
-        sol = solve( SafePBNF< D , ADS::ThreadPool , Open , R >( d , po ) );
+        sol = solve( SafePBNF< D , ADS::ThreadPool , nblock_open_t< D > ,
+                               R >( d , po ) );
         }
        else
         throw( std::invalid_argument( "PBNF takes the puzzles and the "

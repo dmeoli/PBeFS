@@ -105,6 +105,11 @@ struct SearchStats {
                                   ///< one before the search
  std::uint64_t waits = 0;         ///< polls of a worker held back by the
                                   ///< window of HDLPAStar
+ std::uint64_t locks = 0;         ///< acquisitions of the lock of the
+                                  ///< nblock graph of SafePBNF
+ std::uint64_t sleeps = 0;        ///< waits of an idle worker on a
+                                  ///< condition (SafePBNF) or an event
+                                  ///< count (HDAStar), with no spinning
  double seconds = 0;              ///< wall-clock time of the search
  std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
  std::vector< std::uint64_t > stored_by;    ///< nodes stored by each worker

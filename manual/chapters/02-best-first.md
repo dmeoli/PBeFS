@@ -271,7 +271,7 @@ the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 
 The class template `AStar< D , Open >` ([`AStar.h:170`][AStar.h:170]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:195`][Solution.h:195]. The two options that
+`SearchOptions` of [`Solution.h:200`][Solution.h:200]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -280,7 +280,7 @@ start, instead of growing by doublings as it fills (0, the default, for a small
 initial table). The others (`weight`, `drop_duplicates` and `anytime`) are
 those of [Chapter 6](06-bounded-suboptimal.md#ch-6), and `goal_at_generation`
 is that of [§2.11](02-best-first.md#sec-2-11). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:160`][Solution.h:160]), i.e., the
+and returns a `Solution` ([`Solution.h:165`][Solution.h:165]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -296,7 +296,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:488`][AStar.h:488]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:500`][AStar.h:500]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -384,7 +384,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:287`][AStar.h:287]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:299`][AStar.h:299]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -2307,8 +2307,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:259`][AStar.h:259]) and read before it
-returns ([`AStar.h:433`][AStar.h:433]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:271`][AStar.h:271]) and read before it
+returns ([`AStar.h:445`][AStar.h:445]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2570,10 +2570,10 @@ a path that is not optimal.
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStar.h:170]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L170
-[AStar.h:259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L259
-[AStar.h:287]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L287
-[AStar.h:433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L433
-[AStar.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L488
+[AStar.h:271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L271
+[AStar.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L299
+[AStar.h:445]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L445
+[AStar.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L500
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2592,8 +2592,8 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L160
-[Solution.h:195]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L195
+[Solution.h:165]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L165
+[Solution.h:200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L200
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

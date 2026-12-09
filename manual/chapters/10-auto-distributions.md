@@ -643,12 +643,12 @@ The estimates have measured counterparts in the `SearchStats` of a run
 ([§8.2](08-shared-memory.md#sec-8-2)). Here `communication_overhead()` is the
 CO of [Definition 8.2](08-shared-memory.md#def-8-2), and `load_balance()` the
 LB of [Definition 8.3](08-shared-memory.md#def-8-3) on the expansions of each
-worker. Also, `storage_balance()` ([`Solution.h:128`][Solution.h:128]) is the
+worker. Also, `storage_balance()` ([`Solution.h:133`][Solution.h:133]) is the
 same ratio on the nodes stored by each worker at the end (`stored_by`, the
 states that it owns and has received), which is the LB of equation (3) of
 [[5]](Z-bibliography.md#ref-5), measured on all the states generated instead of
 those of $f < C^*$. Finally, `search_overhead( sequential )`
-([`Solution.h:141`][Solution.h:141]) is the SO of [Definition
+([`Solution.h:146`][Solution.h:146]) is the SO of [Definition
 8.1](08-shared-memory.md#def-8-1), $\mathrm{expanded} / \mathrm{sequential} -
 1$, given the expansions of a sequential run (and 0 if they are 0). Like
 `load_balance()`, the storage balance returns 1 when the vector is empty or all
@@ -1799,7 +1799,7 @@ Also, `--sample` sets the expansions of the sample (32768) and `--cost` the
 cost $c$ of a message (1). We offer the constructions on the domains that are
 an `AbstractFeatureDomain` or a `FeatureGroupDomain` (the puzzles, the grids
 and the planning tasks), and run on the C++ threads or over MPI
-([`tools/AStarBenchSolve.h:495-581`][AStarBenchSolve.h:495-581]). Each run
+([`tools/AStarBenchSolve.h:496-582`][AStarBenchSolve.h:496-582]). Each run
 prints the estimates of its distribution on the sample (the columns `estCO`,
 `estLB`, `sparsity` and `effesti`) next to the measured `CO`, `LB` and
 `LBstored` (the storage balance), and, with `--so 1`, the search overhead `SO`
@@ -2024,7 +2024,7 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
-[AStarBenchSolve.h:495-581]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L495-L581
+[AStarBenchSolve.h:496-582]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBenchSolve.h#L496-L582
 [AutoDistribution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h
 [AutoDistribution.h:1003]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1003
 [AutoDistribution.h:1003-2299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AutoDistribution.h#L1003-L2299
@@ -2067,5 +2067,5 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [SlidingTile.h:932-963]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L932-L963
 [Solution.cpp:42-65]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L42-L65
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L128
-[Solution.h:141]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L141
+[Solution.h:133]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L133
+[Solution.h:146]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L146

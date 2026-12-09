@@ -184,10 +184,7 @@ struct PSDDOptions : public ParallelOptions {
 
 template< bool BestFirst , NBlockDomain D ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class LayeredNBlockSearch {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -657,19 +654,13 @@ class LayeredNBlockSearch {
 /// Parallel Structured Duplicate Detection, by breadth-first layers
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 using PSDD = LayeredNBlockSearch< false , D , Executor , Open >;
 
 /// Best-First Parallel Structured Duplicate Detection
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
 
 /*--------------------------------------------------------------------------*/
@@ -687,10 +678,7 @@ using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
  * iterations, but stored, the largest number of nodes of an iteration. */
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class IDPSDD {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -788,10 +776,7 @@ class IDPSDD {
  * but stored, the largest. */
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class DynamicBoundedPSDD {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/

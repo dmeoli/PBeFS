@@ -78,6 +78,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   option --dominance of BranchAndBoundBench, whose column duplicates counts
   the nodes discarded; the case bb-dominance of the tester; section 13.25
   of the manual and the references [221] and [222].
+- OffsetOpenList< Base >, an OPEN list of integer keys stored less an
+  offset, lowered with the order of the pops kept, and nblock_open_t< D >,
+  the default OPEN list of the nblocks of SafePBNF, PSDD, BFPSDD, IDPSDD
+  and DynamicBoundedPSDD: a bucket queue of an nblock holds the layers of
+  the band of f of its entries instead of all those from 0, which made the
+  memory of SafePBNF grow with the product of the nblocks and of the
+  largest f; sections 3.12, 11.7 and 12.1 of the manual
+- HDAOptions::idle_sleep (false by default): an idle worker of HDAStar,
+  passive in the mailbox, sleeps on its own ADS::EventCount once its
+  backoff has stopped spinning, woken by the next batch pushed to it or by
+  the end of the search, instead of yielding the processor at each turn;
+  the option --idle sleep | yield of AStarBench; section 9.7 of the manual
+- SearchStats::locks, the acquisitions of the lock of the nblock graph of
+  SafePBNF, and SearchStats::sleeps, the sleeps of the idle workers of
+  SafePBNF and HDAStar; the option --syncstats of AStarBench, which prints
+  them on stderr
+
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1297,6 +1314,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   )) in place of a vector of n bytes, so that a node costs 24 bytes and a
   pointer whatever n; serialize() writes the items taken rather than a byte
   per item, which changes the checkpoints of the knapsack.
+- SafePBNF checks whether to switch nblock first without the lock of the
+  graph, on the published best f of the free list, the published f of the
+  interference scope and sigma_h, and takes the lock only when the worker
+  may switch or has a hot nblock to set cold; a FREE wakes one sleeper,
+  only when the free list was empty, and a worker that acquires an nblock
+  with others left in the free list wakes the next one, instead of every
+  FREE waking all the sleepers; sections 11.5 to 11.7 of the manual and
+  the pseudocode of SafePBNF.h, with Propositions 11.10 and 11.17 (iii)
+  proved again for the chain of wake-ups
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

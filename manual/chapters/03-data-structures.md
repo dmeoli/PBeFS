@@ -1081,7 +1081,16 @@ integer costs and `heap` gives `HeapOpenList`; with costs that are not integers
 keys as they are. `heap_qkey` asks for the rounded keys explicitly, and with
 integer costs it is the plain heap. For any cost type, `heap_low_g` gives
 `LowGOpenList` over `HeapOpenList`, a heap whose ties of $f$ go to the smaller
-$g$ ([§3.5](03-data-structures.md#sec-3-5)). As to the options, `SearchOptions`
+$g$ ([§3.5](03-data-structures.md#sec-3-5)). With integer costs,
+`OffsetOpenList< Base >` stores in `Base` each key less an offset, the key of
+the first push into the empty list, lowered (with the entries pushed again in
+the reverse order of their extraction, which keeps the order of the pops of the
+bucket queue) when a smaller key comes, so that a bucket queue holds the layers
+of the band of $f$ of its entries instead of all those from 0; it is the
+default list of the nblocks of the searches of [Chapter
+11](11-safepbnf.md#ch-11) and [§12.2](12-more-parallel-schemes.md#sec-12-2)
+(`nblock_open_t`, since the next release), each of which keeps a short list
+whose keys lie far from 0. As to the options, `SearchOptions`
 are those of [Chapter 1](01-introduction.md#ch-1), of which `expected_nodes`
 sizes CLOSED (Lemma 3.10), while the arena and CLOSED have no parameter, being
 those of the set. Furthermore, the parallel searches use the same classes in

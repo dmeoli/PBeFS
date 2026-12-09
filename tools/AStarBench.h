@@ -227,7 +227,7 @@ inline std::map< std::string , std::string > opt = {
  { "check" , "1" } , { "coalesce" , "1" } , { "dump" , "" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
- { "symstats" , "0" } };
+ { "symstats" , "0" } , { "idle" , "yield" } , { "syncstats" , "0" } };
 
 inline int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -370,6 +370,9 @@ inline void print( const std::string & instance , const S & s )
   std::cout << ",,,";
  std::cout << ',' << extra.chosen << ',' << opt[ "layout" ] << ','
            << st.bytes << ',' << st.sent_bytes << std::endl;
+ if( opt[ "syncstats" ] == "1" )
+  std::cerr << "sync," << instance << ',' << st.locks << ',' << st.sleeps
+            << std::endl;
  if( opt[ "paths" ] == "1" )
   for( const auto & x : s.improvements )
    std::cerr << "path," << instance << ',' << x.cost << ',' << x.bound

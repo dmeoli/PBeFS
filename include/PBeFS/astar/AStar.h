@@ -173,6 +173,18 @@ using astar_open_t = std::conditional_t<
  BucketOpenList< search_node_t< D > > ,
  QuantizedOpenList< HeapOpenList< search_node_t< D > > > >;
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the OPEN list by default of the nblocks of SafePBNF, PSDD and BFPSDD:
+/// that of default_open_t, its keys stored less an offset for integer
+/// costs [see OffsetOpenList], so that each of the many short lists keeps
+/// the layers of its own band of f only
+
+template< Domain D >
+using nblock_open_t = std::conditional_t<
+ std::is_integral_v< cost_t< D > > ,
+ OffsetOpenList< BucketOpenList< Node< state_t< D > , cost_t< D > > > > ,
+ HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS AStar -------------------------------*/
 /*--------------------------------------------------------------------------*/

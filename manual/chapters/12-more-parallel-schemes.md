@@ -91,8 +91,9 @@ the states, as `HDAStar` does ([§9.4](09-hash-distributed.md#sec-9-4)).
 We quote below by hand from the headers, where they come with their
 bodies, the class templates and the members that a user calls; as in the
 previous chapters, the parameter `Open` defaults to the bucket queue for
-integer costs and to the binary heap otherwise, and the executor to the
-thread pool.
+integer costs, its keys stored less an offset in the nblocks of
+[`PSDD.h`][PSDD.h] (`nblock_open_t`, [§11.7](11-safepbnf.md#sec-11-7)), and to
+the binary heap otherwise, and the executor to the thread pool.
 
 ```cpp
 template< bool BestFirst , NBlockDomain D , WorkerExecutor Executor ,
@@ -201,7 +202,7 @@ NEXT.](../figures/more-parallel-schemes-psdd.svg){#fig-12-1}
 
 Both searches are the class template `LayeredNBlockSearch`, whose first
 parameter `BestFirst` selects BFPSDD, with the two aliases `PSDD` and
-`BFPSDD` ([`PSDD.h:191`][PSDD.h:191], `664` and `673`). Their options are
+`BFPSDD` ([`PSDD.h:188`][PSDD.h:188], `664` and `673`). Their options are
 the following.
 
 ```cpp
@@ -275,10 +276,10 @@ layer is *free* when it is not in use and $\sigma = 0$. In fact, the release
 decrements $\sigma$ on the interference scope and frees the nblocks of the
 layer that reach $\sigma = 0$ with nodes in their list of the layer, and the
 acquisition increments $\sigma$ on the interference scope of the nblock taken,
-whose nblocks stop being free ([`PSDD.h:369-400`][PSDD.h:369-400]). In PSDD,
+whose nblocks stop being free ([`PSDD.h:366-397`][PSDD.h:366-397]). In PSDD,
 line 25 swaps the roles of the lists OPEN and NEXT of each nblock (the code
 keeps two lists per nblock and the index of the layer,
-[`PSDD.h:424-468`][PSDD.h:424-468]), and empties the lists NEXT that hold only
+[`PSDD.h:421-465`][PSDD.h:421-465]), and empties the lists NEXT that hold only
 nodes of $f \ge z$.
 
 ### Analysis
@@ -328,11 +329,11 @@ PSDD, OPEN in BFPSDD) is among the *candidates* that line 25 or 28
 examines. An entry pushed into such a list that was empty, of an nblock
 that is not a candidate, makes the worker record the nblock, and the
 worker makes it a candidate under the lock of the graph at its next call of
-NEXTNBLOCK ([`PSDD.h:549-555`][PSDD.h:549-555] and `628-631`); since no
+NEXTNBLOCK ([`PSDD.h:546-552`][PSDD.h:546-552] and `628-631`); since no
 nblock is in use at line 19, each worker has made that call since its
 last insertion. In BFPSDD, moreover, an nblock released with nodes left in
 OPEN, and an nblock with nodes of $f < z$ that line 28 leaves out of the
-layer, are made candidates again ([`PSDD.h:383-391`][PSDD.h:383-391] and
+layer, are made candidates again ([`PSDD.h:380-388`][PSDD.h:380-388] and
 `455-464`). NEXTLAYER then empties the lists whose least $f$, the stale
 entries dropped first, is not below $z$, and makes a layer of all the
 others, unless there is none. In PSDD each list OPEN of the finished layer
@@ -341,7 +342,7 @@ free or blocked by an nblock in use, and a blocked one is freed by the
 release that brings its $\sigma$ to 0 (line 17); the layer ends only when
 none is free and none is in use, i.e., when each of them has been acquired
 and its list consumed, or emptied at line 6 because its least $f$ is not
-below $z$ ([`PSDD.h:519-545`][PSDD.h:519-545]). Hence, when the layer is
+below $z$ ([`PSDD.h:516-542`][PSDD.h:516-542]). Hence, when the layer is
 empty, no list holds an entry that is not stale with $f < z$. $\square$
 
 Since the goal test of PSDD is at the generation, unlike that of the
@@ -357,7 +358,7 @@ optimal.
 
 *Proof.* If $h(s_0) > \beta$ or $s_0$ is a goal, `solve()` returns at
 once with the status `unsolvable` or the path $(s_0)$
-([`PSDD.h:268-274`][PSDD.h:268-274]), which is right. Otherwise, we first
+([`PSDD.h:265-271`][PSDD.h:265-271]), which is right. Otherwise, we first
 show that $z \le C^*_\beta$ at the end. Suppose not, and let $P = (w_0 =
 s_0, \ldots, w_m)$ be a path within $\beta$ to a goal, of cost
 $C^*_\beta$, with no goal before $w_m$ (a goal $w_j$ with $j < m$ would
@@ -428,7 +429,7 @@ a bound prunes the nodes of "large" $f$ from the start, and it is
 therefore needed in practice. We give the bound in two ways,
 both of Burns et al. (section 2.4.1 of [[3]](Z-bibliography.md#ref-3)).
 
-`IDPSDD` ([`PSDD.h:694`][PSDD.h:694]) starts from $\beta = h(s_0)$. After
+`IDPSDD` ([`PSDD.h:682`][PSDD.h:682]) starts from $\beta = h(s_0)$. After
 each iteration that finds no path, it raises $\beta$ to the least $f$ that
 the iteration pruned (the bounds of IDA$^*$,
 [§4.4](04-memory-bounded.md#sec-4-4)), or, with `growth` $r > 1$, to the
@@ -467,13 +468,13 @@ $C^*$ and the bound. For this reason IDA$^*$-CR is safe for IDPSDD with any
 growth, and the option `growth` is documented as giving optimal paths
 anyway.
 
-`DynamicBoundedPSDD` ([`PSDD.h:795`][PSDD.h:795]) takes the bound from a
+`DynamicBoundedPSDD` ([`PSDD.h:780`][PSDD.h:780]) takes the bound from a
 first search. With the weight $w \ge 1$ given to the constructor (1 if
 smaller), A$^*$ ([Chapter 2](02-best-first.md#ch-2)) runs on the `Domain`
 whose heuristic is $w h$ ($\lfloor w h \rfloor$ with integer costs) and
 finds a path of cost $c$, after which PSDD with $\beta = c$ finds an
 optimal path. Here the inflated `Domain` is the class `Inflated` of
-[`PSDD.h:857`][PSDD.h:857], which hands to the successors of the original
+[`PSDD.h:842`][PSDD.h:842], which hands to the successors of the original
 `Domain` the original $h$ of the parent, as a `Domain` that computes its
 heuristic incrementally needs.
 
@@ -522,13 +523,13 @@ template `NBlockMap` of [`NBlockMap.h`][NBlockMap.h], which the two searches
 share ([§11.7](11-safepbnf.md#sec-11-7) describes it). An nblock of PSDD holds
 its two lists OPEN and NEXT (one list in BFPSDD), its table of nodes, its
 scopes, $\sigma$, and the flags in use, free, in the layer and candidate
-([`PSDD.h:332-342`][PSDD.h:332-342]). The free nblocks of a layer are a vector,
+([`PSDD.h:329-339`][PSDD.h:329-339]). The free nblocks of a layer are a vector,
 which a worker scans from its end, skipping the entries whose flag free an
 acquisition has cleared (an acquisition clears the flags of the nblocks of the
 interference scope without searching the vector); the candidates of the next
 layer are a second vector, which BFPSDD sorts by their least $f$ at line 28. We
 use a `std::mutex` as the lock of the graph, instead of the lock of the
-executor ([`PSDD.h:325`][PSDD.h:325]), since at the end of a layer all the
+executor ([`PSDD.h:322`][PSDD.h:322]), since at the end of a layer all the
 workers but one wait while the last one builds the next layer, and with the
 spin lock of an executor they would spin for the whole of that time. Also, the
 expansion is that of Safe PBNF (Algorithm 11.6): the successors are generated
@@ -718,7 +719,7 @@ combinations of synchronous and asynchronous sends and receives, and
 called APRA$^*$ the variant whose owner is given by an abstraction
 [[3]](Z-bibliography.md#ref-3). The library has the two synchronous
 halves, without the retraction. With `sync_send` the mailbox of `HDAStar`
-has batches of one node ([`HDAStar.h:346`][HDAStar.h:346]), and each node
+has batches of one node ([`HDAStar.h:353`][HDAStar.h:353]), and each node
 is therefore pushed to its owner as soon as it is generated; with the
 channels `LockedChannelsOf< Executor >` an inbox is a vector under the lock
 of the executor, which the receiver takes, waiting for it, to receive. The
@@ -739,7 +740,7 @@ worker publishes, before each expansion, the $f$ of the node that it is about
 to expand ($\infty$ when it has none). Then the worker $i$ that is about to
 expand $u$, not a goal, *lends* it to the worker $j$ whose published value is
 the least among those not smaller than $f(u) + \delta$, if there is one
-([`HDAStar.h:647-675`][HDAStar.h:647-675]); the published value of $j$ is
+([`HDAStar.h:727-756`][HDAStar.h:727-756]); the published value of $j$ is
 lowered to $f(u)$ by a compare-and-swap, and if $j$ has published another value
 meanwhile the node is not lent, but expanded by $i$. The borrower expands the
 node as soon as it receives it and sends its successors to their owners, while
@@ -788,7 +789,7 @@ race. $\square$
 The lending moves work away from a worker whose nodes are much better than
 those of the others, which the distribution alone usually cannot do. Its price
 is one message per node lent and the published values, one atomic per worker on
-a separate cache line ([`HDAStar.h:439`][HDAStar.h:439]). An idle worker
+a separate cache line ([`HDAStar.h:447`][HDAStar.h:447]). An idle worker
 publishes $\infty$, and therefore receives a node only when no busy worker is
 far enough behind; the gap $\delta$ keeps the workers whose nodes are about as
 good from lending to each other. Note that the borrower counts the expansion of
@@ -2114,9 +2115,9 @@ BTS and the order of the commits under the three executors.
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:261-279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L261-L279
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L346
-[HDAStar.h:439]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L439
-[HDAStar.h:647-675]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L647-L675
+[HDAStar.h:353]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L353
+[HDAStar.h:447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L447
+[HDAStar.h:727-756]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L727-L756
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L346
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
@@ -2140,18 +2141,18 @@ BTS and the order of the commits under the three executors.
 [ParallelIDAStar.h:904-1013]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L904-L1013
 [ParallelIDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStarMPI.h
 [PSDD.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h
-[PSDD.h:191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L191
-[PSDD.h:268-274]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L268-L274
-[PSDD.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L325
-[PSDD.h:332-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L332-L342
-[PSDD.h:369-400]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L369-L400
-[PSDD.h:383-391]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L383-L391
-[PSDD.h:424-468]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L424-L468
-[PSDD.h:519-545]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L519-L545
-[PSDD.h:549-555]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L549-L555
-[PSDD.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L694
-[PSDD.h:795]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L795
-[PSDD.h:857]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L857
+[PSDD.h:188]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L188
+[PSDD.h:265-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L265-L271
+[PSDD.h:322]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L322
+[PSDD.h:329-339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L329-L339
+[PSDD.h:366-397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L366-L397
+[PSDD.h:380-388]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L380-L388
+[PSDD.h:421-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L421-L465
+[PSDD.h:516-542]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L516-L542
+[PSDD.h:546-552]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L546-L552
+[PSDD.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L682
+[PSDD.h:780]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L780
+[PSDD.h:842]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L842
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
 [TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L197
 [TDS.h:288-427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L427

@@ -23,6 +23,7 @@ tables of the comparison.
 | `search` | 3f9b846 | Burns, Hatem, Leighton and Ruml, SoCS 2012 | 15-puzzle (A*, IDA*) |
 | `hog2` | af9d42d | Sturtevant (Moving AI), no table of times | 15-puzzle, Moving AI maps |
 | `path-planning` | d8f9eda | Koenig and Likhachev (LPA*, D* Lite), the library of vss2sn | the worlds of Koenig et al. |
+| `fast-downward` | 00e3620 | Helmert, JAIR 26 (2006); LM-cut of Helmert and Domshlak, ICAPS 2009 | the tasks of `data/planning` (block `lmcut`) |
 
 `pbnf` runs A*, Safe PBNF (blank, 1 and 2 tiles, i.e., 3360 nblocks, 16
 expansions at least per nblock), AHDA* (the abstraction on tiles 1, 2 and 3,
@@ -111,6 +112,12 @@ not depend on the load and can be made before the campaign on any machine
 tables of Breyer and Korf (2010) and the GPU searches DeepCubeA and BWAS are
 not run; their published figures are only a term of comparison.
 
+Fast Downward (GPL) is run as an external binary, whose source is neither
+read nor copied: `fetch.sh` fetches it and builds it by its own script only
+when named (`fetch.sh <work> fast-downward`), and the campaign runs it, in
+the block `lmcut`, once it is built (or with `--fd`); its time is the
+"Search time" it prints, its expansions the last count it prints.
+
 ## The variants of PBeFS against the state of the art
 
 The campaign also measures the variants of PBeFS that the papers do not
@@ -190,6 +197,37 @@ costs of the episodes of a world), the repair of the incremental B&B with
 the root at every batch, and every episode of a world with A* from scratch
 where the run checks them.
 
+## The blocks added to the campaign
+
+The runs above are those of the campaign of before; `--blocks` selects
+the blocks of runs added to them (all by default, none in the dry run unless
+named; `--blocks none` gives the plan of before, run by run), each named
+below with the hours that `campaign.py estimate` gives it on dantzig (2 x 96
+cores) and what it measures. Their variants have names of their own, so
+that no run of before changes its name, and a run that a block repeats is
+made once.
+
+| block | runs | hours | what |
+|---|---|---|---|
+| `nblocks` | 3390 | 1.0 | Safe PBNF of PBeFS with the nblocks of `pbnf` on the grids (`safepbnf-nb10000`, `--nblock 50`, and `safepbnf-nb2500`, `--nblock 100`; the default of 20 x 20 cells makes 62500), at 1 to 192 cores |
+| `single` | 1328 | 2.9 | Safe PBNF of both codes on 1 core (the 15-puzzle, the grids) and the work stealing of the B&B on 1 core |
+| `hard` | 876 | 5.2 | the strong scaling on instances of 30 s or more on one core: the knapsacks 2:90:1000/3, 8, 13 with evaluations slowed by about 3 microseconds (`bnb-knapsack-slow90`) and the flowshops ta008, ta010 and ta020 (`bnb-flowshop-hard`, 13.9, 10.2 and 4.9 million evaluations, about 1 to 3 minutes) with the four schemes at all the cores, and the 24-puzzle of `--hard-tiles24` (3) by HDA*[Z] of both codes at the cores that the main runs leave out; the instances 17, 49, 60, 66, 82 and 88 of Korf (A* of 71 to 273 million expansions) are among the main runs at all the cores |
+| `algos` | 1438 | 2.0 | on those 6 instances of Korf at the cores of `--key-threads`: SPA* (8 and 32 cores), MQA* (stickiness 1, the only one it has), PSDD bounded by the optimal length, the farm (a master and t - 1 workers), HDA*[Z] and the farm on FastFlow, HDA*[Z] and Safe PBNF on OpenMP, HDA*[Z] with batches of 16 and 256 nodes; PA*SE, HDA*[Z] and SPA* on the instance 79 with expansions slowed by 10^3, 10^4 and 10^5 iterations (`korf100-slow<k>`), PA*SE, ePA*SE and GePA*SE on two maps of nav2d; the MultiQueue B&B on the problems of the B&B schemes |
+| `pida` | 31 | 3.4 | the parallel IDA* on the cube of `--rubik-pida` (1) on 1, 2, 4, 8, 16 and 32 cores, twice each (the A/A), and A*+IDA* of Bu and Korf (IJCAI 2019), i.e., the parallel IDA* on one worker with an A* frontier of 4 million nodes looked up 4 levels below each unit (`astar-ida`), on that cube and on the 6 instances of Korf |
+| `rubik8` | 8 | 1.2 | IDA* on the cubes 1 and 2 of Korf with the corners and two tables of 8 edges stored mod 3 (`PDBBench`), whose nodes per second compare with Breyer and Korf (AAAI 2010); a run of kind `count` builds the tables on all the cores of `--node`, the variant `load` only reads them, and since `PDBBench` gives no time of the search on the cube, its time is the wall time of IDA* less that of `load` |
+| `lmcut` | 94 | 0.1 | A* with LM-cut of PBeFS against that of Fast Downward on the 28 tasks of `data/planning`, for the time per expansion |
+| `placement` | 721 | 1.2 | at fixed cores, on the 6 instances of Korf (HDA*[Z] and [AZ], Safe PBNF and the parallel IDA* of PBeFS, the HDA*[Z] of `hda`, the Safe PBNF of `pbnf`), on the 24-puzzle 3 and on the slowed knapsacks (work stealing): 96 cores taken 48 + 48 on two nodes (`@split`) against 96 on one, 192 with the memory interleaved (`@interleave`) against bound, the threads not pinned (`@nopin`) on 8, 96 and 192 cores, the 192 logical CPUs of one node (`@smt`) against 192 cores of two; the A/A at 96 cores of the parallel IDA* on the cube 1; and `perf stat` also at 192 cores |
+| `rss` | 315 | 0.2 | the peak resident memory (`maxrss_kb`) of A* in the compact and the wide layouts against the A* of `search` on the 100 instances of Korf, once each and twice on the first 5, of kind `rss`: like the counts, it does not depend on the load, and `campaign.py counts` makes it on any machine |
+
+With all the blocks the campaign has about 8200 runs (316 of them not
+timed: the tables of the cube and the peak memory) and 17 hours more than
+the runs of before. The A/A of every family comes from the 3
+repetitions of each run (2 for the cube); the speedup of the parallel IDA*
+on the complete iterations apart from the last one cannot be given by
+these runs, since `ParallelIDAStar` counts and times only the whole search
+(the counts of the complete iterations are the runs `dfs-<d-1>` and
+`dfs-<d-2>`), and the 24-puzzle has no parallel IDA* in `PDBBench`.
+
 ## The protocol
 
 Every run is a process of its own on one instance, started as
@@ -200,7 +238,8 @@ Every run is a process of its own on one instance, started as
 with one logical CPU per physical core, the first `t` cores of the NUMA node
 `--node` for `t` up to the cores of a node and the cores of the nodes
 `--nodes` beyond (`OPENBLAS_NUM_THREADS=1` and `PBEFS_PIN=1` in its
-environment); a run over MPI is `mpirun --bind-to none` around one
+environment), except for the runs of the block `placement`, whose placement
+ends with the name of its layout; a run over MPI is `mpirun --bind-to none` around one
 `numactl --physcpubind --membind` per process, which binds the rank r to
 the r-th of those cores (the versions of Open MPI read `--cpu-set`
 differently), with the cap divided by the processes. The cap
@@ -224,7 +263,10 @@ campaign stops itself; it stops as well, with the run it is making, on
 `kill <PID>` (the PID that `launch.sh` writes in `launch.pid`). A run
 already in `sota.csv` is not made again, so that the same command resumes
 the campaign, and `--core-offset` leaves out the first cores of the node
-when they are not free.
+when they are not free; the runs of `hda` on the 24-puzzle whose output is
+older than the tables that `fetch.sh` marks with `blank-ignored` (those of
+before 04/12/2026, made with the tables with the blank minimized) are
+moved from `sota.csv` to `stale.csv` at the start, and so made again.
 
 Every run is repeated `--reps` times (3 by default, each in a process of
 its own), and the tables give, for each code, variant and number of cores,
@@ -260,14 +302,15 @@ loses none of its runs, and `campaign.py check` then compares the costs.
 expansion rates of the papers, not from a measure, and therefore within a
 factor of 2 at best), `plan` lists them, and `--only bench=...,code=...`,
 `--ids <bench>=<ids>`, `--reps`, `--threads` and `--threads2` reduce them.
-With the defaults (and `--clisat`) the timed runs are about 90000, for
-about 124 hours (31 on the 15-puzzle, 26 on the cliques, 17 on the cube, 16
+With the defaults (and `--clisat`), without the blocks, the timed runs are
+about 90000, for about 124 hours (31 on the 15-puzzle, 26 on the cliques, 17 on the cube, 16
 on the 24-puzzle, 15 on the alignments, 11 on the grids, 5 on the
 incremental searches, 2 on the B&B schemes, 0.5 on the maps of Moving AI);
 the counts of the cube (`campaign.py counts`, about 90
 hours on one core, of which 85 for the instances 5 to 10) do not need an
 idle machine, and their lines, made elsewhere with the same `--node`, are
-taken as done once appended to `sota.csv`. The work directory takes about
+taken as done once appended to `sota.csv` (otherwise `run` makes them
+too, about 90 hours more on one core). The work directory takes about
 6 GB (2.5 GB of grids, 2 GB of builds, 1.1 GB of tables), the results about
 0.3 GB. The results go back by
 

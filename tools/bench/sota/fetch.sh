@@ -27,7 +27,9 @@
 #   DIMACS graphs of the maximum clique from the repository of CliSAT into    #
 #   <work>/inst/dimacs-clique, and clisat, only when named, the binary        #
 #   release of CliSAT into <work>/bin/CliSAT (a file of a repository is       #
-#   checked by its git hash).                                                 #
+#   checked by its git hash), and fast-downward, only when named, the planner #
+#   Fast Downward, built by its own script in <work>/src/fast-downward and    #
+#   run by the campaign as an external binary (block lmcut).                  #
 #                                                                             #
 #   The changes to the copies:                                                #
 #   - pbnf, pbnf-jinnai: the alarm of tiles_search and grid_search (120 s and #
@@ -168,6 +170,16 @@ fetch_clisat() {
   fetch_file clisat
   cp "$WORK/src/CliSAT_2024_07_06" "$BIN/CliSAT"
   chmod +x "$BIN/CliSAT"
+  }
+
+# Fast Downward, only when named: a planner under the GPL that the
+# campaign runs as an external binary (its driver fast-downward.py, in
+# $WORK/src/fast-downward), built in its own tree by its own build script,
+# as its users build it; nothing of it is copied, changed or read
+build_fd() {
+  fetch_git fast-downward
+  (cd "$WORK/src/fast-downward" &&
+     CMAKE_BUILD_PARALLEL_LEVEL=$JOBS capped python3 build.py release)
   }
 
 JE=$WORK/jemalloc
@@ -398,6 +410,7 @@ for n in "${NAMES[@]}"; do
     dao-map|dao-scen) fetch_file "$n" ;;
     dimacs-clique) fetch_cliques ;;
     clisat) fetch_clisat ;;
+    fast-downward) build_fd ;;
     pbefs) build_pbefs ;;
     *) say "unknown code $n"; exit 1 ;;
   esac

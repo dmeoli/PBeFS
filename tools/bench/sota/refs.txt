@@ -7,7 +7,10 @@
 # Origins benchmark of Moving AI are not under a license, and are fetched,
 # never copied into the repository. CliSAT is released only as a binary
 # (its repository holds no source), which fetch.sh fetches only when named
-# (fetch.sh <work> clisat) and campaign.py runs only with --clisat.
+# (fetch.sh <work> clisat) and campaign.py runs only with --clisat. Fast
+# Downward (GPL) is run as an external binary, never read nor copied:
+# fetch.sh fetches and builds it only when named (fetch.sh <work>
+# fast-downward), and campaign.py runs it once it is built (or with --fd).
 pbnf         36e291c89fd95fd2578cdf61201ff983c2e21a68  MIT
              https://github.com/eaburns/pbnf
 pbnf-jinnai  d197723e7499a91e2c15042de243ccab2cb0f9d5  none-stated
@@ -32,3 +35,5 @@ clisat       blob:bfe5b62633d0c1878594534d248d0a7dcd112588  Unlicense
              https://raw.githubusercontent.com/psanse/CliSAT/883187ada4097ee2fae6eb0bf30969bc4cbefb2a/bin/CliSAT_2024_07_06
 path-planning d8f9edaeae064ab4665350bf820d1d5ebbbfcc45  BSD-3-Clause
              https://github.com/vss2sn/path_planning
+fast-downward 00e36209479b0159b3880ac9d73a19fcd57883e5  GPL-3.0-or-later
+             https://github.com/aibasel/downward

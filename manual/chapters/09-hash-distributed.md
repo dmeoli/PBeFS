@@ -1588,7 +1588,15 @@ of both papers, the alignments of sequences, the maps of Moving AI and, for
 PBeFS alone, the Rubik's cube of Korf) and writes its records in the format of
 `AStarBench`; its README says what each code reproduces of its paper and what
 it does not, and the protocol of the timings (the machine at rest, the A/A
-repetitions, the counters of `perf stat`).
+repetitions, the counters of `perf stat`). Blocks of runs selected by
+`campaign.py --blocks` (since the next release) add the strong scaling on
+instances of 30 s or more on one core, the parallel searches not compared
+otherwise (SPA$^*$, MQA$^*$, PSDD, PA$^*$SE and ePA$^*$SE, the farm, the
+OpenMP and FastFlow runtimes, the MultiQueue B&B), Safe PBNF with the nblocks
+of PBNF, the placements at a fixed number of cores (two nodes against one,
+memory interleaved against bound, threads not pinned, the siblings of the
+cores), A$^*$ with LM-cut against Fast Downward, and the peak memory of
+A$^*$ against that of Burns et al.
 
 ## 9.9 Notes and references {#sec-9-9}
 

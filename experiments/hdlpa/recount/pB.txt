@@ -1,0 +1,8 @@
+s8-mod3-1 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 1 --jobs 1 --header
+s8-mod3-2 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 2 --jobs 1 --header
+s8-mod3-3 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 3 --jobs 1 --header
+s8-mod3-4 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 4 --jobs 1 --header
+s8-mod3-5 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 5 --jobs 1 --header
+s8-mod3-6 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 6 --jobs 1 --header
+s8-mod3-9 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 9 --jobs 1 --header
+s8-mod3-10 48 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode search --edges 8 --enc mod3 --ids 10 --jobs 1 --header

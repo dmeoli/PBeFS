@@ -6,8 +6,12 @@ cd "$(dirname "$0")"
 while read -r n h b o; do
   [ -z "$n" ] && continue
   [ -e runs/$n.done ] && continue
-  [ -e ~/TIMED-RUN-IN-PROGRESS ] && { echo "$n marker" >> runs/lane-$(basename $1).log; exit 3; }
-  ( ulimit -v 64000000; exec timeout ${h}h numactl -N 1 -m 1 build/tools/$b $o ) > runs/$n.csv 2> runs/$n.err
+  if [ -e ~/TIMED-RUN-IN-PROGRESS ]; then
+    echo "$n marker" >> runs/lane-$(basename $1).log; exit 3
+  fi
+  ( ulimit -v 64000000
+    exec timeout ${h}h numactl -N 1 -m 1 build/tools/$b $o ) \
+    > runs/$n.csv 2> runs/$n.err
   rc=$?; echo "$n rc $rc $(date -u +%FT%TZ)" >> runs/lane-$(basename $1).log
   [ $rc -eq 0 ] && touch runs/$n.done
 done < "$1"

@@ -57,6 +57,7 @@
  *     --incumbent <value> | opt: the initial incumbent     (none)
  *     --prune   0 | 1: prune_level                         (0)
  *     --lazy    0 | 1: lazy_children                       (0)
+ *     --dominance 0 | 1: the dominated nodes discarded     (0)
  *     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
  *     --locality-select 0 | 1: the selection by locality    (0)
  *     --locality-count 0 | 1: the move costs counted       (0)
@@ -100,7 +101,9 @@
  * AStarBench, so that the same scripts read both: dist is the selection,
  * open is empty, status is solved for an optimal value, cost the optimal
  * value, expanded the nodes evaluated, reexpanded those branched,
- * duplicates the pruned ones, stored the most open nodes of a queue, LB the
+ * duplicates the pruned ones and those discarded as dominated (with
+ * --dominance 1, by the sequential search of the knapsack [see
+ * DominatingBranchAndBound]), stored the most open nodes of a queue, LB the
  * largest evaluations of a worker over their mean, and CO the nodes sent
  * to another worker over those generated. With --slow, each evaluation
  * does the busy work of SlowDomain [see SlowDomain.h] first, as a bound
@@ -257,6 +260,7 @@ static const char * const c_usage = R"(Usage:
     --incumbent <value> | opt: the initial incumbent     (none)
     --prune   0 | 1: prune_level                         (0)
     --lazy    0 | 1: lazy_children                       (0)
+    --dominance 0 | 1: the dominated nodes discarded     (0)
     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
     --locality-select 0 | 1: the selection by locality    (0)
     --locality-count 0 | 1: the move costs counted       (0)
@@ -302,8 +306,8 @@ static std::map< std::string , std::string > opt = {
  { "budget" , "10000" } , { "stealall" , "0" } , { "discrepancy" , "1" } ,
  { "indexed" , "0" } , { "race" , "" } , { "racenodes" , "0" } ,
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
- { "prune" , "0" } , { "lazy" , "0" } , { "bound" , "2" } ,
- { "branch" , "forward" } ,
+ { "prune" , "0" } , { "lazy" , "0" } , { "dominance" , "0" } ,
+ { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
@@ -499,6 +503,7 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  o.indexed = opt[ "indexed" ] != "0";
  o.prune_level = opt[ "prune" ] != "0";
  o.lazy_children = opt[ "lazy" ] != "0";
+ o.dominance = opt[ "dominance" ] != "0";
  o.ties_by_depth = opt[ "ties_by_depth" ] != "0";
  o.locality.select = opt[ "locality-select" ] != "0";
  o.locality.count = opt[ "locality-count" ] != "0";
@@ -574,7 +579,8 @@ static void print( const std::string & instance , const S & s )
   std::cout << s.value;
  std::cout << ',' << st.evaluated << ',' << st.branched << ','
            << st.generated << ','
-           << st.pruned_generated + st.pruned_extracted + st.pruned_evaluated
+           << st.pruned_generated + st.pruned_extracted + st.pruned_evaluated +
+              st.dominated
            << ',' << st.sent << ',' << st.messages << ',' << st.max_open
            << ',' << lb << ',' << co << ',' << st.seconds << ','
            << st.recomputed << std::endl;

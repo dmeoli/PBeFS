@@ -1737,7 +1737,10 @@ options there, e.g., `--algo gbfs --eval lazy --queues best:0,pref:0 --boost
 random 0-1 knapsacks or those of the files of Pisinger, by the bound of Dantzig
 or the $U_2$ of Martello and Toth [[210]](#ref-210), in the binary tree or in the
 tree of the subsets by their next item
-(`include/PBeFS/bnb/Knapsack.h`), on the traveling
+(`include/PBeFS/bnb/Knapsack.h`), with `--dominance 1` discarding in the
+sequential search the nodes dominated as in the algorithm of Pisinger
+[[221]](#ref-221) (the same items fixed, a weight not smaller and a profit not
+larger than another node), on the traveling
 salesperson problem (the tree of the partial tours, bounded by the minimum
 spanning tree) and on the domains of the layer (the trees of UTS, the DIMACS
 graphs in `data/dimacs`, the instances of QAPLIB in `data/qaplib`, those of
@@ -2371,3 +2374,7 @@ at the University of Pisa.
 <a id="ref-219"></a>[219] M. Wehrle and M. Helmert, [*Efficient stubborn sets: generalized algorithms and selection strategies*](https://doi.org/10.1609/icaps.v24i1.13638), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 323-331, 2014.
 
 <a id="ref-220"></a>[220] G. Röger, M. Helmert, J. Seipp and S. Sievers, [*An atom-centric perspective on stubborn sets*](https://doi.org/10.1609/socs.v11i1.18535), Proceedings of the Symposium on Combinatorial Search (SoCS) 11, 57-65, 2020.
+
+<a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
+
+<a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.

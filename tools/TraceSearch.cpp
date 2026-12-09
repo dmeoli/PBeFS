@@ -265,9 +265,8 @@ struct HashId {
 struct KnapsackId {
  std::uint64_t operator()( const Knapsack::node_type & n ) const {
   std::uint64_t id = std::uint64_t( n.k ) << 56;
-  for( std::size_t i = 0 ; i < n.k ; ++i )
-   if( n.x[ i ] )
-    id |= std::uint64_t( 1 ) << i;
+  for( auto c = n.taken.get() ; c ; c = c->prev.get() )
+   id |= std::uint64_t( 1 ) << c->item;
   return( id );
   }
  };

@@ -47,7 +47,7 @@
  *     test bb-farm-thread | bb-farm-openmp | bb-farm-fastflow
  *     test bb-det-thread | bb-det-openmp | bb-det-fastflow
  *     test bb-split-thread | bb-split-openmp | bb-split-fastflow
- *     test bb-scheme | bb-cutoff | bb-values
+ *     test bb-scheme | bb-cutoff | bb-values | bb-dominance
  *     test bb-skel-thread | bb-skel-openmp | bb-skel-fastflow
  *     test bb-ivm-thread | bb-ivm-openmp | bb-ivm-fastflow
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
@@ -271,6 +271,7 @@ static const std::vector< Case > cases = {
  { "bb-scheme" , "-" , test_bb_scheme } ,
  { "bb-cutoff" , "-" , test_bb_cutoff } ,
  { "bb-values" , "-" , test_bb_values } ,
+ { "bb-dominance" , "-" , test_bb_dominance } ,
  { "bb-skel-thread" , "-" , test_bb_skeleton_thread } ,
  { "bb-ivm-thread" , "-" , test_bb_interval_thread } ,
  { "bb-throw-thread" , "-" , test_bb_throw_thread } ,

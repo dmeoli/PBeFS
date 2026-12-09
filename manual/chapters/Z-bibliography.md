@@ -443,3 +443,7 @@ given with its doi where it has one.
 <a id="ref-219"></a>[219] M. Wehrle and M. Helmert, [*Efficient stubborn sets: generalized algorithms and selection strategies*](https://doi.org/10.1609/icaps.v24i1.13638), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 323-331, 2014.
 
 <a id="ref-220"></a>[220] G. Röger, M. Helmert, J. Seipp and S. Sievers, [*An atom-centric perspective on stubborn sets*](https://doi.org/10.1609/socs.v11i1.18535), Proceedings of the Symposium on Combinatorial Search (SoCS) 11, 57-65, 2020.
+
+<a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
+
+<a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.

@@ -66,6 +66,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detail::bb_offer(), the test of a child shared by PROCESS and the lazy
   search; the option --lazy of BranchAndBoundBench; the checks of
   bb-domains; section 13.14 of the manual
+- DominatingBranchAndBound, the optional dominance of a problem of the
+  branch-and-bound (dominance_key( n ), dominates( a , b ) and optionally
+  dominance_state( n )), and BasicBBOptions::dominance (off by default), by
+  which the sequential search keeps the states of the nodes it pushes and
+  discards a child dominated by one of them and an open node strictly
+  dominated by one of them, counted in BBStats::dominated, with the proof
+  that it stays exact; the dominance of BasicKnapsack (the same items
+  fixed, a weight not larger and a profit not smaller, compared among the
+  nodes of equal weight), as in the algorithm of Pisinger (1997); the
+  option --dominance of BranchAndBoundBench, whose column duplicates counts
+  the nodes discarded; the case bb-dominance of the tester; section 13.25
+  of the manual and the references [221] and [222].
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1280,6 +1292,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A* expands 5724728 nodes instead of 5841187, as many as HOG2 on each
   problem, with the same costs; with the goal test at the generation the
   incumbent is compared with the rounded keys.
+- The node of BasicKnapsack holds the items it takes as a chain of cells
+  shared with its ancestors (node_type::taken, with takes( i ) and items( m
+  )) in place of a vector of n bytes, so that a node costs 24 bytes and a
+  pointer whatever n; serialize() writes the items taken rather than a byte
+  per item, which changes the checkpoints of the knapsack.
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

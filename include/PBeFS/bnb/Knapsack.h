@@ -44,6 +44,8 @@
 
 #include <limits>
 
+#include <memory>
+
 #include <optional>
 
 #include <random>
@@ -89,8 +91,17 @@ namespace PBeFS_di_unipi_it
  * edge. With martello_toth, the bound is the U2 of Martello
  * and Toth (1977), the larger of those of the two subproblems that leave
  * out and that take the critical item, each relaxed as by Dantzig, which is
- * at most that of Dantzig. The nodes travel between the processes of MPI by
- * serialize() and deserialize(). set_capacity() and set_profit() change
+ * at most that of Dantzig. A node holds the items it takes as a chain of
+ * cells shared with its ancestors, one cell per item taken, so that it
+ * costs \f$ O( 1 ) \f$ memory on top of the cells, and items( m ) gives
+ * them as a vector. The knapsack is a DominatingBranchAndBound: a node of
+ * k items fixed, weight W and profit P dominates one of the same k, weight
+ * \f$ W' \ge W \f$ and profit \f$ P' \le P \f$, since each completion of
+ * the second fits in the first with a profit not smaller, as in the
+ * dynamic programming of Pisinger (1997); the nodes are compared within a
+ * key of k and W, i.e., among those of equal weight. The nodes travel
+ * between the processes of MPI by serialize() and deserialize().
+ * set_capacity() and set_profit() change
  * the data and return the typed modifications that tell an incremental
  * search what changed [see IncrementalBranchAndBound], which they also
  * tell to the observers of subject(), a subject of the policy Obs of ADS
@@ -101,11 +112,64 @@ struct BasicKnapsack {
 
  using value_type = V;            ///< the type of the values
 
+ /// an item taken by a node, and the cell of the one taken before it
+ struct Taken {
+  std::shared_ptr< const Taken > prev;   ///< the cell before, if any
+  std::uint32_t item = 0;                ///< the item
+
+  Taken( std::shared_ptr< const Taken > p , std::uint32_t i )
+   : prev( std::move( p ) ) , item( i ) {}
+
+  Taken( const Taken & ) = delete;
+  Taken & operator=( const Taken & ) = delete;
+
+  // releases the chain one cell at a time, with no recursion
+  ~Taken() {
+   std::shared_ptr< const Taken > c = std::move( prev );
+   while( c && ( c.use_count() == 1 ) )
+    c = std::move( const_cast< Taken & >( *c ).prev );
+   }
+  };
+
  struct node_type {
   std::size_t k = 0;              ///< the items fixed
   long weight = 0;                ///< the weight of those taken
   long profit = 0;                ///< their profit
-  std::vector< char > x;          ///< the items taken
+  /// the items taken, the last one first
+  std::shared_ptr< const Taken > taken;
+
+  /// true if the node takes the item i
+  [[nodiscard]] bool takes( std::size_t i ) const {
+   for( const Taken * c = taken.get() ; c && ( c->item >= i ) ;
+        c = c->prev.get() )
+    if( c->item == i )
+     return( true );
+   return( false );
+   }
+
+  /// the items taken among the first m, as 1 in a vector of m entries
+  [[nodiscard]] std::vector< char > items( std::size_t m ) const {
+   std::vector< char > x( m , 0 );
+   for( const Taken * c = taken.get() ; c ; c = c->prev.get() )
+    if( c->item < m )
+     x[ c->item ] = 1;
+   return( x );
+   }
+
+  /// the node with the item i (not taken, after those taken) taken
+  void take( std::size_t i , long wi , long pi ) {
+   taken = std::make_shared< Taken >( std::move( taken ) ,
+                                      std::uint32_t( i ) );
+   weight += wi;
+   profit += pi;
+   }
+  };
+
+ /// the state of a node that the dominance compares
+ struct dominance_type {
+  std::size_t k;                  ///< the items fixed
+  long weight;                    ///< the weight of those taken
+  long profit;                    ///< their profit
   };
 
  static constexpr Sense sense = Sense::maximize;
@@ -118,9 +182,7 @@ struct BasicKnapsack {
  bool nary = false;               ///< a child for each next item taken
 
  node_type root( void ) const {
-  node_type n;
-  n.x.assign( p.size() , 0 );
-  return( n );
+  return( node_type() );
   }
 
  // the value of the greedy completion of n
@@ -137,7 +199,7 @@ struct BasicKnapsack {
  // the items taken by the greedy completion of n, of profit greedy( n ):
  // those taken by n and, after them, each item that still fits
  std::vector< char > solution( const node_type & n ) const {
-  std::vector< char > x = n.x;
+  std::vector< char > x = n.items( p.size() );
   long r = cap - n.weight;
   for( std::size_t i = n.k ; i < p.size() ; ++i )
    if( w[ i ] <= r ) {
@@ -198,9 +260,7 @@ struct BasicKnapsack {
     if( n.weight + w[ i ] <= cap ) {
      node_type t = n;
      t.k = i + 1;
-     t.weight += w[ i ];
-     t.profit += p[ i ];
-     t.x[ i ] = 1;
+     t.take( i , w[ i ] , p[ i ] );
      const V bt = evaluate( t ).bound;
      f( std::move( t ) , bt );
      }
@@ -219,9 +279,7 @@ struct BasicKnapsack {
   const bool fits = explicit_children || ( n.weight + w[ n.k ] <= cap );
   if( fits ) {
    node_type t = c;
-   t.weight += w[ n.k ];
-   t.profit += p[ n.k ];
-   t.x[ n.k ] = 1;
+   t.take( n.k , w[ n.k ] , p[ n.k ] );
    const V bt = bound( t );
    f( std::move( t ) , bt );
    }
@@ -239,6 +297,25 @@ struct BasicKnapsack {
   return( V( greedy( n ) ) );
   }
 
+ /// the key of the dominance: the items fixed and the weight
+ std::uint64_t dominance_key( const node_type & n ) const {
+  return( ADS::splitmix64( ( std::uint64_t( n.k ) << 40 ) ^
+                           std::uint64_t( n.weight ) ) );
+  }
+
+ /// the state of n that the dominance compares
+ dominance_type dominance_state( const node_type & n ) const {
+  return( dominance_type{ n.k , n.weight , n.profit } );
+  }
+
+ /// true if a node of the state a dominates one of the state b: the same
+ /// items fixed, a weight not larger and a profit not smaller
+ bool dominates( const dominance_type & a , const dominance_type & b )
+  const {
+  return( ( a.k == b.k ) && ( a.weight <= b.weight ) &&
+          ( a.profit >= b.profit ) );
+  }
+
  // the bytes of a node, for MPI
  void serialize( const node_type & n , std::vector< char > & out ) const {
   const auto put = [ & ]( const auto & v ) {
@@ -249,7 +326,12 @@ struct BasicKnapsack {
   put( n.k );
   put( n.weight );
   put( n.profit );
-  out.insert( out.end() , n.x.begin() , n.x.end() );
+  std::vector< std::uint32_t > t;     // the items taken, in increasing order
+  for( const Taken * c = n.taken.get() ; c ; c = c->prev.get() )
+   t.push_back( c->item );
+  put( std::uint64_t( t.size() ) );
+  for( auto i = t.rbegin() ; i != t.rend() ; ++i )
+   put( *i );
   }
 
  // the node from the bytes at in, moving in past them; throws
@@ -258,22 +340,37 @@ struct BasicKnapsack {
  node_type deserialize( const char * & in , const char * end = nullptr )
   const {
   node_type n;
-  const std::size_t bytes = sizeof( n.k ) + sizeof( n.weight ) +
-                            sizeof( n.profit ) + p.size();
-  if( end && ( std::size_t( end - in ) < bytes ) )
-   throw( std::runtime_error( "BasicKnapsack::deserialize: truncated "
-                              "node" ) );
+  std::uint64_t m = 0;                // the items taken
+  const auto truncated = [ & ]( std::size_t bytes ) {
+   if( end && ( std::size_t( end - in ) < bytes ) )
+    throw( std::runtime_error( "BasicKnapsack::deserialize: truncated "
+                               "node" ) );
+   };
+  const auto corrupted = [ & ]( bool bad ) {
+   if( end && bad )
+    throw( std::runtime_error( "BasicKnapsack::deserialize: corrupted "
+                               "node" ) );
+   };
+  truncated( sizeof( n.k ) + sizeof( n.weight ) + sizeof( n.profit ) +
+             sizeof( m ) );
   std::memcpy( & n.k , in , sizeof( n.k ) );
   in += sizeof( n.k );
-  if( end && ( n.k > p.size() ) )
-   throw( std::runtime_error( "BasicKnapsack::deserialize: corrupted "
-                              "node" ) );
+  corrupted( n.k > p.size() );
   std::memcpy( & n.weight , in , sizeof( n.weight ) );
   in += sizeof( n.weight );
   std::memcpy( & n.profit , in , sizeof( n.profit ) );
   in += sizeof( n.profit );
-  n.x.assign( in , in + p.size() );
-  in += p.size();
+  std::memcpy( & m , in , sizeof( m ) );
+  in += sizeof( m );
+  corrupted( m > n.k );
+  truncated( std::size_t( m ) * sizeof( std::uint32_t ) );
+  for( std::uint64_t j = 0 ; j < m ; ++j ) {
+   std::uint32_t i;
+   std::memcpy( & i , in , sizeof( i ) );
+   in += sizeof( i );
+   corrupted( ( i >= n.k ) || ( n.taken && ( i <= n.taken->item ) ) );
+   n.taken = std::make_shared< Taken >( std::move( n.taken ) , i );
+   }
   return( n );
   }
 
@@ -415,7 +512,7 @@ struct BasicKnapsack {
    }
   ev.push_back( BBObjectiveChanged< node_type , V >{
                  [ j ]( const node_type & n ) {
-                  return( ( n.k <= j ) || n.x[ j ] );
+                  return( ( n.k <= j ) || n.takes( j ) );
                   } ,
                  [ j , d ]( const node_type & n ) -> std::optional< V > {
                   return( V( n.k > j ? d : std::max( d , 0L ) ) );
@@ -423,9 +520,9 @@ struct BasicKnapsack {
                             : ADS::mod::effect::down } );
   ev.push_back( BBNodesUpdated< node_type >{ [ this ]( node_type & n ) {
                  n.profit = 0;
-                 for( std::size_t i = 0 ; i < n.k ; ++i )
-                  if( n.x[ i ] )
-                   n.profit += p[ i ];
+                 for( const Taken * c = n.taken.get() ; c ;
+                      c = c->prev.get() )
+                  n.profit += p[ c->item ];
                  } } );
   p[ j ] = pj;
   detail::bb_tell( f_sub , ev );
@@ -463,8 +560,9 @@ struct BasicKnapsack {
  // (knapPI_<type>_<n>_<R>.csv: for each one its name ending with _<h>, the
  // lines "n", "c", "z" and "time", the items "<i>,<p>,<w>,<x>" and a line
  // of dashes), with the items sorted by decreasing ratio, the larger profit
- // first on ties (then the file order); if z is not null, *z is the optimum that the file gives; throws
- // std::runtime_error if the file or the instance cannot be read
+ // first on ties (then the file order); if z is not null, *z is the
+ // optimum that the file gives; throws std::runtime_error if the file or
+ // the instance cannot be read
  static BasicKnapsack pisinger( const std::string & file , std::size_t h ,
                                 long * z = nullptr ) {
   std::ifstream in( file );
@@ -522,14 +620,19 @@ struct BasicKnapsack {
                              std::to_string( h ) + " in " + file ) );
   }
 
- // true if n is a node of value v: its greedy completion fits and gives v
+ // true if n is a node of value v: its items taken are among those
+ // fixed, in decreasing order along the chain, and its greedy completion
+ // fits and gives v
  bool check( const node_type & n , V v ) const {
   long wt = 0 , pt = 0;
-  for( std::size_t i = 0 ; i < n.k ; ++i )
-   if( n.x[ i ] ) {
-    wt += w[ i ];
-    pt += p[ i ];
-    }
+  std::size_t last = n.k;
+  for( const Taken * c = n.taken.get() ; c ; c = c->prev.get() ) {
+   if( c->item >= last )
+    return( false );
+   last = c->item;
+   wt += w[ last ];
+   pt += p[ last ];
+   }
   return( ( wt == n.weight ) && ( pt == n.profit ) && ( wt <= cap ) &&
           ( V( greedy( n ) ) == v ) );
   }

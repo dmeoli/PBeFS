@@ -1425,6 +1425,7 @@ template< class Executor >
 void test_bb_split( const std::string & );
 void test_bb_scheme( const std::string & );
 void test_bb_values( const std::string & );
+void test_bb_dominance( const std::string & );
 void test_bb_cutoff( const std::string & );
 void test_bb_mpi( const std::string & );
 

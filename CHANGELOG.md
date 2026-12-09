@@ -128,7 +128,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   latter counting the lookups that a maximum evaluated lazily, up to the
   first value above the bound less g, would make, and the columns lookups
   and lazy of its lines; the case rubik-symmetry of the tester; sections
-  5.15, 5.16 and 5.18 of the manual
+  5.15, 5.16 and 5.19 of the manual
 - The options ties, predictor and kappa of IncrementalOptions (HDLPAStar,
   HDDStarLite), predictor and kappa off by default and ties as said under
   Changed: Ties::deep breaks the ties of the overconsistent states toward
@@ -141,6 +141,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exceed kappa times the prediction. SearchStats::aborts counts the
   restarts of a stopped repair, AStarBench takes --ties, --predictor and
   --kappa, and its lpaworld CSV ends with the column aborted.
+- The cost partitionings over abstractions (CostPartitioning.h), for any
+  Domain whose abstractions are explicit transition systems with labelled
+  transitions: the concepts LabelledSpace and Abstraction,
+  ExplicitAbstraction (the transitions by target, built from a list or from
+  LabelledTransitions), goal_distances() under a cost function with
+  general costs (Dijkstra when they are nonnegative, a label-correcting
+  search with -infinity behind negative cycles otherwise),
+  saturated_costs(), saturated_partition() (the saturated cost partitioning
+  of an order of Seipp, Keller and Helmert, JAIR 2020), greedy_order() (the
+  score h/stolen) and random_order(), CostPartitionStore (the 32-bit tables
+  of many orders, append-only and readable while orders are added, with
+  add_order() for orders computed elsewhere, also in reals with a scale,
+  and the maximum over the orders rounded up when the costs are integral)
+  and CostPartitionDomain (a PDBDomain with the store, which proves dead
+  ends); a batch map for the store, which maps a state to all the
+  abstractions at once, and a lookup that allocates nothing; DiverseOrders,
+  which adds to a store only the orders that raise its value on some
+  sample state; projection() of a FactoredDomain on a pattern, with
+  optional pruning of the mutexes and of the states unreachable from the
+  initial one, and its map alone (ProjectionMap, ProjectionMaps for many
+  patterns with one reading of the values), which outlives the
+  transitions; the concept FactoredDomain (FactoredDomain.h), with the
+  optional BulkFactoredDomain, ContiguousFactoredDomain,
+  MutexFactoredDomain, NamedFactoredDomain and ConditionalFactoredDomain,
+  and scaled_cost() for the problems with real costs; TileAbstraction and
+  TileFactoredView (PatternDatabase.h), the patterns of the sliding-tile
+  puzzles with labelled moves and the puzzle as a FactoredDomain; the
+  options --cp none | scp | max, --order and --orders of PDBBench and
+  --blank included; the case cost-partition; section 5.17 of the manual
+  (Proposition 5.27, Theorems 5.28 and 5.30, Proposition 5.29) and the
+  references [223]-[225].
+
 - The orbit space search of Planning (PlanningOptions::symmetries and
   generators, off by default): the states are the canonical ones of their
   orbits under the structural symmetries of the task given by the
@@ -178,7 +210,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which heuristics are consistent on the orbits, with the duplicates
   reopened by a weighted A* with merge-and-shrink on them); the end of
   section 16.3 of the manual, the build options of the README and the
-  references [223]-[227].
+  references [226]-[230].
+- SearchStats::bytes_nodes, bytes_closed and bytes_open, the bytes of the
+  nodes, of the places of CLOSED and of OPEN at its largest, whose sum is
+  bytes, written by AStar and HDAStar and printed by AStarBench as its last
+  three columns (and in the headers of tools/bench/structures.sh and of the
+  campaign of tools/bench/sota); HDAStar builds the CLOSED of each worker
+  for SearchOptions::expected_nodes nodes, as AStar does; the cases
+  headroom (the three counters, the growth of CLOSED and its size for
+  expected_nodes, on Korf's instances and grids) and headroom-limit of the
+  tester, the latter also under ulimit -v 1600000 on Linux as the test
+  PBeFS.headroom-ulimit; sections 2.3 and 3.6 of the manual
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1390,7 +1432,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for_each_successor_state() of the domain give all the successors, read
   by path_cost() and plan(), so that the counters of stubborn_stats() are
   those of the search alone; the expansions of A* are unchanged (section
-  16.3 of the manual).
+  16.3 of the manual). Section 16.3 proves that the skip of the inverses
+  keeps the pruned searches optimal also with operators of cost 0, which
+  the case planning checks with A* and IDA* on a task whose plan flips a
+  variable twice by inverses of cost 0.
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
   on the 24-puzzle older than the tables with the blank ignored that
   fetch.sh writes (those of before 04/12/2026 used the tables with the
@@ -1429,6 +1474,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   more and Ties::lpa otherwise, so that the counts of those searches change
   with integer costs and 4 workers or more; AStarBench --ties takes
   automatic too
+- The transition systems of SASMergeAndShrink and their goal distances are
+  LabelledTransitions and goal_distances() of CostPartitioning.h, with the
+  same results.
+- the memory of the searches, with the same counts: with the structures
+  of ADS, CLOSED (NodeTable and IndexNodeTable) built for
+  SearchOptions::expected_nodes nodes has as many places as they need
+  (ADS::ExactSize), slots_for( n ) = max(16, ceil(10 n / 7)) instead of the
+  least power of 2 above 10 n / 7, i.e., the load 7 / 10 instead of
+  anywhere from 7 / 20 to 7 / 10, and past it grows to the least power of
+  2 at least 3 / 2 of its places; a table built with 1024 places, i.e.,
+  with no expected_nodes, is the same as before; the cells of the bucket
+  queue of OPEN lie in blocks of 2^16 that never move (ADS::BucketQueue),
+  and the chunks of NodePool whose 2^16 nodes would take 2 MB or more take
+  16 MB at least (a power of 2 of nodes), since the allocator of huge pages
+  adds up to a huge page of address space to each such chunk, which doubled
+  that of the nodes of 32 bytes and more under ulimit -v, while smaller
+  nodes keep chunks of 2^16; NodePool::bytes() counts the nodes allocated,
+  not their chunks, and the pool of Boost takes chunks of a fixed size. ADS
+  pinned at its feature/memory-headroom e9510df8; sections 3.3, 3.6 and 3.7
+  of the manual
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

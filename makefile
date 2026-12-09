@@ -77,6 +77,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/BeamSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/BreadthFirst.h \
            $(PBeFSSDR)/include/PBeFS/astar/ConcurrentClosed.h \
+           $(PBeFSSDR)/include/PBeFS/astar/CostPartitioning.h \
            $(PBeFSSDR)/include/PBeFS/astar/Deepening.h \
            $(PBeFSSDR)/include/PBeFS/astar/DimacsGraph.h \
            $(PBeFSSDR)/include/PBeFS/astar/Distribution.h \
@@ -85,6 +86,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/EnforcedHillClimbing.h \
            $(PBeFSSDR)/include/PBeFS/astar/EPASE.h \
            $(PBeFSSDR)/include/PBeFS/astar/ExplicitGraph.h \
+           $(PBeFSSDR)/include/PBeFS/astar/FactoredDomain.h \
            $(PBeFSSDR)/include/PBeFS/astar/FarmAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/FocalSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/FringeSearch.h \

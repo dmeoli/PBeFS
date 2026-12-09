@@ -1131,8 +1131,9 @@ cache misses (the parallel searches do the same with the batches they receive
 and with the successors they keep), and the bucket queue prefetches at each
 pop the node of the next entry, whose test of staleness would otherwise miss
 the cache too. The counter `bytes` of a solution is the memory of the nodes, of
-CLOSED and of OPEN at its largest, and `sent_bytes` that of the messages of
-HDA*.
+CLOSED and of OPEN at its largest, which `bytes_nodes`, `bytes_closed` and
+`bytes_open` give apart (the last three columns of `AStarBench`), and
+`sent_bytes` that of the messages of HDA*.
 
 When ADS is built with [Boost](https://www.boost.org/), the table stays that of
 ADS (`ADS_POINTERTABLE_BOOST=0`), since `boost::unordered_flat_set` cannot be
@@ -1240,11 +1241,12 @@ because its search overhead depends on how its threads are scheduled on a
 loaded machine: e.g., on the instance 66 it expanded 546, 251 and 97 million
 nodes with ADS, std and Boost, against 72 million of A*. Hence, its row is on
 the 96 instances that it solved with the three sets. Also, on searches of fewer
-than about $10^5$ nodes the counter of ADS may exceed those of the others,
-since its arena counts its chunks of $2^{16}$ nodes whole (e.g., 173 bytes per
-node against 91 with std on the last three scenarios of `den520d`, of about
-14000 nodes each); however, the pages that the arena does not touch are not
-resident, and RSS is the same as with std.
+than about $10^5$ nodes the counter of ADS exceeded those of the others, since
+its arena counted its chunks of $2^{16}$ nodes whole (e.g., 173 bytes per node
+against 91 with std on the last three scenarios of `den520d`, of about 14000
+nodes each), whereas since the next release it counts the nodes allocated;
+the pages that the arena does not touch are not resident, and RSS is the same
+as with std.
 
 In the second table, ADS has the fewest misses on all the rows: at the first
 level, from 1.3 to 1.9 times fewer than Boost and from 2.3 to 4.7 times fewer
@@ -1376,6 +1378,31 @@ Thus, the mean grows by about one order of magnitude every 6 moves of the
 optimal cost up to 78. Within a group of costs, however, the expansions of two
 instances may differ by up to 3 orders of magnitude.
 
+### Cost partitionings over abstractions
+
+`CostPartitioning.h` sums the tables of several abstractions that share moves,
+by splitting the cost of each move among them (a cost partitioning, after Katz
+and Domshlak [[225]](#ref-225)). It serves any Domain whose abstractions are
+explicit transition systems with labelled transitions (the concept
+`LabelledSpace`): `ExplicitAbstraction` from a list of transitions,
+`TileAbstraction` for the patterns of the sliding-tile puzzles (with the blank
+ignored or included), and `projection()` for any Domain described by variables
+and operators (the concept `FactoredDomain` of `FactoredDomain.h`, with
+optional mutexes, spans and names). `saturated_partition()` is the saturated
+cost partitioning of an order [[223]](#ref-223), with `greedy_order()` and
+`random_order()`; `goal_distances()` and `saturated_costs()` also take
+negative costs, and `CostPartitionStore` keeps the tables of many orders,
+appended while searches read it (`add_order()`, which also takes the orders of
+general cost partitionings computed elsewhere [[224]](#ref-224), in integers
+or in reals with a scale), and gives their maximum, which
+`CostPartitionDomain` puts into A*, IDA* or HDA* as any heuristic.
+`ProjectionMaps` maps a state to all the projections with one reading of its
+values, and outlives their transitions; `DiverseOrders` keeps only the orders
+that raise the value of the store on some sample state; `scaled_cost()` gives
+the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost
+partitioning of the patterns of `--heur` on the 15-puzzle. The proofs are in
+section 5.17 of the manual.
+
 ### The permutation puzzles and their pattern databases
 
 `PermutationPDB.h` builds the pattern databases of any permutation puzzle,
@@ -1458,12 +1485,13 @@ do [[220]](#ref-220), which every optimal search keeps optimal; the pruning is
 given up if, after the first 1000 states, it has removed at most 20% of the
 applicable operators. They are the pruning object of the domain, which is a
 `PruningDomain`: the generic interface by which the searches ask any domain
-for the operators to expand in a state, the switch-off inside the object. With `symmetries`, the states are the canonical ones of
-their orbits under the structural symmetries of the task [[225]](#ref-225),
-given or found by bliss [[227]](#ref-227), computed greedily as Pochter et
-al. do [[223]](#ref-223), and the plan of the real task is rebuilt by the
-trace-forward of Domshlak et al. [[224]](#ref-224); this orbit space search
-is optimal, also with the stubborn sets [[226]](#ref-226).
+for the operators to expand in a state, the switch-off inside the object.
+With `symmetries`, the states are the canonical ones of
+their orbits under the structural symmetries of the task [[228]](#ref-228),
+given or found by bliss [[230]](#ref-230), computed greedily as Pochter et
+al. do [[226]](#ref-226), and the plan of the real task is rebuilt by the
+trace-forward of Domshlak et al. [[227]](#ref-227); this orbit space search
+is optimal, also with the stubborn sets [[229]](#ref-229).
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:
@@ -2405,12 +2433,18 @@ at the University of Pisa.
 
 <a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.
 
-<a id="ref-223"></a>[223] N. Pochter, A. Zohar and J. S. Rosenschein, [*Exploiting problem symmetries in state-based planners*](https://doi.org/10.1609/aaai.v25i1.8014), Proceedings of the AAAI Conference on Artificial Intelligence 25, 1004-1009, 2011.
+<a id="ref-223"></a>[223] J. Seipp, T. Keller and M. Helmert, [*Saturated cost partitioning for optimal classical planning*](https://doi.org/10.1613/jair.1.11673), Journal of Artificial Intelligence Research 67, 129-167, 2020.
 
-<a id="ref-224"></a>[224] C. Domshlak, M. Katz and A. Shleyfman, [*Enhanced symmetry breaking in cost-optimal planning as forward search*](https://doi.org/10.1609/icaps.v22i1.13531), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 22, 343-347, 2012.
+<a id="ref-224"></a>[224] F. Pommerening, M. Helmert, G. Röger and J. Seipp, [*From non-negative to general operator cost partitioning*](https://doi.org/10.1609/aaai.v29i1.9668), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3335-3341, 2015.
 
-<a id="ref-225"></a>[225] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
+<a id="ref-225"></a>[225] M. Katz and C. Domshlak, [*Optimal admissible composition of abstraction heuristics*](https://doi.org/10.1016/j.artint.2010.04.021), Artificial Intelligence 174(12-13), 767-798, 2010.
 
-<a id="ref-226"></a>[226] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
+<a id="ref-226"></a>[226] N. Pochter, A. Zohar and J. S. Rosenschein, [*Exploiting problem symmetries in state-based planners*](https://doi.org/10.1609/aaai.v25i1.8014), Proceedings of the AAAI Conference on Artificial Intelligence 25, 1004-1009, 2011.
 
-<a id="ref-227"></a>[227] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.
+<a id="ref-227"></a>[227] C. Domshlak, M. Katz and A. Shleyfman, [*Enhanced symmetry breaking in cost-optimal planning as forward search*](https://doi.org/10.1609/icaps.v22i1.13531), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 22, 343-347, 2012.
+
+<a id="ref-228"></a>[228] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
+
+<a id="ref-229"></a>[229] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
+
+<a id="ref-230"></a>[230] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.

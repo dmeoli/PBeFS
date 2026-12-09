@@ -21,7 +21,7 @@
  *     test bidir | bidir-thread | bidir-openmp | bidir-fastflow
  *     test pem-thread | pem-openmp | pem-fastflow
  *     test sddd-thread | sddd-openmp | sddd-fastflow
- *     test pdb | pdb-search | pdb-failure
+ *     test pdb | pdb-search | pdb-failure | cost-partition
  *     test hda-thread | hda-openmp | hda-fastflow
  *     test farm-thread | farm-openmp | farm-fastflow
  *     test spa-thread | spa-openmp
@@ -193,6 +193,8 @@ struct Case {
 static const std::vector< Case > cases = {
  { "astar" , "-" , test_astar } ,
  { "layout" , "-" , test_layout } ,
+ { "headroom" , "-" , test_headroom } ,
+ { "headroom-limit" , "-" , test_headroom_limit } ,
  { "open" , "-" , []( const std::string & ) { test_open(); } } ,
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,
  { "idastar" , "-" , test_idastar } ,
@@ -220,6 +222,7 @@ static const std::vector< Case > cases = {
  { "pdb" , "-" , test_pdb } ,
  { "pdb-search" , "-" , test_pdb_search } ,
  { "pdb-failure" , "-" , test_pdb_failure } ,
+ { "cost-partition" , "-" , test_cost_partition } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

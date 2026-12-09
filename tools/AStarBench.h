@@ -371,7 +371,8 @@ inline void print( const std::string & instance , const S & s )
  else
   std::cout << ",,,";
  std::cout << ',' << extra.chosen << ',' << opt[ "layout" ] << ','
-           << st.bytes << ',' << st.sent_bytes << std::endl;
+           << st.bytes << ',' << st.sent_bytes << ',' << st.bytes_nodes
+           << ',' << st.bytes_closed << ',' << st.bytes_open << std::endl;
  if( opt[ "syncstats" ] == "1" )
   std::cerr << "sync," << instance << ',' << st.locks << ',' << st.sleeps
             << std::endl;

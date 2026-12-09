@@ -400,6 +400,44 @@ void test_planning( const std::string & data )
   check( thrown , "the stubborn sets want a fraction in [ 0 , 1 ]" );
   }
 
+ // the stubborn sets with the skip of the inverses, on operators of cost
+ // 0 that are inverses of each other: x and z flip at no cost, y advances
+ // by 1 with x = 1 and then with x = 0, so that the plan flips x twice
+ {
+  const SASTask t = sas( {
+   "begin_version" , "3" , "end_version" , "begin_metric" , "1" ,
+   "end_metric" , "3" ,
+   "begin_variable" , "x" , "-1" , "2" , "x0" , "x1" , "end_variable" ,
+   "begin_variable" , "y" , "-1" , "3" , "y0" , "y1" , "y2" ,
+   "end_variable" ,
+   "begin_variable" , "z" , "-1" , "2" , "z0" , "z1" , "end_variable" ,
+   "0" , "begin_state" , "0" , "0" , "0" , "end_state" ,
+   "begin_goal" , "1" , "1 2" , "end_goal" , "6" ,
+   "begin_operator" , "x01" , "0" , "1" , "0 0 0 1" , "0" , "end_operator" ,
+   "begin_operator" , "x10" , "0" , "1" , "0 0 1 0" , "0" , "end_operator" ,
+   "begin_operator" , "y01" , "1" , "0 1" , "1" , "0 1 0 1" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "y12" , "1" , "0 0" , "1" , "0 1 1 2" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "z01" , "0" , "1" , "0 2 0 1" , "0" , "end_operator" ,
+   "begin_operator" , "z10" , "0" , "1" , "0 2 1 0" , "0" , "end_operator" ,
+   "0" } );
+  for( const auto h : { PlanningHeuristic::blind ,
+                        PlanningHeuristic::lmcut } ) {
+   PlanningOptions so;
+   so.heuristic = h;
+   so.stubborn_sets = true;         // counted, never given up here
+   const PlanningD ds( t , so );
+   const auto z = astar( ds );
+   const auto s = ds.stubborn_stats();
+   check_plan( ds , z , 2 , "A* with stubborn sets and inverses of cost 0" );
+   check( ! s.off && ( s.kept < s.applicable ) ,
+          "the stubborn sets prune the flips" );
+   check_plan( ds , idastar( ds ) , 2 ,
+               "IDA* with stubborn sets and inverses of cost 0" );
+   }
+  }
+
  // the orbit space search on gripper-01, the symmetries given by the
  // renamings of its balls and grippers: the optimal cost and a plan of
  // the real task rebuilt by the trace-forward, with fewer expansions than

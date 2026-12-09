@@ -46,10 +46,12 @@ class NodePool {
 
  public:
 
- /// constructor, taking the number of nodes of the first chunk
+ /// constructor, taking the number of nodes of a chunk: every chunk has as
+ /// many, instead of twice the nodes of the one before, so that the last
+ /// chunk does not take as much address space as all the others
 
  explicit NodePool( std::size_t chunk = std::size_t( 1 ) << 16 )
-  : f_pool( chunk ) {}
+  : f_pool( chunk , chunk ) {}
 
  /// returns a new (value-initialized) node, whose address never changes
 

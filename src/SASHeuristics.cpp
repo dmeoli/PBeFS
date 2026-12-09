@@ -36,6 +36,8 @@
 
 #include <utility>
 
+#include "PBeFS/astar/CostPartitioning.h"
+
 #include "PBeFS/astar/SASHeuristics.h"
 
 /*--------------------------------------------------------------------------*/
@@ -680,50 +682,9 @@ std::vector< int > SASPatternDatabase::greedy_pattern( const SASTask & task ,
 
 namespace {
 
-/// a transition system: the transitions of each label (operator), or all
-/// the self-loops if the label leaves the system unchanged
-struct TransitionSystem {
- int n = 0;                                          ///< the states
- int init = 0;                                       ///< the initial one
- std::vector< char > goal;                           ///< the goal states
- std::vector< std::vector< std::pair< int , int > > > tr;  ///< by label
- std::vector< char > irrelevant;                     ///< by label
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the distances of the states of x to its goal states, by a Dijkstra
-/// search backward, dead_end for those that reach none
-
-std::vector< int > goal_distances( const TransitionSystem & x ,
-                                   const std::vector< int > & cost )
-{
- std::vector< std::vector< std::pair< int , int > > > pred(
-                                                   std::size_t( x.n ) );
- for( std::size_t o = 0 ; o < x.tr.size() ; ++o )
-  if( ! x.irrelevant[ o ] )
-   for( const auto & [ a , b ] : x.tr[ o ] )
-    if( a != b )
-     pred[ std::size_t( b ) ].emplace_back( a , cost[ o ] );
- std::vector< int > d( std::size_t( x.n ) , dead_end );
- MinQueue q;
- for( int s = 0 ; s < x.n ; ++s )
-  if( x.goal[ std::size_t( s ) ] ) {
-   d[ std::size_t( s ) ] = 0;
-   q.emplace( 0 , s );
-   }
- while( ! q.empty() ) {
-  const auto [ c , s ] = q.top();
-  q.pop();
-  if( c > d[ std::size_t( s ) ] )
-   continue;
-  for( const auto & [ a , w ] : pred[ std::size_t( s ) ] )
-   if( c + w < d[ std::size_t( a ) ] ) {
-    d[ std::size_t( a ) ] = c + w;
-    q.emplace( c + w , a );
-    }
-  }
- return( d );
- }
+/// a transition system [see LabelledTransitions], whose goal distances are
+/// those of goal_distances() of CostPartitioning.h
+using TransitionSystem = LabelledTransitions;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// x with its states renamed by m (-1 dropping a state) into nb states

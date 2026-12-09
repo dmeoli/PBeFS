@@ -868,7 +868,7 @@ We now describe them in the order of the table.
   a bounded suboptimal search. The orbit space search, whose states are the
   canonical ones of their orbits, stays optimal too when the pruning is
   evaluated on the canonical state expanded, as Wehrle et al. prove (Theorem
-  1 of [[226]](Z-bibliography.md#ref-226)), which is how the two compose in
+  1 of [[229]](Z-bibliography.md#ref-229)), which is how the two compose in
   the planning domain. Of course, a pruning that depends on the path to $s$,
   as the sleep sets do, is not of this kind, and the interface does not
   support it, since `select` sees $s$ alone. The strong stubborn sets are
@@ -970,7 +970,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:167`][Solution.h:167]), whose fields are those of
+([`Solution.h:171`][Solution.h:171]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
@@ -987,7 +987,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:167`][Solution.h:167]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:171`][Solution.h:171]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1002,7 +1002,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:202`][Solution.h:202]), in Table 1.5. The first is a limit on the
+([`Solution.h:206`][Solution.h:206]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -1037,8 +1037,8 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:202`][Solution.h:202]) and of `ParallelParams`
-([`SearchUtils.h:101`][SearchUtils.h:101]): the name, the type, the
+([`Solution.h:206`][Solution.h:206]) and of `ParallelParams`
+([`SearchUtils.h:104`][SearchUtils.h:104]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, and `expected_nodes` is read by the sequential searches that
@@ -1082,7 +1082,7 @@ the states in batches of messages.
 ](../figures/introduction-executors.svg){#fig-1-8}
 
 Each search starts its workers through the function
-`run_workers( ex , p , f )` ([`SearchUtils.h:128`][SearchUtils.h:128]),
+`run_workers( ex , p , f )` ([`SearchUtils.h:131`][SearchUtils.h:131]),
 which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 
 **Algorithm 1.2** (Running the workers).
@@ -1100,7 +1100,7 @@ which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 ```
 
 Line 3 is the function `pin_worker( i )`
-([`SearchUtils.h:82`][SearchUtils.h:82]). If the environment variable
+([`SearchUtils.h:85`][SearchUtils.h:85]). If the environment variable
 `PBEFS_PIN` is set to a nonempty value other than `0`, it binds the
 thread to the $i$-th CPU (modulo their number) of the affinity mask of
 the process, where the system allows it, and otherwise it does nothing
@@ -1116,7 +1116,7 @@ search (the benchmarks of the library do not use it, and their times
 include that start).
 
 We give the parameters of the parallel searches in `ParallelParams`
-([`SearchUtils.h:101`][SearchUtils.h:101], Table 1.5). Besides the number of
+([`SearchUtils.h:104`][SearchUtils.h:104], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
 states packed in a message and the number of steps (expansions or evaluations)
 between two flushes of an outbox that is not full. Also, the seed is that of
@@ -1141,8 +1141,8 @@ which must count the messages in flight, is described in [Chapter
 
 Two more helpers of [`SearchUtils.h`][SearchUtils.h] serve the
 reproducibility of the experiments. First, `random_unit`
-([`SearchUtils.h:160`][SearchUtils.h:160]) and `random_below`
-([`SearchUtils.h:169`][SearchUtils.h:169]) draw a real number in $[0,
+([`SearchUtils.h:264`][SearchUtils.h:264]) and `random_below`
+([`SearchUtils.h:273`][SearchUtils.h:273]) draw a real number in $[0,
 1)$ and an integer in $[0, n)$ directly from the words of
 `std::mt19937_64`, whose sequence the C++ standard fixes, instead of
 through the distributions of `<random>`, which differ between standard
@@ -1176,7 +1176,7 @@ which the library draws, i.e., the costs of the cells of a grid (at most
 255), the weights and the profits of a random knapsack, and the worker
 to which a node is sent, unless the range of a knapsack is chosen close
 to $2^{64}$. Finally, `Stopwatch`
-([`SearchUtils.h:179`][SearchUtils.h:179]) is the wall clock
+([`SearchUtils.h:283`][SearchUtils.h:283]) is the wall clock
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
 
@@ -1531,16 +1531,16 @@ returns the cost of A$^*$ on such grids.
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101
-[SearchUtils.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L128
-[SearchUtils.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L160
-[SearchUtils.h:169]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L169
-[SearchUtils.h:179]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L179
-[SearchUtils.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L82
+[SearchUtils.h:104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L104
+[SearchUtils.h:131]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L131
+[SearchUtils.h:264]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L264
+[SearchUtils.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L273
+[SearchUtils.h:283]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L283
+[SearchUtils.h:85]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L85
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:167]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L167
-[Solution.h:202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L202
+[Solution.h:171]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L171
+[Solution.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L206
 [Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

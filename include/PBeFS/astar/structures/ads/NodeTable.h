@@ -5,7 +5,12 @@
  * Header file for the class templates NodeTable and IndexNodeTable of the
  * set of data structures of ADS [see Structures.h], the closed list of A*
  * on the PointerTable of ADS, with places of 16 bytes on huge pages and of
- * 8 bytes on pages of 0s; NodeTable.h includes it in place of its own.
+ * 8 bytes on pages of 0s (ExactSize of ADS): slots_for( n ) is
+ * \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, so that a table built
+ * with it holds the n nodes at the load \f$ 7 / 10 \f$, and a table grows
+ * to the least power of 2 at least \f$ 3 / 2 \f$ of its places, i.e.,
+ * doubles from a power of 2, as a table built with 1024 places does.
+ * NodeTable.h includes it in place of its own.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -51,10 +56,16 @@ namespace PBeFS_di_unipi_it
 template< class NodeT >
 class NodeTable
  : public ADS::PointerTable< NodeT , ADS::StateEqual ,
-                            ADS::HugePageAllocator< std::byte > > {
+                            ADS::HugePageAllocator< std::byte > ,
+                            ADS::WithPlaces< ADS::WidePlaces ,
+                                             ADS::NoObservers ,
+                                             ADS::ExactSize > > {
 
  using Table = ADS::PointerTable< NodeT , ADS::StateEqual ,
-                                  ADS::HugePageAllocator< std::byte > >;
+                                  ADS::HugePageAllocator< std::byte > ,
+                                  ADS::WithPlaces< ADS::WidePlaces ,
+                                                   ADS::NoObservers ,
+                                                   ADS::ExactSize > >;
 
  public:
 
@@ -86,7 +97,7 @@ class NodeTable
  * NodeTable, at the price of reading the node through the blocks of the
  * pool when the 32 bits match, and of at most \f$ 2^{32} - 1 \f$ nodes.
  * The places come from the ZeroPageAllocator of ADS, so that the table and
- * its doublings write no 0 over them and fault in only the pages they
+ * its growths write no 0 over them and fault in only the pages they
  * touch. The interface is the one described in NodeTable.h; make() must
  * return the node it has just allocated from the pool. */
 template< class NodeT >
@@ -94,12 +105,16 @@ class IndexNodeTable
  : public ADS::PointerTable< NodeT , ADS::StateEqual ,
                             ADS::ZeroPageAllocator< std::byte > ,
                             ADS::WithPlaces< ADS::IndexPlaces<
-                                              NodePool< NodeT > > > > {
+                                              NodePool< NodeT > > ,
+                                             ADS::NoObservers ,
+                                             ADS::ExactSize > > {
 
  using Table = ADS::PointerTable< NodeT , ADS::StateEqual ,
                                   ADS::ZeroPageAllocator< std::byte > ,
                                   ADS::WithPlaces< ADS::IndexPlaces<
-                                                    NodePool< NodeT > > > >;
+                                                    NodePool< NodeT > > ,
+                                                   ADS::NoObservers ,
+                                                   ADS::ExactSize > >;
 
  public:
 

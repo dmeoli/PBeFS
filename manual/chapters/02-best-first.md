@@ -240,7 +240,7 @@ Of these searches, we implement A$^*$ ([`AStar.h`][AStar.h]), and it gets the
 algorithm of Dijkstra from it with a domain whose heuristic is zero. A wrapper
 of a `Domain` that returns 0 from `heuristic` and passes 0 as the heuristic of
 each successor is all that one needs; the tests use one (`Blind`,
-[`test/test.h:352`][test.h:352]) to check A$^*$ on the grids against the costs
+[`test/test.h:391`][test.h:391]) to check A$^*$ on the grids against the costs
 of Dijkstra (test `grid`). On a domain with unit costs the same wrapper gives a
 breadth-first search, up to the order of the ties within a layer. Also, the
 library has a breadth-first search as a search of its own, `BreadthFirst`, with
@@ -269,9 +269,9 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:170`][AStar.h:170]) is
+The class template `AStar< D , Open >` ([`AStar.h:237`][AStar.h:237]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:202`][Solution.h:202]. The two options that
+`SearchOptions` of [`Solution.h:206`][Solution.h:206]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -280,7 +280,7 @@ start, instead of growing by doublings as it fills (0, the default, for a small
 initial table). The others (`weight`, `drop_duplicates` and `anytime`) are
 those of [Chapter 6](06-bounded-suboptimal.md#ch-6), and `goal_at_generation`
 is that of [§2.11](02-best-first.md#sec-2-11). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:167`][Solution.h:167]), i.e., the
+and returns a `Solution` ([`Solution.h:171`][Solution.h:171]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -296,7 +296,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:500`][AStar.h:500]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:505`][AStar.h:505]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -384,7 +384,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:299`][AStar.h:299]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:273`][AStar.h:273]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -969,12 +969,14 @@ counters measure the memory in bytes rather than in nodes: `bytes`, written by
 `AStar` and `HDAStar`, adds the bytes of the arena of the nodes, those of
 CLOSED and those of the entries of OPEN at the largest size that OPEN reached,
 an entry taking the bytes that `open_entry_bytes` gives for the OPEN list
-(those of an `OpenEntry` unless the list states its own), and `sent_bytes`,
-written by `HDAStar`, adds the bytes of the nodes sent to another worker
-([Chapter 9](09-hash-distributed.md#ch-9)). For `AStar`,
-`sent` and `messages` are 0, and the two vectors have the single entries
-`expanded` and `stored`. We first prove that Algorithm 2.3, from which these
-counters are read, is Algorithm 2.2, and then the relations between them.
+(those of an `OpenEntry` unless the list states its own), and gives the three
+apart in `bytes_nodes`, `bytes_closed` and `bytes_open` (since the next
+release), and `sent_bytes`, written by `HDAStar`, adds the bytes of the nodes
+sent to another worker ([Chapter 9](09-hash-distributed.md#ch-9)). For
+`AStar`, `sent` and `messages` are 0, and the two vectors have the single
+entries `expanded` and `stored`. We first prove that Algorithm 2.3, from
+which these counters are read, is Algorithm 2.2, and then the relations
+between them.
 
 <a id="prop-2-17"></a>**Proposition 2.17** (Algorithm 2.3 is Algorithm
 2.2). Let both algorithms run with the same OPEN list and the domain
@@ -1046,7 +1048,7 @@ state is expanded at most once. $\square$
 For instance, one can check that a search whose initial state is a goal returns
 at line 10 of its first iteration, with `expanded` $= 1$, `generated` $= 0$ and
 `stored` $= 1$, a path of one state and the cost 0 (the edge cases checked by
-`check_astar_edges`, [`test/test.h:513`][test.h:513]). From the counters one
+`check_astar_edges`, [`test/test.h:552`][test.h:552]). From the counters one
 can derive the *effective branching factor* `generated / expanded`, the
 fraction of the successors that are duplicates and the rate of expansions per
 second; the number $I$ of the improvements is not counted on its own, but it
@@ -2307,8 +2309,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:271`][AStar.h:271]) and read before it
-returns ([`AStar.h:445`][AStar.h:445]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:285`][AStar.h:285]) and read before it
+returns ([`AStar.h:464`][AStar.h:464]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2438,7 +2440,7 @@ node is reopened.
 
 **Exercise 2.3** (`ctest -R PBeFS.grid`). Show that A$^*$ on a domain whose
 heuristic is zero is the algorithm of Dijkstra, and that the wrapper `Blind` of
-[`test/test.h:352`][test.h:352] gives it from any domain. On a grid with 4
+[`test/test.h:391`][test.h:391] gives it from any domain. On a grid with 4
 moves of unit cost, compare the cells expanded with $h = 0$ and with the
 Manhattan distance (cf. [Figure 2.6](02-best-first.md#fig-2-6)), and explain by
 [Theorem 2.15](02-best-first.md#thm-2-15) why the second never expands a cell
@@ -2485,7 +2487,7 @@ at least six moves from the goal of the 8-puzzle makes the search return
 `node_limit` with between 5 and $\max(4, 1) + 4 = 8$ stored nodes ([Proposition
 2.17](02-best-first.md#prop-2-17)). The test checks the edge cases of a start
 that is a goal, a start one move away and the node limit of 5
-(`check_astar_edges`, [`test/test.h:513`][test.h:513]).
+(`check_astar_edges`, [`test/test.h:552`][test.h:552]).
 
 **Exercise 2.9** (`ctest -R PBeFS.reopen`). Prove that the pointers
 `parent` of A$^*$ never form a cycle even when nodes are reopened
@@ -2569,11 +2571,11 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:170]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L170
-[AStar.h:271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L271
-[AStar.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L299
-[AStar.h:445]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L445
-[AStar.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L500
+[AStar.h:237]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L237
+[AStar.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L273
+[AStar.h:285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L285
+[AStar.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L464
+[AStar.h:505]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L505
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2592,11 +2594,11 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:167]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L167
-[Solution.h:202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L202
+[Solution.h:171]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L171
+[Solution.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L206
 [Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
-[test.h:352]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L352
-[test.h:513]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L513
+[test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391
+[test.h:552]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L552
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

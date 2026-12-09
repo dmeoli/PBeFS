@@ -12,11 +12,14 @@
 [`Permutation.h`][Permutation.h]
 (the rankings), [`PermutationPDB.h`][PermutationPDB.h],
 [`Pancake.h`][Pancake.h], [`TopSpin.h`][TopSpin.h],
-[`RubiksCube.h`][RubiksCube.h], [`TowersOfHanoi.h`][TowersOfHanoi.h]; the tests
+[`RubiksCube.h`][RubiksCube.h], [`TowersOfHanoi.h`][TowersOfHanoi.h],
+[`CostPartitioning.h`][CostPartitioning.h],
+[`FactoredDomain.h`][FactoredDomain.h]; the tests
 `pdb`, `pdb-search`, `tiles24` and `grid` of [`test/test.cpp`][test.cpp], and
 `permutation`, `abstraction`, `pancake`, `topspin`, `rubik`, `rubik-pdb`,
 `compressed-pdb`, `rubik-symmetry` and `hanoi` of
-[`test/permutation.cpp`][permutation.cpp];
+[`test/permutation.cpp`][permutation.cpp],
+and `cost-partition` of [`test/costpartition.cpp`][costpartition.cpp];
 [`tools/PDBBench.cpp`][PDBBench.cpp] and [`tools/bench/pdb.sh`][pdb.sh]]
 
 We are concerned in this chapter with the heuristic $h$ that a domain
@@ -45,9 +48,10 @@ $k$-permutations in three ways, and define the pattern databases of the
 permutation puzzles (the pancakes, TopSpin and Rubik's cube), with the
 conditions under which their maximum and their sum are admissible and
 consistent. We also prove the properties of the heuristics of these
-puzzles and of the additive tables of the Towers of Hanoi; the
-benchmark, the notes and the exercises of both parts close the chapter
-(sections 5.17 to 5.19).
+puzzles and of the additive tables of the Towers of Hanoi. Section
+5.17 splits the costs of the moves among several abstractions, so that
+their tables add up whatever moves they share; the benchmark, the notes
+and the exercises close the chapter (sections 5.18 to 5.20).
 
 ## 5.1 Relaxations and abstractions {#sec-5-1}
 
@@ -199,10 +203,10 @@ $\pi$ denotes a pattern, as in the literature of the pattern databases
 and in the comments of [`PatternDatabase.h`][PatternDatabase.h] (in
 Table 1.2 of [§1.4](01-introduction.md#sec-1-4) it denotes a path). In
 the library, `TilePattern`
-([`PatternDatabase.h:246`][PatternDatabase.h:246]) takes a pattern as
+([`PatternDatabase.h:254`][PatternDatabase.h:254]) takes a pattern as
 the list of its tiles, in a chosen order, and the board of the goal.
 Its constructor refuses a goal that is not a permutation of the cells
-([`PatternDatabase.h:292`][PatternDatabase.h:292]), an empty pattern or
+([`PatternDatabase.h:300`][PatternDatabase.h:300]), an empty pattern or
 one of more than $n - 2$ tiles (`:294`), and a tile outside $1, \ldots,
 n - 1$ (the blank, in particular) or a tile given twice (`:302`).
 
@@ -217,7 +221,7 @@ The *abstract space* of $\pi$ is a graph on the placements whose edges
 move one tile of $\pi$ to an adjacent cell, at cost 1. As
 [Figure 5.3](05-heuristics.md#fig-5-3) shows, the library builds it
 under two rules of the blank (`BlankRule`,
-[`PatternDatabase.h:207`][PatternDatabase.h:207]).
+[`PatternDatabase.h:215`][PatternDatabase.h:215]).
 
 * With the blank *ignored*, an abstract state is a placement, and each
   move of a tile of $\pi$ to an adjacent cell free of the other tiles
@@ -414,9 +418,9 @@ layer $d = 254$, the last one whose successors could be coded, the
 construction returns the table if all its entries are set, and throws
 `std::logic_error` otherwise, i.e., if some placement is at a distance
 beyond 254 or not reached
-([`PatternDatabase.h:1522-1525`][PatternDatabase.h:1522-1525]); also,
+([`PatternDatabase.h:1530-1533`][PatternDatabase.h:1530-1533]); also,
 a placement still at 255 at the end makes `PatternTable::distances`
-throw ([`PatternDatabase.h:1149`][PatternDatabase.h:1149]). A pattern of
+throw ([`PatternDatabase.h:1157`][PatternDatabase.h:1157]). A pattern of
 $k = n - 1$ tiles, for which the abstraction would be the puzzle itself
 and only half of the placements would be reachable (Exercise 5.3), is
 refused by the constructor of `TilePattern`. For $k \le n - 3$ we do not
@@ -581,7 +585,7 @@ patterns to be disjoint and the abstract spaces to charge only the
 moves of their tiles; for this reason the blank belongs to no pattern,
 since a table that charged the moves of the blank would count each move
 twice, once for the blank and once for the tile. `AdditivePDB`
-([`PatternDatabase.h:1755`][PatternDatabase.h:1755]) refuses a tile in
+([`PatternDatabase.h:1763`][PatternDatabase.h:1763]) refuses a tile in
 two patterns, and `TilePattern` refuses the blank. Indeed, the
 Manhattan distance is the additive database of the $n - 1$ patterns of
 one tile each, and a partition into larger patterns dominates it
@@ -652,7 +656,7 @@ the position $r$ and $x_j$ the array of its nonzero excesses
 of the successor (the tile $x$ in the cell $b$, the blank in the cell
 that $x$ leaves), and line 18 restores it; thus, the same array serves
 all the successors of $s$. `SlidingTilePDB`
-([`PatternDatabase.h:1957`][PatternDatabase.h:1957]) is the domain
+([`PatternDatabase.h:1965`][PatternDatabase.h:1965]) is the domain
 `SlidingTile` whose heuristic is that of an `AdditivePDB`, and each
 search of the library runs on it unchanged. It calls H, or EXACT of
 [§5.9](05-heuristics.md#sec-5-9) with a relative encoding, only for the
@@ -842,29 +846,29 @@ distance of the tiles is computed from a table of $k n$ bytes, and the
 entries store the excess, or less. We list below the encodings of the
 library ([Figure 5.8](05-heuristics.md#fig-5-8)).
 
-* `ByteEntries` ([`PatternDatabase.h:529`][PatternDatabase.h:529]) stores
+* `ByteEntries` ([`PatternDatabase.h:537`][PatternDatabase.h:537]) stores
   $d_\pi$ in 8 bits per entry.
-* `NibbleEntries` ([`PatternDatabase.h:594`][PatternDatabase.h:594], the
+* `NibbleEntries` ([`PatternDatabase.h:602`][PatternDatabase.h:602], the
   default) stores $e_\pi$ in 4 bits per entry, saturated at 15; the value is
   $m_\pi + 2 e_\pi$. A saturated entry gives a smaller value, which is
   still admissible, and `clamped()` counts them (the test `pdb` checks
   that the tables of the 8-puzzle have none).
-* `Mod3Entries` ([`PatternDatabase.h:682`][PatternDatabase.h:682]) stores
+* `Mod3Entries` ([`PatternDatabase.h:690`][PatternDatabase.h:690]) stores
   $d_\pi \bmod 3$, five residues in a byte as the digits of a number in base 3
   ($3^5 = 243 \le 256$), i.e., $8 / 5 = 1.6$ bits per entry, after
   Breyer and Korf [[25]](Z-bibliography.md#ref-25).
-* `ParityBitEntries` ([`PatternDatabase.h:761`][PatternDatabase.h:761]) stores
+* `ParityBitEntries` ([`PatternDatabase.h:769`][PatternDatabase.h:769]) stores
   $\lfloor d_\pi / 2 \rfloor \bmod 2$, one bit per entry: with the
   parity of $d_\pi$, which is that of $m_\pi$, it gives
   $d_\pi \bmod 4$, as in the 1-bit encoding of Clausecker and
   Reinefeld [[27]](Z-bibliography.md#ref-27).
-* `MinNibbleEntries` ([`PatternDatabase.h:841`][PatternDatabase.h:841]) stores,
+* `MinNibbleEntries` ([`PatternDatabase.h:849`][PatternDatabase.h:849]) stores,
   for each group of $c$ consecutive ranks ($c$ a power of 2,
   `PDBOptions::compress`), the least excess of the group in 4 bits, i.e.,
   $4 / c$ bits per entry: the lossy max-compression of Felner et al.
   [[24]](Z-bibliography.md#ref-24), which here keeps the Manhattan
   distance of each placement exact.
-* `SparseEntries` ([`PatternDatabase.h:943`][PatternDatabase.h:943]) stores a
+* `SparseEntries` ([`PatternDatabase.h:951`][PatternDatabase.h:951]) stores a
   bit per entry that records whether its excess is nonzero, with a directory of
   rank and select of about $0.4$ bits per entry, and the nonzero excesses in 4
   bits each, in the order of their ranks; it is smaller than
@@ -958,11 +962,11 @@ lookups per table ([Proposition 5.13](05-heuristics.md#prop-5-13)).
 We remark that the argument needs adjacent placements to differ by
 exactly one, i.e., the blank ignored (the constructor of `PatternTable`
 refuses a relative encoding with the blank minimized,
-[`PatternDatabase.h:1113`][PatternDatabase.h:1113]). It also needs the
+[`PatternDatabase.h:1121`][PatternDatabase.h:1121]). It also needs the
 heuristic to be the sum of the tables, since from the maximum of two
 sums the change of one table cannot be told; for this reason
 `SlidingTilePDB` refuses a relative encoding with the reflection
-([`PatternDatabase.h:1980`][PatternDatabase.h:1980]).
+([`PatternDatabase.h:1988`][PatternDatabase.h:1988]).
 
 ![Figure 5.9. The value of a placement from its residues modulo 3,
 on the table of [Figure 5.5](05-heuristics.md#fig-5-5). (a) From
@@ -1070,7 +1074,7 @@ of $f$.
 Building the largest tables (the 24-puzzle, the partition 7-8 of the
 15-puzzle) is far more expensive than a search on them; hence, the
 tables are built once and saved. `PatternTable::save()`
-([`PatternDatabase.h:1306`][PatternDatabase.h:1306]) writes a table, in
+([`PatternDatabase.h:1314`][PatternDatabase.h:1314]) writes a table, in
 little-endian order, with a header (the magic `PBeFSPDB`, the version of
 the format, the board, the rule of the blank, the code of the encoding
 and its parameter, the tiles and the goal), the number of the entries,
@@ -1083,7 +1087,7 @@ file half written. Conversely, `load()` rejects, by throwing
 whose checksum differs, or that holds another table (another pattern,
 goal, rule or encoding). With a cache directory (`PDBOptions::cache`),
 `PatternTable::cached()`
-([`PatternDatabase.h:1397`][PatternDatabase.h:1397]) runs Algorithm 5.6,
+([`PatternDatabase.h:1405`][PatternDatabase.h:1405]) runs Algorithm 5.6,
 in which the *file* of a table is the name that `file_name()` derives
 from the board, the rule, the encoding, its parameter, the tiles and a
 checksum of the goal.
@@ -1124,7 +1128,7 @@ partition 7-8), and the next columns the bytes with 8 bits per entry
 (`ByteEntries`), 4 bits (`NibbleEntries`), the residues modulo 3
 (`Mod3Entries`) and 1 bit (`ParityBitEntries`). The last column, "min",
 gives the max-compression by $c = 8$ for 7-8 and by $c = 16$ for 5-5-5,
-the groups of the benchmark of [§5.17](05-heuristics.md#sec-5-17), and
+the groups of the benchmark of [§5.18](05-heuristics.md#sec-5-18), and
 is empty for the partitions that the benchmark does not compress.
 
 | partition | entries | 8 bits | 4 bits | mod 3 | 1 bit | min |
@@ -2292,7 +2296,276 @@ is again admissible; Felner et al. [[24]](Z-bibliography.md#ref-24)
 solves the 15-puzzle faster than one table of the same memory, and
 `PDBBench --puzzle rubik --twin 1` counts the same choice on the cube.
 
-## 5.17 Benchmark {#sec-5-17}
+## 5.17 Cost partitionings over abstractions {#sec-5-17}
+
+> **Status — beta**
+
+The sum of the tables of [§5.6](05-heuristics.md#sec-5-6) and of
+Proposition 5.20 needs the patterns to share no move, and the maximum of
+[Lemma 2.5](02-best-first.md#lem-2-5) wastes all the tables but one at
+each state. A *cost partitioning* (Katz and Domshlak
+[[225]](Z-bibliography.md#ref-225)) lies in between: it splits the cost
+of each move among the abstractions, so that each table counts only its
+share and the tables may be summed whatever moves they share. The header
+[`CostPartitioning.h`][CostPartitioning.h] gives this component, and the
+domain that searches with the maximum of the orders in its store, for any
+domain whose abstractions are explicit transition systems with labelled
+transitions. It holds the concepts and the goal distances under a cost
+function with general (possibly negative) costs, the saturated cost
+partitioning of Seipp, Keller and Helmert
+[[223]](Z-bibliography.md#ref-223), and a store for the general cost
+partitionings of Pommerening et al. [[224]](Z-bibliography.md#ref-224)
+computed elsewhere.
+
+### Labelled abstractions
+
+Each move of the domain has a *label* $l \in [0, L)$ (the operator of a
+factored domain, or the tile and the cells of a move of the puzzle), and
+a cost function is a map $c : [0, L) \to \mathbb{Z} \cup \{-\infty,
++\infty\}$; the domain itself has costs $c(l) \ge 0$. An abstraction
+$\alpha$ in the sense of [Definition 5.1](05-heuristics.md#def-5-1) maps
+the move from $s$ to $t$ of label $l$ to the transition $\alpha(s)
+\xrightarrow{l} \alpha(t)$, possibly a self-loop. Its goal distance
+$h^c_\alpha(a)$ is the least cost under $c$ of a path from $a$ to an
+abstract goal, with $+\infty$ if there is none and $-\infty$ if such a
+path goes through a cycle of negative cost. A type satisfies the concept
+`LabelledSpace` if it has `size()`, `num_labels()`, `for_each_goal( f )`
+and `for_each_labelled_predecessor( b , f )`, which calls `f( a , l )` for
+each transition $a \xrightarrow{l} b$. It also has `is_irrelevant( l )`,
+true if all the transitions of $l$ are self-loops and one of them is at a
+state with a finite distance: such a label leaves the
+abstraction unchanged, and its loops are not listed, while the concept
+`Abstraction< A , State >` adds `abstract_state( s )`.
+
+```cpp
+--8<-- "snippets/heuristics-sig-labelledspace.cpp"
+```
+
+Of the three abstractions given by the library, `ExplicitAbstraction<
+State >` stores the transitions by target, in rows of 8 bytes, with the
+map as a callable; it is built from a list of transitions or from a
+`LabelledTransitions`, the transition systems of merge and shrink
+([§16.6](16-planning.md#sec-16-6)), whose `goal_distances` it shares.
+In `TileAbstraction< W , H >`, the pattern of a sliding-tile puzzle, the
+label of a move is the tile with its two cells; with the blank ignored it
+is the abstraction of [§5.3](05-heuristics.md#sec-5-3), in which the moves
+of the other tiles are irrelevant. With the blank included, instead, each
+label moves the blank, and the labels of the tiles out of the pattern
+share the transitions of the blank into the cells free of the pattern.
+Finally, the function `projection( d , pattern , options )` projects a
+domain that satisfies the concept `FactoredDomain` of
+[`FactoredDomain.h`][FactoredDomain.h]. Such a domain has states that are
+the values of finitely many variables, and operators with a cost, a
+precondition and effects as partial assignments, as in the SAS$^+$
+formalism of Bäckström and Nebel [[133]](Z-bibliography.md#ref-133).
+
+```cpp
+--8<-- "snippets/heuristics-sig-factoreddomain.cpp"
+```
+
+Each of $pre(o)$ and $eff(o)$ names a variable at most once. An effect
+on $v$ without a precondition on $v$ gives the projection a transition
+of $o$ from each value of $v$ (a self-loop from the value that it sets),
+whereas an operator with no effect on the pattern is irrelevant. Five
+optional concepts extend this one: with `BulkFactoredDomain` the domain
+gives all the values at once (`values( s , x )`, which `factored_values`
+uses when present), and with `ContiguousFactoredDomain` it gives the
+partial assignments as spans of `FactoredFact` (which `for_each_pre` and
+`for_each_eff` read when present). `MutexFactoredDomain` adds
+`for_each_mutex( f )`, the pairs of facts that no reachable state
+satisfies together, `NamedFactoredDomain` the names of the operators
+(for the plans only), and `ConditionalFactoredDomain` the conditional
+effects, which the projections refuse when `has_conditional_effects` is
+true.
+
+With `ProjectionOptions::mutexes` the projection drops the abstract states
+that satisfy both facts of a mutex, and with `reachable_only` those that
+the image of the initial state does not reach. Both options keep the
+numbering and give an infinite distance to a state that maps to a dropped
+one, which is admissible on the reachable states only (a state reached
+from a reachable state is reachable). Hence, both must stay off when the
+heuristic is evaluated on states that need not be reachable, e.g., on
+the representatives of the orbits of a symmetry or in a backward search.
+In `TileFactoredView< W , H >`, the sliding-tile puzzle as a
+`FactoredDomain`, the variable $t$ is the cell of the tile $t$ (the blank
+for $t = 0$), and the mutexes are the pairs of two tiles in one cell.
+Without them, the projection on a pattern of tiles lets a tile move onto
+another tile of the pattern, and it is weaker. With them, it is
+`TileAbstraction` with the blank ignored, and on the blank and the tiles
+it is `TileAbstraction` with the blank included (the case
+`cost-partition` checks both on the 8-puzzle).
+
+### Saturated costs
+
+Let $h = h^c_\alpha$. The *saturated cost function* of $\alpha$ is
+$$\mathrm{scf}(l) = \max \{ h(a) - h(b) : a \xrightarrow{l} b,\ h(a),
+h(b) \text{ finite} \},$$
+which is 0 for an irrelevant label and $-\infty$ for a label of no such
+transition; `saturated_costs( space , h )` computes it in one pass over
+the transitions. In turn, `goal_distances( space , cost )` computes $h$
+by a search of Dijkstra backward from the goals when the costs are
+nonnegative, and otherwise by a search that corrects the labels in the
+order of a queue. In the latter, a state lowered more than $N$ times lies
+on a path to a negative cycle and gets $-\infty$, as do the states that
+reach it; both skip the self-loops, which never shorten a path.
+
+<a id="prop-5-27"></a>**Proposition 5.27** (Saturation). For every
+transition $a \xrightarrow{l} b$ with $h(a)$ and $h(b)$ finite,
+$h(a) \le \mathrm{scf}(l) + h(b)$; if moreover $c(l) \ge 0$ for every
+$l$, then $\mathrm{scf}(l) \le c(l)$ for every label $l$.
+
+*Proof.* The first claim is the definition of the maximum. For the
+second, if $c \ge 0$ every finite $h$ is nonnegative, and a transition
+$a \xrightarrow{l} b$ with $c(l)$ finite gives $h(a) \le c(l) + h(b)$
+(a path from $b$, preceded by the transition), i.e., $h(a) - h(b) \le
+c(l)$. With $c(l) = +\infty$ the bound holds trivially, and an
+irrelevant label has $\mathrm{scf}(l) = 0 \le c(l)$. $\square$
+
+The *saturated cost partitioning* of an order $\alpha_1, \ldots,
+\alpha_n$ gives each abstraction the costs left by those before it:
+
+**Algorithm 5.11** (SCP, the saturated cost partitioning of an order).
+
+```text
+ 1  function SCP(α_1, ..., α_n, c)
+ 2     r_0 ← c
+ 3     for i = 1, ..., n do
+ 4        h_i ← goal distances of α_i under r_{i−1}
+ 5        s_i ← saturated cost function of α_i and h_i
+ 6        r_i ← r_{i−1} − s_i              ▷ +∞ where s_i = −∞
+ 7     return h_1, ..., h_n
+```
+
+and the heuristic of the order is $h(s) = \sum_i h_i(\alpha_i(s))$, a
+dead end if some term is $+\infty$. By Proposition 5.27, $s_i \le
+r_{i-1}$ and therefore $r_i \ge 0$ for every $i$, so that line 4 is
+always a search of Dijkstra. The function `saturated_partition( spaces ,
+order , cost )` returns the tables of the $h_i$, with 32 bits per entry
+(empty for the spaces left out of the order).
+
+<a id="thm-5-28"></a>**Theorem 5.28** (The saturated cost partitioning
+is admissible and consistent). Let $c \ge 0$ and $h_1, \ldots, h_n$ be
+returned by Algorithm 5.11. For every state $s$ with a path to a goal,
+$\sum_i h_i(\alpha_i(s)) \le h^*(s)$, all the terms being finite; for
+every move from $s$ to $t$ of label $l$ with $t$ solvable,
+$\sum_i h_i(\alpha_i(s)) \le c(l) + \sum_i h_i(\alpha_i(t))$.
+
+*Proof.* Let $s = s_0, s_1, \ldots, s_m$ be a path to a goal, of labels
+$l_1, \ldots, l_m$, and $a^i_j = \alpha_i(s_j)$. We show by induction on
+$i$ that $r_{i-1}(l_j)$ is finite for every $j$, which holds for $i = 1$
+since $r_0 = c$. If it holds for $i$, the image $a^i_0, \ldots, a^i_m$
+is a path of $\alpha_i$ to an abstract goal whose costs under $r_{i-1}$
+are finite and nonnegative; hence, every $h_i(a^i_j)$ is finite (at most
+the cost of the rest of the path, at least 0). Then Proposition 5.27 gives
+$h_i(a^i_{j-1}) - h_i(a^i_j) \le s_i(l_j)$ for every $j$ (for a loop of
+an irrelevant label, $0 = s_i(l_j)$), and so $s_i(l_j) > -\infty$ and
+$r_i(l_j) = r_{i-1}(l_j) - s_i(l_j)$ is finite. Summing along the path,
+$h_i(\alpha_i(s)) = \sum_j (h_i(a^i_{j-1}) - h_i(a^i_j)) \le \sum_j
+s_i(l_j)$, and summing over $i$,
+$$\sum_i h_i(\alpha_i(s)) \le \sum_j \sum_i s_i(l_j) = \sum_j \bigl(
+c(l_j) - r_n(l_j) \bigr) \le \sum_j c(l_j),$$
+since $r_n \ge 0$; the path being any, the sum is at most $h^*(s)$. For
+the move from $s$ to $t$, the same argument applied to the move followed
+by a path from $t$ gives $h_i(\alpha_i(s)) - h_i(\alpha_i(t)) \le
+s_i(l)$ for every $i$, and $\sum_i s_i(l) = c(l) - r_n(l) \le c(l)$.
+$\square$
+
+Of course, the maximum of the heuristics of several orders keeps both
+properties ([Lemma 2.5](02-best-first.md#lem-2-5)). The proof also shows
+why the value $+\infty$ of line 6 is harmless: a label whose saturated
+cost is $-\infty$ in some abstraction labels no move of a path to a
+goal, and its cost never reaches a table that a solvable state looks up.
+The partitioning depends on the order, and besides `random_order( n ,
+seed )` the library gives `greedy_order( spaces , at , cost )`, which
+sorts the abstractions by the decreasing score
+$h_\alpha(a_\alpha) / \max(1, \sum_l \mathrm{stolen}_\alpha(l))$ (the
+score h/stolen of [[223]](Z-bibliography.md#ref-223)). Here
+$h_\alpha$ and $\mathrm{scf}_\alpha$ are taken under the costs $c$,
+$a_\alpha$ is the abstract state of a given state (e.g., the start of
+the search), and $\mathrm{stolen}_\alpha(l) = \max(0,
+\min(\mathrm{scf}_\alpha(l), \sum_{\beta \ne \alpha} \max(0,
+\mathrm{scf}_\beta(l))))$ is the cost that $\alpha$ takes from the
+others. Yet, when each label moves at most one abstraction, as the tiles
+of a partition with the blank ignored do, the order does not matter:
+
+<a id="prop-5-29"></a>**Proposition 5.29** (Disjoint labels). If every
+label is irrelevant in all the abstractions but at most one, Algorithm
+5.11 returns $h_i = h^c_{\alpha_i}$ for every order, i.e., the sum of the
+tables of [§5.6](05-heuristics.md#sec-5-6).
+
+*Proof.* A label $l$ relevant only in $\alpha_j$ has $s_i(l) = 0$ for
+every $i \ne j$, and therefore $r_{j-1}(l) = c(l)$. Since the goal
+distances of $\alpha_j$ read only the costs of its relevant labels,
+$h_j = h^c_{\alpha_j}$. $\square$
+
+### General cost partitionings and the store
+
+An order may also come from elsewhere, e.g., from the duals of a linear
+program over the abstractions, whose costs may be negative and real
+[[224]](Z-bibliography.md#ref-224).
+
+<a id="thm-5-30"></a>**Theorem 5.30** (General cost partitionings). Let
+$c_1, \ldots, c_n$ be cost functions with values in $\mathbb{Z} \cup
+\{-\infty\}$ such that $\sum_i c_i(l) \le c(l)$ for every label, and
+$h_i = h^{c_i}_{\alpha_i}$. For every state $s$, either some
+$h_i(\alpha_i(s)) = +\infty$ and no path leads from $s$ to a goal, or
+$\sum_i h_i(\alpha_i(s)) \le h^*(s)$.
+
+*Proof.* If a path of labels $l_1, \ldots, l_m$ leads from $s$ to a
+goal, its image in $\alpha_i$ is a path to an abstract goal of cost
+$\sum_j c_i(l_j)$. Hence $h_i(\alpha_i(s)) \le \sum_j c_i(l_j) <
++\infty$, and summing over $i$, $\sum_i h_i(\alpha_i(s)) \le \sum_j \sum_i
+c_i(l_j) \le \sum_j c(l_j)$, with the convention $-\infty + x =
+-\infty$. $\square$
+
+The heuristic of Theorem 5.30 need not be consistent, and a term
+$-\infty$ makes its order useless at that state. The class
+`CostPartitionStore< State >` holds the maps of $m$ abstractions and the
+orders appended by `add_order( tables , scale )`. An order has one table
+of 32-bit entries per abstraction (empty if the order does not use it),
+and each entry is a goal distance times the scale of the order. Also,
+`add_order` takes tables of reals, rounded down to multiples of
+$1/\mathrm{scale}$, and `cp_table` turns a vector of distances into a
+table, with `cp_dead_end` for $+\infty$ and `cp_minus_infinity` for
+$-\infty$. The value at $s$ is the maximum over the orders of
+$\sum_i t_i[\alpha_i(s)] / \mathrm{scale}$, which is the heuristic when
+the costs are not integral. When they are, the heuristic is $\lceil v -
+\epsilon \rceil$, at least 0, with $\epsilon$ the error of the division
+in floating point (the sums of the entries are integers, exact below
+$2^{53}$). This stays admissible: rounding down keeps each term below
+$h_i$, and since $h^*(s)$ is an integer, $v \le h^*(s)$ implies $\lceil
+v \rceil \le h^*(s)$.
+
+The orders are kept in segments that never move, and `add_order`
+publishes an order only once it is complete. Therefore, orders may be
+added while searches on other threads read the store, and the heuristic
+of a state may then grow during a search, while staying admissible. The
+maps of the abstractions are given one by one, or by one callable that
+writes the abstract states of all of them, e.g., `ProjectionMaps`, which
+reads the values of a state once for all the patterns; a lookup then
+needs no allocation up to 64 abstractions, and beyond reuses a buffer of
+its thread. A `ProjectionMap` numbers the states as `projection()` does
+but holds no transition, and the transitions may then be freed once the
+tables are computed. Also, `DiverseOrders` evaluates a candidate order on
+sample states and adds it to the store only if it raises the value of the
+store at some of them, which is the diversification of
+[[223]](Z-bibliography.md#ref-223). A problem with real costs is given
+through costs $\lfloor 2^k c(o) \rfloor$ (`scaled_cost`), under which a
+goal distance is at most $2^k$ times its real cost, and its tables enter
+the store with scale $2^k$, whose division is exact in floating point. In
+turn, `CostPartitionDomain< D >` is the `PDBDomain` of $D$ with the store
+as heuristic, plus `heuristic_or_dead` (a `DeadEndDomain`); hence, the
+successors that a table proves dead ends are not generated (cf.
+[§2.3](02-best-first.md#sec-2-3)), and A$^*$, IDA$^*$ and HDA$^*$ search
+it as any domain. On the 15-puzzle, `PDBBench --cp max | scp` takes the
+patterns of `--heur` with `--blank ignored | included`, and gives the
+maximum of their tables under the costs of the puzzle, or the saturated cost
+partitionings of a greedy order and of random orders (`--orders` in all).
+With the blank ignored the partitioning is the sum of
+[§5.6](05-heuristics.md#sec-5-6) by Proposition 5.29, which `--cp none
+--reflect 0` also gives.
+
+## 5.18 Benchmark {#sec-5-18}
 
 Our benchmark of the heuristics is the sequential A$^*$ on the 100
 instances of the 15-puzzle of Korf [[7]](Z-bibliography.md#ref-7), with
@@ -2385,7 +2658,7 @@ seconds of the searches, summed over the instances.
 
 --8<-- "tables/heuristics-permutation.md"
 
-## 5.18 Notes and references {#sec-5-18}
+## 5.19 Notes and references {#sec-5-19}
 
 Pattern databases were introduced by Culberson and Schaeffer
 [[21]](Z-bibliography.md#ref-21) for the 15-puzzle, with patterns that
@@ -2453,7 +2726,7 @@ rotations of [§5.16](05-heuristics.md#sec-5-16), but it does not have the
 compression by the remainder (MOD) of Felner et al., which on TopSpin did
 better than the division (their tables 8 and 9).
 
-## 5.19 Exercises {#sec-5-19}
+## 5.20 Exercises {#sec-5-20}
 
 **Exercise 5.1** (`ctest -R PBeFS.grid`). On a grid with 8 moves, where
 a move pays the cost of the cell it leaves and $\sqrt{2}$ times that on
@@ -2625,29 +2898,32 @@ reversible, and the least distance of each group of the compressed tables.
 [AbstractionPDB.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L248
 [AbstractionPDB.h:256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L256
 [AbstractionPDB.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L500
+[costpartition.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/costpartition.cpp
+[CostPartitioning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/CostPartitioning.h
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
+[FactoredDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FactoredDomain.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Grid.h:881-884]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L881-L884
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [Pancake.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Pancake.h
 [PatternDatabase.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h
-[PatternDatabase.h:1113]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1113
-[PatternDatabase.h:1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1149
-[PatternDatabase.h:1306]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1306
-[PatternDatabase.h:1397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1397
-[PatternDatabase.h:1522-1525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1522-L1525
-[PatternDatabase.h:1755]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1755
-[PatternDatabase.h:1957]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1957
-[PatternDatabase.h:1980]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1980
-[PatternDatabase.h:207]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L207
-[PatternDatabase.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L246
-[PatternDatabase.h:292]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L292
-[PatternDatabase.h:529]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L529
-[PatternDatabase.h:594]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L594
-[PatternDatabase.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L682
-[PatternDatabase.h:761]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L761
-[PatternDatabase.h:841]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L841
-[PatternDatabase.h:943]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L943
+[PatternDatabase.h:1121]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1121
+[PatternDatabase.h:1157]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1157
+[PatternDatabase.h:1314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1314
+[PatternDatabase.h:1405]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1405
+[PatternDatabase.h:1530-1533]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1530-L1533
+[PatternDatabase.h:1763]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1763
+[PatternDatabase.h:1965]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1965
+[PatternDatabase.h:1988]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L1988
+[PatternDatabase.h:215]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L215
+[PatternDatabase.h:254]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L254
+[PatternDatabase.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L300
+[PatternDatabase.h:537]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L537
+[PatternDatabase.h:602]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L602
+[PatternDatabase.h:690]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L690
+[PatternDatabase.h:769]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L769
+[PatternDatabase.h:849]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L849
+[PatternDatabase.h:951]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h#L951
 [pdb.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/pdb.sh
 [PDBBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp

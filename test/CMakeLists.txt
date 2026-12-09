@@ -19,7 +19,8 @@ add_executable(${modName}_test test.cpp search.cpp files.cpp pdb.cpp
         parallel.cpp edge.cpp bounded.cpp bb.cpp permutation.cpp
         bidirectional.cpp pbidirectional.cpp pem.cpp greedy.cpp pgreedy.cpp
         bnb.cpp schemes.cpp planning.cpp incremental.cpp distributions.cpp
-        manual.cpp moa.cpp oversubscribed.cpp incbnb.cpp observer.cpp)
+        manual.cpp moa.cpp oversubscribed.cpp incbnb.cpp observer.cpp
+        costpartition.cpp)
 target_link_libraries(${modName}_test PRIVATE ${modNamespace}::${modName})
 target_compile_options(${modName}_test PRIVATE ${PBEFS_CXX_OPTIONS})
 
@@ -81,6 +82,19 @@ endforeach ()
 add_test(NAME ${modName}.registry
          COMMAND ${modName}_test registry
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests.txt)
+
+# ----- the memory headroom ------------------------------------------------- #
+# The case headroom-limit under a limit of 1.5 GiB on the address space, in
+# which CLOSED built for 0.7 2^27 + 1 nodes fits in places as many as the
+# nodes need and not in a power of 2 of them [see search.cpp]: on Linux,
+# with the structures of ADS and no sanitizer, which maps far more.
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PBEFS_STRUCTURES STREQUAL "ads"
+        AND NOT CMAKE_CXX_FLAGS MATCHES "-fsanitize")
+    set(limited "ulimit -v 1600000 && exec \"$0\" headroom-limit \"$1\"")
+    add_test(NAME ${modName}.headroom-ulimit
+             COMMAND sh -c "${limited}" $<TARGET_FILE:${modName}_test>
+                     ${dataDir})
+endif ()
 
 # ----- the module ---------------------------------------------------------- #
 # A program that imports the module pbefs in place of the headers [see

@@ -29,6 +29,8 @@
 
 #include <atomic>
 
+#include <bit>
+
 #include <cmath>
 
 #include <cctype>
@@ -1368,6 +1370,8 @@ inline void check_plan( const PlanningD & d , const S & sol , int expected ,
 // [see search.cpp]
 void test_astar( const std::string & );
 void test_layout( const std::string & );
+void test_headroom( const std::string & );
+void test_headroom_limit( const std::string & );
 void test_open( void );
 void test_grid( void );
 void test_graph( void );
@@ -1387,6 +1391,9 @@ void test_reopen( void );
 void test_pdb( const std::string & );
 void test_pdb_search( const std::string & );
 void test_pdb_failure( const std::string & );
+
+// [see costpartition.cpp]
+void test_cost_partition( const std::string & );
 
 // [see parallel.cpp]
 template< class Executor >

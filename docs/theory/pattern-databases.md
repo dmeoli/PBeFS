@@ -6,5 +6,6 @@ The pattern databases of the sliding-tile puzzles are treated in [chapter
 rules of the blank of the library, the admissibility and the consistency of the
 sum over a partition and of its maximum with the reflection about the main
 diagonal, the encodings of the entries from one byte down to one bit, and the
-construction of the tables. Also, the pseudocode of the construction and of the lookup is on the page of
+construction of the tables, and the cost partitionings over abstractions
+(saturated and general, with their admissibility). Also, the pseudocode of the construction and of the lookup is on the page of
 [PatternDatabase.h](../../include/PBeFS/astar/PatternDatabase.h).

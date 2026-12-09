@@ -269,10 +269,14 @@ some $g \ge D$ into a layer that already has $R$ runs turns it *dense*: it
 moves the heads of its runs into the dense array, which then covers all its
 values of $g$. A dense layer stays so until it empties, and then it frees the
 part of the array of $g \ge S$ and resets $\mathit{topG}$ to 0. All the items
-lie in one vector of cells, each with the index of the next cell of its list,
-and the cells freed by a pop form a free list, from which a push takes first.
-Hence, a push or a pop calls no allocator once the vector has reached the
-largest size of the queue.
+lie in cells, each with the index of the next cell of its list, and the cells
+freed by a pop form a free list, from which a push takes first. Hence, a push
+or a pop calls no allocator once the cells have reached the largest size of
+the queue. The cells are kept in blocks of $2^{16}$, the first of which grows
+as a vector and the others are allocated whole (since the next release); a full
+block never moves, and a growth past the first block copies no cell, whereas a
+vector that doubles holds the old cells and the new ones at once, i.e., up to
+three times the cells, while it copies them.
 
 **Algorithm 3.3** (The two-level bucket queue; $L$ is the layer of
 $f$, $v$ its runs, $\mathit{head}_L[g]$ its dense array).
@@ -371,7 +375,7 @@ push into the empty queue may also raise it, which costs no step). A similar
 argument holds for $\mathit{topG}(L)$, which decreases only at line 5 and
 starts at the $g$ of the first push at each filling of the layer. (ii) The
 dense array grows by doubling, which costs $O(1)$ amortized per element, and a
-cell comes from the free list or from the end of a vector that doubles. A
+cell comes from the free list or from the end of the last block. A
 binary search over at most $R$ runs costs $O(\log R)$, and the insertion shifts
 at most $R$ runs, while MAKE-DENSE extends the array to $G_L + 1$ places, and
 the release frees as many. (iii) Under the first hypothesis no push lowers
@@ -589,27 +593,36 @@ searches with real costs, the parallel ones included, still use it.
 CLOSED is a dictionary from the generated states to their nodes, with no
 removal, since a search never forgets a state. In the default set, `NodeTable`
 is a hash table with *open addressing* and *linear probing*. Its places are an
-array of $m = 2^k$ cells, each holding the pointer to a node ($\mathrm{nil}$ in
-an empty place) and the 64-bit hash of its state; a state is looked for from
-its first place onward, along consecutive places taken modulo $m$, up to its
-place or an empty one ([Figure 3.5](03-data-structures.md#fig-3-5)). Two
+array of $m \ge 16$ cells (a power of 2, but for a table built for a known
+number of nodes, as we see below), each holding the pointer to a node
+($\mathrm{nil}$ in an empty place) and the 64-bit hash of its state; a state is
+looked for from its first place onward, along consecutive places taken modulo
+$m$, up to its place or an empty one
+([Figure 3.5](03-data-structures.md#fig-3-5)). Two
 choices make a probe "cheap". First, the hash is stored; hence, a probe
 compares two states only when their hashes are equal, and a growth moves the
 places without touching the nodes. Also, the places are consecutive in memory,
 and a probe sequence reads one or two lines of cache instead of following the
 pointers of a list.
 
-The first place of a hash $x$ in a table of $2^k$ places is
+The first place of a hash $x$ in a table of $m$ places is
 
 $$
-\left\lfloor \frac{(x \cdot M) \bmod 2^{64}}{2^{64 - k}} \right\rfloor ,
+\left\lfloor \frac{t \, m}{2^{32}} \right\rfloor ,
+\qquad t = \left\lfloor \frac{(x \cdot M) \bmod 2^{64}}{2^{32}}
+\right\rfloor ,
 \qquad M = \left\lfloor \frac{2^{64}}{\phi} \right\rfloor ,
 \qquad \phi = \frac{1 + \sqrt{5}}{2} ,
 $$
 
-i.e., the top $k$ bits of the product of $x$ by $M$, which is the
+i.e., $t$ is the top 32 bits of the product of $x$ by $M$, which is the
 multiplicative hashing of Knuth with the golden ratio (*Fibonacci hashing*, cf.
-section 6.4 of [[157]](Z-bibliography.md#ref-157)). Note that the low bits of
+section 6.4 of [[157]](Z-bibliography.md#ref-157)), and the product by $m$
+maps $t$ onto the places with no division. For $m = 2^k$ the table takes
+instead the top $k$ bits of the product of $x$ by $M$, which is the same place
+for $k \le 32$; a table built for a known number of nodes has as many places
+as they need (the `ExactSize` of ADS, since the next release), which need not
+be a power of 2. Note that the low bits of
 $x$ are often "regular": e.g., in a worker of HDA$^*$ all the states
 have the same $x \bmod p$, and a table that took the low $k$ bits of $x$ would
 use one place in $p$. Instead, the product spreads all the bits of $x$ into its
@@ -620,7 +633,7 @@ the places, $n$ the nodes stored).
 
 ```text
  1  function FIND-OR-INSERT(s, x, make)            ▷ x the hash of s
- 2     i ← the top k bits of (x · M) mod 2^64      ▷ m = 2^k
+ 2     i ← ⌊t m / 2^32⌋                             ▷ t as above
  3     while S[i].node ≠ nil do
  4        if S[i].hash = x and the state of S[i].node = s then
  5           return (S[i].node, false)
@@ -630,7 +643,7 @@ the places, $n$ the nodes stored).
  9     return (u, true)
 
  1  procedure GROW
- 2     T ← S;  m ← 2 m;  k ← k + 1;  S ← m empty places
+ 2     T ← S;  m ← the least power of 2 ≥ 3m/2;  S ← m empty places
  3     for each place (x, u) of T with u ≠ nil do
  4        i ← the first place of x
  5        while S[i].node ≠ nil do i ← (i + 1) mod m
@@ -640,8 +653,12 @@ the places, $n$ the nodes stored).
 As to the lookup without insertion, `find` is made of lines 2 to 6, with
 $\mathrm{nil}$ returned at the first empty place, and `prefetch( x )` issues a
 prefetch of the place of line 2. Thus, the table doubles when its load factor
-$\alpha = n / m$ would exceed $7/10$, and the insertion is done by the same
-probe that finds the state absent, with one inspection only.
+$\alpha = n / m$ would exceed $7/10$ (a table whose places are not a power of
+2 grows to the least power of 2 at least $3 m / 2$, and doubles from then on),
+and the insertion is done by the same probe that finds the state absent, with
+one inspection only. A growth holds the old places and the new ones at once,
+which a search that knows how many nodes it will store avoids through
+`expected_nodes` (Lemma 3.10).
 
 By default, however, `AStar` and `HDAStar` keep CLOSED in `IndexNodeTable`,
 the same table with places of 8 bytes instead of 16: a place
@@ -654,7 +671,7 @@ comparison of their states alone, a probe compares slightly more states, while
 the table takes half the memory and a line of cache holds 8 places instead of
 4. The places come from the `ZeroPageAllocator` of ADS, whose blocks are
 zeros as the system gives them (an empty place being the word 0), so that
-neither the table nor a doubling writes the empty places, and only the pages
+neither the table nor a growth writes the empty places, and only the pages
 that the probes touch are faulted in. Of course, at most $2^{32} - 1$ nodes can
 be stored, and past $2^{32}$ places the first places no longer cover the
 table; the places of 16 bytes stay available as `ClosedSlots::wide`, the last
@@ -673,7 +690,8 @@ $\mathrm{nil}$ exactly for the states not stored.
 hence, the places between the first place of a node and its place, all occupied
 when it was inserted, stay occupied. GROW reinserts the nodes by the same probe
 in an empty table, which gives the property again. Also, the load factor is at
-most $7/10$ after line 8, and at most $7/20$ after a doubling. Since $\alpha <
+most $7/10$ after line 8, at most $7/20$ after a doubling and at most $7/15$
+after a growth from places that are not a power of 2. Since $\alpha <
 1$, the table has an empty place, and the loop of line 3 ends. If $s$ is
 stored, its place is on the probe sequence from its first place before any
 empty place, and the loop meets it (the hash compared at line 4 is the one
@@ -681,20 +699,30 @@ stored with it); if $s$ is not stored, the loop reaches an empty place.
 $\square$
 
 <a id="lem-3-10"></a>**Lemma 3.10** (The size for $n$ nodes). A table built
-with `slots_for( n )` places, the least power of 2, at least 16, with
-$10 n \le 7 m$, holds $n$ nodes without growing.
+with `slots_for( n )` $= \max\{ 16 , \lceil 10 n / 7 \rceil \}$ places,
+the least $m \ge 16$ with $10 n \le 7 m$, holds $n$ nodes without growing,
+at the load factor $7/10$ (up to the rounding) when they are stored.
 
-*Proof.* The constructor takes the least power of 2 that is at least the
-given number (and at least 16), here `slots_for( n )`; hence, $7 m \ge
-10 n \ge 10 n'$ after each of the first $n$ insertions, $n'$ being the
-nodes stored, and the test of line 8 fails for each of them. $\square$
+*Proof.* The constructor takes the given number of places (at least 16), here
+`slots_for( n )`; hence, $7 m \ge 10 n \ge 10 n'$ after each of the first $n$
+insertions, $n'$ being the nodes stored, and the test of line 8 fails for
+each of them. $\square$
 
 `SearchOptions::expected_nodes` gives the number $n$ of nodes for which
-`AStar` builds its table with `slots_for( n )` places at the start of a search
-([§2.3](02-best-first.md#sec-2-3)); by Lemma 3.10, a search that stores at
-most that many nodes never grows its table. Otherwise, the table starts at
-1024 places. We recall the classical analysis of linear probing for the
-cost of a lookup.
+`AStar`, and each worker of `HDAStar`, builds its table with `slots_for( n )`
+places at the start of a search ([§2.3](02-best-first.md#sec-2-3)); by Lemma
+3.10, a search that stores at most that many nodes never grows its table,
+and hence never holds the places of two tables at once. Otherwise, the table
+starts at 1024 places and doubles. With a power of 2 of places (before the
+next release) the load of a table built for $n$ nodes is anywhere from $7/20$
+to $7/10$, and its places are up to twice those of Lemma 3.10. A table that
+grows by half its places instead of doubling holds $5 m / 2$ places at once
+instead of $3 m$, but its growths come at other numbers of nodes, and one
+late in a search may take more memory than a doubling made earlier, when the
+nodes were fewer: on the 100 instances of Korf of the 15-puzzle under a limit
+of 3.5 GB on the address space it gave no gain, which is why the tables grow
+by doubling. We recall the classical analysis of linear probing for the cost
+of a lookup.
 
 <a id="prop-3-11"></a>**Proposition 3.11** (The cost of CLOSED). With hash
 values independent and uniformly distributed, and a load factor $\alpha < 1$, a
@@ -702,7 +730,7 @@ successful lookup inspects about $\frac{1}{2}\bigl(1 + \frac{1}{1 -
 \alpha}\bigr)$ places on average and an unsuccessful one about
 $\frac{1}{2}\bigl(1 + \frac{1}{(1 - \alpha)^2}\bigr)$; with $\alpha \le 7/10$
 these are at most about 2.2 and 6.1 places. Without any hypothesis on the
-hashes, the doublings cost $O(1)$ amortized time per insertion, besides the
+hashes, the growths cost $O(1)$ amortized time per insertion, besides the
 probes of the reinsertions.
 
 *Proof.* The two averages are the classical results on linear probing
@@ -714,8 +742,9 @@ places, writes $2m$ empty ones and reinserts at most $\frac{7}{10} m +
 follows at least $\frac{7}{20} m$ insertions since the previous
 doubling, i.e., at least $\lfloor 7m/10 \rfloor - \lfloor 7m/20 \rfloor
 \ge 7m/20 - 1$ of them (and $\lfloor 7m/10 \rfloor - 1$ before the
-first one, from an empty table), to which its cost is charged, $O(1)$
-each for $m \ge 16$. $\square$
+first growth, from an empty table, which also bounds the growth of a table
+whose places are not a power of 2 to at most $3 m$ of them), to which its
+cost is charged, $O(1)$ each for $m \ge 16$. $\square$
 
 We remark that the hypothesis on the hashes is an assumption on the member
 `hash` of the domain, which the library does not check: a domain whose hashes
@@ -806,10 +835,13 @@ expansions, successors and duplicates (the case `layout` of the tester);
 the option `--layout wide` of AStarBench and of PDBBench runs it, and HDA$^*$
 with it on the C++ threads and the distribution Z.
 
-The nodes are allocated from an *arena* (`NodePool`): a block of $B =
-2^{16}$ nodes is taken from the system when the previous one is full,
-and a node is allocated by advancing an index in the block, without a
-call to the allocator ([Figure 3.6](03-data-structures.md#fig-3-6)).
+The nodes are allocated from an *arena* (`NodePool`): a block of $B$
+nodes is taken from the system when the previous one is full, and a node
+is allocated by advancing an index in the block, without a call to the
+allocator ([Figure 3.6](03-data-structures.md#fig-3-6)). In the default set
+$B = 2^{16}$ if the block takes less than 2 MB, and otherwise $B$ is the least
+power of 2 whose block takes 16 MB at least (since the next release; before,
+$B = 2^{16}$ always), for the reason given below.
 
 **Algorithm 3.6** (The allocation of a node from the arena).
 
@@ -837,7 +869,8 @@ until the end; hence, one can store pointers in CLOSED and OPEN, and neither
 moves a node. Also, the nodes made one after another are next to each other in
 memory, and the children of a node, which are made together, quite often share
 lines of cache; furthermore, a node costs no header of the allocator. With
-nodes of 32 bytes, a block is 2 MB, i.e., one huge page. Of course, the price
+nodes of 24 bytes a block is 1.5 MB, and with nodes of 32 bytes it is 16 MB,
+i.e., 8 huge pages. Of course, the price
 is that the nodes are freed only all together, at the end of the search, and
 that the arena does not reuse the nodes of the states that are closed "for
 good". In the set `std` the nodes are kept in a `std::deque`, whose
@@ -855,7 +888,18 @@ under the policy `madvise` it is only aligned, on pages of 4 KB. A
 structure whose places are reached in no useful order, as those of
 CLOSED by hashes, then misses the translation lookaside buffer once per
 2 MB instead of once per 4 KB page, and its memory is faulted in a huge
-page at a time.
+page at a time. The alignment and the rounding cost address space,
+though: an aligned block of $b$ bytes takes up to $b + 4$ MB of it
+(the C library maps a huge page more to align it, which no page of it
+touches), i.e., twice the memory of a block of 2 MB. A limit on the
+address space (`ulimit -v`) counts it, which is why a block of the arena
+that cannot stay below 2 MB takes 16 MB at least: the waste is then at most a
+quarter of the block, and an eighth when the block is a whole number of huge
+pages (as with nodes of 32 or 40 bytes). A block of 16 MB for nodes that
+would fit $2^{16}$ in less than 2 MB would instead add the waste that the
+standard allocator does not have: on the instances of Korf of the 15-puzzle,
+whose nodes take 24 bytes, it raised the peak of the address space by about
+4%.
 
 ![Figure 3.6. The arena of the nodes, in chunks: each node points to
 its parent (the arcs above), the places of CLOSED and the entries of
@@ -1224,8 +1268,8 @@ records satisfy `generated` $+ 1 =$ `stored` $+$ `duplicates`.
 $7/10$, compute the memory of CLOSED per node stored, and that of the nodes in
 the arena, for the 15-puzzle (a state of 8 bytes and integer costs); how much
 memory does a search that stores $10^8$ nodes need, without OPEN? How much
-does the power of 2 of `slots_for( n )` ([Lemma
-3.10](03-data-structures.md#lem-3-10)) add to $10 n / 7$ places, at worst?
+would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
+`slots_for( n )` ([Lemma 3.10](03-data-structures.md#lem-3-10)), at worst?
 
 <!-- the links to the sources, written by srclinks.py -->
 

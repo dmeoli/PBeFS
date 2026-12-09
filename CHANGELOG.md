@@ -192,6 +192,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reopened by a weighted A* with merge-and-shrink on them); the end of
   section 16.3 of the manual, the build options of the README and the
   references [226]-[230].
+- SearchStats::bytes_nodes, bytes_closed and bytes_open, the bytes of the
+  nodes, of the places of CLOSED and of OPEN at its largest, whose sum is
+  bytes, written by AStar and HDAStar and printed by AStarBench as its last
+  three columns (and in the headers of tools/bench/structures.sh and of the
+  campaign of tools/bench/sota); HDAStar builds the CLOSED of each worker
+  for SearchOptions::expected_nodes nodes, as AStar does; the cases
+  headroom (the three counters, the growth of CLOSED and its size for
+  expected_nodes, on Korf's instances and grids) and headroom-limit of the
+  tester, the latter also under ulimit -v 1600000 on Linux as the test
+  PBeFS.headroom-ulimit; sections 2.3 and 3.6 of the manual
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1437,6 +1447,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The transition systems of SASMergeAndShrink and their goal distances are
   LabelledTransitions and goal_distances() of CostPartitioning.h, with the
   same results.
+- the memory of the searches, with the same counts: with the structures
+  of ADS, CLOSED (NodeTable and IndexNodeTable) built for
+  SearchOptions::expected_nodes nodes has as many places as they need
+  (ADS::ExactSize), slots_for( n ) = max(16, ceil(10 n / 7)) instead of the
+  least power of 2 above 10 n / 7, i.e., the load 7 / 10 instead of
+  anywhere from 7 / 20 to 7 / 10, and past it grows to the least power of
+  2 at least 3 / 2 of its places; a table built with 1024 places, i.e.,
+  with no expected_nodes, is the same as before; the cells of the bucket
+  queue of OPEN lie in blocks of 2^16 that never move (ADS::BucketQueue),
+  and the chunks of NodePool whose 2^16 nodes would take 2 MB or more take
+  16 MB at least (a power of 2 of nodes), since the allocator of huge pages
+  adds up to a huge page of address space to each such chunk, which doubled
+  that of the nodes of 32 bytes and more under ulimit -v, while smaller
+  nodes keep chunks of 2^16; NodePool::bytes() counts the nodes allocated,
+  not their chunks, and the pool of Boost takes chunks of a fixed size. ADS
+  pinned at its feature/memory-headroom e9510df8; sections 3.3, 3.6 and 3.7
+  of the manual
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

@@ -1367,7 +1367,8 @@ int main( int argc , char * argv[] )
                  "open,status,cost,expanded,reexpanded,generated,duplicates,"
                  "sent,messages,stored,LB,CO,seconds,weight,bound,paths,"
                  "evaluated,iterations,LBstored,SO,estCO,estLB,sparsity,"
-                 "effesti,chosen,layout,bytes,sent_bytes" << std::endl;
+                 "effesti,chosen,layout,bytes,sent_bytes,bytes_nodes,"
+                 "bytes_closed,bytes_open" << std::endl;
    }
 
   if( d == "lpaworld" ) {

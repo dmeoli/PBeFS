@@ -15,7 +15,8 @@
 [`RubiksCube.h`][RubiksCube.h], [`TowersOfHanoi.h`][TowersOfHanoi.h]; the tests
 `pdb`, `pdb-search`, `tiles24` and `grid` of [`test/test.cpp`][test.cpp], and
 `permutation`, `abstraction`, `pancake`, `topspin`, `rubik`, `rubik-pdb`,
-`compressed-pdb` and `hanoi` of [`test/permutation.cpp`][permutation.cpp];
+`compressed-pdb`, `rubik-symmetry` and `hanoi` of
+[`test/permutation.cpp`][permutation.cpp];
 [`tools/PDBBench.cpp`][PDBBench.cpp] and [`tools/bench/pdb.sh`][pdb.sh]]
 
 We are concerned in this chapter with the heuristic $h$ that a domain
@@ -1749,7 +1750,7 @@ B >`, see the end of [§5.16](05-heuristics.md#sec-5-16) for the others). Its
 constructor takes the domain, the group, the objects of the pattern, the number
 of workers and a cache directory, builds the `PermutationSpace` from the
 domain, and obtains the table by `T::cached` with `abstract_distances` on the
-workers of an executor ([`PermutationPDB.h:455`][PermutationPDB.h:455]). The
+workers of an executor ([`PermutationPDB.h:467`][PermutationPDB.h:467]). The
 key of the file is the checksum of the groups of the puzzle, of the costs,
 permutations and turns of its moves in the group, of the goals of the group, of
 the group, of the objects of the pattern, of the name of the ranking and of
@@ -1762,7 +1763,29 @@ and `value( d , s )` that of a state of the domain, by `permutation_of`.
 `PermutationHeuristic< D , R , B , T >` is the maximum of several tables, or
 their sum when `additive` is true, which the constructor does not check against
 Proposition 5.20; it reads the state once per group and looks up each table of
-that group. Finally, `PDBDomain< D , H >` is the domain `D` with the heuristic
+that group. A table may also be looked up at a conjugate of the state (since
+the next release): a `PermutationLookup` names a table and a symmetry $S$ of
+the puzzle, given as a `PermutationMove` whose cost is not used, and its value
+is that of the table at $S^{-1} s S$, the products being those of the moves (a
+state is the element whose $\mathrm{from}[i]$ and $\mathrm{turn}[i]$ are the
+object at the position $i$ and its orientation, and $s M$ is the successor of
+$s$ by the move $M$). The constructor that takes the lookups checks that $S^{-1}
+M S$ is a move of the cost of $M$ for every move $M$, and that $S^{-1} g S$ is a
+goal for every goal $g$, and throws `std::invalid_argument` otherwise. Then
+conjugation by $S$, which is injective, permutes the finitely many moves and
+goals, and it maps the successor $s M$ of $s$ to the successor $(S^{-1} s
+S)(S^{-1} M S)$ of the conjugate by a move of the same cost; it is thus an
+automorphism of the state space, which keeps the distance to the goals. The
+lookup is therefore the table of another pattern, that of the objects which $S$
+maps onto the pattern of the table, and the maximum of the lookups is admissible
+and consistent by Proposition 5.19; with the residues of the end of
+[§5.16](05-heuristics.md#sec-5-16), the conjugates of a state and of its
+successor are equal or joined by an edge of cost 1 of the abstract space of the
+table, which is all that Proposition 5.25 needs. Without lookups each table is
+looked up once, at the state; with them, the values of `values()` and `next()`
+are those of the lookups, in their order, a lookup at a conjugate costs $O(n)$
+more operations for the group, and an additive heuristic refuses a table looked
+up twice or at a conjugate. Finally, `PDBDomain< D , H >` is the domain `D` with the heuristic
 $\max\{h_D(s), H(s)\}$ for a callable `H` of the states (such as a
 `PermutationHeuristic` or the `HanoiPDB` of
 [§5.16](05-heuristics.md#sec-5-16)). It forwards the members of `D`, and
@@ -1823,6 +1846,9 @@ class PermutationHeuristic {
  using PDB = PermutationPDB< R , B , T >;
  PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
                        bool additive = false );
+ PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
+                       std::vector< PermutationLookup > lookups ,
+                       bool additive = false );
  template< unsigned B2 >
  explicit PermutationHeuristic( const PermutationHeuristic< D , R , B2 > & h );
  [[nodiscard]] unsigned operator()( const typename D::state_type & s ) const;
@@ -1830,6 +1856,13 @@ class PermutationHeuristic {
  void next( const std::uint8_t * v , const typename D::state_type & t ,
             std::uint8_t * w ) const requires( T::relative );
  [[nodiscard]] unsigned combine( const std::uint8_t * v ) const noexcept;
+ [[nodiscard]] const std::vector< PermutationLookup > & lookups( void )
+  const noexcept;
+ };
+
+struct PermutationLookup {
+ std::size_t table = 0;
+ PermutationMove symmetry;
  };
 
 template< Domain D , class H >
@@ -1975,6 +2008,12 @@ the three take 86667840 bytes, about 83 MiB. By default, the sets of edges are
 UR, UF, UL, UB, FR, FL and DR, DF, DL, DB, BL, BR unless given to the
 constructor, two sets that the half turn about the axis of the faces L and R
 maps into each other; thus, their tables have the same distribution of values.
+In fact the table of the second set is that of the first at the conjugate of
+the state by the half turn, and when the second set is the image of the first
+it is not built (since the next release): the first is looked up at that
+conjugate, as Breyer and Korf [[25]](Z-bibliography.md#ref-25) do with their
+sets of 8 edges, and the two tables take 65378880 bytes, with the same values
+and the same searches.
 The sum of the tables is not admissible, since a quarter turn moves 4 corners
 and 4 edges (Proposition 5.20 does not apply), and the heuristic is their
 maximum, consistent by [Proposition 5.19](05-heuristics.md#prop-5-19). Since
@@ -1990,6 +2029,30 @@ order of the positions gives the means 7.619 and 7.626 instead. The test
 and the parallel IDA$^*$ against IDA$^*$ without tables on random walks of 5
 moves.
 
+`RubiksCube::symmetries()` (since the next release) gives six rotations of the
+cube as symmetries of the puzzle, those that take the faces D, U, B, F, R and L to the place of D (the
+identity, the half turn about the axis of L and R, its quarter turns and the
+quarter turns about the axis of F and B): each moves the cubie at a position to
+the image of the position, with the turn that keeps the orientations of
+Kociemba, and conjugates each face turn into a turn of the same amount of the
+image face. The 8 edges of the first set of `edge_sets( 8 )` are those off D,
+and the table of this set at the conjugate by the $i$-th rotation is that of
+the 8 edges off the $i$-th face; with `lookups = 6` the heuristic is the maximum
+of the corners and of these six lookups of one table of edges, 7 values in all.
+The corners need no further lookup: a rotation maps the group of the corners
+onto itself, and its conjugation, an automorphism of the abstract space of the
+corners that fixes its goal, keeps their distance. The same holds for a rotation
+about the axis of U and D, which maps the edges off D onto themselves; thus, the
+six lookups are all the distinct values that the rotations give with one table
+of 8 edges (the reflections, which reverse the orientations of the corners, map
+the edges off a face onto the edges off a face, and would give no other value).
+The test `rubik-symmetry` checks the sets, a table of 4 edges at each conjugate
+against the table of the image of its set on random walks, IDA$^*$ with 7
+lookups optimal and with the same counts modulo 3, and the refusal of what is
+not a symmetry; `rubik-pdb` checks, on the tables of Korf, the conjugate by the
+half turn against the table of the second set, and the corners at the six
+conjugates.
+
 ```cpp
 template< class T = AbstractionTable< 4 > >
 class BasicRubikPDBHeuristic
@@ -2001,7 +2064,8 @@ class BasicRubikPDBHeuristic
                                   const std::vector< std::uint8_t > & edges_a
                                   = { 0 , 1 , 2 , 3 , 8 , 9 } ,
                                   const std::vector< std::uint8_t > & edges_b
-                                  = { 4 , 5 , 6 , 7 , 10 , 11 } );
+                                  = { 4 , 5 , 6 , 7 , 10 , 11 } ,
+                                  unsigned lookups = 2 );
  template< class U >
  explicit BasicRubikPDBHeuristic( const BasicRubikPDBHeuristic< U > & h );
  };
@@ -2010,12 +2074,18 @@ using RubikPDBHeuristic = BasicRubikPDBHeuristic<>;
 ```
 
 `BasicRubikPDBHeuristic< T >` stores the same tables by `T`
-(e.g., `Mod3Table`), and converts those of `RubikPDBHeuristic`.
+(e.g., `Mod3Table`), and converts those of `RubikPDBHeuristic` with their
+lookups; with a compressed `T`, a lookup at a conjugate is the least value of a
+group of ranks of the first set, which is admissible but not the entry of a
+table of the second set compressed by itself.
 `RubiksCube::edge_sets( k )` gives the two sets of $k$ edges (1 to 8) of
 the tables of the edges, the first $k$ of UR, UF, UL, UB, FR, FL, BL, BR
 and their images by the half turn about the axis of L and R, so that the
 two tables have the same values; `PDBBench --edges` and the notebook
-search-rubik take their tables from it.
+search-rubik take their tables from it. `PDBBench --puzzle rubik` looks up
+the second set at the conjugate with the exact encodings and builds its table
+with `min` (whose entries are not those of a conjugate), and `--lookups 6`
+takes the six rotations in every encoding.
 
 ### The additive tables of the Towers of Hanoi
 
@@ -2152,8 +2222,9 @@ of each table at the child the value of the child cannot be told in
 general, since the table that attains the maximum may change along the
 move and the value of each of the others is not known. `RelativePDBDomain<
 D , H , K >` therefore keeps in its states, of type `RelativeState< S , K
->`, the value of each table besides the state of `D`, one byte per table
-for at most $K$ tables; the values of the start are found by the
+>`, the value of each lookup of `H` besides the state of `D`, one byte per
+lookup for at most $K$ lookups (one per table, unless `H` has lookups at
+conjugates); the values of the start are found by the
 descent, those of a successor by Algorithm 5.10 (whose line 4 is
 `relative_step()`), i.e., at the cost of one
 lookup per table as with the tables of the distances, and the heuristic
@@ -2192,8 +2263,8 @@ The tests check Proposition 5.26 by the counts themselves: on the
 pancakes, the burned pancakes, TopSpin (whose goals are several) and
 small tables of the cube, the counts of IDA$^*$ and A$^*$ with the
 residues equal those with the distances, and, in an optimized build, the
-same holds for the three tables of Korf, which take 34667136 bytes
-modulo 3 against 86667840 in nibbles. Of course, a state of `RelativePDBDomain`
+same holds for the tables of Korf, which take 26151552 bytes
+modulo 3 against 65378880 in nibbles. Of course, a state of `RelativePDBDomain`
 is $K$ bytes larger, which matters for A$^*$ and HDA$^*$ (whose nodes
 store it) and hardly at all for IDA$^*$ (cf. [Chapter
 4](04-memory-bounded.md#ch-4)).
@@ -2377,9 +2448,10 @@ and their compression by division are those of Breyer and Korf
 [[24]](Z-bibliography.md#ref-24). Breyer and Korf (tables 3 and 4, p. 43)
 solved the ten instances of Korf with the corners and two sets of 7 edges, and
 then of 8 edges, the latter stored once and looked up a second time through a
-symmetry of the cube; the library stores both sets, and it has neither that
-symmetric lookup nor the compression by the remainder (MOD) of Felner et al.,
-which on TopSpin did better than the division (their tables 8 and 9).
+symmetry of the cube; the library does the same, and takes also the other
+rotations of [§5.16](05-heuristics.md#sec-5-16), but it does not have the
+compression by the remainder (MOD) of Felner et al., which on TopSpin did
+better than the division (their tables 8 and 9).
 
 ## 5.19 Exercises {#sec-5-19}
 
@@ -2582,7 +2654,7 @@ reversible, and the least distance of each group of the compressed tables.
 [permutation.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/permutation.cpp
 [Permutation.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Permutation.h
 [PermutationPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h
-[PermutationPDB.h:455]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L455
+[PermutationPDB.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L467
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h

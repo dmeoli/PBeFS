@@ -55,22 +55,36 @@
  *                objects in reverse order                  (0)
  *     --bound    <the last bound of the mode iter>         (0)
  *     --jobs     <instances of rubik solved at once>       (1)
+ *     --lookups  2 | 6  the lookups of the edges of rubik     (2)
+ *     --lazy     0 | 1  count the lookups of a lazy maximum (0)
  *
  * With --puzzle rubik the heuristic is the maximum of the tables of the 8
  * corners and of two sets of --edges edges (the second the image of the
  * first by the half turn about the axis of L and R), built with 4 bits
  * per entry and then stored by --enc: nibble, byte, mod3 (with
  * RelativePDBDomain) or min with --compress 2, 4 or 8 (the least value of
- * each group of ranks); the instances are the scrambles of --file, or
- * --count random walks of --walk moves (20). The mode table prints each
- * table (its group, objects, entries, bytes, mean and largest value), the
- * heuristic of each instance and its mean on --samples random walks of
- * 100 moves; the mode search runs IDA* on each instance, and the mode
- * iter each iteration of IDA* alone, from the heuristic of the start to
- * --bound, stopping at the first that finds a goal; each line has the
- * instance, --edges, --enc, --compress, --twin, the bytes of the tables,
- * the heuristic of the start, the bound (-1 for IDA*), the status, the
- * cost and the nodes expanded and generated, and no time.
+ * each group of ranks). With nibble, byte and mod3 the table of the
+ * second set is not built: that of the first is looked up at the
+ * conjugate of the state by the half turn, which gives the same values
+ * [see BasicRubikPDBHeuristic]; with min both are built, since the least
+ * values of the groups of ranks of the two sets differ. With --lookups 6
+ * the table of the first set is looked up at the conjugates by the six
+ * rotations of RubiksCube::symmetries(), in every encoding (with min,
+ * the second table is then not built either). The instances are the
+ * scrambles of --file, or --count random walks of --walk moves (20). The
+ * mode table prints each table (its group, objects, entries, bytes, mean
+ * and largest value), the number of the lookups, the heuristic of each
+ * instance and its mean on --samples random walks of 100 moves; the mode
+ * search runs IDA* on each instance, and the mode iter each iteration of
+ * IDA* alone, from the heuristic of the start to --bound, stopping at the
+ * first that finds a goal; each line has the instance, --edges, --enc,
+ * --compress, --twin, the bytes of the tables, the heuristic of the
+ * start, the bound (-1 for IDA*), the status, the cost, the nodes
+ * expanded and generated, the lookups per node and, with --lazy 1 (which
+ * needs mod3), the lookups that a maximum evaluated lazily would make in
+ * all, i.e., at each generated node those up to the first whose value
+ * exceeds the bound less g, or all of them (-1 without --lazy 1), and no
+ * time.
  *
  * The partition 6666 is that of the 24-puzzle, the others those of the
  * 15-puzzle; on the 24-puzzle the search of Korf and Felner is IDA*, since
@@ -115,6 +129,8 @@
 #include <string>
 
 #include <thread>
+
+#include <type_traits>
 
 #include <utility>
 
@@ -164,7 +180,8 @@ static std::map< std::string , std::string > opt = {
  { "samples" , "1000000" } , { "repeat" , "1" } , { "limit" , "0" } ,
  { "edges" , "6" } , { "twin" , "0" } , { "bound" , "0" } , { "jobs" , "1" } ,
  { "dive" , "1" } , { "dir" , "" } , { "dist" , "Z" } ,
- { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } };
+ { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } ,
+ { "lookups" , "2" } , { "lazy" , "0" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -613,9 +630,19 @@ static void run( void )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// true if the second set of edges of the cube is looked up in the table of
+// the first: with nibble, byte and mod3, or with --lookups 6
+
+static bool rubik_conjugate( void )
+{
+ return( ( opt[ "enc" ] != "min" ) || ( opt[ "lookups" ] == "6" ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the objects of the tables of the cube: the 8 corners and two sets of
 // --edges edges, the second the image of the first by the half turn about
-// the axis of L and R, each also reversed if --twin 1
+// the axis of L and R (unless rubik_conjugate()), each also reversed if
+// --twin 1
 
 static std::vector< std::pair< unsigned , std::vector< std::uint8_t > > >
  rubik_patterns( void )
@@ -625,11 +652,40 @@ static std::vector< std::pair< unsigned , std::vector< std::uint8_t > > >
   throw( std::invalid_argument( "--edges is 1 to 8" ) );
  const auto [ e , f ] = RubiksCube::edge_sets( unsigned( k ) );
  std::vector< std::pair< unsigned , std::vector< std::uint8_t > > > v = {
-  { 0 , { 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } } , { 1 , e } , { 1 , f } };
+  { 0 , { 0 , 1 , 2 , 3 , 4 , 5 , 6 , 7 } } , { 1 , e } };
+ if( ! rubik_conjugate() )
+  v.emplace_back( 1 , f );
  if( opt[ "twin" ] == "1" )
-  for( std::size_t i = 0 ; i < 3 ; ++i )
+  for( std::size_t i = 0 , n = v.size() ; i < n ; ++i )
    v.emplace_back( v[ i ].first , std::vector< std::uint8_t >(
                     v[ i ].second.rbegin() , v[ i ].second.rend() ) );
+ return( v );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the lookups of the tables of rubik_patterns(): the corners, the first set
+// of edges and either the second or the first at the conjugates by the
+// rotations 1 to --lookups - 1 of RubiksCube::symmetries(), twice if
+// --twin 1
+
+static std::vector< PermutationLookup > rubik_lookups( void )
+{
+ const int n = std::stoi( opt[ "lookups" ] );
+ if( ( n != 2 ) && ( n != 6 ) )
+  throw( std::invalid_argument( "--lookups is 2 or 6" ) );
+ const bool conj = rubik_conjugate();
+ const std::size_t t = conj ? 2 : 3;
+ std::vector< PermutationLookup > v;
+ for( std::size_t b = 0 ; b < ( opt[ "twin" ] == "1" ? 2u : 1u ) ; ++b ) {
+  v.push_back( PermutationLookup{ b * t , {} } );
+  v.push_back( PermutationLookup{ b * t + 1 , {} } );
+  if( ! conj )
+   v.push_back( PermutationLookup{ b * t + 2 , {} } );
+  else
+   for( int i = 1 ; i < n ; ++i )
+    v.push_back( PermutationLookup{ b * t + 1 ,
+                                    RubiksCube::symmetries()[ i ] } );
+  }
  return( v );
  }
 
@@ -652,8 +708,8 @@ static double rubik_mean( const T & t , unsigned * top )
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the mode table on the cube: each table, its entries, bytes, mean and
 // largest value (those of the source for the residues, which are the
-// same), the bytes in all, the heuristic of the instances and its mean on
-// --samples random walks of 100 moves
+// same), the bytes in all, the number of the lookups, the heuristic of the
+// instances and its mean on --samples random walks of 100 moves
 
 template< class H , class S >
 static void rubik_table( const H & h , const S & src ,
@@ -681,6 +737,7 @@ static void rubik_table( const H & h , const S & src ,
             << top << std::endl;
   }
  std::cout << "bytes," << h.bytes() << std::endl;
+ std::cout << "lookups," << h.lookups().size() << std::endl;
  int sum = 0;
  for( int id : parse_ids( opt[ "ids" ] , int( v.size() ) ) ) {
   const unsigned x = value( v.at( std::size_t( id - 1 ) ) );
@@ -696,28 +753,74 @@ static void rubik_table( const H & h , const S & src ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the observer of --lazy 1: the lookups that a maximum evaluated lazily
+// would make at each generated node, i.e., those up to the first whose
+// value, kept in the state, exceeds the bound less g, or all of them
+
+struct LazyLookups : NullObserver {
+ std::size_t n = 0;                             ///< the lookups per node
+ int bound = 0;                                 ///< the bound
+ std::uint64_t count = 0;                       ///< the lookups in all
+
+ template< class C >
+ void on_threshold( unsigned , C b ) noexcept { bound = int( b ); }
+
+ template< class S , class C >
+ void on_generate( unsigned , const S & v , const S * , C g , C ) noexcept {
+  for( std::size_t j = 0 ; j < n ; ++j ) {
+   ++count;
+   if( int( v.h[ j ] ) > bound - int( g ) )
+    break;
+   }
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the modes search and iter on the cube d with the heuristic of the
-// domain e: IDA*, or each iteration from the heuristic of the start to
-// --bound alone (a complete one if it finds no goal), one line each
+// domain e, of n lookups: IDA*, or each iteration from the heuristic of
+// the start to --bound alone (a complete one if it finds no goal), one
+// line each
 
 template< class E >
-static std::string rubik_runs( int id , const E & e , std::size_t bytes )
+static std::string rubik_runs( int id , const E & e , std::size_t bytes ,
+                               std::size_t n )
 {
  std::ostringstream os;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" };
  const auto h0 = e.heuristic( e.initial_state() );
+ const bool lazy = opt[ "lazy" ] == "1";
+ LazyLookups obs;
+ obs.n = n;
  const auto line = [ & ]( int bound , const auto & s ) {
   os << id << ',' << opt[ "edges" ] << ',' << opt[ "enc" ] << ','
      << opt[ "compress" ] << ',' << opt[ "twin" ] << ',' << bytes << ','
      << h0 << ',' << bound << ',' << status[ int( s.status ) ] << ','
      << ( s.solved() ? s.cost : -1 ) << ',' << s.stats.expanded << ','
-     << s.stats.generated << '\n';
+     << s.stats.generated << ',' << n << ',';
+  if( lazy )
+   os << obs.count;
+  else
+   os << -1;
+  os << '\n';
+  };
+ const auto run = [ & ]( auto && search ) {
+  obs.count = 0;
+  if constexpr( requires { e.initial_state().h; } )
+   if( lazy ) {
+    IDAStar< E , LazyLookups > a( e );
+    a.set_observer( obs );
+    return( search( a ) );
+    }
+  return( search( IDAStar< E >( e ) ) );
   };
  if( opt[ "mode" ] == "search" )
-  line( -1 , idastar( e ) );
+  line( -1 , run( []( const auto & a ) { return( a.solve() ); } ) );
  else
   for( int b = h0 ; b <= std::stoi( opt[ "bound" ] ) ; ++b ) {
-   const auto s = cost_bounded_dfs( e , b );
+   const auto s = run( [ b ]( const auto & a ) {
+    using A = std::remove_cvref_t< decltype( a ) >;
+    return( a.solve( typename A::Cost( b ) ) );
+    } );
    line( b , s );
    if( s.solved() )
     break;
@@ -736,7 +839,9 @@ static void rubik_with( const RubiksCube & c , const S & src ,
  std::vector< typename H::PDB > t;
  for( const auto & p : src.pdbs() )
   t.emplace_back( p );
- const H h( c , std::move( t ) );
+ const H h( c , std::move( t ) , src.lookups() );
+ if( ( opt[ "lazy" ] == "1" ) && ! T::relative )
+  throw( std::invalid_argument( "--lazy 1 needs --enc mod3" ) );
  if( opt[ "mode" ] == "table" ) {
   rubik_table( h , src , v );
   return;
@@ -750,13 +855,20 @@ static void rubik_with( const RubiksCube & c , const S & src ,
   for( std::size_t i ; ( i = next.fetch_add( 1 ) ) < ids.size() ; ) {
    const RubiksCube d( v.at( std::size_t( ids[ i ] - 1 ) ) );
    std::string s;
-   if constexpr( T::relative )
-    s = rubik_runs( ids[ i ] , RelativePDBDomain< RubiksCube , H , 6 >( d ,
-                                                                       h ) ,
-                    h.bytes() );
+   const std::size_t n = h.lookups().size();
+   if constexpr( T::relative ) {
+    if( n <= 6 )
+     s = rubik_runs( ids[ i ] , RelativePDBDomain< RubiksCube , H , 6 >( d ,
+                                                                        h ) ,
+                     h.bytes() , n );
+    else
+     s = rubik_runs( ids[ i ] , RelativePDBDomain< RubiksCube , H , 14 >( d ,
+                                                                         h ) ,
+                     h.bytes() , n );
+    }
    else
     s = rubik_runs( ids[ i ] , PDBDomain< RubiksCube , H >( d , h ) ,
-                    h.bytes() );
+                    h.bytes() , n );
    const std::lock_guard< std::mutex > g( out );
    std::cout << s << std::flush;
    }
@@ -793,9 +905,8 @@ static void rubik( void )
  for( const auto & [ g , o ] : rubik_patterns() )
   p.emplace_back( c , g , o , unsigned( std::stoul( opt[ "build" ] ) ) ,
                   opt[ "cache" ] );
- const PermutationHeuristic< RubiksCube , LexRanking , 4 > src( c ,
-                                                                std::move( p )
-                                                                );
+ const PermutationHeuristic< RubiksCube , LexRanking , 4 > src(
+  c , std::move( p ) , rubik_lookups() );
  const std::string & e = opt[ "enc" ];
  const unsigned k = unsigned( std::stoul( opt[ "compress" ] ) );
  if( ( e == "nibble" ) && ( k == 1 ) )
@@ -842,7 +953,7 @@ int main( int argc , char * argv[] )
   if( opt[ "puzzle" ] == "rubik" ) {
    if( header && ( opt[ "mode" ] != "table" ) )
     std::cout << "instance,edges,enc,compress,twin,bytes,h0,bound,status,"
-                 "cost,expanded,generated" << std::endl;
+                 "cost,expanded,generated,lookups,lazy" << std::endl;
    rubik();
    return( 0 );
    }

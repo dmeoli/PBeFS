@@ -95,6 +95,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SafePBNF and HDAStar; the option --syncstats of AStarBench, which prints
   them on stderr
 
+- PermutationLookup, a table of a PermutationHeuristic looked up at the
+  conjugate of the state by a symmetry S of the puzzle: the constructor of
+  PermutationHeuristic that takes the lookups checks that S
+  conjugates every move into a move of the same cost and every goal into a
+  goal (an automorphism of the state space, so that each lookup is the
+  table of another pattern, admissible, consistent and valid with the
+  residues modulo 3), lookups(), and RelativePDBDomain bounding the lookups
+  by K; RubiksCube::symmetries(), the six rotations that take each face to
+  the place of D, by which one table of the 8 edges off D gives those off
+  each face; the parameter lookups (2 or 6) of BasicRubikPDBHeuristic; the
+  options --lookups 2 | 6 and --lazy 0 | 1 of PDBBench --puzzle rubik, the
+  latter counting the lookups that a maximum evaluated lazily, up to the
+  first value above the bound less g, would make, and the columns lookups
+  and lazy of its lines; the case rubik-symmetry of the tester; sections
+  5.15, 5.16 and 5.18 of the manual
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1323,6 +1338,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   FREE waking all the sleepers; sections 11.5 to 11.7 of the manual and
   the pseudocode of SafePBNF.h, with Propositions 11.10 and 11.17 (iii)
   proved again for the chain of wake-ups
+- RubikPDBHeuristic and BasicRubikPDBHeuristic, PDBBench --puzzle rubik
+  with nibble, byte and mod3, and the cube of the Python package do not
+  build the table of the second set of edges when it is the image of the
+  first by the half turn about the axis of L and R: the first is looked up
+  at the conjugate by the half turn, with the same values and counts in
+  half the memory of the edges (65378880 bytes for the tables of Korf
+  instead of 86667840, 2.6 GB less with two sets of 8 edges in 4 bits);
+  PDBBench with min still builds both tables, whose compressed entries
+  differ
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

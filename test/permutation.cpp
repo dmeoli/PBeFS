@@ -559,7 +559,9 @@ static bool least_ok( const P & p , const Q & c )
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the tables of Korf (1997) for Rubik's cube: their sizes, largest values
 // and means, against those of his paper (88179840 entries of mean 8.764
-// and largest value 11; 42577920 of mean 7.668 and largest 10)
+// and largest value 11; 42577920 of mean 7.668 and largest 10), the table
+// of the second set of edges equal to that of the first at the conjugate
+// by the half turn, and the corners equal at the conjugates
 
 void test_rubik_pdb( const std::string & data )
 {
@@ -570,11 +572,16 @@ void test_rubik_pdb( const std::string & data )
  #endif
  const RubiksCube c;
  const RubikPDBHeuristic h( c );
+ const PermutationPDB< LexRanking , 4 > second( c , 1 , { 4 , 5 , 6 , 7 ,
+                                                          10 , 11 } );
+ check( ( h.pdbs().size() == 2 ) && ( h.lookups().size() == 3 ) ,
+        "the tables of Korf: two tables, three lookups" );
  const std::uint64_t size[] = { 88179840 , 42577920 , 42577920 };
  const unsigned top[] = { 11 , 10 , 10 };
  const double mean[] = { 8.764 , 7.668 , 7.668 };
  for( std::size_t i = 0 ; i < 3 ; ++i ) {
-  const auto hist = h.pdbs()[ i ].table().histogram();
+  const auto & tab = i < 2 ? h.pdbs()[ i ].table() : second.table();
+  const auto hist = tab.histogram();
   double sum = 0;
   unsigned largest = 0;
   for( std::size_t x = 0 ; x < hist.size() ; ++x )
@@ -584,11 +591,35 @@ void test_rubik_pdb( const std::string & data )
     }
   const double m = sum / double( size[ i ] );
   std::ostringstream os;
-  os << "the table " << i << " of Korf: " << h.pdbs()[ i ].table().size()
+  os << "the table " << i << " of Korf: " << tab.size()
      << " entries, largest " << largest << ", mean " << m;
-  check( ( h.pdbs()[ i ].table().size() == size[ i ] ) &&
+  check( ( tab.size() == size[ i ] ) &&
          ( largest == top[ i ] ) && ( std::abs( m - mean[ i ] ) < 5e-4 ) ,
          os.str() );
+  }
+ {
+  const PermutationHeuristic< RubiksCube , LexRanking , 4 > three(
+   c , { h.pdbs()[ 0 ] , h.pdbs()[ 1 ] , second } );
+  std::vector< PermutationLookup > l;
+  for( const auto & x : RubiksCube::symmetries() )
+   l.push_back( PermutationLookup{ 0 , x } );
+  const PermutationHeuristic< RubiksCube , LexRanking , 4 > corners(
+   c , { h.pdbs()[ 0 ] } , l );
+  bool same = true , fixed = true;
+  for( std::uint64_t seed = 1 ; seed <= 100000 ; ++seed ) {
+   const auto s = RubiksCube::random_walk( 30 , seed );
+   std::uint8_t v[ 3 ] , w[ 3 ] , u[ 6 ];
+   h.values( s , v );
+   three.values( s , w );
+   corners.values( s , u );
+   same = same && std::equal( v , v + 3 , w );
+   for( unsigned i = 1 ; i < 6 ; ++i )
+    fixed = fixed && ( u[ i ] == u[ 0 ] );
+   }
+  check( same , "the table of the second set of edges is that of the first "
+         "at the conjugate by the half turn, on 100000 random walks" );
+  check( fixed , "the table of the corners is the same at the conjugates "
+         "by the six rotations, on 100000 random walks" );
   }
  for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
   const RubiksCube d( RubiksCube::random_walk( 10 , seed ) );
@@ -607,7 +638,7 @@ void test_rubik_pdb( const std::string & data )
  using M = BasicRubikPDBHeuristic< Mod3Table >;
  const M m( h );
  bool ok = true;
- for( std::size_t i = 0 ; i < 3 ; ++i ) {
+ for( std::size_t i = 0 ; i < 2 ; ++i ) {
   const auto & p = h.pdbs()[ i ];
   const auto & q = m.pdbs()[ i ];
   for( std::uint64_t r = 0 ; r < p.table().size() ; ++r )
@@ -616,8 +647,8 @@ void test_rubik_pdb( const std::string & data )
    ok = ok && ( relative_value( q.space() , q.table() , r ) ==
                 p.table()[ r ] );
   }
- check( ok && ( h.bytes() == 86667840 ) && ( m.bytes() == 34667136 ) ,
-        "the tables of Korf modulo 3, 34667136 bytes against 86667840: "
+ check( ok && ( h.bytes() == 65378880 ) && ( m.bytes() == 26151552 ) ,
+        "the tables of Korf modulo 3, 26151552 bytes against 65378880: "
         "every residue, and the values from the residues alone" );
  std::ifstream in( data + "/rubik/korf10.txt" );
  int n = 0 , sum = 0;
@@ -660,7 +691,7 @@ void test_rubik_pdb( const std::string & data )
    x += double( v ) * double( hist[ v ] );
   return( x / double( t.size() ) );
   };
- for( std::size_t i = 0 ; i < 3 ; ++i ) {
+ for( std::size_t i = 0 ; i < 2 ; ++i ) {
   std::ostringstream os;
   os << "the table " << i << " of Korf compressed by 2, 4 and 8: the least "
      << "value of each group, the means " << avg( c2.pdbs()[ i ].table() )
@@ -670,8 +701,8 @@ void test_rubik_pdb( const std::string & data )
          least_ok< 4 >( h.pdbs()[ i ] , c4.pdbs()[ i ] ) &&
          least_ok< 8 >( h.pdbs()[ i ] , c8.pdbs()[ i ] ) , os.str() );
   }
- check( ( c2.bytes() == 86667840 / 2 ) && ( c4.bytes() == 86667840 / 4 ) &&
-        ( c8.bytes() == 86667840 / 8 ) ,
+ check( ( c2.bytes() == 65378880 / 2 ) && ( c4.bytes() == 65378880 / 4 ) &&
+        ( c8.bytes() == 65378880 / 8 ) ,
         "the tables of Korf compressed by 2, 4 and 8, in bytes" );
  for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
   const RubiksCube d( RubiksCube::random_walk( 10 , seed ) );
@@ -1026,6 +1057,118 @@ void test_compressed_pdb( const std::string & )
        ( g1.table()[ r ] == g2.table()[ r ] );
  check( ok , "the residues and a compressed table in the cache, read back" );
  std::filesystem::remove_all( dir );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the lookups of the tables of the cube at the conjugates by its rotations:
+// the sets of edges that the rotations give, a table of 4 edges at each
+// conjugate against the table of its image, the same counts with the
+// residues, and the refusals of what is not a symmetry
+
+void test_rubik_symmetry( const std::string & )
+{
+ const RubiksCube c;
+ const auto & sym = RubiksCube::symmetries();
+ using H4 = PermutationHeuristic< RubiksCube , LexRanking , 4 >;
+ using P4 = H4::PDB;
+
+ // the 8 edges off D go to the 8 edges off D, U, B, F, R and L, and the
+ // half turn maps the first set of edge_sets( k ) onto the second
+ const std::vector< std::uint8_t > off[ 6 ] = {
+  { 0 , 1 , 2 , 3 , 8 , 9 , 10 , 11 } , { 4 , 5 , 6 , 7 , 8 , 9 , 10 , 11 } ,
+  { 0 , 1 , 2 , 4 , 5 , 6 , 8 , 9 } , { 0 , 2 , 3 , 4 , 6 , 7 , 10 , 11 } ,
+  { 1 , 2 , 3 , 5 , 6 , 7 , 9 , 10 } , { 0 , 1 , 3 , 4 , 5 , 7 , 8 , 11 } };
+ bool ok = sym.size() == 6;
+ for( std::size_t i = 0 ; ok && ( i < 6 ) ; ++i ) {
+  std::vector< std::uint8_t > b;
+  for( std::uint8_t x : RubiksCube::edge_sets( 8 ).first )
+   b.push_back( sym[ i ].from[ 1 ][ x ] );
+  std::sort( b.begin() , b.end() );
+  ok = b == off[ i ];
+  }
+ for( unsigned k = 1 ; ok && ( k <= 8 ) ; ++k ) {
+  const auto [ e , f ] = RubiksCube::edge_sets( k );
+  for( std::size_t j = 0 ; j < k ; ++j )
+   ok = ok && ( sym[ 1 ].from[ 1 ][ e[ j ] ] == f[ j ] );
+  }
+ check( ok , "the rotations of the cube map the edges off D onto those off "
+        "each face, and the half turn the sets of edge_sets()" );
+
+ // the table of UR, UF, UL, UB at the conjugate by each rotation, against
+ // the table of the image of the set
+ const std::vector< std::uint8_t > a{ 0 , 1 , 2 , 3 };
+ std::vector< P4 > images;
+ std::vector< PermutationLookup > l;
+ for( std::size_t i = 0 ; i < 6 ; ++i ) {
+  std::vector< std::uint8_t > b;
+  for( std::uint8_t x : a )
+   b.push_back( sym[ i ].from[ 1 ][ x ] );
+  images.emplace_back( c , 1 , b , 0 );
+  l.push_back( PermutationLookup{ 0 , sym[ i ] } );
+  }
+ const H4 sep( c , images );
+ const H4 conj( c , { images[ 0 ] } , l );
+ ok = conj.lookups().size() == 6;
+ for( std::uint64_t seed = 1 ; seed <= 2000 ; ++seed ) {
+  const auto s = RubiksCube::random_walk( 30 , seed );
+  std::uint8_t v[ 6 ] , w[ 6 ];
+  sep.values( s , v );
+  conj.values( s , w );
+  ok = ok && std::equal( v , v + 6 , w ) && ( sep( s ) == conj( s ) );
+  }
+ check( ok , "a table of 4 edges at the conjugate by each rotation is the "
+        "table of the image of its set, on 2000 random walks" );
+
+ // 4 corners and the 4 edges at the 6 conjugates: IDA* optimal, and the
+ // same counts with the residues
+ std::vector< PermutationLookup > l7{ PermutationLookup{ 0 , {} } };
+ for( std::size_t i = 0 ; i < 6 ; ++i )
+  l7.push_back( PermutationLookup{ 1 , sym[ i ] } );
+ const H4 h7( c , { P4( c , 0 , std::vector< std::uint8_t >{ 0 , 1 , 2 ,
+                                                             3 } , 0 ) ,
+                    images[ 0 ] } , l7 );
+ using M4 = PermutationHeuristic< RubiksCube , LexRanking , 4 , Mod3Table >;
+ const M4 m7( h7 );
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const RubiksCube d( RubiksCube::random_walk( 6 , seed ) );
+  const PDBDomain< RubiksCube , H4 > e( d , h7 );
+  check_solution( e , idastar( e ) , idastar( d ).cost , "the cube with 7 "
+                  "lookups: IDA* optimal, walk " + std::to_string( seed ) );
+  same_counts< 7 >( d , h7 , m7 , "the cube with 7 lookups, walk " +
+                    std::to_string( seed ) );
+  }
+
+ // the refusals: a transposition of two edges, which maps no move to a
+ // move, a symmetry of the wrong size, the sum of conjugates, and more
+ // lookups than K
+ const auto refused = [ & ]< class F >( F && f ) {
+  try {
+   f();
+   }
+  catch( std::invalid_argument & ) {
+   return( true );
+   }
+  return( false );
+  };
+ PermutationMove swap = sym[ 0 ];
+ std::swap( swap.from[ 1 ][ 0 ] , swap.from[ 1 ][ 1 ] );
+ PermutationMove small = sym[ 0 ];
+ small.from.pop_back();
+ check( refused( [ & ] {
+         const H4 x( c , { images[ 0 ] } , { PermutationLookup{ 0 , swap } } );
+         } ) && refused( [ & ] {
+         const H4 x( c , { images[ 0 ] } , { PermutationLookup{ 0 , small } }
+                     );
+         } ) && refused( [ & ] {
+         const H4 x( c , { images[ 0 ] } , { PermutationLookup{ 0 , sym[ 1 ] }
+                                           } , true );
+         } ) && refused( [ & ] {
+         const RelativePDBDomain< RubiksCube , M4 , 6 > x( c , m7 );
+         } ) && ! refused( [ & ] {
+         const H4 x( c , { images[ 0 ] } , { PermutationLookup{ 0 , sym[ 4 ] }
+                                           } );
+         } ) , "the lookups refuse what is not a symmetry of the cube, the "
+        "sum of conjugates and more lookups than K" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The blocks of runs of the campaign of tools/bench/sota, selected by
+  campaign.py --blocks (all by default, none in the dry run unless named,
+  none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
+  pbnf on the grids (nblocks); Safe PBNF of both codes and the B&B work
+  stealing on 1 core (single); the strong scaling on instances of 30 s or
+  more on one core, slowed knapsacks and the flowshops ta008, ta010, ta020
+  for the B&B, the 24-puzzle 3 for HDA* (hard); SPA*, MQA*, PSDD, the farm,
+  the OpenMP and FastFlow runtimes, HDA* with batches of 16 and 256, PA*SE
+  on slowed expansions, ePA*SE and GePA*SE on nav2d, the MultiQueue B&B
+  (algos); the parallel IDA* on 1 to 32 cores of the cube and A*+IDA* of
+  Bu and Korf (pida); IDA* on the cubes 1 and 2 with the 8-edge tables
+  stored mod 3 by PDBBench (rubik8); A* with LM-cut against Fast Downward
+  on data/planning (lmcut); the placements split, interleave, nopin and
+  smt at fixed cores and perf stat at the most cores (placement); the peak
+  memory of A* against search on Korf 100, of kind rss (rss); the estimate
+  of the hours of each block; Fast Downward in refs.txt, fetched and built
+  by fetch.sh only when named and run as an external binary; campaign.py
+  run --skip-counts, which leaves the runs of counts and of memory to
+  campaign.py counts on another machine.
+
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those
   of the applicable operators of a strong stubborn set of it, computed from
@@ -1213,6 +1233,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- campaign.py run moves to stale.csv, and so makes again, the runs of hda
+  on the 24-puzzle older than the tables with the blank ignored that
+  fetch.sh writes (those of before 04/12/2026 used the tables with the
+  blank minimized, on which its A* finds longer paths).
 - section 8.1 of the manual says that a parallel search started inside a
   worker of another one needs an executor of its own, and that two searches
   run at the same time in one process are better run without PBEFS_PIN

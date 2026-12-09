@@ -3996,10 +3996,24 @@ propagation reaches a conflict on the $\kappa + 1$ classes (a failed literal)
 is in no clique of $\kappa + 1$ vertices of $P$. Such a vertex leaves $P$
 (those of $B$ first, then those of the classes, each in its order), and the
 node is fathomed when a class is left empty; this is the FiltSAT of CliSAT.
-Otherwise, $B$ is split greedily, in its order, into independent sets, each of
-which joins the pruned set as one clause when all its literals fail, until one
-does not; the union of their conflicts and the new clause is the conflict (the
-SATCOL of CliSAT).
+Otherwise, two procedures are applied, each to its own copy of the pruned set
+and of $B$. In the first, $B$ is split greedily, in its order, into independent
+sets, each of which joins the pruned set as one clause when all its literals
+fail, until one does not; the union of their conflicts and the new clause is
+the conflict (the SATCOL of CliSAT). The second is that of `maxsat`. We keep
+the outcome whose $B$ takes fewer colors in its first-fit coloring (the one
+with fewer vertices on ties, and that of `maxsat` if they still tie); hence,
+the bound of `clisat` is never above that of `maxsat` at the same node and
+incumbent, since FiltSAT, which removes the vertices whose literal fails
+instead of relaxing their conflicts, removes from $B$ all the vertices that
+`maxsat` moves into the pruned set (and possibly more). Since SATCOL leaves
+unexamined the rest of $B$ after the first independent set with a literal that
+does not fail, it is not enough by itself: on the trees of the ten graphs of
+the DIMACS challenge below, its bound alone is above that of `maxsat` on 11% to
+22% of the nodes, and below it on at most 3% (from 0 on `MANN_a27` to 2099 of
+the 70736 nodes of `p_hat300-3`), where it moves into the pruned set, as one
+clause relaxed once, an independent set whose vertices `maxsat` cannot all
+move one at a time.
 
 The children are those of $B$, in its order. With $B = (b_1, \dots, b_m)$, the
 child of $b_j$ adds $b_j$ to $C$ and restricts $P$ to the neighbors of $b_j$ in
@@ -4030,8 +4044,10 @@ forced by the clauses already satisfied and by the exclusions, and therefore a
 clique cannot satisfy all the clauses of a conflict. The conflicts relaxed one
 after the other are a proper set [[215]](Z-bibliography.md#ref-215), and so are
 the unions of the conflicts of the literals of an independent set, each of
-which forces a conflict. Hence, a clique of $U$ misses a clause of each triplet
-and of each conflict, i.e., it has at most $\kappa$ vertices, one per class. A
+which forces a conflict; the outcome that `clisat` keeps is that of one of
+these procedures, run on its own copy. Hence, a clique of $U$ misses a clause
+of each triplet and of each conflict, i.e., it has at most $\kappa$ vertices,
+one per class. A
 clique of the node that improves $z$ is larger than $|C| + \kappa$, and so it
 has a vertex of $B$, and a last one, $b_j$, in the order of $B$. Its other
 vertices of $P$ are in $U$ or come before $b_j$, and are adjacent to it; hence,
@@ -4051,21 +4067,19 @@ the evaluation the children whose estimate does not exceed $z$, and $z$ is
 never above the incumbent of the search. On `brock200_1`, with the numbering by
 degree, the sequential depth-first search with `prune_level` from the incumbent
 0 evaluates 524730 nodes with the coloring, 115443 with `infra_chromatic`,
-52398 with `maxsat` and 86321 with `clisat`. The test `bb-domains` checks these
+52398 with `maxsat` and 50902 with `clisat`. The test `bb-domains` checks these
 counts, and the cliques of the random graphs with each bound, depth first and
 best first, in the numbering of least width and in that by independent sets. We
 remark that these counts are not those published (e.g., 33445 steps of BBMCX
 and 2700 of IncMaxCLQ on `brock200_1` in [[211]](Z-bibliography.md#ref-211)),
 since those algorithms start from a clique found by a heuristic and from their
-own initial orderings, and that SATCOL evaluates more nodes than the
-propagation from single vertices on these graphs, possibly because it stops at
-the first independent set that does not fail.
+own initial orderings.
 
 The three bounds need an incumbent: from the incumbent 0, $\kappa$ is 0 until
 the incumbent grows, and the estimates by the order of the numbering are weaker
 than those by the colors. Without one, the best-first search evaluates more
 nodes with them than with the coloring (on `brock200_1`, 906653, 899595 and
-944609 against 391545), while the depth-first search with `prune_level`, which
+899596 against 391545), while the depth-first search with `prune_level`, which
 reaches large cliques early, does not suffer from it. As the solvers of the
 papers do, a search can start from a clique found by a heuristic: with `start`,
 the evaluation of the root finds a clique by `detail::local_clique()`, i.e.,
@@ -4081,16 +4095,18 @@ evaluation; `solution( n )` gives the clique of the feasible value of a node,
 and `vertices( n )` numbers it as in the file. On `brock200_1`, from the
 initial clique (of 21 vertices, the optimum), the best-first search evaluates
 391545 nodes with the coloring, 154607 with `infra_chromatic`, 85392 with
-`maxsat` and 165352 with `clisat`, and the depth-first search 520272, 113734,
-52028 and 85158. On the nine graphs of the DIMACS challenge that we tried
+`maxsat` and 84497 with `clisat`, and the depth-first search 520272, 113734,
+52028 and 50546. On the nine graphs of the DIMACS challenge that we tried
 (`brock200_1` to `brock200_4`, `hamming8-4`, `johnson16-2-4`, `keller4`,
 `MANN_a27` and `sanr200_0.7`), the best-first search from the initial clique
 evaluates fewer nodes than with the coloring with `maxsat` on all of them, with
 `infra_chromatic` on all but `brock200_2` and `keller4`, and with `clisat` on
-all but these two and `brock200_3`; what remains of the weakness of the
-estimates by the order of the numbering is therefore limited to these few
-cases. Since the initial clique changes the counts from the incumbent 0, among
-which those of Prosser, `start` is off by default, and it is off with
+the seven other than `johnson16-2-4` and `sanr200_0.7`, on which we have not
+run it (barely on `brock200_2`, 2575 nodes against 2593); what remains of the
+weakness of the estimates by the order of the numbering is therefore limited
+to these few cases. Since the initial clique changes the counts from the
+incumbent 0, among which those of Prosser, `start` is off by default, and it is
+off with
 `strict_children` too, whose searches revalue their incumbent
 ([§13.12](#sec-13-12)).
 

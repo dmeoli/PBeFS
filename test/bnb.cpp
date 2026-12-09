@@ -791,6 +791,37 @@ void test_bb_domains( const std::string & data )
             ", bound " + std::to_string( int( bd ) ) +
             " with strict_children colors" );
      }
+  // the bound clisat is never above maxsat at the same node and
+  // incumbent: the first 20000 nodes of the tree of the coloring, depth
+  // first, each with the incumbents 0, 2, 4, ... up to a quarter of the
+  // vertices
+  for( const auto ord : { MaxClique::Order::degree ,
+                          MaxClique::Order::color_sort } ) {
+   MaxClique col( g , ord ) , ms( g , ord ) , cs( g , ord );
+   ms.bound = MaxClique::Bound::maxsat;
+   cs.bound = MaxClique::Bound::clisat;
+   std::vector< MaxClique::node_type > st{ col.root() };
+   std::uint64_t nodes = 0 , above = 0;
+   while( ( ! st.empty() ) && ( nodes < 20000 ) ) {
+    auto n = std::move( st.back() );
+    st.pop_back();
+    ++nodes;
+    for( int z = 0 ; 4 * z <= int( g.n ) ; z += 2 ) {
+     auto x = n , y = n;
+     if( cs.evaluate( x , z ).bound > ms.evaluate( y , z ).bound )
+      ++above;
+     }
+    col.evaluate( n );
+    auto cur = col.children( n );
+    while( auto c = cur.next() )
+     st.push_back( std::move( c->node ) );
+    }
+   check( above == 0 , "max clique of a random graph " +
+          std::to_string( s ) + ", numbering " +
+          std::to_string( int( ord ) ) + ": the bound clisat above " +
+          "maxsat at " + std::to_string( above ) + " of " +
+          std::to_string( nodes ) + " nodes" );
+   }
   }
  if( light_run() ) {
   const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
@@ -848,11 +879,11 @@ void test_bb_domains( const std::string & data )
    } pb[] = {
    { MaxClique::Bound::infra_chromatic , false , true , 115443 } ,
    { MaxClique::Bound::maxsat , false , true , 52398 } ,
-   { MaxClique::Bound::clisat , false , true , 86321 } ,
+   { MaxClique::Bound::clisat , false , true , 50902 } ,
    { MaxClique::Bound::coloring , true , true , 520272 } ,
    { MaxClique::Bound::infra_chromatic , true , true , 113734 } ,
    { MaxClique::Bound::maxsat , true , true , 52028 } ,
-   { MaxClique::Bound::clisat , true , true , 85158 } ,
+   { MaxClique::Bound::clisat , true , true , 50546 } ,
    { MaxClique::Bound::maxsat , true , false , 85392 } };
   for( const auto & x : pb ) {
    MaxClique m( g );

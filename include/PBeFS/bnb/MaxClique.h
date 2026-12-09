@@ -45,8 +45,9 @@
  * triplets of San Segundo et al. (2015, 2016), by the conflicts of the unit
  * propagation of the partial maximum satisfiability problem of the classes
  * (IncMaxCLQ of Li et al. (2013), MoMC of Li et al. (2017)), or by the
- * conflicts of the failed literals of whole independent sets of B and the
- * filtering of the partite nodes of CliSAT, by San Segundo et al. (2023);
+ * conflicts of the failed literals of whole independent sets of B (or of
+ * single vertices, whichever leaves fewer colors in B) and the filtering of
+ * the partite nodes of CliSAT, by San Segundo et al. (2023);
  * the children are then those of B, in the order of the numbering. The
  * numbering Order::color_sort is the COLOR-SORT of CliSAT. With start, the
  * searches start from a clique found by a local search at the evaluation of
@@ -615,7 +616,8 @@ struct BasicMaxClique {
  /// cannot improve the incumbent, enlarged with candidates by the
  /// recoloring and the infra-chromatic triplets, by the conflicts of the
  /// unit propagation, or by the conflicts of the failed literals of whole
- /// independent sets and the filtering of the partite nodes
+ /// independent sets or of single vertices and the filtering of the partite
+ /// nodes
  enum class Bound { coloring , infra_chromatic , maxsat , clisat };
 
  /// a clique, the vertices that extend it, and their coloring once the
@@ -1039,10 +1041,13 @@ struct BasicMaxClique {
  // fails (the unit propagation from it meets a conflict on the kappa + 1
  // classes) is in no clique of kappa + 1 vertices, so it leaves P (those of
  // b first, then those of the classes, each in its order), and the node is
- // fathomed when a class is left empty (FiltSAT); otherwise the
- // independent sets of b built greedily in its order are moved into new
- // clauses one at a time while all their literals fail, their conflicts
- // relaxed (SATCOL); the bound of the colors of P, kappa + 1 if partite
+ // fathomed when a class is left empty (FiltSAT); otherwise, SATCOL [see
+ // satcol()] and the failed literals of single vertices [see
+ // unit_conflicts()] are both applied, each to its own copy of cc and b,
+ // and the one whose b has fewer colors in the first-fit coloring (then
+ // fewer vertices; the failed literals on ties) is kept, so that the bound
+ // is never above that of Bound::maxsat; the bound of the colors of P,
+ // kappa + 1 if partite
  std::size_t clisat( node_type & n , detail::CliqueClauses & cc ,
                      BitSet & b ) const {
   const std::size_t kappa = cc.cl.size();
@@ -1050,8 +1055,8 @@ struct BasicMaxClique {
   b.for_each( [ & ]( std::size_t v ) {
    partite = partite && ! b.intersects( g.adj[ v ] );
    } );
-  std::vector< std::size_t > why , all;
   if( partite ) {
+   std::vector< std::size_t > why;
    const std::size_t last = cc.add( b );
    std::vector< std::pair< std::size_t , std::size_t > > seq;
    for( std::size_t i = 0 ; i <= kappa ; ++i ) {
@@ -1072,6 +1077,23 @@ struct BasicMaxClique {
    b = cc.cl[ last ];
    return( kappa + 1 );
    }
+  detail::CliqueClauses sc = cc;
+  BitSet sb = b;
+  satcol( sc , sb );
+  unit_conflicts( cc , b );
+  const std::size_t cs = first_fit_colors( sb ) , cu = first_fit_colors( b );
+  if( ( cs < cu ) || ( ( cs == cu ) && ( sb.count() < b.count() ) ) ) {
+   cc = std::move( sc );
+   b = std::move( sb );
+   }
+  return( std::size_t( -1 ) );
+  }
+
+ // the independent sets of b built greedily in its order moved into new
+ // clauses of cc one at a time while all their literals fail, the union of
+ // their conflicts and the new clause relaxed as one conflict (SATCOL)
+ void satcol( detail::CliqueClauses & cc , BitSet & b ) const {
+  std::vector< std::size_t > why , all;
   while( ! b.empty() ) {
    BitSet q = b , is( g.n );
    while( ! q.empty() ) {
@@ -1097,7 +1119,20 @@ struct BasicMaxClique {
    cc.relax( all );
    b.remove( is );
    }
-  return( std::size_t( -1 ) );
+  }
+
+ // the colors of the first-fit coloring of b, its vertices in their order
+ std::size_t first_fit_colors( const BitSet & b ) const {
+  std::vector< BitSet > seq;
+  b.for_each( [ & ]( std::size_t v ) {
+   std::size_t i = 0;
+   while( ( i < seq.size() ) && seq[ i ].intersects( g.adj[ v ] ) )
+    ++i;
+   if( i == seq.size() )
+    seq.emplace_back( g.n );
+   seq[ i ].set( v );
+   } );
+  return( seq.size() );
   }
 
  // moves v, alone in the class k, and its single neighbor w of a class
@@ -1131,8 +1166,8 @@ struct BasicMaxClique {
 
  public:
 
- /// the events of the problem, which remove_edge() also tells to the observers of
- /// subject()
+ /// the events of the problem, which remove_edge() also tells to the
+ /// observers of subject()
  using modifications = BBModifications< node_type , int >;
 
  /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]

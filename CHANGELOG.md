@@ -1571,6 +1571,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the bound MaxClique::Bound::clisat, whose SATCOL stopped at the first
+  independent set of the branching set with a literal that does not fail,
+  was above the bound maxsat at the same node and incumbent on 11% to 22%
+  of the nodes of the trees of ten DIMACS graphs, and its searches
+  evaluated up to 7 times more nodes; on a node that is not partite the SATCOL and the failed
+  literals of single vertices are now both applied, and the one that leaves
+  the fewer colors in the branching set is kept, so that the bound is never
+  above that of maxsat; the check of bb-domains on the trees of random
+  graphs and the counts of brock200_1; section 13.20 of the manual
 - Grid::cell_changed() told the changes of the moves around the cell
   before it patched the adjacency that the searches read, so that an LPA*
   or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change

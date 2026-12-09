@@ -1,0 +1,1 @@
+i6-min4-b16 120 PDBBench --puzzle rubik --cache cache/rubik-pdb --file src/data/rubik/korf10.txt --mode iter --edges 6 --enc min --compress 4 --bound 16 --jobs 10 --header

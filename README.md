@@ -1766,6 +1766,11 @@ memory, which may stay at about 2.4 GB for hours and swap on any large
 instance) gives timings that are not comparable with each other, and is not to
 be used for them.
 
+The directory `experiments` holds, one folder per paper, what produced the
+tables of a paper: the plans of the runs as launched, the runners, the
+outputs, the scripts of the tables and a short README with the build and the
+machine of each table (`experiments/hdlpa` for the paper on HD-LPA*).
+
 The directory `data` holds the instances of the benchmark, each set with its
 origin and license in the header of its files or in a file `NOTICE` beside
 them. Besides the 100 instances of Korf, it has three of them (`korf_1`,

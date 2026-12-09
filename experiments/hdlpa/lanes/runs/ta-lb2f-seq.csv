@@ -1,0 +1,9 @@
+flowshop,ta001,sequential,thread,best_first,1,16,1,,solved,1278,1,0,0,1,0,0,1,1,0,3.7471e-05,0
+flowshop,ta002,sequential,thread,best_first,1,16,1,,solved,1359,8,8,143,136,0,0,3,1,0,0.000122752,0
+flowshop,ta003,sequential,thread,best_first,1,16,1,,solved,1081,80063,80063,551107,471045,0,0,4254,1,0,0.317331853,0
+flowshop,ta004,sequential,thread,best_first,1,16,1,,solved,1293,33284,33284,272240,238957,0,0,3923,1,0,0.167892305,0
+flowshop,ta006,sequential,thread,best_first,1,16,1,,solved,1195,116837139,116837139,741175382,624338244,0,0,3161829,1,0,413.840367022,0
+flowshop,ta007,sequential,thread,best_first,1,16,1,,solved,1234,1,1,20,20,0,0,1,1,0,2.438e-05,0
+flowshop,ta008,sequential,thread,best_first,1,16,1,,solved,1206,13940190,13940190,77753084,63812895,0,0,1514500,1,0,48.755928859,0
+flowshop,ta009,sequential,thread,best_first,1,16,1,,solved,1230,58784,58784,287006,228223,0,0,32,1,0,0.151262042,0
+flowshop,ta010,sequential,thread,best_first,1,16,1,,solved,1108,8122580,8122580,47512588,39390009,0,0,485792,1,0,27.251884843,0

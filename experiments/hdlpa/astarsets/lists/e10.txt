@@ -1,0 +1,168 @@
+pl-blocks-4-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-4-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-0.sas --search "astar(blind())"
+pl-blocks-4-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-4-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-0.sas --search "astar(hmax())"
+pl-blocks-4-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-4-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-0.sas --search "astar(lmcut())"
+pl-blocks-4-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-4-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-1.sas --search "astar(blind())"
+pl-blocks-4-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-4-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-1.sas --search "astar(hmax())"
+pl-blocks-4-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-4-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-1.sas --search "astar(lmcut())"
+pl-blocks-4-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-4-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-2.sas --search "astar(blind())"
+pl-blocks-4-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-4-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-2.sas --search "astar(hmax())"
+pl-blocks-4-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-4-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-4-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-4-2.sas --search "astar(lmcut())"
+pl-blocks-5-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-5-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-0.sas --search "astar(blind())"
+pl-blocks-5-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-5-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-0.sas --search "astar(hmax())"
+pl-blocks-5-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-5-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-0.sas --search "astar(lmcut())"
+pl-blocks-5-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-5-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-1.sas --search "astar(blind())"
+pl-blocks-5-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-5-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-1.sas --search "astar(hmax())"
+pl-blocks-5-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-5-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-1.sas --search "astar(lmcut())"
+pl-blocks-5-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-5-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-2.sas --search "astar(blind())"
+pl-blocks-5-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-5-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-2.sas --search "astar(hmax())"
+pl-blocks-5-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-5-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-5-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-5-2.sas --search "astar(lmcut())"
+pl-blocks-6-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-6-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-0.sas --search "astar(blind())"
+pl-blocks-6-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-6-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-0.sas --search "astar(hmax())"
+pl-blocks-6-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-6-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-0.sas --search "astar(lmcut())"
+pl-blocks-6-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-6-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-1.sas --search "astar(blind())"
+pl-blocks-6-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-6-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-1.sas --search "astar(hmax())"
+pl-blocks-6-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-6-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-1.sas --search "astar(lmcut())"
+pl-blocks-6-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-6-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-2.sas --search "astar(blind())"
+pl-blocks-6-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-6-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-2.sas --search "astar(hmax())"
+pl-blocks-6-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-6-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-6-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-6-2.sas --search "astar(lmcut())"
+pl-blocks-7-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-7-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-0.sas --search "astar(blind())"
+pl-blocks-7-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-7-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-0.sas --search "astar(hmax())"
+pl-blocks-7-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-7-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-0.sas --search "astar(lmcut())"
+pl-blocks-7-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-7-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-1.sas --search "astar(blind())"
+pl-blocks-7-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-7-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-1.sas --search "astar(hmax())"
+pl-blocks-7-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-7-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-1.sas --search "astar(lmcut())"
+pl-blocks-7-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-blocks-7-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-2.sas --search "astar(blind())"
+pl-blocks-7-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-blocks-7-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-2.sas --search "astar(hmax())"
+pl-blocks-7-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/blocks-7-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-blocks-7-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/blocks-7-2.sas --search "astar(lmcut())"
+pl-driverlog-01-blind	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-01.sas --heur blind --algo astar --gengoal 0 --header
+fd-driverlog-01-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-01.sas --search "astar(blind())"
+pl-driverlog-01-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-01.sas --heur hmax --algo astar --gengoal 0 --header
+fd-driverlog-01-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-01.sas --search "astar(hmax())"
+pl-driverlog-01-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-01.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-driverlog-01-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-01.sas --search "astar(lmcut())"
+pl-driverlog-02-blind	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-02.sas --heur blind --algo astar --gengoal 0 --header
+fd-driverlog-02-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-02.sas --search "astar(blind())"
+pl-driverlog-02-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-02.sas --heur hmax --algo astar --gengoal 0 --header
+fd-driverlog-02-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-02.sas --search "astar(hmax())"
+pl-driverlog-02-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-02.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-driverlog-02-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-02.sas --search "astar(lmcut())"
+pl-driverlog-03-blind	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-03.sas --heur blind --algo astar --gengoal 0 --header
+fd-driverlog-03-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-03.sas --search "astar(blind())"
+pl-driverlog-03-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-03.sas --heur hmax --algo astar --gengoal 0 --header
+fd-driverlog-03-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-03.sas --search "astar(hmax())"
+pl-driverlog-03-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/driverlog-03.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-driverlog-03-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/driverlog-03.sas --search "astar(lmcut())"
+pl-gripper-01-blind	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-01.sas --heur blind --algo astar --gengoal 0 --header
+fd-gripper-01-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-01.sas --search "astar(blind())"
+pl-gripper-01-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-01.sas --heur hmax --algo astar --gengoal 0 --header
+fd-gripper-01-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-01.sas --search "astar(hmax())"
+pl-gripper-01-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-01.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-gripper-01-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-01.sas --search "astar(lmcut())"
+pl-gripper-02-blind	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-02.sas --heur blind --algo astar --gengoal 0 --header
+fd-gripper-02-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-02.sas --search "astar(blind())"
+pl-gripper-02-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-02.sas --heur hmax --algo astar --gengoal 0 --header
+fd-gripper-02-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-02.sas --search "astar(hmax())"
+pl-gripper-02-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-02.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-gripper-02-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-02.sas --search "astar(lmcut())"
+pl-gripper-03-blind	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-03.sas --heur blind --algo astar --gengoal 0 --header
+fd-gripper-03-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-03.sas --search "astar(blind())"
+pl-gripper-03-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-03.sas --heur hmax --algo astar --gengoal 0 --header
+fd-gripper-03-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-03.sas --search "astar(hmax())"
+pl-gripper-03-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-03.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-gripper-03-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-03.sas --search "astar(lmcut())"
+pl-gripper-04-blind	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-04.sas --heur blind --algo astar --gengoal 0 --header
+fd-gripper-04-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-04.sas --search "astar(blind())"
+pl-gripper-04-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-04.sas --heur hmax --algo astar --gengoal 0 --header
+fd-gripper-04-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-04.sas --search "astar(hmax())"
+pl-gripper-04-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/gripper-04.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-gripper-04-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/gripper-04.sas --search "astar(lmcut())"
+pl-logistics-4-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-4-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-0.sas --search "astar(blind())"
+pl-logistics-4-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-4-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-0.sas --search "astar(hmax())"
+pl-logistics-4-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-4-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-0.sas --search "astar(lmcut())"
+pl-logistics-4-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-4-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-1.sas --search "astar(blind())"
+pl-logistics-4-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-4-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-1.sas --search "astar(hmax())"
+pl-logistics-4-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-4-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-1.sas --search "astar(lmcut())"
+pl-logistics-4-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-4-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-2.sas --search "astar(blind())"
+pl-logistics-4-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-4-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-2.sas --search "astar(hmax())"
+pl-logistics-4-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-4-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-4-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-4-2.sas --search "astar(lmcut())"
+pl-logistics-5-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-5-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-0.sas --search "astar(blind())"
+pl-logistics-5-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-5-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-0.sas --search "astar(hmax())"
+pl-logistics-5-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-5-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-0.sas --search "astar(lmcut())"
+pl-logistics-5-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-5-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-1.sas --search "astar(blind())"
+pl-logistics-5-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-5-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-1.sas --search "astar(hmax())"
+pl-logistics-5-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-5-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-1.sas --search "astar(lmcut())"
+pl-logistics-5-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-5-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-2.sas --search "astar(blind())"
+pl-logistics-5-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-5-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-2.sas --search "astar(hmax())"
+pl-logistics-5-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-5-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-5-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-5-2.sas --search "astar(lmcut())"
+pl-logistics-6-0-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-6-0-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-0.sas --search "astar(blind())"
+pl-logistics-6-0-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-6-0-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-0.sas --search "astar(hmax())"
+pl-logistics-6-0-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-6-0-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-0.sas --search "astar(lmcut())"
+pl-logistics-6-1-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-1.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-6-1-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-1.sas --search "astar(blind())"
+pl-logistics-6-1-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-1.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-6-1-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-1.sas --search "astar(hmax())"
+pl-logistics-6-1-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-1.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-6-1-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-1.sas --search "astar(lmcut())"
+pl-logistics-6-2-blind	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-2.sas --heur blind --algo astar --gengoal 0 --header
+fd-logistics-6-2-blind	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-2.sas --search "astar(blind())"
+pl-logistics-6-2-hmax	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-2.sas --heur hmax --algo astar --gengoal 0 --header
+fd-logistics-6-2-hmax	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-2.sas --search "astar(hmax())"
+pl-logistics-6-2-lmcut	3600	build/tools/AStarBench --domain planning --file data/planning/logistics-6-2.sas --heur lmcut --algo astar --gengoal 0 --header
+fd-logistics-6-2-lmcut	3600	cd $(mktemp -d) && python3 refcodes/downward/fast-downward.py data/planning/logistics-6-2.sas --search "astar(lmcut())"

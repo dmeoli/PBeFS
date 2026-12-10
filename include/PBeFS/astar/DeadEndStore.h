@@ -297,16 +297,21 @@ namespace detail {
   };
 
  /// the methods of a PruningDomain D forwarded by a DeadEndPruningDomain
- /// of it; nothing if D is not one
+ /// of it, the successors by the operators without the dead ends of the
+ /// store if D is a DeferredDomain (the others drop them by their h);
+ /// nothing if D is not a PruningDomain
  template< class D >
  struct forwarded_pruning_domain {
-  explicit forwarded_pruning_domain( const D & ) noexcept {}
+  forwarded_pruning_domain( const D & ,
+                            const DeadEndStore< state_t< D > > & ) noexcept
+  {}
   };
 
  template< PruningDomain D >
  struct forwarded_pruning_domain< D > {
-  explicit forwarded_pruning_domain( const D & d ) noexcept
-   : f_pruning{ & d } {}
+  forwarded_pruning_domain( const D & d ,
+                            const DeadEndStore< state_t< D > > & store )
+   noexcept : f_pruning{ & d } , f_store( & store ) {}
 
   /// the pruning object of D, nullptr if D has none
   [[nodiscard]] const forwarded_pruning< D > * pruning( void ) const {
@@ -324,8 +329,16 @@ namespace detail {
                               F && f ) const
    requires requires( const D & d ) {
     d.for_each_successor_of( s , op , ops , f ); } {
-   f_pruning.f_d->for_each_successor_of( s , op , ops ,
-                                         std::forward< F >( f ) );
+   if constexpr( DeferredDomain< D > )
+    f_pruning.f_d->for_each_successor_of( s , op , ops , [ & ](
+                                           const state_t< D > & t ,
+                                           cost_t< D > c , std::uint8_t o ) {
+     if( ! f_store->is_dead_end( t ) )
+      f( t , c , o );
+     } );
+   else
+    f_pruning.f_d->for_each_successor_of( s , op , ops ,
+                                          std::forward< F >( f ) );
    }
 
   template< class F >
@@ -334,10 +347,19 @@ namespace detail {
                               F && f ) const
    requires requires( const D & d ) {
     d.for_each_successor_of( s , ops , f ); } {
-   f_pruning.f_d->for_each_successor_of( s , ops , std::forward< F >( f ) );
+   if constexpr( DeferredDomain< D > )
+    f_pruning.f_d->for_each_successor_of( s , ops , [ & ](
+                                           const state_t< D > & t ,
+                                           cost_t< D > c ) {
+     if( ! f_store->is_dead_end( t ) )
+      f( t , c );
+     } );
+   else
+    f_pruning.f_d->for_each_successor_of( s , ops , std::forward< F >( f ) );
    }
 
   forwarded_pruning< D > f_pruning;
+  const DeadEndStore< state_t< D > > * f_store;
   };
 
  }  // end( namespace detail )
@@ -360,8 +382,14 @@ namespace detail {
  * dead end lies on no plan. D::stored_cost_type, if D declares it, is the
  * stored_cost_type of the DeadEndPruningDomain too, its g and its finite
  * h being those of D, so that its nodes are those of D [see
- * search_node_t]; a dead end is never stored. The consistency of the
- * heuristic of D [see ConsistencyDomain] is forwarded as well. */
+ * search_node_t]. If D is a DeferredDomain, so is the
+ * DeadEndPruningDomain: its successors come without their heuristic,
+ * those that the store proves dead ends dropped at the generation by the
+ * test of the store alone, and the heuristic of D is computed only where
+ * the search asks for it (at the selection, with the lazy A* [see
+ * SearchOptions::lazy_heuristic]); otherwise it is not one. The
+ * consistency of the heuristic of D [see ConsistencyDomain] and its cheap
+ * heuristic [see CheapHeuristicDomain] are forwarded as well. */
 
 template< Domain D >
 class DeadEndPruningDomain
@@ -389,11 +417,12 @@ class DeadEndPruningDomain
 
  DeadEndPruningDomain( const D & d ,
                        const DeadEndStore< state_type > & store )
-  : Holder{ { &store } } , Base( d , this->f_lookup ) , Pruning( d ) {}
+  : Holder{ { &store } } , Base( d , this->f_lookup ) ,
+    Pruning( d , store ) {}
 
  DeadEndPruningDomain( const DeadEndPruningDomain & x )
   : Holder{ x.f_lookup } , Base( x.domain() , this->f_lookup ) ,
-    Pruning( x.domain() ) {}
+    Pruning( x.domain() , *x.f_lookup.store ) {}
 
 /*------------------------- METHODS OF THE DOMAIN --------------------------*/
  /// infinite_cost() on a dead end of the store, the heuristic_or_dead()
@@ -408,6 +437,41 @@ class DeadEndPruningDomain
  [[nodiscard]] bool consistent_heuristic( void ) const
   requires ConsistencyDomain< D > {
   return( this->domain().consistent_heuristic() );
+  }
+
+ [[nodiscard]] cost_type cheap_heuristic( const state_type & s ) const
+  requires CheapHeuristicDomain< D > {
+  return( cost_type( this->domain().cheap_heuristic( s ) ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// calls f( t , c ) for each successor t of s that the store does not
+ /// prove a dead end, without its heuristic [see DeferredDomain]
+
+ template< class F >
+ void for_each_successor_state( const state_type & s , F && f ) const
+  requires DeferredDomain< D > {
+  this->domain().for_each_successor_state( s , [ & ]( const state_type & t ,
+                                                      cost_type c ) {
+   if( ! this->f_lookup.store->is_dead_end( t ) )
+    f( t , c );
+   } );
+  }
+
+ /// calls f( t , c , op_t ) for each successor t of s that the store does
+ /// not prove a dead end, without its heuristic, except those of the
+ /// inverses of the operator of code op [see DeferredOperatorDomain]
+
+ template< class F >
+ void for_each_successor_state( const state_type & s , std::uint8_t op ,
+                                F && f ) const
+  requires DeferredOperatorDomain< D > {
+  this->domain().for_each_successor_state( s , op , [ & ](
+                                            const state_type & t ,
+                                            cost_type c , std::uint8_t o ) {
+   if( ! this->f_lookup.store->is_dead_end( t ) )
+    f( t , c , o );
+   } );
   }
 
  template< class F >

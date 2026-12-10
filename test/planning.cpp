@@ -447,10 +447,12 @@ void test_planning( const std::string & data )
  // both at 0, which the blind heuristic does not see) and interfere with
  // the moves of x and y from 1 (so that the stubborn sets keep them), the
  // dead ends published as the projection on z1 and z2: the optimal cost of
- // the task, the expansions of A* with both not above those with either
+ // the task, the expansions of A* with both not above those with either,
+ // also with the lazy A*
  {
   using W = DeadEndPruningDomain< PlanningD >;
   static_assert( PruningDomain< W > && DeadEndDomain< W > &&
+                 DeferredOperatorDomain< W > &&
                  std::is_same_v< operator_t< W > , operator_t< PlanningD > >
                  && std::is_same_v< stored_cost_t< W > ,
                                     stored_cost_t< PlanningD > > &&
@@ -460,7 +462,8 @@ void test_planning( const std::string & data )
   static_assert( std::is_same_v< stored_cost_t< WE > , std::uint16_t > &&
                  ( sizeof( search_node_t< WE > ) ==
                    sizeof( search_node_t< EightPuzzle > ) ) &&
-                 ! PruningDomain< WE > );
+                 ! PruningDomain< WE > && ! DeferredDomain< WE > &&
+                 ! DeferredDomain< EightPuzzle > );
   const SASTask t = sas( {
    "begin_version" , "3" , "end_version" , "begin_metric" , "1" ,
    "end_metric" , "4" ,
@@ -513,6 +516,39 @@ void test_planning( const std::string & data )
          " states, the stubborn sets " + std::to_string( z.stats.expanded ) +
          ", the dead ends " + std::to_string( e.stats.expanded ) +
          ", neither " + std::to_string( u.stats.expanded ) );
+  // the same four with the lazy A* and a heuristic that counts its calls
+  // (the goal facts of x and y that do not hold): the optimal cost, h
+  // computed only at the selection (once for the initial state, then once
+  // per evaluation of the search), and not on every state stored
+  std::atomic< std::uint64_t > calls{ 0 };
+  PlanningOptions pc , sc;
+  pc.heuristic = sc.heuristic = PlanningHeuristic::external;
+  pc.external = sc.external = [ & calls ]( const std::vector< int > & x ) {
+   ++calls;
+   return( int( x[ 0 ] != 3 ) + int( x[ 1 ] != 3 ) );
+   };
+  sc.stubborn_sets = true;
+  const PlanningD cp( t , pc ) , cs( t , sc );
+  const W wcp( cp , store ) , wcs( cs , store );
+  SearchOptions lz;
+  lz.lazy_heuristic = true;
+  bool lazy_ok = true;
+  const auto lazy_run = [ & ]( const auto & d ) {
+   calls = 0;
+   const auto r = astar( d , OpenKind::automatic , lz );
+   lazy_ok = lazy_ok && r.solved() && ( r.cost == 6 ) &&
+             ( calls == r.stats.evaluated + 1 ) &&
+             ( r.stats.evaluated < r.stats.stored );
+   return( r.stats.expanded );
+   };
+  const auto lu = lazy_run( cp ) , ls = lazy_run( cs ) ,
+             le = lazy_run( wcp ) , lb = lazy_run( wcs );
+  check( lazy_ok && ( lb <= ls ) && ( lb <= le ) && ( ls < lu ) &&
+         ( le < lu ) ,
+         "the traps, the lazy A*: h only at the selection, both expand " +
+         std::to_string( lb ) + " states, the stubborn sets " +
+         std::to_string( ls ) + ", the dead ends " + std::to_string( le ) +
+         ", neither " + std::to_string( lu ) );
   }
 
  // the orbit space search on gripper-01, the symmetries given by the

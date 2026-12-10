@@ -1432,8 +1432,8 @@ exports them as `ExplicitAbstraction`s for the store; `additive_cartesian()`
 refines one per goal under saturated cost partitioning [[202]](#ref-202).
 `DeadEndStore` keeps the dead ends that any heuristic proves (an abstraction,
 a table), and `DeadEndPruningDomain` does not generate them, keeping the
-successor pruning, the operators and the stored cost type of the domain it
-wraps (so that the stubborn sets of planning and the dead ends work together,
+successor pruning, the operators, the deferred evaluation and the stored
+cost type of the domain it wraps (so that the stubborn sets of planning and the dead ends work together,
 `--deadends 1` of `AStarBench`). The proofs are in section 5.17 of the
 manual.
 

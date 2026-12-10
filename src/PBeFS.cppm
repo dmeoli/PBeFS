@@ -62,6 +62,19 @@ using PBeFS_di_unipi_it::astar_open_t;
 using PBeFS_di_unipi_it::default_open_t;
 using PBeFS_di_unipi_it::search_open_t;
 
+// astar/AStarScheme.h
+using PBeFS_di_unipi_it::AStarFeature;
+using PBeFS_di_unipi_it::AStarScheme;
+using PBeFS_di_unipi_it::AStarSchemeSearch;
+using PBeFS_di_unipi_it::astar_feature_name;
+using PBeFS_di_unipi_it::astar_feature_names;
+using PBeFS_di_unipi_it::astar_scheme;
+using PBeFS_di_unipi_it::astar_scheme_name;
+using PBeFS_di_unipi_it::astar_scheme_names;
+using PBeFS_di_unipi_it::astar_scheme_runs_on;
+using PBeFS_di_unipi_it::astar_scheme_supports;
+using PBeFS_di_unipi_it::run_astar_scheme;
+
 // astar/AbstractionPDB.h
 using PBeFS_di_unipi_it::AbstractSpace;
 using PBeFS_di_unipi_it::AbstractionTable;

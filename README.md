@@ -316,7 +316,14 @@ path returned does not depend on the order of the expansions, the candidate
 dominators of a state, a budget on the successors of an expansion, and the
 index of the worker that expands a state; the batch A* then runs the expansions
 of a batch on the threads of an executor of the caller, with the result of the
-sequential search whatever their number ([manual](https://dmeoli.github.io/PBeFS/manual/chapters/02-best-first.html#sec-2-16)).
+sequential search whatever their number. HDA* and the master-worker farm take
+the same tolerance, the canonical order, the budget and the index of the
+worker, and their exhaustive search returns the canonical path whatever the
+schedule of the workers. The optimal best-first searches can also be chosen by
+name (`run_astar_scheme( astar_scheme( "hda" ) , domain , options )`), with a
+table of the additions that each one takes, so that a caller asking a search
+for one it does not take gets an exception rather than a silent default
+([manual](https://dmeoli.github.io/PBeFS/manual/chapters/02-best-first.html#sec-2-16)).
 
 We now list the parallel searches, each with the reference for its correctness
 and its typical behavior.

@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- AStarScheme.h, the choice of an optimal best-first search of a Domain by
+  its name, the twin of BranchAndBoundScheme.h: the enumeration AStarScheme
+  (astar, batch, hda, farm, kbfs, spastar, mqastar, multiastar, safepbnf,
+  psdd, bfpsdd, pase, epase), astar_scheme_names, astar_scheme_name() and
+  astar_scheme(), which throws std::invalid_argument with the list of the
+  names for an unknown one; the enumeration AStarFeature (ordered,
+  exhaustive, budget, dominance, worker, executor, reusable) and the
+  constexpr astar_scheme_supports( s , f ), whose table the new test case
+  astar-scheme checks against what the searches do, and
+  astar_scheme_runs_on< D >( s ) for the schemes that need an NBlockDomain,
+  a PairwiseDomain or an EdgeDomain; run_astar_scheme( s , domain , options
+  , ex ), whose threads count the caller, and AStarSchemeSearch, which keeps
+  one AStar or BatchAStar for the reusable schemes and calls their
+  search(). Both throw std::invalid_argument, naming the scheme and the
+  feature, when the options ask for the exhaustive termination, or an
+  Executor is given, to a scheme that does not take it. Section 2.16 of the
+  manual lists the schemes, the table and the searches left out, with the
+  reason.
+
 - The exhaustive termination (SearchOptions::tie_gap_abs, tie_gap_rel and
   upper_bound, Status::bound_held), the budget of a BudgetDomain and the
   goal of the smaller order among those of the same g on an OrderedDomain

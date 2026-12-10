@@ -29,7 +29,7 @@
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
  *     test pida-thread | pida-openmp | pida-fastflow
- *     test bfs | batch | exhaustive | search-reuse
+ *     test bfs | batch | exhaustive | search-reuse | astar-scheme
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -228,6 +228,7 @@ static const std::vector< Case > cases = {
  { "cartesian" , "-" , test_cartesian } ,
  { "exhaustive" , "-" , test_exhaustive } ,
  { "search-reuse" , "-" , test_search_reuse } ,
+ { "astar-scheme" , "-" , test_astar_scheme } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

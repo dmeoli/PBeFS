@@ -10,7 +10,8 @@
  * WorkerDomain and the batches of BatchAStar on an Executor; the case
  * search-reuse, the searches of AStar and BatchAStar repeated on the
  * structures that the object keeps [see AStar::search()], against new
- * objects.
+ * objects; the case astar-scheme, the searches chosen by their scheme and
+ * the table of their features against what they do [see AStarScheme.h].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -25,6 +26,8 @@
 #include <array>
 
 #include "test.h"
+
+#include "PBeFS/astar/AStarScheme.h"
 
 #include "PBeFS/astar/HDAStar.h"
 
@@ -42,9 +45,13 @@ namespace {
 /// 2 k + 1 of a layer are twins, with the same edges at the same costs, so
 /// that the optimal paths are many and each twin dominates the other. Each
 /// successor given counts as the solution of a subproblem; the template
-/// flags give order(), dominators(), the budget and the worker.
+/// flags give order(), dominators(), the budget and the worker, and Net
+/// the nblocks of the layers, a pairwise heuristic and the edges one at a
+/// time, so that every scheme of AStarScheme runs on it. The states whose
+/// successors are generated are recorded [see expanded()].
 
-template< bool Order , bool Dom , bool Budget , bool Worker >
+template< bool Order , bool Dom , bool Budget , bool Worker ,
+          bool Net = false >
 class LayerDag {
 
  public:
@@ -67,6 +74,7 @@ class LayerDag {
    p = next();
   for( auto & b : f_base )
    b = next();
+  f_seen.reset( new std::atomic< bool >[ size() ]() );
   }
 
  [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
@@ -115,6 +123,45 @@ class LayerDag {
   return( s );
   }
 
+ [[nodiscard]] std::size_t num_nblocks( void ) const requires( Net ) {
+  return( f_l + 2 );
+  }
+
+ [[nodiscard]] std::size_t nblock( state_type s ) const requires( Net ) {
+  return( layer( s ) );
+  }
+
+ template< class F > requires( Net )
+ void for_each_nblock_successor( std::size_t b , F && f ) const {
+  if( b <= f_l )
+   f( b + 1 );
+  }
+
+ [[nodiscard]] int pairwise_heuristic( state_type s , state_type t ) const
+  requires( Net ) {
+  return( layer( t ) > layer( s ) ? int( layer( t ) - layer( s ) ) : 0 );
+  }
+
+ template< class F > requires( Net )
+ void for_each_action( state_type s , F && f ) const {
+  for( std::size_t a = 0 ; a < edges( s ) ; ++a )
+   f( a );
+  }
+
+ template< class F > requires( Net )
+ void evaluate_edge( state_type s , int , std::size_t a , F && f ) const {
+  ++calls;
+  f_seen[ s ].store( true );
+  const auto [ t , c ] = edge( s , a );
+  ++produced;
+  f( t , c , heuristic( t ) );
+  }
+
+ /// true if the successors of s have been generated
+ [[nodiscard]] bool expanded( state_type s ) const {
+  return( f_seen[ s ].load() );
+  }
+
  void dominators( state_type s , std::vector< state_type > & out ) const
   requires( Dom ) {
   const unsigned l = layer( s );
@@ -142,29 +189,38 @@ class LayerDag {
    if( f_busy[ w->value % 64 ].exchange( true ) )
     ++overlaps;
    }
-  const unsigned l = layer( s );
-  const auto give = [ & ]( state_type t , int c ) {
+  f_seen[ s ].store( true );
+  for( std::size_t j = 0 ; j < edges( s ) ; ++j ) {
+   const auto [ t , c ] = edge( s , j );
    const int h = heuristic( t );
    if( c + h > budget )
-    return;                            // beyond the budget: not solved
+    continue;                          // beyond the budget: not solved
    ++produced;
    f( t , c , h );
-   };
-  if( l == 0 )
-   for( unsigned j = 0 ; j < f_w ; ++j )
-    give( 1 + j , 1 + f_base[ f_w + j / 2 ] );
-  else
-   if( l < f_l ) {
-    const unsigned i = ( s - 1 ) % f_w;
-    for( unsigned j = 0 ; j < f_w ; ++j )
-     give( 1 + l * f_w + j , 1 + f_pen[ l * f_w + i / 2 ] +
-                             f_base[ ( l + 1 ) * f_w + j / 2 ] );
-    }
-   else
-    if( l == f_l )
-     give( goal() , 1 + f_pen[ l * f_w + ( ( s - 1 ) % f_w ) / 2 ] );
+   }
   if( w )
    f_busy[ w->value % 64 ].store( false );
+  }
+
+ /// the number of the successors of s
+ [[nodiscard]] std::size_t edges( state_type s ) const {
+  const unsigned l = layer( s );
+  return( l < f_l ? f_w : l == f_l ? 1 : 0 );
+  }
+
+ /// the successor j of s and the cost of its edge
+ [[nodiscard]] std::pair< state_type , int > edge( state_type s ,
+                                                   std::size_t j ) const {
+  const unsigned l = layer( s ) , k = unsigned( j );
+  if( l == 0 )
+   return( std::make_pair( state_type( 1 + k ) ,
+                           1 + f_base[ f_w + k / 2 ] ) );
+  const unsigned i = ( s - 1 ) % f_w;
+  if( l < f_l )
+   return( std::make_pair( state_type( 1 + l * f_w + k ) ,
+                           1 + f_pen[ l * f_w + i / 2 ] +
+                           f_base[ ( l + 1 ) * f_w + k / 2 ] ) );
+  return( std::make_pair( goal() , 1 + f_pen[ l * f_w + i / 2 ] ) );
   }
 
  unsigned f_l;                                  ///< the layers
@@ -172,6 +228,7 @@ class LayerDag {
  std::vector< int > f_pen;                      ///< cost of leaving a pair
  std::vector< int > f_base;                     ///< cost of entering one
  mutable std::array< std::atomic< bool > , 64 > f_busy{};  ///< in use
+ std::unique_ptr< std::atomic< bool >[] > f_seen;  ///< states expanded
 
  };  // end( class( LayerDag ) )
 
@@ -721,6 +778,277 @@ void test_exhaustive( const std::string & )
   try { ( void ) astar( d , OpenKind::automatic , o ); }
   catch( const std::invalid_argument & ) { thrown = true; }
   check( thrown , "the exhaustive search with a weight is refused" );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+void test_astar_scheme( const std::string & )
+{
+ using Ordered = LayerDag< true , false , false , false >;
+ using Net = LayerDag< true , false , false , false , true >;
+ using Budgeted = LayerDag< true , false , true , false >;
+ using Dominated = LayerDag< false , true , false , false , true >;
+ using ByWorker = LayerDag< false , false , false , true , true >;
+ static_assert( NBlockDomain< Net > && PairwiseDomain< Net > &&
+                EdgeDomain< Net > && ! NBlockDomain< Ordered > );
+ static_assert( astar_scheme_runs_on< Net >( AStarScheme::epase ) &&
+                ! astar_scheme_runs_on< Ordered >( AStarScheme::safepbnf ) &&
+                astar_scheme_runs_on< Ordered >( AStarScheme::hda ) );
+ static_assert( astar_scheme_supports( AStarScheme::batch ,
+                                       AStarFeature::executor ) &&
+                ! astar_scheme_supports( AStarScheme::astar ,
+                                         AStarFeature::executor ) );
+ constexpr std::size_t n = astar_scheme_names.size();
+ const auto has = []( AStarScheme s , AStarFeature f ) {
+  return( astar_scheme_supports( s , f ) );
+  };
+ const auto name = []( AStarScheme s ) {
+  return( std::string( astar_scheme_name( s ) ) );
+  };
+ // the message of the std::invalid_argument thrown by f, "" if none
+ const auto refusal = []( auto && f ) {
+  try { f(); }
+  catch( const std::invalid_argument & e ) {
+   return( std::string( e.what() ) );
+   }
+  return( std::string() );
+  };
+
+ // the names, both ways, and an unknown one
+ {
+  std::size_t same = 0;
+  for( std::size_t i = 0 ; i < n ; ++i )
+   same += astar_scheme( astar_scheme_name( AStarScheme( i ) ) ) ==
+           AStarScheme( i );
+  const std::string m = refusal( [] { ( void ) astar_scheme( "astra" ); } );
+  check( ( same == n ) && ( m.find( "astra" ) != std::string::npos ) &&
+         ( m.find( "hda, farm" ) != std::string::npos ) ,
+         "the names of the " + std::to_string( n ) + " schemes, and an "
+         "unknown name refused with the list of them: " + m );
+  for( std::size_t i = 0 ; i < astar_feature_names.size() ; ++i )
+   check( astar_feature_name( AStarFeature( i ) ) ==
+          astar_feature_names[ i ] , "the name of a feature" );
+  }
+
+ for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
+  const std::string tag = ", seed " + std::to_string( seed );
+  const Net d( 6 , 8 , seed );
+  const auto [ g , cpath ] = canonical( d );
+  const int opt = g[ d.goal() ];
+
+  // every scheme with the default options: an optimal path
+  for( std::size_t i = 0 ; i < n ; ++i )
+   for( unsigned p : { 1u , 4u } ) {
+    ParallelOptions o;
+    o.threads = p;
+    o.batch = 4;
+    const Net dn( 6 , 8 , seed );
+    check_solution( dn , run_astar_scheme( AStarScheme( i ) , dn , o ) ,
+                    opt , name( AStarScheme( i ) ) + " on " +
+                    std::to_string( p ) + " threads" + tag );
+    }
+
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const AStarScheme s = AStarScheme( i );
+   const std::string who = name( s ) + tag;
+
+   // exhaustive: every node of f <= C* + eps expanded but the goal, the
+   // optimum, the canonical path if ordered, and the bound held
+   if( has( s , AStarFeature::exhaustive ) ) {
+    for( unsigned p : { 1u , 2u , 4u , 8u } )
+     for( double eps : { 0.5 , 1.0 , 2.0 } ) {
+      ParallelOptions o;
+      o.threads = p;
+      o.batch = 4;
+      o.tie_gap_abs = eps;
+      const Net de( 6 , 8 , seed );
+      const auto r = run_astar_scheme( s , de , o );
+      std::uint64_t missed = 0;
+      for( std::uint32_t t = 0 ; t + 1 < g.size() ; ++t )
+       if( ( g[ t ] + de.heuristic( t ) <= opt + eps ) && ! de.expanded( t ) )
+        ++missed;
+      const std::string e = " on " + std::to_string( p ) + " threads, eps " +
+                            std::to_string( eps ) + ", " + who;
+      check( r.solved() && ( r.cost == opt ) && ( missed == 0 ) ,
+             "exhaustive " + std::to_string( missed ) + " nodes of f <= C* "
+             "+ eps not expanded" + e );
+      if( has( s , AStarFeature::ordered ) )
+       check( r.path == cpath , "exhaustive, the canonical path" + e );
+      }
+    for( int u : { opt - 1 , opt , opt + 1 } ) {
+     ParallelOptions o;
+     o.threads = 4;
+     o.batch = 4;
+     o.upper_bound = u;
+     const auto r = run_astar_scheme( s , d , o );
+     const std::string e = ", U = C* " + std::to_string( u - opt ) + ", " +
+                           who;
+     if( u > opt )
+      check( r.solved() && ( r.cost == opt ) &&
+             ( ( ! has( s , AStarFeature::ordered ) ) ||
+               ( r.path == cpath ) ) ,
+             "upper bound above C*, the path" + e );
+     else
+      check( ( r.status == Status::bound_held ) && r.path.empty() &&
+             ( r.bound == opt - ( u < opt ? 1 : 0 ) ) ,
+             "upper bound not above C*, the bound held" + e );
+     }
+    }
+   else {
+    ParallelOptions o;
+    o.tie_gap_abs = 1;
+    const std::string m = refusal( [ & ] {
+     ( void ) run_astar_scheme( s , d , o ); } );
+    check( ( m.find( name( s ) ) != std::string::npos ) &&
+           ( m.find( "exhaustive" ) != std::string::npos ) ,
+           "the exhaustive termination refused: " + m );
+    }
+
+   // the budget: fewer subproblems an expansion, the same path
+   if( has( s , AStarFeature::budget ) &&
+       astar_scheme_runs_on< Budgeted >( s ) )
+    for( unsigned p : { 1u , 4u } ) {
+     ParallelOptions o;
+     o.threads = p;
+     o.batch = 4;
+     o.upper_bound = opt + 1;
+     const Budgeted db( 6 , 8 , seed );
+     const Ordered dn( 6 , 8 , seed );
+     const auto rb = run_astar_scheme( s , db , o );
+     const auto rn = run_astar_scheme( s , dn , o );
+     check( ( rb.path == cpath ) && ( rn.path == cpath ) &&
+            ( db.produced * dn.calls < dn.produced * db.calls ) ,
+            "the budget: " + std::to_string( db.produced ) + " subproblems "
+            "in " + std::to_string( db.calls ) + " expansions instead of " +
+            std::to_string( dn.produced ) + " in " +
+            std::to_string( dn.calls ) + " on " + std::to_string( p ) +
+            " threads, " + who );
+     }
+
+   // the dominance: states dropped if and only if the scheme takes it
+   {
+    ParallelOptions o;
+    o.threads = 2;
+    o.batch = 4;
+    const Dominated dd( 6 , 8 , seed );
+    const auto r = run_astar_scheme( s , dd , o );
+    check_solution( dd , r , opt , "a DominatingDomain, " + who );
+    check( ( r.stats.dominated > 0 ) == has( s , AStarFeature::dominance ) ,
+           "the dominance, " + std::to_string( r.stats.dominated ) +
+           " states dropped, " + who );
+    }
+
+   // the worker: an index below p, never the same at once, if and only if
+   // the scheme takes it
+   {
+    ParallelOptions o;
+    o.threads = 4;
+    o.batch = 4;
+    const ByWorker dw( 6 , 8 , seed );
+    const auto r = run_astar_scheme( s , dw , o );
+    check( r.solved() && ( r.cost == opt ) &&
+           ( ( dw.workers > 0 ) == has( s , AStarFeature::worker ) ) &&
+           ( dw.max_worker < 4 ) && ( dw.overlaps == 0 ) ,
+           "the worker, " + std::to_string( dw.workers ) + " calls with "
+           "one, the largest " + std::to_string( dw.max_worker ) + ", " +
+           who );
+    }
+
+   // the Executor of the caller, taken or refused
+   {
+    ParallelOptions o;
+    o.threads = 4;
+    o.batch = 4;
+    ADS::ThreadPool tp( 4 );
+    if( has( s , AStarFeature::executor ) ) {
+     const Net de( 6 , 8 , seed );
+     check_solution( de , run_astar_scheme( s , de , o , & tp ) , opt ,
+                     "an Executor of 4 threads, " + who );
+     if( s != AStarScheme::batch ) {
+      ADS::ThreadPool small( 2 );
+      o.threads = 3;
+      const std::string m = refusal( [ & ] {
+       ( void ) run_astar_scheme( s , d , o , & small ); } );
+      check( m.find( "fewer threads" ) != std::string::npos ,
+             "an Executor of 2 threads for 3 refused: " + m );
+      }
+     }
+    else {
+     const std::string m = refusal( [ & ] {
+      ( void ) run_astar_scheme( s , d , o , & tp ); } );
+     check( ( m.find( name( s ) ) != std::string::npos ) &&
+            ( m.find( "executor" ) != std::string::npos ) ,
+            "an Executor refused: " + m );
+     }
+    }
+   }
+
+  // a scheme on a Domain it does not run on
+  {
+   const Ordered dn( 6 , 8 , seed );
+   const std::string m = refusal( [ & ] {
+    ( void ) run_astar_scheme( AStarScheme::safepbnf , dn ); } );
+   check( m.find( "does not run on" ) != std::string::npos ,
+          "safepbnf refused on a Domain without nblocks: " + m );
+   }
+
+  // kbfs: the same search at every run
+  {
+   ParallelOptions o;
+   o.threads = 4;
+   o.batch = 2;
+   o.tie_gap_abs = 1;
+   const Net d0( 6 , 8 , seed );
+   const auto ref = run_astar_scheme( AStarScheme::kbfs , d0 , o );
+   std::size_t same = 0;
+   for( std::size_t i = 0 ; i < 50 ; ++i )
+    same += same_run( run_astar_scheme( AStarScheme::kbfs , d0 , o ) , ref );
+   check( same == 50 , "kbfs on 4 threads, " + std::to_string( same ) +
+          " runs of 50 the same search" + tag );
+   }
+  }
+
+ // the reusable schemes: one AStarSchemeSearch for 1000 searches, the
+ // same as new runs; batch on an Executor of 4 threads
+ {
+  const auto dag = []( std::size_t i ) {
+   if( i % 25 == 12 )
+    return( Net( 40 , 30 , i + 1 ) );
+   return( Net( unsigned( 1 + i % 7 ) , unsigned( 2 + 2 * ( i % 6 ) ) ,
+                i % 13 + 1 ) );
+   };
+  ADS::ThreadPool tp( 4 );
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const AStarScheme s = AStarScheme( i );
+   if( ! has( s , AStarFeature::reusable ) )
+    continue;
+   for( double eps : { 0.0 , 1.0 } ) {
+    ParallelOptions o;
+    o.batch = 8;
+    o.tie_gap_abs = eps;
+    const Net d0( 1 , 2 , 1 );
+    AStarSchemeSearch< Net > a( s , d0 , o ,
+                                has( s , AStarFeature::executor ) ? & tp
+                                                                  : nullptr );
+    std::size_t same = 0;
+    for( std::size_t k = 0 ; k < 1000 ; ++k ) {
+     const Net dk = dag( k );
+     a.set_domain( dk );
+     same += same_search( a.search() , run_astar_scheme( s , dk , o ) );
+     }
+    check( same == 1000 , "one AStarSchemeSearch of " + name( s ) +
+           " for 1000 searches, eps " + std::to_string( eps ) + ", " +
+           std::to_string( same ) + " the same as new runs" );
+    }
+   }
+  const Net d0( 3 , 4 , 1 );
+  ParallelOptions o;
+  o.upper_bound = 0;
+  const std::string m = refusal( [ & ] {
+   AStarSchemeSearch< Net > a( AStarScheme::multiastar , d0 , o ); } );
+  check( m.find( "exhaustive" ) != std::string::npos ,
+         "AStarSchemeSearch refuses what run_astar_scheme refuses: " + m );
   }
  }
 

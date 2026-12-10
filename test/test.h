@@ -1402,6 +1402,7 @@ void test_cartesian( const std::string & );
 // [see exhaustive.cpp]
 void test_exhaustive( const std::string & );
 void test_search_reuse( const std::string & );
+void test_astar_scheme( const std::string & );
 
 // [see parallel.cpp]
 template< class Executor >

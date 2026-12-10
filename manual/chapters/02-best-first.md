@@ -1,6 +1,9 @@
 # 2. Best-first search and A* {#ch-2}
 
 [Source: [`include/PBeFS/astar/AStar.h`][AStar.h] (`AStar`, `astar`),
+[`include/PBeFS/astar/AStarScheme.h`][AStarScheme.h] (`AStarScheme`,
+`AStarFeature`, `AStarSchemeSearch`, `run_astar_scheme`, `astar_scheme`,
+`astar_scheme_name`, `astar_scheme_supports`, `astar_scheme_runs_on`),
 [`include/PBeFS/astar/Node.h`][Node.h] (`Node`, `trace_path`),
 [`include/PBeFS/astar/Solution.h`][Solution.h] (`Solution`, `SearchStats`,
 `SearchOptions`, `Status`), [`include/PBeFS/astar/Domain.h`][Domain.h]
@@ -50,8 +53,9 @@ planners do: greedy best-first search with the OPEN lists of the planners
 [Chapter 12](12-more-parallel-schemes.md#ch-12). We return to A$^*$ for the
 graphs whose expansions are expensive, with the exhaustive termination within a
 tolerance of an upper bound, the canonical parent, the budget of an expansion,
-the dominance, the batches on the threads of an executor, and the same
-additions in HDA$^*$ and in the farm ([§2.16](02-best-first.md#sec-2-16)). The benchmark, the notes and the
+the dominance, the batches on the threads of an executor, the same additions
+in HDA$^*$ and in the farm, and the choice of a search by its name
+([§2.16](02-best-first.md#sec-2-16)). The benchmark, the notes and the
 exercises of both parts close the chapter
 ([§2.17](02-best-first.md#sec-2-17) to [§2.19](02-best-first.md#sec-2-19)).
 
@@ -2668,6 +2672,126 @@ and `EPASE` (at their default options) return a path of cost $C^*$, possibly a
 different one at each run, with counters that may change from run to run, and
 they do not take the exhaustive termination.
 
+### The searches by name
+
+The optimal best-first searches of a `Domain` can be chosen at run time by a
+value of the enumeration `AStarScheme`, or by its name, read, e.g., from a file
+of parameters ([`AStarScheme.h`][AStarScheme.h], since the next release), as
+the B&B of [Chapter 13](13-branch-and-bound.md#ch-13) by `BBScheme`. The
+enumeration is
+
+```cpp
+--8<-- "snippets/astar-scheme-sig-scheme.cpp"
+```
+
+and its names are those of the enumerators, in the array
+`astar_scheme_names`. The additions of this section that each scheme takes
+are the features of the enumeration `AStarFeature`, named in
+`astar_feature_names`,
+
+```cpp
+--8<-- "snippets/astar-scheme-sig-feature.cpp"
+```
+
+where *ordered* means that, on an `OrderedDomain`, the exhaustive search
+returns the canonical path whatever the schedule of its workers ([Corollary
+2.37](#cor-2-37) and [Corollary 2.40](#cor-2-40)), *exhaustive* that the
+scheme takes the options `tie_gap_abs`, `tie_gap_rel` and `upper_bound`,
+*budget*, *dominance* and *worker* that it passes the budget, drops the
+dominated states and passes the index of the worker, *executor* that it runs on
+an `Executor` of the caller, and *reusable* that its repeated searches run on
+the structures that it keeps (`AStar::search()`). The constexpr function
+`astar_scheme_supports( s , f )` reads the following table, in which the
+mark is that of a feature that the scheme takes.
+
+| scheme | class | ordered | exhaustive | budget | dominance | worker | executor | reusable |
+|---|---|---|---|---|---|---|---|---|
+| `astar` | `AStar` | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| `batch` | `BatchAStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `hda` | `HDAStar` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `farm` | `FarmAStar` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `kbfs` | `FarmAStar`, `synchronous` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `spastar` | `SPAStar` | | | | | ✓ | ✓ | |
+| `mqastar` | `MQAStar` | | | | | ✓ | ✓ | |
+| `multiastar` | `MultiAStar` | | | | | | ✓ | |
+| `safepbnf` | `SafePBNF` | | | | | ✓ | ✓ | |
+| `psdd` | `PSDD` | | | | | ✓ | ✓ | |
+| `bfpsdd` | `BFPSDD` | | | | | ✓ | ✓ | |
+| `pase` | `PASE` | | | | | ✓ | ✓ | |
+| `epase` | `EPASE` | | | | | | ✓ | |
+
+The dominance needs a lookup of the candidates in a CLOSED list that holds
+them, which only the sequential searches have, and the workers of
+`MultiAStar` and `EPASE` expand through views of the domain (a random order of
+the successors, the edges one at a time) that do not take the index. The
+schemes `safepbnf`, `psdd` and `bfpsdd` need an `NBlockDomain`, `pase` a
+`PairwiseDomain`, and `epase` a `PairwiseDomain` that is an `EdgeDomain`; the
+constexpr function `astar_scheme_runs_on< D >( s )` is true when `D` has what
+the scheme `s` needs. The functions
+are declared as follows (without their bodies; the template head of
+`astar_scheme_runs_on()` has the domain type `D`, and that of
+`run_astar_scheme()` has also, as its second parameter, the executor, by
+default `ADS::ThreadPool`):
+
+```cpp
+[[nodiscard]] inline std::string_view astar_scheme_name( AStarScheme s );
+[[nodiscard]] inline std::string_view astar_feature_name( AStarFeature f );
+[[nodiscard]] inline AStarScheme astar_scheme( std::string_view name );
+[[nodiscard]] constexpr bool astar_scheme_supports( AStarScheme s ,
+                                                    AStarFeature f );
+[[nodiscard]] constexpr bool astar_scheme_runs_on( AStarScheme s );
+[[nodiscard]] Solution< state_t< D > , cost_t< D > > run_astar_scheme(
+ AStarScheme s , const D & domain , const ParallelOptions & o = {} ,
+ Executor * ex = nullptr );
+template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+class AStarSchemeSearch {
+ public:
+  AStarSchemeSearch( AStarScheme s , const D & domain ,
+                     const ParallelOptions & o = {} ,
+                     Executor * ex = nullptr );
+  void set_domain( const D & domain );
+  [[nodiscard]] AStarScheme scheme( void ) const noexcept;
+  [[nodiscard]] Solution< state_t< D > , cost_t< D > > search( void );
+  void reset( void );
+  };
+```
+
+`astar_scheme()` throws `std::invalid_argument` for an unknown name, with the
+list of the names in its message. The options of `run_astar_scheme()` are those
+of the parallel searches ([§8.1](08-shared-memory.md#sec-8-1)), whose `threads`
+$p$ counts the threads of the search with the caller among them, as for the
+executors of ADS (0 is 1): the workers of `hda`, `spastar`, `mqastar`,
+`multiastar`, `safepbnf`, `psdd`, `bfpsdd`, `pase` and `epase` are $p$, the
+farms have a master and $p - 1$ workers (one at least, and therefore 2 threads
+for $p = 1$), `batch` expands the nodes of a batch of `batch` nodes on the
+threads of `ex` or, without it and for $p > 1$, on an executor of $p$ threads
+that it builds, and `astar` is sequential. An executor given must have at least
+the threads that the scheme runs. The function throws `std::invalid_argument`,
+naming the scheme and the feature, if the options ask a scheme for the
+exhaustive termination or give it an executor and the scheme does not take that
+feature, and if the scheme does not run on `D`; on the contrary, a concept of
+the domain that the scheme does not use (an order, the candidate dominators, a
+budget, the index of the worker) is not refused, since a domain may serve
+several schemes, and whether it is used can only be read in the table.
+`AStarSchemeSearch` makes the same checks in its constructor, and its
+`search()` returns the `Solution` of `run_astar_scheme()`: for the reusable
+schemes it keeps one `AStar` or `BatchAStar` and runs its `search()`, on the
+structures of the last search, and for the others it runs a new search each
+time.
+
+The searches of the library that are not in the enumeration are not optimal
+best-first searches of a plain `Domain`, and they are used by their own
+classes: the bounded-suboptimal and anytime searches, e.g., `FocalSearch`,
+`PWAStar` and `AnytimeAStar` ([Chapter 6](06-bounded-suboptimal.md#ch-6)),
+since their path is not optimal; the iterative-deepening ones, i.e.,
+`IDAStar`, `ParallelIDAStar`, `TDS` and `IDPSDD`, which search depth-first or
+by layers under a bound raised from one iteration to the next; the
+bidirectional searches ([Chapter 7](07-bidirectional.md#ch-7)), which need
+the reverse domain; the multi-objective, real-time and incremental searches,
+whose result is not a single path of a static graph; the searches on the
+disk and over MPI, which need a `DiskDomain` or a communicator; and the
+builders of abstractions and of pattern databases.
+
 The test `exhaustive` builds a layered graph of 6 layers of 8 states with many
 paths of least cost, whose states 2k and 2k + 1 of a layer are twins, with the
 same edges at the same costs, and counts the subproblems that its expansions
@@ -2692,7 +2816,22 @@ followed by small ones again), on 1000 instances of the 8-puzzle and on the
 layered graphs above, exhaustive or not, with the budget, the dominance or the
 worker, the path, the bound and all the counters of a new object, bytes
 included; and that one `BatchAStar` with one executor of 4 threads does the
-same on 1000 layered graphs.
+same on 1000 layered graphs. The test `astar-scheme` runs every scheme on the
+same layered graphs, given also nblocks (the layers), a pairwise heuristic
+and the edges one at a time, and checks the table against what the searches
+do: each scheme returns a path of cost $C^*$ on 1 and 4 threads; each
+exhaustive one, on 1, 2, 4 and 8 threads and for $\epsilon = 0.5$, 1 and 2,
+expands every state of $g^* + h \le C^* + \epsilon$ but the goal and returns
+the canonical path if it is ordered, and ends with `bound_held` for $U =
+C^* - 1$ and $C^*$; each scheme with the budget solves fewer subproblems per
+expansion, with the same path; the dominance drops states and the domain
+gets an index below $p$, never the same twice at once, exactly in the
+schemes that take them; an option or an executor that a scheme does not
+take, an executor of too few threads, a scheme on a domain without the
+concepts it needs and an unknown name are refused; the rounds of KBFS on 4
+threads are the same search at every run; and one `AStarSchemeSearch` of
+each reusable scheme gives, on 1000 layered graphs, exhaustive or not, the
+results of new runs, `batch` on an executor of 4 threads.
 
 ## 2.17 Benchmark {#sec-2-17}
 
@@ -2979,6 +3118,7 @@ a path that is not optimal.
 [AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L893
 [AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L926
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
+[AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1329

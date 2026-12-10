@@ -162,6 +162,8 @@
 
 #include "PBeFS/astar/AStar.h"
 
+#include "PBeFS/astar/AStarScheme.h"
+
 #include "PBeFS/astar/AutoDistribution.h"
 
 #include "PBeFS/astar/BatchAStar.h"

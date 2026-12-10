@@ -67,6 +67,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <atomic>
 
 #include <cstdint>
@@ -125,7 +127,15 @@ namespace PBeFS_di_unipi_it
  * evaluates then the nodes that the sequential one evaluates.
  * Observer is called at the evaluations, the branchings, the prunings and
  * the incumbents [see SearchObserver.h], with the index of the worker; the
- * deques are not seen. */
+ * deques are not seen. With BasicParallelBBOptions::steal_group
+ * \f$ g > 1 \f$, the workers are in groups of \f$ g \f$ consecutive
+ * indices (the sockets, when the workers are pinned in the order of the
+ * CPUs and each socket has \f$ g \f$ of them), and a thief tries the
+ * other workers of its group first: \f$ g - 1 \f$ attempts on them, in
+ * turn from one drawn at random, then one on a worker drawn among all, and
+ * so on [see ADS::StealingFrontier::pop()]; the choice of the victims
+ * changes which queue is tried, never what a steal takes nor the test of
+ * the end. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
@@ -329,7 +339,9 @@ class StealingBranchAndBound {
      f_deep( a.f_options.ties_by_depth &&
              ( a.f_options.selection != Selection::depth_first ) ) ,
      f_fr( a.f_options ) ,
-     f_track( a.f_options.locality.select || a.f_options.locality.count ) {}
+     f_track( a.f_options.locality.select || a.f_options.locality.count ) ,
+     f_group( a.f_options.steal_group ) ,
+     f_x( ADS::splitmix64( a.f_options.seed + i ) ) {}
 
   // the main loop
   void run( void ) {
@@ -525,7 +537,9 @@ class StealingBranchAndBound {
      f_stole = true;
      }
     }
-   auto e = f_sh.frontier.pop( f_id );
+   const auto choose = [ this ]( std::size_t i ) { return( victim( i ) ); };
+   auto e = f_group > 1 ? f_sh.frontier.pop( f_id , choose )
+                        : f_sh.frontier.pop( f_id );
    if( ! e )
     return( std::nullopt );
    f_cur = std::move( e->item.t );
@@ -533,6 +547,26 @@ class StealingBranchAndBound {
    f_up = std::move( e->item.parent );
    return( Item{ std::move( e->item.node ) , std::max( e->bound , sb ) ,
                  e->item.depth } );
+   }
+
+  // the victim of the next attempt of a steal of the worker i with the
+  // groups of steal_group: g - 1 attempts on the other workers of its group,
+  // in turn from one drawn at random, then one on a worker at random among
+  // all (p for the frontier to draw it)
+  std::size_t victim( std::size_t i ) noexcept {
+   const std::size_t p = f_sh.frontier.workers();
+   const std::size_t g = f_group;
+   const std::size_t lo = i / g * g;
+   const std::size_t n = std::min( g , p - lo );   // the workers of the group
+   const std::size_t t = f_try++ % g;
+   if( ( n < 2 ) || ( t == g - 1 ) )
+    return( p );
+   if( t == 0 ) {
+    f_x += 0x9E3779B97F4A7C15ull;
+    f_first = std::size_t( ADS::splitmix64( f_x ) % ( n - 1 ) );
+    }
+   const std::size_t v = lo + ( f_first + t ) % ( n - 1 );
+   return( v + ( v >= i ) );    // any of the group but i
    }
 
   // true if the search is stopped (by an exception of another worker) or
@@ -565,6 +599,10 @@ class StealingBranchAndBound {
   bool f_stole = false;                         // its slot lowered to steal
   Value f_own{};                                // the own bound of its node
   std::shared_ptr< Parent > f_up;               // ... its parent, if any
+  std::size_t f_group;                          // the workers of its group
+  std::uint64_t f_x;                            // its draws of victims
+  std::size_t f_try = 0;                        // the attempts so far
+  std::size_t f_first = 0;                      // the first of a round
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

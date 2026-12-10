@@ -192,6 +192,22 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  bool indexed = false;
 //! [branch-and-bound-sig-skeleton-options]
 
+ /// true for the pool of the affinity search under one lock, false for the
+ /// MultiQueue of ADS, which the search uses when the values are atomic
+ /// with no lock [see MultiQueueValue], the nodes default constructible, no
+ /// feed is set and on_bound is empty, and the lock otherwise [see
+ /// AffinityBranchAndBound]
+ bool locked_pool = false;
+
+ /// the workers of a group of the work stealing, \f$ g \f$: the worker
+ /// \f$ i \f$ is in the group of the workers \f$ j \f$ with
+ /// \f$ \lfloor j / g \rfloor = \lfloor i / g \rfloor \f$ (e.g., those of
+ /// a socket when PBEFS_PIN places the workers in the order of the CPUs),
+ /// whose queues a thief tries first, \f$ g - 1 \f$ attempts in its group
+ /// for one at random among all; 0 or 1 for victims drawn at random among
+ /// all [see StealingBranchAndBound]
+ unsigned steal_group = 0;
+
 //! [branch-and-bound-sig-race-options]
  /// the settings that race on the root (the selection, the dive and the
  /// prune_level of each, the rest being those of the options), the racer

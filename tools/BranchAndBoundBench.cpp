@@ -66,6 +66,16 @@
  *                                                          (0)
  *     --locality-scan <the most nodes looked at>           (16)
  *     --locality-locked-scan <... in a queue under a lock> (1)
+ *     --stickiness <operations on the same two queues of the
+ *               MultiQueue (multiqueue, affinity)>          (1)
+ *     --pending <decrements of the shared counter gathered by
+ *               a worker (multiqueue, affinity)>            (1)
+ *     --locked-pool 0 | 1: the pool of affinity under one lock
+ *                                                          (0)
+ *     --steal-group <workers of a group of stealing, whose
+ *               queues a thief tries first>  (0, all at random)
+ *     --executor search | once: the threads started by each
+ *               search, or once for all the runs  (search)
  *     --order   degree | degree_sum | min_width | color_sort: the
  *               numbering of the vertices of the clique    (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
@@ -114,7 +124,15 @@
  * move cost within the window of BBLocalOptions, and with --locality-count
  * they count the moves, as
  * BranchAndBoundCounts does [see BBLocality.h]; --ties_by_depth 0 breaks
- * the ties of the keys by the order of the pushes alone. In the column
+ * the ties of the keys by the order of the pushes alone. --stickiness and
+ * --pending are those of ParallelParams for multiqueue and for the pool of
+ * affinity, which --locked-pool 1 puts back under one lock, and
+ * --steal-group the groups of victims of stealing (the cores of a socket,
+ * with PBEFS_PIN) [see BasicParallelBBOptions]. With --executor once, the
+ * threads of --threads are started once, before the first run, and lent to
+ * every search of the scheme, so that the column seconds does not hold
+ * their start, which is printed on stderr instead as one line
+ * start,<runtime>,<threads>,<seconds>. In the column
  * algo, SelfSplit with --share 1 is selfsplit-shared, and with --dive 0
  * selfsplit-nodive.
  * With --mode enumerate, cost is the number of the feasible nodes (the
@@ -160,6 +178,8 @@
 #include <iostream>
 
 #include <map>
+
+#include <memory>
 
 #include <numeric>
 
@@ -270,6 +290,16 @@ static const char * const c_usage = R"(Usage:
                                                          (0)
     --locality-scan <the most nodes looked at>           (16)
     --locality-locked-scan <... in a queue under a lock> (1)
+    --stickiness <operations on the same two queues of the
+              MultiQueue (multiqueue, affinity)>          (1)
+    --pending <decrements of the shared counter gathered by
+              a worker (multiqueue, affinity)>            (1)
+    --locked-pool 0 | 1: the pool of affinity under one lock
+                                                         (0)
+    --steal-group <workers of a group of stealing, whose
+              queues a thief tries first>  (0, all at random)
+    --executor search | once: the threads started by each
+              search, or once for all the runs  (search)
     --order   degree | degree_sum | min_width | color_sort: the
               numbering of the vertices of the clique    (degree)
     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
@@ -318,7 +348,9 @@ static std::map< std::string , std::string > opt = {
  { "kbranch" , "binary" } , { "ties_by_depth" , "1" } ,
  { "locality-select" , "0" } , { "locality-count" , "0" } ,
  { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
- { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } };
+ { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } ,
+ { "stickiness" , "1" } , { "pending" , "1" } , { "locked-pool" , "0" } ,
+ { "steal-group" , "0" } , { "executor" , "search" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -515,6 +547,10 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  o.locality.gap = std::stod( opt[ "locality-gap" ] );
  o.locality.scan = std::stoul( opt[ "locality-scan" ] );
  o.locality.locked_scan = std::stoul( opt[ "locality-locked-scan" ] );
+ o.stickiness = unsigned( std::stoul( opt[ "stickiness" ] ) );
+ o.pending_batch = unsigned( std::stoul( opt[ "pending" ] ) );
+ o.locked_pool = opt[ "locked-pool" ] != "0";
+ o.steal_group = unsigned( std::stoul( opt[ "steal-group" ] ) );
  o.race_nodes = std::stoul( opt[ "racenodes" ] );
  if( ! opt[ "race" ].empty() ) {
   std::istringstream in( opt[ "race" ] );
@@ -590,6 +626,34 @@ static void print( const std::string & instance , const S & s )
            << st.recomputed << std::endl;
  }
 
+#ifndef PBEFS_BENCH_MPI
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with --executor once, the Executor E of --threads threads lent to every
+// search, built at the first call and its threads started by an empty
+// run, the seconds of both printed on stderr as "start,<runtime>,<p>,<s>";
+// nullptr with --executor search, each search then building its own
+
+template< class E >
+static E * lent( void )
+{
+ if( opt[ "executor" ] == "search" )
+  return( nullptr );
+ if( opt[ "executor" ] != "once" )
+  throw( std::invalid_argument( "--executor wants search or once" ) );
+ static const std::unique_ptr< E > ex = [] {
+  const unsigned p = std::max( 1u , unsigned( std::stoul(
+                                               opt[ "threads" ] ) ) );
+  Stopwatch c;
+  auto e = std::make_unique< E >( p );
+  e->run( p , []( std::size_t ) {} );
+  std::cerr << "start," << opt[ "runtime" ] << ',' << p << ','
+            << c.seconds() << std::endl;
+  return( e );
+  }();
+ return( ex.get() );
+ }
+#endif
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // solves q with the scheme, runtime and selection of the command line, the
 // optimum of the instance being best, if known
@@ -654,17 +718,22 @@ static BBSolution< typename Q::node_type , bb_value_t< Q > > solve(
   const BBScheme s = bb_scheme( algo );
   const auto by = [ & ]( const Q & x , const auto & so , auto && starts ) {
    if( r == "thread" )
-    return( parallel_branch_and_bound< Q , ADS::ThreadPool >( x , s , so ,
-             std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::ThreadPool , NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::ThreadPool >() ) );
    #ifdef PBEFS_HAS_OPENMP
    if( r == "openmp" )
-    return( parallel_branch_and_bound< Q , ADS::OpenMPExecutor >( x , s ,
-             so , std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::OpenMPExecutor ,
+                                       NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::OpenMPExecutor >() ) );
    #endif
    #ifdef PBEFS_HAS_FASTFLOW
    if( r == "fastflow" )
-    return( parallel_branch_and_bound< Q , ADS::FastFlowExecutor >( x , s ,
-             so , std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::FastFlowExecutor ,
+                                       NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::FastFlowExecutor >() ) );
    #endif
    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
    };

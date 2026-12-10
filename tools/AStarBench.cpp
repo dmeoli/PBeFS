@@ -150,6 +150,13 @@
  *     --lend    <f gap at which HDA* lends a node>          (0, never)
  *     --idle    sleep | yield: an idle worker of HDA* sleeps after its
  *               backoff, or yields the processor          (yield)
+ *     --stickiness <operations of a worker of mqa on the same two
+ *               queues of the MultiQueue>                  (1)
+ *     --pending <decrements of the shared counter gathered by a worker
+ *               of mqa>                                    (1)
+ *     --executor search | once: the threads started by each search, or
+ *               once for all the runs, the start printed on stderr
+ *                                                          (search)
  *     --syncstats 0 | 1  the locks of the nblock graph of pbnf and the
  *               sleeps of the idle workers on stderr      (0)
  *     --growth  <growth of the bounds of IDA*-CR, ida, idpsdd, tds> (0)
@@ -251,6 +258,12 @@
  * hand-made projection of the sliding-tile puzzle (single, pair, line,
  * block, half, quad, cross, odd), of the tiles in the list <tiles> (all by
  * default), e.g., tile:block:1-4 [see SlidingTile::tile_abstraction()].
+ * With --executor once, the threads of --threads are started once, before
+ * the first run, and lent [see set_executor()] to the parallel searches of
+ * shared memory that take an executor (spa, mqa, pbnf, the PSDDs, farm,
+ * kbfs, pase, epase, pwa, mplp, hda, pra, tds), so that the column seconds
+ * does not hold their start, which is printed on stderr as one line
+ * start,<runtime>,<threads>,<seconds>; the other searches start their own.
  * The column LBstored is the load balance on the nodes stored by each
  * worker (the LB of Jinnai and Fukunaga), LB that on its expansions. With
  * --so 1, the column SO is the search overhead over sequential A*.

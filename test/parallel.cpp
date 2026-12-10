@@ -353,7 +353,9 @@ void test_spa( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// MultiQueue A* with 1 to 8 workers, on the given runtime
+// MultiQueue A* with 1 to 8 workers, on the given runtime; on Korf's
+// instances also with the stickiness 4 and 16 and the decrements of the
+// counter gathered 8 at a time, on an executor lent to all the searches
 
 template< class Executor >
 void test_mqa( const std::string & data )
@@ -362,12 +364,24 @@ void test_mqa( const std::string & data )
  for( unsigned p : { 1u , 2u , 3u , 8u } ) {
   ParallelOptions o;
   o.threads = p;
+  Executor ex( p );
   for( int id : { easy_korf[ 0 ] , easy_korf[ 1 ] } ) {
    const auto & ki = inst[ id - 1 ];
    const FifteenPuzzle d( ki.board );
    check_solution( d , MQAStar< FifteenPuzzle , Executor >( d , o ).solve() ,
                    ki.cost , "MQA* p " + std::to_string( p ) + ", Korf #" +
                              std::to_string( id ) );
+   for( const unsigned s : { 4u , 16u } ) {
+    ParallelOptions x = o;
+    x.stickiness = s;
+    x.pending_batch = 8;
+    MQAStar< FifteenPuzzle , Executor > m( d , x );
+    m.set_executor( ex );
+    check_solution( d , m.solve() , ki.cost , "MQA* p " +
+                    std::to_string( p ) + ", stickiness " +
+                    std::to_string( s ) + ", pending 8, Korf #" +
+                    std::to_string( id ) );
+    }
    }
   auto rg = romania( Arad );
   check_solution( rg , MQAStar< ExplicitGraph< int > , Executor >( rg , o )

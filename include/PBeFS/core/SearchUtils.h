@@ -30,6 +30,8 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <chrono>
 
 #include <cstddef>
@@ -99,7 +101,12 @@ inline void pin_worker( unsigned i ) noexcept
  * evaluations) between two flushes of the outboxes, and the seed of the
  * random draws of the searches that use one (the queues of MQAStar), a
  * distribution taking its own seed in its constructor; a search may set
- * its own defaults of batch and flush_period (HDA* keeps 64 and 64). */
+ * its own defaults of batch and flush_period (HDA* keeps 64 and 64). The
+ * searches on the MultiQueue of ADS (MQAStar, MultiQueueBranchAndBound and
+ * the pool of AffinityBranchAndBound) take two more: the stickiness, i.e.,
+ * the operations for which a worker keeps the two queues it drew, and the
+ * decrements of their shared counter of the pending nodes that a worker
+ * gathers before it applies them [see PendingShare]. */
 
 struct ParallelParams {
 
@@ -107,6 +114,8 @@ struct ParallelParams {
  std::size_t batch = 64;        ///< nodes packed in a message
  unsigned flush_period = 64;    ///< steps between flushes of outboxes
  std::uint64_t seed = 1;        ///< seed of the draws of a search
+ unsigned stickiness = 1;       ///< operations on the same two queues
+ unsigned pending_batch = 1;    ///< decrements of the counter gathered
 
  /// sets to 1 any parameter that is 0
  void normalize( void ) noexcept {
@@ -116,9 +125,76 @@ struct ParallelParams {
    batch = 1;
   if( flush_period == 0 )
    flush_period = 1;
+  if( stickiness == 0 )
+   stickiness = 1;
+  if( pending_batch == 0 )
+   pending_batch = 1;
   }
 
  };  // end( struct( ParallelParams ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the share of a worker in an atomic counter of the pending nodes
+/** A search whose workers share a relaxed queue ends when the counter
+ * \f$ m \f$ of the nodes that are in the queue or held by a worker falls to
+ * 0, which is exact as long as \f$ m \f$ is never below the true count
+ * \f$ \bar m \f$. A worker changes \f$ m \f$ by change( a , r ) for the
+ * a nodes it adds and the r it removes: an increase is applied at once,
+ * before the new nodes are seen by the others, net of the decrements the
+ * worker keeps back, while the decrements are kept back until there are
+ * batch of them, or until flush(), which the worker calls before it reads
+ * \f$ m \f$ to decide the end. Then \f$ m - \bar m \f$ is the sum of the
+ * decrements kept back, never negative, and \f$ m = 0 \f$ read after a
+ * flush() still means that no node is left; with batch 1 every change is
+ * applied at once, as one atomic step. */
+
+class PendingShare {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+ /// the share of a worker in m, the decrements gathered by batch
+ PendingShare( std::atomic< std::size_t > & m , unsigned batch ) noexcept
+  : f_m( m ) , f_batch( std::max( batch , 1u ) ) {}
+
+ /// a nodes added and r removed by the worker; the value of m after the
+ /// change if it was applied, 0 if it was kept back
+ std::size_t change( std::size_t a , std::size_t r ) noexcept {
+  if( a > r + f_debt ) {
+   const std::size_t d = a - r - f_debt;
+   f_debt = 0;
+   return( f_m.fetch_add( d , std::memory_order_acq_rel ) + d );
+   }
+  f_debt = f_debt + r - a;   // a <= r + f_debt: never negative
+  if( f_debt >= f_batch )
+   flush();
+  return( 0 );
+  }
+
+ /// the decrements kept back applied to m
+ void flush( void ) noexcept {
+  if( f_debt > 0 ) {
+   f_m.fetch_sub( f_debt , std::memory_order_acq_rel );
+   f_debt = 0;
+   }
+  }
+
+ /// m read after flush(), 0 meaning that no node is left
+ [[nodiscard]] std::size_t settled( void ) noexcept {
+  flush();
+  return( f_m.load( std::memory_order_acquire ) );
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ std::atomic< std::size_t > & f_m;    // the shared counter
+ std::size_t f_batch;                 // the decrements gathered at most
+ std::size_t f_debt = 0;              // the decrements kept back
+
+ };  // end( class( PendingShare ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers f( 0 ) , ... , f( p - 1 ) at once on an Executor

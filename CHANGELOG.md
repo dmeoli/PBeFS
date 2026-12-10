@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ParallelParams::stickiness, the operations for which a worker of the
+  searches on the MultiQueue of ADS (MQAStar, MultiQueueBranchAndBound and
+  the pool of AffinityBranchAndBound) keeps the two queues it drew, 1 by
+  default as before, and ParallelParams::pending_batch, the decrements of
+  their shared counter of the pending nodes that a worker gathers before it
+  applies them (PendingShare: an increase is applied at once, net of what
+  the worker keeps back, and the worker applies its decrements before it
+  reads the counter, which is thus never below the true count), 1 by default
+  as before; the options --stickiness and --pending of AStarBench and of
+  BranchAndBoundBench; the checks of mqa-*, bb-affinity-*; sections 8.6 and
+  13.8 of the manual; the reference [231] (Williams, Sanders and Dementiev,
+  ESA 2021).
+- BasicParallelBBOptions::steal_group: the thieves of StealingBranchAndBound
+  try first the other workers of their group of steal_group consecutive
+  indices (a socket, with PBEFS_PIN), g - 1 attempts in the group for one
+  among all, through the hook choose( i ) of the frontier; 0 by default,
+  i.e., the victims drawn among all as before; the option --steal-group of
+  BranchAndBoundBench; the checks of bb-affinity-*; section 13.9 of the
+  manual.
+- The executor of parallel_branch_and_bound() (its last argument, nullptr
+  by default), lent to the search of the scheme; the option --executor once
+  of AStarBench and BranchAndBoundBench, which start the threads of
+  --threads once, before the first run, lend them to every parallel search
+  of shared memory by set_executor(), and print the seconds of that start on
+  stderr (start,<runtime>,<threads>,<seconds>), so that the column seconds
+  no longer holds it (--executor search, the default, keeps a pool per
+  search); the checks of bb-affinity-* and mqa-*; sections 13.10 and 13.21
+  of the manual, the README.
 - The blocks of runs of the campaign of tools/bench/sota, selected by
   campaign.py --blocks (all by default, none in the dry run unless named,
   none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
@@ -1427,6 +1455,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The pool of AffinityBranchAndBound is by default the MultiQueue of ADS,
+  with 2p queues each under its own lock (one exact queue for one worker),
+  instead of a queue under one lock that every worker took at each
+  hand-over and at each extraction from the pool: the least bound of the
+  pool is the least of the minima of its queues, read once in stickiness
+  evaluations; a node popped is put back if the best local node is as good;
+  the end is told by an atomic counter of the nodes in the pool or held by a
+  worker, as in the MultiQueue search; lazy_children works as before. The
+  pool under the lock is kept for BasicParallelBBOptions::locked_pool (the
+  option --locked-pool 1 of BranchAndBoundBench), for a feed, for on_bound,
+  and for values or nodes that the MultiQueue does not take. The shared
+  queue is documented as the baseline of the schemes (sections 13.8 and
+  13.24 of the manual, the README).
 - An evaluated node of MaxClique keeps only the vertices that give its
   children (the branching set), with skip 0, and not the pruned set, which
   makes most of its coloring with the bounds of a pruned set; a node kept

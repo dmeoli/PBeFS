@@ -97,11 +97,11 @@ class SPAStar {
 
 `ParallelOptions` joins the options of the sequential search (among others, the
 node limit) with the `ParallelParams`
-of [`include/PBeFS/core/SearchUtils.h:104`][SearchUtils.h:104], i.e., the
+of [`include/PBeFS/core/SearchUtils.h:111`][SearchUtils.h:111], i.e., the
 number of workers `threads` ($p$, 1 by default), the nodes per message `batch`
 (64), the expansions between two flushes of an outbox `flush_period` (64) and
 the `seed` of the random choices (1); `normalize()` sets to 1 any of the first
-three that is 0 ([`SearchUtils.h:112`][SearchUtils.h:112]). Of these, the
+three that is 0 ([`SearchUtils.h:121`][SearchUtils.h:121]). Of these, the
 searches of this chapter read `threads`, the farm also `batch` (the nodes per
 task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
@@ -767,8 +767,8 @@ that queue only.](../figures/shared-memory-contention.svg){#fig-8-5}
 Each queue $j$ keeps the key of its minimum in an atomic word $\mathit{top}_j$
 ($\infty$ when the queue is empty), which the other workers read without its
 lock. A *try-lock* takes a lock only if it is free, and returns at once
-otherwise. MQA$^*$ uses the MultiQueue with a *stickiness* of 1
-([`MQAStar.h:121`][MQAStar.h:121]), i.e., each operation draws its queues anew,
+otherwise. MQA$^*$ uses the MultiQueue with a *stickiness* of 1 by default
+([`MQAStar.h:126`][MQAStar.h:126]), i.e., each operation draws its queues anew,
 and with the successors of a node pushed together, as follows.
 
 **Algorithm 8.4** (The MultiQueue of MQA$^*$, with $n$ queues).
@@ -831,10 +831,14 @@ the two queues it drew for $s$ operations (the stickiness), which keeps their
 lines in its cache, and draw again after $s$ operations or when a lock is held
 ([Figure 8.7](08-shared-memory.md#fig-8-7)). The rank errors then grow (about
 linearly in $s$, according to the measures available, since there is no theory
-yet), and MQA$^*$ uses $s = 1$, which keeps the model of the bounds above.
+yet [[231]](Z-bibliography.md#ref-231)), and MQA$^*$ uses $s = 1$ by default,
+which keeps the model of the bounds above; the option `stickiness` of
+`ParallelParams` (since the next release, `--stickiness` of `AStarBench`)
+sets $s$, for the throughput that Williams, Sanders and Dementiev obtain with
+$s > 1$ on many threads.
 Second, a worker that has several entries to push at once, e.g., the successors
 of a node, may push them all into one queue under one lock
-(PUSHALL, [`MQAStar.h:299`][MQAStar.h:299]). This takes one lock per expansion
+(PUSHALL, [`MQAStar.h:310`][MQAStar.h:310]). This takes one lock per expansion
 instead of one per successor, and relaxes the order as a stickiness of $|F|$
 would, since the successors of a node then sit in the same queue; MQA$^*$ does
 so, and the bounds of the model then no longer apply as stated.
@@ -900,13 +904,24 @@ they are pushed, and therefore $m$ never misses an entry. Had they been counted
 after the pushes, another worker could pop one of them, expand it and subtract
 its 1 before it was added, and read $m = 0$ while entries were still in flight.
 Also, the code makes one atomic addition per expansion
-([`MQAStar.h:293`][MQAStar.h:293], an addition of $|F| - 1$ modulo $2^{64}$,
+([`MQAStar.h:302`][MQAStar.h:302], an addition of $|F| - 1$ modulo $2^{64}$,
 which is a subtraction of 1 when $F = \emptyset$), and none when $|F| = 1$,
 instead of one before and one after the pushes, which halves the traffic on the
 cache line of $m$. All the workers share that line, on which $m$ comes first
-([`MQAStar.h:249`][MQAStar.h:249]); we remark that the line is not padded after
+([`MQAStar.h:259`][MQAStar.h:259]); we remark that the line is not padded after
 $m$, and the first fields of CLOSED, which follow $m$ in memory, may therefore
 share it.
+
+With the option `pending_batch` $k > 1$ of `ParallelParams` (since the next
+release, `--pending` of `AStarBench`) a worker touches that line less often:
+it keeps back its net decrease of $m$, applies it when it reaches $k$ and
+before it reads $m$ at line 8, and applies an increase at once, net of what it
+keeps back, before the pushes of line 13 (the class `PendingShare` of
+[`SearchUtils.h`][SearchUtils.h]). Then $m$ in Lemma 8.14 is the sum there
+plus the decrements kept back by the workers, which is never less, and $m = 0$
+read at line 8, after the worker has applied its own, still means that no
+entry is in flight; an expansion with one successor or none touches the line
+of $m$ once in $k$ expansions. With $k = 1$ the code is that of line 13.
 
 <a id="thm-8-15"></a>**Theorem 8.15** (Correctness and termination of MQA$^*$).
 If $h$ is admissible and MQA$^*$ ends without reaching the node limit, it
@@ -2277,11 +2292,11 @@ and whose bounds do not exceed $C^*$.
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L305-L465
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
-[MQAStar.h:121]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L121
+[MQAStar.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L126
 [MQAStar.h:19]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L19
-[MQAStar.h:249]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L249
-[MQAStar.h:293]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L293
-[MQAStar.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L299
+[MQAStar.h:259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L259
+[MQAStar.h:302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L302
+[MQAStar.h:310]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L310
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
@@ -2296,8 +2311,8 @@ and whose bounds do not exceed $C^*$.
 [PWAStar.h:201-345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L201-L345
 [robot-nav-2d]: https://github.com/dmeoli/PBeFS/tree/main/data/robot-nav-2d
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L104
-[SearchUtils.h:112]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L112
+[SearchUtils.h:111]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L111
+[SearchUtils.h:121]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L121
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69

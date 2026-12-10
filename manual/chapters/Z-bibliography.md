@@ -463,3 +463,5 @@ given with its doi where it has one.
 <a id="ref-229"></a>[229] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
 
 <a id="ref-230"></a>[230] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.
+
+<a id="ref-231"></a>[231] M. Williams, P. Sanders and R. Dementiev, [*Engineering MultiQueues: fast relaxed concurrent priority queues*](https://doi.org/10.4230/LIPIcs.ESA.2021.81), Proceedings of the 29th Annual European Symposium on Algorithms (ESA), LIPIcs 204, 81:1-81:17, 2021.

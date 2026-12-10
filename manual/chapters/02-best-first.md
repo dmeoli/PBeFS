@@ -2563,8 +2563,9 @@ and 16 return the canonical path computed by a dynamic program, that `AStar`
 expands exactly the states of $g^* + h \le C^* + \epsilon$ for $\epsilon =
 0.5$, 1 and 2, and with $\epsilon_r = 0.2$, and that an upper bound $U = C^*
 - 1$, $C^*$ and $C^* + 1$ gives `bound_held`, `bound_held` and the canonical
-path. It also checks that the budget solves fewer subproblems with the same
-path and the same expansions, that the twins as dominators give the optimum
+path. It also checks that the budget never solves more subproblems, with the
+same path (and in `AStar` the same expansions), and solves fewer on some seed in
+`BatchAStar` and on every seed in `AStar`, that the twins as dominators give the optimum
 with fewer expansions, in `AStar` and `BatchAStar`, exhaustive or not, that the
 worker passed is 0 in `AStar` and below $p$ in `BatchAStar` and `HDAStar`, never
 the same index twice at once, that `BatchAStar` on 1, 2, 4 and 8 threads returns

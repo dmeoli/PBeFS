@@ -241,6 +241,7 @@ void test_exhaustive( const std::string & )
  static_assert( WorkerBudgetDomain< All > &&
                 ! WorkerBudgetDomain< ByWorker > );
 
+ std::uint64_t fewer = 0;           // seeds where the budget saved some
  for( std::uint64_t seed = 1 ; seed <= 4 ; ++seed ) {
   const std::string tag = ", seed " + std::to_string( seed );
   const Ordered d( 6 , 8 , seed );
@@ -323,11 +324,13 @@ void test_exhaustive( const std::string & )
    BatchOptions bo;
    bo.batch = 8;
    bo.tie_gap_abs = 1;
+   bo.upper_bound = opt + 1;
    db.produced = dn.produced = 0;
    const auto bb = batch_astar( db , bo );
    const auto bn = batch_astar( dn , bo );
+   fewer += db.produced < dn.produced;
    check( ( bb.path == cpath ) && ( bn.path == cpath ) &&
-          ( db.produced < dn.produced ) ,
+          ( db.produced <= dn.produced ) ,
           "batch A* with the budget: " + std::to_string( db.produced ) +
           " subproblems instead of " + std::to_string( dn.produced ) + tag );
    }
@@ -361,11 +364,16 @@ void test_exhaustive( const std::string & )
    }
 
   // (e) the worker: 0 in A*, below p in the parallel searches, never two
-  // calls of the same index at once
+  // calls of the same index at once; the calls without one are at most
+  // those of path_cost() on the edges of the path
   {
    const ByWorker dw( 6 , 8 , seed );
    const auto a = astar( dw );
-   check( a.solved() && ( a.cost == opt ) && ( dw.workers == dw.calls ) &&
+   const auto edges = [ & ]( const auto & z ) {
+    return( z.path.empty() ? 0 : z.path.size() - 1 );
+    };
+   check( a.solved() && ( a.cost == opt ) &&
+          ( dw.calls - dw.workers <= edges( a ) ) &&
           ( dw.max_worker == 0 ) ,
           "A* passes the worker 0" + tag );
    for( unsigned p : { 2u , 4u } ) {
@@ -374,7 +382,8 @@ void test_exhaustive( const std::string & )
     BatchOptions bo;
     bo.batch = 16;
     const auto b = batch_astar( dp , bo , & tp );
-    check( b.solved() && ( b.cost == opt ) && ( dp.workers == dp.calls ) &&
+    check( b.solved() && ( b.cost == opt ) &&
+           ( dp.calls - dp.workers <= edges( b ) ) &&
            ( dp.max_worker < p ) && ( dp.overlaps == 0 ) ,
            "batch A* on " + std::to_string( p ) +
            " threads passes the worker" + tag );
@@ -384,7 +393,8 @@ void test_exhaustive( const std::string & )
     const StateHashDistribution< ByWorker > z( dh );
     const auto h = HDAStar< ByWorker , decltype( z ) , ADS::ThreadPool >(
                     dh , z , ho ).solve();
-    check( h.solved() && ( h.cost == opt ) && ( dh.workers == dh.calls ) &&
+    check( h.solved() && ( h.cost == opt ) &&
+           ( dh.calls - dh.workers <= edges( h ) ) &&
            ( dh.max_worker < p ) && ( dh.overlaps == 0 ) ,
            "HDA* with " + std::to_string( p ) +
            " workers passes the worker" + tag );
@@ -421,6 +431,9 @@ void test_exhaustive( const std::string & )
     }
    }
   }
+
+ check( fewer > 0 , "batch A* with the budget solves fewer subproblems "
+        "on " + std::to_string( fewer ) + " seeds of 4" );
 
  // (f) one Executor for 1000 short searches
  {

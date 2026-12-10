@@ -154,12 +154,14 @@ using default_open_t = std::conditional_t<
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the OPEN list by default of HDAStar, of the nodes of search_node_t< D >
-/// [see Node.h], to be named as default_open_t
+/// [see Node.h], to be named as default_open_t: for integer costs the
+/// bucket queue of the indices of the nodes in their pool, 8 bytes an
+/// entry [see IndexBucketOpenList]
 
 template< Domain D >
 using search_open_t = std::conditional_t<
  std::is_integral_v< cost_t< D > > ,
- BucketOpenList< search_node_t< D > > ,
+ IndexBucketOpenList< search_node_t< D > > ,
  HeapOpenList< search_node_t< D > > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -170,7 +172,7 @@ using search_open_t = std::conditional_t<
 template< Domain D >
 using astar_open_t = std::conditional_t<
  std::is_integral_v< cost_t< D > > ,
- BucketOpenList< search_node_t< D > > ,
+ IndexBucketOpenList< search_node_t< D > > ,
  QuantizedOpenList< HeapOpenList< search_node_t< D > > > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -212,14 +214,18 @@ using nblock_open_t = std::conditional_t<
  * then closed (it was counted as generated). The states left in OPEN at the
  * end are thus never evaluated [see Tolpin et al., IJCAI 2013].
  *
- * Open defaults to BucketOpenList for integer costs and otherwise to
+ * Open defaults to IndexBucketOpenList, the bucket queue whose entries
+ * hold the index of the node in its pool (8 bytes, instead of the 16 of the
+ * pointer in BucketOpenList), for integer costs and otherwise to
  * HeapOpenList with the keys rounded to the multiples of \f$ 2^{-24} \f$
  * [see astar_open_t and QuantizedOpenList], so that the values of f equal
  * but for the rounding of their sums are ties broken by the larger g, and
  * its entries give the type of the nodes:
  * by default CompactNode for a ReversibleDomain, whose path is rebuilt from
  * the goal backward by the predecessors of the states [see trace_back()],
- * and Node, with the pointer to the parent, otherwise. CLOSED has the
+ * and Node, with the pointer to the parent, otherwise, both with their
+ * costs in stored_cost_t< D > and no key [see search_node_t], which A*
+ * never reads (16 bytes on the 15-puzzle). CLOSED has the
  * places S, of 8 bytes by default [see ClosedSlots]; Node and
  * ClosedSlots::wide are the layout of the nodes and of CLOSED with the
  * pointers, the same search in more memory. The counter bytes of the
@@ -292,7 +298,7 @@ class AStar {
   NodePool< NodeT > pool;
   Table table( f_options.expected_nodes
                ? Table::slots_for( f_options.expected_nodes ) : 1024 , pool );
-  Open open;
+  Open open = make_open< Open >( pool );
   std::size_t open_peak = 1;               // the largest size of OPEN
   std::vector< Kid > kids;                 // the successors of a node
   const auto path = [ & ]( const NodeT * goal ) {
@@ -319,11 +325,11 @@ class AStar {
      obs.on_open_pop( 0 , open.size() );
      }
     if( open.empty() ||
-        ! w.live( open.top_f() , open_key< Open >( best->g ) ) ) {
+        ! w.live( open.top_f() , open_key< Open >( Cost( best->g ) ) ) ) {
      sol.status = Status::solved;
      sol.bound = f_w.lower_bound( best->g );
      sol.path = path( best );
-     sol.cost = std::min( best->g ,
+     sol.cost = std::min( Cost( best->g ) ,
                           Cost( path_cost( f_domain , sol.path ) ) );
      break;
      }
@@ -346,7 +352,7 @@ class AStar {
       continue;
       }
      if( h > n->h ) {
-      n->h = h;
+      store_h( *n , h );
       open.push( n , n->g , w.key( n->g , h ) );
       obs.on_open_push( 0 , open.size() );
       continue;
@@ -359,15 +365,17 @@ class AStar {
    n->expanded = true;
    if constexpr( observes< Observer > )
     with_parent_state( f_domain , *n , [ & ]( const State * ps ) {
-     obs.on_expand( 0 , n->state , n->g , n->h , w.key( n->g , n->h ) , ps );
+     obs.on_expand( 0 , n->state , Cost( n->g ) , Cost( n->h ) ,
+                    w.key( n->g , n->h ) , ps );
      } );
 
    if( f_domain.is_goal( n->state ) ) {
-    obs.on_solution( 0 , n->g );
+    obs.on_solution( 0 , Cost( n->g ) );
     sol.status = Status::solved;
     sol.bound = f_w.lower_bound( n->g );
     sol.path = path( n );
-    sol.cost = std::min( n->g , Cost( path_cost( f_domain , sol.path ) ) );
+    sol.cost = std::min( Cost( n->g ) ,
+                         Cost( path_cost( f_domain , sol.path ) ) );
     break;
     }
 
@@ -427,7 +435,7 @@ class AStar {
     else
      if( w.improves( m->g , g , m->closed ,
                      [ & ] { return( n->h ); } , h ) ) {
-      m->g = g;           // a cheaper path: reopen
+      store_g( *m , g );  // a cheaper path: reopen
       set_parent( *m , n , k.op );
       m->closed = false;
       open.push( m , g , w.key( g , h ) );
@@ -442,7 +450,7 @@ class AStar {
         ( ( ! best ) || ( m->g < best->g ) ) && f_domain.is_goal( k.s ) ) {
      best = m;
      ++st.goals_generated;
-     obs.on_solution( 0 , m->g );
+     obs.on_solution( 0 , Cost( m->g ) );
      }
     }
 
@@ -496,10 +504,13 @@ class AStar {
  * are then compared as they are, or for the heap whose ties go to the
  * smaller g [see LowGOpenList]; OpenKind::heap_qkey is the heap with the
  * keys rounded for any cost type. The
- * nodes and CLOSED are those of AStar by default, and with \p layout
+ * nodes and CLOSED are those of AStar by default, with \p layout
  * NodeLayout::wide the nodes with the pointer to the parent and CLOSED in
- * places of 16 bytes, so that the two layouts can be compared [see
- * AStar]. */
+ * places of 16 bytes, and with NodeLayout::compact_full the nodes of the
+ * default with their costs in cost_t< D > and the key [see NodeKey], so
+ * that the layouts can be compared [see AStar]; the bucket queue holds
+ * the indices of the nodes with the default layout [see
+ * IndexBucketOpenList], and their pointers with the other two. */
 
 template< Domain D >
 [[nodiscard]] Solution< state_t< D > , cost_t< D > > astar(
@@ -512,9 +523,14 @@ template< Domain D >
    return( AStar< D , LowGOpenList< HeapOpenList< NodeT > > , S >(
             domain , options ).solve() );
   if constexpr( std::is_integral_v< cost_t< D > > ) {
-   if( ( open != OpenKind::heap ) && ( open != OpenKind::heap_qkey ) )
+   if( ( open != OpenKind::heap ) && ( open != OpenKind::heap_qkey ) ) {
+    if( layout == NodeLayout::compact )
+     return( AStar< D , IndexBucketOpenList< NodeT > , S >( domain ,
+                                                            options )
+             .solve() );
     return( AStar< D , BucketOpenList< NodeT > , S >( domain , options )
             .solve() );
+    }
    }
   else
    if( open != OpenKind::heap )
@@ -526,6 +542,9 @@ template< Domain D >
  if( layout == NodeLayout::wide )
   return( run.template operator()< Node< state_t< D > , cost_t< D > > ,
                                    ClosedSlots::wide >() );
+ if( layout == NodeLayout::compact_full )
+  return( run.template operator()< layout_node_t< D , cost_t< D > , true > ,
+                                   ClosedSlots::index >() );
  return( run.template operator()< search_node_t< D > ,
                                   ClosedSlots::index >() );
  }

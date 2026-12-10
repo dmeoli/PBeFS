@@ -34,9 +34,15 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <bit>
 
 #include <cstddef>
+
+#include <utility>
+
+#include <vector>
 
 #include "ADS/Contract.h"
 
@@ -78,11 +84,20 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
  /// node of an index is then found by a shift and a mask)
 
  explicit NodePool( std::size_t chunk = default_chunk() )
-  : ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > >( chunk ) {}
+  : ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > >( chunk ) ,
+    f_chunk( chunk ) {}
 
- /// returns a new (value-initialized) node, whose address never changes
+ /// returns a new (value-initialized) node, whose address never changes;
+ /// the first node of a chunk records the chunk for index_of()
 
- [[nodiscard]] NodeT * allocate( void ) { return( this->make() ); }
+ [[nodiscard]] NodeT * allocate( void ) {
+  NodeT * p = this->make();
+  const std::size_t i = this->size() - 1;
+  if( ( std::has_single_bit( f_chunk ) ? ( i & ( f_chunk - 1 ) )
+                                       : ( i % f_chunk ) ) == 0 )
+   add_chunk( p , i / f_chunk );
+  return( p );
+  }
 
  /// the memory of the nodes allocated so far, in bytes (the chunks apart,
  /// as with the other sets)
@@ -93,7 +108,8 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
  /// IndexNodeTable [see NodeTable.h]
 
  [[nodiscard]] NodeT * at( std::size_t i ) const {
-  return( const_cast< NodeT * >( &this->begin()[ std::ptrdiff_t( i ) ] ) );
+  return( const_cast< NodeT * >(
+           ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > >::at( i ) ) );
   }
 
  /// the index of the node p, which is the last one allocated: the table
@@ -104,6 +120,45 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
   static_cast< void >( p );
   return( this->size() - 1 );
   }
+
+ /// the index of any node p of the pool: \f$ O( 1 ) \f$ for the last one
+ /// allocated, otherwise \f$ O( \log c ) \f$ for c chunks, by a binary
+ /// search among the chunks sorted by address (ADS::Arena::index() scans
+ /// them) (the store of the OPEN list
+ /// of 8 bytes, IndexBucketOpenList [see OpenList.h], whose node pushed
+ /// again on a cheaper path is not the last one)
+
+ [[nodiscard]] std::size_t index_of( const NodeT * p ) const {
+  const std::size_t n = this->size();
+  if( p == at( n - 1 ) )
+   return( n - 1 );
+  const auto c = std::upper_bound( v_chunks.begin() , v_chunks.end() , p ,
+                                   []( const NodeT * x , const Chunk & y ) {
+                                    return( x < y.first );
+                                    } ) - 1;
+  ADS_PRE( ( c >= v_chunks.begin() ) && ( p < c->first + f_chunk ) );
+  return( c->second * f_chunk + std::size_t( p - c->first ) );
+  }
+
+ private:
+
+ /// a chunk: the address of its first node and its number
+ using Chunk = std::pair< const NodeT * , std::size_t >;
+
+ /// records the chunk of number k, whose first node is p, unless a former
+ /// epoch of the arena did [see ADS::Arena::clear()]
+ void add_chunk( const NodeT * p , std::size_t k ) {
+  const auto c = std::lower_bound( v_chunks.begin() , v_chunks.end() ,
+                                   Chunk( p , 0 ) ,
+                                   []( const Chunk & x , const Chunk & y ) {
+                                    return( x.first < y.first );
+                                    } );
+  if( ( c == v_chunks.end() ) || ( c->first != p ) )
+   v_chunks.insert( c , Chunk( p , k ) );
+  }
+
+ std::size_t f_chunk;                 ///< the nodes of a chunk
+ std::vector< Chunk > v_chunks;       ///< the chunks, sorted by address
 
  };  // end( class( NodePool ) )
 

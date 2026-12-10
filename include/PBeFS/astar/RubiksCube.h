@@ -99,6 +99,7 @@ class RubiksCube {
 
  using state_type = std::array< std::uint8_t , 20 >;  ///< a cube
  using cost_type = int;                               ///< the cost type
+ using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
  static constexpr int moves = 18;                    ///< the moves
 

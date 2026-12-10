@@ -1404,6 +1404,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   map of Romania that both layouts give the same expansions, successors,
   duplicates and nodes, and the compact one fewer bytes
 
+- the type in which the nodes store g and h, stored_cost_t< D >: the
+  member type stored_cost_type of the Domain if it declares one, its
+  cost_type otherwise; std::uint16_t on SlidingTile, PancakePuzzle,
+  BurnedPancakePuzzle, TopSpin, TowersOfHanoi and RubiksCube. Node and
+  CompactNode take the type of the stored costs and whether they keep the
+  key as two more template parameters (by default the cost type and the
+  key, as before), and declare their cost type as cost_type, in which
+  their costs are read (node_cost_t), OPEN keeps its keys and the search
+  does its arithmetic; store_cost(), store_g() and store_h() write a cost
+  in a node and throw std::overflow_error if it does not fit. NodeKey,
+  KeyedNode, KeyOf and layout_node_t; NodeLayout::compact_full and the
+  option --layout full of AStarBench and PDBBench, the layout before (the
+  costs in the cost type, the key in the nodes and in the messages of
+  HDA*); the case node-memory; sections 3.7, 9.1, 9.2 and 9.7 of the
+  manual
+
+- IndexBucketOpenList, the bucket queue of OPEN whose cells hold the
+  index of the node in its NodePool, 8 bytes, instead of the pointer, 16
+  (BucketOpenList with the sets std and boost); NodePool::index_of(), the
+  index of any node of the pool, O(1) for the last one allocated and by a
+  binary search among the chunks otherwise; make_open(), which builds an
+  OPEN list on the pool of the nodes if it takes one; section 3.3 of the
+  manual
+
 ### Changed
 
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
@@ -1819,6 +1843,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (cmake/DeriveVersion.cmake), and test/makefile compiles each source of
   the tester to its own object, in obj-test (obj-test-mpi with MPI), so
   that make -j compiles them in parallel
+
+- the node of search_node_t< D >, i.e., of AStar and HDAStar by default,
+  stores g and h in stored_cost_t< D > and has no key, which A* never
+  read: 16 bytes instead of 24 on the 15-puzzle and 24 instead of 32 on
+  the 24-puzzle, with the same expansions and counts; HDAStar computes
+  the key of the state of a node from the state when it expands it, the
+  keys of the successors following from it as before, and its messages
+  carry g and h in the stored type and no key (16 bytes instead of 24 on
+  the 15-puzzle), with the same owners, counts and messages;
+  search_node_t< D , NodeKey::stored > keeps the key
+
+- the default OPEN of AStar and HDAStar for integer costs (astar_open_t,
+  search_open_t, and astar() with the default layout) is
+  IndexBucketOpenList, the same queue with the index of the node in a cell
+  of 8 bytes instead of the pointer in 16, with the same order of the
+  entries and the same counts; NodePool::at() reads a node by the shift
+  and the mask of the Arena of ADS instead of a division
 
 ### Fixed
 

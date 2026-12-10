@@ -49,7 +49,7 @@ namespace PBeFS_di_unipi_it
 template< class NodeT , unsigned Arity = 4 >
 class HeapOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -134,7 +134,7 @@ class HeapOpenList {
 template< class NodeT >
 class BucketOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -209,6 +209,13 @@ class BucketOpenList {
  std::priority_queue< Item , std::vector< Item > , Below > f_heap;
 
  };  // end( class( BucketOpenList ) )
+
+/*--------------------------------------------------------------------------*/
+/// the OPEN list of the indices of the nodes of the set of ADS [see
+/// OpenList.h]: here BucketOpenList, of the pointers
+
+template< class NodeT >
+using IndexBucketOpenList = BucketOpenList< NodeT >;
 
 /*--------------------------------------------------------------------------*/
 

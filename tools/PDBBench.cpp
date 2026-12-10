@@ -42,9 +42,11 @@
  *                the code of GF(2)) [see BenchSearch.h]  (Z)
  *     --sample   <expansions of the sample of --dist>      (32768)
  *     --cost     <cost of a message over a generation>     (1)
- *     --layout   compact | wide: the nodes and CLOSED of astar and hda,
- *                wide with the pointer to the parent and places of 16
- *                bytes (hda wide with --dist Z only)      (compact)
+ *     --layout   compact | wide | full: the nodes and CLOSED of astar and
+ *                hda, wide with the pointer to the parent and places of
+ *                16 bytes, full with the costs in the cost type and the
+ *                key, as before the stored cost type (hda wide and full
+ *                with --dist Z only)                       (compact)
  *     --dive     0 | 1  the bucket of largest g first in sddd (1)
  *     --dir      <directory of the files of ddd and pema>  (temporary)
  *     --limit    <nodes, expansions for IDA*, of a run>    (none)
@@ -318,9 +320,9 @@ static void solve( int id , const D & d )
      static_cast< SearchOptions & >( po ) = so;
      po.threads = unsigned( std::stoul( opt[ "threads" ] ) );
      if( bench::sampled_distribution( dist ) ) {
-      if( layout == NodeLayout::wide )
-       throw( std::invalid_argument( "--layout wide: hda with --dist Z "
-                                     "only" ) );
+      if( layout != NodeLayout::compact )
+       throw( std::invalid_argument( "--layout " + opt[ "layout" ] +
+                                     ": hda with --dist Z only" ) );
       if constexpr( FeatureDomain< D > )
        bench::with_sampled_distribution( d , dist , po.threads ,
         std::stoul( opt[ "sample" ] ) , std::stod( opt[ "cost" ] ) ,
@@ -338,8 +340,11 @@ static void solve( int id , const D & d )
       if( layout == NodeLayout::wide )
        print( id , bench::hda_wide( d , z , po ) );
       else
-       print( id , HDAStar< D , ZobristDistribution< D > ,
-                            ADS::ThreadPool >( d , z , po ).solve() );
+       if( layout == NodeLayout::compact_full )
+        print( id , bench::hda_full( d , z , po ) );
+       else
+        print( id , HDAStar< D , ZobristDistribution< D > ,
+                             ADS::ThreadPool >( d , z , po ).solve() );
       }
      }
     else

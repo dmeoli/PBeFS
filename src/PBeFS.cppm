@@ -236,6 +236,7 @@ using PBeFS_di_unipi_it::for_each_child;
 using PBeFS_di_unipi_it::for_each_deferred_child;
 using PBeFS_di_unipi_it::for_each_parent;
 using PBeFS_di_unipi_it::for_each_tree_child;
+using PBeFS_di_unipi_it::stored_cost_t;
 using PBeFS_di_unipi_it::heuristic_of;
 using PBeFS_di_unipi_it::heuristic_or_dead;
 using PBeFS_di_unipi_it::heuristics_of;
@@ -444,17 +445,24 @@ using PBeFS_di_unipi_it::NQueens;
 
 // astar/Node.h
 using PBeFS_di_unipi_it::CompactNode;
+using PBeFS_di_unipi_it::KeyOf;
+using PBeFS_di_unipi_it::KeyedNode;
 using PBeFS_di_unipi_it::Node;
+using PBeFS_di_unipi_it::NodeKey;
 using PBeFS_di_unipi_it::ParentNode;
 using PBeFS_di_unipi_it::cheaper;
 using PBeFS_di_unipi_it::cost_slack;
 using PBeFS_di_unipi_it::infinite_cost;
+using PBeFS_di_unipi_it::layout_node_t;
 using PBeFS_di_unipi_it::make_node;
 using PBeFS_di_unipi_it::packed_fg;
 using PBeFS_di_unipi_it::path_to;
 using PBeFS_di_unipi_it::real_cost_tolerance;
 using PBeFS_di_unipi_it::search_node_t;
 using PBeFS_di_unipi_it::set_parent;
+using PBeFS_di_unipi_it::store_cost;
+using PBeFS_di_unipi_it::store_g;
+using PBeFS_di_unipi_it::store_h;
 using PBeFS_di_unipi_it::trace_back;
 using PBeFS_di_unipi_it::trace_path;
 using PBeFS_di_unipi_it::with_parent_state;
@@ -469,6 +477,8 @@ using PBeFS_di_unipi_it::LowGOpenList;
 using PBeFS_di_unipi_it::OpenEntry;
 using PBeFS_di_unipi_it::OpenKind;
 using PBeFS_di_unipi_it::QuantizedOpenList;
+using PBeFS_di_unipi_it::make_open;
+using PBeFS_di_unipi_it::node_cost_t;
 using PBeFS_di_unipi_it::open_entry_bytes;
 using PBeFS_di_unipi_it::open_key;
 
@@ -737,6 +747,7 @@ using PBeFS_di_unipi_it::NodeTable;
 // astar/structures/ads/OpenList.h
 using PBeFS_di_unipi_it::BucketOpenList;
 using PBeFS_di_unipi_it::HeapOpenList;
+using PBeFS_di_unipi_it::IndexBucketOpenList;
 
 // bnb/AffinityBranchAndBound.h
 using PBeFS_di_unipi_it::AffinityBranchAndBound;

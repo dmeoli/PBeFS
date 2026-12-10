@@ -5,10 +5,10 @@
  * What the benchmarks of A* share in choosing a search from the command
  * line, so that AStarBench and PDBBench choose them in one way: the layout
  * of the nodes and of CLOSED from its name (layout_of()), HDA* in the wide
- * layout (hda_wide()), and the distribution of HDA* built on a sample of
- * the Domain from its name (with_sampled_distribution()), one of those of
- * make_distribution() or AUTO, the one of largest estimated efficiency of
- * auto_distribution().
+ * layout (hda_wide()) and in the full one (hda_full()), and the
+ * distribution of HDA* built on a sample of the Domain from its name
+ * (with_sampled_distribution()), one of those of make_distribution() or
+ * AUTO, the one of largest estimated efficiency of auto_distribution().
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -44,13 +44,14 @@
 
 namespace PBeFS_di_unipi_it::bench {
 
-/// the layout of its name, compact or wide [see NodeLayout]
+/// the layout of its name, compact, wide or full [see NodeLayout]
 
 inline NodeLayout layout_of( const std::string & l )
 {
- if( ( l != "compact" ) && ( l != "wide" ) )
-  throw( std::invalid_argument( "--layout wants compact or wide" ) );
- return( l == "wide" ? NodeLayout::wide : NodeLayout::compact );
+ if( ( l != "compact" ) && ( l != "wide" ) && ( l != "full" ) )
+  throw( std::invalid_argument( "--layout wants compact, wide or full" ) );
+ return( l == "wide" ? NodeLayout::wide : l == "full" ?
+         NodeLayout::compact_full : NodeLayout::compact );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -67,6 +68,20 @@ inline auto hda_wide( const D & d , const Dist & dist , const HDAOptions & o )
           std::is_integral_v< cost_t< D > > , BucketOpenList< W > ,
           HeapOpenList< W > > , ADS::ChannelsOf< E > ,
           ClosedSlots::wide >( d , dist , o ).solve() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// HDA* of d with the distribution dist in the layout
+/// NodeLayout::compact_full, the nodes and the messages with their costs
+/// in cost_t< D > and the key, on the C++ threads
+
+template< class D , class Dist >
+inline auto hda_full( const D & d , const Dist & dist , const HDAOptions & o )
+{
+ using F = layout_node_t< D , cost_t< D > , true >;
+ return( HDAStar< D , Dist , ADS::ThreadPool , std::conditional_t<
+          std::is_integral_v< cost_t< D > > , BucketOpenList< F > ,
+          HeapOpenList< F > > >( d , dist , o ).solve() );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -152,7 +152,7 @@ struct FocalOptions : public SearchOptions {
 template< class NodeT , class Key >
 class LazyQueue {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 

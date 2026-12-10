@@ -25,7 +25,10 @@
  * ones included, and the static entry_bytes(), the bytes that an entry
  * takes in the structure. The BucketOpenList of ADS also prefetches at a
  * pop the node of the next top(), whose test of a stale entry would
- * otherwise miss the cache.
+ * otherwise miss the cache. IndexBucketOpenList, built on the pool of the
+ * nodes [see make_open()], is with the structures of ADS the same queue
+ * with the index of the node in a cell of 8 bytes instead of the pointer
+ * in 16, and BucketOpenList with the other sets.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -90,13 +93,36 @@ enum class OpenKind {
 //! [data-structures-sig-openkind]
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+namespace detail {
+
+ template< class NodeT >
+ struct NodeCost {
+  using type = decltype( NodeT::g );
+  };
+
+ template< class NodeT > requires requires { typename NodeT::cost_type; }
+ struct NodeCost< NodeT > {
+  using type = typename NodeT::cost_type;
+  };
+
+ }  // end( namespace detail )
+
+/// the type of the costs read from a node of type NodeT: its cost_type if
+/// it declares one, which its g and h may store in a narrower type [see
+/// stored_cost_t], the type of its g otherwise; the OPEN lists keep their
+/// keys and the g of their entries in it
+
+template< class NodeT >
+using node_cost_t = typename detail::NodeCost< NodeT >::type;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// an entry of the OPEN list: the node and the g it had when pushed
 
 template< class NodeT >
 struct OpenEntry {
 
  NodeT * node;               ///< the node
- decltype( NodeT::g ) g;     ///< the g of the node when it was pushed
+ node_cost_t< NodeT > g;     ///< the g of the node when it was pushed
 
  /// true if the node has been closed or improved since it was pushed
  [[nodiscard]] bool stale( void ) const noexcept {
@@ -104,6 +130,22 @@ struct OpenEntry {
   }
 
  };  // end( struct( OpenEntry ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the OPEN list Open of a search whose nodes come from pool: built on
+/// pool if Open is built on the pool of its nodes, as IndexBucketOpenList
+/// with the structures of ADS, with no argument otherwise
+
+template< class Open , class Pool >
+[[nodiscard]] Open make_open( const Pool & pool )
+{
+ if constexpr( std::is_constructible_v< Open , const Pool & > )
+  return( Open( pool ) );
+ else {
+  static_cast< void >( pool );
+  return( Open() );
+  }
+ }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the bytes that an entry takes in the OPEN list Open: its entry_bytes()
@@ -139,7 +181,7 @@ class LowGOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -227,7 +269,7 @@ class QuantizedOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  static_assert( ( Bits >= 0 ) && ( Bits < 52 ) ,
                 "QuantizedOpenList: Bits in [ 0 , 52 )" );
@@ -319,7 +361,7 @@ class OffsetOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  static_assert( std::is_integral_v< Cost > ,
                 "OffsetOpenList requires an integer cost type" );

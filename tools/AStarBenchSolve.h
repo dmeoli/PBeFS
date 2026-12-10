@@ -425,10 +425,29 @@ inline auto run_hda( const D & d , const Dist & dist ,
   ho.sync_send = opt[ "sync" ] != "0";
   ho.outsource = std::stod( opt[ "lend" ] );
   ho.idle_sleep = opt[ "idle" ] == "sleep";
-  using NodeT = search_node_t< D >;
-  using Open = std::conditional_t< std::is_integral_v< cost_t< D > > ,
-                                   BucketOpenList< NodeT > ,
-                                   HeapOpenList< NodeT > >;
+  using Open = search_open_t< D >;
+  if( layout_option() == NodeLayout::compact_full ) {
+   // the costs in cost_t< D > and the key in the nodes and the messages,
+   // on the threads and Z or AZ only
+   constexpr bool za = [] {
+    bool z = false;
+    if constexpr( FeatureDomain< D > )
+     z = std::is_same_v< Dist , ZobristDistribution< D > >;
+    if constexpr( AbstractFeatureDomain< D > )
+     z = z || std::is_same_v< Dist , AbstractZobristDistribution< D > >;
+    return( z );
+    }();
+   if constexpr( za ) {
+    if( ( opt[ "runtime" ] != "thread" ) || ( opt[ "recv" ] != "lockfree" )
+        || ( opt[ "algo" ] != "hda" ) )
+     throw( std::invalid_argument( "--layout full: hda on the threads, "
+                                   "lockfree" ) );
+    return( bench::hda_full( d , dist , ho ) );
+    }
+   else
+    throw( std::invalid_argument( "--layout full: hda with --dist Z or AZ "
+                                  "only" ) );
+   }
   if( layout_option() == NodeLayout::wide ) {
    // the layout with the pointers, on the threads and Z only (H without
    // features), so that the benchmark compiles one HDAStar more per Domain

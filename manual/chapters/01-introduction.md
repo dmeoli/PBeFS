@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:774`][Domain.h:774]). Its argument
+template `for_each_child` ([`Domain.h:800`][Domain.h:800]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:329`][Domain.h:329]) is the operator
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:751`][Domain.h:751]), which is an empty type when `D` is not
+([`Domain.h:777`][Domain.h:777]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -1456,8 +1456,8 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L329
 [Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
 [Domain.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L417
-[Domain.h:751]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L751
-[Domain.h:774]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L774
+[Domain.h:777]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L777
+[Domain.h:800]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L800
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L155
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

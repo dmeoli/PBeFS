@@ -167,10 +167,11 @@ std::vector< std::int64_t > toy_distances( const Toy & d ,
  }
 
 // the abstraction a of the toy against the distances hs under its costs
+// and the least distance hinit of its initial states
 void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
                 const std::vector< std::int64_t > & hs ,
                 const std::vector< std::int64_t > & cost ,
-                const std::string & what )
+                std::int64_t hinit , const std::string & what )
 {
  bool admissible = true , consistent = true , dead = true , exact = true;
  for( std::uint32_t s = 0 ; s < toy_states ; ++s ) {
@@ -184,7 +185,7 @@ void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
    } );
   }
  if( a.exact_init() )
-  exact = a( d.initial_state() ) == hs[ d.initial_state() ];
+  exact = a.init_distance() == hinit;
  check( admissible , what + ": admissible on every state" );
  check( consistent , what + ": consistent along every move" );
  check( dead , what + ": the abstract dead ends are dead ends" );
@@ -204,10 +205,12 @@ void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
 /*--------------------------------------------------------------------------*/
 // the Cartesian abstractions: on the toy, against the distances of all the
 // states, with the goal of the domain, with a disjunctive Cartesian goal,
-// within the limits, with a dead initial state, additive under saturated
-// cost partitioning and in a CostPartitionStore; the dead ends published
-// in a DeadEndStore and pruned by A*; on the 8-puzzle, additive over the
-// goal facts, admissible and consistent on all the 9! / 2 states
+// from Cartesian sets of initial states and from a single one, additive
+// over subtasks with their own initial states, within the limits, with a
+// dead initial state, additive under saturated cost partitioning and in a
+// CostPartitionStore; the dead ends published in a DeadEndStore and pruned
+// by A*; on the 8-puzzle, additive over the goal facts, admissible and
+// consistent on all the 9! / 2 states
 
 void test_cartesian( const std::string & )
 {
@@ -228,7 +231,7 @@ void test_cartesian( const std::string & )
   const CartesianAbstraction< Toy > a( toy , big );
   check( a.exact_init() && ( a( 0 ) == 9 ) && ( a.size() > 1 ) ,
          "the goal of the domain: exact at s0" );
-  check_toy( toy , a , hs , c , "the goal of the domain" );
+  check_toy( toy , a , hs , c , hs[ 0 ] , "the goal of the domain" );
   }
 
  // a disjunctive Cartesian goal: x1 in { 1 , 2 } and x2 = 1
@@ -240,7 +243,85 @@ void test_cartesian( const std::string & )
   const CartesianAbstraction< Toy > a( toy , h , sc , big );
   check( a.exact_init() && ( a( 0 ) == hh[ 0 ] ) && ( hh[ 0 ] == 8 ) ,
          "a disjunctive goal: exact at s0" );
-  check_toy( toy , a , hh , c , "a disjunctive goal" );
+  check_toy( toy , a , hh , c , hh[ 0 ] , "a disjunctive goal" );
+  }
+
+ // the initial states as a Cartesian set and as a single state: exact at
+ // the best of them, admissible on every state, the single state giving
+ // the abstraction of a domain that starts there
+ {
+  const auto least = [ & ]( const CartesianSet & i ) {
+   std::int64_t m = cp_infinity;
+   for( std::uint32_t s = 0 ; s < toy_states ; ++s ) {
+    bool in = true;
+    for( std::uint32_t v = 0 ; v < 3 ; ++v )
+     in = in && ( i.values[ v ].empty() ||
+                  ( std::find( i.values[ v ].begin() , i.values[ v ].end() ,
+                               toy.value( s , v ) ) != i.values[ v ].end() ) );
+    if( in )
+     m = std::min( m , hs[ s ] );
+    }
+   return( m );
+   };
+  CartesianSet late = CartesianSet::any( 3 );      // x0 in { 2 , 3 }, x2 = 0
+  late.values[ 0 ] = { 2 , 3 };
+  late.values[ 2 ] = { 0 };
+  CartesianSet mixed = CartesianSet::any( 3 );     // x0 = x1 = 0, any x2
+  mixed.values[ 0 ] = { 0 };
+  mixed.values[ 1 ] = { 0 };
+  CartesianSet dead = CartesianSet::any( 3 );      // x2 = 1
+  dead.values[ 2 ] = { 1 };
+  for( const auto & [ i , name ] :
+       std::vector< std::pair< CartesianSet , std::string > >{
+        { late , "an initial set" } ,
+        { mixed , "dead and live initial states" } ,
+        { CartesianSet::any( 3 ) , "every state initial" } ,
+        { dead , "dead initial states" } } ) {
+   const CartesianAbstraction< Toy > a( toy , g , i , sc , big );
+   const std::int64_t m = least( i );
+   check( ( m == cp_infinity ) ? ( a.init_distance() == cp_infinity )
+                               : a.exact_init() ,
+          name + ": exact, or the initial states proved dead ends" );
+   check_toy( toy , a , hs , c , m , name );
+   }
+  check( least( late ) < hs[ 0 ] , "an initial set: closer to the goal" );
+  const std::uint32_t five = 1 + 4 * 1;            // x0 = 1 , x1 = 1
+  const Toy from5( five );
+  const CartesianAbstraction< Toy > a( toy , g , five , sc , big ) ,
+                                    b( from5 , big );
+  check( ( a.size() == b.size() ) && ( a.distances() == b.distances() ) &&
+         ( a.init_distance() == hs[ five ] ) && a.exact_init() ,
+         "a single initial state: the abstraction of the domain from it" );
+  check_toy( toy , a , hs , c , hs[ five ] , "a single initial state" );
+  // the subtasks of the goal facts, each from its initial states
+  const auto goals = goal_fact_goals( toy );
+  std::vector< CartesianSubtask > sub( goals.size() );
+  for( std::size_t k = 0 ; k < sub.size() ; ++k )
+   sub[ k ].goal = goals[ k ];
+  sub[ 0 ].init = late;
+  sub[ 2 ].init = CartesianSet::of_state( toy , five );
+  const auto v = additive_cartesian( toy ,
+                                     std::span< const CartesianSubtask >(
+                                      sub ) , sc , big );
+  const auto sum = [ & ]( std::uint32_t s ) {
+   std::int64_t h = 0;
+   for( const auto & x : v )
+    h = ( h >= cp_infinity ) || ( x( s ) >= cp_infinity ) ? cp_infinity
+        : h + x( s );
+   return( h );
+   };
+  bool admissible = true , consistent = true;
+  for( std::uint32_t s = 0 ; s < toy_states ; ++s ) {
+   const std::int64_t h = sum( s );
+   admissible = admissible && ( h <= hs[ s ] );
+   toy.for_each_move( s , [ & ]( std::uint32_t t , std::uint32_t o ) {
+    if( hs[ t ] < cp_infinity )
+     consistent = consistent && ( h <= c[ o ] + sum( t ) );
+    } );
+   }
+  check( ( v.size() == 3 ) && admissible && consistent ,
+         "subtasks with their initial states: additive, admissible and "
+         "consistent on every state" );
   }
 
  // the limits: on the states and on the bytes
@@ -249,7 +330,7 @@ void test_cartesian( const std::string & )
   two.max_states = 2;
   const CartesianAbstraction< Toy > a( toy , two );
   check( ( a.size() == 2 ) && ! a.exact_init() , "2 states at most" );
-  check_toy( toy , a , hs , c , "2 states at most" );
+  check_toy( toy , a , hs , c , hs[ 0 ] , "2 states at most" );
   CartesianLimits tiny;
   tiny.max_bytes = 1;
   const CartesianAbstraction< Toy > b( toy , tiny );

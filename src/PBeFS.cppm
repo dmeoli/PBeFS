@@ -138,6 +138,8 @@ using PBeFS_di_unipi_it::CartesianGoal;
 using PBeFS_di_unipi_it::CartesianHierarchy;
 using PBeFS_di_unipi_it::CartesianLimits;
 using PBeFS_di_unipi_it::CartesianMap;
+using PBeFS_di_unipi_it::CartesianSet;
+using PBeFS_di_unipi_it::CartesianSubtask;
 using PBeFS_di_unipi_it::additive_cartesian;
 using PBeFS_di_unipi_it::goal_fact_goals;
 

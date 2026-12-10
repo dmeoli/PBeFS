@@ -243,7 +243,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:332-362`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:481-487`][AStar.h:481-487]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:492-498`][AStar.h:481-487]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -461,7 +461,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:569-583`][AStar.h:569-583]). The pseudocode is that
+([`AStar.h:675-689`][AStar.h:569-583]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -1280,7 +1280,10 @@ class BatchAStar {
  public:
   explicit BatchAStar( const D & domain , const BatchOptions & options = {} );
   void set_executor( Executor * ex ) noexcept;
+  void set_domain( const D & domain ) noexcept;
   [[nodiscard]] SolutionT solve( void ) const;
+  [[nodiscard]] SolutionT search( void );
+  void reset( void );
   };
 template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] Solution< state_t< D > , cost_t< D > >
@@ -1288,7 +1291,12 @@ template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
               Executor * ex = nullptr );
 ```
 
-A `batch` of 0 is taken as 1, and a weight below 1 as 1. The heuristic is
+A `batch` of 0 is taken as 1, and a weight below 1 as 1. As in `AStar`
+([§2.3](02-best-first.md#sec-2-3)), `search()`, `reset()` and `set_domain()`
+(since the next release) repeat the search on the structures that the object
+keeps, CLOSED, the arena, OPEN and the buffers of the successors of the
+workers, with the `Solution` of `solve()`, and the executor set stays the
+same from one search to the next. The heuristic is
 computed in batches when the domain models the concept `BatchHeuristicDomain`
 of [`Domain.h`][Domain.h], i.e., when it provides `heuristic_batch( s , h )`,
 which writes in `h[ i ]` the heuristic of the state `s[ i ]` for two spans of
@@ -2750,8 +2758,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L481-L487
-[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L569-L583
+[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L492-L498
+[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L675-L689
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h

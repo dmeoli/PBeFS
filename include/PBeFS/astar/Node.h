@@ -9,8 +9,10 @@
  * the infinite cost, the tolerance of the comparisons of real costs, the
  * test of a cheaper path and the path to a goal. A NodePool< NodeT > has a
  * constructor taking the number of nodes of a chunk, allocate(), which
- * returns a new value-initialized node, size() and bytes(); the nodes are
- * never freed one by one, and their addresses never change, which the
+ * returns a new value-initialized node, size(), bytes() and clear(), which
+ * drops all the nodes at once and keeps the memory for the next ones,
+ * those of a new search on the same pool [see AStar::reset()]; the nodes
+ * are never freed one by one, and their addresses never change, which the
  * parent pointers rely on.
  *
  * \author Donato Meoli \n

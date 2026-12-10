@@ -104,6 +104,10 @@ class HeapOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) noexcept { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -121,7 +125,12 @@ class HeapOpenList {
    }
   };
 
- std::priority_queue< Item , std::vector< Item > , Below > f_heap;
+ /// std::priority_queue, with its vector emptied by clear() and not freed
+ struct Heap : std::priority_queue< Item , std::vector< Item > , Below > {
+  void clear( void ) noexcept { this->c.clear(); }
+  };
+
+ Heap f_heap;                                          ///< the heap
 
  };  // end( class( HeapOpenList ) )
 
@@ -189,6 +198,10 @@ class BucketOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) noexcept { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -206,7 +219,12 @@ class BucketOpenList {
    }
   };
 
- std::priority_queue< Item , std::vector< Item > , Below > f_heap;
+ /// std::priority_queue, with its vector emptied by clear() and not freed
+ struct Heap : std::priority_queue< Item , std::vector< Item > , Below > {
+  void clear( void ) noexcept { this->c.clear(); }
+  };
+
+ Heap f_heap;                                          ///< the heap
 
  };  // end( class( BucketOpenList ) )
 

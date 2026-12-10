@@ -23,7 +23,9 @@
  * the largest g among those, top_f(), its f (or key), pop(), which removes
  * and returns it, empty() and size(), the number of entries, the stale
  * ones included, and the static entry_bytes(), the bytes that an entry
- * takes in the structure. The BucketOpenList of ADS also prefetches at a
+ * takes in the structure, and clear(), which removes all the entries and
+ * keeps the memory of the queue for the next search on the same list [see
+ * AStar::reset()]. The BucketOpenList of ADS also prefetches at a
  * pop the node of the next top(), whose test of a stale entry would
  * otherwise miss the cache. IndexBucketOpenList, built on the pool of the
  * nodes [see make_open()], is with the structures of ADS the same queue
@@ -222,6 +224,9 @@ class LowGOpenList {
   return( open_entry_bytes< Base >() );
   }
 
+ /// no entry, the memory of Base kept [see HeapOpenList::clear()]
+ void clear( void ) { f_base.clear(); }
+
  private:
 
  /// g mirrored, an involution
@@ -306,6 +311,9 @@ class QuantizedOpenList {
  [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
   return( open_entry_bytes< Base >() );
   }
+
+ /// no entry, the memory of Base kept [see HeapOpenList::clear()]
+ void clear( void ) { f_base.clear(); }
 
  /// \f$ q( z ) \f$, the cost z rounded as the keys, z itself with
  /// integer costs or if z is infinite
@@ -404,6 +412,13 @@ class OffsetOpenList {
  /// the bytes that an entry takes in Base
  [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
   return( open_entry_bytes< Base >() );
+  }
+
+ /// no entry, the memory of Base kept [see BucketOpenList::clear()]; the
+ /// offset is that of the next push, as in a new list
+ void clear( void ) {
+  f_base.clear();
+  f_off = Cost{};
   }
 
  private:

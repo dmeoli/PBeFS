@@ -10,7 +10,11 @@
  * with it holds the n nodes at the load \f$ 7 / 10 \f$, and a table grows
  * to the least power of 2 at least \f$ 3 / 2 \f$ of its places, i.e.,
  * doubles from a power of 2, as a table built with 1024 places does.
- * NodeTable.h includes it in place of its own.
+ * After a reset() the table records the hashes of the nodes it inserts, as
+ * long as they are at most a sixteenth of its places, and the next reset()
+ * empties only their places [see ADS::PointerTable::clear()], or all of
+ * them if more nodes were inserted; a table that has grown is built again
+ * with its first places. NodeTable.h includes it in place of its own.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -31,6 +35,14 @@
 /*--------------------------------------------------------------------------*/
 
 #include <cstddef>
+
+#include <cstdint>
+
+#include <span>
+
+#include <utility>
+
+#include <vector>
 
 #include "ADS/dictionary/PointerTable.h"
 
@@ -77,13 +89,49 @@ class NodeTable
 
  /// constructor, taking the initial number of slots
 
- explicit NodeTable( std::size_t capacity = 1024 ) : Table( capacity ) {}
+ explicit NodeTable( std::size_t capacity = 1024 )
+  : Table( capacity ) , f_first( this->capacity() ) {}
 
  /// constructor, taking the initial number of slots and the pool of the
  /// nodes, which the places of 16 bytes do not need
 
  NodeTable( std::size_t capacity , const NodePool< NodeT > & )
-  : Table( capacity ) {}
+  : NodeTable( capacity ) {}
+
+ /// looks up a state, inserting the node returned by make() if it is
+ /// absent [see NodeTable.h], whose hash is recorded for reset() if there
+ /// is room for it
+
+ template< class K , class Make >
+ std::pair< NodeT * , bool > find_or_insert( const K & key ,
+                                             std::uint64_t hash ,
+                                             Make && make ) {
+  const std::pair< NodeT * , bool > r =
+   Table::find_or_insert( key , hash , std::forward< Make >( make ) );
+  if( r.second && ( v_hashes.size() < f_record ) )
+   v_hashes.push_back( hash );
+  return( r );
+  }
+
+ /// no node, for a new search [see NodeTable.h]: the places of the nodes
+ /// emptied if their hashes are all recorded, all the places otherwise,
+ /// and a table that has grown built again with its first places; from
+ /// now on the hashes of the first capacity() / 16 nodes are recorded
+
+ void reset( void ) {
+  if( this->capacity() != f_first )
+   static_cast< Table & >( *this ) = Table( f_first );
+  else
+   Table::clear( std::span< const std::uint64_t >( v_hashes ) );
+  v_hashes.clear();
+  f_record = f_first / 16;
+  }
+
+ private:
+
+ std::size_t f_first;                    ///< the places when built
+ std::size_t f_record = 0;               ///< the hashes to record, at most
+ std::vector< std::uint64_t > v_hashes;  ///< the hashes recorded
 
  };  // end( class( NodeTable ) )
 
@@ -130,7 +178,47 @@ class IndexNodeTable
  IndexNodeTable( std::size_t capacity , const NodePool< NodeT > & pool )
   : Table( capacity , ADS::StateEqual() ,
            ADS::ZeroPageAllocator< std::byte >() ,
-           ADS::IndexPlaces< NodePool< NodeT > >{ &pool } ) {}
+           ADS::IndexPlaces< NodePool< NodeT > >{ &pool } ) ,
+    f_pool( &pool ) , f_first( this->capacity() ) {}
+
+ /// looks up a state, inserting the node returned by make() if it is
+ /// absent [see NodeTable.h], whose hash is recorded for reset() if there
+ /// is room for it
+
+ template< class K , class Make >
+ std::pair< NodeT * , bool > find_or_insert( const K & key ,
+                                             std::uint64_t hash ,
+                                             Make && make ) {
+  const std::pair< NodeT * , bool > r =
+   Table::find_or_insert( key , hash , std::forward< Make >( make ) );
+  if( r.second && ( v_hashes.size() < f_record ) )
+   v_hashes.push_back( hash );
+  return( r );
+  }
+
+ /// no node, for a new search [see NodeTable.h]: the places of the nodes
+ /// emptied if their hashes are all recorded, all the places otherwise,
+ /// and a table that has grown built again with its first places; from
+ /// now on the hashes of the first capacity() / 16 nodes are recorded
+
+ void reset( void ) {
+  if( this->capacity() != f_first )
+   static_cast< Table & >( *this ) = Table( f_first , ADS::StateEqual() ,
+                                       ADS::ZeroPageAllocator< std::byte >() ,
+                                       ADS::IndexPlaces< NodePool< NodeT > >{
+                                        f_pool } );
+  else
+   Table::clear( std::span< const std::uint64_t >( v_hashes ) );
+  v_hashes.clear();
+  f_record = f_first / 16;
+  }
+
+ private:
+
+ const NodePool< NodeT > * f_pool;       ///< the pool of the nodes
+ std::size_t f_first;                    ///< the places when built
+ std::size_t f_record = 0;               ///< the hashes to record, at most
+ std::vector< std::uint64_t > v_hashes;  ///< the hashes recorded
 
  };  // end( class( IndexNodeTable ) )
 

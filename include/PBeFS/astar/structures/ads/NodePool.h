@@ -99,6 +99,14 @@ class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {
   return( p );
   }
 
+ /// all the nodes dropped, the chunks kept: the next node is the first of
+ /// the first chunk, a new epoch of the arena, and index_of() finds the
+ /// chunks recorded before [see ADS::Arena::clear()]
+
+ void clear( void ) noexcept {
+  ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > >::clear();
+  }
+
  /// the memory of the nodes allocated so far, in bytes (the chunks apart,
  /// as with the other sets)
 

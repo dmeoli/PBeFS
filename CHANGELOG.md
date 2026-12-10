@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- AStar::search() and BatchAStar::search(): the search of solve(), with the
+  same Solution and counters, on structures that the object keeps from one
+  call to the next (CLOSED, the arena of the nodes, OPEN and the buffers of
+  the successors), emptied with their memory by reset(), and set_domain(),
+  the Domain of the next searches, of the same type; BatchAStar keeps the
+  Executor set. A search of a few expansions repeated many times no longer
+  allocates its structures, nor zeroes the 1024 slots of CLOSED: on a chain
+  of k expansions, callgrind counts about 3.1k instructions per search
+  instead of 13.9k for astar() with k = 1, and 7.7k instead of 18.8k with
+  k = 4, most of the rest being the Solution. The test case search-reuse
+  checks it against new objects; sections 2.3, 3.6, 3.7 and 6.7 of the
+  manual describe it.
+
+- The clear() of the OPEN lists, which keeps the memory of the queue, and of
+  NodePool, which keeps its chunks, and the reset() of NodeTable and
+  IndexNodeTable: from their first reset() on, the tables of ADS record the
+  hashes of the nodes they insert while they are at most a sixteenth of
+  their slots, and empty only those slots by the PointerTable::clear(
+  hashes ) of ADS, which PBEFS_ADS_COMMIT now pins; a table that has grown is
+  built again with its first slots, so that bytes_closed is that of a new
+  table.
+
 - The exhaustive termination of AStar and BatchAStar, for the graphs whose
   expansions are expensive: SearchOptions::tie_gap_abs, tie_gap_rel and
   upper_bound (0, 0 and infinity, the search as it was), with B the least of

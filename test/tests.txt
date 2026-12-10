@@ -25,6 +25,7 @@ idastar             -         IDA* against A* and the exact distances
 bfs                 -         breadth-first search and cost-bounded DFS
 batch               -         the batch weighted A*, heuristic in batches
 exhaustive          -         canonical parent, tolerance, budget, dominance
+search-reuse        -         AStar and BatchAStar on kept structures
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
 pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off

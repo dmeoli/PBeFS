@@ -458,7 +458,7 @@ The parallel searches whose OPEN is shared or relaxed (MultiQueue A$^*$
 and PA$^*$SE of [Chapter 8](08-shared-memory.md#ch-8)) compare the keys
 of the entries as single machine words; a comparison, or an atomic read
 of a key, is then one instruction. For integer costs, `packed_fg`
-([`Node.h:322-328`][Node.h:322-328]) puts $f = g + h$ in the high half of
+([`Node.h:324-330`][Node.h:322-328]) puts $f = g + h$ in the high half of
 a word of 64 bits and the complement of $g$ in the low one.
 
 **Algorithm 3.4** (The packed key of $(g, h)$).
@@ -576,7 +576,7 @@ would then be reopened with the smaller, and its subtree expanded again,
 although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
 g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
-[`Node.h:281-314`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
+[`Node.h:283-316`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
 276, 24 of which were reopened by the rounding alone (with either order of
@@ -788,6 +788,24 @@ defines `ADS_POINTERTABLE_BOOST=0`, and the table is the one above with any
 build of ADS, since it is the faster of the two on "large" searches, where most
 of the lookups miss the cache ([§3.8](03-data-structures.md#sec-3-8)).
 
+A search repeated on the same structures (`AStar::search()`,
+[§2.3](02-best-first.md#sec-2-3); since the next release) empties CLOSED by
+`reset()` ([`NodeTable.h`][NodeTable.h]). The table cannot be emptied by
+zeroing all its places at each search, which on 1024 places costs more than a
+search of a few expansions, nor can it stamp each place with the number of
+its search, since a place of 8 bytes has no bit to spare. Instead, from its
+first `reset()` on, the table records the hashes of the nodes it inserts, as
+long as they are at most a sixteenth of its places, and `reset()` gives them
+to `PointerTable::clear( hashes )` of ADS, which empties each place found from
+the first place of its hash; the inspection does not stop at an empty place,
+since a place emptied before may have broken the run of a later one, and two
+nodes with the same hash may empty each other's place, one place of those
+bits per hash. With more nodes, all the places are zeroed, which then costs
+less than the search; a table that has grown is built again with its initial
+places, so that `bytes_closed` is that of a new table. In the sets `std` and
+`boost`, `reset()` clears the map, which keeps its buckets, or builds it again
+if they have grown.
+
 ![Figure 3.5. Linear probing in CLOSED, whose places hold a hash
 (here 3 hexadecimal digits) and a pointer to a node. (a) The insertion
 of $v$, whose first place is 5: the places 5, 6 and 7 hold other hashes,
@@ -798,7 +816,7 @@ the place 7 holds $w$.](../figures/data-structures-probe.svg){#fig-3-5}
 
 ## 3.7 The arena of the nodes {#sec-3-7}
 
-A node (`Node`, [`Node.h:83-104`][Node.h:83-104]) has the following fields, in
+A node (`Node`, [`Node.h:85-106`][Node.h:83-104]) has the following fields, in
 this order: (i) the state; (ii) $g$, the cost of the best path found from
 $s_0$; (iii) $h$; (iv) the pointer to its parent on that path ($\mathrm{nil}$
 at the root); (v) the flag *closed*, set when the node is expanded with its
@@ -860,9 +878,9 @@ which its nodes store $g$ and $h$ (`stored_cost_t`,
 puzzles, the pancakes, TopSpin, the Towers of Hanoi and the Rubik's cube, whose
 costs and heuristics are small integers; a node declares its cost type as
 `cost_type`, in which its fields are read (`node_cost_t`,
-[`OpenList.h:116`][OpenList.h:116]), the keys of OPEN are kept and the
+[`OpenList.h:118`][OpenList.h:116]), the keys of OPEN are kept and the
 arithmetic of the search is done, and a cost is narrowed only when it is
-written in a node, by `store_cost` ([`Node.h:407`][Node.h:407]), which
+written in a node, by `store_cost` ([`Node.h:409`][Node.h:407]), which
 `make_node`, `store_g` and `store_h` call and which throws
 `std::overflow_error` if the cost does not fit (one comparison per node
 written), since a value wrapped around would break the order of OPEN and thus
@@ -880,8 +898,8 @@ once without a solution (with the costs in their own type it was expanded
 before, or its infinite key broke the bucket queues). Otherwise, with the costs
 in their own type nothing changes, the $h$ of a dead end being
 `infinite_cost()`, and the counts are those of before. Second, the
-node has no key (`NodeKey`, [`Node.h:192`][Node.h:192], and the concept
-`KeyedNode`, [`Node.h:255`][Node.h:255], for a node type that has one): A$^*$
+node has no key (`NodeKey`, [`Node.h:194`][Node.h:192], and the concept
+`KeyedNode`, [`Node.h:257`][Node.h:255], for a node type that has one): A$^*$
 never reads it, and HDA$^*$ computes it from the state when it expands the node
 ([§9.1](09-hash-distributed.md#sec-9-1)), at the price of one key from scratch
 per expansion instead of 4 bytes per node, while
@@ -945,7 +963,12 @@ is that the nodes are freed only all together, at the end of the search, and
 that the arena does not reuse the nodes of the states that are closed "for
 good". In the set `std` the nodes are kept in a `std::deque`, whose
 `emplace_back` does not move the nodes already there either, and in the set
-`boost` in a `boost::object_pool`.
+`boost` in a `boost::object_pool`. A search repeated on the same arena
+(`AStar::search()`; since the next release) drops all the nodes at once by
+`clear()`, which in the default set keeps the blocks and makes the next node
+the first of the first block, a new epoch of the `Arena` of ADS; the set `std`
+clears the deque, and the set `boost` builds its pool again, since
+`boost::object_pool` cannot keep its blocks.
 
 In the default set, the blocks of the arena, the places of CLOSED and
 the array of a "large" heap are allocated so that the operating system
@@ -1353,15 +1376,15 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L192
-[Node.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L255
-[Node.h:281-314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L281-L314
-[Node.h:322-328]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L322-L328
-[Node.h:407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L407
-[Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L83-L104
+[Node.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L194
+[Node.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L257
+[Node.h:281-314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L283-L316
+[Node.h:322-328]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L324-L330
+[Node.h:407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L409
+[Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L85-L106
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
-[OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L116
+[OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L118
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [structures.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.sh

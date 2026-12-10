@@ -97,6 +97,8 @@
 
 #include <cstdint>
 
+#include <memory>
+
 #include <stdexcept>
 
 #include <span>
@@ -137,7 +139,10 @@ struct BatchOptions : public SearchOptions {
 /** A node keeps \f$ w h \f$ in its field h, rounded down with integer
  * costs, so that the OPEN list orders by \f$ g + w h \f$; the Solution
  * counts in generated the successors, and the heuristic is computed for
- * stored of them, one per node. */
+ * stored of them, one per node. search(), reset() and set_domain() keep
+ * the structures from one search to the next as those of AStar do [see
+ * AStar::search()], CLOSED, the pool, OPEN and the buffers of the
+ * successors of the workers, and the Executor is the one set. */
 
 template< Domain D ,
           class Open = std::conditional_t<
@@ -165,7 +170,7 @@ class BatchAStar {
  /// termination with a weight other than 1 [see TieGapLimit]
 
  explicit BatchAStar( const D & domain , const BatchOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) {
+  : f_domain( & domain ) , f_options( options ) {
   if( f_options.batch == 0 )
    f_options.batch = 1;
   if( ! ( f_options.weight >= 1 ) )
@@ -176,6 +181,16 @@ class BatchAStar {
                                  "the weight 1" ) );
   }
 
+ /// copy constructor: the Domain, the options and the Executor, not the
+ /// structures kept by search()
+
+ BatchAStar( const BatchAStar & o )
+  : f_domain( o.f_domain ) , f_options( o.f_options ) , f_ex( o.f_ex ) {}
+
+ /// move constructor, the structures kept by search() included
+
+ BatchAStar( BatchAStar && ) noexcept = default;
+
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
  /// sets the Executor on which the expansions of a batch run, which must
  /// outlive the searches; nullptr (the default) expands them one after the
@@ -183,31 +198,116 @@ class BatchAStar {
 
  void set_executor( Executor * ex ) noexcept { f_ex = ex; }
 
-/*-------------------------------- SOLVING ---------------------------------*/
- /// searches the Domain, returning the Solution
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the Domain of the next searches, which must outlive them; the
+ /// structures kept by search() stay [see AStar::set_domain()]
 
- [[nodiscard]] SolutionT solve( void ) const
- {
-  Stopwatch clock;
-  SolutionT sol;
-  SearchStats & st = sol.stats;
-  NodePool< NodeT > pool;
-  NodeTable< NodeT > table( f_options.expected_nodes
-                            ? NodeTable< NodeT >::slots_for(
-                                               f_options.expected_nodes )
-                            : 1024 );
-  Open open;
+ void set_domain( const D & domain ) noexcept { f_domain = & domain; }
+
+/*-------------------------------- SOLVING ---------------------------------*/
+ /// searches the Domain, returning the Solution, on structures of its own
+
+ [[nodiscard]] SolutionT solve( void ) const {
+  Work wk( first_slots() );
+  return( run( wk ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// searches the Domain as solve() does, with the same Solution, on the
+ /// structures kept by the object, emptied by reset() at the start of each
+ /// call but the first [see AStar::search()]; the Executor is the one set,
+ /// and can be the same for any number of searches
+
+ [[nodiscard]] SolutionT search( void ) {
+  if( f_work )
+   f_work->reset();
+  else
+   f_work = std::make_unique< Work >( first_slots() );
+  return( run( *f_work ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// empties the structures kept by search(), keeping their memory, as
+ /// AStar::reset() does; the buffers of the successors of the workers keep
+ /// theirs too
+
+ void reset( void ) {
+  if( f_work )
+   f_work->reset();
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ /// a successor: its state, the cost of its edge, its h, its operator
+ struct Kid {
+  State s;
+  Cost c;
+  Cost h;
+  std::uint8_t op;
+  };
+
+ /// the g, the budget and the operator of a node when its successors were
+ /// generated
+ struct Snap {
+  Cost g{};
+  Cost b{};
+  std::uint8_t op = no_op;
+  };
+
+ /// the structures of a search: the nodes, CLOSED, OPEN and the buffers
+ struct Work {
+  explicit Work( std::size_t slots )
+   : table( slots , pool ) , open( make_open< Open >( pool ) ) {}
+  /// all of them emptied, their memory kept [see AStar::reset()]
+  void reset( void ) {
+   open.clear();
+   table.reset();
+   pool.clear();
+   }
+  NodePool< NodeT > pool;                  // the nodes
+  NodeTable< NodeT > table;                // CLOSED
+  Open open;                               // OPEN
   std::vector< NodeT * > batch , work , fresh , push;
   std::vector< State > states , doms;
   std::vector< Cost > hs;
   std::vector< std::vector< Kid > > kids;  // the successors of work
   std::vector< Snap > snap;                // g and op when generated
+  };
 
-  const State s0 = f_domain.initial_state();
+ /// the slots of CLOSED at the start: for the expected nodes, if given
+ [[nodiscard]] std::size_t first_slots( void ) const noexcept {
+  return( f_options.expected_nodes
+          ? NodeTable< NodeT >::slots_for( f_options.expected_nodes )
+          : 1024 );
+  }
+
+ /// the search on the structures wk, empty
+ [[nodiscard]] SolutionT run( Work & wk ) const
+ {
+  Stopwatch clock;
+  const D & dom = *f_domain;             // the Domain
+  SolutionT sol;
+  SearchStats & st = sol.stats;
+  NodePool< NodeT > & pool = wk.pool;
+  NodeTable< NodeT > & table = wk.table;
+  Open & open = wk.open;
+  auto & batch = wk.batch;
+  auto & work = wk.work;
+  auto & fresh = wk.fresh;
+  auto & push = wk.push;
+  auto & states = wk.states;
+  auto & doms = wk.doms;
+  auto & hs = wk.hs;
+  auto & kids = wk.kids;                 // the successors of work
+  auto & snap = wk.snap;                 // g and op when generated
+
+  const State s0 = dom.initial_state();
   NodeT * root = pool.allocate();
   *root = NodeT{ s0 , Cost( 0 ) , inflate( heuristic( s0 , states , hs ) ) ,
                  nullptr , false , false };
-  table.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
+  table.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
    return( root );
    } );
   open.push( root );
@@ -224,7 +324,7 @@ class BatchAStar {
     return( true );
    if constexpr( OrderedDomain< D > )
     return( detail::same_cost( n->g , goal->g ) &&
-            ( f_domain.order( n->state ) < f_domain.order( goal->state ) ) );
+            ( dom.order( n->state ) < dom.order( goal->state ) ) );
    else
     return( false );
    };
@@ -235,18 +335,18 @@ class BatchAStar {
    sn = Snap{ n->g , budget( lim , n ) , n->op };
    // the Domain computes the h of the successors from the true one
    const Cost hn = ( f_options.weight == 1 ) || BatchHeuristicDomain< D >
-                   ? n->h : Cost( f_domain.heuristic( n->state ) );
+                   ? n->h : Cost( dom.heuristic( n->state ) );
    const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
                            std::uint8_t op ) {
     out.push_back( Kid{ t , c , ht , op } );
     };
    if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
                  BudgetDomain< D > )
-    for_each_child( f_domain , n->state , hn , n->op , WorkerIndex{ wk } ,
+    for_each_child( dom , n->state , hn , n->op , WorkerIndex{ wk } ,
                     SuccessorBudget< Cost >{ sn.b } , kid );
    else {
     static_cast< void >( wk );
-    for_each_child( f_domain , n->state , hn , n->op , kid );
+    for_each_child( dom , n->state , hn , n->op , kid );
     }
    };
   // the successors of n merged into CLOSED, in their order
@@ -254,7 +354,7 @@ class BatchAStar {
    for( const Kid & k : v ) {
     ++st.generated;
     const Cost g = n->g + k.c;
-    auto [ m , isnew ] = table.find_or_insert( k.s , f_domain.hash( k.s ) ,
+    auto [ m , isnew ] = table.find_or_insert( k.s , dom.hash( k.s ) ,
                                                [ & ] {
      NodeT * x = pool.allocate();
      *x = NodeT{ k.s , g , k.h , n , false , false , k.op };
@@ -271,8 +371,8 @@ class BatchAStar {
      // closed node is not reopened
      if constexpr( OrderedDomain< D > )
       if( detail::same_cost( g , m->g ) &&
-          detail::better_parent( f_domain , *m ,
-                                 f_domain.order( n->state ) ) ) {
+          detail::better_parent( dom , *m ,
+                                 dom.order( n->state ) ) ) {
        m->parent = n;
        m->op = k.op;
        }
@@ -296,7 +396,7 @@ class BatchAStar {
      break;
     NodeT * n = open.pop().node;
     if constexpr( DominatingDomain< D > )
-     if( detail::dominated( f_domain , table , n->state , n->g , doms ) ) {
+     if( detail::dominated( dom , table , n->state , n->g , doms ) ) {
       n->closed = true;  // dropped: closed and not expanded
       ++st.dominated;
       continue;
@@ -317,7 +417,7 @@ class BatchAStar {
    if( par ) {
     work.clear();
     for( NodeT * n : batch )
-     if( ! f_domain.is_goal( n->state ) )
+     if( ! dom.is_goal( n->state ) )
       work.push_back( n );
     if( kids.size() < batch.size() ) {
      kids.resize( batch.size() );
@@ -348,7 +448,7 @@ class BatchAStar {
     if( n->expanded )
      ++st.reexpanded;
     n->expanded = true;
-    if( f_domain.is_goal( n->state ) ) {
+    if( dom.is_goal( n->state ) ) {
      if( better_goal( n ) ) {
       z = n->g;
       goal = n;
@@ -405,26 +505,6 @@ class BatchAStar {
   return( sol );
   }
 
-/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
-
- private:
-
- /// a successor: its state, the cost of its edge, its h, its operator
- struct Kid {
-  State s;
-  Cost c;
-  Cost h;
-  std::uint8_t op;
-  };
-
- /// the g, the budget and the operator of a node when its successors were
- /// generated
- struct Snap {
-  Cost g{};
-  Cost b{};
-  std::uint8_t op = no_op;
-  };
-
  /// the budget of the expansion of n, if D takes one [see BudgetDomain]
  [[nodiscard]] static Cost budget( const TieGapLimit< Cost > & lim ,
                                    const NodeT * n ) noexcept {
@@ -453,12 +533,12 @@ class BatchAStar {
   if constexpr( BatchHeuristicDomain< D > ) {
    states.assign( 1 , s );
    hs.assign( 1 , Cost( 0 ) );
-   f_domain.heuristic_batch( std::span< const State >( states ) ,
+   f_domain->heuristic_batch( std::span< const State >( states ) ,
                              std::span< Cost >( hs ) );
    return( hs[ 0 ] );
    }
   else
-   return( Cost( f_domain.heuristic( s ) ) );
+   return( Cost( f_domain->heuristic( s ) ) );
   }
 
  /// the field h of the nodes of v, \f$ w h \f$, computed in one batch for
@@ -473,7 +553,7 @@ class BatchAStar {
    for( const NodeT * m : v )
     states.push_back( m->state );
    hs.assign( v.size() , Cost( 0 ) );
-   f_domain.heuristic_batch( std::span< const State >( states ) ,
+   f_domain->heuristic_batch( std::span< const State >( states ) ,
                              std::span< Cost >( hs ) );
    for( std::size_t i = 0 ; i < v.size() ; ++i )
     v[ i ]->h = inflate( hs[ i ] );
@@ -483,9 +563,10 @@ class BatchAStar {
     m->h = inflate( m->h );
   }
 
- const D & f_domain;                                 ///< the Domain
+ const D * f_domain;                                 ///< the Domain
  BatchOptions f_options;                             ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ std::unique_ptr< Work > f_work;          ///< the structures of search()
 
  };  // end( class( BatchAStar ) )
 

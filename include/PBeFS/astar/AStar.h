@@ -135,6 +135,8 @@
 
 #include <limits>
 
+#include <memory>
+
 #include <stdexcept>
 
 #include <string>
@@ -449,7 +451,16 @@ namespace detail {
  * bytes_open give apart. With SearchOptions::expected_nodes CLOSED is
  * built at the start with the places of that many nodes at the load
  * 7 / 10, and does not grow if the search stores no more. Observer is
- * called at the events of the search [see SearchObserver.h]. */
+ * called at the events of the search [see SearchObserver.h].
+ *
+ * solve() builds the structures of the search and frees them at its end;
+ * search() gives the same Solution, counters included, on structures that
+ * the object keeps from one search to the next, emptied by reset() with
+ * their memory [see reset()], and set_domain() changes the Domain of the
+ * next searches, of the same type: a search repeated many times on small
+ * problems (e.g., a heuristic computed by a search) then allocates nothing
+ * and pays neither the zeroing of the 1024 slots of CLOSED nor the
+ * allocations of the pool and of OPEN. */
 
 template< Domain D ,
           class Open = astar_open_t< D > ,
@@ -477,7 +488,7 @@ class AStar {
  /// constructor, taking the Domain (which must outlive the AStar)
 
  explicit AStar( const D & domain , const SearchOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
+  : f_domain( & domain ) , f_options( options ) , f_w( domain , options ) {
   if( f_w.anytime() )
    throw( std::invalid_argument( "AStar: the anytime search is "
                                  "AnytimeAStar" ) );
@@ -486,48 +497,143 @@ class AStar {
                                  "weight 1" ) );
   }
 
+ /// copy constructor: the Domain, the options and the observer, not the
+ /// structures kept by search()
+
+ AStar( const AStar & o )
+  : f_domain( o.f_domain ) , f_options( o.f_options ) , f_w( o.f_w ) ,
+    f_obs( o.f_obs ) {}
+
+ /// move constructor, the structures kept by search() included
+
+ AStar( AStar && ) noexcept = default;
+
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
  /// sets the observer of the searches, which must outlive them
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the Domain of the next searches, which must outlive them; the
+ /// structures kept by search() stay, those of a Domain of the same type
+
+ void set_domain( const D & domain ) {
+  f_domain = & domain;
+  f_w = Weight< Cost >( domain , f_options );
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
- /// searches the Domain, returning the Solution
+ /// searches the Domain, returning the Solution, on structures of its own
 
  [[nodiscard]] SolutionT solve( void ) const {
-  // the weight 1 known at compile time, so that A* pays nothing for it
-  return( f_w.unit() ? run( UnitWeight< Cost >() ) : run( f_w ) );
+  Work wk( first_slots() );
+  return( run( wk ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// searches the Domain as solve() does, with the same Solution, its
+ /// counters included, on the structures kept by the object: CLOSED, the
+ /// pool of the nodes, OPEN and the buffer of the successors, built at the
+ /// first call and emptied by reset() at the start of each other one, so
+ /// that a search repeated many times allocates nothing once its
+ /// structures have the room it needs [see reset()]
+
+ [[nodiscard]] SolutionT search( void ) {
+  if( f_work )
+   f_work->reset();
+  else
+   f_work = std::make_unique< Work >( first_slots() );
+  return( run( *f_work ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// empties the structures kept by search(), keeping their memory: OPEN
+ /// is emptied with its capacity, the pool rewound to its first chunk and
+ /// CLOSED emptied in the slots of the nodes of the last search if they
+ /// are at most a sixteenth of its slots, in all of them otherwise, and
+ /// built again with its first slots if it has grown, so that its bytes
+ /// are those of a new table [see NodeTable.h]; the nodes, and the
+ /// pointers to them, die. search() calls it, and calling it earlier only
+ /// moves the work; nothing if search() has never been called
+
+ void reset( void ) {
+  if( f_work )
+   f_work->reset();
   }
 
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
 
- /// the search with the rules of w [see Weight and UnitWeight]
+ /// the closed list
+ using Table = closed_table_t< NodeT , S >;
+
+ /// a successor: its state, the cost of its edge, its h, its hash
+ struct Kid {
+  State s;
+  Cost c;
+  Cost h;
+  std::uint64_t hash;
+  std::uint8_t op;
+  };
+
+ /// the structures of a search: the nodes, CLOSED, OPEN and the buffers
+ struct Work {
+  explicit Work( std::size_t slots )
+   : table( slots , pool ) , open( make_open< Open >( pool ) ) {}
+  /// all of them emptied, their memory kept [see AStar::reset()]
+  void reset( void ) {
+   open.clear();
+   table.reset();
+   pool.clear();
+   kids.clear();
+   doms.clear();
+   }
+  NodePool< NodeT > pool;                  // the nodes
+  Table table;                             // CLOSED
+  Open open;                               // OPEN
+  std::vector< Kid > kids;                 // the successors of a node
+  std::vector< State > doms;               // the candidate dominators
+  };
+
+ /// the slots of CLOSED at the start: for the expected nodes, if given
+ [[nodiscard]] std::size_t first_slots( void ) const noexcept {
+  return( f_options.expected_nodes
+          ? Table::slots_for( f_options.expected_nodes ) : 1024 );
+  }
+
+ /// the search on the structures wk, empty
+ [[nodiscard]] SolutionT run( Work & wk ) const {
+  // the weight 1 known at compile time, so that A* pays nothing for it
+  return( f_w.unit() ? run( UnitWeight< Cost >() , wk ) : run( f_w , wk ) );
+  }
+
+ /// the search with the rules of w [see Weight and UnitWeight], on the
+ /// structures wk, empty
 
  template< class W >
- [[nodiscard]] SolutionT run( const W & w ) const
+ [[nodiscard]] SolutionT run( const W & w , Work & wk ) const
  {
   Stopwatch clock;
   Observer & obs = f_obs.get( "AStar" );
   obs.on_start( 1 );
+  const D & dom = *f_domain;            // the Domain
   SolutionT sol;
   SearchStats & st = sol.stats;
-  NodePool< NodeT > pool;
-  Table table( f_options.expected_nodes
-               ? Table::slots_for( f_options.expected_nodes ) : 1024 , pool );
-  Open open = make_open< Open >( pool );
+  NodePool< NodeT > & pool = wk.pool;
+  Table & table = wk.table;
+  Open & open = wk.open;
   std::size_t open_peak = 1;               // the largest size of OPEN
-  std::vector< Kid > kids;                 // the successors of a node
+  std::vector< Kid > & kids = wk.kids;     // the successors of a node
   const auto path = [ & ]( const NodeT * goal ) {
-   return( path_to( f_domain , goal , [ & ]( const State & s ) {
-    return( table.find( s , f_domain.hash( s ) ) );
+   return( path_to( dom , goal , [ & ]( const State & s ) {
+    return( table.find( s , dom.hash( s ) ) );
     } ) );
    };
 
-  const State s0 = f_domain.initial_state();
-  const Cost h0 = Cost( f_domain.heuristic( s0 ) );
-  NodeT * root = table.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
+  const State s0 = dom.initial_state();
+  const Cost h0 = Cost( dom.heuristic( s0 ) );
+  NodeT * root = table.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
    NodeT * n = pool.allocate();
    *n = make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr );
    return( n );
@@ -542,7 +648,7 @@ class AStar {
   TieGapLimit< Cost > lim( f_options , "AStar" );
   const bool exh = lim.on();               // the exhaustive termination
   NodeT * zgoal = nullptr;                 // its best goal, if any
-  std::vector< State > doms;               // the candidate dominators
+  std::vector< State > & doms = wk.doms;   // the candidate dominators
   // true if the goal m, of cost g, is better than zgoal
   const auto better_goal = [ & ]( const NodeT * m , Cost g ) {
    if( ! zgoal )
@@ -551,7 +657,7 @@ class AStar {
     return( true );
    if constexpr( OrderedDomain< D > )
     return( detail::same_cost( g , Cost( zgoal->g ) ) &&
-            ( f_domain.order( m->state ) < f_domain.order( zgoal->state ) ) );
+            ( dom.order( m->state ) < dom.order( zgoal->state ) ) );
    else
     return( false );
    };
@@ -577,7 +683,7 @@ class AStar {
      sol.bound = f_w.lower_bound( best->g );
      sol.path = path( best );
      sol.cost = std::min( Cost( best->g ) ,
-                          Cost( path_cost( f_domain , sol.path ) ) );
+                          Cost( path_cost( dom , sol.path ) ) );
      break;
      }
     }
@@ -592,7 +698,7 @@ class AStar {
    if constexpr( DeferredDomain< D > )
     if( n->cheap ) {     // the lazy A*: the heuristic at the selection
      n->cheap = false;
-     const Cost h = heuristic_or_dead( f_domain , n->state );
+     const Cost h = heuristic_or_dead( dom , n->state );
      ++st.evaluated;
      if( h == infinite_cost< Cost >() ) {
       n->closed = true;  // a dead end, kept closed
@@ -606,7 +712,7 @@ class AStar {
       }
      }
    if constexpr( DominatingDomain< D > )
-    if( detail::dominated( f_domain , table , n->state , Cost( n->g ) ,
+    if( detail::dominated( dom , table , n->state , Cost( n->g ) ,
                            doms ) ) {
      n->closed = true;   // dropped: closed and not expanded
      ++st.dominated;
@@ -618,12 +724,12 @@ class AStar {
     ++st.reexpanded;
    n->expanded = true;
    if constexpr( observes< Observer > )
-    with_parent_state( f_domain , *n , [ & ]( const State * ps ) {
+    with_parent_state( dom , *n , [ & ]( const State * ps ) {
      obs.on_expand( 0 , n->state , Cost( n->g ) , Cost( n->h ) ,
                     w.key( n->g , n->h ) , ps );
      } );
 
-   if( f_domain.is_goal( n->state ) ) {
+   if( dom.is_goal( n->state ) ) {
     if( exh ) {          // recorded, not expanded, and the search goes on
      if( better_goal( n , Cost( n->g ) ) ) {
       zgoal = n;
@@ -637,7 +743,7 @@ class AStar {
     sol.bound = f_w.lower_bound( n->g );
     sol.path = path( n );
     sol.cost = std::min( Cost( n->g ) ,
-                         Cost( path_cost( f_domain , sol.path ) ) );
+                         Cost( path_cost( dom , sol.path ) ) );
     break;
     }
 
@@ -646,12 +752,12 @@ class AStar {
    kids.clear();
    const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
                            std::uint8_t op ) {
-    const std::uint64_t hash = f_domain.hash( t );
+    const std::uint64_t hash = dom.hash( t );
     table.prefetch( hash );
     kids.push_back( Kid{ t , c , ht , hash , op } );
     };
    if constexpr( DeferredDomain< D > )
-    for_each_deferred_child( f_domain , n->state , n->op ,
+    for_each_deferred_child( dom , n->state , n->op ,
                              [ & ]( const State & t , Cost c ,
                                     std::uint8_t op ) {
      kid( t , c , Cost( 0 ) , op );
@@ -659,10 +765,10 @@ class AStar {
    else
     if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
                   BudgetDomain< D > )
-     for_each_child( f_domain , n->state , n->h , n->op , WorkerIndex{ 0 } ,
+     for_each_child( dom , n->state , n->h , n->op , WorkerIndex{ 0 } ,
                      lim.budget( Cost( n->g ) ) , kid );
     else
-     for_each_child( f_domain , n->state , n->h , n->op , kid );
+     for_each_child( dom , n->state , n->h , n->op , kid );
    st.generated += kids.size();
    for( const Kid & k : kids ) {
     if constexpr( ! DeferredDomain< D > && narrow_node< NodeT > )
@@ -673,12 +779,12 @@ class AStar {
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
      if constexpr( DeferredDomain< D > ) {
       if( f_options.lazy_heuristic ) {
-       h = cheap_heuristic( f_domain , k.s );
+       h = cheap_heuristic( dom , k.s );
        if( n->g + n->h > g )
         h = std::max( h , Cost( n->g + n->h - g ) );
        }
       else {
-       h = heuristic_or_dead( f_domain , k.s );
+       h = heuristic_or_dead( dom , k.s );
        ++st.evaluated;
        }
       }
@@ -725,8 +831,8 @@ class AStar {
       // closed node is not reopened
       if constexpr( OrderedDomain< D > )
        if( detail::same_cost( g , Cost( m->g ) ) &&
-           detail::better_parent( f_domain , *m ,
-                                  f_domain.order( n->state ) ) )
+           detail::better_parent( dom , *m ,
+                                  dom.order( n->state ) ) )
         set_parent( *m , n , k.op );
       ++st.duplicates;
       obs.on_duplicate( 0 , k.s , g );
@@ -734,7 +840,7 @@ class AStar {
       }
     if( f_options.goal_at_generation && ( h == Cost( 0 ) ) ) {
      if( exh ) {
-      if( ( ! out ) && better_goal( m , g ) && f_domain.is_goal( k.s ) ) {
+      if( ( ! out ) && better_goal( m , g ) && dom.is_goal( k.s ) ) {
        zgoal = m;
        lim.set_incumbent( g );
        ++st.goals_generated;
@@ -743,7 +849,7 @@ class AStar {
       }
      else
       if( ( ( ! best ) || ( m->g < best->g ) ) &&
-          f_domain.is_goal( k.s ) ) {
+          dom.is_goal( k.s ) ) {
        best = m;
        ++st.goals_generated;
        obs.on_solution( 0 , Cost( m->g ) );
@@ -768,7 +874,7 @@ class AStar {
     sol.bound = Cost( zgoal->g );
     sol.path = path( zgoal );
     sol.cost = std::min( Cost( zgoal->g ) ,
-                         Cost( path_cost( f_domain , sol.path ) ) );
+                         Cost( path_cost( dom , sol.path ) ) );
     }
    else
     if( lim.bounded() ) {
@@ -789,22 +895,11 @@ class AStar {
   return( sol );
   }
 
- /// the closed list
- using Table = closed_table_t< NodeT , S >;
-
- /// a successor: its state, the cost of its edge, its h, its hash
- struct Kid {
-  State s;
-  Cost c;
-  Cost h;
-  std::uint64_t hash;
-  std::uint8_t op;
-  };
-
- const D & f_domain;                                 ///< the Domain
+ const D * f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
  Weight< Cost > f_w;                                 ///< the weight
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ std::unique_ptr< Work > f_work;          ///< the structures of search()
 
  };  // end( class( AStar ) )
 

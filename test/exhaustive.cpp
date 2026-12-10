@@ -7,7 +7,10 @@
  * OrderedDomain, the exhaustive termination with a tolerance and an upper
  * bound [see SearchOptions::tie_gap_abs], the budget of a BudgetDomain,
  * the dominance of a DominatingDomain, the index of the worker of a
- * WorkerDomain and the batches of BatchAStar on an Executor.
+ * WorkerDomain and the batches of BatchAStar on an Executor; the case
+ * search-reuse, the searches of AStar and BatchAStar repeated on the
+ * structures that the object keeps [see AStar::search()], against new
+ * objects.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -24,6 +27,8 @@
 #include "test.h"
 
 #include "PBeFS/astar/HDAStar.h"
+
+#include "PBeFS/astar/SlidingTile.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -221,7 +226,255 @@ bool same_run( const S & a , const S & b )
          ( a.stats.reexpanded == b.stats.reexpanded ) );
  }
 
+/// an open grid of W x H cells, from the corner 0 to the opposite one, with
+/// 4 moves of cost 1 and the Manhattan distance as h, or 0 if blind: with
+/// h = 0 the search stores about all the cells
+template< class Cost >
+class OpenGrid {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = Cost;
+
+ OpenGrid( unsigned w , unsigned h , bool blind )
+  : f_w( w ) , f_h( h ) , f_blind( blind ) {}
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const {
+  return( s == f_w * f_h - 1 );
+  }
+
+ [[nodiscard]] Cost heuristic( state_type s ) const {
+  if( f_blind )
+   return( Cost( 0 ) );
+  return( Cost( f_w - 1 - s % f_w + f_h - 1 - s / f_w ) );
+  }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , Cost , F && f ) const {
+  const unsigned x = s % f_w , y = s / f_w;
+  if( x + 1 < f_w )
+   f( s + 1 , Cost( 1 ) , heuristic( s + 1 ) );
+  if( y + 1 < f_h )
+   f( s + f_w , Cost( 1 ) , heuristic( s + f_w ) );
+  if( x > 0 )
+   f( s - 1 , Cost( 1 ) , heuristic( s - 1 ) );
+  if( y > 0 )
+   f( s - f_w , Cost( 1 ) , heuristic( s - f_w ) );
+  }
+
+ private:
+
+ unsigned f_w;                                  ///< the columns
+ unsigned f_h;                                  ///< the rows
+ bool f_blind;                                  ///< h = 0
+
+ };  // end( class( OpenGrid ) )
+
+/// true if a and b are the same search: status, cost, bound, path and all
+/// the counters but the time
+template< class S >
+bool same_search( const S & a , const S & b )
+{
+ const SearchStats & x = a.stats , & y = b.stats;
+ return( ( a.status == b.status ) && ( a.cost == b.cost ) &&
+         ( a.bound == b.bound ) && ( a.path == b.path ) &&
+         ( x.expanded == y.expanded ) && ( x.reexpanded == y.reexpanded ) &&
+         ( x.generated == y.generated ) && ( x.duplicates == y.duplicates ) &&
+         ( x.stored == y.stored ) && ( x.evaluated == y.evaluated ) &&
+         ( x.goals_generated == y.goals_generated ) &&
+         ( x.dominated == y.dominated ) && ( x.bytes == y.bytes ) &&
+         ( x.bytes_nodes == y.bytes_nodes ) &&
+         ( x.bytes_closed == y.bytes_closed ) &&
+         ( x.bytes_open == y.bytes_open ) &&
+         ( x.expanded_by == y.expanded_by ) &&
+         ( x.stored_by == y.stored_by ) );
+ }
+
+/// the searches of the domains made by make( i ), i < n, by one AStar
+/// object and by a new one each: the same search each time; the AStar
+/// object gets the Domain by set_domain(), every one but the first
+template< class D , class Open = astar_open_t< D > , class Make >
+void check_reuse( std::size_t n , Make && make , const SearchOptions & o ,
+                  const std::string & what )
+{
+ std::size_t same = 0 , solved = 0;
+ const D d0 = make( std::size_t( 0 ) );
+ AStar< D , Open > a( d0 , o );
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  const D d = make( i );
+  a.set_domain( d );
+  const auto r = a.search();
+  const auto f = AStar< D , Open >( d , o ).solve();
+  same += same_search( r , f );
+  solved += f.solved();
+  }
+ check( ( same == n ) && ( solved > 0 ) ,
+        what + ": one AStar for " + std::to_string( n ) + " searches, " +
+        std::to_string( same ) + " the same as a new one" );
+ }
+
 }  // end( namespace )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+void test_search_reuse( const std::string & )
+{
+ // the sizes of the grids: small ones, and every 100 one of 300 x 300 with
+ // h = 0, whose search grows CLOSED past its 1024 slots and the pool past
+ // its first chunk, followed by small ones again
+ const auto grid = []< class Cost >( std::size_t i ) {
+  if( i % 100 == 50 )
+   return( OpenGrid< Cost >( 300 , 300 , true ) );
+  return( OpenGrid< Cost >( unsigned( 1 + i % 37 ) , unsigned( 1 + i % 23 ) ,
+                            i % 3 == 0 ) );
+  };
+ check_reuse< OpenGrid< int > >( 1000 , [ & ]( std::size_t i ) {
+  return( grid.template operator()< int >( i ) );
+  } , SearchOptions() , "integer grids" );
+ check_reuse< OpenGrid< double > >( 300 , [ & ]( std::size_t i ) {
+  return( grid.template operator()< double >( i ) );
+  } , SearchOptions() , "real grids" );
+ check_reuse< OpenGrid< int > , HeapOpenList< search_node_t<
+               OpenGrid< int > > > >( 300 , [ & ]( std::size_t i ) {
+  return( grid.template operator()< int >( i ) );
+  } , SearchOptions() , "integer grids, the heap" );
+ {
+  SearchOptions o;
+  o.expected_nodes = 4;
+  check_reuse< OpenGrid< int > >( 300 , [ & ]( std::size_t i ) {
+   return( grid.template operator()< int >( i ) );
+   } , o , "integer grids, 4 nodes expected" );
+  o.goal_at_generation = true;
+  o.weight = 2;
+  check_reuse< OpenGrid< int > >( 300 , [ & ]( std::size_t i ) {
+   return( grid.template operator()< int >( i ) );
+   } , o , "integer grids, the weight 2 and the goal at generation" );
+  }
+ // the 8-puzzle, whose nodes have no parent [see CompactNode]
+ check_reuse< EightPuzzle >( 1000 , []( std::size_t i ) {
+  return( EightPuzzle( random_walk< EightPuzzle >( int( i % 41 ) ,
+                                                   i + 1 ) ) );
+  } , SearchOptions() , "8-puzzle" );
+
+ // a small expected_nodes: CLOSED of 16 slots, a power of 2, instead of 1024
+ {
+  using T = closed_table_t< search_node_t< OpenGrid< int > > ,
+                            ClosedSlots::index >;
+  SearchOptions o;
+  o.expected_nodes = 4;
+  const auto r = astar( OpenGrid< int >( 2 , 2 , false ) ,
+                        OpenKind::automatic , o );
+  check( ( T::slots_for( 4 ) == 16 ) && r.solved() &&
+         ( r.stats.bytes_closed == 16 * 8 ) ,
+         "4 nodes expected: CLOSED of 16 slots, " +
+         std::to_string( r.stats.bytes_closed ) + " bytes" );
+  }
+
+ // the exhaustive termination, the canonical parent, the budget, the
+ // dominance and the worker [see test_exhaustive()], on layered DAGs of
+ // several sizes and seeds, one of 40 layers of 30 states that grows CLOSED
+ const auto dag = []< class D >( std::size_t i ) {
+  if( i % 25 == 12 )
+   return( D( 40 , 30 , i + 1 ) );
+  return( D( unsigned( 1 + i % 7 ) , unsigned( 2 + 2 * ( i % 6 ) ) ,
+             i % 13 + 1 ) );
+  };
+ using Ordered = LayerDag< true , false , false , false >;
+ using Budgeted = LayerDag< true , false , true , false >;
+ using Dominated = LayerDag< false , true , false , false >;
+ using ByWorker = LayerDag< false , false , false , true >;
+ using All = LayerDag< true , true , true , true >;
+ for( double eps : { 0.0 , 1.0 } ) {
+  SearchOptions o;
+  o.tie_gap_abs = eps;
+  const std::string e = eps > 0 ? ", exhaustive" : "";
+  check_reuse< Ordered >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< Ordered >( i ) );
+   } , o , "ordered DAGs" + e );
+  check_reuse< Budgeted >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< Budgeted >( i ) );
+   } , o , "DAGs with the budget" + e );
+  check_reuse< Dominated >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< Dominated >( i ) );
+   } , o , "DAGs with the dominance" + e );
+  check_reuse< ByWorker >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< ByWorker >( i ) );
+   } , o , "DAGs with the worker" + e );
+  check_reuse< All >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< All >( i ) );
+   } , o , "DAGs of all the variants" + e );
+  }
+ {
+  SearchOptions o;
+  o.tie_gap_rel = 0.2;
+  check_reuse< Ordered >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< Ordered >( i ) );
+   } , o , "ordered DAGs, relative gap 0.2" );
+  SearchOptions u;
+  u.upper_bound = 9;
+  check_reuse< Ordered >( 100 , [ & ]( std::size_t i ) {
+   return( dag.template operator()< Ordered >( i ) );
+   } , u , "ordered DAGs, upper bound 9" );
+  }
+
+ // BatchAStar: one object with one Executor of 4 threads for 1000
+ // searches, and one without it, against new objects without it
+ {
+  ADS::ThreadPool tp( 4 );
+  BatchOptions bo;
+  bo.batch = 8;
+  bo.tie_gap_abs = 1;
+  const All d0( 3 , 6 , 1 );
+  BatchAStar< All > b( d0 , bo ) , s( d0 , bo );
+  b.set_executor( & tp );
+  std::size_t same = 0;
+  for( std::size_t i = 0 ; i < 1000 ; ++i ) {
+   const All d = dag.template operator()< All >( i );
+   b.set_domain( d );
+   s.set_domain( d );
+   const auto f = BatchAStar< All >( d , bo ).solve();
+   same += same_search( b.search() , f ) && same_search( s.search() , f );
+   }
+  check( same == 1000 , "one BatchAStar with an Executor of 4 threads and "
+         "one without for 1000 searches, " + std::to_string( same ) +
+         " the same as a new one" );
+  BatchOptions g;
+  g.batch = 4;
+  const OpenGrid< int > g0( 1 , 1 , false );
+  BatchAStar< OpenGrid< int > > c( g0 , g );
+  same = 0;
+  for( std::size_t i = 0 ; i < 300 ; ++i ) {
+   const OpenGrid< int > d = grid.template operator()< int >( i );
+   c.set_domain( d );
+   same += same_search( c.search() ,
+                        BatchAStar< OpenGrid< int > >( d , g ).solve() );
+   }
+  check( same == 300 , "one BatchAStar for 300 grids, " +
+         std::to_string( same ) + " the same as a new one" );
+  }
+
+ // reset() before a search, twice, and on an object never searched
+ {
+  const OpenGrid< int > d( 9 , 7 , false );
+  AStar< OpenGrid< int > > a( d );
+  a.reset();
+  const auto r1 = a.search();
+  a.reset();
+  a.reset();
+  const auto r2 = a.search();
+  const AStar< OpenGrid< int > > copy( a );
+  check( same_search( r1 , r2 ) && same_search( r1 , copy.solve() ) &&
+         same_search( r1 , a.solve() ) ,
+         "reset() before search(), twice, and the copy of the object" );
+  }
+ }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 

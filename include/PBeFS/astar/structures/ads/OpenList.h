@@ -115,6 +115,10 @@ class HeapOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) noexcept { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -207,6 +211,14 @@ class BucketOpenList {
           alignof( NodeT * ) );
   }
 
+ /// no entry, the layers and the cells of the queue kept: the entries
+ /// left are popped, in time linear in them
+
+ void clear( void ) {
+  while( ! f_queue.empty() )
+   static_cast< void >( f_queue.pop() );
+  }
+
  private:
 
  ADS::BucketQueue< NodeT * , Cost > f_queue;               ///< the queue
@@ -296,6 +308,14 @@ class IndexBucketOpenList {
 
  [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
   return( Queue::cellBytes() );
+  }
+
+ /// no entry, the layers and the cells of the queue kept [see
+ /// BucketOpenList::clear()]; the pool is not read
+
+ void clear( void ) {
+  while( ! f_queue.empty() )
+   static_cast< void >( f_queue.pop() );
   }
 
  private:

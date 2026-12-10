@@ -101,6 +101,10 @@ class HeapOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -186,6 +190,10 @@ class BucketOpenList {
  [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
   return( sizeof( Item ) );
   }
+
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) { f_heap.clear(); }
 
  private:
 

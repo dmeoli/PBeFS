@@ -584,7 +584,9 @@ HDA* and of the distributed B&B, and the farm with feedback (on FastFlow the
 farm is a farm of FastFlow, and the channels a mesh of single-producer
 single-consumer queues). A caller that runs many searches may give them an
 executor by `set_executor()`, which saves the start of the threads at each
-search. Their options are in `ParallelOptions`: the number of workers, the size
+search; A* and batch A* also keep their CLOSED, nodes and OPEN from one search
+to the next by `search()`, which saves their allocation and the zeroing of
+CLOSED when the searches are short. Their options are in `ParallelOptions`: the number of workers, the size
 of a batch, the number of expansions between two flushes of a partially filled
 batch and the seed of the distribution.
 

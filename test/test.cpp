@@ -29,7 +29,7 @@
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
  *     test pida-thread | pida-openmp | pida-fastflow
- *     test bfs | batch | exhaustive
+ *     test bfs | batch | exhaustive | search-reuse
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -227,6 +227,7 @@ static const std::vector< Case > cases = {
  { "cost-partition" , "-" , test_cost_partition } ,
  { "cartesian" , "-" , test_cartesian } ,
  { "exhaustive" , "-" , test_exhaustive } ,
+ { "search-reuse" , "-" , test_search_reuse } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

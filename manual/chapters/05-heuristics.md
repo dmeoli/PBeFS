@@ -2700,12 +2700,61 @@ the `CostPartitionStore`, the sources never move, and a source may be
 published while searches read the store on other threads. Finally,
 `DeadEndPruningDomain< D >` is the `PDBDomain` of $D$ whose heuristic is that
 of $D$, or `infinite_cost()` on a dead end of the store, and a
-`DeadEndDomain`: the successors that the store proves dead ends are not
-generated. Of course, a source taken from an abstraction that prunes the
-states that break a mutex or that the initial state does not reach (cf.
-`ProjectionOptions`) holds dead ends of the reachable states only, and the
+`DeadEndDomain`, whose `heuristic_or_dead` is also `infinite_cost()` on a dead
+end that $D$ itself proves: the successors that the store or $D$ prove dead
+ends are not generated. Of course, a source taken from an abstraction that
+prunes the states that break a mutex or that the initial state does not reach
+(cf. `ProjectionOptions`) holds dead ends of the reachable states only, and the
 caveat on such pruning of [`FactoredDomain.h`][FactoredDomain.h] applies to
 it.
+
+The wrapper keeps what $D$ declares for the searches (since the next release).
+If $D$ is a `PruningDomain` ([§1.5](01-introduction.md#sec-1-5)), e.g., the
+planning domain with the stubborn sets
+([§16.3](16-planning.md#sec-16-3)), so is `DeadEndPruningDomain< D >`, with
+the `operator_type`, the applicable operators and the successors by the
+operators of $D$, and with a pruning object that asks the one of $D$ on the
+state of $D$, whose switch-off thus counts each state expanded once, as on
+$D$ alone; `for_each_child` then drops the successors of the operators kept
+whose `heuristic_or_dead` is infinite, on the path of the operators as on the
+plain one. The `stored_cost_type` of $D$, if any, is that of the wrapper too,
+since its $g$ and its finite $h$ are those of $D$ (an infinite $h$ is never
+stored, [§3.7](03-data-structures.md#sec-3-7)), so that `search_node_t` of the
+wrapper is that of $D$ (16 bytes on a reversible domain with costs in 2
+bytes, the node of $D$ with its parent otherwise). The wrapper changes neither
+`PDBDomain` nor the abstract spaces, whose construction and backward searches
+never see the pruning: a pruning of the successors of an abstract space would
+not be safe, since the abstract transitions are not those of the operators
+of $D$.
+
+<a id="prop-5-32"></a>**Proposition 5.32** (Strongly safe pruning and dead
+ends). Let a pruning be strongly safe, and let every successor that a set
+$X$ of dead ends (states from which no goal is reachable) contains be dropped
+as well. Then every state $s$ from which a goal is reachable keeps its
+distance $h^*(s)$ to a goal in the graph of the operators kept and of the
+successors not in $X$, and the searches of
+[§1.5](01-introduction.md#sec-1-5) find a path as cheap as without the
+pruning and without $X$.
+
+*Proof.* The graph kept is a subgraph of the state space, hence no distance
+decreases. Let $s$ be a state that is not a goal and from which a goal is
+reachable, and let $o$ be the operator kept by the pruning that starts a
+strongly optimal plan $\pi$ from $s$, i.e., an optimal plan with the fewest
+operators of cost 0. Its successor $t = o(s)$ has $h^*(t) = h^*(s) - c(o)$,
+and a goal is reachable from $t$, so that $t 
+otin X$ and the edge
+$(s, t)$ is kept; the rest of $\pi$ is a strongly optimal plan from $t$ with
+either a smaller cost or the same cost and one operator of cost 0 fewer. By
+induction on $h^*(s)$ and then on the number of operators of cost 0 of a
+strongly optimal plan, the edges kept hold an optimal plan from $s$, and the
+argument of Theorem 1 of Wehrle and Helmert
+[[219]](Z-bibliography.md#ref-219) applies unchanged. $\square$
+
+Since $X$ may grow while a search runs (a source published meanwhile), the
+graph kept may lose edges during the search; it loses only edges to states
+of $X$, which lie on no plan, and every graph between the two keeps the
+distances of [Proposition 5.32](#prop-5-32), as the switch-off of the
+pruning does when it turns from pruned to all.
 
 ## 5.18 Benchmark {#sec-5-18}
 

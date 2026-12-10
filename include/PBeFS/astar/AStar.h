@@ -308,14 +308,18 @@ class AStar {
    };
 
   const State s0 = f_domain.initial_state();
+  const Cost h0 = Cost( f_domain.heuristic( s0 ) );
   NodeT * root = table.find_or_insert( s0 , f_domain.hash( s0 ) , [ & ] {
    NodeT * n = pool.allocate();
-   *n = make_node< NodeT >( s0 , Cost( 0 ) ,
-                            Cost( f_domain.heuristic( s0 ) ) , nullptr );
+   *n = make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr );
    return( n );
    } ).first;
-  open.push( root , root->g , w.key( root->g , root->h ) );
-  obs.on_open_push( 0 , open.size() );
+  if( h0 == infinite_cost< Cost >() )
+   root->closed = true;           // a dead end, kept closed
+  else {
+   open.push( root , root->g , w.key( root->g , root->h ) );
+   obs.on_open_push( 0 , open.size() );
+   }
   NodeT * best = nullptr;                  // the incumbent goal, if any
 
   for( ; ; ) {
@@ -398,6 +402,9 @@ class AStar {
     for_each_child( f_domain , n->state , n->h , n->op , kid );
    st.generated += kids.size();
    for( const Kid & k : kids ) {
+    if constexpr( ! DeferredDomain< D > && narrow_node< NodeT > )
+     if( k.h == infinite_cost< Cost >() )
+      continue;           // a dead end, generated but not stored
     const Cost g = n->g + k.c;
     Cost h = k.h;
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
@@ -419,9 +426,11 @@ class AStar {
      return( x );
      } );
     if constexpr( DeferredDomain< D > ) {
+     const bool dead = fresh ? ( h == infinite_cost< Cost >() )
+                             : dead_end_node( *m );
      if( ! fresh )
       h = m->h;
-     if( h == infinite_cost< Cost >() ) {
+     if( dead ) {
       m->closed = true;   // a dead end, kept closed and not generated
       --st.generated;
       continue;

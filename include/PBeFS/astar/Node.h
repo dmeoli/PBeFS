@@ -423,9 +423,48 @@ template< class SCost , class Cost >
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// whether the node type NodeT stores its costs in a type other than the
+/// one in which it reads them [see stored_cost_t]
+
+template< class NodeT >
+inline constexpr bool narrow_node = ! std::is_same_v< decltype( NodeT::h ) ,
+                                                      typename
+                                                      NodeT::cost_type >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the heuristic c of a node in SCost: store_cost( c ), or 0 if c is
+/// infinite_cost() and SCost is narrower than Cost, the node being then a
+/// dead end that its search keeps closed and never expands [see
+/// dead_end_node()]
+
+template< class SCost , class Cost >
+[[nodiscard]] constexpr SCost store_h_cost( Cost c )
+{
+ if constexpr( ! std::is_same_v< SCost , Cost > )
+  if( c == infinite_cost< Cost >() )
+   return( SCost( 0 ) );
+ return( store_cost< SCost >( c ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// whether the node n is a dead end kept closed by its search: its h is
+/// infinite_cost() if NodeT stores its costs in their own type, and it is
+/// closed and never expanded otherwise, the only nodes of the searches so
+/// marked [see store_h_cost()]
+
+template< class NodeT >
+[[nodiscard]] constexpr bool dead_end_node( const NodeT & n ) noexcept
+{
+ if constexpr( narrow_node< NodeT > )
+  return( n.closed && ! n.expanded );
+ else
+  return( n.h == infinite_cost< typename NodeT::cost_type >() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a node of type NodeT neither closed nor expanded, its parent ignored if
-/// NodeT has no pointer to it, and its key if NodeT has none; its costs
-/// stored by store_cost()
+/// NodeT has no pointer to it, and its key if NodeT has none; its g stored
+/// by store_cost(), its h by store_h_cost()
 
 template< class NodeT , class State >
 [[nodiscard]] NodeT make_node( const State & s ,
@@ -438,7 +477,7 @@ template< class NodeT , class State >
  NodeT n{};
  n.state = s;
  n.g = store_cost< SCost >( g );
- n.h = store_cost< SCost >( h );
+ n.h = store_h_cost< SCost >( h );
  if constexpr( ParentNode< NodeT > )
   n.parent = parent;
  else

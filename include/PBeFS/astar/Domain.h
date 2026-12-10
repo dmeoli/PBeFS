@@ -1016,10 +1016,14 @@ namespace detail {
 /// the type in which the nodes of the searches of a Domain D store g and
 /// h: D::stored_cost_type if D declares it, cost_t< D > otherwise. A
 /// Domain declares a type narrower than cost_t< D > (e.g., std::uint16_t
-/// on the sliding-tile puzzles) only if the g and h of its stored states
-/// fit in it and its heuristic is never infinite: a value that does not
-/// fit throws std::overflow_error [see store_cost()], while the OPEN
-/// lists, the keys and the arithmetic stay in cost_t< D >
+/// on the sliding-tile puzzles) only if the g and the finite h of its
+/// stored states fit in it: a value that does not fit throws
+/// std::overflow_error [see store_cost()], while the OPEN lists, the keys
+/// and the arithmetic stay in cost_t< D >. An infinite h (a dead end, by
+/// heuristic(), heuristic_or_dead() or a successor) is allowed: the
+/// searches that store such nodes drop the state before the store, or
+/// keep its node closed as a dead end without storing the value [see
+/// dead_end_node()]
 
 template< Domain D >
 using stored_cost_t = typename detail::StoredCost< D >::type;

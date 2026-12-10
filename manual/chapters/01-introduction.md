@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:1200`][Domain.h:1200]). Its argument
+template `for_each_child` ([`Domain.h:1204`][Domain.h:1204]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:444`][Domain.h:444]) is the operator
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:1033`][Domain.h:1033]), which is an empty type when `D` is not
+([`Domain.h:1037`][Domain.h:1037]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -1524,8 +1524,8 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1033]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1033
-[Domain.h:1200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1200
+[Domain.h:1037]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1037
+[Domain.h:1204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1204
 [Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
 [Domain.h:297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L297
 [Domain.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L313

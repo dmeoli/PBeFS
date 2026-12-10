@@ -188,6 +188,9 @@
  *               given up by the switch-off if on>          (off)
  *     --sym     off | on  <the orbit space search of planning, on the
  *               symmetries of find_symmetries()>           (off)
+ *     --deadends 0 | 1  <A* of planning on DeadEndPruningDomain, the dead
+ *               ends of the Cartesian abstraction of --cegarsize and
+ *               --cegartime in its store>                  (0)
  *     --gengoal 0 | 1  <the goal test of A* at the generation [see
  *               SearchOptions], honoured by astar>  (1 for planning, 0)
  *     --slow    <iterations of busy work per expansion>    (0)
@@ -466,11 +469,36 @@ static void run_planning( void )
  if( ( opt[ "sym" ] != "off" ) && ( opt[ "sym" ] != "on" ) )
   throw( std::invalid_argument( "run_planning: --sym is not off or on" ) );
  o.symmetries = opt[ "sym" ] == "on";
+ if( ( opt[ "deadends" ] != "0" ) && ( opt[ "deadends" ] != "1" ) )
+  throw( std::invalid_argument( "run_planning: --deadends is not 0 or 1" ) );
+ if( ( opt[ "deadends" ] == "1" ) && ( opt[ "algo" ] != "astar" ) )
+  throw( std::invalid_argument( "run_planning: --deadends 1 wants --algo "
+                                "astar" ) );
  const std::size_t w = PlanningBase::words_for( t );
  const int repeat = std::stoi( opt[ "repeat" ] );
  const auto run = [ & ]( const auto & d ) {
-  for( int r = 0 ; r < repeat ; ++r )
-   print( opt[ "file" ] , solve_maybe_slow( d ) );
+  if( opt[ "deadends" ] == "1" ) {
+   // the dead ends of the Cartesian abstraction, as the source of the two
+   // abstract states "alive" and "dead"
+   using P = std::remove_cvref_t< decltype( d ) >;
+   SASCartesianAbstraction::Limits l;
+   l.max_states = o.cegar_size;
+   l.max_time = o.cegar_time;
+   const SASCartesianAbstraction a( d.task() , l );
+   DeadEndStore< state_t< P > > store;
+   store.publish( [ & a , & d ]( const state_t< P > & s ) {
+                   thread_local std::vector< int > x;
+                   d.unpack( s , x );
+                   return( std::uint64_t( a( x ) == dead_end ) );
+                   } , { 0 , 1 } );
+   const DeadEndPruningDomain< P > e( d , store );
+   for( int r = 0 ; r < repeat ; ++r )
+    print( opt[ "file" ] , astar( e , open_option() , parallel_options() ,
+                                  layout_option() ) );
+   }
+  else
+   for( int r = 0 ; r < repeat ; ++r )
+    print( opt[ "file" ] , solve_maybe_slow( d ) );
   if( d.stubborn_sets() ) {
    const auto s = d.stubborn_stats();
    std::cerr << "# stubborn sets: " << s.kept << " of " << s.applicable

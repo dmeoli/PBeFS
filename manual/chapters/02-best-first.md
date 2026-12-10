@@ -296,7 +296,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:516`][AStar.h:516]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:525`][AStar.h:525]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -903,7 +903,7 @@ op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1200`][Domain.h:1200]) calls this form when the
+`for_each_child` ([`Domain.h:1204`][Domain.h:1204]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -2310,7 +2310,7 @@ its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
 `AStar::solve()` calls ([`AStar.h:291`][AStar.h:291]) and read before it
-returns ([`AStar.h:472`][AStar.h:472]). Hence, it does not include the start of
+returns ([`AStar.h:481`][AStar.h:481]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2575,12 +2575,12 @@ a path that is not optimal.
 [AStar.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L243
 [AStar.h:279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L279
 [AStar.h:291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L291
-[AStar.h:472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L472
-[AStar.h:516]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L516
+[AStar.h:481]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L481
+[AStar.h:525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L525
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1200
+[Domain.h:1204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1204
 [Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
 [Domain.h:460]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L460
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h

@@ -461,7 +461,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:322-336`][AStar.h:322-336]). The pseudocode is that
+([`AStar.h:326-340`][AStar.h:326-340]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -618,7 +618,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:698-737`][HDAStar.h:698-737]), and
+  $z$ prunes (the loop of [`HDAStar.h:702-741`][HDAStar.h:702-741]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -2739,7 +2739,7 @@ heuristic is computed once per state stored.
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStar.h:266-269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L266-L269
-[AStar.h:322-336]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L322-L336
+[AStar.h:326-340]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L326-L340
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2749,7 +2749,7 @@ heuristic is computed once per state stored.
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:698-737]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L698-L737
+[HDAStar.h:702-741]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L702-L741
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
 [HDLPAStar.h:1048-1063]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1048-L1063

@@ -18,6 +18,8 @@
 
 #include "test.h"
 
+#include "PBeFS/astar/DeadEndStore.h"
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- CASES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -436,6 +438,81 @@ void test_planning( const std::string & data )
    check_plan( ds , idastar( ds ) , 2 ,
                "IDA* with stubborn sets and inverses of cost 0" );
    }
+  }
+
+ // the stubborn sets with a DeadEndPruningDomain: the operators, the
+ // pruning object and the stored costs of the domain, and its nodes; on
+ // two counters x and y to bring from 0 to 3, with two traps that set z1
+ // or z2 to 1 for good at x = 1 or y = 1 (a dead end, the goal wanting
+ // both at 0, which the blind heuristic does not see) and interfere with
+ // the moves of x and y from 1 (so that the stubborn sets keep them), the
+ // dead ends published as the projection on z1 and z2: the optimal cost of
+ // the task, the expansions of A* with both not above those with either
+ {
+  using W = DeadEndPruningDomain< PlanningD >;
+  static_assert( PruningDomain< W > && DeadEndDomain< W > &&
+                 std::is_same_v< operator_t< W > , operator_t< PlanningD > >
+                 && std::is_same_v< stored_cost_t< W > ,
+                                    stored_cost_t< PlanningD > > &&
+                 ( sizeof( search_node_t< W > ) ==
+                   sizeof( search_node_t< PlanningD > ) ) );
+  using WE = DeadEndPruningDomain< EightPuzzle >;
+  static_assert( std::is_same_v< stored_cost_t< WE > , std::uint16_t > &&
+                 ( sizeof( search_node_t< WE > ) ==
+                   sizeof( search_node_t< EightPuzzle > ) ) &&
+                 ! PruningDomain< WE > );
+  const SASTask t = sas( {
+   "begin_version" , "3" , "end_version" , "begin_metric" , "1" ,
+   "end_metric" , "4" ,
+   "begin_variable" , "x" , "-1" , "4" , "x0" , "x1" , "x2" , "x3" ,
+   "end_variable" ,
+   "begin_variable" , "y" , "-1" , "4" , "y0" , "y1" , "y2" , "y3" ,
+   "end_variable" ,
+   "begin_variable" , "z1" , "-1" , "2" , "a0" , "a1" , "end_variable" ,
+   "begin_variable" , "z2" , "-1" , "2" , "b0" , "b1" , "end_variable" ,
+   "0" , "begin_state" , "0" , "0" , "0" , "0" , "end_state" ,
+   "begin_goal" , "4" , "0 3" , "1 3" , "2 0" , "3 0" , "end_goal" , "8" ,
+   "begin_operator" , "x01" , "0" , "1" , "0 0 0 1" , "1" , "end_operator" ,
+   "begin_operator" , "x12" , "0" , "1" , "0 0 1 2" , "1" , "end_operator" ,
+   "begin_operator" , "x23" , "0" , "1" , "0 0 2 3" , "1" , "end_operator" ,
+   "begin_operator" , "y01" , "0" , "1" , "0 1 0 1" , "1" , "end_operator" ,
+   "begin_operator" , "y12" , "0" , "1" , "0 1 1 2" , "1" , "end_operator" ,
+   "begin_operator" , "y23" , "0" , "1" , "0 1 2 3" , "1" , "end_operator" ,
+   "begin_operator" , "trap1" , "1" , "0 1" , "1" , "0 2 0 1" , "1" ,
+   "end_operator" ,
+   "begin_operator" , "trap2" , "1" , "1 1" , "1" , "0 3 0 1" , "1" ,
+   "end_operator" ,
+   "0" } );
+  PlanningOptions po , so;
+  po.heuristic = so.heuristic = PlanningHeuristic::blind;
+  so.stubborn_sets = true;           // counted, never given up here
+  const PlanningD dp( t , po ) , ds( t , so );
+  DeadEndStore< state_t< PlanningD > > store;
+  check( store.publish( [ & ]( const state_t< PlanningD > & x ) {
+                         return( std::uint64_t( dp.value( x , 2 ) +
+                                                2 * dp.value( x , 3 ) ) );
+                         } , { 0 , 1 , 1 , 1 } ) == 0 ,
+         "the traps published as dead ends" );
+  const W wp( dp , store ) , ws( ds , store );
+  check( ( wp.pruning() == nullptr ) && ( ws.pruning() != nullptr ) ,
+         "the pruning object of the wrapped domain" );
+  const auto u = astar( dp ) , z = astar( ds );
+  const auto st = ds.stubborn_stats();
+  const auto e = astar( wp ) , b = astar( ws );
+  check_plan( dp , u , 6 , "the traps, A*" );
+  check_plan( ds , z , 6 , "the traps, A* with stubborn sets" );
+  check_plan( dp , e , 6 , "the traps, A* with the dead ends" );
+  check_plan( ds , b , 6 , "the traps, A* with both" );
+  check( ( b.stats.expanded <= z.stats.expanded ) &&
+         ( b.stats.expanded <= e.stats.expanded ) &&
+         ( z.stats.expanded < u.stats.expanded ) &&
+         ( e.stats.expanded < u.stats.expanded ) &&
+         ( ds.stubborn_stats().states > st.states ) &&
+         ( ws.pruning()->stats().states == ds.stubborn_stats().states ) ,
+         "the traps: both expand " + std::to_string( b.stats.expanded ) +
+         " states, the stubborn sets " + std::to_string( z.stats.expanded ) +
+         ", the dead ends " + std::to_string( e.stats.expanded ) +
+         ", neither " + std::to_string( u.stats.expanded ) );
   }
 
  // the orbit space search on gripper-01, the symmetries given by the

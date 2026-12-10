@@ -831,6 +831,7 @@ static void run( const std::string & instance , const Q & q ,
                  std::optional< bb_value_t< Q > > best = std::nullopt ,
                  std::uint64_t seed = 1 )
 {
+ static_cast< void >( seed );            // unused over MPI
  if( ! opt[ "changes" ].empty() ) {
   #ifndef PBEFS_BENCH_MPI
    if constexpr( requires( Q & x , std::mt19937_64 & g ) {

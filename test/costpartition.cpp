@@ -56,18 +56,6 @@ void check_store8( const CostPartitionStore< std::uint64_t > & st ,
   check( cons , what + ": consistent along every move" );
  }
 
-// the sum of the heuristics of the tables at s
-std::int64_t table_sum( const std::vector< Tile8 > & a ,
-                        const std::vector< std::vector< std::int32_t > > & t ,
-                        std::uint64_t s )
-{
- std::int64_t v = 0;
- for( std::size_t i = 0 ; i < a.size() ; ++i )
-  if( ! t[ i ].empty() )
-   v += t[ i ][ a[ i ].abstract_state( s ) ];
- return( v );
- }
-
  }  // end( anonymous namespace )
 
 /*--------------------------------------------------------------------------*/

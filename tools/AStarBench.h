@@ -86,6 +86,8 @@
 
 #include "PBeFS/astar/Planning.h"
 
+#include "PBeFS/astar/DeadEndStore.h"
+
 #include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/TopSpin.h"
@@ -217,6 +219,7 @@ inline std::map< std::string , std::string > opt = {
  { "massize" , "1000" } , { "cegarsize" , "1000" } , { "cegartime" , "0" } ,
  { "ignored" , "0.3" } , { "nblocks" , "10000" } ,
  { "nbfacts" , "0" } , { "stubborn" , "off" } , { "sym" , "off" } ,
+ { "deadends" , "0" } ,
  { "gengoal" , "" } ,
  { "sample" , "32768" } ,
  { "cost" , "1" } , { "so" , "0" } , { "estimate" , "0" } ,

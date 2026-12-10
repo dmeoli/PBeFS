@@ -366,10 +366,14 @@ class HDAStar {
 
   // the root, which its owner inserts before the first expansion
   const State s0 = f_domain.initial_state();
-  sh.root.emplace( msg( s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) ,
-                        nullptr , no_op ,
-                        distribution_key< D >( f_dist , s0 ) ) );
-  sh.h0 = sh.root->h;
+  const Cost h0 = Cost( f_domain.heuristic( s0 ) );
+  if( h0 == infinite_cost< Cost >() )
+   sh.h0 = h0;                    // a dead end, not inserted
+  else {
+   sh.root.emplace( msg( s0 , Cost( 0 ) , h0 , nullptr , no_op ,
+                         distribution_key< D >( f_dist , s0 ) ) );
+   sh.h0 = sh.root->h;
+   }
   sh.root_owner = f_dist.owner( s0 , p );
 
   std::vector< std::unique_ptr< Worker > > w( p );
@@ -497,7 +501,7 @@ class HDAStar {
   bool turn( const W & w ) {
    if( ! f_started ) {
     f_started = true;
-    if( f_id == f_sh.root_owner )
+    if( ( f_id == f_sh.root_owner ) && f_sh.root )
      insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
     v_beat.assign( f_sh.p , 0 );
     v_dirty.assign( f_sh.p , 0 );
@@ -848,6 +852,9 @@ class HDAStar {
    const auto each = [ & ]( const State & t , Cost c , Cost ht ,
                             std::uint8_t ot ) {
     ++f_st.generated;
+    if constexpr( narrow_node< NodeT > )
+     if( ht == infinite_cost< Cost >() )
+      return;             // a dead end, generated but not sent
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & s , g , ht );
@@ -937,9 +944,11 @@ class HDAStar {
     return( y );
     } );
    if constexpr( DeferredDomain< D > ) {
+    const bool dead = fresh ? ( hm == infinite_cost< Cost >() )
+                            : dead_end_node( *x );
     if( ! fresh )
      hm = x->h;
-    if( hm == infinite_cost< Cost >() ) {
+    if( dead ) {
      x->closed = true;   // a dead end, kept closed
      return;
      }

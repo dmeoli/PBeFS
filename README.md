@@ -1139,7 +1139,8 @@ found again in CLOSED; the messages of HDA* then carry the operator instead of
 the pointer. A domain may also declare the type in which the nodes store g and
 h (`stored_cost_type`, 2 bytes on the sliding-tile puzzles, the pancakes,
 TopSpin, the Towers of Hanoi and the Rubik's cube), the arithmetic and OPEN
-staying in its cost type, and a cost that does not fit throws; the key of a
+staying in its cost type, and a finite cost that does not fit throws (an
+infinite h, a dead end, is never stored); the key of a
 state for the distribution of HDA* is computed again at each expansion
 instead of being kept in the node (`NodeKey`). On the 15-puzzle a node thus
 takes 16 bytes instead of 32 with the pointer, and a message of HDA* 16 instead
@@ -1430,8 +1431,11 @@ one variable), within budgets of states, transitions, bytes and time, and
 exports them as `ExplicitAbstraction`s for the store; `additive_cartesian()`
 refines one per goal under saturated cost partitioning [[202]](#ref-202).
 `DeadEndStore` keeps the dead ends that any heuristic proves (an abstraction,
-a table), and `DeadEndPruningDomain` does not generate them. The proofs are in
-section 5.17 of the manual.
+a table), and `DeadEndPruningDomain` does not generate them, keeping the
+successor pruning, the operators and the stored cost type of the domain it
+wraps (so that the stubborn sets of planning and the dead ends work together,
+`--deadends 1` of `AStarBench`). The proofs are in section 5.17 of the
+manual.
 
 ### The permutation puzzles and their pattern databases
 

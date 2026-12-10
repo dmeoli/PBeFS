@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- DeadEndPruningDomain< D > forwards operator_type, pruning(),
+  applicable_operators(), for_each_successor_of() and stored_cost_type of D,
+  and consistent_heuristic(): on a PruningDomain such as the planning domain
+  with the stubborn sets, the searches apply the pruning of D (asked on D,
+  its switch-off counting each state once) and drop the dead ends of the store
+  among the successors kept, on the path of the operators as on the plain
+  one, and the nodes of the wrapper are those of D; heuristic_or_dead() is
+  also infinite on a dead end that D proves. Proposition 5.32 of the manual
+  proves that a strongly safe pruning stays exact with the dead ends dropped.
+  The cases planning (stubborn sets and dead ends on a task with traps: the
+  optimal cost, the expansions with both not above those with either) and
+  cartesian (the node of the wrapper is that of D) check it, and AStarBench
+  --deadends 1 runs A* of planning on it, with the dead ends of a Cartesian
+  abstraction.
+
 - The successor pruning, generic over the Domain: the concepts PruningDomain
   (operator_type, the operators of the domain's own type; pruning(), a pointer
   to the pruning object or nullptr; applicable_operators( s , v ), the
@@ -1541,6 +1556,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual
 
 ### Changed
+
+- A Domain whose stored_cost_type is narrower than its cost type may have an
+  infinite h: AStar and HDAStar drop a successor of infinite h before building
+  its node (still counted as generated), and keep closed, with h 0, the node
+  of a dead end proved at its construction under deferred evaluation, which
+  the new dead_end_node() tells by its flags (closed, never expanded). A dead
+  initial state (infinite h) is kept closed and the search ends at once
+  without a solution, with any node (with the costs in their own type it was
+  expanded, or its infinite key broke the bucket queues); otherwise, with the
+  costs in their own type the behavior and the counts are unchanged. The
+  unused table_sum() of the case cost-partition is gone, and the parameter
+  seed of run() of BranchAndBoundBench is marked used over MPI (two warnings
+  of -Wextra). The case node-memory
+  checks it on a line with a trap, deferred or not, A* and HDA*, against the
+  costs in int.
 
 - The strong stubborn sets of Planning are the pruning object of the domain
   (PlanningBase::StubbornSets, a SuccessorPruning, with

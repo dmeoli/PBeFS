@@ -369,6 +369,8 @@ void test_cartesian( const std::string & )
   check( safe && some && store.is_dead_end( trap.initial_state() ) ,
          "the store: dead ends only, the initial state among them" );
   const DeadEndPruningDomain< Toy > pruned( toy , store );
+  static_assert( sizeof( search_node_t< DeadEndPruningDomain< Toy > > ) ==
+                 sizeof( search_node_t< Toy > ) );
   const auto x = astar( toy ) , y = astar( pruned );
   check( x.solved() && y.solved() && ( x.cost == 9 ) && ( y.cost == 9 ) &&
          ( y.stats.generated < x.stats.generated ) ,

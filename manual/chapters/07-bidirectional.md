@@ -74,7 +74,7 @@ predecessor reached by the inverse of `op`, the operator by which the backward
 search generated `s`; this is the backward form of the skip by which an
 `OperatorDomain` avoids the move back to the parent of a successor ([Lemma
 1.8](01-introduction.md#lem-1-8)). The function template `for_each_parent`
-([`Domain.h:1327`][Domain.h:1327]) is the backward counterpart of
+([`Domain.h:1331`][Domain.h:1331]) is the backward counterpart of
 `for_each_child` (Algorithm 1.1): it calls the form with the operator when the
 domain has it, and the plain one otherwise. Finally, `MinCostDomain`
 ([`Domain.h:639`][Domain.h:639]) is a `Domain` with `min_edge_cost()`, a lower
@@ -1644,7 +1644,7 @@ consistent, but not on this graph.
 [Bidirectional.h:671]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L671
 [Bidirectional.h:740]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L740
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1327]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1327
+[Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1331
 [Domain.h:603]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L603
 [Domain.h:623]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L623
 [Domain.h:639]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L639

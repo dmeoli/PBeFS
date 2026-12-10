@@ -856,7 +856,7 @@ has no field for it).
 Since the next release, the node of `search_node_t` takes less memory in two
 more ways. First, a domain may declare the member type `stored_cost_type`, in
 which its nodes store $g$ and $h$ (`stored_cost_t`,
-[`Domain.h:1025`][Domain.h:1025]), e.g., `std::uint16_t` on the sliding-tile
+[`Domain.h:1029`][Domain.h:1029]), e.g., `std::uint16_t` on the sliding-tile
 puzzles, the pancakes, TopSpin, the Towers of Hanoi and the Rubik's cube, whose
 costs and heuristics are small integers; a node declares its cost type as
 `cost_type`, in which its fields are read (`node_cost_t`,
@@ -867,7 +867,19 @@ written in a node, by `store_cost` ([`Node.h:407`][Node.h:407]), which
 `std::overflow_error` if the cost does not fit (one comparison per node
 written), since a value wrapped around would break the order of OPEN and thus
 the optimality of the search. Hence, a domain declares a narrower type only if
-its stored costs fit in it and its heuristic is never infinite. Second, the
+its $g$ and its finite $h$ fit in it. An infinite $h$, i.e., a dead end, is
+allowed (since the next release), since it is never written in a node of a
+narrower type: `AStar` and `HDAStar` drop a successor whose $h$ is infinite
+before its node is built (counted as generated, as before), and a dead end
+that a `DeadEndDomain` proves when its node is built, with a deferred
+evaluation, keeps its node closed and never expanded, so that it is evaluated
+once; `make_node` then stores 0 as its $h$ (by `store_h_cost`), and `dead_end_node` tells it by the
+two flags, closed and not expanded, which no other node has. A dead initial
+state, of any domain, is kept closed and never pushed, and the search ends at
+once without a solution (with the costs in their own type it was expanded
+before, or its infinite key broke the bucket queues). Otherwise, with the costs
+in their own type nothing changes, the $h$ of a dead end being
+`infinite_cost()`, and the counts are those of before. Second, the
 node has no key (`NodeKey`, [`Node.h:192`][Node.h:192], and the concept
 `KeyedNode`, [`Node.h:255`][Node.h:255], for a node type that has one): A$^*$
 never reads it, and HDA$^*$ computes it from the state when it expands the node
@@ -1336,7 +1348,7 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
-[Domain.h:1025]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1025
+[Domain.h:1029]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1029
 [Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h

@@ -360,6 +360,55 @@ struct HeavyLine {
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a line of states 0 , 1 , ... , n from start, the goal n, each one leading
+// also to the trap -1, which leads nowhere and whose h is infinite; each
+// move costs 1, the costs stored in 2 bytes; with Deferred the successors
+// come without their h [see DeferredDomain] and the trap is a dead end
+// [see DeadEndDomain], kept closed by the searches, without it they come
+// with the infinite h of the trap
+
+template< bool Deferred >
+struct TrapLine {
+ using state_type = int;
+ using cost_type = int;
+ using stored_cost_type = std::uint16_t;
+ int n = 6;
+ int start = 0;
+ [[nodiscard]] int initial_state( void ) const { return( start ); }
+ [[nodiscard]] bool is_goal( int s ) const { return( s == n ); }
+ [[nodiscard]] int heuristic( int s ) const {
+  return( s < 0 ? infinite_cost< int >() : n - s );
+  }
+ [[nodiscard]] int heuristic_or_dead( int s ) const requires Deferred {
+  return( heuristic( s ) );
+  }
+ [[nodiscard]] std::uint64_t hash( int s ) const {
+  return( ( std::uint64_t( s + 2 ) ) * 0x9E3779B97F4A7C15ull );
+  }
+ template< class F >
+ void for_each_successor_state( int s , F && f ) const requires Deferred {
+  moves( s , f );
+  }
+ template< class F >
+ void for_each_successor( int s , int , F && f ) const {
+  moves( s , [ & ]( int t , int c ) {
+   if( ! Deferred || ( t >= 0 ) )
+    f( t , c , heuristic( t ) );
+   } );
+  }
+ template< class F >
+ void moves( int s , F && f ) const {
+  if( s < 0 )
+   return;
+  if( s > 0 )
+   f( s - 1 , 1 );
+  if( s < n )
+   f( s + 1 , 1 );
+  f( -1 , 1 );
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // HDA* of d with the distribution x on p workers of the Executor E, with the
 // nodes NodeT in the OPEN list Open
 
@@ -461,7 +510,8 @@ struct HalfManhattan {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the memory of a node [see stored_cost_t and NodeKey]: 16 bytes on the
 // 15-puzzle, 24 with the costs in int and the key; a cost beyond the stored
-// type throws std::overflow_error; NodePool::index_of() of every node; the
+// type throws std::overflow_error, an infinite h does not; NodePool::
+// index_of() of every node; the
 // key of a state from scratch is the one computed from its parent along
 // random walks; HDA* with Z and AZ, the same counts with the key
 // recomputed, stored, and with the costs in int; A* and HDA* with the
@@ -490,6 +540,50 @@ void test_node_memory( const std::string & data )
  check( thrown , "A* throws on a cost beyond the stored cost type" );
  check( store_cost< std::uint16_t >( 65535 ) == 65535 ,
         "store_cost: the largest stored cost" );
+
+ // an infinite h with the costs in 2 bytes [see stored_cost_t]: the dead
+ // ends kept closed, or dropped, the same optimum and counts as with the
+ // costs in int; a dead initial state, no solution
+ {
+  using DT = TrapLine< true >;
+  using NT = TrapLine< false >;
+  static_assert( DeferredDomain< DT > && DeadEndDomain< DT > &&
+                 ! DeferredDomain< NT > &&
+                 std::is_same_v< stored_cost_t< DT > , std::uint16_t > );
+  const auto same = [ & ]( const auto & a , const auto & b ) {
+   return( ( a.solved() == b.solved() ) && ( a.cost == b.cost ) &&
+           ( a.stats.expanded == b.stats.expanded ) &&
+           ( a.stats.generated == b.stats.generated ) &&
+           ( a.stats.evaluated == b.stats.evaluated ) &&
+           ( a.stats.stored == b.stats.stored ) );
+   };
+  const DT dt;
+  const NT nt;
+  const auto a = astar( dt );
+  const auto w = astar( dt , OpenKind::automatic , {} ,
+                        NodeLayout::compact_full );
+  const auto x = astar( nt );
+  check( a.solved() && ( a.cost == 6 ) && same( a , w ) &&
+         x.solved() && ( x.cost == 6 ) &&
+         ( x.stats.expanded == a.stats.expanded ) ,
+         "an infinite h in 2 bytes: A*, the optimum and the counts of int" );
+  ParallelOptions po;
+  po.threads = 2;
+  const StateHashDistribution< DT > hd( dt );
+  const StateHashDistribution< NT > hn( nt );
+  const auto hda = HDAStar< DT , decltype( hd ) >( dt , hd , po ).solve();
+  const auto hdn = HDAStar< NT , decltype( hn ) >( nt , hn , po ).solve();
+  check( hda.solved() && ( hda.cost == 6 ) && hdn.solved() &&
+         ( hdn.cost == 6 ) , "an infinite h in 2 bytes: HDA*, the optimum" );
+  const DT dead{ 6 , -1 };
+  const NT ndead{ 6 , -1 };
+  const StateHashDistribution< DT > hx( dead );
+  check( ! astar( dead ).solved() && ! astar( ndead ).solved() &&
+         ! astar( dead , OpenKind::automatic , {} ,
+                  NodeLayout::compact_full ).solved() &&
+         ! HDAStar< DT , decltype( hx ) >( dead , hx , po ).solve().solved() ,
+         "an infinite h in 2 bytes: a dead initial state, no solution" );
+  }
 
  // the index of every node of a pool of chunks of 16 and of 12 nodes, in
  // any order

@@ -1555,7 +1555,11 @@ nblocks, 10000), `--nbfacts` (the largest fraction of the facts in the nblocks,
 0 for no limit), `--stubborn off | on | always` (the stubborn sets, with the
 switch-off if `on`, off by default; their counters are written on the
 standard error), `--sym off | on` (the orbit space search on the generators
-of `find_symmetries`, off by default) and `--gengoal`. For instance,
+of `find_symmetries`, off by default), `--deadends 0 | 1` (with `--algo astar`, A$^*$ on
+the `DeadEndPruningDomain` of the task, [§5.17](05-heuristics.md#sec-5-17), whose
+store holds the dead ends of a Cartesian abstraction of `--cegarsize` states
+refined for `--cegartime` seconds, since the next release; 0 by default) and
+`--gengoal`. For instance,
 `AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur
 mas --algo hda --dist AZ --threads 8` solves the task with HDA$^*$ on 8
 workers, the distribution of FAZHDA$^*$ and merge-and-shrink.

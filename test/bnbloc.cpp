@@ -537,6 +537,120 @@ void test_bb_affinity( const std::string & )
    check( d.value == opt , "affinity with plunging on the knapsack" + ex );
    }
   }
+ // the pool on the MultiQueue against the pool under one lock: the
+ // optimum and the bound with 1 to 16 workers, the stickiness 1, 4 and 16
+ // and the decrements of the counter gathered 1 or 8 at a time, with the
+ // lazy children of the cursors and without, and at a limit a bound of the
+ // optimum
+ for( const RandomTree & t0 : small_trees() ) {
+  CursorTree ct{ t0 };
+  ct.t.eager = ct.t.values = true;
+  const long opt = tree_optimum( ct.t , ct.t.root() );
+  for( const bool locked : { false , true } )
+   for( const unsigned p : { 1u , 2u , 4u , 8u , 16u } )
+    for( const unsigned st : { 1u , 4u , 16u } )
+     for( const unsigned pb : { 1u , 8u } )
+      for( const bool lazy : { false , true } ) {
+       BasicParallelBBOptions< long > o;
+       o.threads = p;
+       o.locked_pool = locked;
+       o.stickiness = st;
+       o.pending_batch = pb;
+       o.lazy_children = lazy;
+       const std::string tag = std::string( locked ? "locked" : "MQ" ) +
+                               " pool, " + std::to_string( p ) +
+                               " workers, stickiness " +
+                               std::to_string( st ) + ", pending " +
+                               std::to_string( pb ) +
+                               ( lazy ? ", lazy" : "" ) + ", tree of seed " +
+                               std::to_string( t0.seed ) + ex;
+       const auto s = solve_by< Executor >( "affinity" , ct , o );
+       check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+              ( s.bound == opt ) && s.node , "affinity with the " + tag );
+       o.node_limit = 30;
+       const auto lim = solve_by< Executor >( "affinity" , ct , o );
+       check( lim.bound <= opt , "affinity at a limit with the " + tag );
+       }
+  // the work stealing with groups of victims: the optimum and the bound,
+  // and with one worker, who never steals, the nodes of the plain one
+  for( const unsigned p : { 1u , 2u , 4u , 8u , 16u } )
+   for( const unsigned g : { 0u , 2u , 3u , 4u } )
+    for( const bool lazy : { false , true } ) {
+     BasicParallelBBOptions< long > o;
+     o.threads = p;
+     o.lazy_children = lazy;
+     const auto plain = solve_by< Executor >( "stealing" , ct , o );
+     o.steal_group = g;
+     const auto s = solve_by< Executor >( "stealing" , ct , o );
+     const std::string tag = std::to_string( p ) + " workers in groups of " +
+                             std::to_string( g ) + ( lazy ? ", lazy" : "" ) +
+                             ", tree of seed " + std::to_string( t0.seed ) +
+                             ex;
+     check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+            ( s.bound == opt ) && s.node &&
+            ( ( p > 1 ) || ( s.stats.evaluated == plain.stats.evaluated ) ) ,
+            "stealing with " + tag );
+     o.node_limit = 30;
+     const auto lim = solve_by< Executor >( "stealing" , ct , o );
+     check( lim.bound <= opt , "stealing at a limit with " + tag );
+     }
+  }
+ // the MultiQueue search with the stickiness and the decrements gathered,
+ // and the schemes on one executor lent to all their searches
+ for( std::uint64_t seed = 1 ; seed <= 2 ; ++seed ) {
+  const auto kp = BasicKnapsack< long >::random( 1 , 30 , 1000 , seed );
+  const long opt = kp.optimum();
+  for( const unsigned p : { 1u , 4u , 16u } ) {
+   Executor lent( p );
+   for( const unsigned st : { 1u , 4u , 16u } )
+    for( const unsigned pb : { 1u , 8u } ) {
+     BasicParallelBBOptions< long > o;
+     o.threads = p;
+     o.stickiness = st;
+     o.pending_batch = pb;
+     const auto s = parallel_branch_and_bound< BasicKnapsack< long > ,
+                                               Executor >(
+                     kp , BBScheme::multiqueue , o );
+     check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+            ( s.bound == opt ) && s.node ,
+            "multiqueue with " + std::to_string( p ) +
+            " workers, stickiness " + std::to_string( st ) +
+            ", pending " + std::to_string( pb ) + ex );
+     }
+   for( const BBScheme sc : { BBScheme::shared , BBScheme::stealing ,
+                              BBScheme::multiqueue , BBScheme::affinity } )
+    for( int run = 0 ; run < 2 ; ++run ) {
+     BasicParallelBBOptions< long > o;
+     o.threads = p;
+     const auto s = parallel_branch_and_bound< BasicKnapsack< long > ,
+                                               Executor , NullObserver >(
+                     kp , sc , o , std::nullopt , nullptr , nullptr ,
+                     & lent );
+     check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) ,
+            std::string( bb_scheme_name( sc ) ) + " on a lent executor of " +
+            std::to_string( p ) + " workers, run " +
+            std::to_string( run ) + ex );
+     }
+   }
+  }
+ // the counter of the pending nodes: an increase applied at once, net of
+ // the decrements kept back, which are applied two at a time or by a flush
+ {
+  std::atomic< std::size_t > m{ 1 };
+  PendingShare a( m , 2 );
+  const bool up = a.change( 3 , 1 ) == 3;   // 3 nodes
+  a.change( 0 , 1 );                        // 2 nodes, 1 kept back
+  const bool kept = m.load() == 3;
+  a.change( 0 , 1 );                        // 1 node, 2 applied
+  const bool applied = m.load() == 1;
+  a.change( 2 , 1 );                        // 2 nodes, applied
+  a.change( 0 , 1 );                        // 1 node, 1 kept back
+  const bool net = m.load() == 2;
+  a.change( 0 , 1 );                        // no node, 2 applied
+  check( up && kept && applied && net && ( m.load() == 0 ) &&
+         ( a.settled() == 0 ) ,
+         "the share of a worker in the counter of the pending nodes" );
+  }
  // with one worker every open node is in its sight, and each node it
  // evaluates, the dives included, has a bound of at most w above the least
  // open one, which no later evaluation goes below (the bounds of the

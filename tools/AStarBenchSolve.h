@@ -477,15 +477,17 @@ inline auto run_hda( const D & d , const Dist & dist ,
                                   " only" ) );
    using E = ADS::ThreadPool;
    if( locked )
-    return( HDAStar< D , Dist , E , Open , LockedChannelsOf< E > >(
-             d , dist , ho ).solve() );
+    return( lend< E >( HDAStar< D , Dist , E , Open ,
+                                LockedChannelsOf< E > >( d , dist , ho ) )
+            .solve() );
    TDSOptions to( o );
    to.growth = std::stod( opt[ "growth" ] );
    to.optimal = opt[ "optimal" ] != "0";
-   return( TDS< D , Dist , E >( d , dist , to ).solve() );
+   return( lend< E >( TDS< D , Dist , E >( d , dist , to ) ).solve() );
    }
   return( on_runtime< true >( [ & ]< class E >() {
-   return( HDAStar< D , Dist , E , Open >( d , dist , ho ).solve() );
+   return( lend< E >( HDAStar< D , Dist , E , Open >( d , dist , ho ) )
+           .solve() );
    } ) );
  #endif
  }
@@ -618,14 +620,17 @@ inline auto run_on( const D & d , const O & o )
 {
  const std::string & r = opt[ "runtime" ];
  if( r == "thread" )
-  return( S< D , ADS::ThreadPool >( d , o ).solve() );
+  return( lend< ADS::ThreadPool >( S< D , ADS::ThreadPool >( d , o ) )
+          .solve() );
  #ifdef PBEFS_HAS_OPENMP
  if( r == "openmp" )
-  return( S< D , ADS::OpenMPExecutor >( d , o ).solve() );
+  return( lend< ADS::OpenMPExecutor >( S< D , ADS::OpenMPExecutor >(
+           d , o ) ).solve() );
  #endif
  #ifdef PBEFS_HAS_FASTFLOW
  if( r == "fastflow" )
-  return( S< D , ADS::FastFlowExecutor >( d , o ).solve() );
+  return( lend< ADS::FastFlowExecutor >( S< D , ADS::FastFlowExecutor >(
+           d , o ) ).solve() );
  #endif
  throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
  }
@@ -948,20 +953,24 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
  if( algo == "spa" ) {
   const std::string & r = opt[ "runtime" ];
   if( r == "thread" )
-   return( SPAStar< D , ADS::ThreadPool >( d , o ).solve() );
+   return( lend< ADS::ThreadPool >( SPAStar< D , ADS::ThreadPool >( d , o ) )
+           .solve() );
   #ifdef PBEFS_HAS_OPENMP
   if( r == "openmp" )
-   return( SPAStar< D , ADS::OpenMPExecutor >( d , o ).solve() );
+   return( lend< ADS::OpenMPExecutor >( SPAStar< D , ADS::OpenMPExecutor >(
+            d , o ) ).solve() );
   #endif
   throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
   }
  if( algo == "mqa" ) {
   const std::string & r = opt[ "runtime" ];
   if( r == "thread" )
-   return( MQAStar< D , ADS::ThreadPool >( d , o ).solve() );
+   return( lend< ADS::ThreadPool >( MQAStar< D , ADS::ThreadPool >( d , o ) )
+           .solve() );
   #ifdef PBEFS_HAS_OPENMP
   if( r == "openmp" )
-   return( MQAStar< D , ADS::OpenMPExecutor >( d , o ).solve() );
+   return( lend< ADS::OpenMPExecutor >( MQAStar< D , ADS::OpenMPExecutor >(
+            d , o ) ).solve() );
   #endif
   throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
   }
@@ -976,7 +985,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    while( std::getline( in , sw , ',' ) )
     po.schedule.push_back( std::stod( sw ) );
    return( on_runtime( [ & ]< class E >() {
-    return( SafePBNF< D , E >( d , po ).solve() );
+    return( lend< E >( SafePBNF< D , E >( d , po ) ).solve() );
     } ) );
    }
   throw( std::invalid_argument( "no nblocks for this domain" ) );
@@ -989,17 +998,19 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    po.multiplier = std::stod( opt[ "mult" ] );
    return( on_runtime( [ & ]< class E >() {
     if( algo == "psdd" )
-     return( PSDD< D , E >( d , po ).solve( bound_of< cost_t< D > >() ) );
+     return( lend< E >( PSDD< D , E >( d , po ) ).solve(
+             bound_of< cost_t< D > >() ) );
     if( algo == "bfpsdd" )
-     return( BFPSDD< D , E >( d , po ).solve() );
+     return( lend< E >( BFPSDD< D , E >( d , po ) ).solve() );
     if( algo == "idpsdd" ) {
      PSDDOptions io( o );
      io.growth = std::stod( opt[ "growth" ] );
-     return( IDPSDD< D , E >( d , io ).solve() );
+     return( lend< E >( IDPSDD< D , E >( d , io ) ).solve() );
      }
     ParallelOptions x = o;                    // the weight is the A*'s
     x.weight = 1;
-    return( DynamicBoundedPSDD< D , E >( d , o.weight , x ).solve() );
+    return( lend< E >( DynamicBoundedPSDD< D , E >( d , o.weight , x ) )
+            .solve() );
     } ) );
    }
   throw( std::invalid_argument( "no nblocks for this domain" ) );
@@ -1008,7 +1019,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
   FarmOptions fo( o );
   fo.synchronous = algo == "kbfs";
   return( on_runtime< true >( [ & ]< class E >() {
-   return( FarmAStar< D , E >( d , fo ).solve() );
+   return( lend< E >( FarmAStar< D , E >( d , fo ) ).solve() );
    } ) );
   }
  if( algo == "pase" ) {
@@ -1019,10 +1030,12 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    po.candidates = std::stoul( opt[ "scan" ] );
    const std::string & r = opt[ "runtime" ];
    if( r == "thread" )
-    return( PASE< D , ADS::ThreadPool >( d , po ).solve() );
+    return( lend< ADS::ThreadPool >( PASE< D , ADS::ThreadPool >( d , po ) )
+            .solve() );
    #ifdef PBEFS_HAS_OPENMP
    if( r == "openmp" )
-    return( PASE< D , ADS::OpenMPExecutor >( d , po ).solve() );
+    return( lend< ADS::OpenMPExecutor >( PASE< D , ADS::OpenMPExecutor >(
+             d , po ) ).solve() );
    #endif
    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
    }

@@ -165,7 +165,7 @@ solutions are integer, since one can then round the bound of a node
 (cf. [§13.2](#sec-13-2)).
 
 Options are given as a `BasicBBOptions< V >`
-([`BranchAndBound.h:595`][BranchAndBound.h:595]), whose fields and defaults are
+([`BranchAndBound.h:598`][BranchAndBound.h:598]), whose fields and defaults are
 
 ```cpp
 --8<-- "snippets/branch-and-bound-sig-options.cpp"
@@ -196,8 +196,9 @@ i.e.,
 * `prune_level`, which states that the children come by their estimates,
   the best first ([§13.14](#sec-13-14));
 * `lazy_children` (since the next release), which makes the sequential
-  search take the children of a lazy evaluator one at a time (ignored with
-  `dominance`, [§13.14](#sec-13-14));
+  search, the shared queue, the work stealing and the affinity take the
+  children of a lazy evaluator one at a time (ignored with `dominance`,
+  [§13.14](#sec-13-14));
 * `dominance`, which discards the nodes dominated by others in the
   sequential search of a `DominatingBranchAndBound` (since the next
   release, off by default, [§13.25](#sec-13-25));
@@ -219,7 +220,7 @@ schemes ([§13.8](#sec-13-8) and [§13.9](#sec-13-9)), those of the skeletons
 ([§13.15](#sec-13-15)) and those of the racing ramp-up ([§13.16](#sec-13-16)).
 
 Each search returns a `BBSolution< Node , V >`
-([`BranchAndBound.h:746`][BranchAndBound.h:746]), which holds the status
+([`BranchAndBound.h:749`][BranchAndBound.h:749]), which holds the status
 (`optimal` within the tolerance, `infeasible`, `node_limit` or `time_limit`),
 the incumbent node, its value, a bound on the optimum and the gap between the
 two, valid whatever the status ([Theorem 13.6](#thm-13-6)). It also holds the
@@ -454,7 +455,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1801`][BranchAndBound.h:1801], or the function
+([`BranchAndBound.h:2105`][BranchAndBound.h:2105], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -537,13 +538,13 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1560`][BranchAndBound.h:1560]), which all the searches of
+([`BranchAndBound.h:1563`][BranchAndBound.h:1563]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
 `push` of the caller, which puts them in its queue or in its messages. The
 leaves go to a record of the worker, `detail::BBFrontier`
-([`BranchAndBound.h:1204`][BranchAndBound.h:1204]), which keeps the least bound
+([`BranchAndBound.h:1207`][BranchAndBound.h:1207]), which keeps the least bound
 `low` of the leaves that lower the bound of the search and, only with
 `keep_frontier`, the leaves themselves.
 
@@ -899,9 +900,9 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:2064`][BranchAndBound.h:2064]) the child $k$ of line 10 is
-the first given by the problem among the children of least bound. The test
-of line 12 is
+([`BranchAndBound.h:2409-2419`][BranchAndBound.h:2409-2419]) the child $k$ of
+line 10 is the first given by the problem among the children of least bound.
+The test of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
 the values for a floating point type and in `long double` (which cannot
 overflow) for an integer one. The test is false when $\underline{\beta}$ is
@@ -912,7 +913,7 @@ exists.
 ### The queue
 
 The open nodes are kept in a `BBQueue`
-([`BranchAndBound.h:805`][BranchAndBound.h:805]), whose nodes are in an array
+([`BranchAndBound.h:808`][BranchAndBound.h:808]), whose nodes are in an array
 of slots (each holding a node with its bound and its depth) with a free list.
 We use a free list since a node is destroyed when it is branched: in A$^*$ a
 node stays in CLOSED, while here no structure refers to a node after its
@@ -1115,7 +1116,7 @@ of a steal or a slot of a round. Since the incumbent is shared, each worker
 prunes by the value it sees, which may be older than the current one; we show
 in the following lemma that this is safe. The incumbent is an object of
 the class `BBIncumbent`
-([`ParallelBranchAndBound.h:234`][ParallelBranchAndBound.h:234]), whose two
+([`ParallelBranchAndBound.h:250`][ParallelBranchAndBound.h:250]), whose two
 operations are lines 1 to 8 of the following algorithm. Lines 9 to 17 give
 the dive and the test of the limits, which all the parallel searches share
 and which we describe at the end of this section.
@@ -1146,7 +1147,7 @@ parallel searches).
 ```
 
 <a id="lem-13-12"></a>**Lemma 13.12** (The shared incumbent). In
-`BBIncumbent` ([`ParallelBranchAndBound.h:234`][ParallelBranchAndBound.h:234]),
+`BBIncumbent` ([`ParallelBranchAndBound.h:250`][ParallelBranchAndBound.h:250]),
 (i) the value never increases, (ii) each value it takes is the initial one or a
 feasible value offered by a worker, and (iii) the stored node is a node of the
 stored value whenever the lock is free, and the callback `on_incumbent`
@@ -1209,7 +1210,7 @@ searches in [Chapter 8](08-shared-memory.md#ch-8) and [Chapter
 9](09-hash-distributed.md#ch-9)). Also, one can stop each scheme at a node
 or time limit (LIMIT, lines 16 and 17 of Algorithm 13.6, i.e.,
 `detail::bb_limit()`,
-[`ParallelBranchAndBound.h:367`][ParallelBranchAndBound.h:367]), and the node
+[`ParallelBranchAndBound.h:383`][ParallelBranchAndBound.h:383]), and the node
 that a worker holds when it sees the limit becomes an open leaf. In all the
 searches the count $c$ is that of the evaluations, i.e., of the calls of
 PROCESS that reach line 18 (a node pruned at line 17 is not counted). In the
@@ -1279,7 +1280,7 @@ mostly in this distance.
 With depth-first and plunging, a worker of a parallel search goes on
 with one child of the node it processed without putting it in a queue
 (DIVE, lines 9 to 15 of Algorithm 13.6, i.e., `detail::bb_dive()`,
-[`ParallelBranchAndBound.h:342`][ParallelBranchAndBound.h:342]). With
+[`ParallelBranchAndBound.h:358`][ParallelBranchAndBound.h:358]). With
 depth-first it is the last child, which the queue would extract next anyway.
 With plunging it is the last child of least bound, if that bound is "close
 enough" to the least open bound bl that the worker knows. This is the least
@@ -1295,7 +1296,7 @@ set as a node held by the worker.
 ### The shared queue
 
 In the shared queue (`SharedBranchAndBound`,
-[`ParallelBranchAndBound.h:513`][ParallelBranchAndBound.h:513]) the workers
+[`ParallelBranchAndBound.h:535`][ParallelBranchAndBound.h:535]) the workers
 extract the nodes from one queue under a lock $L$, evaluate and branch them
 outside of it, and push the children back under it, as the workers of SPA$^*$
 do with the states of A$^*$ ([Chapter 8](08-shared-memory.md#ch-8)), except
@@ -1382,10 +1383,21 @@ Proposition 13.9, and the extraction (lines 22 to 27) for one POP. Thus, each
 node processed costs two critical sections (besides those of line 19), and the
 lock of the incumbent is taken only when a node improves it.
 
+The shared queue is therefore the baseline of the schemes, i.e., the order of
+extraction closest to the sequential one with the simplest test of the end,
+and not a scheme to scale: all the workers take $L$ twice per node, and when
+an evaluation takes microseconds, as in the knapsacks of
+[§13.21](#sec-13-21), the time under $L$ is a large part of the work and the
+workers wait for one another (in the reduced campaign of the benchmark, the
+shared queue with 16 workers took about 12 times the time of one worker on
+the knapsacks). For such nodes the MultiQueue below, the work stealing of
+[§13.9](#sec-13-9) and the affinity of [§13.24](#sec-13-24), whose pool is a
+MultiQueue (since the next release), remove the common lock.
+
 ### The MultiQueue
 
 The MultiQueue B&B (`MultiQueueBranchAndBound`,
-[`MultiQueueBranchAndBound.h:138`][MultiQueueBranchAndBound.h:138]) is the
+[`MultiQueueBranchAndBound.h:144`][MultiQueueBranchAndBound.h:144]) is the
 shared queue with the relaxed queue of MQA$^*$ ([Chapter
 8](08-shared-memory.md#ch-8)). Its open nodes are in a MultiQueue of Rihani,
 Sanders and Dementiev [[37]](Z-bibliography.md#ref-37), i.e., in $2p$
@@ -1399,10 +1411,16 @@ expected number of open nodes with a smaller key, the *rank error*, converges,
 as the pops go on, to a value below $\frac{5}{6} \cdot 2p$, i.e., it is $O(p)$
 (cf. [[37]](Z-bibliography.md#ref-37) and [[38]](Z-bibliography.md#ref-38)).
 This result, which we do not prove here, holds in the model with two new queues
-at each pop (the library draws two new queues at each pop, i.e., it has a
-stickiness of 1), but it does not cover the buffers of the queues nor the push
-of all the children of a node into one queue, and hence we claim no bound on
-the rank error of the library. Since there is no lock under which Q and a
+at each pop (by default the library draws two new queues at each operation,
+i.e., it has a stickiness of 1), but it does not cover the buffers of the
+queues nor the push of all the children of a node into one queue, and hence we
+claim no bound on the rank error of the library. With the option `stickiness`
+$s$ of `ParallelParams` (since the next release) a worker keeps the two queues
+it drew for $s$ operations, which keeps their lines of cache in its core and
+relaxes the order further; Williams, Sanders and Dementiev
+[[231]](Z-bibliography.md#ref-231) measure rank errors that grow about
+linearly in $s$, with a throughput several times that of $s = 1$ on many
+threads. Since there is no lock under which Q and a
 counter of the busy workers can be read together, we cannot use such a counter
 in the termination test; we use instead a counter $m$ of the nodes that are in
 the queue or held by a worker.
@@ -1471,10 +1489,20 @@ is the counter `held`, and line 16 is one atomic addition of $|K| - 1$ (a
 subtraction of 1 when $K = \emptyset$, in the modular arithmetic of the
 unsigned counter), made before the operation `pushAll` that moves the nodes of
 $K$ but $d$ into one queue under its lock (with one child, which replaces the
-node processed, no atomic operation is needed). We expect the MultiQueue to pay
-off only when an evaluation is so "fast" that the lock of the shared queue
-becomes the bottleneck; when the evaluation dominates, its relaxed order may
-well cost more evaluations than the lock costs time.
+node processed, no atomic operation is needed). With the option `pending_batch`
+$k$ of `ParallelParams` (since the next release, 1 by default) a worker keeps
+back up to $k$ decrements of $m$, i.e., its net decrease since its last change
+of $m$, and applies them before it reads $m$ at line 10 (the class
+`PendingShare`, [`SearchUtils.h:151`][SearchUtils.h:151]); an increase is
+applied at once, net of what the worker keeps back, before the pushes of line
+16. Then $m$ is the true count plus the decrements kept back, never less, and
+the proof of Proposition 13.16 holds unchanged, while a node with one child or
+none touches the line of $m$ once in $k$ nodes; `max_open` of the statistics,
+the most of $m$ seen by the workers, is then above the open nodes by at most
+$kp$. We expect the MultiQueue to pay off only when an evaluation is so "fast"
+that the lock of the shared queue becomes the bottleneck; when the evaluation
+dominates, its relaxed order may well cost more evaluations than the lock costs
+time.
 
 ### The master-worker farm
 
@@ -1690,9 +1718,9 @@ $\square$
 ### The distributed queues
 
 In the distributed queues (`DistributedBranchAndBound`,
-[`ParallelBranchAndBound.h:940`][ParallelBranchAndBound.h:940]) each worker has
-a queue $Q_i$ and sends each child, in batches, to the worker that owns it, as
-HDA$^*$ does with the states of A$^*$ ([Chapter
+[`ParallelBranchAndBound.h:1072`][ParallelBranchAndBound.h:1072]) each worker
+has a queue $Q_i$ and sends each child, in batches, to the worker that owns it,
+as HDA$^*$ does with the states of A$^*$ ([Chapter
 9](09-hash-distributed.md#ch-9)). The owner of a node $m$ is $\mathrm{hash}(m)
 \bmod p$ if the problem gives a hash of its nodes, and a random worker
 otherwise. Since a tree has no duplicates, the owner only balances the load,
@@ -1855,7 +1883,7 @@ its node, and is sent, as its bytes, to each other process with a separate tag.
 ### The work stealing
 
 In the work stealing (`StealingBranchAndBound`,
-[`StealingBranchAndBound.h:123`][StealingBranchAndBound.h:123]), after Blumofe
+[`StealingBranchAndBound.h:142`][StealingBranchAndBound.h:142]), after Blumofe
 and Leiserson [[20]](Z-bibliography.md#ref-20), each worker pushes the children
 it generates in its queue and extracts the best node of that queue. A worker
 whose queue is empty steals about half of the queue of another one, drawn at
@@ -1950,6 +1978,21 @@ throw, since a steal moves them to the thief, and we count the steals in the
 counter of the nodes sent in `BBStats`. Finally, the extraction of a worker
 (lines 12 to 15 of Algorithm 13.13) drops its queue at once when its least
 bound, which counts the offer not yet claimed, cannot improve the incumbent.
+
+The victim of line 18 is drawn among all the other workers by default. On a
+machine of several sockets a steal from another socket moves the nodes, and
+then the lines of cache that the thief reads, across the interconnect; with
+the option `steal_group` $g > 1$ (since the next release) the workers are in
+groups of $g$ consecutive indices, i.e., the sockets when each socket has $g$
+of them and `PBEFS_PIN` places the workers in the order of the CPUs, and a
+thief makes $g - 1$ attempts on the other workers of its group, in turn from
+one drawn at random, then one on a worker drawn among all, and so on. The
+choice is made by the hook `choose(i)` of the frontier, called before each
+attempt, which changes which queue line 19 looks at but neither what a steal
+takes nor the counter $C$; hence, Proposition 13.22 holds whatever $g$, and
+with one worker, who never steals, the search is the same. The attempt on a
+worker drawn among all keeps a worker of an idle socket from waiting while
+another socket holds nodes.
 
 ### The SelfSplit
 
@@ -2086,7 +2129,9 @@ $p$ matters only with an evaluator that depends on the history of its worker
 ([Theorem 13.18](#thm-13-18)), and the SelfSplit depends on the timing with
 `split_shared`. In the column "End", line 6 is the termination test of
 Algorithm 13.3, busy is the number of the workers of the shared queue that hold
-a node, and $m$ is the counter of the nodes of the MultiQueue. Also, out is the
+a node, and $m$ is the counter of the nodes of the MultiQueue (and of the
+affinity with its pool on a MultiQueue, which with the pool under a lock ends
+as the shared queue does). Also, out is the
 number of the tasks that the master of the farm has sent but not yet received
 back, $C$ the number of the workers of the work stealing that hold a node or an
 offer, $\pi$ the number of the tasks of a skeleton made but not yet finished,
@@ -2104,6 +2149,7 @@ factor `split` of the SelfSplit and $p$ the number of the workers.
 | distributed | a queue per worker | message counts | the timing |
 | MPI | a queue per process | Mattern's counters | the timing |
 | stealing | a queue per worker | $C = 0$ | the timing |
+| affinity | a queue per worker, a pool | $m = 0$, or as shared | the timing |
 | selfsplit | a queue per worker | at each worker | $\sigma$, $p$ |
 | skeletons | stacks, a pool per worker | $\pi = 0$ | the timing |
 | ordered | stacks, one list of tasks | the list is taken | the timing |
@@ -2143,8 +2189,17 @@ parallel_branch_and_bound( const P & problem , BBScheme s ,
                              o = {} ,
                            std::optional< std::vector< BBLeaf<
                              typename P::node_type , bb_value_t< P > > > >
-                             seeds = std::nullopt );
+                             seeds = std::nullopt ,
+                           BBFeed< typename P::node_type ,
+                                   bb_value_t< P > > * feed = nullptr ,
+                           Observer * obs = nullptr ,
+                           Executor * ex = nullptr );
 ```
+
+where the feed, the observer and the executor, if given, are those of the
+search of the scheme ([§13.24](#sec-13-24) and [Chapter
+8](08-shared-memory.md#ch-8)); an executor lent to many searches starts its
+threads once (the last argument since the next release).
 
 Thus, a program built on the library gets each new scheme with no change of its
 code. We take the following example from the case `manual` of the tester, which
@@ -2737,11 +2792,11 @@ its end (`detail::bb_branch()`). Conversely, the skeletons of
 `children( n )` when the evaluator gives it, and otherwise a cursor on a vector
 filled by `branch( n , sink )` (`detail::bb_children()`). The skeletons draw a
 benefit from the lazy children, since they may stop reading a cursor before its
-end, and so does the sequential search with the option `lazy_children`
-described below; in the other searches a lazy evaluator builds all the
-children as an eager one does. Note that the cursor of
-a frame of a skeleton may refer to its node, which does not move while the
-frame exists (the cursor of `MaxClique` does so).
+end, and so do the sequential search, the shared queue, the work stealing and
+the affinity with the option `lazy_children` described below; in the other
+searches a lazy evaluator builds all the children as an eager one does. Note
+that the cursor of a frame of a skeleton may refer to its node, which does not
+move while the frame exists (the cursor of `MaxClique` does so).
 
 The option `prune_level` of `BasicBBOptions` states that the children of each
 node come by their estimates, the best first, i.e., by nondecreasing estimate
@@ -2805,6 +2860,23 @@ skeletons, unless `keep_frontier` keeps them as leaves. The children left in
 the cursors when the search ends are built only if the leaves are kept, and
 they are then recorded with their bounds as in the eager search.
 
+A node kept with its cursor may be larger than the children it stands for
+(the node of `MaxClique` holds the coloring of its candidates), and when few of
+its children survive it raises the memory rather than lowering it. Two remedies
+are taken. First, when a node pushes a child, it also takes from its cursor,
+ahead of time, the next child that survives (`detail::bb_lazy_next()`), and it
+is kept with the child pushed only if there is one; otherwise the child stands
+alone in Q with its own bound, and the node and its cursor are dropped
+(`detail::bb_lazy_emit()`, whose constant `detail::bb_lazy_ahead` gives the
+children taken ahead of time beyond the first, 0 in the library). The child
+taken ahead of time is tested again against the incumbent when its turn comes,
+and pruned then if the incumbent has improved (or if a child before it has
+been pruned with `prune_level`), as it would be at its generation; only the
+feasible value given with it is offered earlier. Second, an evaluated node of
+`MaxClique` keeps only the vertices that give its children (the branching set
+$B$ of [§13.20](#sec-13-20)), and not the pruned set, which makes most of its
+coloring when the bound is that of a pruned set.
+
 When the children of each node come by their keys (by their estimates with
 best-first, which is what `prune_level` states, and always with depth-first and
 breadth-first, whose keys are the depths), the eager search never extracts a
@@ -2825,12 +2897,90 @@ child if the first one survives, and none otherwise.
 On the ten graphs `brock200_1` to `brock200_4`, `hamming8-4`, `keller4`,
 `MANN_a27` and `p_hat300-1` to `p_hat300-3` of the DIMACS challenge, the
 best-first search with `prune_level` and `lazy_children` evaluates the same
-nodes as without the option, builds 11 to 143 times fewer children and keeps
-17 to 280 times fewer open nodes (on `brock200_1`, 782921 children and 391377
+nodes as without the option, builds 7 to 96 times fewer children and keeps 17
+to 280 times fewer open nodes (on `brock200_1`, 1174297 children and 391377
 open nodes against 14814784 and 9608542, for 391545 nodes evaluated); without
 `prune_level` the open nodes are as few, while the children built are only
-1.3 to 2.1 times fewer. The depth-first search, whose queue is short anyway,
+1.3 to 2.0 times fewer. The depth-first search, whose queue is short anyway,
 builds 6 to 96 times fewer children (693915 against 7445660 on `brock200_1`).
+
+### The lazy children in the parallel searches
+
+Since the next release, the option `lazy_children` is taken also by the shared
+queue and the work stealing of [§13.8](#sec-13-8) and [§13.9](#sec-13-9) and by
+the affinity of [§13.24](#sec-13-24), with the same exceptions as the
+sequential search (plunging, the dominance and, in the shared queue, the
+selection by locality); the other parallel searches ignore it. In each of the
+three, a node branched is kept with its cursor (`detail::BBLazyParent`) by its
+next child that survives, as long as another one is left after it, and that
+child stands in a queue with the bound of the node,
+and the worker that extracts the child evaluates it, branches it, and then
+takes the next child from the cursor of its parent
+(`detail::bb_lazy_process()`), outside of the lock in the shared queue, since
+the child extracted and its parent are held by that worker alone. The dive of
+[§13.7](#sec-13-7) is not used, since the deepest child is extracted next
+anyway with depth-first.
+
+The question is what a thief takes when the nodes of its victim are children
+standing for the rest of their cursors. Either it splits a cursor, taking the
+second half of the children left in it, or it takes whole entries, i.e., each
+child with the cursor on the children after it. The first answer needs a
+cursor that can be split, which `BBCursor` does not require and the cursors of
+the domains of the library do not give; we take the second one, which changes
+neither the frontier of the work stealing nor the steal itself. A steal moves
+about half of the children of the victim, but its best one, each with the
+cursor on its siblings (with a shared pointer, since the deal of the heaps
+copies the nodes; a parent belongs to one entry at a time); the thief goes on
+with the siblings of the children it stole, and the victim with those of the
+rest. Since the bound of a child covers its siblings, the least bound of a
+queue still bounds the nodes of its worker, and [Proposition
+13.22](#prop-13-22) holds unchanged. In the affinity, likewise, a child handed
+to the pool takes the cursor on its siblings with it. A cursor may thus be
+advanced by a worker other than the one that made it, and it must not refer to
+the evaluator of that worker; those of the domains of the library refer to the
+problem and to the node only.
+
+With one worker, the shared queue and the work stealing reserve the places of
+the children of each node in the order of the pushes as the sequential search
+does, and they evaluate the same nodes as it; the affinity reserves them in the
+order of the pool under the lock, so that a child handed to the pool keeps its
+place among the ties, and in the order of its own pushes with the MultiQueue,
+whose ties come out in no given order. Even so, with one worker the affinity
+does not evaluate the nodes of the sequential search, with or without the
+option: a worker takes the least bound of its local queue if it is within the
+window of the least bound it sees, before the nodes of the pool, so that among
+the ties a local node is
+extracted before a node of the pool pushed after it (with a window of 0, the
+default, the order differs from that of the sequential search only among the
+ties). On `brock200_1`, it evaluates 391536 nodes without the option and
+391547 with it, against 391545.
+
+On `brock200_1`, by best-first with `prune_level` and the coloring bound, the
+three searches with one worker evaluate the nodes of the sequential search
+(391545, or 391547 in the affinity) with and without the option, and the peak
+of resident memory of the work stealing falls from 3.2 GB to 0.54 GB. Over five
+runs with 4 workers, the work stealing evaluates 354604 to 461507 nodes without
+the option and 394868 to 480943 with it, while the largest queue falls from
+172810–486837 to 36319–52225 nodes and the peak (of the five runs) from 0.76 GB
+to 0.22 GB; with 16 workers, the nodes evaluated range from 406258 to 514289
+and from 385381 to 449974, and the peak falls from 0.36 GB to 0.16 GB. The shared
+queue and the affinity, with 4 and 16 workers, evaluate 389286 to 395548 nodes
+with and without the option, and their peak falls from 3.6–3.7 GB to 0.47–0.59
+GB. On `p_hat500-3` with the initial clique and the bound `maxsat`, where every
+search evaluates 963520 nodes (the initial clique is optimal) and about one
+child of a node survives, the option would raise the memory without the two
+remedies above (from 0.26 GB to 0.51 GB with one worker); with them, the peak
+falls from 0.26 GB to 0.17–0.21 GB with one worker, and over five runs from
+0.32–0.50 GB to 0.21–0.24 GB in the shared queue and the affinity, from 0.58 GB
+to 0.25 GB in the work stealing with 4 workers and from 0.84 GB to 0.18 GB with
+16. On `keller5` with the initial clique, the bound `maxsat` and 16 workers of
+the work stealing, the best-first search outgrows 64 GB with and without the
+option; under node limits, the peak at 16 million nodes evaluated is 24.0 GB
+with the option, while the search without it fails at 48.9 GB, and at 8
+million it is 10.1 GB with the option and between 6.2 GB and 47 GB (the
+failure) over three runs without it. Note that these runs of `keller5` differ
+from each other by the time at which the incumbent is found, which changes the
+nodes kept by a factor of 4, so that they show the order of magnitude only.
 
 ### The modes
 
@@ -4512,9 +4662,15 @@ As the time we take the wall-clock time measured by the `Stopwatch` of the
 search, which starts when `solve()` starts. Hence, it does not include the
 generation of the instance, the sorting of the items, the dynamic program that
 checks the optimum, nor (for MPI) the start of the processes and `MPI_Init`. It
-does include the start of the threads of the parallel searches, since the
-benchmark gives them no executor and each search builds a pool; we state the
-machine and the compiler in the note of the table.
+does include the start of the threads of the parallel searches, since by
+default the benchmark gives them no executor and each search builds a pool;
+with `--executor once` (since the next release) the benchmark builds one
+executor of `--threads` threads before the first run, starts its threads by
+an empty run, lends it to every search by `set_executor()` (the last argument
+of `parallel_branch_and_bound()`), and prints the seconds of that start on
+stderr as a line `start,<runtime>,<threads>,<seconds>`, which on short runs
+separates the start of the threads from the search. We state the machine and
+the compiler in the note of the table.
 
 **Table 13.4.** The B&B schemes on the two problems of table F described above,
 in two parts, `knapsack` and `tsp-bb`. In each part a row is a search and a
@@ -4536,7 +4692,9 @@ worker over their mean) and the communication overhead CO (the nodes sent to
 another worker over those generated). With `--slow`, each evaluation first
 performs a fixed amount of busy work, as a bound computed by an "expensive"
 relaxation would; this moves the comparison toward the regime the layer is
-meant for.
+meant for. Finally, `--limit` and `--time` (since the next release) give the
+node limit and the time limit of the options, and a run stopped by one of them
+writes its counters with the status `node_limit` or `time_limit`.
 
 On the example problems of [§13.20](#sec-13-20), the same benchmark measures
 the searches of [§13.14](#sec-13-14) to [§13.19](#sec-13-19), which its options
@@ -4558,9 +4716,15 @@ column `duplicates` with the pruned ones), and `--ties_by_depth` the option
 `--locality-gap`, `--locality-scan` and `--locality-locked-scan` set the
 fields `select`, `count`, `abs`, `gap`, `scan` and `locked_scan` of
 `BBLocalOptions` for it, for the shared queue and for the sequential search
-(their defaults are those of the library); `--help` prints the options. In Table 13.5 there is one part per problem: the clique of the
-graph `brock200_1` with `prune_level`, the quadratic assignment `nug12` and the
-flowshop `ta001` with the two-machine bound, each with its optimum plus 1 as
+(their defaults are those of the library). Since the next release,
+`--stickiness` and `--pending` set the options `stickiness` and
+`pending_batch` of the MultiQueue and of the pool of the affinity,
+`--locked-pool 1` puts that pool back under one lock, `--steal-group` sets the
+groups of victims of the work stealing, and `--executor` is described above;
+`--help` prints the options. In Table 13.5 there is one part per problem: the
+clique of the graph `brock200_1` with `prune_level`, the quadratic assignment
+`nug12` and the flowshop `ta001` with the two-machine bound, each with its
+optimum plus 1 as
 the initial incumbent, and the tree T1 of UTS in the mode `enumerate`. With the
 optimum given, by [Propositions 13.32](#prop-13-32) and [13.39](#prop-13-39)
 the nodes evaluated by the skeletons and by the intervals do not depend on the
@@ -5020,7 +5184,7 @@ pseudocode of the Doxygen comment of
 [`AffinityBranchAndBound.h`][AffinityBranchAndBound.h]), is in between: each
 worker keeps at most `batch` of its children, those within the window of the
 least bound it sees, in a local queue that no other worker reads, and hands
-the others to a pool under a lock, from which it takes a node only when the
+the others to a pool shared by all, from which it takes a node only when the
 pool holds one whose bound is better than its own by more than the window.
 With depth-first or plunging, DIVE chooses the child with the least bound
 $b$ that the worker sees, as the shared queue does with the least bound of its
@@ -5109,6 +5273,38 @@ extraction from it and at each hand-over, which the evaluation dominates when
 it is expensive. The counter `sent` holds the nodes handed to the pool.
 When a local queue is longer than $c$, line 12 computes the move cost of each
 of its nodes once and sorts them by it, in $O(c \log \delta + c \log c)$.
+
+The pool under one lock has the defect of the shared queue: the lock is taken
+at each hand-over and at each extraction from the pool, and with nodes
+evaluated in microseconds the workers wait for one another (in the reduced
+campaign of the benchmark the affinity with 16 workers took about 12 times
+the time of one worker on the knapsacks, as the shared queue did). Since the
+next release the pool is by default a MultiQueue, as in [§13.8](#sec-13-8),
+with $2p$ queues (one, exact, for $p = 1$). Three parts of Algorithm 13.20
+change. First, the least bound of Q at lines 11 and 14 is the least of the
+minima of its queues, which a worker reads without locks once in $s$
+evaluations ($s$ the option `stickiness`) and lowers by the bounds of the
+nodes it hands over in between; a read is $O(p)$ loads of lines that the
+other workers write. Second, line 17 pops the better of the first nodes of
+two queues, with no selection by locality in the pool, and puts it back if
+the least local node is as good; a node popped is pruned if its bound cannot
+improve the incumbent, as in the MultiQueue. Third, the end is told by an
+atomic counter $m$ of the nodes in the pool, in the local queues, in the dives
+and in evaluation, which a worker changes once per node evaluated (by the
+children it keeps less the node, before any of them goes to the pool) and by
+the nodes it prunes, the decrements possibly kept back (the option
+`pending_batch` and the class `PendingShare` of [§13.8](#sec-13-8)); a move
+between a local queue and the pool leaves $m$ unchanged. As in Proposition
+13.16, $m$ is never below the number of the open nodes, a worker with no
+local node that finds the pool empty applies its decrements and stops when
+it reads $m = 0$, and Proposition 13.49 holds with its second part relative
+to the minima read: with one worker the queue is exact and read before each
+decision, and the test `bb-affinity` checks the bound $b + w$ of the
+evaluations as above. The pool under the lock is kept for what the
+MultiQueue cannot give: values that are not atomic without a lock, nodes that
+are not default constructible, a feed, whose end is read under the lock with
+the pool, `on_bound`, whose bound reads the pool and the nodes of the workers
+at one instant, and the option `locked_pool`.
 
 The affinity may evaluate more nodes than the shared queue, with and without
 the selection by locality: a node of another worker within $w$ of the least
@@ -5415,13 +5611,13 @@ do not compare with it here.
 [bnb]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/bnb
 [bnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bnb.cpp
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
-[BranchAndBound.h:1204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1204
+[BranchAndBound.h:1207]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1207
 [BranchAndBound.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L143
-[BranchAndBound.h:1560]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1560
-[BranchAndBound.h:1801]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1801
+[BranchAndBound.h:1563]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1563
 [BranchAndBound.h:189]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L189
-[BranchAndBound.h:2064]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2064
+[BranchAndBound.h:2105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2105
 [BranchAndBound.h:223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L223
+[BranchAndBound.h:2409-2419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2409-L2419
 [BranchAndBound.h:247]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L247
 [BranchAndBound.h:304]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L304
 [BranchAndBound.h:349]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L349
@@ -5429,9 +5625,9 @@ do not compare with it here.
 [BranchAndBound.h:412]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L412
 [BranchAndBound.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L421
 [BranchAndBound.h:454]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L454
-[BranchAndBound.h:595]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L595
-[BranchAndBound.h:746]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L746
-[BranchAndBound.h:805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L805
+[BranchAndBound.h:598]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L598
+[BranchAndBound.h:749]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L749
+[BranchAndBound.h:808]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L808
 [BranchAndBoundBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/BranchAndBoundBench.cpp
 [BranchAndBoundScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBoundScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -5457,25 +5653,26 @@ do not compare with it here.
 [MPIHubBranchAndBound.h:148]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIHubBranchAndBound.h#L148
 [MultiQueueBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h
 [MultiQueueBranchAndBound.h:110]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L110
-[MultiQueueBranchAndBound.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L138
+[MultiQueueBranchAndBound.h:144]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L144
 [ParallelBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h
+[ParallelBranchAndBound.h:1072]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L1072
 [ParallelBranchAndBound.h:147]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L147
-[ParallelBranchAndBound.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L234
-[ParallelBranchAndBound.h:342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L342
-[ParallelBranchAndBound.h:367]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L367
-[ParallelBranchAndBound.h:513]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L513
-[ParallelBranchAndBound.h:940]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L940
+[ParallelBranchAndBound.h:250]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L250
+[ParallelBranchAndBound.h:358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L358
+[ParallelBranchAndBound.h:383]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L383
+[ParallelBranchAndBound.h:535]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L535
 [QAP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/QAP.h
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L199-L201
 [RandomTree.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RandomTree.h
+[SearchUtils.h:151]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L151
 [SelfSplitBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h
 [SelfSplitBranchAndBound.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L136
 [SkeletonBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h
 [SkeletonBranchAndBound.h:133]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L133
 [SkeletonBranchAndBound.h:167]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SkeletonBranchAndBound.h#L167
 [StealingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h
-[StealingBranchAndBound.h:123]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h#L123
+[StealingBranchAndBound.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/StealingBranchAndBound.h#L142
 [SubgraphIsomorphism.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SubgraphIsomorphism.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [UTS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/UTS.h

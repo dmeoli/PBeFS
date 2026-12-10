@@ -229,7 +229,8 @@ inline std::map< std::string , std::string > opt = {
  { "check" , "1" } , { "coalesce" , "1" } , { "dump" , "" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
- { "symstats" , "0" } , { "idle" , "yield" } , { "syncstats" , "0" } };
+ { "symstats" , "0" } , { "idle" , "yield" } , { "syncstats" , "0" } ,
+ { "stickiness" , "1" } , { "pending" , "1" } , { "executor" , "search" } };
 
 inline int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -318,7 +319,49 @@ inline ParallelOptions parallel_options( void )
  o.weight = std::stod( weight_option() );
  o.drop_duplicates = opt[ "dd" ] == "1";
  o.anytime = opt[ "anytime" ] == "1";
+ o.stickiness = unsigned( std::stoul( opt[ "stickiness" ] ) );
+ o.pending_batch = unsigned( std::stoul( opt[ "pending" ] ) );
  return( o );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with --executor once, the Executor E of --threads threads lent to the
+// searches, built at the first call and its threads started by an empty
+// run, the seconds of both printed on stderr as "start,<runtime>,<p>,<s>";
+// nullptr with --executor search, each search then building its own
+
+#ifndef PBEFS_BENCH_MPI
+template< class E >
+inline E * lent_executor( void )
+{
+ if( opt[ "executor" ] == "search" )
+  return( nullptr );
+ if( opt[ "executor" ] != "once" )
+  throw( std::invalid_argument( "--executor wants search or once" ) );
+ static const std::unique_ptr< E > ex = [] {
+  const unsigned p = std::max( 1u , unsigned( std::stoul(
+                                               opt[ "threads" ] ) ) );
+  Stopwatch c;
+  auto e = std::make_unique< E >( p );
+  e->run( p , []( std::size_t ) {} );
+  std::cerr << "start," << opt[ "runtime" ] << ',' << p << ','
+            << c.seconds() << std::endl;
+  return( e );
+  }();
+ return( ex.get() );
+ }
+#endif
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search s, with the executor of --executor once on E if s takes one
+
+template< class E , class S >
+inline S && lend( S && s )
+{
+ #ifndef PBEFS_BENCH_MPI
+  if constexpr( requires( E & e ) { s.set_executor( e ); } )
+   if( E * e = lent_executor< E >() )
+    s.set_executor( *e );
+ #endif
+ return( std::forward< S >( s ) );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the OPEN list of astar of --open

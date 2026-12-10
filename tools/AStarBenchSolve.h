@@ -433,11 +433,12 @@ inline auto run_hda( const D & d , const Dist & dist ,
    // the costs in cost_t< D > and the key in the nodes and the messages,
    // on the threads and Z or AZ only
    constexpr bool za = [] {
+    bool z = false;
     if constexpr( FeatureDomain< D > )
-     return( std::is_same_v< Dist , ZobristDistribution< D > > ||
-             std::is_same_v< Dist , AbstractZobristDistribution< D > > );
-    else
-     return( false );
+     z = std::is_same_v< Dist , ZobristDistribution< D > >;
+    if constexpr( AbstractFeatureDomain< D > )
+     z = z || std::is_same_v< Dist , AbstractZobristDistribution< D > >;
+    return( z );
     }();
    if constexpr( za ) {
     if( ( opt[ "runtime" ] != "thread" ) || ( opt[ "recv" ] != "lockfree" )

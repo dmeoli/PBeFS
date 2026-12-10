@@ -831,6 +831,7 @@ class SafePBNF {
    // then the lookups
    v_kids.clear();
    for_each_child( f_a.f_domain , m->state , m->h , m->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;

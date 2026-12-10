@@ -889,7 +889,13 @@ class HDAStar {
            ot );
      } );
    else
-    for_each_child( f_a.f_domain , s , h , op , each );
+    if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                  BudgetDomain< D > )
+     for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                     SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
+                     each );
+    else
+     for_each_child( f_a.f_domain , s , h , op , each );
    // the successors kept, whose slots are now prefetched
    for( std::size_t k = 0 ; k < v_local.size() ; ++k )
     insert( w , v_local[ k ] , v_lhash[ k ] );
@@ -969,9 +975,36 @@ class HDAStar {
     f_obs.on_open_push( f_id , f_open.size() );
     }
    else {
+    // a path of the same g: the parent of the smaller order, and a
+    // closed node is not reopened
+    if constexpr( OrderedDomain< D > )
+     if( detail::same_cost( Cost( m.g ) , Cost( x->g ) ) ) {
+      bool b = false;
+      with_parent_of( m , [ & ]( const State * ps ) {
+       b = ps && detail::better_parent( f_a.f_domain , *x ,
+                                        f_a.f_domain.order( *ps ) );
+       } );
+      if( b )
+       set_parent( *x , parent_of( m ) , m.o.op );
+      }
     ++f_st.duplicates;
     f_obs.on_duplicate( f_id , m.s , m.g );
     }
+   }
+
+  // calls f( p ) with p the address of the state of the parent of the
+  // node of m, nullptr if it has none
+  template< class F >
+  void with_parent_of( const Msg & m , F && f ) const {
+   if constexpr( ParentNode< NodeT > )
+    f( m.parent ? & m.parent->state : nullptr );
+   else
+    if( m.o.op == no_op )
+     f( static_cast< const State * >( nullptr ) );
+    else {
+     const State p = f_a.f_domain.predecessor( m.s , m.o.op );
+     f( & p );
+     }
    }
 
   const HDAStar & f_a;                          // the search

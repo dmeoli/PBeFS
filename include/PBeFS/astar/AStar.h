@@ -86,6 +86,31 @@
  * which reopens a closed node only when the saving exceeds what the weight
  * allows [see Weight.h].
  *
+ * With SearchOptions::tie_gap_abs, tie_gap_rel or upper_bound off their
+ * defaults the termination is exhaustive [see TieGapLimit]: with
+ * \f$ L = B + \epsilon \f$, \f$ B = \min\{ U , z \} \f$ and z the cost of
+ * the best goal selected (or generated, with goal_at_generation), line 4
+ * reads "while OPEN has an entry of \f$ f \leq L \f$", a goal selected at
+ * line 8 lowers z instead of ending the search and is not expanded, and a
+ * successor of \f$ f > L \f$ is stored but not pushed at lines 13 and 16.
+ * Every node of \f$ f \leq L \f$ is then expanded, L being taken at the
+ * end, and the search returns the best goal if it is cheaper than U,
+ * ending otherwise with Status::bound_held, the path empty and the bound
+ * the cost of the best goal found or, if none, L. With a consistent
+ * heuristic z is then \f$ C^* \f$ whenever a goal is found, since the
+ * nodes of an optimal path have \f$ f \leq C^* \leq L \f$.
+ *
+ * On an OrderedDomain, line 14 is followed by "else if g' = g(v) and
+ * order(u) < order(parent(v)) then parent(v) ← u", which does not reopen
+ * v; among the goals of the same g the one of the smaller order is
+ * kept. On a DominatingDomain, line 6 is followed by "if a candidate
+ * dominator of u is in CLOSED with g not larger than g(u), and has not
+ * been dropped, then drop u (closed, not expanded) and continue" [see
+ * DominatingDomain]. A Domain with a variant of for_each_successor() that
+ * takes the worker or the budget [see WorkerDomain and BudgetDomain] gets
+ * the worker 0 and the budget \f$ L - g( u ) \f$, infinite unless the
+ * search is exhaustive.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -106,7 +131,13 @@
 
 #include <algorithm>
 
+#include <cmath>
+
+#include <limits>
+
 #include <stdexcept>
+
+#include <string>
 
 #include <type_traits>
 
@@ -188,6 +219,190 @@ using nblock_open_t = std::conditional_t<
  HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
 
 /*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS TieGapLimit ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the limit \f$ L = B + \epsilon \f$ of the exhaustive termination
+/** With the options of SearchOptions::tie_gap_abs, \f$ B = \min\{ U , z
+ * \} \f$ and \f$ \epsilon = \epsilon_a + \epsilon_r | B | \f$, computed
+ * again whenever z improves [see set_incumbent()]; L is infinite while B
+ * is. on() tells whether the search is exhaustive, i.e., whether one of
+ * the three options is not at its default. The constructor throws
+ * std::invalid_argument for a negative or NaN tie gap or a NaN bound. */
+
+template< class Cost >
+class TieGapLimit {
+
+/*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
+
+ public:
+
+/*------------------------------ CONSTRUCTOR -------------------------------*/
+
+ /// constructor, taking the options and the name of the search
+ TieGapLimit( const SearchOptions & o , const char * who )
+  : f_abs( o.tie_gap_abs ) , f_rel( o.tie_gap_rel ) , f_u( o.upper_bound ) {
+  if( ! ( f_abs >= 0 ) || ! ( f_rel >= 0 ) || std::isnan( f_u ) )
+   throw( std::invalid_argument( std::string( who ) + ": the tie gaps "
+                                 "must be at least 0 and the upper bound "
+                                 "a number" ) );
+  f_on = ( f_abs != 0 ) || ( f_rel != 0 ) ||
+         ( f_u != std::numeric_limits< double >::infinity() );
+  update();
+  }
+
+/*---------------------- METHODS FOR READING THE DATA ----------------------*/
+
+ /// true if the search is exhaustive
+ [[nodiscard]] bool on( void ) const noexcept { return( f_on ); }
+
+ /// the upper bound U given by the caller
+ [[nodiscard]] double upper_bound( void ) const noexcept { return( f_u ); }
+
+ /// true if U is finite
+ [[nodiscard]] bool bounded( void ) const noexcept {
+  return( f_u < std::numeric_limits< double >::infinity() );
+  }
+
+ /// L, as a double
+ [[nodiscard]] double limit( void ) const noexcept { return( f_l ); }
+
+ /// true if the key k of an OPEN list Open is beyond L, i.e., if a node of
+ /// that key is dropped: k > L on the scale of the keys of Open [see
+ /// open_key()], so that a key equal to L is kept
+ template< class Open >
+ [[nodiscard]] bool beyond( Cost k ) const noexcept {
+  if( f_none )
+   return( true );
+  return( f_finite && ( open_key< Open >( k ) > open_key< Open >( f_lc ) ) );
+  }
+
+ /// the budget of the expansion of a state of cost g: \f$ L - g \f$ (with
+ /// the slack of the real costs), 0 if g exceeds L with unsigned costs,
+ /// infinite_cost() if L is infinite
+ [[nodiscard]] SuccessorBudget< Cost > budget( Cost g ) const noexcept {
+  if( ! f_finite )
+   return( SuccessorBudget< Cost >{ f_none ? Cost( 0 )
+                                            : infinite_cost< Cost >() } );
+  if constexpr( std::is_floating_point_v< Cost > )
+   return( SuccessorBudget< Cost >{
+            Cost( f_l - double( g ) + cost_slack( Cost( f_l ) ) ) } );
+  else
+   if constexpr( std::is_unsigned_v< Cost > )
+    return( SuccessorBudget< Cost >{ g >= f_lc ? Cost( 0 )
+                                               : Cost( f_lc - g ) } );
+   else
+    return( SuccessorBudget< Cost >{ Cost( f_lc - g ) } );
+  }
+
+ /// L as a cost: the largest cost not above L with integer costs
+ [[nodiscard]] Cost limit_cost( void ) const noexcept { return( f_lc ); }
+
+/*------------------------- METHODS FOR CHANGING --------------------------*/
+
+ /// z, the cost of the best goal found so far, set to z
+ void set_incumbent( Cost z ) {
+  f_z = double( z );
+  update();
+  }
+
+/*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
+
+ private:
+
+ /// L computed again from U and z
+ void update( void ) {
+  const double b = std::min( f_u , f_z );
+  f_none = false;
+  f_finite = std::isfinite( b );
+  f_l = f_finite ? b + f_abs + f_rel * std::abs( b )
+                 : std::numeric_limits< double >::infinity();
+  if( f_finite && ! std::isfinite( f_l ) )
+   f_finite = false;
+  if( ! f_finite ) {
+   if( b == - std::numeric_limits< double >::infinity() )
+    f_none = true;
+   f_lc = infinite_cost< Cost >();
+   return;
+   }
+  if constexpr( std::is_floating_point_v< Cost > )
+   f_lc = Cost( f_l );
+  else {
+   const double fl = std::floor( f_l );
+   if( fl >= double( std::numeric_limits< Cost >::max() ) ) {
+    f_finite = false;
+    f_lc = infinite_cost< Cost >();
+    }
+   else
+    if( fl < double( std::numeric_limits< Cost >::lowest() ) ) {
+     f_finite = false;
+     f_none = true;
+     f_lc = Cost( 0 );
+     }
+    else
+     f_lc = Cost( fl );
+   }
+  }
+
+ double f_abs;                      ///< the absolute tie gap
+ double f_rel;                      ///< the relative tie gap
+ double f_u;                        ///< the upper bound U
+ double f_z = std::numeric_limits< double >::infinity();  ///< z
+ double f_l = std::numeric_limits< double >::infinity();  ///< L
+ Cost f_lc = infinite_cost< Cost >();  ///< L as a cost
+ bool f_on = false;                 ///< whether the search is exhaustive
+ bool f_finite = false;             ///< whether L is finite
+ bool f_none = false;               ///< whether no cost is within L
+
+ };  // end( class( TieGapLimit ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+namespace detail {
+
+ /// true if the state of order key k is a better parent of n than the
+ /// one n has, for an OrderedDomain D: n is not the root and k is smaller
+ /// than the order of the parent of n
+ template< class D , class NodeT , class K >
+ [[nodiscard]] bool better_parent( const D & d , const NodeT & n ,
+                                   const K & k ) {
+  bool b = false;
+  with_parent_state( d , n , [ & ]( const state_t< D > * p ) {
+   b = p && ( k < d.order( *p ) );
+   } );
+  return( b );
+  }
+
+ /// true if g and old are the same cost, i.e., neither is cheaper
+ template< class Cost >
+ [[nodiscard]] constexpr bool same_cost( Cost g , Cost old ) noexcept {
+  return( ( ! cheaper( g , old ) ) && ( ! cheaper( old , g ) ) );
+  }
+
+ /// true if the node n, of state s and cost g, is dominated: a candidate
+ /// of d.dominators( s ) [see DominatingDomain], listed in buf, is stored
+ /// in table with a cost not larger than g and has not been dropped
+ /// itself (a node closed and not expanded, a dead end included)
+ template< class D , class Table , class Cost >
+ [[nodiscard]] bool dominated( const D & d , const Table & table ,
+                               const state_t< D > & s , Cost g ,
+                               std::vector< state_t< D > > & buf ) {
+  buf.clear();
+  d.dominators( s , buf );
+  for( const state_t< D > & a : buf ) {
+   if( a == s )
+    continue;
+   const auto * x = table.find( a , d.hash( a ) );
+   if( x && ( ( ! x->closed ) || x->expanded ) &&
+       ( ! cheaper( g , Cost( x->g ) ) ) )
+    return( true );
+   }
+  return( false );
+  }
+
+ }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS AStar -------------------------------*/
 /*--------------------------------------------------------------------------*/
 /// sequential A* over a Domain, with the OPEN list Open
@@ -266,6 +481,9 @@ class AStar {
   if( f_w.anytime() )
    throw( std::invalid_argument( "AStar: the anytime search is "
                                  "AnytimeAStar" ) );
+  if( TieGapLimit< Cost >( options , "AStar" ).on() && ! f_w.unit() )
+   throw( std::invalid_argument( "AStar: the exhaustive search takes the "
+                                 "weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -321,8 +539,33 @@ class AStar {
    obs.on_open_push( 0 , open.size() );
    }
   NodeT * best = nullptr;                  // the incumbent goal, if any
+  TieGapLimit< Cost > lim( f_options , "AStar" );
+  const bool exh = lim.on();               // the exhaustive termination
+  NodeT * zgoal = nullptr;                 // its best goal, if any
+  std::vector< State > doms;               // the candidate dominators
+  // true if the goal m, of cost g, is better than zgoal
+  const auto better_goal = [ & ]( const NodeT * m , Cost g ) {
+   if( ! zgoal )
+    return( true );
+   if( cheaper( g , Cost( zgoal->g ) ) )
+    return( true );
+   if constexpr( OrderedDomain< D > )
+    return( detail::same_cost( g , Cost( zgoal->g ) ) &&
+            ( f_domain.order( m->state ) < f_domain.order( zgoal->state ) ) );
+   else
+    return( false );
+   };
 
   for( ; ; ) {
+   if( exh ) {                             // no node of f <= L in OPEN
+    while( ! open.empty() && open.top().stale() ) {
+     ( void ) open.pop();
+     obs.on_open_pop( 0 , open.size() );
+     }
+    if( open.empty() || lim.template beyond< Open >( open.top_f() ) )
+     break;
+    }
+   else
    if( best ) {                            // line 4'
     while( ! open.empty() && open.top().stale() ) {
      ( void ) open.pop();
@@ -362,6 +605,13 @@ class AStar {
       continue;
       }
      }
+   if constexpr( DominatingDomain< D > )
+    if( detail::dominated( f_domain , table , n->state , Cost( n->g ) ,
+                           doms ) ) {
+     n->closed = true;   // dropped: closed and not expanded
+     ++st.dominated;
+     continue;
+     }
    n->closed = true;
    ++st.expanded;
    if( n->expanded )
@@ -374,6 +624,14 @@ class AStar {
      } );
 
    if( f_domain.is_goal( n->state ) ) {
+    if( exh ) {          // recorded, not expanded, and the search goes on
+     if( better_goal( n , Cost( n->g ) ) ) {
+      zgoal = n;
+      lim.set_incumbent( Cost( n->g ) );
+      obs.on_solution( 0 , Cost( n->g ) );
+      }
+     continue;
+     }
     obs.on_solution( 0 , Cost( n->g ) );
     sol.status = Status::solved;
     sol.bound = f_w.lower_bound( n->g );
@@ -399,7 +657,12 @@ class AStar {
      kid( t , c , Cost( 0 ) , op );
      } );
    else
-    for_each_child( f_domain , n->state , n->h , n->op , kid );
+    if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                  BudgetDomain< D > )
+     for_each_child( f_domain , n->state , n->h , n->op , WorkerIndex{ 0 } ,
+                     lim.budget( Cost( n->g ) ) , kid );
+    else
+     for_each_child( f_domain , n->state , n->h , n->op , kid );
    st.generated += kids.size();
    for( const Kid & k : kids ) {
     if constexpr( ! DeferredDomain< D > && narrow_node< NodeT > )
@@ -437,9 +700,14 @@ class AStar {
       }
      }
     obs.on_generate( 0 , k.s , & n->state , g , h );
+    // with the exhaustive termination, a node beyond L is stored but not
+    // pushed, and pushed if a cheaper path brings it within L
+    const bool out = exh && lim.template beyond< Open >( w.key( g , h ) );
     if( fresh ) {
-     open.push( m , g , w.key( g , h ) );
-     obs.on_open_push( 0 , open.size() );
+     if( ! out ) {
+      open.push( m , g , w.key( g , h ) );
+      obs.on_open_push( 0 , open.size() );
+      }
      }
     else
      if( w.improves( m->g , g , m->closed ,
@@ -447,19 +715,39 @@ class AStar {
       store_g( *m , g );  // a cheaper path: reopen
       set_parent( *m , n , k.op );
       m->closed = false;
-      open.push( m , g , w.key( g , h ) );
-      obs.on_open_push( 0 , open.size() );
+      if( ! out ) {
+       open.push( m , g , w.key( g , h ) );
+       obs.on_open_push( 0 , open.size() );
+       }
       }
      else {
+      // a path of the same g: the parent of the smaller order, and a
+      // closed node is not reopened
+      if constexpr( OrderedDomain< D > )
+       if( detail::same_cost( g , Cost( m->g ) ) &&
+           detail::better_parent( f_domain , *m ,
+                                  f_domain.order( n->state ) ) )
+        set_parent( *m , n , k.op );
       ++st.duplicates;
       obs.on_duplicate( 0 , k.s , g );
       continue;
       }
-    if( f_options.goal_at_generation && ( h == Cost( 0 ) ) &&
-        ( ( ! best ) || ( m->g < best->g ) ) && f_domain.is_goal( k.s ) ) {
-     best = m;
-     ++st.goals_generated;
-     obs.on_solution( 0 , Cost( m->g ) );
+    if( f_options.goal_at_generation && ( h == Cost( 0 ) ) ) {
+     if( exh ) {
+      if( ( ! out ) && better_goal( m , g ) && f_domain.is_goal( k.s ) ) {
+       zgoal = m;
+       lim.set_incumbent( g );
+       ++st.goals_generated;
+       obs.on_solution( 0 , g );
+       }
+      }
+     else
+      if( ( ( ! best ) || ( m->g < best->g ) ) &&
+          f_domain.is_goal( k.s ) ) {
+       best = m;
+       ++st.goals_generated;
+       obs.on_solution( 0 , Cost( m->g ) );
+       }
      }
     }
 
@@ -469,6 +757,24 @@ class AStar {
     sol.status = Status::node_limit;
     break;
     }
+   }
+
+  // the exhaustive search: the best goal if cheaper than U, otherwise the
+  // bound held if U is finite, and a lower bound on C* in both cases
+  if( exh && ( sol.status != Status::node_limit ) ) {
+   if( zgoal && ( ( ! lim.bounded() ) ||
+                  cheaper( double( zgoal->g ) , lim.upper_bound() ) ) ) {
+    sol.status = Status::solved;
+    sol.bound = Cost( zgoal->g );
+    sol.path = path( zgoal );
+    sol.cost = std::min( Cost( zgoal->g ) ,
+                         Cost( path_cost( f_domain , sol.path ) ) );
+    }
+   else
+    if( lim.bounded() ) {
+     sol.status = Status::bound_held;
+     sol.bound = zgoal ? Cost( zgoal->g ) : lim.limit_cost();
+     }
    }
 
   st.stored = pool.size();

@@ -370,7 +370,8 @@ static nb::dict result_dict( const Solution< state_t< D > ,
 {
  nb::dict d;
  d[ "status" ] = sol.solved() ? "solved"
-                 : sol.status == Status::unsolvable ? "unsolvable" : "limit";
+                 : sol.status == Status::unsolvable ? "unsolvable"
+                 : sol.status == Status::bound_held ? "bound_held" : "limit";
  d[ "cost" ] = double( sol.cost );
  std::vector< std::uint64_t > path;
  for( const auto & s : sol.path )

@@ -38,7 +38,7 @@ detection on the disk) are those of [Chapter 4](04-memory-bounded.md#ch-4), and
 the heuristics themselves are those of [Chapter 5](05-heuristics.md#ch-5).
 
 The second part of the chapter, from [§2.11](02-best-first.md#sec-2-11) to
-[§2.15](02-best-first.md#sec-2-15), opens with the goal test at the generation
+[§2.16](02-best-first.md#sec-2-16), opens with the goal test at the generation
 of a state, by which A$^*$ saves the expansions of its last layer while keeping
 its guarantees ([§2.11](02-best-first.md#sec-2-11)). We then turn to the
 searches that give up the optimality of the path for speed, as the satisficing
@@ -47,8 +47,12 @@ planners do: greedy best-first search with the OPEN lists of the planners
 ([§2.13](02-best-first.md#sec-2-13)), the iterated searches of LAMA
 ([§2.14](02-best-first.md#sec-2-14)) and the width-based searches
 ([§2.15](02-best-first.md#sec-2-15)); the parallel greedy searches are those of
-[Chapter 12](12-more-parallel-schemes.md#ch-12). The benchmark, the notes and
-the exercises of both parts close the chapter
+[Chapter 12](12-more-parallel-schemes.md#ch-12). We return to A$^*$ for the
+graphs whose expansions are expensive, with the exhaustive termination within a
+tolerance of an upper bound, the canonical parent, the budget of an expansion,
+the dominance and the batches on the threads of an executor
+([§2.16](02-best-first.md#sec-2-16)). The benchmark, the notes and the
+exercises of both parts close the chapter
 ([§2.17](02-best-first.md#sec-2-17) to [§2.19](02-best-first.md#sec-2-19)).
 
 Throughout the chapter we assume that the costs of the edges are nonnegative,
@@ -259,7 +263,7 @@ $w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-19)).
 ### The interface
 
 A search of the library takes a type `D` that models the concept `Domain` of
-[`Domain.h:273`][Domain.h:273]. Such a type has the type `state_type` (a
+[`Domain.h:299`][Domain.h:299]. Such a type has the type `state_type` (a
 copyable value compared with `==`), the arithmetic type `cost_type` of $g$, $h$
 and the costs, and the members `initial_state()`, `is_goal( s )`, `heuristic( s
 )`, `hash( s )` (a well spread hash of 64 bits, used by CLOSED) and
@@ -269,18 +273,21 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:243`][AStar.h:243]) is
+The class template `AStar< D , Open >` ([`AStar.h:458`][AStar.h:458]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:227`][Solution.h:227]. The two options that
+`SearchOptions` of [`Solution.h:234`][Solution.h:234]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
 and `expected_nodes`, the number of nodes for which CLOSED is sized at the
 start, instead of growing by doublings as it fills (0, the default, for a small
 initial table). The others (`weight`, `drop_duplicates` and `anytime`) are
-those of [Chapter 6](06-bounded-suboptimal.md#ch-6), and `goal_at_generation`
-is that of [§2.11](02-best-first.md#sec-2-11). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:192`][Solution.h:192]), i.e., the
+those of [Chapter 6](06-bounded-suboptimal.md#ch-6), `goal_at_generation`
+is that of [§2.11](02-best-first.md#sec-2-11), and `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound`, which make the termination exhaustive (since
+the next release), are those of [§2.16](02-best-first.md#sec-2-16), with the
+status `bound_held`. Then `solve()` runs the search
+and returns a `Solution` ([`Solution.h:199`][Solution.h:199]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -296,7 +303,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:525`][AStar.h:525]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:831`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -384,7 +391,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:279`][AStar.h:279]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:497`][AStar.h:497]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -898,12 +905,12 @@ generates the parent of the node it expands. Such a successor is a duplicate
 that CLOSED would drop, since it is reached with a $g$ larger than that of the
 parent; yet, detecting it costs a hash and a lookup, i.e., one of the about $b$
 lookups of each expansion. A domain that models the concept `OperatorDomain`
-([`Domain.h:460`][Domain.h:460]) avoids it. Its `for_each_successor( s , h_s ,
+([`Domain.h:486`][Domain.h:486]) avoids it. Its `for_each_successor( s , h_s ,
 op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1204`][Domain.h:1204]) calls this form when the
+`for_each_child` ([`Domain.h:1329`][Domain.h:1329]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -940,7 +947,7 @@ path.](../figures/best-first-pruning.svg){#fig-2-8}
 ## 2.10 The cost of a search and its counters {#sec-2-10}
 
 We read what a search did in the `SearchStats` of its `Solution`
-([`Solution.h:92`][Solution.h:92]). For `AStar` the counters are the following,
+([`Solution.h:96`][Solution.h:96]). For `AStar` the counters are the following,
 each written by the lines of Algorithm 2.3 given in parentheses.
 
 * `expanded`, the expansions, the reexpansions included (line 7; an
@@ -963,8 +970,9 @@ each worker, from which `load_balance()` and `communication_overhead()` compute
 the load balance and the communication overhead ([Chapter
 8](08-shared-memory.md#ch-8) and [Chapter 9](09-hash-distributed.md#ch-9)). The
 remaining ones (e.g., `evaluated` and `iterations`, and the counters of the
-incremental searches) are filled by the searches that they name, and
-`goals_generated` is that of [§2.11](02-best-first.md#sec-2-11). Two
+incremental searches) are filled by the searches that they name,
+`goals_generated` is that of [§2.11](02-best-first.md#sec-2-11), and
+`dominated` is that of [§2.16](02-best-first.md#sec-2-16). Two
 counters measure the memory in bytes rather than in nodes: `bytes`, written by
 `AStar` and `HDAStar`, adds the bytes of the arena of the nodes, those of
 CLOSED and those of the entries of OPEN at the largest size that OPEN reached,
@@ -2293,6 +2301,277 @@ is a `RelevantFeatureDomain`, and therefore $\#r = 0$ in all the runs of the
 tests, i.e., the tester does not exercise the computation of the relevant
 features.
 
+## 2.16 Searches whose expansions are expensive {#sec-2-16}
+
+We are concerned here with the graphs in which the generation of each
+successor costs the solution of a subproblem (e.g., an optimization over the
+resources that a state holds), so that the time of a search is that of its
+expansions and not that of OPEN and CLOSED, and in which the caller often knows,
+before the search starts, an upper bound $U$ on the cost of the paths that
+matter to it, e.g., the cost of a path that it already has. Since the next
+release, `AStar` and `BatchAStar` take five additions for this case, each turned
+on by an option or by a concept that the domain models ([`Domain.h`][Domain.h]):
+(i) the exhaustive termination with a tolerance, by the options `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound` of `SearchOptions`
+([`Solution.h`][Solution.h]); (ii) the canonical parent of an `OrderedDomain`;
+(iii) the budget of the expansion of a `BudgetDomain`; (iv) the dominance of a
+`DominatingDomain`; and (v) the index of the worker of a `WorkerDomain`, by
+which `BatchAStar` runs the expansions of a batch on the threads of an
+`Executor` of ADS. With the default options and a domain that models none of
+the concepts both searches are those of [§2.3](02-best-first.md#sec-2-3) and
+[§6.7](06-bounded-suboptimal.md#sec-6-7), expansion by expansion. The interface
+is the following, where each concept is a requirement that the domain may meet
+or not.
+
+```cpp
+struct SearchOptions {
+  // ...
+  double tie_gap_abs = 0;       // the absolute tolerance
+  double tie_gap_rel = 0;       // the relative tolerance
+  double upper_bound = inf;     // U
+  };
+template< class Cost > struct SuccessorBudget { Cost value; };
+struct WorkerIndex { std::size_t value = 0; };
+
+{ d.order( s ) } -> std::totally_ordered;                      // OrderedDomain
+d.dominators( s , out );       // std::vector< state_type > &, DominatingDomain
+d.for_each_successor( s , SuccessorBudget< cost_type >{ b } , f );
+                                                                // BudgetDomain
+d.for_each_successor( s , WorkerIndex{ w } , f );                // WorkerDomain
+d.for_each_successor( s , WorkerIndex{ w } ,
+                      SuccessorBudget< cost_type >{ b } , f );
+                                                          // WorkerBudgetDomain
+```
+
+### The exhaustive termination
+
+Let $z$ be the cost of the best goal found so far ($z = \infty$ before the
+first), $B = \min\{U, z\}$, $\epsilon = \epsilon_a + \epsilon_r |B|$ with
+$\epsilon_a$ = `tie_gap_abs` and $\epsilon_r$ = `tie_gap_rel` ($\epsilon = 0$
+if $B = \infty$), and $L = B + \epsilon$, computed again whenever $z$ improves
+(`TieGapLimit` in [`AStar.h`][AStar.h]). The search is *exhaustive* as soon as
+one of the three options is not at its default, and then Algorithm 2.2 changes
+as follows.
+
+**Algorithm 2.8** (The exhaustive termination of A$^*$; the stale entries at
+the top of OPEN are dropped before the test of line 4).
+
+```text
+ 4  while OPEN has an entry of f ≤ L do
+ 8     if u is a goal then z ← min(z, g(u)), recording u;  continue
+13,16  push (g' + h(v), g', v) in OPEN only if g' + h(v) ≤ L
+17  if a goal was recorded and z < U then return the path to it, of cost z
+18  if U < ∞ then return "bound held";  return unsolvable
+```
+
+Hence, a node is dropped only if its $f$ exceeds $L$ strictly, so that a node of
+$f = L$ is expanded, and a goal selected lowers $z$ and $L$ instead of ending the
+search; it is counted among the expansions, but its successors are not
+generated. A successor of $f > L$ is stored in CLOSED without its entry, and it
+is pushed if a cheaper path brings it within $L$; with the keys rounded of
+`QuantizedOpenList` ([§3.5](03-data-structures.md#sec-3-5)) the comparisons
+with $L$ are made on the keys, which keeps more nodes and never fewer. With
+`goal_at_generation` ([§2.11](02-best-first.md#sec-2-11)) a goal generated
+within $L$ lowers $z$ as well, and line 4' gives way to line 4 above; the
+weight of [Chapter 6](06-bounded-suboptimal.md#ch-6) is refused (the
+constructors throw `std::invalid_argument`), and so are a negative tolerance and
+a bound that is not a number.
+
+We take an upper bound given without a path to mean that the caller has a path
+of cost $U$, or that no path of larger cost matters to it: the search returns a
+path only if it is cheaper than $U$ (by more than the slack of the real costs,
+[§2.8](02-best-first.md#sec-2-8)), and otherwise it ends with the status
+`bound_held`, an empty path and, in `bound`, the lower bound on $C^*$ that it
+has proven, i.e., $z$ if it has recorded a goal and $L$ otherwise. The next
+proposition says why these are the right answers.
+
+<a id="prop-2-36"></a>**Proposition 2.36** (The exhaustive termination).
+Let $h$ be consistent, let the exhaustive A$^*$ end without the node limit, and
+let $L_\infty$ be the value of $L$ at its end. (i) Each node $v$ with $g^*(v) +
+h(v) \le L_\infty$, reached from $s_0$ by a path of least cost whose inner nodes
+are not goals, is expanded, once, with $g(v) = g^*(v)$. (ii) If the search
+records a goal, then $z = C^*$, and if it records none, then $C^* > L_\infty$.
+(iii) The search returns a path if and only if $C^* < U$, and the path is then
+optimal; otherwise it ends with `bound_held` if $U < \infty$ and with
+`unsolvable` if no goal is reachable.
+
+*Proof.* (i) The value $L$ never grows, since $U$ is fixed and $z$ only
+decreases. Let $P$ be a path of least cost from $s_0$ to $v$ whose inner nodes
+are not goals. By consistency each node $u$ of $P$ has $g^*(u) + h(u) \le g^*(v)
++ h(v) \le L_\infty \le L$ at any time, so that lines 13 and 16 never withhold
+the entry of $u$ with $g(u) = g^*(u)$, and no node of $P$ before $v$ is a goal,
+which line 8 would not expand. Hence the invariant of [Lemma
+2.7](02-best-first.md#lem-2-7) holds for $v$, i.e., as long as $v$ is not closed
+with $g(v) = g^*(v)$, OPEN has a live entry of key at most $g^*(v) + h(v) \le
+L_\infty \le L$, and line 4 does not end the search; by [Theorem
+2.13](02-best-first.md#thm-2-13), whose proof does not depend on the entries
+withheld, $v$ is closed once, with $g^*(v)$. (ii) A goal $t$ is recorded with
+$g(t) \ge C^*$ ([Lemma 2.6](02-best-first.md#lem-2-6)) and $g(t) \le L$ at that
+time; if $z \le U$, then $L_\infty \ge z \ge C^*$, and if $z > U$, then $B = U$
+from the start and $z \le U + \epsilon = L_\infty$. In both cases $C^* \le
+L_\infty$, and the first goal of a path of least cost to a goal, of cost $C^*$
+since the costs are nonnegative, is recorded with $g = C^*$ by (i), whence $z =
+C^*$. The same argument proves that if $C^* \le L_\infty$ a goal is recorded,
+which is the second claim. (iii) If $C^* < U$, then $L_\infty \ge \min\{U, z\}
+\ge C^*$, a goal is recorded by (ii), with $z = C^*$, and line 17 returns its
+path, of cost $z$ by [Lemma 2.6](02-best-first.md#lem-2-6); if $C^* \ge U$, line
+17 does not return, since $z \ge C^* \ge U$. $\square$
+
+We remark that the hypothesis of (i) on the inner nodes is needed only because a
+goal is not expanded, and that with $U = \infty$ and without
+`goal_at_generation` the keys of the selected entries are nondecreasing
+([Theorem 2.13](02-best-first.md#thm-2-13)), the first goal selected has key
+$C^*$, and $L = L_\infty$ from then on; hence, every node expanded has $g^* + h
+\le L_\infty$, and with (i) the nodes expanded are exactly those of $g^* + h \le
+(1 + \epsilon_r) C^* + \epsilon_a$ when no goal is inside an optimal path. On
+the contrary, `BatchAStar` with $K > 1$ may expand, in the batch of the first
+goal, nodes of larger $f$, as in [§6.7](06-bounded-suboptimal.md#sec-6-7).
+
+### The canonical parent
+
+An `OrderedDomain` gives a key `order( s )` of a totally ordered type, the same
+for the same state at every call. When an edge $(u, v)$ reaches $v$ with $g(u)
++ c(u, v) = g(v)$, i.e., with neither of the two cheaper than the other
+([§2.8](02-best-first.md#sec-2-8)), the searches make $u$ the parent of $v$ if
+`order( u )` is smaller than the order of the parent of $v$, and they do not
+reopen $v$ if it is closed; among the goals of the same $g$, they keep the one
+of the smaller order. The edges of cost 0 must not close a cycle, which the
+parents would then follow, and a domain without `order()` keeps the first
+parent of the least $g$, as before. `HDAStar` ([Chapter
+9](09-hash-distributed.md#ch-9)) makes the same choice on the owner of $v$, when
+the message of $(u, v)$ arrives.
+
+<a id="cor-2-37"></a>**Corollary 2.37** (The canonical path). Under the
+hypotheses of [Proposition 2.36](#prop-2-36), let the domain be an
+`OrderedDomain`, no goal be an inner node of a path of least cost, and $C^* <
+U$. Then the path returned by the exhaustive `AStar`, and by the exhaustive
+`BatchAStar` for any $K$, is the canonical one, i.e., the path from $s_0$ to the
+goal of least order among those of cost $C^*$ in which the predecessor of each
+node $v$ is the one of least order among the states $u$ with $g^*(u) + c(u, v)
+= g^*(v)$; it does not depend on the order of the expansions.
+
+*Proof.* Let $v$ be a node of the canonical path and $u$ a predecessor with
+$g^*(u) + c(u, v) = g^*(v)$. By consistency $g^*(u) + h(u) \le g^*(v) + h(v) \le
+C^* \le L_\infty$, and by [Proposition 2.36](#prop-2-36) (i) $u$ is expanded
+with $g(u) = g^*(u)$, while $g(v)$ never goes below $g^*(v)$ ([Lemma
+2.6](02-best-first.md#lem-2-6)). Hence, the last time that $g(v)$ decreases it
+reaches $g^*(v)$, and every such $u$ is compared with the parent of $v$ at its
+expansion, before or after that time: the parent left is the $u$ of least
+order. The goals of cost $C^*$ are all selected by (i), and the one of least
+order is kept. $\square$
+
+### The budget and the worker
+
+A `BudgetDomain` takes, in its variant of `for_each_successor`, the budget $b =
+L - g(s)$ of the expansion of $s$, on $c(s, t) + h(t)$, i.e., on $f(t) - g(s)$:
+it may skip a successor $t$ of $c(s, t) + h(t) > b$, strictly, and stop early
+the work that would produce only such successors, but it must give every
+successor within the budget. The budget is infinite (the largest value of the
+cost type) unless the search is exhaustive and $B$ is finite, and with real
+costs it is widened by the slack of $L$. The successors skipped are exactly
+those that Algorithm 2.8 would store without their entry, since $L$ only
+decreases; such a successor that a cheaper path reaches later is generated by
+that path, and therefore the expansions of the search, in their order, are
+those without the budget. A `WorkerDomain` takes in its variant the index $w$ of
+the worker that expands $s$: 0 in the sequential searches, and in $[0, p)$ in a
+search of $p$ workers, two calls with the same index never overlapping, so that
+the domain can keep a scratch space per worker. `AStar`, `BatchAStar`,
+`HDAStar`, SafePBNF, SPA$^*$, TDS, PA*SE and the parallel greedy searches pass
+it; a domain with both variants and also the joint one, a `WorkerBudgetDomain`,
+gets both, and one without the joint variant gets the worker only. The variants
+are called by the function template `for_each_child` with the worker and the
+budget, for a domain that is not an `OperatorDomain` and whose pruning
+([§16.3](16-planning.md#sec-16-3)) does not apply to $s$; otherwise the search
+expands as before.
+
+### The dominance
+
+A `DominatingDomain` lists, by `dominators( s , out )`, the states that may
+dominate $s$, in an order that depends on $s$ alone. When `AStar` selects $s$
+at line 5 (and `BatchAStar` when it takes $s$ from OPEN into a batch), the
+candidates are looked up in CLOSED in that order, and $s$ is dropped (closed and
+not expanded, counted in `dominated` of `SearchStats`) if one of them is stored
+with a $g$ not larger than $g(s)$ and has not been dropped itself; a candidate
+equal to $s$ is ignored. The relation is the contract of the domain, as that of
+a `TreeOperatorDomain` ([§1.5](01-introduction.md#sec-1-5)), and the next
+proposition gives a condition under which it is sound. The sequential B&B of
+[Chapter 13](13-branch-and-bound.md#ch-13) has the same notion on its nodes
+(`DominatingBranchAndBound`), which it groups by a key and compares in pairs,
+since a B&B has no CLOSED in which to look a state up.
+
+<a id="prop-2-38"></a>**Proposition 2.38** (The dominance keeps the
+optimality). Let $h$ be admissible, let a rank $r$ of the states grow strictly
+along every edge, and let each candidate $a$ of each state $s$ have $r(a) =
+r(s)$ and $h^*(a) \le h^*(s)$, which holds if every path from $s$ to a goal has
+a counterpart from $a$ to a goal of no larger cost. Then A$^*$ with the
+dominance returns a path of cost $C^*$ whenever a goal is reachable, and so does
+the exhaustive A$^*$ when $C^* < U$.
+
+*Proof.* We first show that each dropped node $s$ has, at any time, a node $b$
+that is stored, not dropped, of rank $r(s)$, with $g(b) \le g(s)$ and $h^*(b)
+\le h^*(s)$. When $s$ is dropped, its candidate $a$ has these properties; if
+later $a$ is dropped, by the candidate $a'$, then $a'$ has them for $a$, and
+hence for $s$, since the three relations compose; a decrease of $g(b)$ keeps
+them, and $s$ stops being dropped only if a cheaper path reopens it. Now, as
+long as the search has not selected a goal of cost $C^*$, let $x$ be a stored
+node, not dropped, with $g(x) + h^*(x) = C^*$, of largest rank (the root, with
+$g = 0$, is one such node unless it is dropped, in which case its $b$ is). If
+$x$ were closed, i.e., expanded with its current $g$, the successor $y$ of $x$
+on a path of least cost from $x$ to a goal would have been generated with $g(y)
+\le g(x) + c(x, y)$, whence $g(y) + h^*(y) = C^*$ and $r(y) > r(x)$; then $y$,
+if not dropped, or its node $b$, if dropped, would contradict the choice of $x$.
+Hence $x$ is not closed, and it has in OPEN a live entry of key $g(x) + h(x) \le
+C^*$ (an entry withheld by Algorithm 2.8 has key larger than $L \ge C^*$).
+Therefore, the search neither empties OPEN nor selects a goal of cost larger
+than $C^*$ before one of cost $C^*$, nor, when exhaustive, ends at line 4 with
+$C^* \le L$. $\square$
+
+The rank is what excludes a dominator from the paths of $s$ to the goals: on a
+domain where $a$ dominates $s$ and an edge of cost 0 leads from $a$ to $s$, the
+two would be dropped in turn and the goal lost. The layered graphs, whose rank
+is the depth, and the graphs whose states carry a strictly increasing time or a
+resource consumed at every move, are the typical cases. The dominance and the
+canonical parent are independent, and a domain with both gets a path of cost
+$C^*$ that need not be the canonical one, since a dropped state is no longer a
+parent.
+
+### The batches on an Executor
+
+`BatchAStar` ([§6.7](06-bounded-suboptimal.md#sec-6-7)) takes an `Executor` of
+ADS by `set_executor( ex )`, and the function `batch_astar( domain , options ,
+ex )` passes it; the executor belongs to the caller, and it can serve any
+number of searches, none of which starts a thread. With $p$ the
+`concurrency()` of the executor, i.e., the caller and $p - 1$ threads, the
+successors of the nodes of a batch that are not goals are generated at once by
+at most $p$ workers, each with its index in $[0, p)$; then, in the order of the
+batch, the goals are recorded and the successors merged into CLOSED, a node
+whose $g$, operator or budget an earlier node of the same batch has changed
+being generated again. The merge is therefore that of the search that generates
+the successors one node after the other, whatever $p$: the path, $z$ and the
+counters are those of the search without the executor, which is the search of
+[§6.7](06-bounded-suboptimal.md#sec-6-7) when the executor is null. Of course,
+the domain must allow concurrent calls of its expansion, one per worker index,
+and a pruning that adapts to the states it has seen (the switch-off of
+[§16.3](16-planning.md#sec-16-3)) may decide differently with $p$.
+
+The test `exhaustive` builds a layered graph of 6 layers of 8 states with many
+paths of least cost, whose states 2k and 2k + 1 of a layer are twins, with the
+same edges at the same costs, and counts the subproblems that its expansions
+solve. On 4 seeds it checks that the exhaustive `AStar`, with the ties of $f$
+broken towards the larger or the smaller $g$, and `BatchAStar` with $K = 1$, 3
+and 16 return the canonical path computed by a dynamic program, that `AStar`
+expands exactly the states of $g^* + h \le C^* + \epsilon$ for $\epsilon =
+0.5$, 1 and 2, and with $\epsilon_r = 0.2$, and that an upper bound $U = C^*
+- 1$, $C^*$ and $C^* + 1$ gives `bound_held`, `bound_held` and the canonical
+path. It also checks that the budget solves fewer subproblems with the same
+path and the same expansions, that the twins as dominators give the optimum
+with fewer expansions, in `AStar` and `BatchAStar`, exhaustive or not, that the
+worker passed is 0 in `AStar` and below $p$ in `BatchAStar` and `HDAStar`, never
+the same index twice at once, that `BatchAStar` on 1, 2, 4 and 8 threads returns
+the path, the cost and the counters of the search without the executor, and that
+one executor of 4 threads serves 1000 short searches with the results of the
+sequential ones.
+
 ## 2.17 Benchmark {#sec-2-17}
 
 In the benchmark of this chapter we run the sequential A$^*$ on the 100
@@ -2309,8 +2588,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:291`][AStar.h:291]) and read before it
-returns ([`AStar.h:481`][AStar.h:481]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:509`][AStar.h:509]) and read before it
+returns ([`AStar.h:787`][AStar.h:787]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2572,17 +2851,17 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L243
-[AStar.h:279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L279
-[AStar.h:291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L291
-[AStar.h:481]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L481
-[AStar.h:525]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L525
+[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L458
+[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L497
+[AStar.h:509]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L509
+[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L787
+[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L831
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1204
-[Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
-[Domain.h:460]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L460
+[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1329
+[Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
+[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
@@ -2595,9 +2874,9 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L192
-[Solution.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L227
-[Solution.h:92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L92
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L199
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L234
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L96
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391

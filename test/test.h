@@ -1399,6 +1399,9 @@ void test_cost_partition( const std::string & );
 // [see cartesian.cpp]
 void test_cartesian( const std::string & );
 
+// [see exhaustive.cpp]
+void test_exhaustive( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

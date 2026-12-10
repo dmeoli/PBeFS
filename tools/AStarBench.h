@@ -394,7 +394,7 @@ inline void print( const std::string & instance , const S & s )
   return;
  const auto & st = s.stats;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "disk_limit" };
+                           "disk_limit" , "bound_held" };
  std::cout.precision( 12 );
  std::cout << opt[ "domain" ] << ',' << instance << ',' << opt[ "algo" ]
            << ',' << opt[ "runtime" ] << ',' << opt[ "dist" ] << ','

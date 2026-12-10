@@ -115,7 +115,7 @@ TESTSRC = $(DIR)/test.cpp $(DIR)/search.cpp $(DIR)/files.cpp \
           $(DIR)/distributions.cpp $(DIR)/manual.cpp $(DIR)/moa.cpp \
           $(DIR)/oversubscribed.cpp \
           $(DIR)/incbnb.cpp $(DIR)/observer.cpp $(DIR)/costpartition.cpp \
-          $(DIR)/cartesian.cpp \
+          $(DIR)/cartesian.cpp $(DIR)/exhaustive.cpp \
           $(if $(PBeFSSYLDEF),$(DIR)/symbolic.cpp)
 
 # one object per source, in obj-test (obj-test-mpi for the tester with

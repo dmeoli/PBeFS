@@ -49,6 +49,28 @@
  * another Domain, the h given by for_each_successor is used, and the search
  * differs from A* only by the order of the expansions.
  *
+ * With an Executor [see BatchAStar::set_executor()], the successors of the
+ * nodes of a batch that are not goals are generated at once by
+ * \f$ p \f$ workers, the caller among them, p being the concurrency() of
+ * the Executor (at most the size of the batch), each with its index in
+ * \f$ [ 0 , p ) \f$ [see WorkerDomain]; lines 7 to 12 then run in the order
+ * of the batch, and a node whose g, operator or budget an earlier node of
+ * the batch has changed is generated again, so that the search, its path,
+ * z and its counters are those of the search without the Executor,
+ * whatever p. The Domain must allow concurrent calls of its expansion (one
+ * per worker index), and a pruning that adapts to the states it has seen
+ * [see PruningSwitchOff] may decide differently. The Executor belongs to
+ * the caller, who can reuse it for any number of searches: no thread is
+ * started by a search.
+ *
+ * The exhaustive termination, the canonical parent of an OrderedDomain, the
+ * dominance of a DominatingDomain and the budget of a BudgetDomain are
+ * those of AStar [see AStar.h]: with the exhaustive termination, line 3
+ * reads "while OPEN has a node of \f$ f \leq L \f$" and line 14 pushes the
+ * nodes of \f$ f \leq L \f$, \f$ L = \min\{ U , z \} + \epsilon \f$, so
+ * that a node of f equal to L is expanded too; the dominance drops a node
+ * at line 4, when it is taken from OPEN.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -67,9 +89,15 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
+#include <atomic>
+
 #include <cmath>
 
 #include <cstdint>
+
+#include <stdexcept>
 
 #include <span>
 
@@ -115,7 +143,8 @@ template< Domain D ,
           class Open = std::conditional_t<
            std::is_integral_v< cost_t< D > > ,
            BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+           HeapOpenList< Node< state_t< D > , cost_t< D > > > > ,
+          ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class BatchAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -131,7 +160,9 @@ class BatchAStar {
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
- /// constructor, taking the Domain (which must outlive the BatchAStar)
+ /// constructor, taking the Domain (which must outlive the BatchAStar);
+ /// throws std::invalid_argument if the options ask for the exhaustive
+ /// termination with a weight other than 1 [see TieGapLimit]
 
  explicit BatchAStar( const D & domain , const BatchOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {
@@ -139,7 +170,18 @@ class BatchAStar {
    f_options.batch = 1;
   if( ! ( f_options.weight >= 1 ) )
    f_options.weight = 1;
+  if( TieGapLimit< Cost >( f_options , "BatchAStar" ).on() &&
+      ( f_options.weight != 1 ) )
+   throw( std::invalid_argument( "BatchAStar: the exhaustive search takes "
+                                 "the weight 1" ) );
   }
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the Executor on which the expansions of a batch run, which must
+ /// outlive the searches; nullptr (the default) expands them one after the
+ /// other on the calling thread
+
+ void set_executor( Executor * ex ) noexcept { f_ex = ex; }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -155,9 +197,11 @@ class BatchAStar {
                                                f_options.expected_nodes )
                             : 1024 );
   Open open;
-  std::vector< NodeT * > batch , fresh , push;
-  std::vector< State > states;
+  std::vector< NodeT * > batch , work , fresh , push;
+  std::vector< State > states , doms;
   std::vector< Cost > hs;
+  std::vector< std::vector< Kid > > kids;  // the successors of work
+  std::vector< Snap > snap;                // g and op when generated
 
   const State s0 = f_domain.initial_state();
   NodeT * root = pool.allocate();
@@ -170,68 +214,166 @@ class BatchAStar {
 
   NodeT * goal = nullptr;
   Cost z = infinite_cost< Cost >();
+  TieGapLimit< Cost > lim( f_options , "BatchAStar" );
+  const bool exh = lim.on();               // the exhaustive termination
+  // true if the goal n, of cost g, is better than goal
+  const auto better_goal = [ & ]( const NodeT * n ) {
+   if( ! goal )
+    return( true );
+   if( exh ? cheaper( n->g , goal->g ) : ( n->g < goal->g ) )
+    return( true );
+   if constexpr( OrderedDomain< D > )
+    return( detail::same_cost( n->g , goal->g ) &&
+            ( f_domain.order( n->state ) < f_domain.order( goal->state ) ) );
+   else
+    return( false );
+   };
+  // the successors of n by the worker wk, in out, with g and op recorded
+  const auto generate = [ & ]( NodeT * n , std::size_t wk ,
+                               std::vector< Kid > & out , Snap & sn ) {
+   out.clear();
+   sn = Snap{ n->g , budget( lim , n ) , n->op };
+   // the Domain computes the h of the successors from the true one
+   const Cost hn = ( f_options.weight == 1 ) || BatchHeuristicDomain< D >
+                   ? n->h : Cost( f_domain.heuristic( n->state ) );
+   const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
+                           std::uint8_t op ) {
+    out.push_back( Kid{ t , c , ht , op } );
+    };
+   if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                 BudgetDomain< D > )
+    for_each_child( f_domain , n->state , hn , n->op , WorkerIndex{ wk } ,
+                    SuccessorBudget< Cost >{ sn.b } , kid );
+   else {
+    static_cast< void >( wk );
+    for_each_child( f_domain , n->state , hn , n->op , kid );
+    }
+   };
+  // the successors of n merged into CLOSED, in their order
+  const auto merge = [ & ]( NodeT * n , const std::vector< Kid > & v ) {
+   for( const Kid & k : v ) {
+    ++st.generated;
+    const Cost g = n->g + k.c;
+    auto [ m , isnew ] = table.find_or_insert( k.s , f_domain.hash( k.s ) ,
+                                               [ & ] {
+     NodeT * x = pool.allocate();
+     *x = NodeT{ k.s , g , k.h , n , false , false , k.op };
+     return( x );
+     } );
+    push.push_back( m );
+    if( isnew ) {
+     fresh.push_back( m );
+     continue;
+     }
+    if( ! cheaper( g , m->g ) ) {
+     push.pop_back();
+     // a path of the same g: the parent of the smaller order, and a
+     // closed node is not reopened
+     if constexpr( OrderedDomain< D > )
+      if( detail::same_cost( g , m->g ) &&
+          detail::better_parent( f_domain , *m ,
+                                 f_domain.order( n->state ) ) ) {
+       m->parent = n;
+       m->op = k.op;
+       }
+     ++st.duplicates;
+     continue;
+     }
+    m->g = g;
+    m->parent = n;
+    m->op = k.op;
+    m->closed = false;
+    }
+   };
+
   for( ;; ) {
    batch.clear();                                       // line 4
    while( batch.size() < f_options.batch ) {
     while( ! open.empty() && open.top().stale() )
      open.pop();
-    if( open.empty() || ( open.top_f() >= z ) )
+    if( open.empty() || ( exh ? lim.template beyond< Open >( open.top_f() )
+                              : ( open.top_f() >= z ) ) )
      break;
     NodeT * n = open.pop().node;
+    if constexpr( DominatingDomain< D > )
+     if( detail::dominated( f_domain , table , n->state , n->g , doms ) ) {
+      n->closed = true;  // dropped: closed and not expanded
+      ++st.dominated;
+      continue;
+      }
     n->closed = true;
     batch.push_back( n );
     }
    if( batch.empty() )                                  // line 3
     break;
 
+   // with an Executor, the successors of the nodes of the batch that
+   // are not goals are generated at once, by p workers, the caller among
+   // them; then, in the order of the batch, the goals are recorded and the
+   // successors merged, a node being generated again if its g, its
+   // operator or its budget has changed since, so that the search is the
+   // one that generates them one after the other, whatever p
+   const bool par = f_ex && ( batch.size() > 1 );
+   if( par ) {
+    work.clear();
+    for( NodeT * n : batch )
+     if( ! f_domain.is_goal( n->state ) )
+      work.push_back( n );
+    if( kids.size() < batch.size() ) {
+     kids.resize( batch.size() );
+     snap.resize( batch.size() );
+     }
+    const std::size_t p = std::min( std::size_t( f_ex->concurrency() ) ,
+                                    work.size() );
+    std::atomic< std::size_t > next{ 0 };
+    if( p > 0 )
+     f_ex->run( p , [ & ]( std::size_t wk ) {
+      for( std::size_t i ; ( i = next.fetch_add( 1 ,
+                                  std::memory_order_relaxed ) ) <
+                           work.size() ; )
+       generate( work[ i ] , wk , kids[ i ] , snap[ i ] );
+      } );
+    }
+   else
+    if( kids.empty() ) {
+     kids.resize( 1 );
+     snap.resize( 1 );
+     }
+
    fresh.clear();                                       // lines 5 to 12
    push.clear();
+   std::size_t j = 0;                      // the next node of work
    for( NodeT * n : batch ) {
     ++st.expanded;
     if( n->expanded )
      ++st.reexpanded;
     n->expanded = true;
     if( f_domain.is_goal( n->state ) ) {
-     if( n->g < z ) {
+     if( better_goal( n ) ) {
       z = n->g;
       goal = n;
+      if( exh )
+       lim.set_incumbent( n->g );
       }
      continue;
      }
-    // the Domain computes the h of the successors from the true one
-    const Cost hn = ( f_options.weight == 1 ) || BatchHeuristicDomain< D >
-                    ? n->h : Cost( f_domain.heuristic( n->state ) );
-    for_each_child( f_domain , n->state , hn , n->op ,
-                    [ & ]( const State & t , Cost c , Cost ht ,
-                           std::uint8_t op ) {
-     ++st.generated;
-     const Cost g = n->g + c;
-     auto [ m , isnew ] = table.find_or_insert( t , f_domain.hash( t ) ,
-                                                [ & ] {
-      NodeT * x = pool.allocate();
-      *x = NodeT{ t , g , ht , n , false , false , op };
-      return( x );
-      } );
-     push.push_back( m );
-     if( isnew ) {
-      fresh.push_back( m );
-      return;
-      }
-     if( ! cheaper( g , m->g ) ) {
-      push.pop_back();
-      ++st.duplicates;
-      return;
-      }
-     m->g = g;
-     m->parent = n;
-     m->op = op;
-     m->closed = false;
-     } );
+    if( par ) {
+     const Snap & sn = snap[ j ];
+     if( ( sn.g != n->g ) || ( sn.op != n->op ) ||
+         ( sn.b != budget( lim , n ) ) )
+      generate( n , 0 , kids[ j ] , snap[ j ] );
+     merge( n , kids[ j++ ] );
+     }
+    else {
+     generate( n , 0 , kids[ 0 ] , snap[ 0 ] );
+     merge( n , kids[ 0 ] );
+     }
     }
 
    heuristics( fresh , states , hs );                   // line 13
    for( NodeT * m : push )               // line 14, in the order of A*
-    if( m->g + m->h < z )
+    if( exh ? ! lim.template beyond< Open >( Cost( m->g + m->h ) )
+            : ( m->g + m->h < z ) )
      open.push( m );
 
    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
@@ -241,9 +383,19 @@ class BatchAStar {
    }
 
   if( ( sol.status != Status::node_limit ) && goal ) {
-   sol.status = Status::solved;
-   sol.cost = goal->g;
-   sol.path = trace_path( goal );
+   if( ( ! exh ) || ( ! lim.bounded() ) ||
+       cheaper( double( goal->g ) , lim.upper_bound() ) ) {
+    sol.status = Status::solved;
+    sol.cost = goal->g;
+    if( exh )
+     sol.bound = goal->g;
+    sol.path = trace_path( goal );
+    }
+   }
+  if( exh && ( sol.status != Status::node_limit ) &&
+      ( sol.status != Status::solved ) && lim.bounded() ) {
+   sol.status = Status::bound_held;
+   sol.bound = goal ? goal->g : lim.limit_cost();
    }
 
   st.stored = pool.size();
@@ -256,6 +408,34 @@ class BatchAStar {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
+
+ /// a successor: its state, the cost of its edge, its h, its operator
+ struct Kid {
+  State s;
+  Cost c;
+  Cost h;
+  std::uint8_t op;
+  };
+
+ /// the g, the budget and the operator of a node when its successors were
+ /// generated
+ struct Snap {
+  Cost g{};
+  Cost b{};
+  std::uint8_t op = no_op;
+  };
+
+ /// the budget of the expansion of n, if D takes one [see BudgetDomain]
+ [[nodiscard]] static Cost budget( const TieGapLimit< Cost > & lim ,
+                                   const NodeT * n ) noexcept {
+  if constexpr( WorkerBudgetDomain< D > || BudgetDomain< D > )
+   return( lim.budget( n->g ).value );
+  else {
+   static_cast< void >( lim );
+   static_cast< void >( n );
+   return( Cost( 0 ) );
+   }
+  }
 
  /// \f$ w h \f$, rounded down with integer costs
  [[nodiscard]] Cost inflate( Cost h ) const {
@@ -305,6 +485,7 @@ class BatchAStar {
 
  const D & f_domain;                                 ///< the Domain
  BatchOptions f_options;                             ///< the options
+ Executor * f_ex = nullptr;                          ///< given, or nullptr
 
  };  // end( class( BatchAStar ) )
 
@@ -313,11 +494,18 @@ class BatchAStar {
 /*--------------------------------------------------------------------------*/
 /// searches a Domain with the batch weighted A*
 
-template< Domain D >
+template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] Solution< state_t< D > , cost_t< D > > batch_astar(
- const D & domain , const BatchOptions & options = {} )
+ const D & domain , const BatchOptions & options = {} ,
+ Executor * ex = nullptr )
 {
- return( BatchAStar< D >( domain , options ).solve() );
+ using Open = std::conditional_t<
+  std::is_integral_v< cost_t< D > > ,
+  BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
+  HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
+ BatchAStar< D , Open , Executor > b( domain , options );
+ b.set_executor( ex );
+ return( b.solve() );
  }
 
 /*--------------------------------------------------------------------------*/

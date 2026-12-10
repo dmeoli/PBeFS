@@ -107,7 +107,7 @@ edge between them, as condition (i) of Definition 11.1
 requires.](../figures/safepbnf-abstraction.svg){#fig-11-1}
 
 In the library, a `Domain` provides an abstraction by modeling the concept
-`NBlockDomain` ([`Domain.h:385`][Domain.h:385]), i.e., by three members:
+`NBlockDomain` ([`Domain.h:411`][Domain.h:411]), i.e., by three members:
 `num_nblocks()`, the number $N$ of nblocks; `nblock( s )`, the nblock
 $\phi(s) \in \{0, \ldots, N - 1\}$ of a state; and
 `for_each_nblock_successor( b , f )`, which calls `f(a)` for each
@@ -1356,7 +1356,7 @@ First, the successors are generated (without the move back to the parent, in a
 table computed and prefetched, i.e., requested from memory without waiting for
 it. In the second phase the lookups follow, and therefore the cache misses of
 the tables overlap. Lines 9 to 12 of Algorithm 11.1 are thus the following
-(`expand` and `insert`, [`SafePBNF.h:780-859`][SafePBNF.h:780-859]).
+(`expand` and `insert`, [`SafePBNF.h:780-860`][SafePBNF.h:780-860]).
 
 **Algorithm 11.6** (Safe PBNF: the expansion of $u$, in the nblock $b$
 held by the worker, with no lock but that of the incumbent).
@@ -1391,7 +1391,7 @@ where pruning by a past value of $z$ is shown to be sound). The insertion into
 a neighboring nblock lowers its published value with a relaxed atomic store at
 line 96, which is safe since only the worker that holds the scope writes it (a
 reader may see a "stale" value, as discussed below). Each worker allocates its
-nodes from a private arena (`f_pool`, [`SafePBNF.h:906`][SafePBNF.h:906]),
+nodes from a private arena (`f_pool`, [`SafePBNF.h:907`][SafePBNF.h:907]),
 whose nodes are never moved; hence, the parent pointers that cross the workers
 stay valid until the end, and they are followed only after all the workers have
 returned. The worker object is aligned to a cache line
@@ -1641,7 +1641,7 @@ called under the lock of the graph, as SETHOT does?
 
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L385
+[Domain.h:411]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L411
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Grid.h:747-773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L747-L773
 [NBlockMap.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h
@@ -1665,9 +1665,9 @@ called under the lock of the graph, as SETHOT does?
 [SafePBNF.h:678-685]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L678-L685
 [SafePBNF.h:703-704]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L703-L704
 [SafePBNF.h:713-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L713-L805
-[SafePBNF.h:780-859]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L780-L859
+[SafePBNF.h:780-860]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L780-L860
 [SafePBNF.h:781-782]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L781-L782
-[SafePBNF.h:906]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L906
+[SafePBNF.h:907]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L907
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:550-586]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L550-L586
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h

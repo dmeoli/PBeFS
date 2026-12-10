@@ -243,7 +243,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:332-362`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:266-269`][AStar.h:266-269]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:481-487`][AStar.h:481-487]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -461,7 +461,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:326-340`][AStar.h:326-340]). The pseudocode is that
+([`AStar.h:569-583`][AStar.h:569-583]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -1274,14 +1274,18 @@ call. It orders OPEN by $g + w h$ (written there $\lambda g + h$, i.e., $w = 1
 ```
 
 ```cpp
-template< Domain D , class Open = /* buckets or heap, as AStar */ >
+template< Domain D , class Open = /* buckets or heap, as AStar */ ,
+          ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class BatchAStar {
  public:
   explicit BatchAStar( const D & domain , const BatchOptions & options = {} );
+  void set_executor( Executor * ex ) noexcept;
   [[nodiscard]] SolutionT solve( void ) const;
   };
-template< Domain D > [[nodiscard]] Solution< state_t< D > , cost_t< D > >
- batch_astar( const D & domain , const BatchOptions & options = {} );
+template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+[[nodiscard]] Solution< state_t< D > , cost_t< D > >
+ batch_astar( const D & domain , const BatchOptions & options = {} ,
+              Executor * ex = nullptr );
 ```
 
 A `batch` of 0 is taken as 1, and a weight below 1 as 1. The heuristic is
@@ -1352,6 +1356,14 @@ optimal cost, and (iii) that $K = 64$ with $w = 2$ stays within $2 C^*$; also,
 on a domain of the test that models `BatchHeuristicDomain`, we check that the
 heuristic is computed exactly once per state stored, in at most one call per 32
 expansions with $K = 64$.
+
+Since the next release, the expansions of a batch run on the threads of an
+`Executor` of ADS when one is given (`set_executor()`, or the last argument of
+`batch_astar`), with the path, $z$ and the counters of the search without it,
+and the search takes the exhaustive termination, the canonical parent, the
+budget and the dominance of [§2.16](02-best-first.md#sec-2-16), which also
+states the conditions under which they keep the result of [Proposition
+6.18](#prop-6-18).
 
 ## 6.8 Incremental search {#sec-6-8}
 
@@ -2738,8 +2750,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:266-269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L266-L269
-[AStar.h:326-340]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L326-L340
+[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L481-L487
+[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L569-L583
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h

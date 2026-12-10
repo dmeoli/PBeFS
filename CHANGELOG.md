@@ -9,6 +9,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The exhaustive termination of AStar and BatchAStar, for the graphs whose
+  expansions are expensive: SearchOptions::tie_gap_abs, tie_gap_rel and
+  upper_bound (0, 0 and infinity, the search as it was), with B the least of
+  the upper bound U and of the best goal found so far and the tolerance
+  tie_gap_abs + tie_gap_rel |B|, expand every node of f within B plus the
+  tolerance, drop only the nodes beyond it (TieGapLimit), and return a path
+  only if it is cheaper than U, ending otherwise with the new
+  Status::bound_held and the lower bound proven. Proposition 2.36 of the
+  manual proves the answers, in the new section 2.16 (the benchmark, the
+  notes and the exercises of chapter 2 are now 2.17 to 2.19).
+
+- The concepts OrderedDomain (order( s ), the parent of the smaller order
+  among those of the same g, also on the owner in HDAStar, so that the
+  exhaustive search returns the canonical path whatever the order of the
+  expansions, Corollary 2.37), DominatingDomain (dominators( s , out ), a
+  state dropped at its selection when a candidate is stored with g not
+  larger, counted in SearchStats::dominated, Proposition 2.38), BudgetDomain,
+  WorkerDomain and WorkerBudgetDomain (the variants of for_each_successor()
+  that take a SuccessorBudget on c + h, i.e., on f - g( s ), and the
+  WorkerIndex of the worker), and the overloads of for_each_child() that call
+  them. AStar passes the worker 0 and the budget, BatchAStar and HDAStar the
+  index of their worker, and SafePBNF, SPAStar, TDS, PASE and the parallel
+  GBFS pass theirs.
+
+- BatchAStar runs the expansions of a batch on an ADS Executor of the caller
+  (set_executor(), or the last argument of batch_astar()), the caller among
+  the p threads, and merges the successors in the order of the batch, a node
+  changed by an earlier one of the same batch being generated again: the path,
+  z and the counters are those of the sequential search for every p, and one
+  executor serves any number of searches. The new case exhaustive of the
+  tester checks the five additions on a layered graph of many optimal paths.
+
 - DeadEndPruningDomain< D > forwards operator_type, pruning(),
   applicable_operators(), for_each_successor_of() and stored_cost_type of D,
   and consistent_heuristic(): on a PruningDomain such as the planning domain

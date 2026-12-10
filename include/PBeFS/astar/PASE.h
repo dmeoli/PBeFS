@@ -520,7 +520,7 @@ class PASE {
     if constexpr( observes< Observer > )
      f_obs.on_expand( f_id , st , g , h , f_a.key( s ) );
     succ.clear();
-    for_each_child( f_a.f_domain , st , h , op ,
+    for_each_child( f_a.f_domain , st , h , op , WorkerIndex{ f_id } ,
                     [ & ]( const State & t , Cost c , Cost ht ,
                            std::uint8_t ot ) {
      succ.emplace_back( t , g + c , ht , f_a.f_domain.hash( t ) , ot );

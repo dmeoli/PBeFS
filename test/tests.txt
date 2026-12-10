@@ -24,6 +24,7 @@ grid                -         random grids with 4 and 8 moves, against Dijkstra
 idastar             -         IDA* against A* and the exact distances
 bfs                 -         breadth-first search and cost-bounded DFS
 batch               -         the batch weighted A*, heuristic in batches
+exhaustive          -         canonical parent, tolerance, budget, dominance
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
 pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off

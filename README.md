@@ -306,6 +306,18 @@ accelerator wants. A goal does not stop the search before each node of smaller
 $f$ has been expanded; thus, with $w = 1$ the path is optimal for any $K$, and
 with $K = 1$ the search is A* with the heuristic $w h$.
 
+For the graphs whose expansions are expensive, both A* and the batch A* take an
+upper bound $U$ and a tolerance (`SearchOptions::upper_bound`, `tie_gap_abs`
+and `tie_gap_rel`): with $B$ the least of $U$ and of the best goal found so far,
+the search expands every node of $f \le B + \epsilon$, drops only those beyond,
+and returns a path only if it is cheaper than $U$ (`Status::bound_held`
+otherwise). A domain may also give a canonical order of its states, by which the
+path returned does not depend on the order of the expansions, the candidate
+dominators of a state, a budget on the successors of an expansion, and the
+index of the worker that expands a state; the batch A* then runs the expansions
+of a batch on the threads of an executor of the caller, with the result of the
+sequential search whatever their number ([manual](https://dmeoli.github.io/PBeFS/manual/chapters/02-best-first.html#sec-2-16)).
+
 We now list the parallel searches, each with the reference for its correctness
 and its typical behavior.
 

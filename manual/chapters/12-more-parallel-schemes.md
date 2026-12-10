@@ -855,7 +855,7 @@ the stack is the pair of the node and of the $g$ with which it was pushed,
 and it is *stale* if the $g$ of the node has changed since (line 8,
 [`TDS.h:333-342`][TDS.h:333-342]). The entries of the table are nodes kept
 from an iteration to the next and marked with the iteration that last
-pushed them ([`TDS.h:390-415`][TDS.h:390-415]). The table therefore holds
+pushed them ([`TDS.h:391-416`][TDS.h:391-416]). The table therefore holds
 each state generated within the bounds, as the CLOSED list of A$^*$ does,
 and no subtree is searched twice in an iteration (the case of a table
 "large enough" in [[131]](Z-bibliography.md#ref-131), which does not
@@ -935,7 +935,7 @@ only decreases; along the chain, therefore, the $g$ of a parent at the end
 is at most the value with which it generated its child, and the chain is a
 path of cost at most $C^*$ whose nodes were all pushed in the iteration.
 Its cost is recomputed from the `Domain`, each edge being the cheapest
-between two consecutive states ([`TDS.h:433-446`][TDS.h:433-446]), which
+between two consecutive states ([`TDS.h:434-447`][TDS.h:434-447]), which
 can only lower it; hence, it is $C^*$. Finally, if no goal is reachable,
 TDS returns `unsolvable` only when an iteration prunes nothing ($\beta' =
 \infty$), which is right. $\square$
@@ -1016,7 +1016,7 @@ grid of $40 \times 30$ cells.
 
 ### The engineering
 
-A worker of TDS ([`TDS.h:288-427`][TDS.h:288-427]) keeps its part of the table
+A worker of TDS ([`TDS.h:288-428`][TDS.h:288-428]) keeps its part of the table
 (a table of nodes with open addressing), its arena of nodes and its stack, a
 vector of pairs (node, $g$). It polls its inbox, inserting each node received,
 and then pops and expands one entry of its stack, inserting the successors that
@@ -2208,7 +2208,7 @@ BTS and the order of the commits under the three executors.
 [PSDD.h:842]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L842
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
 [TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L197
-[TDS.h:288-427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L427
+[TDS.h:288-428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L428
 [TDS.h:333-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L333-L342
-[TDS.h:390-415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L390-L415
-[TDS.h:433-446]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L433-L446
+[TDS.h:391-416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L391-L416
+[TDS.h:434-447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L434-L447

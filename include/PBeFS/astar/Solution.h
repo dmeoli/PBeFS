@@ -28,6 +28,8 @@
 
 #include <cstdint>
 
+#include <limits>
+
 #include <vector>
 
 /*--------------------------------------------------------------------------*/
@@ -49,7 +51,9 @@ enum class Status {
  unsolvable ,   ///< OPEN emptied without reaching a goal
  node_limit ,   ///< the node limit was reached first; an anytime
                 ///< search keeps the best path found
- disk_limit     ///< the limit on the bytes on the disk was reached first
+ disk_limit ,   ///< the limit on the bytes on the disk was reached first
+ bound_held     ///< the exhaustive search found no path cheaper than
+                ///< SearchOptions::upper_bound [see AStar]
  };
 
 /*--------------------------------------------------------------------------*/
@@ -131,6 +135,9 @@ struct SearchStats {
  std::uint64_t sleeps = 0;        ///< waits of an idle worker on a
                                   ///< condition (SafePBNF) or an event
                                   ///< count (HDAStar), with no spinning
+ std::uint64_t dominated = 0;     ///< nodes dropped at their selection
+                                  ///< by a dominator [see
+                                  ///< DominatingDomain]
  double seconds = 0;              ///< wall-clock time of the search
  std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
  std::vector< std::uint64_t > stored_by;    ///< nodes stored by each worker
@@ -273,6 +280,28 @@ struct SearchOptions {
  /// the lazy A* of Tolpin et al. (IJCAI 2013), which does not evaluate
  /// the states left in OPEN at the end
  bool lazy_heuristic = false;
+
+ /// the absolute part \f$ \epsilon_a \f$ of the tolerance of the
+ /// exhaustive termination of AStar and BatchAStar: with
+ /// \f$ B = \min\{ U , z \} \f$, U being upper_bound and z the cost of the
+ /// best goal found so far, the search expands every node of
+ /// \f$ f \leq B + \epsilon \f$, with
+ /// \f$ \epsilon = \epsilon_a + \epsilon_r | B | \f$ (0 if B is infinite),
+ /// drops only the nodes of \f$ f > B + \epsilon \f$, strictly, and ends
+ /// when OPEN has no node of \f$ f \leq B + \epsilon \f$; the search is
+ /// exhaustive if one of tie_gap_abs, tie_gap_rel and upper_bound is not
+ /// at its default, which gives the termination of the search as it was
+ double tie_gap_abs = 0;
+
+ /// the relative part \f$ \epsilon_r \f$ of the tolerance [see
+ /// tie_gap_abs]
+ double tie_gap_rel = 0;
+
+ /// an upper bound U on the cost of the paths that matter, e.g., that of a
+ /// path the caller already has: the exhaustive search returns a path only
+ /// if it is cheaper than U, and otherwise ends with Status::bound_held
+ /// [see tie_gap_abs]
+ double upper_bound = std::numeric_limits< double >::infinity();
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]

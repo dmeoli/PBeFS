@@ -300,7 +300,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:92`][Solution.h:92]), which all the searches fill. They
+([`Solution.h:96`][Solution.h:96]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -417,10 +417,10 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:1204`][Domain.h:1204]). Its argument
+template `for_each_child` ([`Domain.h:1329`][Domain.h:1329]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
-`no_op` (the value 255, [`Domain.h:444`][Domain.h:444]) is the operator
+`no_op` (the value 255, [`Domain.h:470`][Domain.h:470]) is the operator
 of $s_0$, which no move generated. When the problem knows its operators
 (the refinement `OperatorDomain` of [§1.5](#sec-1-5)), the procedure
 passes to each successor its operator and skips the move back to the
@@ -456,7 +456,7 @@ over MPI.
 
 All the searches of the library are class or function templates over the
 problem, which is a type satisfying the C++20 concept `Domain` of
-[`Domain.h:273`][Domain.h:273] or one of its refinements. Since all the
+[`Domain.h:299`][Domain.h:299] or one of its refinements. Since all the
 calls are resolved at compile time, the inner loop of a search pays no
 virtual call, which is one of the choices of a "fast" implementation
 recommended by Burns et al. [[4]](Z-bibliography.md#ref-4). A refinement
@@ -468,7 +468,7 @@ that use them are drawn in [Figure 1.5](#fig-1-5).
 
 ### The concept Domain
 
-A type `D` is a `Domain` ([`Domain.h:273`][Domain.h:273]) if it has
+A type `D` is a `Domain` ([`Domain.h:299`][Domain.h:299]) if it has
 
 * a regular `state_type`, i.e., one that is copyable and compared with
   `==`, and an arithmetic `cost_type`, the type of $g$, $h$ and the edge
@@ -594,25 +594,25 @@ the states into *nblocks*, and PA$^*$SE ([Chapter
 pairwise heuristic proves independent. In the order of
 [Figure 1.5](#fig-1-5), the refinements are the following.
 
-* `FeatureDomain` ([`Domain.h:297`][Domain.h:297]) describes a state as a set
+* `FeatureDomain` ([`Domain.h:323`][Domain.h:323]) describes a state as a set
   of propositions taken from a universe of `num_features()` features, and
   `for_each_feature( s , f )` calls `f( i )` for each feature $i$ that
   holds in $s$; the Zobrist hashing of HDA$^*$[Z] needs no more than this
   [[2]](Z-bibliography.md#ref-2).
-* `IncrementalFeatureDomain` ([`Domain.h:313`][Domain.h:313]) also gives, by
+* `IncrementalFeatureDomain` ([`Domain.h:339`][Domain.h:339]) also gives, by
   `for_each_feature_change( s , t , f )`, the features that hold in
   exactly one of $s$ and its successor $t$; the Zobrist key of $t$ is then
   computed from that of $s$ in as many lookups as the features that the
   move changes ([Proposition 9.15](09-hash-distributed.md#prop-9-15)).
-* `AbstractFeatureDomain` ([`Domain.h:325`][Domain.h:325]) adds a projection
+* `AbstractFeatureDomain` ([`Domain.h:351`][Domain.h:351]) adds a projection
   `abstract_feature( i )` of the features onto `num_abstract_features()`
   abstract ones, the projection of the Abstract Zobrist hashing of
   HDA$^*$[AZ] [[5]](Z-bibliography.md#ref-5).
-* `AbstractStateDomain` ([`Domain.h:371`][Domain.h:371]) maps a state to an
+* `AbstractStateDomain` ([`Domain.h:397`][Domain.h:397]) maps a state to an
   abstract state, coded as an integer by `abstract_state( s )`, which AHDA$^*$
   uses to keep the successors of a state on the same worker
   [[3]](Z-bibliography.md#ref-3).
-* `NBlockDomain` ([`Domain.h:385`][Domain.h:385]) partitions the state space by
+* `NBlockDomain` ([`Domain.h:411`][Domain.h:411]) partitions the state space by
   an abstraction into `num_nblocks()` nblocks, `nblock( s )` being the
   nblock of $s$, and enumerates by `for_each_nblock_successor( b , f )` the
   abstract successors of the nblock $b$, i.e., its duplicate detection
@@ -620,15 +620,15 @@ pairwise heuristic proves independent. In the order of
   [[3]](Z-bibliography.md#ref-3); the two conditions that the
   abstraction must satisfy are those of
   [Definition 11.1](11-safepbnf.md#def-11-1).
-* `PairwiseDomain` ([`Domain.h:399`][Domain.h:399]) gives a heuristic
+* `PairwiseDomain` ([`Domain.h:425`][Domain.h:425]) gives a heuristic
   `pairwise_heuristic( s , t )` between any two states, which must be
   forward-backward consistent, as PA$^*$SE
   [[6]](Z-bibliography.md#ref-6) requires.
-* `OperatorDomain` ([`Domain.h:460`][Domain.h:460]) knows the operator by which
+* `OperatorDomain` ([`Domain.h:486`][Domain.h:486]) knows the operator by which
   a state was generated: its second `for_each_successor( s , h_s , op , f )`
   skips the successor reached by the inverse of `op`, and passes to `f` the
   operator of each successor ([Lemma 1.8](#lem-1-8)).
-* `PerfectHashDomain` ([`Domain.h:532`][Domain.h:532]) gives an injective map
+* `PerfectHashDomain` ([`Domain.h:558`][Domain.h:558]) gives an injective map
   `perfect_hash( s )` of the states into the integers, which the work
   distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
   reduces modulo $p$ (see [Chapter 3](03-data-structures.md#ch-3) for
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:1037`][Domain.h:1037]), which is an empty type when `D` is not
+([`Domain.h:1162`][Domain.h:1162]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -737,6 +737,11 @@ the chapter that describes each one.
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)); `CostPartitionDomain` and `DeadEndPruningDomain` make any domain one ([§5.17](05-heuristics.md#sec-5-17)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
+| `OrderedDomain` | `order( s )` | A$^*$, batch A$^*$, HDA$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
+| `DominatingDomain` | `dominators( s , out )` | A$^*$, batch A$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
+| `BudgetDomain` | `for_each_successor( s , b , f )` | A$^*$, batch A$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
+| `WorkerDomain` | `for_each_successor( s , w , f )` | A$^*$, batch A$^*$, HDA$^*$ and the parallel searches of [§2.16](02-best-first.md#sec-2-16) |
+| `WorkerBudgetDomain` | `for_each_successor( s , w , b , f )` | the same as `WorkerDomain` ([§2.16](02-best-first.md#sec-2-16)) |
 | `PruningDomain` | `operator_type`, `pruning()`, `applicable_operators( s , v )`, `for_each_successor_of( s , op , ops , f )` or `for_each_successor_of( s , ops , f )` | every search that expands by `for_each_child` or `for_each_deferred_child` ([§16.3](16-planning.md#sec-16-3)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |
 | `RelevantFeatureDomain` | `for_each_relevant_feature( s , f )` | BFWS ([§2.15](02-best-first.md#sec-2-15)) |
@@ -824,6 +829,20 @@ We now describe them in the order of the table.
   duplicates reopen them ([Chapter 6](06-bounded-suboptimal.md#ch-6);
   since the next release). A domain that is not a `ConsistencyDomain` is
   taken as consistent.
+*  The next five concepts (since the next release) serve the graphs whose
+  expansions are expensive ([§2.16](02-best-first.md#sec-2-16)). An
+  `OrderedDomain` gives by `order( s )` a key of a totally ordered type, by
+  which A$^*$, batch A$^*$ and HDA$^*$ choose among the parents of the same
+  $g$, so that the path returned does not depend on the order of the
+  expansions; a `DominatingDomain` lists by `dominators( s , out )` the
+  states that may dominate $s$, and A$^*$ and batch A$^*$ drop $s$ when one
+  of them is stored with a $g$ not larger. The last three are variants of
+  `for_each_successor` that take, wrapped in a type of their own so that no
+  call can mistake them for $h(s)$, the budget `SuccessorBudget< cost_type
+  >` of the expansion (`BudgetDomain`), the index `WorkerIndex` of the
+  worker that expands $s$ (`WorkerDomain`), or both
+  (`WorkerBudgetDomain`); the domain may then skip the successors beyond
+  the budget and keep a scratch space per worker.
 *  `PruningDomain` (since the next release) has operators of its own type
   `operator_type` (an index, a pair, a pointer), and gives, by `pruning()`,
   a pointer to its pruning object, or `nullptr` if it has none (e.g., when
@@ -987,15 +1006,18 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:192`][Solution.h:192]), whose fields are those of
+([`Solution.h:199`][Solution.h:199]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
-([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
+([`Solution.h:48`][Solution.h:48]) are `solved` (a path was found,
 optimal under the conditions on $h$ stated by the search), `unsolvable`
 (OPEN emptied without reaching a goal), `node_limit` (the limit of
-`SearchOptions` was reached first, see below) and `disk_limit` (the
+`SearchOptions` was reached first, see below), `disk_limit` (the
 limit on the bytes written to the disk was reached first, which only the
-external searches of [Chapter 4](04-memory-bounded.md#ch-4) have). Then, the
+external searches of [Chapter 4](04-memory-bounded.md#ch-4) have) and
+`bound_held` (the exhaustive search found no path cheaper than the upper
+bound given, [§2.16](02-best-first.md#sec-2-16); since the next release).
+Then, the
 field `bound` is a lower bound on $C^*$ that the search has proven,
 i.e., the cost when the path is optimal, and less than it for
 the searches that only bound the suboptimality of their path. Also,
@@ -1004,7 +1026,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:192`][Solution.h:192]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:199`][Solution.h:199]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1019,7 +1041,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:227`][Solution.h:227]), in Table 1.5. The first is a limit on the
+([`Solution.h:234`][Solution.h:234]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -1054,7 +1076,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:227`][Solution.h:227]) and of `ParallelParams`
+([`Solution.h:234`][Solution.h:234]) and of `ParallelParams`
 ([`SearchUtils.h:111`][SearchUtils.h:111]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1524,18 +1546,18 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1037]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1037
-[Domain.h:1204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1204
-[Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
-[Domain.h:297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L297
-[Domain.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L313
-[Domain.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L325
-[Domain.h:371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L371
-[Domain.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L385
-[Domain.h:399]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L399
-[Domain.h:444]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L444
-[Domain.h:460]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L460
-[Domain.h:532]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L532
+[Domain.h:1162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1162
+[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1329
+[Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
+[Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
+[Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339
+[Domain.h:351]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L351
+[Domain.h:397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L397
+[Domain.h:411]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L411
+[Domain.h:425]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L425
+[Domain.h:470]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L470
+[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
+[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L155
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
@@ -1556,10 +1578,10 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:87]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L87
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L192
-[Solution.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L227
-[Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
-[Solution.h:92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L92
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L199
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L234
+[Solution.h:48]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L48
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L96
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

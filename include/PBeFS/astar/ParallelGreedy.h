@@ -1143,6 +1143,7 @@ class HDGBFS {
    const auto owner = successor_owners< D >( f_dist , n->state , n->key ,
                                              f_sh.p );
    for_each_child( f_a.f_domain , n->state , n->h , n->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;

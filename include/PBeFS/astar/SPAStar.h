@@ -331,9 +331,9 @@ class SPAStar {
    f_succ.clear();
    if constexpr( observes< Observer > )    // the parent, which the lambda
     v_parent = n;                          // reads so as not to capture n
-   for_each_child( f_a.f_domain , s , h , op , [ & ]( const State & t ,
-                                                      Cost c , Cost ht ,
-                                                      std::uint8_t ot ) {
+   for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     ++f_st.generated;
     const Cost gt = g + c;
     if constexpr( observes< Observer > )

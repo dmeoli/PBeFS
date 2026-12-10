@@ -29,7 +29,8 @@
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
  *     test pida-thread | pida-openmp | pida-fastflow
- *     test bfs | batch | psdd-thread | psdd-openmp | psdd-fastflow
+ *     test bfs | batch | exhaustive
+ *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
  *     test planning | planning-thread | planning-openmp | planning-fastflow
@@ -225,6 +226,7 @@ static const std::vector< Case > cases = {
  { "pdb-failure" , "-" , test_pdb_failure } ,
  { "cost-partition" , "-" , test_cost_partition } ,
  { "cartesian" , "-" , test_cartesian } ,
+ { "exhaustive" , "-" , test_exhaustive } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

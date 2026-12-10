@@ -186,6 +186,32 @@ class PruningSwitchOff {
  };  // end( class( PruningSwitchOff ) )
 
 /*--------------------------------------------------------------------------*/
+/*------------------------- CLASS SuccessorBudget --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the budget of an expansion of a state s [see BudgetDomain]
+/** value is \f$ L - g( s ) \f$, \f$ L \f$ being the largest f that the
+ * search still expands, or the largest value of Cost (its infinity if it
+ * has one) when the search has no such limit. */
+
+template< class Cost >
+struct SuccessorBudget {
+
+ Cost value;                      ///< the budget on c( s , t ) + h( t )
+
+ };  // end( struct( SuccessorBudget ) )
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS WorkerIndex ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the index of the worker that expands a state [see WorkerDomain]
+
+struct WorkerIndex {
+
+ std::size_t value = 0;           ///< in [ 0 , p ) for p workers
+
+ };  // end( struct( WorkerIndex ) )
+
+/*--------------------------------------------------------------------------*/
 /*-------------------------------- CONCEPTS --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -730,6 +756,105 @@ concept ConsistencyDomain = Domain< D > && requires( const D & d ) {
  { d.consistent_heuristic() } -> std::convertible_to< bool >;
  };
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose states have a canonical order
+/** order( s ) is a key of a totally ordered type, the same for the same
+ * state at every call. When a path reaches a state v with the g that v
+ * already has, AStar, BatchAStar and HDAStar make the end of that path the
+ * parent of v if its key is smaller than that of the parent of v, without
+ * reopening v; among the goals of the same g, the one of the smaller key
+ * is kept. With the exhaustive termination [see SearchOptions::tie_gap_abs]
+ * and a consistent heuristic, the path returned is then the canonical one
+ * among the optimal paths, i.e., the one whose states, from the goal
+ * backward, have the smallest keys, whatever the order of the expansions.
+ * The edges of cost 0 must not close a cycle, which the parents would
+ * otherwise do. A Domain without order() keeps the first parent of the
+ * least g. */
+
+template< class D >
+concept OrderedDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.order( s ) } -> std::totally_ordered;
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain that lists the states that may dominate a state
+/** dominators( s , out ) appends to out (which the search clears) the
+ * states that may dominate s, in an order that depends on s alone; a
+ * state a dominates s if every path from s to a goal has a counterpart
+ * from a to a goal, not more costly, so that a reached with
+ * \f$ g( a ) \leq g( s ) \f$ makes s useless. When AStar or BatchAStar
+ * selects s, they look the candidates up in CLOSED in that order, and
+ * drop s, counted in SearchStats::dominated, if one of them is stored with
+ * a g not larger than that of s and has not been dropped itself. The
+ * relation is the contract of the Domain: the search stays optimal if
+ * every candidate a of s has the same rank as s, for a rank that grows
+ * strictly along every edge (e.g., the depth in a layered graph), and the
+ * counterpart from a of every path from s exists [see the manual, chapter
+ * "Best-first search and A*"]. The sequential search of a B&B problem has
+ * the same notion [see DominatingBranchAndBound], on nodes grouped by key
+ * instead of states looked up. */
+
+template< class D >
+concept DominatingDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ,
+           std::vector< typename D::state_type > & out ) {
+  d.dominators( s , out );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose expansion takes a budget
+/** for_each_successor( s , b , f ) calls f( t , c , h_t ) as the
+ * for_each_successor() of Domain does, but for a budget b on
+ * \f$ c( s , t ) + h( t ) \f$, i.e., on \f$ f( t ) - g( s ) \f$: it may
+ * skip a successor t of \f$ c( s , t ) + h( t ) > b.\mathrm{value} \f$,
+ * strictly, and stop early the work that would produce only such
+ * successors, but must give every successor within the budget. The
+ * searches that take it [see for_each_child() with a budget] pass
+ * \f$ L - g( s ) \f$, L being the largest f that they still expand, and
+ * the largest value of the cost type when they have no such limit; they
+ * drop themselves the successors beyond the budget that the Domain gives,
+ * so that skipping them is never required. */
+
+template< class D >
+concept BudgetDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ,
+           SuccessorBudget< typename D::cost_type > b ) {
+  d.for_each_successor( s , b ,
+                        detail::successor_sink< typename D::state_type ,
+                                                typename D::cost_type >{} );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose expansion takes the index of the worker
+/** for_each_successor( s , w , f ) calls f( t , c , h_t ) as the
+ * for_each_successor() of Domain does, w being the index of the worker
+ * that expands s, 0 in a sequential search and in [ 0 , p ) in a search of
+ * p workers, so that the Domain can keep a scratch space per worker. Two
+ * calls with the same index never overlap in time. */
+
+template< class D >
+concept WorkerDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s , WorkerIndex w ) {
+  d.for_each_successor( s , w ,
+                        detail::successor_sink< typename D::state_type ,
+                                                typename D::cost_type >{} );
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose expansion takes both the worker and the budget
+/** for_each_successor( s , w , b , f ) is the expansion of WorkerDomain
+ * with the budget of BudgetDomain. */
+
+template< class D >
+concept WorkerBudgetDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s , WorkerIndex w ,
+           SuccessorBudget< typename D::cost_type > b ) {
+  d.for_each_successor( s , w , b ,
+                        detail::successor_sink< typename D::state_type ,
+                                                typename D::cost_type >{} );
+  };
+
 /*--------------------------------------------------------------------------*/
 /// the operators of a Domain D that a pruning object filters
 /** D::operator_type [see PruningDomain]. */
@@ -1205,6 +1330,61 @@ void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
                      std::uint8_t op , F && f ) {
  if( ! detail::for_each_pruned_child_h( d , s , op , f ) )
   for_each_unpruned_child( d , s , h , op , std::forward< F >( f ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, expanded by the worker w within
+/// the budget b
+/** As for_each_child( d , s , h , op , f ), but a Domain that is not an
+ * OperatorDomain and whose pruning, if any, does not apply to s is
+ * expanded by the variant of for_each_successor() that it has, in this
+ * order of preference: with the worker and the budget [see
+ * WorkerBudgetDomain], with the worker [see WorkerDomain], with the budget
+ * [see BudgetDomain]; a Domain with none of them is expanded as by
+ * for_each_child(). A Domain with both a worker and a budget variant but
+ * not the joint one gets the worker only. */
+
+template< Domain D , class F >
+void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
+                     std::uint8_t op , WorkerIndex w ,
+                     SuccessorBudget< cost_t< D > > b , F && f ) {
+ if constexpr( ( ! OperatorDomain< D > ) &&
+               ( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                 BudgetDomain< D > ) ) {
+  static_cast< void >( h );
+  if( detail::for_each_pruned_child_h( d , s , op , f ) )
+   return;
+  const auto g = [ & ]( const state_t< D > & t , cost_t< D > c ,
+                        cost_t< D > ht ) { f( t , c , ht , no_op ); };
+  if constexpr( WorkerBudgetDomain< D > )
+   d.for_each_successor( s , w , b , g );
+  else
+   if constexpr( WorkerDomain< D > )
+    d.for_each_successor( s , w , g );
+   else
+    d.for_each_successor( s , b , g );
+  }
+ else {
+  static_cast< void >( w );
+  static_cast< void >( b );
+  for_each_child( d , s , h , op , std::forward< F >( f ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the successors of s but its parent, expanded by the worker w
+/** As for_each_child() with the worker w and no limit on the budget, i.e.,
+ * the largest value of the cost type (its infinity if it has one). */
+
+template< Domain D , class F >
+void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
+                     std::uint8_t op , WorkerIndex w , F && f ) {
+ using Cost = cost_t< D >;
+ constexpr Cost none = std::numeric_limits< Cost >::has_infinity ?
+                       std::numeric_limits< Cost >::infinity() :
+                       std::numeric_limits< Cost >::max();
+ for_each_child( d , s , h , op , w , SuccessorBudget< Cost >{ none } ,
+                 std::forward< F >( f ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

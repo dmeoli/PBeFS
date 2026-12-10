@@ -365,6 +365,7 @@ class TDS {
     f_dist , n->state , n->key , unsigned( f_a.f_options.threads ) );
    const Cost bound = f_sh->bound;
    for_each_child( f_a.f_domain , n->state , n->h , n->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;

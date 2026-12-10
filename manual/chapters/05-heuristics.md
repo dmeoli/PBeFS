@@ -2565,6 +2565,117 @@ With the blank ignored the partitioning is the sum of
 [§5.6](05-heuristics.md#sec-5-6) by Proposition 5.29, which `--cp none
 --reflect 0` also gives.
 
+### Cartesian abstractions of a factored domain
+
+A projection fixes its variables in advance, while the Cartesian
+abstractions of Seipp and Helmert [[201]](Z-bibliography.md#ref-201) start
+from the abstraction of a single abstract state and split only where an
+optimal abstract plan fails on the domain. The header
+[`CartesianAbstraction.h`][CartesianAbstraction.h] gives them for any
+`FactoredDomain` without conditional effects (since the next release), and
+the refinement of planning tasks of [§16.6](16-planning.md#sec-16-6) is the
+instance of it on a SAS$^+$ task, with the same abstractions and therefore
+the same counts. An abstract state is a Cartesian set $a = A_0 \times \cdots
+\times A_{n-1}$ with $\emptyset \ne A_v \subseteq D_v$, and the goal is a
+Cartesian set $G = G_0 \times \cdots \times G_{n-1}$ (`CartesianGoal`, in
+which an empty list stands for $D_v$): a partial assignment, such as the
+goal of the domain (`CartesianGoal::of_domain`) or a single goal fact
+(`goal_fact_goals`), fixes one value of each of its variables, whereas a
+list of several values is a disjunction on one variable (e.g., "the package
+is in some truck"). Thus, $a$ is an abstract goal if $A_v \cap G_v \ne
+\emptyset$ for every $v$, and an operator $o$ has a transition from $a$ to
+$b$ under the conditions of [Lemma 16.19](16-planning.md#lem-16-19), which
+are tested variable by variable.
+
+```cpp
+--8<-- "snippets/heuristics-sig-cartesian.cpp"
+```
+
+<a id="prop-5-31"></a>**Proposition 5.31** (Cartesian abstractions of a
+factored domain). The transition system of Cartesian sets above, with the
+operators as labels, is an abstraction of the domain in the sense of
+[Definition 5.1](05-heuristics.md#def-5-1), and each goal state maps to an
+abstract goal. Hence, its goal distances under costs $c \ge 0$ are
+admissible and consistent on every state, and an abstract state that
+reaches no abstract goal by any operator holds only dead ends.
+
+*Proof.* By [Lemma 16.19](16-planning.md#lem-16-19), whose proof uses only
+the facts of $pre(o)$ and $eff(o)$ and the absence of conditional effects,
+$o$ leads from a state of $a$ to a state of $b$ if and only if the
+transition exists; a goal state $s$ of the abstract state $a$ has $s_v \in
+A_v \cap G_v$ for every $v$. A path of the domain from $s$ to a goal is
+therefore mapped to an abstract path of the same cost to an abstract goal,
+which gives admissibility and, applied to a move followed by such a path,
+consistency; a state whose abstract state reaches no abstract goal has no
+path to a goal. Since no abstract state is pruned, all this holds on every
+state, reachable or not. $\square$
+
+The refinement is Algorithm 16.4, with the goal flaw of line 13 read as a
+value $s_v \notin G_v$ and the split of line 14 made by $G_v$. The costs are
+given apart from those of the domain, one per operator, and an operator of
+cost `cp_infinity` is not used; this keeps the distances admissible only if
+such an operator labels no move of a path from a solvable state to a goal,
+as with the costs left by a saturated cost partitioning (cf. the proof of
+[Theorem 5.28](#thm-5-28)). The `CartesianLimits` bound the abstract states,
+the transitions, the bytes of the transition system and of the hierarchy
+(none by default), and the seconds, and they are tested before each split.
+
+```cpp
+--8<-- "snippets/heuristics-sig-cartesianlimits.cpp"
+```
+
+The map from a state to its abstract state is the refinement hierarchy
+(`CartesianHierarchy`), which reads only the variables of the splits on the
+way to its leaf. A `CartesianMap` shares the hierarchy, and therefore may be
+copied into a store and kept after the abstraction is gone. Once refined, the
+abstraction gives `distances()`, `dead_ends()` (the abstract states that reach
+no abstract goal by any operator, dead ends of the domain whatever the costs),
+`saturated_costs()`, the largest $h(a) - h(b)$, and at least 0, over the
+transitions between distinct states of finite distance, and `exact_init()`.
+It is exported as an `ExplicitAbstraction` (`explicit_abstraction()`) or as a
+`LabelledTransitions`, with the operators whose transitions are all
+self-loops as irrelevant labels; hence, `saturated_costs`,
+`saturated_partition`, the orders and `CostPartitionStore` work on it
+unchanged, and the transitions may be freed (`release_transitions()`, or
+`keep_transitions = false`) once the tables are computed. In turn,
+`additive_cartesian( d , goals , cost , limits )` refines one abstraction per
+goal, in their order, each under the costs left by the saturated costs of
+those before it (the additive abstractions of
+[[202]](Z-bibliography.md#ref-202) when the goals are those of
+`goal_fact_goals`), sharing the budgets of states, bytes and time; the
+tables of their distances are then an order of a store, which Theorem 16.20
+proves admissible, and the exported abstractions may enter other orders. On
+the sliding-tile puzzle, through `TileFactoredView`, the abstractions of the
+goal facts are admissible and consistent (the case `cartesian` checks them
+on the whole 8-puzzle), but they do not see the mutexes of two tiles in one
+cell, since a Cartesian set cannot drop the pairs of values of two
+variables; they are therefore weaker than the projections with the mutexes
+of the same size, and we see their use mainly in planning.
+
+### The dead-end store
+
+A dead end proved by one heuristic is useful to the others, and the header
+[`DeadEndStore.h`][DeadEndStore.h] (since the next release) keeps them
+apart from any heuristic. A *source* is a map $\alpha$ from the states to
+$[0, N)$ with a set $X \subseteq [0, N)$ such that no state $s$ with
+$\alpha(s) \in X$ reaches a goal: e.g., an abstraction and its abstract
+states that reach no abstract goal, which `dead_ends( space )` computes by a
+backward search over all the transitions, or a table of a cost partitioning
+and its entries `cp_dead_end` (`dead_ends( table )`). The class
+`DeadEndStore< State >` appends the sources by `publish( map , dead )`, which
+stores a bit per abstract state and drops a source with no dead end, and
+`is_dead_end( s )` tests one bit per source once the map is computed. As in
+the `CostPartitionStore`, the sources never move, and a source may be
+published while searches read the store on other threads. Finally,
+`DeadEndPruningDomain< D >` is the `PDBDomain` of $D$ whose heuristic is that
+of $D$, or `infinite_cost()` on a dead end of the store, and a
+`DeadEndDomain`: the successors that the store proves dead ends are not
+generated. Of course, a source taken from an abstraction that prunes the
+states that break a mutex or that the initial state does not reach (cf.
+`ProjectionOptions`) holds dead ends of the reachable states only, and the
+caveat on such pruning of [`FactoredDomain.h`][FactoredDomain.h] applies to
+it.
+
 ## 5.18 Benchmark {#sec-5-18}
 
 Our benchmark of the heuristics is the sequential A$^*$ on the 100
@@ -2898,8 +3009,10 @@ reversible, and the least distance of each group of the compressed tables.
 [AbstractionPDB.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L248
 [AbstractionPDB.h:256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L256
 [AbstractionPDB.h:500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AbstractionPDB.h#L500
+[CartesianAbstraction.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/CartesianAbstraction.h
 [costpartition.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/costpartition.cpp
 [CostPartitioning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/CostPartitioning.h
+[DeadEndStore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DeadEndStore.h
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [FactoredDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FactoredDomain.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h

@@ -1410,7 +1410,15 @@ or in reals with a scale), and gives their maximum, which
 values, and outlives their transitions; `DiverseOrders` keeps only the orders
 that raise the value of the store on some sample state; `scaled_cost()` gives
 the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost
-partitioning of the patterns of `--heur` on the 15-puzzle. The proofs are in
+partitioning of the patterns of `--heur` on the 15-puzzle.
+`CartesianAbstraction.h` refines the Cartesian abstractions of any
+`FactoredDomain` by counterexamples [[201]](#ref-201), towards a goal given as
+a Cartesian set of states (a partial assignment, or disjunctions of values of
+one variable), within budgets of states, transitions, bytes and time, and
+exports them as `ExplicitAbstraction`s for the store; `additive_cartesian()`
+refines one per goal under saturated cost partitioning [[202]](#ref-202).
+`DeadEndStore` keeps the dead ends that any heuristic proves (an abstraction,
+a table), and `DeadEndPruningDomain` does not generate them. The proofs are in
 section 5.17 of the manual.
 
 ### The permutation puzzles and their pattern databases

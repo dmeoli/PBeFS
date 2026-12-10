@@ -132,6 +132,15 @@ using PBeFS_di_unipi_it::forward_side;
 using PBeFS_di_unipi_it::BreadthFirst;
 using PBeFS_di_unipi_it::breadth_first;
 
+// astar/CartesianAbstraction.h
+using PBeFS_di_unipi_it::CartesianAbstraction;
+using PBeFS_di_unipi_it::CartesianGoal;
+using PBeFS_di_unipi_it::CartesianHierarchy;
+using PBeFS_di_unipi_it::CartesianLimits;
+using PBeFS_di_unipi_it::CartesianMap;
+using PBeFS_di_unipi_it::additive_cartesian;
+using PBeFS_di_unipi_it::goal_fact_goals;
+
 // astar/CostPartitioning.h
 using PBeFS_di_unipi_it::Abstraction;
 using PBeFS_di_unipi_it::CostPartitionDomain;
@@ -159,6 +168,11 @@ using PBeFS_di_unipi_it::DDDAStar;
 using PBeFS_di_unipi_it::DDDOptions;
 using PBeFS_di_unipi_it::DiskDomain;
 using PBeFS_di_unipi_it::ddd_astar;
+
+// astar/DeadEndStore.h
+using PBeFS_di_unipi_it::DeadEndPruningDomain;
+using PBeFS_di_unipi_it::DeadEndStore;
+using PBeFS_di_unipi_it::dead_ends;
 
 // astar/DVCBS.h
 using PBeFS_di_unipi_it::DVCBS;

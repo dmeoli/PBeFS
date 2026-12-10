@@ -379,7 +379,8 @@ class SASMergeAndShrink {
  * of the task, which makes the abstraction one of a subtask [see
  * SASAdditiveCartesian]; saturated_costs() gives the least costs, not
  * above the costs used, that keep all its goal distances [see Seipp and
- * Helmert, ICAPS 2014]. */
+ * Helmert, ICAPS 2014]. The refinement is that of CartesianAbstraction
+ * [see CartesianAbstraction.h] on the task seen as a FactoredDomain. */
 
 class SASCartesianAbstraction {
 
@@ -453,6 +454,15 @@ class SASCartesianAbstraction {
   }
 
  private:
+
+ friend class SASAdditiveCartesian;
+
+ SASCartesianAbstraction( void ) = default;
+
+ /// takes the distances, the saturated costs and the hierarchy of the
+ /// generic abstraction a [see CartesianAbstraction.h]
+ template< class A >
+ void assign( const A & a );
 
  struct Node {
   int var;                ///< the variable split, -1 on a leaf

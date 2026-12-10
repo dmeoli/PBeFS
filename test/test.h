@@ -1396,6 +1396,9 @@ void test_pdb_failure( const std::string & );
 // [see costpartition.cpp]
 void test_cost_partition( const std::string & );
 
+// [see cartesian.cpp]
+void test_cartesian( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

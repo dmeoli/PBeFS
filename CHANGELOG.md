@@ -36,6 +36,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   flags, with 16-bit operators and no codes (n expansions instead of 2^n - 1,
   one generation of the applicable operators per expansion, A*, IDA* and HDA*,
   the switch-off, strict or not, and a state with no applicable operator).
+- CartesianAbstraction.h: CartesianAbstraction< D >, the Cartesian
+  abstraction of any FactoredDomain refined by counterexamples towards a
+  CartesianGoal (a partial assignment, or a Cartesian set with disjunctions
+  of values of one variable) under given costs, cp_infinity for an operator
+  not used, within CartesianLimits on the abstract states, the transitions,
+  the bytes and the seconds; its distances, dead ends, saturated costs and
+  map (CartesianMap over a shared CartesianHierarchy), and its export as an
+  ExplicitAbstraction or a LabelledTransitions for CostPartitionStore and
+  saturated_partition(); additive_cartesian() and goal_fact_goals(), the
+  abstractions of several goals under saturated cost partitioning; the case
+  cartesian of the tester, on a toy domain against the distances of all its
+  states and on the whole 8-puzzle through TileFactoredView; section 5.17
+  of the manual.
+- DeadEndStore.h: DeadEndStore< State >, the dead ends that any heuristic
+  publishes as a map and the abstract states that reach no goal, appended
+  while searches read it; dead_ends() of a LabelledSpace and of a table of
+  a cost partitioning; DeadEndPruningDomain< D >, which does not generate
+  the states the store proves dead ends; section 5.17 of the manual.
 - The blocks of runs of the campaign of tools/bench/sota, selected by
   campaign.py --blocks (all by default, none in the dry run unless named,
   none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
@@ -1470,6 +1488,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inverses keeps the pruned searches optimal also with operators of cost 0,
   which the case planning checks with A* and IDA* on a task whose plan flips a
   variable twice by inverses of cost 0.
+- SASCartesianAbstraction and SASAdditiveCartesian are the instances of
+  CartesianAbstraction and additive_cartesian() on the task seen as a
+  FactoredDomain, with the same abstractions and the same counts of A*.
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
   on the 24-puzzle older than the tables with the blank ignored that
   fetch.sh writes (those of before 04/12/2026 used the tables with the

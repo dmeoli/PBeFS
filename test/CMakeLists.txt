@@ -20,7 +20,7 @@ add_executable(${modName}_test test.cpp search.cpp files.cpp pdb.cpp
         bidirectional.cpp pbidirectional.cpp pem.cpp greedy.cpp pgreedy.cpp
         bnb.cpp schemes.cpp planning.cpp incremental.cpp distributions.cpp
         manual.cpp moa.cpp oversubscribed.cpp incbnb.cpp observer.cpp
-        costpartition.cpp)
+        costpartition.cpp cartesian.cpp)
 target_link_libraries(${modName}_test PRIVATE ${modNamespace}::${modName})
 target_compile_options(${modName}_test PRIVATE ${PBEFS_CXX_OPTIONS})
 

@@ -455,7 +455,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:2105`][BranchAndBound.h:2105], or the function
+([`BranchAndBound.h:2107`][BranchAndBound.h:2107], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -538,7 +538,7 @@ leaves that each one makes. With $z = +\infty$ a test prunes only a
 bound $+\infty$.](../figures/branch-and-bound-process.svg){#fig-13-2}
 
 The procedure PROCESS is `detail::bb_process()`
-([`BranchAndBound.h:1563`][BranchAndBound.h:1563]), which all the searches of
+([`BranchAndBound.h:1565`][BranchAndBound.h:1565]), which all the searches of
 the library share, each with the incumbent it sees (a function `inc()` that
 returns $z$ in the minimization) and with the function `improve` by which it
 offers a feasible value. The children that survive line 26 go to a function
@@ -900,7 +900,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:2409-2419`][BranchAndBound.h:2409-2419]) the child $k$ of
+([`BranchAndBound.h:2411-2421`][BranchAndBound.h:2411-2421]) the child $k$ of
 line 10 is the first given by the problem among the children of least bound.
 The test of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -5613,11 +5613,11 @@ do not compare with it here.
 [BranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h
 [BranchAndBound.h:1207]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1207
 [BranchAndBound.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L143
-[BranchAndBound.h:1563]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1563
+[BranchAndBound.h:1565]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1565
 [BranchAndBound.h:189]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L189
-[BranchAndBound.h:2105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2105
+[BranchAndBound.h:2107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2107
 [BranchAndBound.h:223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L223
-[BranchAndBound.h:2409-2419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2409-L2419
+[BranchAndBound.h:2411-2421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2411-L2421
 [BranchAndBound.h:247]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L247
 [BranchAndBound.h:304]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L304
 [BranchAndBound.h:349]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L349

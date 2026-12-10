@@ -2056,6 +2056,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- GCC 13 warned on BranchAndBoundCounts at -O3 (-Wstringop-overflow in the
+  children of BBEagerCursor, -Wuninitialized in the move of a task out of
+  the pool of SkeletonBranchAndBound): bb_children reserves the children at
+  the first one, and the pool emplaces the task in the optional it returns;
+  the searches are unchanged
 - Section 13.20 of the manual gave 21 vertices (the optimum) to the
   initial clique of MaxClique::start on brock200_1, which has 19; the
   counts from it were right

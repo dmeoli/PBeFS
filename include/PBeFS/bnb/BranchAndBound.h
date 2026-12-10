@@ -1391,6 +1391,8 @@ auto bb_children( W & w , const typename P::node_type & n )
   BBEagerCursor< Node , V > c;
   w.branch( n , [ & ]( auto && x , V e ,
                        std::optional< V > f = std::nullopt ) {
+   if( c.kids.empty() )   // a node that branches has two children at least
+    c.kids.reserve( 4 );
    c.kids.push_back( BBChild< Node , V >{
                       Node( std::forward< decltype( x ) >( x ) ) , e , f } );
    } );

@@ -48,10 +48,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its switch-off counting each state once) and drop the dead ends of the store
   among the successors kept, on the path of the operators as on the plain
   one, and the nodes of the wrapper are those of D; heuristic_or_dead() is
-  also infinite on a dead end that D proves. Proposition 5.32 of the manual
+  also infinite on a dead end that D proves. If D is a DeferredDomain, so is
+  the wrapper (and only then), with for_each_successor_state() in both forms
+  and cheap_heuristic(): the successors come without their h, those that the
+  store proves dead ends dropped at the generation by its bits alone (also
+  among those of the operators kept by the pruning), so that the h of D is
+  computed only where the search asks for it, at the selection with the lazy
+  A*. Proposition 5.32 of the manual
   proves that a strongly safe pruning stays exact with the dead ends dropped.
   The cases planning (stubborn sets and dead ends on a task with traps: the
-  optimal cost, the expansions with both not above those with either) and
+  optimal cost, the expansions with both not above those with either, also
+  with the lazy A* and a heuristic that counts its calls, called only at the
+  selection) and
   cartesian (the node of the wrapper is that of D) check it, and AStarBench
   --deadends 1 runs A* of planning on it, with the dead ends of a Cartesian
   abstraction.
@@ -2080,6 +2088,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- GCC 13 warned on BranchAndBoundCounts at -O3 (-Wstringop-overflow in the
+  children of BBEagerCursor, -Wuninitialized in the move of a task out of
+  the pool of SkeletonBranchAndBound): bb_children reserves the children at
+  the first one, and the pool emplaces the task in the optional it returns;
+  the searches are unchanged
 - Section 13.20 of the manual gave 21 vertices (the optimum) to the
   initial clique of MaxClique::start on brock200_1, which has 19; the
   counts from it were right

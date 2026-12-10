@@ -2721,7 +2721,16 @@ plain one. The `stored_cost_type` of $D$, if any, is that of the wrapper too,
 since its $g$ and its finite $h$ are those of $D$ (an infinite $h$ is never
 stored, [§3.7](03-data-structures.md#sec-3-7)), so that `search_node_t` of the
 wrapper is that of $D$ (16 bytes on a reversible domain with costs in 2
-bytes, the node of $D$ with its parent otherwise). The wrapper changes neither
+bytes, the node of $D$ with its parent otherwise). If $D$ is a `DeferredDomain`
+([§1.5](01-introduction.md#sec-1-5)), as the planning domain is, so is the
+wrapper, and only then: `for_each_successor_state` gives the successors of $D$
+without their $h$, dropping at the generation those that the store proves dead
+ends, by the test of its bits alone, and so do the successors by the operators
+kept by the pruning; the $h$ of $D$, which may be expensive (e.g., a linear
+program per state), is then computed only where the search asks for it, i.e.,
+when a new state is stored, or at its selection with the lazy A$^*$
+([§2.3](02-best-first.md#sec-2-3)). The cheap
+heuristic of $D$, if any, is forwarded as well. The wrapper changes neither
 `PDBDomain` nor the abstract spaces, whose construction and backward searches
 never see the pruning: a pruning of the successors of an abstract space would
 not be safe, since the abstract transitions are not those of the operators

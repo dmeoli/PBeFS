@@ -734,7 +734,7 @@ the chapter that describes each one.
 | `PreferredDomain` | `preferences( s )` | the greedy searches, EHC ([§2.12](02-best-first.md#sec-2-12), [§2.13](02-best-first.md#sec-2-13)) |
 | `DeferredDomain` | `for_each_successor_state( s , f )` | A$^*$ ([§2.3](02-best-first.md#sec-2-3)), lazy GBFS ([§2.12](02-best-first.md#sec-2-12)) |
 | `DeferredOperatorDomain` | `for_each_successor_state( s , op , f )` | the same, skipping the move back ([§2.9](02-best-first.md#sec-2-9)) |
-| `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)) |
+| `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)); `CostPartitionDomain` and `DeadEndPruningDomain` make any domain one ([§5.17](05-heuristics.md#sec-5-17)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
 | `GoalFeatureDomain` | `for_each_goal_feature( f )` | SIW, BFWS ([§2.15](02-best-first.md#sec-2-15)) |

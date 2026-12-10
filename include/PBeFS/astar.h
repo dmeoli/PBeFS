@@ -131,7 +131,10 @@
  * rankings], and DimacsGraph.h reads the road graphs of DIMACS into an
  * ExplicitGraph. CostPartitioning.h sums the tables of abstractions that
  * share moves by cost partitionings, over labelled abstractions such as
- * the projections of a FactoredDomain [see FactoredDomain.h].
+ * the projections of a FactoredDomain [see FactoredDomain.h] and its
+ * Cartesian abstractions refined by counterexamples [see
+ * CartesianAbstraction.h]; DeadEndStore.h keeps the dead ends that any
+ * heuristic proves.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -171,9 +174,13 @@
 
 #include "PBeFS/astar/BreadthFirst.h"
 
+#include "PBeFS/astar/CartesianAbstraction.h"
+
 #include "PBeFS/astar/CostPartitioning.h"
 
 #include "PBeFS/astar/DDDAStar.h"
+
+#include "PBeFS/astar/DeadEndStore.h"
 
 #include "PBeFS/astar/DimacsGraph.h"
 

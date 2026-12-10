@@ -76,8 +76,10 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/BatchAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/BeamSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/BreadthFirst.h \
+           $(PBeFSSDR)/include/PBeFS/astar/CartesianAbstraction.h \
            $(PBeFSSDR)/include/PBeFS/astar/ConcurrentClosed.h \
            $(PBeFSSDR)/include/PBeFS/astar/CostPartitioning.h \
+           $(PBeFSSDR)/include/PBeFS/astar/DeadEndStore.h \
            $(PBeFSSDR)/include/PBeFS/astar/Deepening.h \
            $(PBeFSSDR)/include/PBeFS/astar/DimacsGraph.h \
            $(PBeFSSDR)/include/PBeFS/astar/Distribution.h \

@@ -223,11 +223,19 @@ struct LockedChannelsOf {
  * The node of a state belongs to its owner, which is the only worker that
  * writes it. The nodes are those of the entries of Open, by default those
  * of AStar: on a ReversibleDomain a CompactNode, whose message carries the
- * operator and not the parent, 24 bytes instead of 40 on the 15-puzzle,
+ * operator and not the parent, 16 bytes instead of 40 on the 15-puzzle,
  * the path being rebuilt from the goal backward by looking up each state
  * in CLOSED of the workers after all of them have finished [see
  * trace_back()]; otherwise a Node, whose parent pointers cross the workers
- * and are followed only then. CLOSED has the places S [see ClosedSlots].
+ * and are followed only then. The messages store g and h as the nodes do
+ * [see stored_cost_t]. A distribution whose owners follow the moves [see
+ * IncrementalDistribution] gives the owners of the successors from the key
+ * of the state expanded, which a node of search_node_t< D > does not
+ * keep: it is computed from the state at each expansion, and the
+ * successors get theirs from it, so that neither the node nor the message
+ * carries it; with the nodes of search_node_t< D , NodeKey::stored > both
+ * carry it (24 bytes each on the 15-puzzle), with the same owners and
+ * counts. CLOSED has the places S [see ClosedSlots].
  * The successors that a worker keeps are inserted after it has generated
  * them all, their slots prefetched as those of the nodes received.
  *
@@ -291,23 +299,30 @@ class HDAStar {
  static_assert( ParentNode< NodeT > || ReversibleDomain< D > ,
                 "HDAStar: nodes without the parent need a ReversibleDomain" );
 
+ /// the type in which the nodes and the messages store g and h [see
+ /// stored_cost_t]
+ using SCost = decltype( NodeT::g );
+
+ /// the key of a state in a message, if the nodes store it [see NodeKey]
+ using MsgKey = KeyOf< KeyedNode< NodeT > >;
+
  /// a node traveling to its owner, with the pointer to its parent
  struct WideMsg {
   State s;
-  Cost g;
-  Cost h;
+  SCost g;
+  SCost h;
   NodeT * parent;
   [[no_unique_address]] OperatorOf< D > o;        // the operator of s
-  std::uint32_t key;                               // the key of s
+  [[no_unique_address]] MsgKey key;                // the key of s
   bool lent = false;            // s is lent, parent being its own node
   };
 
  /// a node traveling to its owner, its parent given by its operator
  struct CompactMsg {
   State s;
-  Cost g;
-  Cost h;
-  std::uint32_t key;                               // the key of s
+  SCost g;
+  SCost h;
+  [[no_unique_address]] MsgKey key;                // the key of s
   [[no_unique_address]] OperatorOf< D > o;        // the operator of s
   bool lent = false;                               // s is lent
   };
@@ -425,11 +440,12 @@ class HDAStar {
 
  static Msg msg( const State & s , Cost g , Cost h , NodeT * parent ,
                  std::uint8_t op , std::uint32_t key , bool lent = false ) {
+  const SCost gs = store_cost< SCost >( g ) , hs = store_cost< SCost >( h );
   if constexpr( ParentNode< NodeT > )
-   return( Msg{ s , g , h , parent , op , key , lent } );
+   return( Msg{ s , gs , hs , parent , op , key , lent } );
   else {
    static_cast< void >( parent );
-   return( Msg{ s , g , h , key , op , lent } );
+   return( Msg{ s , gs , hs , key , op , lent } );
    }
   }
 
@@ -709,7 +725,7 @@ class HDAStar {
        continue;
        }
       if( hu > u->h ) {
-       u->h = hu;
+       store_h( *u , hu );
        f_open.push( u , u->g , w.key( u->g , hu ) );
        f_obs.on_open_push( f_id , f_open.size() );
        continue;
@@ -748,8 +764,8 @@ class HDAStar {
     return( false );
    n->closed = true;
    n->expanded = true;
-   f_hold.send( to , msg( n->state , n->g , n->h , n , n->op , n->key ,
-                          true ) );
+   f_hold.send( to , msg( n->state , n->g , n->h , n , n->op ,
+                          stored_key( *n ) , true ) );
    sent_to( to );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
@@ -764,8 +780,9 @@ class HDAStar {
                                          std::memory_order_relaxed ) ) )
     return;
    ++f_st.expanded;
-   f_obs.on_expand( f_id , m.s , m.g , m.h , w.key( m.g , m.h ) );
-   generate( w , m.s , m.g , m.h , m.o.op , m.key , parent_of( m ) );
+   f_obs.on_expand( f_id , m.s , Cost( m.g ) , Cost( m.h ) ,
+                    w.key( m.g , m.h ) );
+   generate( w , m.s , m.g , m.h , m.o.op , key_of( m ) , parent_of( m ) );
    }
 
   // expands n, or records it as the incumbent if it is a goal
@@ -778,14 +795,14 @@ class HDAStar {
    n->expanded = true;
    if constexpr( observes< Observer > )
     with_parent_state( f_a.f_domain , *n , [ & ]( const State * ps ) {
-     f_obs.on_expand( f_id , n->state , n->g , n->h ,
+     f_obs.on_expand( f_id , n->state , Cost( n->g ) , Cost( n->h ) ,
                       w.key( n->g , n->h ) , ps );
      } );
 
    if( f_a.f_domain.is_goal( n->state ) ) {
     std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
     if( n->g < f_sh.incumbent.load() ) {
-     f_obs.on_solution( f_id , n->g );
+     f_obs.on_solution( f_id , Cost( n->g ) );
      f_sh.incumbent.store( n->g );
      f_sh.goal = n;
      if( f_a.f_w.anytime() )
@@ -795,7 +812,34 @@ class HDAStar {
     return;
     }
 
-   generate( w , n->state , n->g , n->h , n->op , n->key , n );
+   generate( w , n->state , n->g , n->h , n->op , key_of( *n ) , n );
+   }
+
+  // the key of the state of n for the distribution: the one stored in n,
+  // or else computed from the state [see NodeKey]
+  std::uint32_t key_of( const NodeT & n ) const {
+   if constexpr( KeyedNode< NodeT > )
+    return( n.key );
+   else
+    return( distribution_key< D >( f_dist , n.state ) );
+   }
+
+  // the key of the state of m: the one it carries, or else computed
+  std::uint32_t key_of( const Msg & m ) const {
+   if constexpr( KeyedNode< NodeT > )
+    return( m.key.key() );
+   else
+    return( distribution_key< D >( f_dist , m.s ) );
+   }
+
+  // the key stored in n, 0 if NodeT has none
+  static std::uint32_t stored_key( const NodeT & n ) noexcept {
+   if constexpr( KeyedNode< NodeT > )
+    return( n.key );
+   else {
+    static_cast< void >( n );
+    return( 0 );
+    }
    }
 
   // sends the successors of the state s of the node n, of cost g and
@@ -890,7 +934,7 @@ class HDAStar {
      }
     NodeT * y = f_pool.allocate();
     *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
-                             m.key );
+                             m.key.key() );
     if constexpr( DeferredDomain< D > )
      y->cheap = f_a.f_options.lazy_heuristic;
     return( y );

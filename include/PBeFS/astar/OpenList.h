@@ -90,13 +90,36 @@ enum class OpenKind {
 //! [data-structures-sig-openkind]
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+namespace detail {
+
+ template< class NodeT >
+ struct NodeCost {
+  using type = decltype( NodeT::g );
+  };
+
+ template< class NodeT > requires requires { typename NodeT::cost_type; }
+ struct NodeCost< NodeT > {
+  using type = typename NodeT::cost_type;
+  };
+
+ }  // end( namespace detail )
+
+/// the type of the costs read from a node of type NodeT: its cost_type if
+/// it declares one, which its g and h may store in a narrower type [see
+/// stored_cost_t], the type of its g otherwise; the OPEN lists keep their
+/// keys and the g of their entries in it
+
+template< class NodeT >
+using node_cost_t = typename detail::NodeCost< NodeT >::type;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// an entry of the OPEN list: the node and the g it had when pushed
 
 template< class NodeT >
 struct OpenEntry {
 
  NodeT * node;               ///< the node
- decltype( NodeT::g ) g;     ///< the g of the node when it was pushed
+ node_cost_t< NodeT > g;     ///< the g of the node when it was pushed
 
  /// true if the node has been closed or improved since it was pushed
  [[nodiscard]] bool stale( void ) const noexcept {
@@ -139,7 +162,7 @@ class LowGOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -227,7 +250,7 @@ class QuantizedOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  static_assert( ( Bits >= 0 ) && ( Bits < 52 ) ,
                 "QuantizedOpenList: Bits in [ 0 , 52 )" );
@@ -319,7 +342,7 @@ class OffsetOpenList {
 
  using NodeT = std::remove_pointer_t< decltype( std::declval< Base & >()
                                                 .top().node ) >;
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  static_assert( std::is_integral_v< Cost > ,
                 "OffsetOpenList requires an integer cost type" );

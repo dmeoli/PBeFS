@@ -405,7 +405,7 @@ void finish_solution( S & sol , const NodeT * goal , bool limit_hit ,
   sol.bound = w.proven( goal->g );
   }
  sol.path = path( goal );
- sol.cost = std::min( goal->g , Cost( path_cost( d , sol.path ) ) );
+ sol.cost = std::min( Cost( goal->g ) , Cost( path_cost( d , sol.path ) ) );
  settle_improvements( sol );
  }
 

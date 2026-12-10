@@ -119,6 +119,7 @@ class TowersOfHanoi {
 
  using state_type = std::uint64_t;                    ///< the pegs
  using cost_type = int;                               ///< the cost type
+ using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
  /// the moves cost 1 and are undone by the opposite ones
  static constexpr bool unit_undirected = true;

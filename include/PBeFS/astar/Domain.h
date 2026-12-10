@@ -742,6 +742,32 @@ using state_t = typename D::state_type;
 template< Domain D >
 using cost_t = typename D::cost_type;
 
+namespace detail {
+
+ /// the type of the costs stored in the nodes of D [see stored_cost_t]
+ template< class D >
+ struct StoredCost {
+  using type = typename D::cost_type;
+  };
+
+ template< class D > requires requires { typename D::stored_cost_type; }
+ struct StoredCost< D > {
+  using type = typename D::stored_cost_type;
+  };
+
+ }  // end( namespace detail )
+
+/// the type in which the nodes of the searches of a Domain D store g and
+/// h: D::stored_cost_type if D declares it, cost_t< D > otherwise. A
+/// Domain declares a type narrower than cost_t< D > (e.g., std::uint16_t
+/// on the sliding-tile puzzles) only if the g and h of its stored states
+/// fit in it and its heuristic is never infinite: a value that does not
+/// fit throws std::overflow_error [see store_cost()], while the OPEN
+/// lists, the keys and the arithmetic stay in cost_t< D >
+
+template< Domain D >
+using stored_cost_t = typename detail::StoredCost< D >::type;
+
 /// the operator that generated a state, kept in a message [see
 /// OperatorDomain]; an empty type, with op always no_op, when D is not an
 /// OperatorDomain, so that a message with [[no_unique_address]] on it does

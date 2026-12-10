@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:279-417`][HDAStar.h:279-417], where they come with their bodies,
+[`HDAStar.h:287-432`][HDAStar.h:287-432], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -144,7 +144,10 @@ moves models the concept `IncrementalDistribution`
 of [§9.4](#sec-9-4)), whose owner among $p$ workers is
 `key_owner( key( s ) , p )`, and the key `key( k , s , t )` of a successor $t$
 of $s$ computed from the key $k$ of $s$, which must equal `key( t )`. HDA$^*$
-keeps the key of each node in the node, and for the node being expanded the
+computes the key of the node being expanded from its state (since the next
+release; before, each node kept its key, as the nodes of
+`search_node_t< D , NodeKey::stored >` still do,
+[§3.7](03-data-structures.md#sec-3-7)), and for that node the
 function `successor_owners()` ([`Distribution.h:660`][Distribution.h:660])
 returns a function that maps each successor to its owner and its key, computed
 from the key of the parent when the distribution is incremental and from
@@ -175,7 +178,7 @@ in [`Domain.h`][Domain.h]).
 * `PerfectHashDomain` ([`Domain.h:417`][Domain.h:417]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
-On the sliding-tile puzzles ([`SlidingTile.h:417-502`][SlidingTile.h:417-502])
+On the sliding-tile puzzles ([`SlidingTile.h:418-503`][SlidingTile.h:418-503])
 a feature is a pair (tile, cell), i.e., the index $t \cdot n + c$ for the tile
 $t \ne 0$ in the cell $c$ of a board of $n$ cells. An abstract feature is a
 pair (tile, half of the board), the half being the top rows or the bottom rows,
@@ -272,7 +275,9 @@ comment below on the lines that are not those of A$^*$.
   the node of its predecessor, which may belong to another worker), and
   they are followed only after all the workers have returned. On a
   `ReversibleDomain` the node has no pointer and the message carries only
-  the operator (24 bytes instead of 40 on the 15-puzzle):
+  the operator, and $g$ and $h$ in the type in which the node stores them,
+  with no key (16 bytes instead of 40 on the 15-puzzle, 24 with the key
+  and the costs in `int`, cf. [§3.7](03-data-structures.md#sec-3-7)):
   the path is then rebuilt backward by the predecessors, each state looked
   up in CLOSED of the workers, again after they have returned, and taken
   from the one whose node has the least $g$ when more of them store it
@@ -1082,7 +1087,7 @@ $p = 8$.
 <a id="prop-9-14"></a>**Proposition 9.14** (The perfect hash modulo
 $p$). Let the board have $n$ cells, let $\mathrm{pos}(k)$ be the cell of
 tile $k$ (the blank being tile 0), and let the rank be the one of
-[`SlidingTile.h:615-636`][SlidingTile.h:615-636], i.e.,
+[`SlidingTile.h:616-637`][SlidingTile.h:616-637], i.e.,
 $$\mathrm{rank}(s) = \sum_{k=0}^{n-1} d_k \, (n - 1 - k)!, \qquad d_k =
 |\{\, j > k : \mathrm{pos}(j) < \mathrm{pos}(k) \,\}|.$$
 If $m$ is the least integer with $p \mid m!$, then $\mathrm{rank}(s)
@@ -1264,7 +1269,7 @@ state being expanded, whose key is stored in its node). Both cells are found
 without locating the blanks. The packed states $s$ and $t$ differ only in the
 fields of the cells $b$ and $c$, both of which hold $k$ in $s \oplus t$, and
 therefore two counts of trailing zeros of $s \oplus t$ give them
-([`SlidingTile.h:442-453`][SlidingTile.h:442-453]). In [Figure 9.8](#fig-9-8)
+([`SlidingTile.h:443-454`][SlidingTile.h:443-454]). In [Figure 9.8](#fig-9-8)
 we draw the update for a move inside a half of the board and for one across the
 middle line.
 
@@ -1521,7 +1526,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:459`][HDAStar.h:459]
+  each worker is aligned to a cache line ([`HDAStar.h:475`][HDAStar.h:475]
   and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1532,9 +1537,13 @@ implementation, and we use it as follows.
   [Chapter 3](03-data-structures.md#ch-3)). The memory of a node is
   therefore written by one thread only, which is the content of
   [Lemma 9.1](#lem-9-1).
-* The key of a node, 32 bits, is stored in the node, where it fits in
-  the padding of a node whose state is one or two words; the key of the
-  state being expanded is never recomputed.
+* The key of a node, 32 bits, is not stored in the node: it is computed
+  from the state when the node is expanded, once, and the keys of the
+  successors follow from it in the time of the features that their moves
+  change ([§9.5](#sec-9-5)); the node then takes 16 bytes on the
+  15-puzzle instead of 24, with the same owners and counts (since the next
+  release; `NodeKey::stored` keeps the key in the node and in the
+  messages, as before).
 * With integer costs the OPEN list is a list of buckets, as in the
   sequential search; otherwise it is a binary heap.
 * A batch costs one atomic addition at the sender and at most one at
@@ -1794,8 +1803,8 @@ hand-made projection.
 [Domain.h:417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L417
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:279-417]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L279-L417
-[HDAStar.h:459]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L459
+[HDAStar.h:287-432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L287-L432
+[HDAStar.h:475]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L475
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
@@ -1806,8 +1815,8 @@ hand-made projection.
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:417-502]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L417-L502
-[SlidingTile.h:442-453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L442-L453
-[SlidingTile.h:615-636]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L615-L636
+[SlidingTile.h:418-503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L418-L503
+[SlidingTile.h:443-454]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L443-L454
+[SlidingTile.h:616-637]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L616-L637
 [sota]: https://github.com/dmeoli/PBeFS/tree/main/tools/bench/sota
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

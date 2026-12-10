@@ -73,8 +73,10 @@ enum class ClosedSlots {
 /// [see astar()]
 
 enum class NodeLayout {
- compact ,  ///< CompactNode where the Domain allows it, ClosedSlots::index
- wide       ///< Node, with the pointer to the parent, ClosedSlots::wide
+ compact ,       ///< search_node_t, ClosedSlots::index
+ wide ,          ///< Node, with the pointer to the parent, ClosedSlots::wide
+ compact_full    ///< as compact, the costs in cost_t and the key in the
+                 ///< node [see NodeKey], ClosedSlots::index
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

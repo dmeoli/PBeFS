@@ -1171,7 +1171,7 @@ one may try.
   probably very hard for any optimal search. If an instance seems never
   to be solved, one should check that it is solvable at all:
   `SlidingTile` refuses a start whose permutation has the wrong parity
-  ([`SlidingTile.h:252`][SlidingTile.h:252]), while on a grid A$^*$ proves the
+  ([`SlidingTile.h:253`][SlidingTile.h:253]), while on a grid A$^*$ proves the
   absence of a path only after exhausting the component of the start.
 * *Time per expansion.* The rate of expansions (`expanded / seconds`)
   falls when the heuristic is costly: a lookup of a table much larger
@@ -2934,7 +2934,7 @@ reversible, and the least distance of each group of the compressed tables.
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:252]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L252
+[SlidingTile.h:253]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L253
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [TopSpin.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TopSpin.h
 [TowersOfHanoi.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TowersOfHanoi.h

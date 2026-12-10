@@ -46,7 +46,7 @@ namespace PBeFS_di_unipi_it
 template< class NodeT , unsigned Arity = 4 >
 class HeapOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -132,7 +132,7 @@ class HeapOpenList {
 template< class NodeT >
 class BucketOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 

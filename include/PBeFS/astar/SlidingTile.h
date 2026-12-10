@@ -219,6 +219,7 @@ class SlidingTile {
  using state_type = std::conditional_t< cells <= 16 , std::uint64_t ,
                                         Word128 >;  ///< a packed board
  using cost_type = int;                    ///< the cost type
+ using stored_cost_type = std::uint16_t;   ///< g and h in the nodes
  using board_type = std::array< std::uint8_t , cells >;  ///< a board
  using rank_type = std::conditional_t< cells <= 20 , std::uint64_t ,
                                        Word128 >;  ///< a perfect hash

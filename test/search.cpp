@@ -61,9 +61,10 @@ void test_astar( const std::string & data )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// A* on d in both layouts [see NodeLayout] and both OPEN lists: the cost
-// cost, the path valid, rebuilt backward with the compact one, the same
-// expansions, successors, duplicates and nodes, the compact one in fewer
+// A* on d in the three layouts [see NodeLayout] and both OPEN lists: the
+// cost cost, the path valid, rebuilt backward with the compact one, the same
+// expansions, successors, duplicates and nodes, the bytes of the nodes those
+// of their type times their number, the compact one in fewer
 // bytes when its nodes or its places of CLOSED are smaller (the nodes of a
 // Domain that is not reversible keep the parent, and the structures of the
 // standard library and of Boost have one table for both places), and in as
@@ -81,13 +82,23 @@ static void check_layouts( const D & d , cost_t< D > cost ,
   const std::string tag = what + ( k == OpenKind::heap ? ", heap" : "" );
   const auto c = astar( d , k , {} , NodeLayout::compact );
   const auto w = astar( d , k , {} , NodeLayout::wide );
+  const auto u = astar( d , k , {} , NodeLayout::compact_full );
   check_solution( d , c , cost , tag + ", compact" );
   check_solution( d , w , cost , tag + ", wide" );
+  check_solution( d , u , cost , tag + ", full" );
   check( ( c.stats.expanded == w.stats.expanded ) &&
          ( c.stats.generated == w.stats.generated ) &&
          ( c.stats.duplicates == w.stats.duplicates ) &&
-         ( c.stats.stored == w.stats.stored ) ,
-         tag + ": the same counts in both layouts" );
+         ( c.stats.stored == w.stats.stored ) &&
+         ( c.stats.expanded == u.stats.expanded ) &&
+         ( c.stats.generated == u.stats.generated ) &&
+         ( c.stats.duplicates == u.stats.duplicates ) &&
+         ( c.stats.stored == u.stats.stored ) &&
+         ( c.stats.bytes_nodes ==
+           c.stats.stored * sizeof( search_node_t< D > ) ) &&
+         ( u.stats.bytes_nodes == u.stats.stored *
+           sizeof( layout_node_t< D , cost_t< D > , true > ) ) ,
+         tag + ": the same counts in the three layouts" );
   check( ( c.stats.bytes > 0 ) &&
          ( smaller ? c.stats.bytes < w.stats.bytes
                    : c.stats.bytes == w.stats.bytes ) ,
@@ -326,6 +337,144 @@ void test_headroom_limit( const std::string & data )
             8 * ( ( std::size_t( 1 ) << 27 ) + 1 ) ) ) ,
         "Korf #" + std::to_string( easy_korf[ 0 ] ) +
         ": CLOSED for 0.7 * 2^27 + 1 nodes in 2^27 + 1 places" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a line of states 0 , 1 , 2 , ..., each move costing 100, the costs stored
+// in one byte: the state 3 is at the cost 300, which does not fit
+
+struct HeavyLine {
+ using state_type = int;
+ using cost_type = int;
+ using stored_cost_type = std::uint8_t;
+ [[nodiscard]] int initial_state( void ) const { return( 0 ); }
+ [[nodiscard]] bool is_goal( int s ) const { return( s == 3 ); }
+ [[nodiscard]] int heuristic( int ) const { return( 0 ); }
+ [[nodiscard]] std::uint64_t hash( int s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+ template< class F >
+ void for_each_successor( int s , int , F && f ) const {
+  f( s + 1 , 100 , 0 );
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* of d with the distribution x on p workers of the Executor E, with the
+// nodes NodeT
+
+template< class NodeT , class E , class D , class X >
+static auto hda_of( const D & d , const X & x , unsigned p )
+{
+ HDAOptions o;
+ o.threads = p;
+ return( HDAStar< D , X , E , BucketOpenList< NodeT > >( d , x , o )
+         .solve() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// HDA* of d with the distribution x, on 1 thread and on 4 workers
+// interleaved, whose runs are the same at every execution: the same cost
+// and counts with the key computed again at each expansion, with it stored
+// in the nodes, and with the costs in int too [see NodeKey], the sent bytes
+// those of a message of 16, 24 and 24 bytes
+
+template< class X >
+static void check_node_key( const FifteenPuzzle & d , const X & x , int cost ,
+                            const std::string & what )
+{
+ using F = FifteenPuzzle;
+ using R = search_node_t< F >;
+ using S = search_node_t< F , NodeKey::stored >;
+ using U = layout_node_t< F , int , true >;
+ static_assert( sizeof( typename HDAStar< F , X , ADS::ThreadPool ,
+                         BucketOpenList< R > >::Msg ) == 16 );
+ static_assert( sizeof( typename HDAStar< F , X , ADS::ThreadPool ,
+                         BucketOpenList< S > >::Msg ) == 24 );
+ static_assert( sizeof( typename HDAStar< F , X , ADS::ThreadPool ,
+                         BucketOpenList< U > >::Msg ) == 24 );
+ const auto same = [ & ]( const auto & a , const auto & b ) {
+  return( ( a.cost == b.cost ) && ( a.stats.expanded == b.stats.expanded ) &&
+          ( a.stats.generated == b.stats.generated ) &&
+          ( a.stats.duplicates == b.stats.duplicates ) &&
+          ( a.stats.stored == b.stats.stored ) &&
+          ( a.stats.sent == b.stats.sent ) &&
+          ( a.stats.messages == b.stats.messages ) );
+  };
+ const auto r1 = hda_of< R , ADS::ThreadPool >( d , x , 1 );
+ const auto s1 = hda_of< S , ADS::ThreadPool >( d , x , 1 );
+ const auto u1 = hda_of< U , ADS::ThreadPool >( d , x , 1 );
+ check_solution( d , r1 , cost , what + ", 1 thread" );
+ check( same( r1 , s1 ) && same( r1 , u1 ) ,
+        what + ", 1 thread: the same counts with the key recomputed" );
+ const auto r4 = hda_of< R , InterleavedExecutor >( d , x , 4 );
+ const auto s4 = hda_of< S , InterleavedExecutor >( d , x , 4 );
+ const auto u4 = hda_of< U , InterleavedExecutor >( d , x , 4 );
+ check_solution( d , r4 , cost , what + ", 4 interleaved" );
+ check( same( r4 , s4 ) && same( r4 , u4 ) ,
+        what + ", 4 interleaved: the same counts with the key recomputed" );
+ check( ( r4.stats.sent_bytes == 16 * r4.stats.sent ) &&
+        ( s4.stats.sent_bytes == 24 * s4.stats.sent ) &&
+        ( u4.stats.bytes_nodes == 24 * u4.stats.stored ) &&
+        ( r4.stats.bytes_nodes == 16 * r4.stats.stored ) ,
+        what + ": messages and nodes of 16 bytes, 24 with the key" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the memory of a node [see stored_cost_t and NodeKey]: 16 bytes on the
+// 15-puzzle, 24 with the costs in int and the key; a cost beyond the stored
+// type throws std::overflow_error; the key of a state from scratch is the
+// one computed from its parent along random walks; HDA* with Z and AZ, the
+// same counts with the key recomputed, stored, and with the costs in int
+
+void test_node_memory( const std::string & data )
+{
+ using F = FifteenPuzzle;
+ static_assert( sizeof( search_node_t< F > ) == 16 );
+ static_assert( sizeof( search_node_t< F , NodeKey::stored > ) == 24 );
+ static_assert( sizeof( layout_node_t< F , int , true > ) == 24 );
+ static_assert( sizeof( search_node_t< TwentyFourPuzzle > ) <
+                sizeof( layout_node_t< TwentyFourPuzzle , int , true > ) );
+ static_assert( std::is_same_v< stored_cost_t< F > , std::uint16_t > &&
+                std::is_same_v< stored_cost_t< Grid< 8 > > , double > );
+
+ bool thrown = false;
+ try {
+  static_cast< void >( astar( HeavyLine{} ) );
+  }
+ catch( const std::overflow_error & ) {
+  thrown = true;
+  }
+ check( thrown , "A* throws on a cost beyond the stored cost type" );
+ check( store_cost< std::uint16_t >( 65535 ) == 65535 ,
+        "store_cost: the largest stored cost" );
+
+ const auto inst = korf( data );
+ for( int id : { easy_korf[ 0 ] , easy_korf[ 2 ] } ) {
+  const F d( inst[ id - 1 ].board );
+  const std::string tag = "Korf #" + std::to_string( id );
+  const ZobristDistribution< F > z( d );
+  const AbstractZobristDistribution< F > az( d );
+  bool walk = true;                   // the keys along a random walk
+  std::mt19937_64 rng{ std::uint64_t( id ) };
+  auto s = d.initial_state();
+  std::uint32_t kz = z.key( s ) , ka = az.key( s );
+  for( int step = 0 ; step < 2000 ; ++step ) {
+   std::vector< state_t< F > > kids;
+   d.for_each_successor( s , d.heuristic( s ) ,
+                         [ & ]( const auto & t , int , int ) {
+    kids.push_back( t );
+    } );
+   const auto t = kids[ rng() % kids.size() ];
+   kz = z.key( kz , s , t );
+   ka = az.key( ka , s , t );
+   walk = walk && ( kz == z.key( t ) ) && ( ka == az.key( t ) );
+   s = t;
+   }
+  check( walk , tag + ": the keys of Z and AZ from scratch along a walk" );
+  check_node_key( d , z , inst[ id - 1 ].cost , tag + ", HDA*-Z" );
+  check_node_key( d , az , inst[ id - 1 ].cost , tag + ", HDA*-AZ" );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -135,10 +135,13 @@
  *               to the multiples of 2^-24, the default of astar with real
  *               costs, whose heap then compares the keys as they are)
  *                                                          (buckets)
- *     --layout  compact | wide: the nodes and CLOSED of astar and hda,
- *               wide with the pointer to the parent and places of 16
- *               bytes (hda wide on --runtime thread and --dist Z, or H
- *               where there is no Z, only)
+ *     --layout  compact | wide | full: the nodes and CLOSED of astar and
+ *               hda, wide with the pointer to the parent and places of 16
+ *               bytes, full with the costs in the cost type and the key
+ *               in the nodes and the messages, as before the stored cost
+ *               type (hda wide on --runtime thread and --dist Z, or H
+ *               where there is no Z, only; hda full on --runtime thread
+ *               and --dist Z or AZ only)
  *                                                          (compact)
  *     --block   <side of the blocks of AZH and AHDA*>   (100, msa 4)
  *     --minexp  <expansions before PBNF or BFPSDD switches nblock> (32)

@@ -1119,13 +1119,21 @@ as `ClosedSlots::wide`. Nodes are allocated from an arena
 on transparent huge pages, where available. On a domain whose operators can be
 undone (`ReversibleDomain`, i.e., the sliding-tile puzzles, the grids and the
 pancakes), a node keeps the code of the operator that generated it instead of
-the pointer to its parent (`CompactNode`, 24 bytes instead of 32 on the
-15-puzzle), and the path is rebuilt from the goal backward, each parent being
-the predecessor of a state by its operator, found again in CLOSED; the messages
-of HDA* then carry the operator instead of the pointer, 24 bytes instead of 40.
-The layout with the pointers stays available (`NodeLayout::wide`, and the
-option `--layout wide` of `AStarBench`), with the same expansions, so that the
-two can be compared. In the sequential search the slots of the successors are
+the pointer to its parent (`CompactNode`), and the path is rebuilt from the
+goal backward, each parent being the predecessor of a state by its operator,
+found again in CLOSED; the messages of HDA* then carry the operator instead of
+the pointer. A domain may also declare the type in which the nodes store g and
+h (`stored_cost_type`, 2 bytes on the sliding-tile puzzles, the pancakes,
+TopSpin, the Towers of Hanoi and the Rubik's cube), the arithmetic and OPEN
+staying in its cost type, and a cost that does not fit throws; the key of a
+state for the distribution of HDA* is computed again at each expansion
+instead of being kept in the node (`NodeKey`). On the 15-puzzle a node thus
+takes 16 bytes instead of 32 with the pointer, and a message of HDA* 16 instead
+of 40. The layout with the pointers stays available (`NodeLayout::wide`, and
+the option `--layout wide` of `AStarBench`), and so does the one with the
+costs in the cost type and the key (`NodeLayout::compact_full`, `--layout
+full`, 24 bytes per node and message on the 15-puzzle), with the same
+expansions, so that the three can be compared. In the sequential search the slots of the successors are
 also prefetched before being probed, since on large instances most probes are
 cache misses (the parallel searches do the same with the batches they receive
 and with the successors they keep), and the bucket queue prefetches at each

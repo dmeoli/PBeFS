@@ -123,7 +123,7 @@ other `Domain` that has a "natural" abstraction).
   nblocks per side instead), and the abstract successors of a block are the 4
   blocks next to it with 4 moves, and the 8 blocks around it with 8 moves,
   since a diagonal move may cross a corner of a block.
-* `SlidingTile< W , H >` ([`SlidingTile.h:549-585`][SlidingTile.h:549-585]):
+* `SlidingTile< W , H >` ([`SlidingTile.h:550-586`][SlidingTile.h:550-586]):
   the nblock of a board is the triple of the cells of the blank and of the
   tiles 1 and 2, which is the abstraction used by Burns et al. for the
   15-puzzle ([[3]](Z-bibliography.md#ref-3), section 4.4, p. 712); its ids are
@@ -1669,6 +1669,6 @@ called under the lock of the graph, as SETHOT does?
 [SafePBNF.h:781-782]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L781-L782
 [SafePBNF.h:906]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L906
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:549-585]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L549-L585
+[SlidingTile.h:550-586]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L550-L586
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h
 [VacuumWorld.h:176-197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h#L176-L197

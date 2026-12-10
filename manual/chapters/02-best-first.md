@@ -271,7 +271,7 @@ the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 
 The class template `AStar< D , Open >` ([`AStar.h:243`][AStar.h:243]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:206`][Solution.h:206]. The two options that
+`SearchOptions` of [`Solution.h:227`][Solution.h:227]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -280,7 +280,7 @@ start, instead of growing by doublings as it fills (0, the default, for a small
 initial table). The others (`weight`, `drop_duplicates` and `anytime`) are
 those of [Chapter 6](06-bounded-suboptimal.md#ch-6), and `goal_at_generation`
 is that of [§2.11](02-best-first.md#sec-2-11). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:171`][Solution.h:171]), i.e., the
+and returns a `Solution` ([`Solution.h:192`][Solution.h:192]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -940,7 +940,7 @@ path.](../figures/best-first-pruning.svg){#fig-2-8}
 ## 2.10 The cost of a search and its counters {#sec-2-10}
 
 We read what a search did in the `SearchStats` of its `Solution`
-([`Solution.h:73`][Solution.h:73]). For `AStar` the counters are the following,
+([`Solution.h:92`][Solution.h:92]). For `AStar` the counters are the following,
 each written by the lines of Algorithm 2.3 given in parentheses.
 
 * `expanded`, the expansions, the reexpansions included (line 7; an
@@ -2367,7 +2367,8 @@ of Nilsson [[8]](Z-bibliography.md#ref-8) treats the graph search and the
 heuristic estimates in the same framework. The analysis of inconsistent
 heuristics by Felner et al. [[31]](Z-bibliography.md#ref-31) shows that they
 can be useful in practice, mostly in depth-first searches with the
-bidirectional pathmax, which the library does not implement. The engineering of
+bidirectional pathmax, which `IDAOptions::bpmx` gives to IDA$^*$
+([§4.4](04-memory-bounded.md#sec-4-4)). The engineering of
 a fast A$^*$ (the bucket queue, the ties broken in favor of the larger $g$, the
 parent pruning by operator and the states stored in place) is studied by Burns
 et al. [[4]](Z-bibliography.md#ref-4), whose implementation is the reference of
@@ -2594,9 +2595,9 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:171]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L171
-[Solution.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L206
-[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
+[Solution.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L192
+[Solution.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L227
+[Solution.h:92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L92
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391

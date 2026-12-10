@@ -550,6 +550,7 @@ using PBeFS_di_unipi_it::ParallelGreedyOptions;
 using PBeFS_di_unipi_it::FrontierRule;
 using PBeFS_di_unipi_it::PIDAOptions;
 using PBeFS_di_unipi_it::ParallelIDAStar;
+using PBeFS_di_unipi_it::UnitOrder;
 using PBeFS_di_unipi_it::UnitSchedule;
 using PBeFS_di_unipi_it::parallel_idastar;
 
@@ -694,6 +695,7 @@ using PBeFS_di_unipi_it::SlowDomain;
 using PBeFS_di_unipi_it::SlowEdgeDomain;
 
 // astar/Solution.h
+using PBeFS_di_unipi_it::BoundStats;
 using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;
 using PBeFS_di_unipi_it::Solution;

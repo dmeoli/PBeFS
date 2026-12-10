@@ -155,7 +155,7 @@ class ParallelIDAStarMPI {
   std::vector< double > t( n ) , next( n );
   std::vector< unsigned long long > w( n , 0 ) , work( n );
   for( std::size_t u = 0 ; u < n ; ++u )
-   t[ u ] = double( fr.units[ u ].node->g + fr.units[ u ].node->h );
+   t[ u ] = double( fr.units[ u ].threshold );     // the pathmax
   Run r( *this , rank , np );
   bool found = false , limit = false;
   std::vector< State > best;

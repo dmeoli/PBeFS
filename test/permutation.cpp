@@ -1416,6 +1416,127 @@ void test_pida( const std::string & data )
   check( threw , "PIDA* refuses deterministic and asynchronous" );
   }
 
+ // the counts of each iteration [see SearchStats::by_bound]: with
+ // exact_counts those of IDA* at every iteration, the path of IDA*, and
+ // without it those of the iterations ended without a goal, for frontiers
+ // of 1, 7 and 64 units; on the 15-puzzle (Manhattan), on the 8-puzzle
+ // with the blank minimized (an inconsistent heuristic, which checks the
+ // pathmax of the units) and on a cube with a table of 4 edges
+ const auto same = []( const SearchStats & a , const SearchStats & b ,
+                       bool last ) {
+  if( a.by_bound.size() != b.by_bound.size() )
+   return( false );
+  for( std::size_t i = 0 ; i + ( last ? 0 : 1 ) < a.by_bound.size() ; ++i )
+   if( ( a.by_bound[ i ].bound != b.by_bound[ i ].bound ) ||
+       ( a.by_bound[ i ].expanded != b.by_bound[ i ].expanded ) ||
+       ( a.by_bound[ i ].generated != b.by_bound[ i ].generated ) )
+    return( false );
+  return( true );
+  };
+ const auto counts = [ & ]( const auto & d , const std::string & name ) {
+  using D = std::remove_cvref_t< decltype( d ) >;
+  const auto i = idastar( d );
+  std::uint64_t e = 0 , g = 0;
+  for( const BoundStats & b : i.stats.by_bound ) {
+   e += b.expanded;
+   g += b.generated;
+   }
+  check( ( e == i.stats.expanded ) && ( g == i.stats.generated ) ,
+         "IDA*: the iterations sum to the counters, " + name );
+  bool exact = true , ended = true;
+  for( unsigned p : case_workers( { 1 , 2 , 4 , 8 } , { 1 , 3 } ) )
+   for( std::size_t n : { 1 , 7 , 64 } ) {
+    PIDAOptions o;
+    o.threads = p;
+    o.frontier = n;
+    o.rule = FrontierRule::depth;
+    o.unit_bounds = false;
+    o.deterministic = true;
+    o.exact_counts = true;
+    const auto r = ParallelIDAStar< D , Executor >( d , o ).solve();
+    exact = exact && ( r.cost == i.cost ) && ( r.path == i.path ) &&
+            same( r.stats , i.stats , true );
+    o.exact_counts = false;
+    o.deterministic = false;
+    const auto q = ParallelIDAStar< D , Executor >( d , o ).solve();
+    ended = ended && ( q.cost == i.cost ) && same( q.stats , i.stats ,
+                                                   false );
+    }
+  check( exact , "PIDA* with exact_counts: the counts and the path of "
+         "IDA* at every iteration, " + name );
+  check( ended , "PIDA*: the counts of IDA* at the iterations ended "
+         "without a goal, " + name );
+  };
+ for( const auto & ki : fifteen )
+  counts( FifteenPuzzle( ki.board ) , ki.name );
+ {
+  PDBOptions po;
+  po.blank = BlankRule::minimized;
+  const AdditivePDB< 3 , 3 , ByteEntries > mb( Partition{ { 1 , 2 , 3 , 4 } ,
+                                                          { 5 , 6 , 7 , 8 } } ,
+                                               EightPuzzle::korf_goal() ,
+                                               po );
+  int far = 0;
+  for( const auto & [ s , dst ] : dist )
+   if( ( dst >= 24 ) && ( far++ < ( light_run() ? 2 : 6 ) ) ) {
+    const SlidingTilePDB< 3 , 3 , ByteEntries > e( EightPuzzle::unpack( s ) ,
+                                                    mb );
+    counts( e , "8-puzzle at " + std::to_string( dst ) +
+            " with the blank minimized" );
+    // BPMX: the same cost, no more expansions
+    IDAOptions io;
+    io.bpmx = true;
+    const auto plain = idastar( e );
+    const auto lifted = idastar( e , io );
+    PIDAOptions po2;
+    po2.threads = 2;
+    po2.bpmx = true;
+    const auto par = ParallelIDAStar< SlidingTilePDB< 3 , 3 , ByteEntries > ,
+                                      Executor >( e , po2 ).solve();
+    check( lifted.solved() && ( lifted.cost == dst ) &&
+           ( lifted.stats.expanded <= plain.stats.expanded ) &&
+           par.solved() && ( par.cost == dst ) , "BPMX: IDA* and PIDA* "
+           "optimal, IDA* with no more expansions, 8-puzzle at " +
+           std::to_string( dst ) );
+    }
+ }
+ {
+  const RubiksCube c;
+  using H = PermutationHeuristic< RubiksCube , LexRanking , 4 >;
+  const H h( c , { PermutationPDB< LexRanking , 4 >( c , 1 , { 0 , 1 , 2 ,
+                                                               3 } ) } );
+  for( std::uint64_t seed = 1 ; seed <= ( light_run() ? 1u : 3u ) ; ++seed )
+   counts( PDBDomain< RubiksCube , H >( RubiksCube( RubiksCube::random_walk(
+            7 , seed ) ) , h ) , "cube walk " + std::to_string( seed ) );
+  }
+
+ // max_bound: the iterations up to it, those of IDA*, then node_limit
+ {
+  const FifteenPuzzle d( fifteen.front().board );
+  const auto i = idastar( d );
+  PIDAOptions o;
+  o.threads = 3;
+  o.rule = FrontierRule::depth;
+  o.unit_bounds = false;
+  o.max_bound = i.stats.by_bound[ 1 ].bound;
+  const auto r = ParallelIDAStar< FifteenPuzzle , Executor >( d , o )
+                 .solve();
+  check( ( r.status == Status::node_limit ) &&
+         ( r.stats.by_bound.size() == 2 ) &&
+         ( r.stats.by_bound[ 1 ].expanded ==
+           i.stats.by_bound[ 1 ].expanded ) ,
+         "PIDA* stops after the iteration of max_bound" );
+  bool threw = false;
+  o.exact_counts = true;
+  try {
+   ParallelIDAStar< FifteenPuzzle , Executor > x( d , o );
+   }
+  catch( std::invalid_argument & ) {
+   threw = true;
+   }
+  check( threw , "PIDA* refuses exact_counts without deterministic" );
+  }
+
  // the node limit, a goal in the frontier, the unsolvable graphs
  {
   const FifteenPuzzle d( inst[ 0 ].board );

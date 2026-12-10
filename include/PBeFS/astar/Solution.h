@@ -53,6 +53,25 @@ enum class Status {
  };
 
 /*--------------------------------------------------------------------------*/
+/*---------------------------- CLASS BoundStats ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the counters of one iteration of an iterative-deepening search
+/** The iteration of bound \f$ \beta \f$: its expansions and generations
+ * and, in a parallel search, the expansions and the units searched by
+ * each worker in it (empty in a sequential search). */
+
+struct BoundStats {
+
+ double bound = 0;                ///< the bound of the iteration
+ std::uint64_t expanded = 0;      ///< its expansions
+ std::uint64_t generated = 0;     ///< its successors generated
+ std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
+ std::vector< std::uint64_t > units_by;     ///< units searched by each
+                                            ///< worker
+
+ };  // end( struct( BoundStats ) )
+
+/*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS SearchStats ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the counters of a search
@@ -124,6 +143,8 @@ struct SearchStats {
  std::uint64_t bytes_open = 0;    ///< of them, those of OPEN at its largest
  std::uint64_t sent_bytes = 0;    ///< bytes of the nodes sent, counted by
                                   ///< HDAStar
+ std::vector< BoundStats > by_bound;  ///< the iterations of IDAStar and
+                                     ///< ParallelIDAStar, in order
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the load balance \f$ \mathrm{LB} \f$, the largest over the mean of

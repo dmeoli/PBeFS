@@ -300,7 +300,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:73`][Solution.h:73]), which all the searches fill. They
+([`Solution.h:92`][Solution.h:92]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -987,7 +987,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:171`][Solution.h:171]), whose fields are those of
+([`Solution.h:192`][Solution.h:192]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:46`][Solution.h:46]) are `solved` (a path was found,
@@ -1004,7 +1004,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:171`][Solution.h:171]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:192`][Solution.h:192]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1019,7 +1019,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:206`][Solution.h:206]), in Table 1.5. The first is a limit on the
+([`Solution.h:227`][Solution.h:227]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -1054,7 +1054,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:206`][Solution.h:206]) and of `ParallelParams`
+([`Solution.h:227`][Solution.h:227]) and of `ParallelParams`
 ([`SearchUtils.h:104`][SearchUtils.h:104]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1556,10 +1556,10 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:85]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L85
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:171]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L171
-[Solution.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L206
+[Solution.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L192
+[Solution.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L227
 [Solution.h:46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L46
-[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
+[Solution.h:92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L92
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

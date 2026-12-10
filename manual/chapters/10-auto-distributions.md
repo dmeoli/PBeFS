@@ -643,12 +643,12 @@ The estimates have measured counterparts in the `SearchStats` of a run
 ([§8.2](08-shared-memory.md#sec-8-2)). Here `communication_overhead()` is the
 CO of [Definition 8.2](08-shared-memory.md#def-8-2), and `load_balance()` the
 LB of [Definition 8.3](08-shared-memory.md#def-8-3) on the expansions of each
-worker. Also, `storage_balance()` ([`Solution.h:139`][Solution.h:139]) is the
+worker. Also, `storage_balance()` ([`Solution.h:160`][Solution.h:160]) is the
 same ratio on the nodes stored by each worker at the end (`stored_by`, the
 states that it owns and has received), which is the LB of equation (3) of
 [[5]](Z-bibliography.md#ref-5), measured on all the states generated instead of
 those of $f < C^*$. Finally, `search_overhead( sequential )`
-([`Solution.h:152`][Solution.h:152]) is the SO of [Definition
+([`Solution.h:173`][Solution.h:173]) is the SO of [Definition
 8.1](08-shared-memory.md#def-8-1), $\mathrm{expanded} / \mathrm{sequential} -
 1$, given the expansions of a sequential run (and 0 if they are 0). Like
 `load_balance()`, the storage balance returns 1 when the vector is empty or all
@@ -2067,5 +2067,5 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [SlidingTile.h:933-964]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L933-L964
 [Solution.cpp:42-65]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L42-L65
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:139]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L139
-[Solution.h:152]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L152
+[Solution.h:160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L160
+[Solution.h:173]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L173

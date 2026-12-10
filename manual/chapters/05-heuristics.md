@@ -829,8 +829,9 @@ goal.](../figures/heuristics-reflection.svg){#fig-5-7}
 The *dual lookup* of Zahavi et al. [[29]](Z-bibliography.md#ref-29),
 which looks up the placement of the inverse permutation of the state,
 is another admissible lookup of the same tables. It is not consistent,
-and it pays off with the bidirectional pathmax of IDA$^*$, which the
-library does not have.
+and it pays off with the bidirectional pathmax of IDA$^*$
+(`IDAOptions::bpmx`, [§4.4](04-memory-bounded.md#sec-4-4), since the next
+release), which the library has, though not the dual lookup itself.
 
 ## 5.9 The encodings of the entries {#sec-5-9}
 
@@ -2802,10 +2803,11 @@ the excess over the Manhattan distance rather than the distance;
 according to the documentation of the repository, this makes 4 bits per
 entry enough for the tables of the library, and it keeps the Manhattan
 distance exact in the max-compression. Yet, the library has neither the
-dual lookups nor the lossless compression, and the searches that use
-the tables best on the 24-puzzle, i.e., IDA$^*$ with the bidirectional
-pathmax [[31]](Z-bibliography.md#ref-31), are beyond its IDA$^*$, which
-has no pathmax ([Chapter 4](04-memory-bounded.md#ch-4)).
+dual lookups nor the lossless compression; the bidirectional pathmax
+[[31]](Z-bibliography.md#ref-31), with which IDA$^*$ uses the dual
+lookups best on the 24-puzzle, is an option of its IDA$^*$
+([§4.4](04-memory-bounded.md#sec-4-4)), so far without the lookups that
+would make it pay off.
 
 As to the general tables, the construction of
 [§5.13](05-heuristics.md#sec-5-13) is the algorithm of Dial

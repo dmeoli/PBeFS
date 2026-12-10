@@ -112,6 +112,14 @@ struct IDAOptions : public SearchOptions , public DeepeningOptions {
  /// the options of the searches, with the classical bounds
  IDAOptions( const SearchOptions & o ) : SearchOptions( o ) {}
 
+ /// bidirectional pathmax (BPMX) of Felner et al. (IJCAI 2005): an expanded
+ /// node u takes \f$ h( u ) \leftarrow \max( h( u ) , \max_v h( v ) -
+ /// c( u , v ) ) \f$ over its successors v, and is cut if then
+ /// \f$ g + h( u ) > \beta \f$; each successor takes
+ /// \f$ h( v ) \leftarrow \max( h( v ) , h( u ) - c( u , v ) ) \f$. A
+ /// no-op with a consistent heuristic; false keeps the heuristic as it is
+ bool bpmx = false;
+
  };  // end( struct( IDAOptions ) )
 
 /*--------------------------------------------------------------------------*/
@@ -119,25 +127,26 @@ struct IDAOptions : public SearchOptions , public DeepeningOptions {
 /*--------------------------------------------------------------------------*/
 /// the iterative-deepening A* search of a Domain
 /** The counters of the Solution are summed over the iterations: expanded
- * counts every expansion, those of the states already expanded in an
- * earlier iteration included, and stored is the length of the longest path
- * held, i.e., the memory of the search in states. The node_limit of the
+ * counts every expansion, those of the states already expanded in an earlier
+ * iteration included, and stored is the length of the longest path held, i.e.,
+ * the memory of the search in states; SearchStats::by_bound has the bound, the
+ * expansions and the generations of each iteration. The node_limit of the
  * SearchOptions bounds the expansions, and the search stops with
- * Status::node_limit when it reaches it; expected_nodes is not used. With
- * a weight \f$ w > 1 \f$ the thresholds are on \f$ f' = g + w h \f$ [see
- * Weight], and the path found costs at most \f$ w C^* \f$, since every node
- * of an optimal path has \f$ f' \leq w C^* \f$; drop_duplicates does
- * nothing, there being no duplicate detection, and the constructor throws
- * std::invalid_argument if the options ask for an anytime search with a
- * weight other than 1 (with the weight 1, anytime is ignored). With
+ * Status::node_limit when it reaches it; expected_nodes is not used. With a
+ * weight \f$ w > 1 \f$ the thresholds are on \f$ f' = g + w h \f$ [see
+ * Weight], and the path found costs at most \f$ w C^* \f$, since every node of
+ * an optimal path has \f$ f' \leq w C^* \f$; drop_duplicates does nothing,
+ * there being no duplicate detection, and the constructor throws
+ * std::invalid_argument if the options ask for an anytime search with a weight
+ * other than 1 (with the weight 1, anytime is ignored). With
  * IDAOptions::growth above 1 the bounds are those of IDA*-CR, and the
- * iteration that finds the first goal with a bound above the least f
- * pruned before is completed as a branch-and-bound if IDAOptions::optimal
- * [see Deepening.h]; if it is not, the path need not be within the bound
+ * iteration that finds the first goal with a bound above the least f pruned
+ * before is completed as a branch-and-bound if IDAOptions::optimal [see
+ * Deepening.h]; if it is not, the path need not be within the bound
  * \f$ w C^* \f$, and Solution::bound is the one that the least \f$ f' \f$
- * pruned before gives [see Weight::key_lower_bound]. Observer is called
- * at the events of the search [see SearchObserver.h], the state that the
- * search goes back to included among the generated ones. */
+ * pruned before gives [see Weight::key_lower_bound]. Observer is called at the
+ * events of the search [see SearchObserver.h], the state that the search goes
+ * back to included among the generated ones. */
 
 template< Domain D , class Observer = NullObserver >
 class IDAStar {
@@ -197,7 +206,7 @@ class IDAStar {
   Stopwatch clock;
   Observer & obs = f_obs.get( "IDAStar" );
   obs.on_start( 1 );
-  Run r( f_domain , f_options.node_limit , f_w , obs );
+  Run r( f_domain , f_options.node_limit , f_w , obs , f_options.bpmx );
   const State s0 = f_domain.initial_state();
   const Cost h0 = f_domain.heuristic( s0 );
   r.path.push_back( s0 );
@@ -209,10 +218,14 @@ class IDAStar {
    r.cut.reset( bound , cr );
    r.bnb = cr && f_options.optimal && ( bound > low );
    r.best = infinite_cost< Cost >();
-   const std::uint64_t before = r.st.expanded;
+   const std::uint64_t before = r.st.expanded , made = r.st.generated;
    obs.on_threshold( 0 , bound );
-   if( ( f_w.key( Cost( 0 ) , h0 ) <= bound ) &&
-       r.dfs( s0 , Cost( 0 ) , h0 , no_op , bound ) ) {
+   const bool found = ( f_w.key( Cost( 0 ) , h0 ) <= bound ) &&
+                      r.dfs( s0 , Cost( 0 ) , h0 , no_op , bound );
+   r.st.by_bound.push_back( BoundStats{ double( bound ) ,
+                                        r.st.expanded - before ,
+                                        r.st.generated - made , {} , {} } );
+   if( found ) {
     sol.status = Status::solved;
     sol.cost = r.cost;
     sol.bound = bound > low ? std::min( r.cost , f_w.key_lower_bound( low ) )
@@ -267,10 +280,18 @@ class IDAStar {
   SearchStats st;                                 ///< the counters
   const Weight< Cost > & w;                       ///< the weight
   [[no_unique_address]] observer_ref< Observer > obs;  ///< the observer
+  bool bpmx;                                      ///< BPMX on the successors
+  struct Kid {                                    ///< a successor (BPMX)
+   State s;
+   Cost c;
+   Cost h;
+   std::uint8_t op;
+   };
+  std::vector< std::vector< Kid > > kids;         ///< those of each depth
 
   Run( const D & domain , std::size_t node_limit , const Weight< Cost > & x ,
-       Observer & o )
-   : d( domain ) , limit( node_limit ) , w( x ) , obs( o ) {}
+       Observer & o , bool b )
+   : d( domain ) , limit( node_limit ) , w( x ) , obs( o ) , bpmx( b ) {}
 
   // the depth-first search below u, of cost g and heuristic h with
   // g + h within the bound, generated by the operator op; true if a goal is
@@ -319,6 +340,8 @@ class IDAStar {
     else
      path.pop_back();
     };
+   if( bpmx )
+    return( dfs_bpmx( u , g , h , op , bound , child , found ) );
    if constexpr( OperatorDomain< D > )
     for_each_tree_child( d , u , h , op , [ & ]( const State & v , Cost c ,
                                                  Cost hv , std::uint8_t opv ) {
@@ -339,6 +362,57 @@ class IDAStar {
      child( v , c , hv , no_op );
      } );
    return( found );
+   }
+
+  // the successors of u with BPMX: all generated first, then u cut if the
+  // largest h( v ) - c( u , v ) lifts its f above the bound, else each
+  // successor searched with h( v ) lifted to h( u ) - c( u , v ) at least
+  template< class Child >
+  bool dfs_bpmx( const State & u , Cost g , Cost h , std::uint8_t op ,
+                 Cost bound , Child & child , const bool & found ) {
+   const std::size_t depth = path.size() - 1;
+   if( kids.size() <= depth )
+    kids.resize( depth + 1 );
+   std::vector< Kid > & ks = kids[ depth ];
+   ks.clear();
+   if constexpr( OperatorDomain< D > )
+    for_each_tree_child( d , u , h , op , [ & ]( const State & v , Cost c ,
+                                                 Cost hv , std::uint8_t opv ) {
+     ks.push_back( Kid{ v , c , hv , opv } );
+     } );
+   else
+    for_each_expanded_successor( d , u , h , [ & ]( const State & v ,
+                                                    Cost c , Cost hv ) {
+     if( ( path.size() >= 2 ) && ( v == path[ path.size() - 2 ] ) ) {
+      ++st.generated;                            // back to the parent
+      if constexpr( observes< Observer > )
+       obs.on_generate( 0 , v , & path.back() , g + c , hv );
+      return;
+      }
+     ks.push_back( Kid{ v , c , hv , no_op } );
+     } );
+   Cost hu = h;
+   for( const Kid & k : ks )
+    if( ( k.h < infinite_cost< Cost >() ) && ( k.h > hu + k.c ) )
+     hu = k.h - k.c;
+   if( w.key( g , hu ) > bound ) {               // u cut by its successors
+    st.generated += ks.size();
+    if constexpr( observes< Observer > )
+     for( const Kid & k : ks )
+      obs.on_generate( 0 , k.s , & path.back() , g + k.c , k.h );
+    cut.add( w.key( g , hu ) );
+    return( false );
+    }
+   // by index and by copy, since the search below may grow kids
+   for( std::size_t i = 0 ; i < kids[ depth ].size() ; ++i ) {
+    if( stop )
+     break;
+    const Kid k = kids[ depth ][ i ];
+    child( k.s , k.c , hu > k.h + k.c ? Cost( hu - k.c ) : k.h , k.op );
+    if( found )
+     return( true );                             // a goal below k
+    }
+   return( false );
    }
 
   };  // end( struct( Run ) )

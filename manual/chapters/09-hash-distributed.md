@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:284-433`][HDAStar.h:284-433], where they come with their bodies,
+[`HDAStar.h:337-496`][HDAStar.h:337-496], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -78,7 +78,14 @@ workers (`threads`, 1 by default), the number of nodes packed in a message
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
 read (a distribution takes its seed in its constructor, 1 by default). A
 parameter equal to 0 is taken as 1 (`normalize()`), and therefore no setting of
-the options can stop the exchange of the nodes. The following example is the
+the options can stop the exchange of the nodes. The options `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound` make the termination exhaustive, as in A$^*$,
+and a `BudgetDomain` then gets the budget of each expansion (since the next
+release; [§2.16](02-best-first.md#sec-2-16), where [Proposition
+2.39](02-best-first.md#prop-2-39) proves the termination and [Corollary
+2.40](02-best-first.md#cor-2-40) the canonical path of an `OrderedDomain`);
+the constructor throws `std::invalid_argument` if they come with a weight
+other than 1. The following example is the
 case `manual` of the tester, which the build compiles and runs
 (`ctest -R PBeFS.manual`). In it we solve an instance of the 8-puzzle of
 optimal cost 26 with Zobrist hashing and with Abstract Zobrist hashing
@@ -1526,7 +1533,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:476`][HDAStar.h:476]
+  each worker is aligned to a cache line ([`HDAStar.h:539`][HDAStar.h:539]
   and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1803,8 +1810,8 @@ hand-made projection.
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:284-433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L284-L433
-[HDAStar.h:476]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L476
+[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L337-L496
+[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L539
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125

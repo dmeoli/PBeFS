@@ -89,6 +89,21 @@
  * 20, so that it ends with an optimal \f$ z \f$ after recording the
  * incumbents found on the way.
  *
+ * With SearchOptions::tie_gap_abs, tie_gap_rel or upper_bound off their
+ * defaults the termination is exhaustive, as in AStar [see TieGapLimit]:
+ * with \f$ L = \min\{ U , z \} + \epsilon \f$, computed again by each
+ * worker from the value of \f$ z \f$ it reads, lines 6, 12 and 20 test
+ * \f$ f \leq L \f$ instead of \f$ f < z \f$, a goal selected at line 8
+ * lowers \f$ z \f$ (among the goals of the same g, the one of the smaller
+ * order on an OrderedDomain) and is not expanded, and the search returns
+ * the best goal if it is cheaper than U, ending otherwise with
+ * Status::bound_held. Since L only decreases, a worker that reads an old
+ * \f$ z \f$ keeps or expands more nodes, never fewer, and when the mailbox
+ * detects the end no node of \f$ f \leq L \f$, L being taken at the end,
+ * is in OPEN of a worker or in transit. A BudgetDomain gets the budget
+ * \f$ L - g( u ) \f$ of the L of the worker, infinite unless the search is
+ * exhaustive.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -116,6 +131,8 @@
 #include <mutex>
 
 #include <optional>
+
+#include <stdexcept>
 
 #include <string>
 
@@ -202,6 +219,42 @@ struct LockedChannelsOf {
  using type = ADS::LockedChannels< Msg , typename Executor::lock_type >;
  };  // end( struct( LockedChannelsOf ) )
 //! [more-parallel-schemes-sig-locked-channels]
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+namespace detail {
+
+ /// the Solution sol of an exhaustive search [see TieGapLimit], from its
+ /// best goal, if any: the path to it if it is cheaper than the upper
+ /// bound of lim, Status::bound_held with the lower bound proven otherwise
+ /// if that is finite, Status::node_limit if limit_hit; path( goal ) gives
+ /// the path
+ template< class S , class NodeT , class Cost , class D , class Path >
+ void finish_exhaustive( S & sol , const NodeT * goal , bool limit_hit ,
+                         TieGapLimit< Cost > lim , const D & d ,
+                         Path && path ) {
+  if( limit_hit ) {
+   sol.status = Status::node_limit;
+   return;
+   }
+  if( goal )
+   lim.set_incumbent( Cost( goal->g ) );
+  if( goal && ( ( ! lim.bounded() ) ||
+                cheaper( double( goal->g ) , lim.upper_bound() ) ) ) {
+   sol.status = Status::solved;
+   sol.bound = Cost( goal->g );
+   sol.path = path( goal );
+   sol.cost = std::min( Cost( goal->g ) , Cost( path_cost( d , sol.path ) ) );
+   }
+  else
+   if( lim.bounded() ) {
+    sol.status = Status::bound_held;
+    sol.bound = goal ? Cost( goal->g ) : lim.limit_cost();
+    }
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS HDAStar ------------------------------*/
@@ -332,13 +385,18 @@ class HDAStar {
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
  /// constructor, taking the Domain and the distribution (which must
- /// outlive the HDAStar)
+ /// outlive the HDAStar); throws std::invalid_argument if the options ask
+ /// for the exhaustive termination with a weight other than 1 [see
+ /// TieGapLimit]
 
  HDAStar( const D & domain , const Dist & dist ,
           const HDAOptions & options = {} )
   : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
-    f_w( domain , options ) {
+    f_w( domain , options ) , f_lim( options , "HDAStar" ) {
   f_options.normalize();
+  if( f_lim.on() && ! f_w.unit() )
+   throw( std::invalid_argument( "HDAStar: the exhaustive search takes "
+                                 "the weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -423,10 +481,15 @@ class HDAStar {
       best = n;
    return( best );
    };
-  finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
-                   f_w , f_domain , [ & ]( const NodeT * goal ) {
-                    return( path_to( f_domain , goal , find ) );
-                    } );
+  const auto path = [ & ]( const NodeT * goal ) {
+   return( path_to( f_domain , goal , find ) );
+   };
+  if( f_lim.on() )
+   detail::finish_exhaustive( sol , sh.goal , sh.limit_hit.load() , f_lim ,
+                              f_domain , path );
+  else
+   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 , f_w ,
+                    f_domain , path );
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -709,7 +772,8 @@ class HDAStar {
      continue;
      }
     const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
-    if( ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
+    if( f_exh ? limit().template beyond< Open >( w.key( e.g , e.node->h ) )
+              : ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
      break;
     f_open.pop();
     f_obs.on_open_pop( f_id , f_open.size() );
@@ -777,8 +841,7 @@ class HDAStar {
   // expands the node lent by its owner, which keeps it in its CLOSED list
   template< class W >
   void expand_lent( const W & w , const Msg & m ) {
-   if( w.prunes( m.g , m.h , f_sh.incumbent.load(
-                                         std::memory_order_relaxed ) ) )
+   if( cut( w , m.g , m.h ) )
     return;
    ++f_st.expanded;
    f_obs.on_expand( f_id , m.s , Cost( m.g ) , Cost( m.h ) ,
@@ -802,7 +865,7 @@ class HDAStar {
 
    if( f_a.f_domain.is_goal( n->state ) ) {
     std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
-    if( n->g < f_sh.incumbent.load() ) {
+    if( ( n->g < f_sh.incumbent.load() ) || ( f_exh && tie_goal( n ) ) ) {
      f_obs.on_solution( f_id , Cost( n->g ) );
      f_sh.incumbent.store( n->g );
      f_sh.goal = n;
@@ -858,8 +921,7 @@ class HDAStar {
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & s , g , ht );
-    if( w.prunes( g , ht , f_sh.incumbent.load(
-                                    std::memory_order_relaxed ) ) )
+    if( cut( w , g , ht ) )
      return;
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
@@ -892,8 +954,9 @@ class HDAStar {
     if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
                   BudgetDomain< D > )
      for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
-                     SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
-                     each );
+                     f_exh ? limit().budget( gs )
+                           : SuccessorBudget< Cost >{
+                              infinite_cost< Cost >() } , each );
     else
      for_each_child( f_a.f_domain , s , h , op , each );
    // the successors kept, whose slots are now prefetched
@@ -927,8 +990,7 @@ class HDAStar {
   template< class W >
   void insert( const W & w , const Msg & m , std::uint64_t h ) {
    const auto prunes = [ & ]( Cost hm ) {
-    return( w.prunes( m.g , hm , f_sh.incumbent.load(
-                                          std::memory_order_relaxed ) ) );
+    return( cut( w , m.g , hm ) );
     };
    if( prunes( m.h ) )
     return;
@@ -992,6 +1054,41 @@ class HDAStar {
     }
    }
 
+  // L of the exhaustive termination for the incumbent read now, which only
+  // decreases [see TieGapLimit]
+  const TieGapLimit< Cost > & limit( void ) {
+   const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
+   if( z != f_seen ) {
+    f_seen = z;
+    f_lim.set_incumbent( z );
+    }
+   return( f_lim );
+   }
+
+  // true if a node of cost g and heuristic h is pruned: f > L if the
+  // search is exhaustive, by the incumbent and the rules of w otherwise
+  template< class W >
+  bool cut( const W & w , Cost g , Cost h ) {
+   if( f_exh )
+    return( limit().template beyond< Open >( w.key( g , h ) ) );
+   return( w.prunes( g , h , f_sh.incumbent.load(
+                                         std::memory_order_relaxed ) ) );
+   }
+
+  // true if the goal n, of the cost of the incumbent, is of a smaller order
+  // than the goal recorded, on an OrderedDomain; under the lock of the goal
+  bool tie_goal( const NodeT * n ) const {
+   if constexpr( OrderedDomain< D > )
+    return( f_sh.goal &&
+            detail::same_cost( Cost( n->g ) , f_sh.incumbent.load() ) &&
+            ( f_a.f_domain.order( n->state ) <
+              f_a.f_domain.order( f_sh.goal->state ) ) );
+   else {
+    static_cast< void >( n );
+    return( false );
+    }
+   }
+
   // calls f( p ) with p the address of the state of the parent of the
   // node of m, nullptr if it has none
   template< class F >
@@ -1037,6 +1134,9 @@ class HDAStar {
   std::uint64_t f_pushed = 0;                   // its batches told
   std::vector< char > v_dirty;                  // the workers in v_dests
   std::vector< unsigned > v_dests;     // written since the outboxes emptied
+  bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
+  TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
+  Cost f_seen = infinite_cost< Cost >();        // the incumbent of f_lim
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
@@ -1046,6 +1146,7 @@ class HDAStar {
  const Dist & f_dist;                    ///< the work distribution
  HDAOptions f_options;                                 ///< the options
  Weight< Cost > f_w;                                   ///< the weight
+ TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 

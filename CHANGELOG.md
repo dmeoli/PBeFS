@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The exhaustive termination (SearchOptions::tie_gap_abs, tie_gap_rel and
+  upper_bound, Status::bound_held), the budget of a BudgetDomain and the
+  goal of the smaller order among those of the same g on an OrderedDomain
+  in HDAStar, each worker computing L again from the incumbent it reads;
+  and in FarmAStar, asynchronous and by the rounds of KBFS, together with
+  the canonical parent on the master, the index of the worker and the
+  budget sent with each node. The defaults give the searches as they were.
+  Proposition 2.39 of the manual proves the termination of both on any
+  number of workers, and Corollary 2.40 that their exhaustive search
+  returns the canonical path whatever the schedule; the rounds of KBFS stay
+  the same search at each run.
+
 - MQAStar, PSDD and BFPSDD pass the index of their worker to a
   WorkerDomain.
 

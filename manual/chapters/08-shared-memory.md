@@ -1068,7 +1068,16 @@ of its nodes, a task carries the pointer to the node and a copy of its
 operator. Of a node the worker reads only its state and its $h$, which never
 change; hence the master may update the other fields of a node that is out (its
 $g$, its parent, its operator) without a race. As in the expansion of SPA$^*$,
-lines 6 to 8 are made in two phases.
+lines 6 to 8 are made in two phases. With the options `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound`, the tests $f < z$ of lines 5, 8, 10 and 12
+become $f \le L$, $L$ being kept by the master as in A$^*$, a worker passes its
+index in $[0, p)$ to a `WorkerDomain`, and a node carries to its worker the
+budget of a `BudgetDomain` (since the next release;
+[§2.16](02-best-first.md#sec-2-16), where [Proposition
+2.39](02-best-first.md#prop-2-39) and [Corollary
+2.40](02-best-first.md#cor-2-40) prove the termination and the canonical path);
+the rounds of KBFS ([§12.3](12-more-parallel-schemes.md#sec-12-3)) then stay
+the same search at each run.
 
 **Algorithm 8.7** (The return of a task, on the master).
 
@@ -1150,7 +1159,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:186`][FarmAStar.h:186]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:206`][FarmAStar.h:206]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -2287,7 +2296,7 @@ and whose bounds do not exceed $C^*$.
 [EPASE.h:846-888]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L846-L888
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:186]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L186
+[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L206
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L305-L465

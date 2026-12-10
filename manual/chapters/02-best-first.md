@@ -50,8 +50,8 @@ planners do: greedy best-first search with the OPEN lists of the planners
 [Chapter 12](12-more-parallel-schemes.md#ch-12). We return to A$^*$ for the
 graphs whose expansions are expensive, with the exhaustive termination within a
 tolerance of an upper bound, the canonical parent, the budget of an expansion,
-the dominance and the batches on the threads of an executor
-([§2.16](02-best-first.md#sec-2-16)). The benchmark, the notes and the
+the dominance, the batches on the threads of an executor, and the same
+additions in HDA$^*$ and in the farm ([§2.16](02-best-first.md#sec-2-16)). The benchmark, the notes and the
 exercises of both parts close the chapter
 ([§2.17](02-best-first.md#sec-2-17) to [§2.19](02-best-first.md#sec-2-19)).
 
@@ -2461,7 +2461,8 @@ of the smaller order. The edges of cost 0 must not close a cycle, which the
 parents would then follow, and a domain without `order()` keeps the first
 parent of the least $g$, as before. `HDAStar` ([Chapter
 9](09-hash-distributed.md#ch-9)) makes the same choice on the owner of $v$, when
-the message of $(u, v)$ arrives.
+the message of $(u, v)$ arrives, and `FarmAStar`
+([§8.7](08-shared-memory.md#sec-8-7)) on its master (since the next release).
 
 <a id="cor-2-37"></a>**Corollary 2.37** (The canonical path). Under the
 hypotheses of [Proposition 2.36](#prop-2-36), let the domain be an
@@ -2499,11 +2500,11 @@ of the worker that expands $s$: 0 in the sequential searches, and in $[0, p)$
 in a search of $p$ workers, two calls with the same index never overlapping, so
 that the domain can keep a scratch space per worker. `AStar`, `BatchAStar`,
 `HDAStar`, SafePBNF, SPA$^*$, TDS, PA*SE and the parallel greedy searches pass
-it, and so do MQA$^*$, PSDD and BFPSDD since the next release; a domain with
-both variants and also the joint one, a `WorkerBudgetDomain`, gets both, and
-one without the joint variant gets the worker only. The variants are called by
-the function template `for_each_child` with the worker and the budget, for a
-domain that is not an `OperatorDomain` and whose pruning
+it, and so do the farm, MQA$^*$, PSDD and BFPSDD since the next release; a
+domain with both variants and also the joint one, a `WorkerBudgetDomain`, gets
+both, and one without the joint variant gets the worker only. The variants are
+called by the function template `for_each_child` with the worker and the
+budget, for a domain that is not an `OperatorDomain` and whose pruning
 ([§16.3](16-planning.md#sec-16-3)) does not apply to $s$; otherwise the search
 expands as before.
 
@@ -2576,6 +2577,96 @@ counters are those of the search without the executor, which is the search of
 the domain must allow concurrent calls of its expansion, one per worker index,
 and a pruning that adapts to the states it has seen (the switch-off of
 [§16.3](16-planning.md#sec-16-3)) may decide differently with $p$.
+
+### The parallel searches
+
+Since the next release, `HDAStar` ([Chapter 9](09-hash-distributed.md#ch-9))
+and `FarmAStar` ([§8.7](08-shared-memory.md#sec-8-7)) take the exhaustive
+termination, the budget and the index of the worker, the farm both when it is
+asynchronous and when it runs by the synchronous rounds of KBFS
+([§12.3](12-more-parallel-schemes.md#sec-12-3)). On an `OrderedDomain` they
+also keep the canonical parent and, among the goals of cost $z$, the one of
+smaller order. In HDA$^*$ each worker computes $L$ again from the value of $z$
+that it reads in the shared incumbent, and it tests $f \le L$ where Algorithm
+9.1 tests $f < z$ (at the selection, at the generation and at the insertion).
+In the farm only the master holds $z$ and $L$, and each node that it sends to a
+worker carries the budget $L - g$ of that moment. Since $z$ never increases, a
+value of $L$ read late is at least the current one, and a worker that uses it
+keeps (or expands) more nodes, never fewer; we now show that this is all the
+termination needs, i.e., that the condition of
+[§8.3](08-shared-memory.md#sec-8-3) still holds with $f \le L$ in place of $f
+< z$.
+
+<a id="prop-2-39"></a>**Proposition 2.39** (The exhaustive termination of
+the parallel searches). Let $h$ be consistent, let the exhaustive `HDAStar`
+or `FarmAStar` end without the node limit, on any number of workers, and let
+$L_\infty$ be the value of $L$ computed from the final $z$. Then the claims
+of [Proposition 2.36](#prop-2-36) hold, (i) in the form that each node $v$
+with $g^*(v) + h(v) \le L_\infty$, reached from $s_0$ by a path of least cost
+whose inner nodes are not goals, is expanded (at least once) with $g(v) =
+g^*(v)$.
+
+*Proof.* Each value of $L$ used by a worker, or by the master, is computed from
+a value that $z$ has had, and $z$ only decreases; hence, each such value is at
+least $L_\infty$, and a node pruned, or left in OPEN, because its $f$ exceeds
+the $L$ of that moment has $f > L_\infty$. The search ends when no worker has
+in OPEN a node of $f \le L$, for the $L$ it has read, and no node is in
+transit: in HDA$^*$ this is the condition that the mailbox detects
+([§9.3](09-hash-distributed.md#sec-9-3)), since a worker becomes passive only
+when its OPEN holds no such node and a message makes it active again, and in
+the farm it is the test of line 5 of Algorithm 8.6, which is exact since the
+master alone changes OPEN, CLOSED and $z$. Let $P$ be a path of least cost from
+$s_0$ to $v$ whose inner nodes are not goals, and suppose that some node of $P$
+is never expanded with $g = g^*$; let $u$ be the first one, and $t$ its
+predecessor on $P$ ($u \ne s_0$, which is inserted with $g = 0$ and, by
+consistency, $h(s_0) \le g^*(v) + h(v) \le L_\infty$). Then $t$, which is not a
+goal, is expanded with $g^*(t)$, and $u$ is generated with $g = g^*(u)$ and, by
+consistency, $f \le g^*(v) + h(v) \le L_\infty$; it is therefore pruned neither
+at its generation nor at its insertion, and it enters the OPEN list of its
+owner (of the master) with $g^*(u)$ unless it is already closed with that
+value. In both cases $u$ is expanded with $g^*(u)$, since otherwise an entry of
+$f \le L_\infty$ would be left at the end, which contradicts the choice of $u$.
+The claims (ii) and (iii) follow from (i) as in the proof of [Proposition
+2.36](#prop-2-36), whose argument on $z$ and $U$ does not depend on the order
+of the expansions. $\square$
+
+<a id="cor-2-40"></a>**Corollary 2.40** (The canonical path of the parallel
+searches). Under the hypotheses of [Corollary 2.37](#cor-2-37), the
+exhaustive `HDAStar` and `FarmAStar` return the canonical path, whatever the
+number of the workers and the order in which they run.
+
+*Proof.* Let $v$ be a node of the canonical path and $u$ a predecessor with
+$g^*(u) + c(u, v) = g^*(v)$. By [Proposition 2.39](#prop-2-39) (i), $u$ is
+expanded with $g^*(u)$, and the node of $v$ with $g^*(v)$ and the parent $u$
+reaches the owner of $v$ (the master), which alone writes the node of $v$
+and handles its messages one at a time. Since $g(v)$ never goes below
+$g^*(v)$, the first such message to arrive sets $g(v) = g^*(v)$, unless $g(v)$
+already has that value, and each later one is compared with the parent of
+$v$; a message of a larger $g$ changes nothing, and the parent that a message
+of $g(v) = g^*(v)$ brings is itself a predecessor of this kind, since $g(u')
+\ge g^*(u')$ and $g^*(u') + c(u', v) \ge g^*(v)$. Hence, the parent left is
+the predecessor of least order. The goals of cost $C^*$ are all selected, by
+(i), and the one of least order is kept, under the lock of the goal in
+HDA$^*$ and by the master in the farm. $\square$
+
+We can now say what each parallel search guarantees. All of them return a path
+of cost $C^*$, whatever the number $p$ of their workers and their schedule
+(with $h$ admissible, and consistent for the exhaustive termination).
+`BatchAStar` returns the path, $z$ and the counters of the sequential search
+for every $p$ (see the batches above). The exhaustive `HDAStar` and `FarmAStar`
+return the canonical path on an `OrderedDomain` (Corollary 2.40); however,
+their counters (the expansions, the nodes generated and stored, the messages)
+usually change from run to run, since the order of the expansions does. Without
+the exhaustive termination they stop at the first proof that $z$ is optimal,
+and their path is one of the paths of cost $C^*$, possibly a different one at
+each run. The rounds of KBFS are the same search at every run for a given $p$,
+counters included, since the master inserts the successors of a round in the
+order in which it sent the tasks; they change with $p$, which fixes the number
+$K$ of the nodes of a round ($\mathrm{batch}$ times the number of the workers).
+Finally, `SPAStar`, `MQAStar`, `MultiAStar`, `SafePBNF`, PSDD, BFPSDD, `PASE`
+and `EPASE` (at their default options) return a path of cost $C^*$, possibly a
+different one at each run, with counters that may change from run to run, and
+they do not take the exhaustive termination.
 
 The test `exhaustive` builds a layered graph of 6 layers of 8 states with many
 paths of least cost, whose states 2k and 2k + 1 of a layer are twins, with the

@@ -737,9 +737,9 @@ the chapter that describes each one.
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)); `CostPartitionDomain` and `DeadEndPruningDomain` make any domain one ([§5.17](05-heuristics.md#sec-5-17)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
-| `OrderedDomain` | `order( s )` | A$^*$, batch A$^*$, HDA$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
+| `OrderedDomain` | `order( s )` | A$^*$, batch A$^*$, HDA$^*$, the farm ([§2.16](02-best-first.md#sec-2-16)) |
 | `DominatingDomain` | `dominators( s , out )` | A$^*$, batch A$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
-| `BudgetDomain` | `for_each_successor( s , b , f )` | A$^*$, batch A$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
+| `BudgetDomain` | `for_each_successor( s , b , f )` | A$^*$, batch A$^*$, HDA$^*$, the farm ([§2.16](02-best-first.md#sec-2-16)) |
 | `WorkerDomain` | `for_each_successor( s , w , f )` | A$^*$, batch A$^*$, HDA$^*$ and the parallel searches of [§2.16](02-best-first.md#sec-2-16) |
 | `WorkerBudgetDomain` | `for_each_successor( s , w , b , f )` | the same as `WorkerDomain` ([§2.16](02-best-first.md#sec-2-16)) |
 | `PruningDomain` | `operator_type`, `pruning()`, `applicable_operators( s , v )`, `for_each_successor_of( s , op , ops , f )` or `for_each_successor_of( s , ops , f )` | every search that expands by `for_each_child` or `for_each_deferred_child` ([§16.3](16-planning.md#sec-16-3)) |
@@ -832,9 +832,9 @@ We now describe them in the order of the table.
 *  The next five concepts (since the next release) serve the graphs whose
   expansions are expensive ([§2.16](02-best-first.md#sec-2-16)). An
   `OrderedDomain` gives by `order( s )` a key of a totally ordered type, by
-  which A$^*$, batch A$^*$ and HDA$^*$ choose among the parents of the same
-  $g$, so that the path returned does not depend on the order of the
-  expansions; a `DominatingDomain` lists by `dominators( s , out )` the
+  which A$^*$, batch A$^*$, HDA$^*$ and the farm choose among the parents of
+  the same $g$, so that the path returned does not depend on the order of
+  the expansions; a `DominatingDomain` lists by `dominators( s , out )` the
   states that may dominate $s$, and A$^*$ and batch A$^*$ drop $s$ when one
   of them is stored with a $g$ not larger. The last three are variants of
   `for_each_successor` that take, wrapped in a type of their own so that no
@@ -1163,7 +1163,7 @@ the random draws of the searches that make some (the queues of the MultiQueue
 A$^*$ and of several branch-and-bound schemes), while a work distribution of
 HDA$^*$ takes a separate seed in its constructor. In turn, the options of the
 parallel graph searches are `ParallelOptions`
-([`HDAStar.h:155`][HDAStar.h:155]), which derives from both `SearchOptions` and
+([`HDAStar.h:172`][HDAStar.h:172]), which derives from both `SearchOptions` and
 `ParallelParams` and adds no field; hence, a node limit is per worker (the
 expected number of states is not used by the parallel searches), and the
 searches with further parameters derive their options from it (`PBNFOptions` in
@@ -1559,7 +1559,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L155
+[HDAStar.h:172]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L172
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h

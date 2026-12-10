@@ -44,6 +44,20 @@
  * search change the tests of lines 5, 8, 10 and 12 and the reopening of
  * INSERT as in HDAStar [see HDAStar.h and Weight.h].
  *
+ * With SearchOptions::tie_gap_abs, tie_gap_rel or upper_bound off their
+ * defaults the termination is exhaustive, as in AStar [see TieGapLimit]:
+ * with \f$ L = \min\{ U , z \} + \epsilon \f$, kept by the master, lines
+ * 5, 8, 10 and 12 test \f$ f \leq L \f$ instead of \f$ f < z \f$, a goal
+ * selected at line 14 lowers \f$ z \f$ (among the goals of the same g, the
+ * one of the smaller order on an OrderedDomain), and the search returns
+ * the best goal if it is cheaper than U, ending otherwise with
+ * Status::bound_held; the test of line 5 stays exact. On an OrderedDomain,
+ * INSERT keeps as the parent of a node reached again with the same g the
+ * one of the smaller order, as AStar does. A worker passes to a
+ * WorkerDomain its index in \f$ [ 0 , p ) \f$, and to a BudgetDomain the
+ * budget \f$ L - g( u ) \f$ of the L of the master when it sent u,
+ * infinite unless the search is exhaustive.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -166,11 +180,17 @@ class FarmAStar {
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
  /// constructor, taking the Domain (which must outlive the FarmAStar);
- /// threads is the number of workers, batch the nodes per task
+ /// threads is the number of workers, batch the nodes per task; throws
+ /// std::invalid_argument if the options ask for the exhaustive
+ /// termination with a weight other than 1 [see TieGapLimit]
 
  explicit FarmAStar( const D & domain , const FarmOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) ,
+    f_lim( options , "FarmAStar" ) {
   f_options.normalize();
+  if( f_lim.on() && ! f_w.unit() )
+   throw( std::invalid_argument( "FarmAStar: the exhaustive search takes "
+                                 "the weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -212,7 +232,7 @@ class FarmAStar {
     }
    if constexpr( observes< Observer > )
     t->worker = unsigned( i + 1 );
-   expand( t );
+   expand( t , i );
    return( t );
    };
   if( f_ex )
@@ -228,8 +248,14 @@ class FarmAStar {
   sol.stats.expanded_by = { sol.stats.expanded };
   sol.stats.stored_by = { sol.stats.stored };
   sol.improvements = std::move( master.v_impr );
-  finish_solution( sol , master.f_goal , master.f_limit_hit , master.f_h0 ,
-                   f_w , f_domain );
+  if( f_lim.on() )
+   detail::finish_exhaustive( sol , master.f_goal , master.f_limit_hit ,
+                              f_lim , f_domain , []( const NodeT * n ) {
+                               return( trace_path( n ) );
+                               } );
+  else
+   finish_solution( sol , master.f_goal , master.f_limit_hit ,
+                    master.f_h0 , f_w , f_domain );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -243,6 +269,7 @@ class FarmAStar {
  struct Task {
   std::vector< NodeT * > nodes;                           // the nodes
   std::vector< std::uint8_t > ops;          // their operators, when sent
+  std::vector< SuccessorBudget< Cost > > budgets;  // their budgets
   std::vector< std::tuple< std::size_t , State , Cost , Cost ,
                            std::uint8_t > > succ;
           // per successor: its node, state, edge cost, h and operator
@@ -313,7 +340,7 @@ class FarmAStar {
     const Cost g = parent->g + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( t->worker , s , & parent->state , g , h );
-    if( ! f_a.f_w.prunes( g , h , f_incumbent ) )
+    if( ! cut( g , h ) )
      insert( s , g , h , parent , o , v_hash[ i ] );
     }
    v_free.push_back( t );
@@ -334,10 +361,12 @@ class FarmAStar {
       f_obs.on_expand( 0u , n->state , n->g , n->h ,
                        f_a.f_w.key( n->g , n->h ) );
      if( f_a.f_domain.is_goal( n->state ) ) {
-      if( n->g < f_incumbent ) {
+      if( ( n->g < f_incumbent ) || ( f_exh && tie_goal( n ) ) ) {
        f_obs.on_solution( 0u , n->g );
        f_incumbent = n->g;
        f_goal = n;
+       if( f_exh )
+        f_lim.set_incumbent( n->g );
        if( f_a.f_w.anytime() )
         v_impr.push_back( { n->g , f_h0 , f_st.expanded ,
                             f_clock.seconds() } );
@@ -353,10 +382,12 @@ class FarmAStar {
        }
       t->nodes.clear();
       t->ops.clear();
+      t->budgets.clear();
       t->succ.clear();
       }
      t->nodes.push_back( n );
      t->ops.push_back( n->op );
+     t->budgets.push_back( f_lim.budget( n->g ) );
      if( t->nodes.size() >= f_a.f_options.batch )
       break;
      }
@@ -377,8 +408,12 @@ class FarmAStar {
      f_open.pop();
      f_obs.on_open_pop( 0u , f_open.size() );
      }
-    if( f_open.empty() || ! f_a.f_w.live( f_open.top_f() , f_incumbent ) )
+    if( f_open.empty() ||
+        ( f_exh ? f_lim.template beyond< Open >( f_open.top_f() )
+                : ! f_a.f_w.live( f_open.top_f() , f_incumbent ) ) )
      return( false );
+    if( f_exh )
+     return( true );
     const OpenEntry< NodeT > e = f_open.top();
     if( ! f_a.f_w.prunes( e.g , e.node->h , f_incumbent ) )
      return( true );
@@ -420,9 +455,39 @@ class FarmAStar {
      f_obs.on_open_push( 0u , f_open.size() );
      }
     else {
+     // a path of the same g: the parent of the smaller order, and a
+     // closed node is not reopened
+     if constexpr( OrderedDomain< D > )
+      if( detail::same_cost( g , x->g ) &&
+          detail::better_parent( f_a.f_domain , *x ,
+                                 f_a.f_domain.order( parent->state ) ) ) {
+       x->parent = parent;
+       x->op = op;
+       }
      ++f_st.duplicates;
      f_obs.on_duplicate( 0u , s , g );
      }
+   }
+
+  // true if a successor of cost g and heuristic h is pruned: f > L if the
+  // search is exhaustive, by the incumbent and the weight otherwise
+  bool cut( Cost g , Cost h ) const {
+   if( f_exh )
+    return( f_lim.template beyond< Open >( f_a.f_w.key( g , h ) ) );
+   return( f_a.f_w.prunes( g , h , f_incumbent ) );
+   }
+
+  // true if the goal n, of the cost of the incumbent, is of a smaller order
+  // than the goal recorded, on an OrderedDomain
+  bool tie_goal( const NodeT * n ) const {
+   if constexpr( OrderedDomain< D > )
+    return( f_goal && detail::same_cost( n->g , f_incumbent ) &&
+            ( f_a.f_domain.order( n->state ) <
+              f_a.f_domain.order( f_goal->state ) ) );
+   else {
+    static_cast< void >( n );
+    return( false );
+    }
    }
 
   const FarmAStar & f_a;                        // the search
@@ -436,6 +501,8 @@ class FarmAStar {
   Cost f_incumbent = infinite_cost< Cost >();   // the best cost found
   NodeT * f_goal = nullptr;                     // the best goal found
   bool f_limit_hit = false;                     // the node limit is hit
+  bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
+  TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
   SearchStats f_st;                             // the counters
   Stopwatch f_clock;                            // started at the start
   Cost f_h0{};                                  // the h of the root
@@ -445,12 +512,13 @@ class FarmAStar {
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- // the work of a worker: the successors of the nodes of a task
+ // the work of the worker i: the successors of the nodes of a task
 
- void expand( Task * t ) const {
+ void expand( Task * t , std::size_t i ) const {
   for( std::size_t k = 0 ; k < t->nodes.size() ; ++k ) {
    const NodeT * n = t->nodes[ k ];
    for_each_child( f_domain , n->state , n->h , t->ops[ k ] ,
+                   WorkerIndex{ i } , t->budgets[ k ] ,
                    [ & ]( const State & s , Cost c , Cost h ,
                           std::uint8_t o ) {
     t->succ.emplace_back( k , s , c , h , o );
@@ -463,6 +531,7 @@ class FarmAStar {
  const D & f_domain;                                   ///< the Domain
  FarmOptions f_options;                                ///< the options
  Weight< Cost > f_w;                                   ///< the weight
+ TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 

@@ -40,12 +40,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   abstraction of any FactoredDomain refined by counterexamples towards a
   CartesianGoal (a partial assignment, or a Cartesian set with disjunctions
   of values of one variable) under given costs, cp_infinity for an operator
-  not used, within CartesianLimits on the abstract states, the transitions,
-  the bytes and the seconds; its distances, dead ends, saturated costs and
+  not used, from the initial state of D or from a CartesianSet of initial
+  states (a single state by CartesianSet::of_state), with init_distance(),
+  the trace following the Cartesian set of the states reached and no
+  abstract state pruned; within CartesianLimits on the abstract states,
+  the transitions, the bytes and the seconds; its distances, dead ends, saturated costs and
   map (CartesianMap over a shared CartesianHierarchy), and its export as an
   ExplicitAbstraction or a LabelledTransitions for CostPartitionStore and
   saturated_partition(); additive_cartesian() and goal_fact_goals(), the
-  abstractions of several goals under saturated cost partitioning; the case
+  abstractions of several goals, or of several CartesianSubtask (a goal
+  and its initial states), under saturated cost partitioning; the case
   cartesian of the tester, on a toy domain against the distances of all its
   states and on the whole 8-puzzle through TileFactoredView; section 5.17
   of the manual.

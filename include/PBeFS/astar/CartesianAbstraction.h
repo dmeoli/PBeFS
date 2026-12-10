@@ -4,11 +4,12 @@
 /** @file
  * Header file for the Cartesian abstractions of a FactoredDomain [see
  * FactoredDomain.h] refined by counterexamples (CEGAR, Seipp and Helmert,
- * JAIR 2018): the goal CartesianGoal, a Cartesian set of states, the
- * limits CartesianLimits, the refinement hierarchy CartesianHierarchy and
- * its map CartesianMap, the class CartesianAbstraction, and the function
- * additive_cartesian(), the abstractions of several goals under saturated
- * cost partitioning.
+ * JAIR 2018): the Cartesian sets of states CartesianSet, which give the
+ * goal (CartesianGoal) and the initial states, the subtasks
+ * CartesianSubtask, the limits CartesianLimits, the refinement hierarchy
+ * CartesianHierarchy and its map CartesianMap, the class
+ * CartesianAbstraction, and the function additive_cartesian(), the
+ * abstractions of several subtasks under saturated cost partitioning.
  *
  * An abstract state is a Cartesian set \f$ a = A_0 \times \cdots \times
  * A_{n-1} \f$, \f$ \emptyset \neq A_v \subseteq D_v \f$, and the abstract
@@ -82,29 +83,30 @@ namespace PBeFS_di_unipi_it
 {
 
 /*--------------------------------------------------------------------------*/
-/*-------------------------- STRUCT CartesianGoal --------------------------*/
+/*-------------------------- STRUCT CartesianSet ---------------------------*/
 /*--------------------------------------------------------------------------*/
-/// a goal given as a Cartesian set of states
-/** values[ v ] lists the values of \f$ G_v \f$, those that a goal state may
- * give the variable v, an empty list standing for \f$ D_v \f$: a partial
- * assignment fixes one value of each of its variables, and a disjunction of
- * values of one variable (e.g., "the package is in a truck") is a list of
- * several. */
+/// a Cartesian set of states, the goal or the initial states of a
+/// Cartesian abstraction
+/** values[ v ] lists the values of \f$ S_v \f$, those that a state of the
+ * set may give the variable v, an empty list standing for \f$ D_v \f$: a
+ * partial assignment fixes one value of each of its variables, a
+ * disjunction of values of one variable (e.g., "the package is in a
+ * truck") is a list of several, and a single state fixes every variable. */
 
-struct CartesianGoal {
+struct CartesianSet {
  std::vector< std::vector< std::uint32_t > > values;  ///< by variable
 
- /// the goal of no condition on n variables
- static CartesianGoal any( std::size_t n ) {
-  CartesianGoal g;
+ /// the set of all the states on n variables
+ static CartesianSet any( std::size_t n ) {
+  CartesianSet g;
   g.values.resize( n );
   return( g );
   }
 
- /// the goal of the partial assignment p on n variables
- static CartesianGoal of_facts( std::size_t n ,
-                                std::span< const FactoredFact > p ) {
-  CartesianGoal g = any( n );
+ /// the set of the partial assignment p on n variables
+ static CartesianSet of_facts( std::size_t n ,
+                               std::span< const FactoredFact > p ) {
+  CartesianSet g = any( n );
   for( const FactoredFact & f : p )
    g.values.at( f.var ).assign( 1 , f.value );
   return( g );
@@ -112,13 +114,36 @@ struct CartesianGoal {
 
  /// the goal of the FactoredDomain d
  template< FactoredDomain D >
- static CartesianGoal of_domain( const D & d ) {
-  CartesianGoal g = any( d.num_variables() );
+ static CartesianSet of_domain( const D & d ) {
+  CartesianSet g = any( d.num_variables() );
   d.for_each_goal_fact( [ & ]( std::uint32_t v , std::uint32_t x ) {
    g.values.at( v ).assign( 1 , x );
    } );
   return( g );
   }
+
+ /// the set of the single state s of the FactoredDomain d
+ template< FactoredDomain D >
+ static CartesianSet of_state( const D & d ,
+                               const typename D::state_type & s ) {
+  CartesianSet g = any( d.num_variables() );
+  for( std::uint32_t v = 0 ; v < g.values.size() ; ++v )
+   g.values[ v ].assign( 1 , std::uint32_t( d.value( s , v ) ) );
+  return( g );
+  }
+ };
+
+/// a goal of a Cartesian abstraction
+using CartesianGoal = CartesianSet;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a subtask of the additive Cartesian abstractions [see
+/// additive_cartesian()]: the goal, and the initial states, the initial
+/// state of the domain if init.values is empty
+
+struct CartesianSubtask {
+ CartesianSet goal;                     ///< the goal
+ CartesianSet init;                     ///< the initial states
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -261,7 +286,11 @@ namespace detail {
   std::vector< std::vector< FactoredFact > > pre; ///< the preconditions
   std::vector< std::vector< FactoredFact > > eff; ///< the effects
   std::vector< std::int64_t > cost;               ///< by operator
-  std::vector< std::uint32_t > init;              ///< the initial values
+  std::vector< std::uint32_t > init;              ///< a state of the set
+  bool single = true;                             ///< the set is { init }
+  /// the initial states: the variables of a condition and their masks
+  std::vector< std::pair< std::uint32_t ,
+                          std::vector< char > > > init_set;
   /// the goal: the variables of a condition and their values
   std::vector< std::pair< std::uint32_t ,
                           std::vector< std::uint32_t > > > goal;
@@ -269,9 +298,11 @@ namespace detail {
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the task of d with the goal g and the costs c
+ /// the task of d with the goal g, the initial states init (the initial
+ /// state of d if nullptr) and the costs c
  template< FactoredDomain D >
- CartesianTask cartesian_task( const D & d , const CartesianGoal & g ,
+ CartesianTask cartesian_task( const D & d , const CartesianSet & g ,
+                               const CartesianSet * init ,
                                std::span< const std::int64_t > c ,
                                const char * who ) {
   if( has_conditional_effects( d ) )
@@ -329,7 +360,34 @@ namespace detail {
     pre[ v ] = post[ v ] = -1;
     }
    }
-  t.init = factored_values( d , d.initial_state() );
+  if( ! init )
+   t.init = factored_values( d , d.initial_state() );
+  else {
+   if( init->values.size() != t.n )
+    throw( std::invalid_argument( std::string( who ) +
+                                  ": one initial set per variable" ) );
+   t.init.assign( t.n , 0 );
+   for( std::uint32_t v = 0 ; v < t.n ; ++v ) {
+    std::vector< char > m( t.range[ v ] , 0 );
+    std::uint32_t k = 0;
+    for( std::uint32_t x : init->values[ v ] ) {
+     if( x >= t.range[ v ] )
+      throw( std::invalid_argument( std::string( who ) +
+                                    ": an initial value out of range" ) );
+     k += ! m[ x ];
+     m[ x ] = 1;
+     }
+    if( k == 0 )                         // the whole domain
+     std::fill( m.begin() , m.end() , 1 );
+    for( std::uint32_t x = t.range[ v ] ; x-- > 0 ; )
+     if( m[ x ] )
+      t.init[ v ] = x;
+    if( k == 0 ? t.range[ v ] > 1 : k > 1 )
+     t.single = false;
+    if( ( k > 0 ) && ( k < t.range[ v ] ) )
+     t.init_set.emplace_back( v , std::move( m ) );
+    }
+   }
   for( std::uint32_t v = 0 ; v < t.n ; ++v ) {
    if( g.values[ v ].empty() )
     continue;
@@ -439,6 +497,31 @@ namespace detail {
      return( false );
     }
    return( true );
+   }
+
+  /// true if a holds some initial state
+  [[nodiscard]] bool intersects_init( std::int32_t a ) const {
+   if( t.single )
+    return( state_of( t.init ) == a );
+   for( const auto & [ v , m ] : t.init_set ) {
+    bool any = false;
+    for( std::uint32_t d = 0 ; ( d < t.range[ v ] ) && ! any ; ++d )
+     any = m[ d ] && has( a , v , d );
+    if( ! any )
+     return( false );
+    }
+   return( true );
+   }
+
+  /// the abstract states that hold some initial state
+  [[nodiscard]] std::vector< std::int32_t > init_states( void ) const {
+   if( t.single )
+    return( std::vector< std::int32_t >( 1 , state_of( t.init ) ) );
+   std::vector< std::int32_t > a;
+   for( std::int32_t x = 0 ; x < states() ; ++x )
+    if( intersects_init( x ) )
+     a.push_back( x );
+   return( a );
    }
 
   /// the abstract state of the values s
@@ -551,20 +634,22 @@ namespace detail {
    }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-  /// an optimal abstract plan from a, as the pairs ( operator , abstract
-  /// state reached ), by A* with the consistent heuristic hv; false if a
-  /// reaches no abstract goal
+  /// an optimal abstract plan from one of the states in starts, written
+  /// into a, as the pairs ( operator , abstract state reached ), by A* with
+  /// the consistent heuristic hv; false if none reaches an abstract goal
 
-  bool plan( std::int32_t a , const std::vector< std::int64_t > & hv ,
+  bool plan( const std::vector< std::int32_t > & starts ,
+             const std::vector< std::int64_t > & hv , std::int32_t & a ,
              std::vector< Arc > & p ) const {
-   if( hv[ std::size_t( a ) ] >= cp_infinity )
-    return( false );
    std::vector< std::int64_t > d( out.size() , cp_infinity );
    std::vector< std::int32_t > op( out.size() , -1 ) ,
                                from( out.size() , -1 );
    Queue q;
-   d[ std::size_t( a ) ] = 0;
-   q.emplace( hv[ std::size_t( a ) ] , a );
+   for( std::int32_t x : starts )
+    if( hv[ std::size_t( x ) ] < cp_infinity ) {
+     d[ std::size_t( x ) ] = 0;
+     q.emplace( hv[ std::size_t( x ) ] , x );
+     }
    while( ! q.empty() ) {
     const auto [ fx , x ] = q.top();
     q.pop();
@@ -573,8 +658,10 @@ namespace detail {
      continue;
     if( is_goal( x ) ) {
      p.clear();
-     for( std::int32_t y = x ; y != a ; y = from[ std::size_t( y ) ] )
+     std::int32_t y = x;
+     for( ; from[ std::size_t( y ) ] >= 0 ; y = from[ std::size_t( y ) ] )
       p.push_back( { op[ std::size_t( y ) ] , y } );
+     a = y;
      std::reverse( p.begin() , p.end() );
      return( true );
      }
@@ -626,12 +713,13 @@ namespace detail {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
   /// one step of the refinement: traces the abstract plan p from the
-  /// initial state and splits on its first flaw; returns the abstract state
-  /// split, or -1 if p is a concrete plan
+  /// abstract state a0 on the initial states and splits on its first flaw;
+  /// returns the abstract state split, or -1 if p is a concrete plan from
+  /// one of them
 
-  std::int32_t split_flaw( const std::vector< Arc > & p ) {
+  std::int32_t split_flaw( std::int32_t a0 , const std::vector< Arc > & p ) {
    std::vector< std::uint32_t > s = t.init;
-   std::int32_t a = state_of( s );
+   std::int32_t a = t.single ? state_of( s ) : a0;
    // the variable of the candidates ( v , wanted ) whose abstract domain is
    // the smallest fraction of its domain, the least index on a tie
    std::vector< std::pair< std::size_t , std::vector< char > > > cand;
@@ -652,6 +740,8 @@ namespace detail {
     w[ d ] = 1;
     return( w );
     };
+   if( ! t.single )
+    return( split_set_flaw( a , p , cand , split_best , only ) );
    for( const auto & [ o , b ] : p ) {
     for( const auto & f : t.pre[ std::size_t( o ) ] )    // precondition
      if( s[ f.var ] != f.value )
@@ -676,6 +766,65 @@ namespace detail {
    for( std::size_t i = 0 ; i < t.goal.size() ; ++i ) {  // goal
     const std::uint32_t v = t.goal[ i ].first;
     if( ! t.goal_mask[ i ][ s[ v ] ] )
+     cand.emplace_back( v , t.goal_mask[ i ] );
+    }
+   return( cand.empty() ? -1 : split_best() );
+   }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+  /// split_flaw() on a set of initial states: the trace keeps the Cartesian
+  /// set c of the states that the prefix of p reaches from an initial state
+  /// of a (a subset of the current abstract state a), and a flaw is a step
+  /// at which c would become empty; on a single initial state it is the
+  /// trace of split_flaw()
+
+  template< class Cand , class Best , class Only >
+  std::int32_t split_set_flaw( std::int32_t & a ,
+                               const std::vector< Arc > & p , Cand & cand ,
+                               Best & split_best , Only & only ) {
+   // c[ v ][ d ] tells whether some state of the set has the value d of v
+   std::vector< std::vector< char > > c( t.n );
+   for( std::size_t v = 0 ; v < t.n ; ++v ) {
+    c[ v ].resize( t.range[ v ] );
+    for( std::uint32_t d = 0 ; d < t.range[ v ] ; ++d )
+     c[ v ][ d ] = has( a , v , d );
+    }
+   for( const auto & [ v , m ] : t.init_set )
+    for( std::uint32_t d = 0 ; d < t.range[ v ] ; ++d )
+     c[ v ][ d ] = c[ v ][ d ] && m[ d ];
+   for( const auto & [ o , b ] : p ) {
+    for( const auto & f : t.pre[ std::size_t( o ) ] )    // precondition
+     if( ! c[ f.var ][ f.value ] )
+      cand.emplace_back( f.var , only( f.var , f.value ) );
+    if( ! cand.empty() )
+     return( split_best() );
+    for( const auto & f : t.pre[ std::size_t( o ) ] )
+     c[ f.var ] = only( f.var , f.value );
+    for( const auto & e : t.eff[ std::size_t( o ) ] )
+     c[ e.var ] = only( e.var , e.value );
+    for( std::size_t v = 0 ; v < t.n ; ++v ) {            // deviation
+     bool any = false;
+     for( std::uint32_t d = 0 ; d < t.range[ v ] ; ++d ) {
+      c[ v ][ d ] = c[ v ][ d ] && has( b , v , d );
+      any = any || c[ v ][ d ];
+      }
+     if( ! any ) {
+      std::vector< char > w( t.range[ v ] );
+      for( std::uint32_t d = 0 ; d < t.range[ v ] ; ++d )
+       w[ d ] = has( a , v , d ) && has( b , v , d );
+      cand.emplace_back( v , std::move( w ) );
+      }
+     }
+    if( ! cand.empty() )
+     return( split_best() );
+    a = b;
+    }
+   for( std::size_t i = 0 ; i < t.goal.size() ; ++i ) {  // goal
+    const std::uint32_t v = t.goal[ i ].first;
+    bool any = false;
+    for( std::uint32_t d = 0 ; ( d < t.range[ v ] ) && ! any ; ++d )
+     any = c[ v ][ d ] && t.goal_mask[ i ][ d ];
+    if( ! any )
      cand.emplace_back( v , t.goal_mask[ i ] );
     }
    return( cand.empty() ? -1 : split_best() );
@@ -723,6 +872,24 @@ namespace detail {
  * the least index on a tie. The refinement stops when the plan traced is
  * concrete (exact_init()), when the initial state reaches no abstract goal,
  * or at a limit of the CartesianLimits.
+ *
+ * The initial states may be a Cartesian set I in place of the initial
+ * state of d (e.g., for the subtasks of a landmark decomposition [see
+ * Seipp and Helmert, JAIR 2018]). The plan is then an optimal one from any
+ * abstract state that intersects I, and the trace follows the Cartesian set
+ * of the states that its prefix reaches from the states of I in its first
+ * abstract state, which stays in the current abstract state a: a flaw is a
+ * step at which the set would become empty, i.e., (i) a precondition
+ * \f$ v = p \f$ with p out of the set, (ii) a variable not changed by o
+ * whose values in the set are all out of \f$ B_v \f$, or (iii) a goal
+ * variable whose values in the set are all out of \f$ G_v \f$, split as
+ * above; on a single state this is the trace above. exact_init() then
+ * tells that a state of I has a plan of cost init_distance(), the least
+ * distance of the abstract states that intersect I. The set only steers
+ * the refinement: no abstract state is pruned, whether I reaches it or
+ * not, so that the distances and the dead ends hold on every state of d,
+ * as needed by a search that evaluates states that I does not reach (a
+ * backward search, the representatives of the orbits of a symmetry).
  *
  * The costs are one per operator, \f$ \geq 0 \f$, or cp_infinity for an
  * operator that is not used, which must label no move on a path from a
@@ -774,9 +941,34 @@ class CartesianAbstraction {
  //! [heuristics-sig-cartesian]
   : p_d( &d ) {
   const detail::CartesianTask t = detail::cartesian_task(
-                                   d , g , cost , "CartesianAbstraction" );
+                         d , g , nullptr , cost , "CartesianAbstraction" );
   build( t , limits );
   }
+
+ /// the abstraction of d refined towards the goal g from the initial
+ /// states of the Cartesian set init, under the costs cost
+ /** Throws as above, and if init has not one set per variable with values
+  * in range. */
+
+ CartesianAbstraction( const D & d , const CartesianSet & g ,
+                       const CartesianSet & init ,
+                       std::span< const std::int64_t > cost ,
+                       const CartesianLimits & limits = {} )
+  : p_d( &d ) {
+  const detail::CartesianTask t = detail::cartesian_task(
+                           d , g , &init , cost , "CartesianAbstraction" );
+  build( t , limits );
+  }
+
+ /// the abstraction of d refined towards the goal g from the initial state
+ /// s, under the costs cost
+
+ CartesianAbstraction( const D & d , const CartesianSet & g ,
+                       const state_type & s ,
+                       std::span< const std::int64_t > cost ,
+                       const CartesianLimits & limits = {} )
+  : CartesianAbstraction( d , g , CartesianSet::of_state( d , s ) , cost ,
+                          limits ) {}
 
 /*---------------------------- THE ABSTRACTION -----------------------------*/
  /// the number of the abstract states
@@ -797,11 +989,18 @@ class CartesianAbstraction {
 
  [[nodiscard]] std::size_t bytes( void ) const noexcept { return( f_bytes ); }
 
- /// true if the refinement found a concrete plan, whence the distance of
- /// the initial state is its optimal cost (for the goal and the costs of
- /// the refinement)
+ /// true if the refinement found a concrete plan from an initial state,
+ /// whence init_distance() is the least optimal cost of the initial states
+ /// (for the goal and the costs of the refinement)
 
  [[nodiscard]] bool exact_init( void ) const noexcept { return( f_exact ); }
+
+ /// the least goal distance of the abstract states that hold an initial
+ /// state, cp_infinity if none reaches an abstract goal
+
+ [[nodiscard]] std::int64_t init_distance( void ) const noexcept {
+  return( f_init_dist );
+  }
 
  /// the goal distances under the costs of the refinement
  [[nodiscard]] const std::vector< std::int64_t > & distances( void ) const
@@ -931,9 +1130,10 @@ class CartesianAbstraction {
     h = r.goal_distances();
     fresh = std::size_t( r.states() );
     }
-   if( ! r.plan( r.state_of( t.init ) , h , p ) )
-    break;                               // the initial state is a dead end
-   const std::int32_t a = r.split_flaw( p );
+   std::int32_t a0 = -1;
+   if( ! r.plan( r.init_states() , h , a0 , p ) )
+    break;                               // the initial states are dead ends
+   const std::int32_t a = r.split_flaw( a0 , p );
    if( a < 0 ) {
     f_exact = true;
     break;
@@ -943,6 +1143,9 @@ class CartesianAbstraction {
 
   const std::size_t n = std::size_t( r.states() ) , no = t.cond.size();
   v_dist = r.goal_distances();
+  f_init_dist = cp_infinity;
+  for( std::int32_t a : r.init_states() )
+   f_init_dist = std::min( f_init_dist , v_dist[ std::size_t( a ) ] );
   v_saturated.assign( no , 0 );
   for( std::size_t a = 0 ; a < n ; ++a )
    if( v_dist[ a ] < cp_infinity )
@@ -1003,6 +1206,7 @@ class CartesianAbstraction {
  std::size_t f_transitions = 0;                  ///< the transitions
  std::size_t f_bytes = 0;                        ///< the bytes
  bool f_exact = false;                           ///< the plan is concrete
+ std::int64_t f_init_dist = cp_infinity;         ///< init_distance()
  bool f_kept = false;                            ///< v_tr is there
 
  };  // end( class( CartesianAbstraction ) )
@@ -1010,29 +1214,32 @@ class CartesianAbstraction {
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the Cartesian abstractions of the goals, in their order, under saturated
-/// cost partitioning
-/** The abstraction i is refined towards goals[ i ] under the costs
- * \f$ c_i \f$, \f$ c_1 = \f$ cost, and \f$ c_{i+1} = c_i - \sigma_i \f$
- * with \f$ \sigma_i \f$ its saturated_costs() [see Seipp and Helmert,
- * ICAPS 2014, and JAIR 2018]: the sum of their distances is admissible and
- * consistent, and the tables cp_table( distances() ) of all of them are an
- * order of a CostPartitionStore over their maps. The limits on the
+/// the Cartesian abstractions of the subtasks, in their order, under
+/// saturated cost partitioning
+/** The abstraction i is refined towards subtasks[ i ].goal from
+ * subtasks[ i ].init (the initial state of d if its values are empty)
+ * under the costs \f$ c_i \f$, \f$ c_1 = \f$ cost, and \f$ c_{i+1} = c_i
+ * - \sigma_i \f$ with \f$ \sigma_i \f$ its saturated_costs() [see Seipp
+ * and Helmert, ICAPS 2014, and JAIR 2018]: the sum of their distances is
+ * admissible and consistent on every state, whatever the initial states of
+ * the subtasks, and the tables cp_table( distances() ) of all of them are
+ * an order of a CostPartitionStore over their maps. The limits on the
  * abstract states, on the bytes and on the time are on the total, each
  * abstraction getting what is left divided by the number of those still to
  * be built (at least one state); the limit on the transitions holds for
  * each one. The construction stops after an abstraction in which the
- * initial state is a dead end. Throws as CartesianAbstraction. */
+ * initial state of d is a dead end, since the sum is then infinite there.
+ * Throws as CartesianAbstraction. */
 
 template< FactoredDomain D >
 [[nodiscard]] std::vector< CartesianAbstraction< D > > additive_cartesian(
- const D & d , std::span< const CartesianGoal > goals ,
+ const D & d , std::span< const CartesianSubtask > subtasks ,
  std::span< const std::int64_t > cost , const CartesianLimits & limits = {} )
 {
  using Clock = std::chrono::steady_clock;
  const auto start = Clock::now();
  std::vector< std::int64_t > c( cost.begin() , cost.end() );
- const std::size_t k = goals.size();
+ const std::size_t k = subtasks.size();
  std::size_t states = limits.max_states , bytes = limits.max_bytes;
  std::vector< CartesianAbstraction< D > > v;
  v.reserve( k );
@@ -1047,8 +1254,11 @@ template< FactoredDomain D >
                                           Clock::now() - start ).count();
    l.max_time = std::max( left , 1e-9 ) / double( k - i );
    }
-  v.emplace_back( d , goals[ i ] , std::span< const std::int64_t >( c ) ,
-                  l );
+  const std::span< const std::int64_t > ci( c );
+  if( subtasks[ i ].init.values.empty() )
+   v.emplace_back( d , subtasks[ i ].goal , ci , l );
+  else
+   v.emplace_back( d , subtasks[ i ].goal , subtasks[ i ].init , ci , l );
   const auto & a = v.back();
   states -= std::min< std::size_t >( states , a.size() );
   bytes -= std::min( bytes , a.bytes() );
@@ -1059,6 +1269,22 @@ template< FactoredDomain D >
    break;
   }
  return( v );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the Cartesian abstractions of the goals, from the initial state of d,
+/// under saturated cost partitioning [see above]
+
+template< FactoredDomain D >
+[[nodiscard]] std::vector< CartesianAbstraction< D > > additive_cartesian(
+ const D & d , std::span< const CartesianGoal > goals ,
+ std::span< const std::int64_t > cost , const CartesianLimits & limits = {} )
+{
+ std::vector< CartesianSubtask > t( goals.size() );
+ for( std::size_t i = 0 ; i < goals.size() ; ++i )
+  t[ i ].goal = goals[ i ];
+ return( additive_cartesian( d , std::span< const CartesianSubtask >( t ) ,
+                             cost , limits ) );
  }
 
 /*--------------------------------------------------------------------------*/

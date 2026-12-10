@@ -2568,25 +2568,25 @@ With the blank ignored the partitioning is the sum of
 
 ### Cartesian abstractions of a factored domain
 
-A projection fixes its variables in advance, while the Cartesian
-abstractions of Seipp and Helmert [[201]](Z-bibliography.md#ref-201) start
-from the abstraction of a single abstract state and split only where an
-optimal abstract plan fails on the domain. The header
+A projection fixes its variables in advance, while the Cartesian abstractions
+of Seipp and Helmert [[201]](Z-bibliography.md#ref-201) start from the
+abstraction of a single abstract state and split only where an optimal abstract
+plan fails on the domain. The header
 [`CartesianAbstraction.h`][CartesianAbstraction.h] gives them for any
-`FactoredDomain` without conditional effects (since the next release), and
-the refinement of planning tasks of [§16.6](16-planning.md#sec-16-6) is the
-instance of it on a SAS$^+$ task, with the same abstractions and therefore
-the same counts. An abstract state is a Cartesian set $a = A_0 \times \cdots
-\times A_{n-1}$ with $\emptyset \ne A_v \subseteq D_v$, and the goal is a
-Cartesian set $G = G_0 \times \cdots \times G_{n-1}$ (`CartesianGoal`, in
-which an empty list stands for $D_v$): a partial assignment, such as the
-goal of the domain (`CartesianGoal::of_domain`) or a single goal fact
-(`goal_fact_goals`), fixes one value of each of its variables, whereas a
-list of several values is a disjunction on one variable (e.g., "the package
-is in some truck"). Thus, $a$ is an abstract goal if $A_v \cap G_v \ne
-\emptyset$ for every $v$, and an operator $o$ has a transition from $a$ to
-$b$ under the conditions of [Lemma 16.19](16-planning.md#lem-16-19), which
-are tested variable by variable.
+`FactoredDomain` without conditional effects (since the next release), and the
+refinement of planning tasks of [§16.6](16-planning.md#sec-16-6) is the
+instance of it on a SAS$^+$ task, with the same abstractions and therefore the
+same counts. An abstract state is a Cartesian set $a = A_0 \times \cdots \times
+A_{n-1}$ with $\emptyset \ne A_v \subseteq D_v$, and the goal is a Cartesian
+set $G = G_0 \times \cdots \times G_{n-1}$ (a `CartesianSet`, alias
+`CartesianGoal`, in which an empty list stands for $D_v$): a partial
+assignment, such as the goal of the domain (`CartesianSet::of_domain`) or a
+single goal fact (`goal_fact_goals`), fixes one value of each of its variables,
+whereas a list of several values is a disjunction on one variable (e.g., "the
+package is in some truck"). Thus, $a$ is an abstract goal if $A_v \cap G_v \ne
+\emptyset$ for every $v$, and an operator $o$ has a transition from $a$ to $b$
+under the conditions of [Lemma 16.19](16-planning.md#lem-16-19), which are
+tested variable by variable.
 
 ```cpp
 --8<-- "snippets/heuristics-sig-cartesian.cpp"
@@ -2612,7 +2612,36 @@ path to a goal. Since no abstract state is pruned, all this holds on every
 state, reachable or not. $\square$
 
 The refinement is Algorithm 16.4, with the goal flaw of line 13 read as a
-value $s_v \notin G_v$ and the split of line 14 made by $G_v$. The costs are
+value $s_v \notin G_v$ and the split of line 14 made by $G_v$.
+
+The initial states, too, may be a Cartesian set $I$ (since the next
+release), given in place of the initial state of the domain to the two
+other constructors, as a `CartesianSet` or as a single state
+(`CartesianSet::of_state`): the subtasks of the landmark decomposition of
+[[201]](Z-bibliography.md#ref-201) need one for each abstraction. The plan
+of line 4 is then an optimal abstract plan from any abstract state that
+intersects $I$, found by A$^*$ from all of them at once, and the trace of
+lines 6 to 12 follows, in place of the single state $s$, the Cartesian set
+$C$ of the states that the prefix of the plan reaches from the states of
+$I$ in its first abstract state. Each step restricts $C$ to the states in
+which $o$ applies and whose successor lies in $b$, which is again a
+Cartesian set since the two conditions are tested variable by variable,
+and a flaw is a step at which $C$ would become empty: a value $p =
+pre_v(o)$ out of $C_v$, a variable not changed by $o$ with $C_v \cap B_v =
+\emptyset$, or, at the end, a goal variable with $C_v \cap G_v =
+\emptyset$. Since $C$ lies in the current abstract state $a$, the splits
+by $\{p\}$, by $A_v \cap B_v$ and by $G_v$ are proper, as with a single
+state, which is the case $|C| = 1$ of this trace; hence, the refinement
+from the initial state of the domain is unchanged. When the trace reaches
+the goal, some state of $I$ has a plan of cost `init_distance()`, the least
+distance of the abstract states that intersect $I$, and `exact_init()` is
+true. We remark that $I$ only steers the refinement: no abstract state is
+pruned, whether $I$ reaches it or not, and therefore Proposition 5.31
+holds on every state of the domain. This matters when the heuristic is
+evaluated on states that $I$ does not reach, e.g., in a backward search or
+on the representatives of the orbits of a symmetry, where a pruned state
+would give an infinite value to a solvable state (cf. the pruning of
+`ProjectionOptions`). The costs are
 given apart from those of the domain, one per operator, and an operator of
 cost `cp_infinity` is not used; this keeps the distances admissible only if
 such an operator labels no move of a path from a solvable state to a goal,
@@ -2626,32 +2655,33 @@ the transitions, the bytes of the transition system and of the hierarchy
 ```
 
 The map from a state to its abstract state is the refinement hierarchy
-(`CartesianHierarchy`), which reads only the variables of the splits on the
-way to its leaf. A `CartesianMap` shares the hierarchy, and therefore may be
-copied into a store and kept after the abstraction is gone. Once refined, the
+(`CartesianHierarchy`), which reads only the variables of the splits on the way
+to its leaf. A `CartesianMap` shares the hierarchy, and therefore may be copied
+into a store and kept after the abstraction is gone. Once refined, the
 abstraction gives `distances()`, `dead_ends()` (the abstract states that reach
 no abstract goal by any operator, dead ends of the domain whatever the costs),
 `saturated_costs()`, the largest $h(a) - h(b)$, and at least 0, over the
-transitions between distinct states of finite distance, and `exact_init()`.
-It is exported as an `ExplicitAbstraction` (`explicit_abstraction()`) or as a
-`LabelledTransitions`, with the operators whose transitions are all
-self-loops as irrelevant labels; hence, `saturated_costs`,
-`saturated_partition`, the orders and `CostPartitionStore` work on it
-unchanged, and the transitions may be freed (`release_transitions()`, or
-`keep_transitions = false`) once the tables are computed. In turn,
-`additive_cartesian( d , goals , cost , limits )` refines one abstraction per
-goal, in their order, each under the costs left by the saturated costs of
-those before it (the additive abstractions of
+transitions between distinct states of finite distance, and `exact_init()`. It
+is exported as an `ExplicitAbstraction` (`explicit_abstraction()`) or as a
+`LabelledTransitions`, with the operators whose transitions are all self-loops
+as irrelevant labels; hence, `saturated_costs`, `saturated_partition`, the
+orders and `CostPartitionStore` work on it unchanged, and the transitions may
+be freed (`release_transitions()`, or `keep_transitions = false`) once the
+tables are computed. In turn, `additive_cartesian( d , goals , cost , limits )`
+refines one abstraction per goal, in their order (or one per
+`CartesianSubtask`, a goal with its own initial states, when it is given
+subtasks in place of goals), each under the costs left by the saturated costs
+of those before it (the additive abstractions of
 [[202]](Z-bibliography.md#ref-202) when the goals are those of
-`goal_fact_goals`), sharing the budgets of states, bytes and time; the
-tables of their distances are then an order of a store, which Theorem 16.20
-proves admissible, and the exported abstractions may enter other orders. On
-the sliding-tile puzzle, through `TileFactoredView`, the abstractions of the
-goal facts are admissible and consistent (the case `cartesian` checks them
-on the whole 8-puzzle), but they do not see the mutexes of two tiles in one
-cell, since a Cartesian set cannot drop the pairs of values of two
-variables; they are therefore weaker than the projections with the mutexes
-of the same size, and we see their use mainly in planning.
+`goal_fact_goals`), sharing the budgets of states, bytes and time; the tables
+of their distances are then an order of a store, which Theorem 16.20 proves
+admissible, and the exported abstractions may enter other orders. On the
+sliding-tile puzzle, through `TileFactoredView`, the abstractions of the goal
+facts are admissible and consistent (the case `cartesian` checks them on the
+whole 8-puzzle), but they do not see the mutexes of two tiles in one cell,
+since a Cartesian set cannot drop the pairs of values of two variables; they
+are therefore weaker than the projections with the mutexes of the same size,
+and we see their use mainly in planning.
 
 ### The dead-end store
 

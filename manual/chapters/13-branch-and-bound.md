@@ -455,7 +455,7 @@ does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 ## 13.3 The sequential search {#sec-13-3}
 
 The sequential search `BranchAndBoundSearch`
-([`BranchAndBound.h:1999`][BranchAndBound.h:1999], or the function
+([`BranchAndBound.h:2105`][BranchAndBound.h:2105], or the function
 `branch_and_bound( p , options )`, whose declarations, without their bodies,
 are
 
@@ -900,7 +900,7 @@ children and best-first among the nodes left behind (the test `bb` runs
 both extremes). One can expect a dive to be "cheap" when the evaluator
 keeps the state of the last node, e.g., when a relaxation is solved again
 from the basis of its parent. In the code
-([`BranchAndBound.h:2302-2312`][BranchAndBound.h:2302-2312]) the child $k$ of
+([`BranchAndBound.h:2409-2419`][BranchAndBound.h:2409-2419]) the child $k$ of
 line 10 is the first given by the problem among the children of least bound.
 The test of line 12 is
 `BBValueTraits::within()`, which computes the right-hand side in the type of
@@ -1691,9 +1691,9 @@ $\square$
 ### The distributed queues
 
 In the distributed queues (`DistributedBranchAndBound`,
-[`ParallelBranchAndBound.h:1054`][ParallelBranchAndBound.h:1054]) each worker has
-a queue $Q_i$ and sends each child, in batches, to the worker that owns it, as
-HDA$^*$ does with the states of A$^*$ ([Chapter
+[`ParallelBranchAndBound.h:1056`][ParallelBranchAndBound.h:1056]) each worker
+has a queue $Q_i$ and sends each child, in batches, to the worker that owns it,
+as HDA$^*$ does with the states of A$^*$ ([Chapter
 9](09-hash-distributed.md#ch-9)). The owner of a node $m$ is $\mathrm{hash}(m)
 \bmod p$ if the problem gives a hash of its nodes, and a random worker
 otherwise. Since a tree has no duplicates, the owner only balances the load,
@@ -2806,6 +2806,23 @@ skeletons, unless `keep_frontier` keeps them as leaves. The children left in
 the cursors when the search ends are built only if the leaves are kept, and
 they are then recorded with their bounds as in the eager search.
 
+A node kept with its cursor may be larger than the children it stands for
+(the node of `MaxClique` holds the coloring of its candidates), and when few of
+its children survive it raises the memory rather than lowering it. Two remedies
+are taken. First, when a node pushes a child, it also takes from its cursor,
+ahead of time, the next child that survives (`detail::bb_lazy_next()`), and it
+is kept with the child pushed only if there is one; otherwise the child stands
+alone in Q with its own bound, and the node and its cursor are dropped
+(`detail::bb_lazy_emit()`, whose constant `detail::bb_lazy_ahead` gives the
+children taken ahead of time beyond the first, 0 in the library). The child
+taken ahead of time is tested again against the incumbent when its turn comes,
+and pruned then if the incumbent has improved (or if a child before it has
+been pruned with `prune_level`), as it would be at its generation; only the
+feasible value given with it is offered earlier. Second, an evaluated node of
+`MaxClique` keeps only the vertices that give its children (the branching set
+$B$ of [§13.20](#sec-13-20)), and not the pruned set, which makes most of its
+coloring when the bound is that of a pruned set.
+
 When the children of each node come by their keys (by their estimates with
 best-first, which is what `prune_level` states, and always with depth-first and
 breadth-first, whose keys are the depths), the eager search never extracts a
@@ -2826,11 +2843,11 @@ child if the first one survives, and none otherwise.
 On the ten graphs `brock200_1` to `brock200_4`, `hamming8-4`, `keller4`,
 `MANN_a27` and `p_hat300-1` to `p_hat300-3` of the DIMACS challenge, the
 best-first search with `prune_level` and `lazy_children` evaluates the same
-nodes as without the option, builds 11 to 143 times fewer children and keeps
-17 to 280 times fewer open nodes (on `brock200_1`, 782921 children and 391377
+nodes as without the option, builds 7 to 96 times fewer children and keeps 17
+to 280 times fewer open nodes (on `brock200_1`, 1174297 children and 391377
 open nodes against 14814784 and 9608542, for 391545 nodes evaluated); without
 `prune_level` the open nodes are as few, while the children built are only
-1.3 to 2.1 times fewer. The depth-first search, whose queue is short anyway,
+1.3 to 2.0 times fewer. The depth-first search, whose queue is short anyway,
 builds 6 to 96 times fewer children (693915 against 7445660 on `brock200_1`).
 
 ### The lazy children in the parallel searches
@@ -2841,7 +2858,8 @@ the affinity of [§13.24](#sec-13-24), with the same exceptions as the
 sequential search (plunging, the dominance and, in the shared queue, the
 selection by locality); the other parallel searches ignore it. In each of the
 three, a node branched is kept with its cursor (`detail::BBLazyParent`) by its
-next child that survives, which stands in a queue with the bound of the node,
+next child that survives, as long as another one is left after it, and that
+child stands in a queue with the bound of the node,
 and the worker that extracts the child evaluates it, branches it, and then
 takes the next child from the cursor of its parent
 (`detail::bb_lazy_process()`), outside of the lock in the shared queue, since
@@ -2872,31 +2890,41 @@ With one worker, the shared queue and the work stealing reserve the places of
 the children of each node in the order of the pushes as the sequential search
 does, and they evaluate the same nodes as it; the affinity reserves them in
 the order of the pool, so that a child handed to the pool keeps its place among
-the ties.
+the ties. Even so, with one worker the affinity does not evaluate the nodes of
+the sequential search, with or without the option: a worker takes the least
+bound of its local queue if it is within the window of the least bound it
+sees, before the nodes of the pool, so that among the ties a local node is
+extracted before a node of the pool pushed after it (with a window of 0, the
+default, the order differs from that of the sequential search only among the
+ties). On `brock200_1`, it evaluates 391536 nodes without the option and
+391547 with it, against 391545.
 
 On `brock200_1`, by best-first with `prune_level` and the coloring bound, the
-work stealing with one worker evaluates the 391545 nodes of the sequential
-search with and without the option, and its peak of resident memory falls from
-3.2 GB to 0.49 GB. Over five runs with 4 workers, the nodes evaluated range
-from 348060 to 513543 without the option and from 355712 to 555929 with it,
-while the largest queue falls from 345684–1079569 to 36171–68661 nodes and the
-peak from 1.53 GB to 0.32 GB; with 16 workers, they range from 337442 to
-558260 and from 376898 to 459395, and the peak falls from 0.37 GB to 0.15 GB.
-The shared queue and the affinity, with 4 and 16 workers, evaluate 389655 to
-391915 nodes with and without the option, and their peak falls from 3.3–3.7 GB
-to 0.28–0.54 GB. The option does not always pay, however: on `p_hat500-3`
-with the initial clique and the bound `maxsat`, where every search evaluates
-963520 nodes (the initial clique is optimal), about one child of a node
-survives, and a node kept with its cursor, which holds the coloring of its
-candidates, is larger than the children it stands for; there the peak rises
-from 0.26 GB to 0.51 GB with one worker (the sequential search included), and
-falls only with 16 workers of the work stealing, from 0.79 GB to 0.41 GB over
-five runs. On `keller5` with the initial clique, the bound `maxsat` and 16
-workers of the work stealing, the best-first search outgrows 64 GB with the
-option as well, but later: under node limits, the peak is 30.5 GB without the
-option and 16.3 GB with it at 8 million nodes evaluated, the search without the
-option fails between 8 and 16 million, and the one with it reaches 16 million
-in 17.9 GB (with the optimal incumbent 27) and fails before 32 million.
+three searches with one worker evaluate the nodes of the sequential search
+(391545, or 391547 in the affinity) with and without the option, and the peak
+of resident memory of the work stealing falls from 3.2 GB to 0.54 GB. Over five
+runs with 4 workers, the work stealing evaluates 354604 to 461507 nodes without
+the option and 394868 to 480943 with it, while the largest queue falls from
+172810–486837 to 36319–52225 nodes and the peak (of the five runs) from 0.76 GB
+to 0.22 GB; with 16 workers, the nodes evaluated range from 406258 to 514289
+and from 385381 to 449974, and the peak falls from 0.36 GB to 0.16 GB. The shared
+queue and the affinity, with 4 and 16 workers, evaluate 389286 to 395548 nodes
+with and without the option, and their peak falls from 3.6–3.7 GB to 0.47–0.59
+GB. On `p_hat500-3` with the initial clique and the bound `maxsat`, where every
+search evaluates 963520 nodes (the initial clique is optimal) and about one
+child of a node survives, the option would raise the memory without the two
+remedies above (from 0.26 GB to 0.51 GB with one worker); with them, the peak
+falls from 0.26 GB to 0.17–0.21 GB with one worker, and over five runs from
+0.32–0.50 GB to 0.21–0.24 GB in the shared queue and the affinity, from 0.58 GB
+to 0.25 GB in the work stealing with 4 workers and from 0.84 GB to 0.18 GB with
+16. On `keller5` with the initial clique, the bound `maxsat` and 16 workers of
+the work stealing, the best-first search outgrows 64 GB with and without the
+option; under node limits, the peak at 16 million nodes evaluated is 24.0 GB
+with the option, while the search without it fails at 48.9 GB, and at 8
+million it is 10.1 GB with the option and between 6.2 GB and 47 GB (the
+failure) over three runs without it. Note that these runs of `keller5` differ
+from each other by the time at which the incumbent is found, which changes the
+nodes kept by a factor of 4, so that they show the order of magnitude only.
 
 ### The modes
 
@@ -5487,9 +5515,9 @@ do not compare with it here.
 [BranchAndBound.h:143]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L143
 [BranchAndBound.h:1563]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1563
 [BranchAndBound.h:189]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L189
-[BranchAndBound.h:1999]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L1999
+[BranchAndBound.h:2105]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2105
 [BranchAndBound.h:223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L223
-[BranchAndBound.h:2302-2312]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2302-L2312
+[BranchAndBound.h:2409-2419]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L2409-L2419
 [BranchAndBound.h:247]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L247
 [BranchAndBound.h:304]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L304
 [BranchAndBound.h:349]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/BranchAndBound.h#L349
@@ -5527,7 +5555,7 @@ do not compare with it here.
 [MultiQueueBranchAndBound.h:110]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L110
 [MultiQueueBranchAndBound.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MultiQueueBranchAndBound.h#L138
 [ParallelBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h
-[ParallelBranchAndBound.h:1054]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L1054
+[ParallelBranchAndBound.h:1056]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L1056
 [ParallelBranchAndBound.h:147]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L147
 [ParallelBranchAndBound.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L234
 [ParallelBranchAndBound.h:342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/ParallelBranchAndBound.h#L342

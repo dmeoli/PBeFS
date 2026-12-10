@@ -621,7 +621,8 @@ struct BasicMaxClique {
  enum class Bound { coloring , infra_chromatic , maxsat , clisat };
 
  /// a clique, the vertices that extend it, and their coloring once the
- /// node is evaluated
+ /// node is evaluated, of which only the vertices that give the children
+ /// are kept (skip is then 0)
  struct node_type {
   std::vector< std::uint32_t > clique;   ///< the vertices of C
   BitSet p;                              ///< the candidates P
@@ -694,6 +695,13 @@ struct BasicMaxClique {
   n.color.clear();
   n.skip = 0;
   auto e = evaluated( n , z );
+  // the first ones are not children: dropped, as the capacity left, since
+  // a node may be kept while its children are taken one at a time
+  n.order.erase( n.order.begin() , n.order.begin() + n.skip );
+  n.color.erase( n.color.begin() , n.color.begin() + n.skip );
+  n.order.shrink_to_fit();
+  n.color.shrink_to_fit();
+  n.skip = 0;
   if( start && ! strict_children && n.clique.empty() && ! n.p.empty() ) {
    n.found = detail::local_clique( g , start_moves , start_seed );
    e.feasible = std::max( *e.feasible , int( n.found.size() ) );

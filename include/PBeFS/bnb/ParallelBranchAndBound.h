@@ -770,16 +770,18 @@ class SharedBranchAndBound {
     std::uint64_t seq;
     };
    std::vector< Next > lkids;
-   const auto push_next = [ & ]( std::unique_ptr< Parent > pa , Node && c ,
+   const auto push_next = [ & ]( std::unique_ptr< Parent > & pa ,
+                                 Node && c ,
                                  Value cb ) {
     const unsigned d = pa->depth + 1;
-    const Value b = o.prune_level ? cb : pa->bound;
+    const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
     BBTrailPtr kt = f_track ? bb_trail( pa->trail , d ,
                                         detail::bb_edge_cost( f_a.f_p , c ) )
                             : nullptr;
     const std::uint64_t seq = detail::bb_lazy_seq( *pa );
-    lkids.push_back( Next{ Lazy{ std::move( c ) , cb , std::move( pa ) } , b ,
-                           d , std::move( kt ) , seq } );
+    auto kept = detail::bb_lazy_kept( pa );
+    lkids.push_back( Next{ Lazy{ std::move( c ) , cb , std::move( kept ) } ,
+                           b , d , std::move( kt ) , seq } );
     };
    const auto reserve = [ & ] {
     std::lock_guard< Lock > guard( f_sh.lock );
@@ -1225,8 +1227,8 @@ class DistributedBranchAndBound {
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_q( a.f_options.selection , a.f_options.ties_by_depth ) ,
      f_gen( a.f_options.seed + i ) ,
-     f_fr( a.f_options ) , f_obs( obs ) ,
-     f_on( bool( a.f_options.on_bound ) ) {
+     f_fr( a.f_options ) , f_on( bool( a.f_options.on_bound ) ) ,
+     f_obs( obs ) {
    if( f_on )
     v_got.assign( 2 * std::size_t( s.p ) , 0 );
    }

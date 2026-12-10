@@ -1664,8 +1664,10 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
 /// the minimization) and depth, its trail, if any, the cursor on its
 /// children, which refers to the node, the first of the places reserved
 /// for its children in the order of the pushes of the queue, the children
-/// pushed so far, and whether a child has been pruned with prune_level
-/// [see BranchAndBoundSearch]
+/// pushed so far, whether a child has been pruned with prune_level, the
+/// next children that survive, with their bounds, taken from the cursor
+/// ahead of time, and whether it is kept by the child pushed last [see
+/// BranchAndBoundSearch, bb_lazy_next()]
 
 template< class Node , class V , class Cursor >
 struct BBLazyParent {
@@ -1677,6 +1679,8 @@ struct BBLazyParent {
  std::uint64_t seq = 0;         ///< its places in the order of the pushes
  std::uint64_t taken = 0;       ///< its children pushed so far
  bool stop = false;             ///< a child pruned with prune_level
+ std::vector< std::pair< Node , V > > ahead{};   ///< its next children
+ bool keep = false;             ///< kept by its child pushed last
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1696,6 +1700,13 @@ struct BBLazyItem {
 /// lazy_children reserves for its children [see BranchAndBoundSearch]
 
 inline constexpr std::uint64_t bb_lazy_places = 1024;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the children that survive after the one pushed up to which a node
+/// branched with lazy_children is not kept, they being pushed with it
+/// [see bb_lazy_next()]
+
+inline constexpr std::size_t bb_lazy_ahead = 0;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the place in the order of the pushes of the next child of pa, the one
@@ -1724,14 +1735,25 @@ bool bb_lazy( const BasicBBOptions< bb_value_t< P > > & o )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// the next child of pa that survives [see bb_offer()], with its bound;
-/// none if pa has no more or, with prune_level, if the rest are pruned
-/// (and not kept by fr)
+/// the bound by which the child of bound cb of pa stands in a queue: that
+/// of pa, which covers the children after it, or, with prune_level or if pa
+/// has no more children, its own, which does too
+
+template< class Parent , class V >
+V bb_lazy_cover( const Parent & pa , V cb , bool prune_level )
+{
+ return( ( prune_level || ! pa.keep ) ? cb : pa.bound );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the next child of pa in its cursor that survives [see bb_offer()],
+/// with its bound; none if pa has no more or, with prune_level, if the rest
+/// are pruned (and not kept by fr)
 
 template< BranchAndBound P , class Parent , class Inc , class Improve ,
           class Obs >
 std::optional< std::pair< typename P::node_type , bb_value_t< P > > >
-bb_lazy_next( Parent & pa , Inc && inc , Improve && improve ,
+bb_lazy_scan( Parent & pa , Inc && inc , Improve && improve ,
               const BasicBBOptions< bb_value_t< P > > & o , BBStats & st ,
               BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
               Obs && obs , unsigned i )
@@ -1751,6 +1773,81 @@ bb_lazy_next( Parent & pa , Inc && inc , Improve && improve ,
    return( std::pair< Node , V >( std::move( m ) , *cb ) );
   }
  return( std::nullopt );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the next child of pa that survives, with its bound, as by
+/// bb_lazy_scan(), pa then taking ahead of time up to bb_lazy_ahead + 1 of
+/// the children after it [see BBLazyParent]: if it gets them, pa is kept
+/// by the child, and otherwise those it gets are pushed with the child and
+/// pa is dropped [see bb_lazy_emit()]
+/** A child taken ahead of time has been offered, and it is pruned when
+ * its turn comes if the incumbent has improved since then, or if a child
+ * before it has been pruned with prune_level, as bb_offer() would do. */
+
+template< BranchAndBound P , class Parent , class Inc , class Improve ,
+          class Obs >
+std::optional< std::pair< typename P::node_type , bb_value_t< P > > >
+bb_lazy_next( Parent & pa , Inc && inc , Improve && improve ,
+              const BasicBBOptions< bb_value_t< P > > & o , BBStats & st ,
+              BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+              Obs && obs , unsigned i )
+{
+ std::optional< std::pair< typename P::node_type , bb_value_t< P > > > c;
+ while( ( ! c ) && ! pa.ahead.empty() ) {
+  c.emplace( std::move( pa.ahead.front() ) );
+  pa.ahead.erase( pa.ahead.begin() );
+  if( pa.stop || bb_prunable< P >( c->second , inc() , o ) ) {
+   ++st.pruned_generated;
+   pa.stop = pa.stop || o.prune_level;
+   if constexpr( observes< Obs > )
+    obs.on_prune( i , bb_signed< P >( c->second ) , pa.depth + 1 );
+   if( fr.kept( BBLeafKind::pruned ) )
+    fr.add( std::move( c->first ) , c->second , pa.depth + 1 ,
+            BBLeafKind::pruned );
+   else
+    fr.note( c->second , BBLeafKind::pruned );
+   c.reset();
+   }
+  }
+ if( ! c )
+  c = bb_lazy_scan< P >( pa , inc , improve , o , st , fr , obs , i );
+ while( c && ( pa.ahead.size() <= bb_lazy_ahead ) ) {
+  auto x = bb_lazy_scan< P >( pa , inc , improve , o , st , fr , obs , i );
+  if( ! x )
+   break;
+  pa.ahead.push_back( std::move( *x ) );
+  }
+ pa.keep = pa.ahead.size() > bb_lazy_ahead;
+ return( c );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the pointer pa, moved, if the parent is kept by the child pushed last,
+/// and a null one otherwise, pa being left to bb_lazy_emit()
+
+template< class Ptr >
+Ptr bb_lazy_kept( Ptr & pa )
+{
+ return( pa->keep ? std::move( pa ) : Ptr() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// pushes the child c (with its bound) of pa, given by bb_lazy_next(), by
+/// push( pa , child , bound ), which keeps pa (moving it) if pa->keep; if
+/// it does not, the children taken ahead of time are pushed after c, in
+/// their order, and pa is left to the caller to drop
+
+template< class Ptr , class Child , class Push >
+void bb_lazy_emit( Ptr & pa , Child && c , Push && push )
+{
+ push( pa , std::move( c.first ) , c.second );
+ if( ( ! pa ) || pa->keep )
+  return;
+ auto v = std::move( pa->ahead );
+ pa->ahead.clear();
+ for( auto & x : v )
+  push( pa , std::move( x.first ) , x.second );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1779,6 +1876,13 @@ std::uint64_t bb_lazy_drop( typename P::node_type && n , bb_value_t< P > own ,
   return( 1 );
  fr.add( std::move( n ) , own , depth , kind , false );
  std::uint64_t k = 1;
+ if( pa ) {
+  for( auto & x : pa->ahead ) {
+   fr.add( std::move( x.first ) , x.second , pa->depth + 1 , kind , false );
+   ++k;
+   }
+  pa->ahead.clear();
+  }
  if( pa )
   while( auto x = pa->cur->next() ) {
    Node m( std::move( x->node ) );
@@ -1832,7 +1936,9 @@ std::uint64_t bb_lazy_drop( BBQueue< Lazy , bb_value_t< P > > & lq ,
  * std::shared_ptr of a BBLazyParent), whose cursor is made by the
  * evaluator w, whose places are given by reserve() and whose first child
  * that survives goes to push( pa , child , bound ), and then the next
- * child of up that survives goes to push( up , child , bound ) too. A
+ * child of up that survives goes to push( up , child , bound ) too [see
+ * bb_lazy_emit()]; push moves the pointer it is given only if the parent
+ * is kept. A
  * node branched with no child is a leaf, as in PROCESS, and on_branch() is
  * told 1 child if the first one survives and 0 otherwise. */
 
@@ -1867,7 +1973,7 @@ void bb_lazy_process( typename P::node_type & n , bb_value_t< P > bound ,
    obs.on_branch( i , std::as_const( pa->node ) , bb_signed< P >( *ob ) ,
                   depth , std::size_t( c ? 1 : 0 ) );
   if( c )
-   push( std::move( pa ) , std::move( c->first ) , c->second );
+   bb_lazy_emit( pa , std::move( *c ) , push );
   else
    if( st.generated == g ) {   // no children: a leaf, as in PROCESS
     const bool f = BBValueTraits< V >::finite( fv );
@@ -1878,7 +1984,7 @@ void bb_lazy_process( typename P::node_type & n , bb_value_t< P > bound ,
  if( up )
   if( auto c = bb_lazy_next< P >( *up , inc , improve , o , st , fr , obs ,
                                   i ) )
-   push( std::move( up ) , std::move( c->first ) , c->second );
+   bb_lazy_emit( up , std::move( *c ) , push );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -2150,15 +2256,16 @@ class BranchAndBoundSearch {
   const auto cutf = [ & ] { return( cut ); };
   // pushes the child c of bound cb of pa, with pa, in the place that
   // PROCESS gives it among the ties, the one before for the next child
-  const auto push_next = [ & ]( std::unique_ptr< Parent > pa , Node && c ,
+  const auto push_next = [ & ]( std::unique_ptr< Parent > & pa , Node && c ,
                                 Value cb ) {
    const unsigned d = pa->depth + 1;
-   const Value b = o.prune_level ? cb : pa->bound;
+   const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
    BBTrailPtr t = track ? bb_trail( pa->trail , d ,
                                     detail::bb_edge_cost( f_p , c ) )
                         : nullptr;
    const std::uint64_t seq = detail::bb_lazy_seq( *pa );
-   lpush( Lazy{ std::move( c ) , cb , std::move( pa ) } , b , d ,
+   auto kept = detail::bb_lazy_kept( pa );
+   lpush( Lazy{ std::move( c ) , cb , std::move( kept ) } , b , d ,
           std::move( t ) , seq );
    };
   // drops the open nodes of lq as leaves of the given kind

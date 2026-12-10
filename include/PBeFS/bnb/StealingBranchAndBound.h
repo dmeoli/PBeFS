@@ -368,10 +368,9 @@ class StealingBranchAndBound {
                                     const std::uint64_t s = f_seq + 1;
                                     f_seq += detail::bb_lazy_places;
                                     return( s );
-                                    } , [ & ]( std::shared_ptr< Parent > pa ,
+                                    } , [ & ]( std::shared_ptr< Parent > & pa ,
                                                Node && c , Value cb ) {
-                                    push_lazy( std::move( pa ) ,
-                                               std::move( c ) , cb );
+                                    push_lazy( pa , std::move( c ) , cb );
                                     } , o , f_st , f_fr , obs , f_id );
      f_up.reset();
      if( f_st.evaluated != before ) {
@@ -456,19 +455,21 @@ class StealingBranchAndBound {
   // in the place that PROCESS gives it among the ties, with the bound of
   // pa, which covers the children after it, or with prune_level with its
   // own, which does too
-  void push_lazy( std::shared_ptr< Parent > pa , Node && c , Value cb ) {
+  void push_lazy( std::shared_ptr< Parent > & pa , Node && c ,
+                  Value cb ) {
    const auto & o = f_a.f_options;
    const unsigned d = pa->depth + 1;
-   const Value b = o.prune_level ? cb : pa->bound;
+   const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
    BBTrailPtr t = f_track ? bb_trail( pa->trail , d ,
                                       detail::bb_edge_cost( f_a.f_p , c ) )
                           : nullptr;
    const Value key = detail::bb_key( f_a.f_p , c , cb , d , o.selection );
    const std::uint64_t seq = detail::bb_lazy_seq( *pa );
+   auto kept = detail::bb_lazy_kept( pa );
    f_sh.frontier.push( f_id , Order( key , detail::bb_tie( seq , d , f_fifo ,
                                                           f_deep ) ) , b ,
                        Held{ std::move( c ) , d , std::move( t ) , cb ,
-                             std::move( pa ) } );
+                             std::move( kept ) } );
    f_st.max_open = std::max( f_st.max_open ,
                              f_sh.frontier.queue( f_id ).size() );
    }

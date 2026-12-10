@@ -339,13 +339,14 @@ class AffinityBranchAndBound {
     q.push( std::move( n ) , b , d , b , std::move( t ) );
    }
 
-  // under the lock: pushes the entry e of a worker, a child with its
-  // parent in the place among the ties that it has in the local queue,
-  // which the places of its parent were reserved in lq for
+  // under the lock: pushes the entry e of a worker, with lazy_children a
+  // child (with its parent, if any) in the place among the ties that it
+  // has in the local queue, which the places of its parent were reserved
+  // in lq for
   void push( Entry && e ) {
-   if( e.parent || lazy ) {
+   if( lazy ) {
     const Value own = e.mine();
-    const std::uint64_t seq = e.parent ? e.seq : 0;
+    const std::uint64_t seq = e.seq;
     lq.push( Lazy{ std::move( e.node ) , own , std::move( e.parent ) } ,
              e.bound , e.depth , own , std::move( e.t ) , seq );
     }
@@ -464,16 +465,18 @@ class AffinityBranchAndBound {
    // with lazy_children, the child c of bound cb of pa goes to the local
    // queue with pa, with the bound of pa, which covers the children after
    // it, or with prune_level with its own, which does too
-   const auto push_next = [ & ]( std::unique_ptr< Parent > pa , Node && c ,
+   const auto push_next = [ & ]( std::unique_ptr< Parent > & pa ,
+                                 Node && c ,
                                  Value cb ) {
     const unsigned d = pa->depth + 1;
-    const Value b = o.prune_level ? cb : pa->bound;
+    const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
     BBTrailPtr kt = f_track ? bb_trail( pa->trail , d ,
                                         detail::bb_edge_cost( f_a.f_p , c ) )
                             : nullptr;
     const std::uint64_t seq = detail::bb_lazy_seq( *pa );
+    auto kept = detail::bb_lazy_kept( pa );
     v_local.push_back( Entry{ std::move( c ) , b , d , std::move( kt ) , seq ,
-                              cb , std::move( pa ) } );
+                              cb , std::move( kept ) } );
     };
    const auto reserve = [ & ] {   // in the order of the pool
     std::lock_guard< Lock > guard( f_sh.lock );

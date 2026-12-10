@@ -60,8 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument seq of BBQueue::push()), so that it evaluates the same nodes;
   with prune_level the children after one pruned when generated are never
   built. On the ten graphs of the DIMACS challenge of the benchmark, the
-  best-first search with prune_level then builds 11 to 143 times fewer
-  children and keeps 17 to 280 times fewer open nodes (on brock200_1, 782921
+  best-first search with prune_level then builds 7 to 96 times fewer
+  children and keeps 17 to 280 times fewer open nodes (on brock200_1, 1174297
   and 391377 instead of 14814784 and 9608542, for the same 391545 nodes
   evaluated); detail::bb_offer(), the test of a child shared by PROCESS and
   the lazy search; the option --lazy of BranchAndBoundBench; the checks of
@@ -74,16 +74,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes the next one from the cursor; a steal moves about half of the
   children of the victim, each with the cursor on its siblings, and the
   affinity hands a child to the pool with its cursor, so that the frontier,
-  the steal and the termination do not change. With 1 worker the shared
-  queue and the work stealing evaluate the nodes of the sequential search.
-  On brock200_1 the peak resident memory of the work stealing falls from
-  3.2 GB to 0.49 GB with 1 worker, and over five runs from 1.53 GB to 0.32
-  GB with 4 workers and from 0.37 GB to 0.15 GB with 16, the nodes evaluated
-  staying in the same range; on keller5 the best-first work stealing with 16
-  workers still outgrows 64 GB, between 16 and 32 million nodes evaluated
-  rather than between 8 and 16 million, and on p_hat500-3, where about one
-  child of a node survives, the nodes kept with their cursors double the
-  peak with 1 worker. detail::bb_lazy(), bb_lazy_next(),
+  the steal and the termination do not change. A node also takes from its
+  cursor, ahead of time, the next child that survives, and it is kept only
+  if there is one; otherwise the child is pushed alone and the node and its
+  cursor are dropped. With 1 worker the three searches evaluate the nodes
+  of the sequential search (the affinity up to its ties). On brock200_1 the
+  peak resident memory falls from 3.2-3.7 GB to 0.47-0.59 GB with 1 to 16
+  workers, and to 0.16-0.22 GB in the work stealing with 4 and 16, the
+  nodes evaluated staying in the same range; on p_hat500-3, where about one
+  child of a node survives, it falls from 0.26-0.84 GB to 0.17-0.25 GB.
+  detail::bb_lazy(), bb_lazy_scan(), bb_lazy_next(), bb_lazy_emit(),
   bb_lazy_drop() and bb_lazy_process(), shared by the four searches; the
   option --time of BranchAndBoundBench (the time limit); the checks of
   bb-domains; section 13.14 of the manual
@@ -1427,6 +1427,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An evaluated node of MaxClique keeps only the vertices that give its
+  children (the branching set), with skip 0, and not the pruned set, which
+  makes most of its coloring with the bounds of a pruned set; a node kept
+  with lazy_children is thus smaller, and the counts do not change.
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
   on the 24-puzzle older than the tables with the blank ignored that
   fetch.sh writes (those of before 04/12/2026 used the tables with the

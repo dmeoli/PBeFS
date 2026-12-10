@@ -177,7 +177,7 @@ class MQAStar {
              clock );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i );
 
   {  // the root, inserted by the first worker before the start
    const State s0 = f_domain.initial_state();
@@ -275,7 +275,8 @@ class MQAStar {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const MQAStar & a , Shared & s ) : f_a( a ) , f_sh( s ) {}
+  Worker( const MQAStar & a , Shared & s , unsigned i )
+   : f_a( a ) , f_sh( s ) , f_id( i ) {}
 
   // the main loop
   template< class W >
@@ -352,9 +353,9 @@ class MQAStar {
    // places of CLOSED that their updates read prefetched, so that the
    // misses of all of them overlap
    f_succ.clear();
-   for_each_child( f_a.f_domain , s , h , op , [ & ]( const State & t ,
-                                                      Cost c , Cost ht ,
-                                                      std::uint8_t ot ) {
+   for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     ++f_st.generated;
     const Cost gt = g + c;
     if( w.prunes( gt , ht , f_sh.incumbent.load(
@@ -388,6 +389,7 @@ class MQAStar {
 
   const MQAStar & f_a;                          // the search
   Shared & f_sh;                                // the shared data
+  unsigned f_id;                                // the index of the worker
   typename Closed::Local f_local;               // the nodes it allocated
   std::vector< typename Closed::Successor > f_succ;  // of the expansion
   SearchStats f_st;                             // its counters

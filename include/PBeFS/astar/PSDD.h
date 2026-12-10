@@ -254,7 +254,7 @@ class LayeredNBlockSearch {
   Graph g( f_domain , bound );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i ) {
-   w[ i ] = std::make_unique< Worker >( *this , g );
+   w[ i ] = std::make_unique< Worker >( *this , g , i );
    w[ i ]->f_cut.reset( bound , buckets );
    }
   cut.reset( bound , buckets );
@@ -485,8 +485,8 @@ class LayeredNBlockSearch {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const LayeredNBlockSearch & a , Graph & g ) : f_a( a ) , f_g( g )
-  {}
+  Worker( const LayeredNBlockSearch & a , Graph & g , unsigned i )
+   : f_a( a ) , f_g( g ) , f_id( i ) {}
 
   // a successor: its state, g, h and hash, its nblock and its operator
   struct Kid {
@@ -576,6 +576,7 @@ class LayeredNBlockSearch {
    // then the lookups
    v_kids.clear();
    for_each_child( f_a.f_domain , m->state , m->h , m->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;
@@ -635,6 +636,7 @@ class LayeredNBlockSearch {
 
   const LayeredNBlockSearch & f_a;              // the search
   Graph & f_g;                                  // the nblock graph
+  unsigned f_id;                                // the index of the worker
   NodePool< NodeT > f_pool;                     // the nodes it allocated
   SearchStats f_st;                             // its counters
   CutoffHistogram< Cost > f_cut;                // the f above the bound

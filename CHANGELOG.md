@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MQAStar, PSDD and BFPSDD pass the index of their worker to a
+  WorkerDomain.
+
 - AStar::search() and BatchAStar::search(): the search of solve(), with the
   same Solution and counters, on structures that the object keeps from one
   call to the next (CLOSED, the arena of the nodes, OPEN and the buffers of

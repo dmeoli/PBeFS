@@ -429,7 +429,7 @@ a bound prunes the nodes of "large" $f$ from the start, and it is
 therefore needed in practice. We give the bound in two ways,
 both of Burns et al. (section 2.4.1 of [[3]](Z-bibliography.md#ref-3)).
 
-`IDPSDD` ([`PSDD.h:682`][PSDD.h:682]) starts from $\beta = h(s_0)$. After
+`IDPSDD` ([`PSDD.h:684`][PSDD.h:684]) starts from $\beta = h(s_0)$. After
 each iteration that finds no path, it raises $\beta$ to the least $f$ that
 the iteration pruned (the bounds of IDA$^*$,
 [§4.4](04-memory-bounded.md#sec-4-4)), or, with `growth` $r > 1$, to the
@@ -468,13 +468,13 @@ $C^*$ and the bound. For this reason IDA$^*$-CR is safe for IDPSDD with any
 growth, and the option `growth` is documented as giving optimal paths
 anyway.
 
-`DynamicBoundedPSDD` ([`PSDD.h:780`][PSDD.h:780]) takes the bound from a
+`DynamicBoundedPSDD` ([`PSDD.h:782`][PSDD.h:782]) takes the bound from a
 first search. With the weight $w \ge 1$ given to the constructor (1 if
 smaller), A$^*$ ([Chapter 2](02-best-first.md#ch-2)) runs on the `Domain`
 whose heuristic is $w h$ ($\lfloor w h \rfloor$ with integer costs) and
 finds a path of cost $c$, after which PSDD with $\beta = c$ finds an
 optimal path. Here the inflated `Domain` is the class `Inflated` of
-[`PSDD.h:842`][PSDD.h:842], which hands to the successors of the original
+[`PSDD.h:844`][PSDD.h:844], which hands to the successors of the original
 `Domain` the original $h$ of the parent, as a `Domain` that computes its
 heuristic incrementally needs.
 
@@ -2203,9 +2203,9 @@ BTS and the order of the commits under the three executors.
 [PSDD.h:421-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L421-L465
 [PSDD.h:516-542]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L516-L542
 [PSDD.h:546-552]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L546-L552
-[PSDD.h:682]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L682
-[PSDD.h:780]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L780
-[PSDD.h:842]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L842
+[PSDD.h:684]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L684
+[PSDD.h:782]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L782
+[PSDD.h:844]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L844
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
 [TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L197
 [TDS.h:288-428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L288-L428

@@ -838,7 +838,7 @@ sets $s$, for the throughput that Williams, Sanders and Dementiev obtain with
 $s > 1$ on many threads.
 Second, a worker that has several entries to push at once, e.g., the successors
 of a node, may push them all into one queue under one lock
-(PUSHALL, [`MQAStar.h:310`][MQAStar.h:310]). This takes one lock per expansion
+(PUSHALL, [`MQAStar.h:311`][MQAStar.h:311]). This takes one lock per expansion
 instead of one per successor, and relaxes the order as a stickiness of $|F|$
 would, since the successors of a node then sit in the same queue; MQA$^*$ does
 so, and the bounds of the model then no longer apply as stated.
@@ -904,7 +904,7 @@ they are pushed, and therefore $m$ never misses an entry. Had they been counted
 after the pushes, another worker could pop one of them, expand it and subtract
 its 1 before it was added, and read $m = 0$ while entries were still in flight.
 Also, the code makes one atomic addition per expansion
-([`MQAStar.h:302`][MQAStar.h:302], an addition of $|F| - 1$ modulo $2^{64}$,
+([`MQAStar.h:303`][MQAStar.h:303], an addition of $|F| - 1$ modulo $2^{64}$,
 which is a subtraction of 1 when $F = \emptyset$), and none when $|F| = 1$,
 instead of one before and one after the pushes, which halves the traffic on the
 cache line of $m$. All the workers share that line, on which $m$ comes first
@@ -2295,8 +2295,8 @@ and whose bounds do not exceed $C^*$.
 [MQAStar.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L126
 [MQAStar.h:19]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L19
 [MQAStar.h:259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L259
-[MQAStar.h:302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L302
-[MQAStar.h:310]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L310
+[MQAStar.h:303]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L303
+[MQAStar.h:311]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L311
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h

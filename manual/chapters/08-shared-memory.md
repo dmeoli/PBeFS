@@ -152,7 +152,7 @@ own cores). As in the sequential search, a `Solution`
 holds the status (`solved`, `unsolvable` or `node_limit`), the cost and the
 path, which is rebuilt from the goal through the parent pointers after all the
 workers have returned. It also holds the counters of `SearchStats`
-([`Solution.h:73`][Solution.h:73]). These are the expansions (re-expansions
+([`Solution.h:92`][Solution.h:92]). These are the expansions (re-expansions
 included), the re-expansions, the successors generated, the duplicates, the
 nodes sent to another worker, the batches sent, the nodes stored, the seconds
 of the wall clock, and the expansions and the stored nodes of each worker (in
@@ -2302,7 +2302,7 @@ and whose bounds do not exceed $C^*$.
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L73
+[Solution.h:92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L92
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
 [SPAStar.h:228]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L228

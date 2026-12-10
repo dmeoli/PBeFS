@@ -16,15 +16,16 @@
  * costs), or the tree of the smallest depth with N leaves, without
  * duplicate detection (depth, the work units of the parallel IDA* of
  * Sturtevant and of Siag et al., 2024). Each unit u has a threshold
- * \f$ t_u \f$, initially \f$ f( u ) \f$, and the cost-bounded depth-first
- * search of u with the bound \f$ \beta \geq t_u \f$ returns, besides a
+ * \f$ t_u \f$, initially the largest \f$ f \f$ on the path from the root
+ * to u (pathmax), and the cost-bounded depth-first search of u with the
+ * bound \f$ \beta \geq t_u \f$ returns, besides a
  * goal of cost at most \f$ \beta \f$ if one exists below u, the least
  * \f$ f \f$ of the nodes it cuts, which becomes \f$ t_u \f$:
  *
  * \code{.unparsed}
  *  1  procedure PIDA*(s₀, p, N)
  *  2     build the units U by the frontier rule (return if it ends the search)
- *  3     t_u ← f(u) for each u ∈ U
+ *  3     t_u ← max f on the path from s₀ to u, for each u ∈ U
  *  4     loop                                       ▷ the synchronous scheme
  *  5        β ← min_u t_u;  if β = ∞ then return unsolvable
  *  6        A ← {u ∈ U : t_u ≤ β}       ▷ all the units without unit bounds
@@ -102,6 +103,8 @@
 
 #include <functional>
 
+#include <limits>
+
 #include <memory>
 
 #include <mutex>
@@ -153,6 +156,15 @@ enum class UnitSchedule : std::uint8_t {
  steal ,     ///< a range of units per worker, half stolen when it is empty
  shared      ///< one cursor over the units, shared by all the workers
  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the order of the units of an iteration
+
+enum class UnitOrder : std::uint8_t {
+ automatic , ///< index if deterministic, lpt otherwise
+ lpt ,       ///< by decreasing expansions of their last search
+ index       ///< by their index, i.e., the order of the depth-first search
+ };
 //! [more-parallel-schemes-sig-pida-rules]
 
 /*--------------------------------------------------------------------------*/
@@ -162,8 +174,10 @@ enum class UnitSchedule : std::uint8_t {
 /** Those of the parallel searches, of which batch and flush_period are not
  * used, and node_limit bounds the expansions of each worker in the
  * iterations; deterministic needs the synchronous scheme and no splitting,
- * table_depth a frontier rule with a table, and the constructor of
- * ParallelIDAStar throws std::invalid_argument otherwise. */
+ * table_depth a frontier rule with a table, exact_counts the rule depth,
+ * the synchronous scheme, deterministic, no splitting, no unit bounds and
+ * no bpmx, and the constructor of ParallelIDAStar throws
+ * std::invalid_argument otherwise. */
 
 //! [more-parallel-schemes-sig-pida-options]
 struct PIDAOptions : public ParallelOptions {
@@ -198,6 +212,23 @@ struct PIDAOptions : public ParallelOptions {
  /// the same at every run
  bool deterministic = false;
 
+ /// the order in which the units of an iteration are given to the workers
+ UnitOrder order = UnitOrder::automatic;
+
+ /// SearchStats::by_bound equal to that of IDAStar at every iteration, the
+ /// last one included: the expansions and generations of the frontier
+ /// that IDA* would make are added at each barrier, and those of the last
+ /// iteration are those of IDA* up to its goal (expanded keeps the work
+ /// done)
+ bool exact_counts = false;
+
+ /// the iterations of a bound above it are not run, and the search stops
+ /// with Status::node_limit
+ double max_bound = std::numeric_limits< double >::infinity();
+
+ /// bidirectional pathmax below the units [see IDAOptions::bpmx]
+ bool bpmx = false;
+
  };  // end( struct( PIDAOptions ) )
 //! [more-parallel-schemes-sig-pida-options]
 
@@ -214,8 +245,18 @@ class ParallelIDAStarMPI;
  * pruned by the table in the iterations, sent the units stolen and the
  * nodes given away by splitting, messages the steals and the splits, and
  * stored the nodes of the frontier plus the longest path of each worker.
- * iterations() and units() tell the iterations (the searches of units in
- * the asynchronous scheme) and the units of the last solve(). */
+ * In the synchronous scheme SearchStats::by_bound has, for each iteration,
+ * its bound, the expansions and generations of the workers in it, and the
+ * expansions and the units of each worker; with the rule depth and no unit
+ * bounds the frontier is replayed at each barrier, and the expansions and
+ * generations of its nodes that IDA* reaches with the bound are added, so
+ * that every iteration ended without a goal has the counts of IDAStar
+ * (and the last one too with exact_counts). The threshold of a unit is
+ * the largest \f$ f \f$ on the path from the root to it (pathmax), so
+ * that with an inconsistent heuristic no unit is searched below a node
+ * that IDA* would cut. iterations() and units() tell the iterations (the
+ * searches of units in the asynchronous scheme) and the units of the last
+ * solve(). */
 
 template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class ParallelIDAStar {
@@ -253,6 +294,16 @@ class ParallelIDAStar {
                                  "table" ) );
   if( f_options.split < 0 )
    throw( std::invalid_argument( "ParallelIDAStar: negative split" ) );
+  if( f_options.exact_counts &&
+      ( ( f_options.rule != FrontierRule::depth ) ||
+        ! f_options.deterministic || f_options.unit_bounds ||
+        f_options.bpmx ) )
+   throw( std::invalid_argument( "ParallelIDAStar: exact_counts needs the "
+                                 "rule depth, deterministic, no unit "
+                                 "bounds and no bpmx" ) );
+  if( f_options.order == UnitOrder::automatic )
+   f_options.order = f_options.deterministic ? UnitOrder::index
+                                             : UnitOrder::lpt;
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -306,11 +357,28 @@ class ParallelIDAStar {
 
  using Lock = typename Executor::lock_type;
 
+ /// no node of the tree of the frontier
+ static constexpr std::uint32_t none = ~std::uint32_t( 0 );
+
  /// a unit: a node of the frontier and its threshold
  struct Unit {
   const NodeT * node;                    // its node, with the path to it
   Cost threshold;                        // the bound of its next search
   std::uint64_t work = 0;                // expansions of its last search
+  Cost pmax{};                           // the largest f from the root
+  };
+
+ /// a node of the tree of the rule depth, for the replay of the frontier:
+ /// the largest f from the root to it, its parent, its rank among the
+ /// successors generated by the parent, the successors it generates if
+ /// expanded, the first of its children in the tree and their number, and
+ /// its unit if it is a leaf
+ struct TreeNode {
+  Cost pmax;
+  std::uint32_t parent , ord;
+  std::uint32_t kids = 0 , first = 0 , children = 0;
+  std::uint32_t unit = none;
+  bool expanded = false;
   };
 
  /// the frontier: its nodes, its table and its units
@@ -318,6 +386,7 @@ class ParallelIDAStar {
   NodePool< NodeT > pool;
   NodeTable< NodeT > table;
   std::vector< Unit > units;
+  std::vector< TreeNode > tree;          // that of the rule depth
   bool done = false;                     // the frontier ended the search
   explicit Frontier( std::size_t n )
    : table( NodeTable< NodeT >::slots_for( 4 * n + 16 ) ) {}
@@ -451,8 +520,14 @@ class ParallelIDAStar {
    while( ! open.empty() ) {              // the live entries, in order
     const Entry e = open.top();
     open.pop();
-    if( ! e.n->closed && ( e.n->g == e.g ) )   // one per live node
-     fr.units.push_back( Unit{ e.n , e.n->g + e.n->h } );
+    if( ! e.n->closed && ( e.n->g == e.g ) ) {  // one per live node
+     Cost m = e.n->g + e.n->h;                  // the pathmax
+     for( const NodeT * a = e.n->parent ; a ; a = a->parent )
+      m = std::max( m , a->g + a->h );
+     Unit x{ e.n , m };
+     x.pmax = m;
+     fr.units.push_back( x );
+     }
     }
    if( fr.units.empty() ) {
     sol.status = Status::unsolvable;
@@ -473,29 +548,42 @@ class ParallelIDAStar {
   NodeT * root = fr.pool.allocate();
   *root = NodeT{ s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) , nullptr ,
                  false , false };
-  std::vector< NodeT * > level{ root } , next;
+  // the nodes of a level, each with its node in the tree
+  std::vector< std::pair< NodeT * , std::uint32_t > > level{ { root , 0 } } ,
+                                                    next;
+  fr.tree.push_back( TreeNode{ root->g + root->h , none , 0 } );
   while( level.size() < f_options.frontier ) {
    next.clear();
    bool grew = false;
-   for( NodeT * n : level ) {
+   for( const auto & [ n , id ] : level ) {
     if( f_domain.is_goal( n->state ) ) {
-     next.push_back( n );
+     next.emplace_back( n , id );
      continue;
      }
     ++st.expanded;
     n->expanded = true;
     grew = true;
+    const Cost pm = fr.tree[ id ].pmax;
+    const std::uint32_t first = std::uint32_t( fr.tree.size() );
+    std::uint32_t k = 0;
     for_each_tree_child( f_domain , n->state , n->h , n->op ,
                          [ & ]( const State & t , Cost c , Cost ht ,
                                 std::uint8_t op ) {
      ++st.generated;
+     ++k;
      if constexpr( ! OperatorDomain< D > )
       if( n->parent && ( t == n->parent->state ) )
        return;
      NodeT * x = fr.pool.allocate();
      *x = NodeT{ t , n->g + c , ht , n , false , false , op };
-     next.push_back( x );
+     next.emplace_back( x , std::uint32_t( fr.tree.size() ) );
+     fr.tree.push_back( TreeNode{ std::max( pm , x->g + x->h ) , id , k } );
      } );
+    TreeNode & tn = fr.tree[ id ];
+    tn.expanded = true;
+    tn.kids = k;
+    tn.first = first;
+    tn.children = std::uint32_t( fr.tree.size() ) - first;
     }
    if( ! grew )
     break;                                // only goals left
@@ -503,8 +591,12 @@ class ParallelIDAStar {
    if( level.empty() )
     break;
    }
-  for( NodeT * n : level )
-   fr.units.push_back( Unit{ n , n->g + n->h } );
+  for( const auto & [ n , id ] : level ) {
+   fr.tree[ id ].unit = std::uint32_t( fr.units.size() );
+   Unit x{ n , fr.tree[ id ].pmax };
+   x.pmax = x.threshold;
+   fr.units.push_back( x );
+   }
   if( fr.units.empty() ) {
    sol.status = Status::unsolvable;
    fr.done = true;
@@ -513,6 +605,8 @@ class ParallelIDAStar {
   }
 
 /*-------------------------------- THE RUN ---------------------------------*/
+ struct Worker;
+
  /// the state shared by the workers
 
  struct Shared {
@@ -526,6 +620,7 @@ class ParallelIDAStar {
   std::unique_ptr< std::atomic< Cost >[] > next;
   std::unique_ptr< std::atomic< int >[] > pending;
   std::unique_ptr< std::atomic< std::uint64_t >[] > work;
+  std::unique_ptr< std::atomic< std::uint64_t >[] > gen;   // generations
 
   // the units of the iteration, by position, and their claims
   std::vector< std::uint32_t > order;
@@ -559,16 +654,25 @@ class ParallelIDAStar {
   bool finished = false;
   std::uint64_t iterations = 0;
 
+  // the counters of the workers at the start of the iteration, and those
+  // of the iterations ended
+  const std::vector< Worker > * workers = nullptr;
+  std::vector< std::uint64_t > seen;
+  std::vector< BoundStats > by_bound;
+
   Shared( const Frontier & f , unsigned workers )
    : fr( f ) , units( f.units ) , p( workers ) ,
      next( new std::atomic< Cost >[ f.units.size() ] ) ,
      pending( new std::atomic< int >[ f.units.size() ] ) ,
      work( new std::atomic< std::uint64_t >[ f.units.size() ] ) ,
-     ranges( new Range[ workers ] ) , z( infinite_cost< Cost >() ) {
+     gen( new std::atomic< std::uint64_t >[ f.units.size() ] ) ,
+     ranges( new Range[ workers ] ) , z( infinite_cost< Cost >() ) ,
+     seen( 3 * std::size_t( workers ) , 0 ) {
    for( std::size_t i = 0 ; i < units.size() ; ++i ) {
     next[ i ].store( infinite_cost< Cost >() , std::memory_order_relaxed );
     pending[ i ].store( 0 , std::memory_order_relaxed );
     work[ i ].store( 0 , std::memory_order_relaxed );
+    gen[ i ].store( 0 , std::memory_order_relaxed );
     }
    }
 
@@ -584,7 +688,7 @@ class ParallelIDAStar {
   std::vector< Frame > frames;           // the stack
   std::vector< State > path;             // the states from the unit
   std::uint64_t expanded = 0 , generated = 0 , duplicates = 0 ,
-                sent = 0 , messages = 0 , longest = 0;
+                sent = 0 , messages = 0 , longest = 0 , units = 0;
 
   };  // end( struct( Worker ) )
 
@@ -597,6 +701,7 @@ class ParallelIDAStar {
   std::vector< Worker > workers( p );
   for( unsigned i = 0 ; i < p ; ++i )
    workers[ i ].id = i;
+  sh.workers = & workers;
   if( f_options.asynchronous )
    for( std::uint32_t i = 0 ; i < sh.units.size() ; ++i )
     sh.q.emplace( sh.units[ i ].threshold , i );
@@ -624,6 +729,7 @@ class ParallelIDAStar {
    st.stored_by[ w.id ] = w.longest;
    }
   f_iterations = sh.iterations;
+  st.by_bound = std::move( sh.by_bound );
   if( sh.best.cost < infinite_cost< Cost >() ) {
    sol.status = Status::solved;
    sol.cost = sh.best.cost;
@@ -729,14 +835,24 @@ class ParallelIDAStar {
    sh.units[ u ].threshold = sh.next[ u ].load( std::memory_order_relaxed );
    sh.units[ u ].work = sh.work[ u ].load( std::memory_order_relaxed );
    }
+  if( sh.iterations > 0 )
+   record( sh );                          // the iteration just ended
   if( sh.stop.load() || ( sh.best.cost < infinite_cost< Cost >() ) ) {
    sh.finished = true;
    return;
    }
+  const bool replay = replays();
   Cost beta = infinite_cost< Cost >();
   for( const Unit & u : sh.units )
    beta = std::min( beta , u.threshold );
+  if( replay )                            // the f cut in the frontier
+   beta = std::min( beta , frontier_cut( sh ) );
   if( beta == infinite_cost< Cost >() ) {
+   sh.finished = true;
+   return;
+   }
+  if( double( beta ) > f_options.max_bound ) {
+   sh.limit.store( true );
    sh.finished = true;
    return;
    }
@@ -744,19 +860,27 @@ class ParallelIDAStar {
   ++sh.iterations;
   std::vector< std::uint32_t > a;
   for( std::uint32_t u = 0 ; u < n ; ++u )
-   if( f_options.unit_bounds ? sh.units[ u ].threshold <= beta
-                             : sh.units[ u ].threshold <
-                               infinite_cost< Cost >() )
+   if( replay || ( f_options.unit_bounds
+                   ? sh.units[ u ].threshold <= beta
+                   : sh.units[ u ].threshold < infinite_cost< Cost >() ) )
     a.push_back( u );
-  std::stable_sort( a.begin() , a.end() , [ & ]( std::uint32_t x ,
-                                                 std::uint32_t y ) {
-   return( sh.units[ x ].work > sh.units[ y ].work );
-   } );
+  if( f_options.order == UnitOrder::lpt )
+   std::stable_sort( a.begin() , a.end() , [ & ]( std::uint32_t x ,
+                                                  std::uint32_t y ) {
+    return( sh.units[ x ].work > sh.units[ y ].work );
+    } );
   sh.order.resize( a.size() );
-  if( f_options.schedule == UnitSchedule::shared ) {
+  if( ( f_options.schedule == UnitSchedule::shared ) ||
+      ( f_options.order == UnitOrder::index ) ) {
    std::copy( a.begin() , a.end() , sh.order.begin() );
    sh.cursor.store( 0 );
    }
+  if( f_options.schedule == UnitSchedule::shared )
+   return;
+  if( f_options.order == UnitOrder::index )   // a contiguous range each
+   for( unsigned i = 0 ; i < sh.p ; ++i )
+    sh.ranges[ i ].r.store( ( std::uint64_t( a.size() * i / sh.p ) << 32 ) |
+                            std::uint64_t( a.size() * ( i + 1 ) / sh.p ) );
   else {                                  // dealt to the workers in turn
    std::size_t pos = 0;
    for( unsigned i = 0 ; i < sh.p ; ++i ) {
@@ -767,6 +891,91 @@ class ParallelIDAStar {
                             std::uint64_t( pos ) );
     }
    }
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // true if the frontier is replayed at each barrier: the rule depth, the
+ // synchronous scheme and every unit searched at every bound
+
+ bool replays( void ) const noexcept {
+  return( ( f_options.rule == FrontierRule::depth ) &&
+          ! f_options.asynchronous && ! f_options.unit_bounds );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the least f that IDA* cuts in the frontier with the bound of the
+ // iteration ended (that of the root before the first one)
+
+ Cost frontier_cut( const Shared & sh ) const {
+  const std::vector< TreeNode > & t = sh.fr.tree;
+  if( sh.iterations == 0 )
+   return( t.front().pmax );
+  Cost c = infinite_cost< Cost >();
+  for( std::size_t i = 1 ; i < t.size() ; ++i )
+   if( ( t[ i ].pmax > sh.beta ) && ( t[ t[ i ].parent ].pmax <= sh.beta ) )
+    c = std::min( c , t[ i ].pmax );
+  return( c );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the expansions e and generations g of IDA* in the frontier below the
+ // node id with the bound b, up to the unit last if any (none: all of
+ // it); true if it is below id
+
+ bool replay( const Shared & sh , std::uint32_t id , Cost b ,
+              std::uint32_t last , std::uint64_t & e ,
+              std::uint64_t & g ) const {
+  const TreeNode & t = sh.fr.tree[ id ];
+  if( t.unit != none )
+   return( t.unit == last );
+  if( t.pmax > b )
+   return( false );
+  ++e;
+  for( std::uint32_t c = t.first ; c < t.first + t.children ; ++c )
+   if( replay( sh , c , b , last , e , g ) ) {
+    g += sh.fr.tree[ c ].ord;             // up to the successor c
+    return( true );
+    }
+  g += t.kids;
+  return( false );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the counters of the iteration ended: those of the workers, plus the
+ // replay of the frontier; with exact_counts and a goal, those of IDA*
+ // up to it, i.e., the frontier up to the goal unit u*, the units before
+ // u* and u* up to its goal
+
+ void record( Shared & sh ) const {
+  BoundStats b;
+  b.bound = double( sh.beta );
+  for( const Worker & w : *sh.workers ) {
+   std::uint64_t * x = & sh.seen[ 3 * std::size_t( w.id ) ];
+   b.expanded_by.push_back( w.expanded - x[ 0 ] );
+   b.units_by.push_back( w.units - x[ 2 ] );
+   b.expanded += w.expanded - x[ 0 ];
+   b.generated += w.generated - x[ 1 ];
+   x[ 0 ] = w.expanded;
+   x[ 1 ] = w.generated;
+   x[ 2 ] = w.units;
+   }
+  if( replays() ) {
+   const bool seq = f_options.exact_counts &&
+                    ( sh.best.cost < infinite_cost< Cost >() );
+   const std::uint32_t last = seq ? std::uint32_t( sh.best.index ) : none;
+   std::uint64_t e = 0 , g = 0;
+   replay( sh , 0 , sh.beta , last , e , g );
+   if( seq ) {
+    b.expanded = b.generated = 0;
+    for( std::uint32_t u = 0 ; u <= last ; ++u ) {
+     e += sh.work[ u ].load( std::memory_order_relaxed );
+     g += sh.gen[ u ].load( std::memory_order_relaxed );
+     }
+    }
+   b.expanded += e;
+   b.generated += g;
+   }
+  sh.by_bound.push_back( std::move( b ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -854,8 +1063,9 @@ class ParallelIDAStar {
    }
   w.path = std::move( pc.path );
   ++w.generated;                          // never tried by its donor
+  sh.gen[ pc.unit ].fetch_add( 1 , std::memory_order_relaxed );
   const Cost nb = dfs( sh , w , pc.unit , pc.g , pc.h , pc.op , pc.bound ,
-                       nullptr );
+                       nullptr , pc.g + pc.h );
   finish( sh , pc.unit , nb );
   return( true );
   }
@@ -868,10 +1078,13 @@ class ParallelIDAStar {
   const NodeT * n = sh.units[ u ].node;
   sh.next[ u ].store( infinite_cost< Cost >() , std::memory_order_relaxed );
   sh.work[ u ].store( 0 , std::memory_order_relaxed );
+  sh.gen[ u ].store( 0 , std::memory_order_relaxed );
   sh.pending[ u ].store( 1 );
+  ++w.units;
   w.path.assign( 1 , n->state );
   const Cost nb = dfs( sh , w , u , n->g , n->h , n->op , b ,
-                       n->parent ? & n->parent->state : nullptr );
+                       n->parent ? & n->parent->state : nullptr ,
+                       sh.units[ u ].pmax );
   finish( sh , u , nb );
   }
 
@@ -899,14 +1112,17 @@ class ParallelIDAStar {
  // the cost-bounded depth-first search below the last state of w.path,
  // generated by op with cost g and heuristic h, in the unit u with the
  // bound b; above is the state before the unit (nullptr if none or if
- // w.path holds it); returns the least f of the nodes cut
+ // w.path holds it), f0 the largest f on the path to the root of the
+ // search (pathmax), cut if above b; returns the least f of the nodes cut
 
  Cost dfs( Shared & sh , Worker & w , std::uint32_t u , Cost g , Cost h ,
-           std::uint8_t op , Cost b , const State * above ) const {
+           std::uint8_t op , Cost b , const State * above , Cost f0 ) const
+ {
   const std::size_t off = w.path.size() - 1;     // the root in w.path
   const std::size_t base = off;           // its depth below the unit
   Cost nb = infinite_cost< Cost >();
   std::uint64_t mine = 0;                 // expansions of this search
+  std::uint64_t made = 0;                 // generations of this search
   const bool async = f_options.asynchronous;
   const auto over_z = [ & ]( Cost f ) {
    return( async && ( f >= sh.z.load( std::memory_order_relaxed ) ) );
@@ -917,8 +1133,8 @@ class ParallelIDAStar {
       ( f_options.deterministic &&
         ( u > sh.cut.load( std::memory_order_relaxed ) ) ) )
    return( nb );
-  if( ( g + h > b ) || over_z( g + h ) )
-   return( g + h );
+  if( ( f0 > b ) || over_z( f0 ) )
+   return( f0 );
   if( ( base > 0 ) && pruned( sh , w , w.path.back() , g , base ) )
    return( nb );
   if( f_domain.is_goal( w.path.back() ) ) {
@@ -927,8 +1143,12 @@ class ParallelIDAStar {
    }
   w.kids.clear();
   w.frames.clear();
-  if( ! expand( sh , w , g , h , op , mine ) )
+  if( ! expand( sh , w , g , h , op , mine , made , b , nb ) ) {
+   w.frames.clear();
+   sh.work[ u ].fetch_add( mine , std::memory_order_relaxed );
+   sh.gen[ u ].fetch_add( made , std::memory_order_relaxed );
    return( nb );
+   }
 
   while( ! w.frames.empty() ) {
    Frame & F = w.frames.back();
@@ -940,6 +1160,7 @@ class ParallelIDAStar {
     }
    const Kid k = w.kids[ F.next++ ];
    ++w.generated;
+   ++made;
    const std::size_t at = off + w.frames.size() - 1;    // k's parent
    if constexpr( ! OperatorDomain< D > ) {
     const State * gp = at > 0 ? & w.path[ at - 1 ] : above;
@@ -978,19 +1199,26 @@ class ParallelIDAStar {
          int( sh.queued.load( std::memory_order_relaxed ) ) ) )
     give( sh , w , u , b );
    w.path.push_back( k.s );
-   expand( sh , w , gk , k.h , k.op , mine );
+   if( ! expand( sh , w , gk , k.h , k.op , mine , made , b , nb ) ) {
+    w.path.pop_back();
+    if( sh.stop.load( std::memory_order_relaxed ) )
+     break;
+    }
    }
   w.frames.clear();
   sh.work[ u ].fetch_add( mine , std::memory_order_relaxed );
+  sh.gen[ u ].fetch_add( made , std::memory_order_relaxed );
   return( nb );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // expands the last state of w.path, of cost g, pushing a frame of its
- // successors; true unless the search has to stop
+ // successors; false, with no frame, if the search has to stop or if
+ // BPMX cuts the state with the bound bd, whose f then goes into nb
 
  bool expand( Shared & sh , Worker & w , Cost g , Cost h , std::uint8_t op ,
-              std::uint64_t & mine ) const {
+              std::uint64_t & mine , std::uint64_t & made , Cost bd ,
+              Cost & nb ) const {
   if( f_options.node_limit && ( w.expanded >= f_options.node_limit ) ) {
    sh.limit.store( true );
    sh.stop.store( true );
@@ -1005,6 +1233,27 @@ class ParallelIDAStar {
                               std::uint8_t o ) {
    w.kids.push_back( Kid{ t , c , ht , o } );
    } );
+  if( f_options.bpmx ) {                  // h lifted by the successors
+   Cost hu = h;
+   for( std::size_t i = b ; i < w.kids.size() ; ++i ) {
+    const Kid & k = w.kids[ i ];
+    if( ( k.h < infinite_cost< Cost >() ) && ( k.h > hu + k.c ) )
+     hu = k.h - k.c;
+    }
+   if( g + hu > bd ) {                    // cut, its successors generated
+    const std::size_t n = w.kids.size() - b;
+    w.generated += n;
+    made += n;
+    nb = std::min( nb , g + hu );
+    w.kids.resize( b );
+    return( false );
+    }
+   for( std::size_t i = b ; i < w.kids.size() ; ++i ) {
+    Kid & k = w.kids[ i ];
+    if( hu > k.h + k.c )
+     k.h = hu - k.c;
+    }
+   }
   w.frames.push_back( Frame{ b , w.kids.size() , b , g } );
   return( true );
   }

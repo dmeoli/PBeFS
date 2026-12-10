@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchStats::by_bound, one BoundStats per iteration (its bound, its
+  expansions and generations, and in a parallel search the expansions and
+  the units of each worker), filled by IDAStar at each bound and by
+  ParallelIDAStar at each barrier; with the rule depth and no unit bounds
+  the barrier replays the tree of the frontier, so that every iteration
+  ended without a goal has the counts of IDA*, and PIDAOptions::exact_counts
+  (with deterministic) makes the last one those of IDA* up to its goal.
+  PIDAOptions::order (UnitOrder: lpt, or index, the default with
+  deterministic), PIDAOptions::max_bound and PIDAOptions::bpmx;
+  IDAOptions::bpmx, the bidirectional pathmax of Felner et al.
+- PDBBench --algo pida on the tiles and on the cube, with --frontier, --rule,
+  --schedule, --unit-order, --unit-bounds, --det, --exact and --bpmx; the
+  mode iter on the tiles, and with pida on the cube one run up to --bound
+  with a line per iteration giving its units and the load balance.
 - The blocks of runs of the campaign of tools/bench/sota, selected by
   campaign.py --blocks (all by default, none in the dry run unless named,
   none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
@@ -1406,6 +1420,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The threshold of a unit of ParallelIDAStar starts at the largest f on the
+  path from the root to it (pathmax), so that with an inconsistent heuristic
+  no unit is searched below a node that IDA* cuts; with a consistent one
+  nothing changes. With the rule depth and no unit bounds every unit is
+  searched at every bound, those with an infinite threshold included, and
+  the least f that IDA* cuts in the frontier is a candidate bound.
+  ParallelIDAStarMPI starts from the same thresholds.
+  With deterministic the units of an iteration are given in the order of
+  the frontier (UnitOrder::index) instead of by the work of their last
+  search; the path is the same, the work after the goal unit smaller.
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
   on the 24-puzzle older than the tables with the blank ignored that
   fetch.sh writes (those of before 04/12/2026 used the tables with the

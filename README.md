@@ -1449,7 +1449,9 @@ of the 8 edges off each face (`PDBBench --lookups 6`). Here the tests check the 
 tree at each depth, and the size, largest value and mean of each table, against
 his paper, and `data/rubik` holds his ten instances; `PDBBench --puzzle rubik`
 counts the nodes of IDA* on them, or of each of its iterations, with the
-corners and two sets of up to eight edges stored by any of the tables above.
+corners and two sets of up to eight edges stored by any of the tables above,
+and `--algo pida` those of the parallel IDA* with the units and the load
+balance of each iteration (`--exact 1` making them those of IDA*).
 Furthermore, the Towers of Hanoi with four pegs (`TowersOfHanoi.h`) take the
 additive tables of ranges of disks of Felner, Korf and Hanan [[23]](#ref-23) on
 the same construction. In `data/hanoi` are the 20 instances of 20 disks of Siag

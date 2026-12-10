@@ -20,7 +20,7 @@
  *
  *     PDBBench [options]
  *
- *     --mode     search | table | layers | iter (rubik)   (search)
+ *     --mode     search | table | layers | iter            (search)
  *     --puzzle   15 | 24 | rubik                           (15)
  *     --file     <instances>              korf100.txt, instances50.txt
  *     --walk     <moves of a random walk from the goal>    (none)
@@ -34,9 +34,9 @@
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
- *     --algo     astar | ida | hda; astar | astar-layers | ddd | pema |
- *                sddd in the mode layers                   (astar)
- *     --threads  <workers of HDA*, pema and sddd>          (1)
+ *     --algo     astar | ida | pida | hda; astar | astar-layers | ddd |
+ *                pema | sddd in the mode layers            (astar)
+ *     --threads  <workers of HDA*, pida, pema and sddd>    (1)
  *     --dist     Z | <a distribution built on a sample>: that of HDA*, Z or
  *                one of those of AStarBench --dist from GAZ to AUTO (CZ
  *                the code of GF(2)) [see BenchSearch.h]  (Z)
@@ -62,6 +62,15 @@
  *                partitionings over the patterns of --heur (none)
  *     --order    greedy | random: the first order of scp   (greedy)
  *     --orders   <orders of scp, the others random>        (1)
+ *     --bpmx     0 | 1  the bidirectional pathmax of ida and pida (0)
+ *     --frontier <units of pida, 0 for 128 per worker>     (0)
+ *     --rule     astar | breadth | depth: the frontier of pida (depth)
+ *     --schedule steal | shared: the units of pida         (steal)
+ *     --unit-order auto | lpt | index: the order of the units (auto)
+ *     --unit-bounds 0 | 1  the unit bounds of pida         (1)
+ *     --det      0 | 1  the deterministic path of pida     (0)
+ *     --exact    0 | 1  the counts of IDA* at each iteration of pida, with
+ *                the rule depth, --det 1 and --unit-bounds 0 (0)
  *
  * With --puzzle rubik the heuristic is the maximum of the tables of the 8
  * corners and of two sets of --edges edges (the second the image of the
@@ -82,7 +91,12 @@
  * instance and its mean on --samples random walks of 100 moves; the mode
  * search runs IDA* on each instance, and the mode iter each iteration of
  * IDA* alone, from the heuristic of the start to --bound, stopping at the
- * first that finds a goal; each line has the instance, --edges, --enc,
+ * first that finds a goal, or with --algo pida the parallel IDA* once, up to
+ * the iteration of --bound, one line per iteration of
+ * SearchStats::by_bound, in which units, units_min, units_max and LB (the
+ * units searched in all, the least and the most by a worker, and the
+ * largest expansions of a worker over their mean) follow generated, and
+ * --threads ends the line; each line has the instance, --edges, --enc,
  * --compress, --twin, the bytes of the tables, the heuristic of the
  * start, the bound (-1 for IDA*), the status, the cost, the nodes
  * expanded and generated, the lookups per node and, with --lazy 1 (which
@@ -90,6 +104,11 @@
  * all, i.e., at each generated node those up to the first whose value
  * exceeds the bound less g, or all of them (-1 without --lazy 1), and no
  * time.
+ *
+ * On the tiles, --algo pida runs ParallelIDAStar with the options above,
+ * and the mode iter runs ida or pida once and prints, after the columns of
+ * the run, the bound, the status, the cost (-1 but at the goal) and the
+ * columns of an iteration of pida, one line per iteration.
  *
  * The partition 6666 is that of the 24-puzzle, the others those of the
  * 15-puzzle; on the 24-puzzle the search of Korf and Felner is IDA*, since
@@ -170,6 +189,8 @@
 
 #include "PBeFS/astar/PEMSearch.h"
 
+#include "PBeFS/astar/ParallelIDAStar.h"
+
 #include "PBeFS/astar/PatternDatabase.h"
 
 #include "PBeFS/astar/PermutationPDB.h"
@@ -204,7 +225,10 @@ static std::map< std::string , std::string > opt = {
  { "dive" , "1" } , { "dir" , "" } , { "dist" , "Z" } ,
  { "sample" , "32768" } , { "cost" , "1" } , { "layout" , "compact" } ,
  { "lookups" , "2" } , { "lazy" , "0" } , { "cp" , "none" } ,
- { "order" , "greedy" } , { "orders" , "1" } };
+ { "order" , "greedy" } , { "orders" , "1" } , { "frontier" , "0" } ,
+ { "rule" , "depth" } , { "schedule" , "steal" } , { "unit-order" , "auto" } ,
+ { "unit-bounds" , "1" } , { "det" , "0" } , { "exact" , "0" } ,
+ { "bpmx" , "0" } };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -277,6 +301,78 @@ static PDBOptions pdb_options( void )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the options of --algo pida; --exact 1 sets the rule depth, deterministic
+// and no unit bounds
+
+static PIDAOptions pida_options( void )
+{
+ PIDAOptions o;
+ o.node_limit = std::stoul( opt[ "limit" ] );
+ o.threads = unsigned( std::stoul( opt[ "threads" ] ) );
+ o.frontier = std::stoul( opt[ "frontier" ] );
+ const std::string & r = opt[ "rule" ];
+ if( r == "astar" )
+  o.rule = FrontierRule::astar;
+ else
+  if( r == "breadth" )
+   o.rule = FrontierRule::breadth;
+  else
+   if( r == "depth" )
+    o.rule = FrontierRule::depth;
+   else
+    throw( std::invalid_argument( "unknown rule " + r ) );
+ if( opt[ "schedule" ] == "shared" )
+  o.schedule = UnitSchedule::shared;
+ else
+  if( opt[ "schedule" ] != "steal" )
+   throw( std::invalid_argument( "unknown schedule " + opt[ "schedule" ] ) );
+ const std::string & u = opt[ "unit-order" ];
+ if( u == "lpt" )
+  o.order = UnitOrder::lpt;
+ else
+  if( u == "index" )
+   o.order = UnitOrder::index;
+  else
+   if( u != "auto" )
+    throw( std::invalid_argument( "unknown unit order " + u ) );
+ o.unit_bounds = opt[ "unit-bounds" ] != "0";
+ o.deterministic = opt[ "det" ] == "1";
+ o.bpmx = opt[ "bpmx" ] == "1";
+ if( opt[ "exact" ] == "1" ) {
+  o.exact_counts = true;
+  o.rule = FrontierRule::depth;
+  o.deterministic = true;
+  o.unit_bounds = false;
+  }
+ return( o );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the columns of an iteration of SearchStats::by_bound after the bound:
+// the expansions, the generations, the units searched in all, the least
+// and the largest of them by worker, and the load balance on the
+// expansions of the workers (1 with one worker or none)
+
+static void print_iteration( std::ostream & os , const BoundStats & b )
+{
+ std::uint64_t units = 0 , lo = 0 , hi = 0 , top = 0;
+ for( std::size_t i = 0 ; i < b.units_by.size() ; ++i ) {
+  units += b.units_by[ i ];
+  lo = i == 0 ? b.units_by[ i ] : std::min( lo , b.units_by[ i ] );
+  hi = std::max( hi , b.units_by[ i ] );
+  }
+ std::uint64_t sum = 0;
+ for( std::uint64_t e : b.expanded_by ) {
+  sum += e;
+  top = std::max( top , e );
+  }
+ const double lb = sum == 0 ? 1.0 : double( top ) * double(
+                    b.expanded_by.size() ) / double( sum );
+ os << b.expanded << ',' << b.generated << ',' << units << ',' << lo << ','
+    << hi << ',' << lb;
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // prints the line of a run
 
 template< class S >
@@ -306,44 +402,72 @@ static void solve( int id , const D & d )
  so.node_limit = std::stoul( opt[ "limit" ] );
  const NodeLayout layout = bench::layout_of( opt[ "layout" ] );
  const std::string & dist = opt[ "dist" ];
- for( int r = std::stoi( opt[ "repeat" ] ) ; r > 0 ; --r )
+ const auto iterations = [ & ]( const auto & s ) {
+  const char * status[] = { "solved" , "unsolvable" , "node_limit" };
+  for( std::size_t i = 0 ; i < s.stats.by_bound.size() ; ++i ) {
+   const bool last = i + 1 == s.stats.by_bound.size();
+   std::cout << id << ',' << opt[ "heur" ] << ',' << opt[ "enc" ] << ','
+             << opt[ "compress" ] << ',' << opt[ "blank" ] << ','
+             << opt[ "reflect" ] << ',' << opt[ "algo" ] << ','
+             << opt[ "threads" ] << ',' << s.stats.by_bound[ i ].bound
+             << ',' << status[ last ? int( s.status ) : 1 ] << ','
+             << ( last && s.solved() ? s.cost : -1 ) << ',';
+   print_iteration( std::cout , s.stats.by_bound[ i ] );
+   std::cout << '\n';
+   }
+  std::cout << std::flush;
+  };
+ const bool iter = opt[ "mode" ] == "iter";
+ if( iter && ( opt[ "algo" ] != "ida" ) && ( opt[ "algo" ] != "pida" ) )
+  throw( std::invalid_argument( "--mode iter: --algo ida or pida" ) );
+ for( int r = std::stoi( opt[ "repeat" ] ) ; r > 0 ; --r ) {
+  if( ( opt[ "algo" ] == "ida" ) || ( opt[ "algo" ] == "pida" ) ) {
+   IDAOptions io( so );
+   io.bpmx = opt[ "bpmx" ] == "1";
+   const auto s = opt[ "algo" ] == "ida"
+                  ? IDAStar< D >( d , io ).solve()
+                  : ParallelIDAStar< D >( d , pida_options() ).solve();
+   if( iter )
+    iterations( s );
+   else
+    print( id , s );
+   continue;
+   }
   if( opt[ "algo" ] == "astar" )
    print( id , astar( d , OpenKind::automatic , so , layout ) );
   else
-   if( opt[ "algo" ] == "ida" )
-    print( id , IDAStar< D >( d , so ).solve() );
-   else
-    if( opt[ "algo" ] == "hda" ) {
-     HDAOptions po;
-     static_cast< SearchOptions & >( po ) = so;
-     po.threads = unsigned( std::stoul( opt[ "threads" ] ) );
-     if( bench::sampled_distribution( dist ) ) {
-      if( layout == NodeLayout::wide )
-       throw( std::invalid_argument( "--layout wide: hda with --dist Z "
-                                     "only" ) );
-      if constexpr( FeatureDomain< D > )
-       bench::with_sampled_distribution( d , dist , po.threads ,
-        std::stoul( opt[ "sample" ] ) , std::stod( opt[ "cost" ] ) ,
-        [ & ]( const auto & , const auto & x , const std::string & ) {
-         print( id , HDAStar< D , std::remove_cvref_t< decltype( x ) > ,
-                              ADS::ThreadPool >( d , x , po ).solve() );
-         } );
-      else
-       throw( std::invalid_argument( "--dist " + dist + ": no features" ) );
-      }
-     else {
-      if( dist != "Z" )
-       throw( std::invalid_argument( "unknown distribution " + dist ) );
-      const ZobristDistribution< D > z( d );
-      if( layout == NodeLayout::wide )
-       print( id , bench::hda_wide( d , z , po ) );
-      else
-       print( id , HDAStar< D , ZobristDistribution< D > ,
-                            ADS::ThreadPool >( d , z , po ).solve() );
-      }
+   if( opt[ "algo" ] == "hda" ) {
+    HDAOptions po;
+    static_cast< SearchOptions & >( po ) = so;
+    po.threads = unsigned( std::stoul( opt[ "threads" ] ) );
+    if( bench::sampled_distribution( dist ) ) {
+     if( layout == NodeLayout::wide )
+      throw( std::invalid_argument( "--layout wide: hda with --dist Z "
+                                    "only" ) );
+     if constexpr( FeatureDomain< D > )
+      bench::with_sampled_distribution( d , dist , po.threads ,
+       std::stoul( opt[ "sample" ] ) , std::stod( opt[ "cost" ] ) ,
+       [ & ]( const auto & , const auto & x , const std::string & ) {
+        print( id , HDAStar< D , std::remove_cvref_t< decltype( x ) > ,
+                             ADS::ThreadPool >( d , x , po ).solve() );
+        } );
+     else
+      throw( std::invalid_argument( "--dist " + dist + ": no features" ) );
      }
-    else
-     throw( std::invalid_argument( "unknown search " + opt[ "algo" ] ) );
+    else {
+     if( dist != "Z" )
+      throw( std::invalid_argument( "unknown distribution " + dist ) );
+     const ZobristDistribution< D > z( d );
+     if( layout == NodeLayout::wide )
+      print( id , bench::hda_wide( d , z , po ) );
+     else
+      print( id , HDAStar< D , ZobristDistribution< D > ,
+                           ADS::ThreadPool >( d , z , po ).solve() );
+     }
+    }
+   else
+    throw( std::invalid_argument( "unknown search " + opt[ "algo" ] ) );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -711,7 +835,7 @@ static void table( void )
 template< class Enc >
 static void run( void )
 {
- if( opt[ "mode" ] == "search" ) {
+ if( ( opt[ "mode" ] == "search" ) || ( opt[ "mode" ] == "iter" ) ) {
   if( opt[ "puzzle" ] == "24" )
    search< 5 , 5 , Enc >();
   else
@@ -914,6 +1038,29 @@ static std::string rubik_runs( int id , const E & e , std::size_t bytes ,
     }
   return( search( IDAStar< E >( e ) ) );
   };
+ if( opt[ "algo" ] == "pida" ) {        // one run, a line per iteration
+  if( lazy )
+   throw( std::invalid_argument( "--lazy 1: not with --algo pida" ) );
+  PIDAOptions o = pida_options();
+  if( opt[ "mode" ] == "iter" )
+   o.max_bound = std::stod( opt[ "bound" ] );
+  const auto s = ParallelIDAStar< E >( e , o ).solve();
+  const auto & bb = s.stats.by_bound;
+  for( std::size_t i = 0 ; i < bb.size() ; ++i ) {
+   const bool last = i + 1 == bb.size() , found = last && s.solved();
+   const char * st = found ? "solved" : "unsolvable";   // or complete
+   if( last && ( s.status == Status::node_limit ) &&
+       ( opt[ "limit" ] != "0" ) )
+    st = "node_limit";
+   os << id << ',' << opt[ "edges" ] << ',' << opt[ "enc" ] << ','
+      << opt[ "compress" ] << ',' << opt[ "twin" ] << ',' << bytes << ','
+      << h0 << ',' << bb[ i ].bound << ',' << st << ','
+      << ( found ? s.cost : -1 ) << ',';
+   print_iteration( os , bb[ i ] );
+   os << ',' << n << ",-1," << opt[ "threads" ] << '\n';
+   }
+  return( os.str() );
+  }
  if( opt[ "mode" ] == "search" )
   line( -1 , run( []( const auto & a ) { return( a.solve() ); } ) );
  else
@@ -1053,8 +1200,13 @@ int main( int argc , char * argv[] )
    }
   if( opt[ "puzzle" ] == "rubik" ) {
    if( header && ( opt[ "mode" ] != "table" ) )
-    std::cout << "instance,edges,enc,compress,twin,bytes,h0,bound,status,"
-                 "cost,expanded,generated,lookups,lazy" << std::endl;
+    std::cout << ( opt[ "algo" ] == "pida"
+                   ? "instance,edges,enc,compress,twin,bytes,h0,bound,"
+                     "status,cost,expanded,generated,units,units_min,"
+                     "units_max,LB,lookups,lazy,threads"
+                   : "instance,edges,enc,compress,twin,bytes,h0,bound,"
+                     "status,cost,expanded,generated,lookups,lazy" )
+              << std::endl;
    rubik();
    return( 0 );
    }
@@ -1073,6 +1225,10 @@ int main( int argc , char * argv[] )
    std::cout << ( opt[ "mode" ] == "table"
                   ? "heur,enc,compress,blank,reflect,entries,bytes,bits,"
                     "source,seconds,mean_h,mean_manhattan,ns_lookup,sink"
+                  : opt[ "mode" ] == "iter"
+                  ? "instance,heur,enc,compress,blank,reflect,algo,threads,"
+                    "bound,status,cost,expanded,generated,units,units_min,"
+                    "units_max,LB"
                   : "instance,heur,enc,compress,blank,reflect,algo,threads,"
                     "status,cost,expanded,reexpanded,generated,seconds,"
                     "dist,layout,sent,LB,CO" )

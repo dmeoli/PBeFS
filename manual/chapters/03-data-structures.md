@@ -1246,7 +1246,7 @@ worker, and SPA$^*$, whose CLOSED is shared) on 1, 2, 4, 8 and 16 threads,
 twice (by default) with each set, and the sets take turns, so that a drift of
 the machine falls on all of them; each run is a separate process, pinned to the
 cores and the memory of one node, and the two runs of a set are its A/A. As in
-[§2.16](02-best-first.md#sec-2-16), the clock is that of `solve()`, which
+[§2.17](02-best-first.md#sec-2-17), the clock is that of `solve()`, which
 includes neither the reading of the instance nor the construction of the
 domain. Since the expansions are the same for the three sets but for the last
 layer, the comparison is one of time and of memory per node.

@@ -2772,7 +2772,7 @@ searches at the same time (4 by default). The costs are integers and
 exact, i.e., each heuristic is admissible and each instance is solved
 to its optimal cost; the machine and the compiler are those stated in
 the note of the table. The clock is the `Stopwatch` of `AStar::solve()`,
-as in [§2.16](02-best-first.md#sec-2-16): it does not include the
+as in [§2.17](02-best-first.md#sec-2-17): it does not include the
 construction or the loading of the tables, which precede the search,
 nor the start of the process and the reading of the instances.
 

@@ -49,14 +49,14 @@ planners do: greedy best-first search with the OPEN lists of the planners
 ([§2.15](02-best-first.md#sec-2-15)); the parallel greedy searches are those of
 [Chapter 12](12-more-parallel-schemes.md#ch-12). The benchmark, the notes and
 the exercises of both parts close the chapter
-([§2.16](02-best-first.md#sec-2-16) to [§2.18](02-best-first.md#sec-2-18)).
+([§2.17](02-best-first.md#sec-2-17) to [§2.19](02-best-first.md#sec-2-19)).
 
 Throughout the chapter we assume that the costs of the edges are nonnegative,
 $c(u, v) \ge 0$, and that so is the heuristic, $h(u) \ge 0$, as in all the
 domains of the library. The second assumption is used only to have $h(t) \le
 h^*(t) = 0$ imply $h(t) = 0$ at a goal $t$; in fact, a heuristic that is
 positive at a goal may make A$^*$ return a path that is not optimal (cf.
-[Exercise 2.6](02-best-first.md#sec-2-18)).
+[Exercise 2.6](02-best-first.md#sec-2-19)).
 
 ## 2.1 Searching a tree and searching a graph {#sec-2-1}
 
@@ -248,7 +248,7 @@ the baselines of [§4.14](04-memory-bounded.md#sec-4-14). Greedy best-first
 search is `GreedySearch` ([§2.12](02-best-first.md#sec-2-12)), and weighted
 A$^*$ is `AStar` with the weight of `SearchOptions`, the subject of [Chapter
 6](06-bounded-suboptimal.md#ch-6) (a wrapper of the domain whose heuristic is
-$w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-18)).
+$w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-19)).
 
 > **Status — planned.** The library has no depth-first search of a
 > graph as a search of its own. The depth-first searches of a tree are
@@ -850,7 +850,7 @@ exponentially in the number of states is discussed in chapter 2 of
 [[10]](Z-bibliography.md#ref-10), and we do not reproduce it here). We refer to
 the analysis of Felner et al. [[31]](Z-bibliography.md#ref-31) for when
 inconsistent heuristics are nevertheless useful (typically, in the depth-first
-searches, cf. [§2.17](02-best-first.md#sec-2-17)). In the library a domain does
+searches, cf. [§2.18](02-best-first.md#sec-2-18)). In the library a domain does
 not declare whether its heuristic is consistent, and `AStar` always reopens.
 The counter `reexpanded` of the `SearchStats` reports how many expansions were
 of nodes already expanded; it is zero when the heuristic is consistent (by
@@ -954,7 +954,7 @@ each written by the lines of Algorithm 2.3 given in parentheses.
 * `stored`, the distinct nodes stored at the end, i.e., the states
   generated and the root, which measure the memory;
 * `seconds`, the wall-clock time of `solve()`, from its first line to
-  its return ([§2.16](02-best-first.md#sec-2-16)).
+  its return ([§2.17](02-best-first.md#sec-2-17)).
 
 Of the other fields of `SearchStats`, four are for the parallel searches:
 `sent` and `messages` count the nodes and the batches of nodes sent to another
@@ -1202,7 +1202,7 @@ C^*$.
 
 *Proof.* If the search returns at line 8, the claim is [Theorem
 2.9](02-best-first.md#thm-2-9) (and, with the weight, the bound of [Exercise
-2.7](02-best-first.md#sec-2-18)), since line 4' only adds a way of returning,
+2.7](02-best-first.md#sec-2-19)), since line 4' only adds a way of returning,
 and it changes neither OPEN nor CLOSED otherwise (the stale entries that it
 drops are those that line 6 would drop). Let the search return at line 4' with
 the incumbent $\hat u$. Since $g(\hat u)$ is the cost of a path from $s_0$ to
@@ -1618,7 +1618,7 @@ bound prunes the paths that reach it, a node limit stops the search, and a
 heuristic that declares a dead end where a goal is reachable removes that
 state. On an infinite graph, GBFS need not terminate even when a goal is
 reachable, since it may follow forever a path along which $h$ does not increase
-(cf. [Exercise 2.12](02-best-first.md#sec-2-18)); A$^*$ avoids this by the
+(cf. [Exercise 2.12](02-best-first.md#sec-2-19)); A$^*$ avoids this by the
 growth of $g$ ([Theorem 2.11](02-best-first.md#thm-2-11) (ii)).
 
 <a id="thm-2-24"></a>**Theorem 2.24** (The bound of the weighted
@@ -2293,7 +2293,7 @@ is a `RelevantFeatureDomain`, and therefore $\#r = 0$ in all the runs of the
 tests, i.e., the tester does not exercise the computation of the relevant
 features.
 
-## 2.16 Benchmark {#sec-2-16}
+## 2.17 Benchmark {#sec-2-17}
 
 In the benchmark of this chapter we run the sequential A$^*$ on the 100
 instances of the 15-puzzle of Korf [[7]](Z-bibliography.md#ref-7), with the
@@ -2334,7 +2334,7 @@ with `--algo gbfs` (with the evaluations `--eval eager` and `--eval lazy` and
 the queues of `--queues`), `ehc`, `lama`, `iw`, `siw` and `bfws`; these runs
 are not yet a table of [`tools/bench/campaign.sh`][campaign.sh]. Each instance
 is solved in a process of its own, pinned to one core, as in
-[§2.16](#sec-2-16), and the clock is the `Stopwatch` of `solve()`, which does
+[§2.17](#sec-2-17), and the clock is the `Stopwatch` of `solve()`, which does
 not include the construction of the domain. Since the searches are not exact,
 the table reports the costs of the paths with the work, and the comparison is
 between costs and expansions, not only between times. Also, the iterated
@@ -2351,7 +2351,7 @@ median of its repetitions).
 
 --8<-- "tables/best-first-greedy.md"
 
-## 2.17 Notes and references {#sec-2-17}
+## 2.18 Notes and references {#sec-2-18}
 
 A$^*$ and the proof of its admissibility are due to Hart, Nilsson and Raphael
 [[9]](Z-bibliography.md#ref-9), who also stated the consistency assumption and,
@@ -2421,7 +2421,7 @@ the other variants of the paper; the parallel greedy searches, with the theory
 of the BTS that they need, are those of [Chapter
 12](12-more-parallel-schemes.md#ch-12).
 
-## 2.18 Exercises {#sec-2-18}
+## 2.19 Exercises {#sec-2-19}
 
 **Exercise 2.1** (`ctest -R PBeFS.astar`). Run Algorithm 2.2 by hand
 on the graph of [Figure 2.2](02-best-first.md#fig-2-2) with the ties

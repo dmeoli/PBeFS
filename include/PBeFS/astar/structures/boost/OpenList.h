@@ -210,6 +210,13 @@ class BucketOpenList {
  };  // end( class( BucketOpenList ) )
 
 /*--------------------------------------------------------------------------*/
+/// the OPEN list of the indices of the nodes of the set of ADS [see
+/// OpenList.h]: here BucketOpenList, of the pointers
+
+template< class NodeT >
+using IndexBucketOpenList = BucketOpenList< NodeT >;
+
+/*--------------------------------------------------------------------------*/
 
 }  // end( namespace PBeFS_di_unipi_it )
 

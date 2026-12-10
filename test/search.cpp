@@ -361,15 +361,15 @@ struct HeavyLine {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // HDA* of d with the distribution x on p workers of the Executor E, with the
-// nodes NodeT
+// nodes NodeT in the OPEN list Open
 
-template< class NodeT , class E , class D , class X >
+template< class NodeT , class E , class D , class X ,
+          class Open = BucketOpenList< NodeT > >
 static auto hda_of( const D & d , const X & x , unsigned p )
 {
  HDAOptions o;
  o.threads = p;
- return( HDAStar< D , X , E , BucketOpenList< NodeT > >( d , x , o )
-         .solve() );
+ return( HDAStar< D , X , E , Open >( d , x , o ).solve() );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -410,9 +410,16 @@ static void check_node_key( const FifteenPuzzle & d , const X & x , int cost ,
  const auto r4 = hda_of< R , InterleavedExecutor >( d , x , 4 );
  const auto s4 = hda_of< S , InterleavedExecutor >( d , x , 4 );
  const auto u4 = hda_of< U , InterleavedExecutor >( d , x , 4 );
+ const auto i4 = hda_of< R , InterleavedExecutor , F , X ,
+                         IndexBucketOpenList< R > >( d , x , 4 );
  check_solution( d , r4 , cost , what + ", 4 interleaved" );
  check( same( r4 , s4 ) && same( r4 , u4 ) ,
         what + ", 4 interleaved: the same counts with the key recomputed" );
+ check( same( r4 , i4 ) && ( r4.stats.reexpanded == i4.stats.reexpanded ) &&
+        ( i4.stats.bytes_open * open_entry_bytes< BucketOpenList< R > >() ==
+          r4.stats.bytes_open *
+          open_entry_bytes< IndexBucketOpenList< R > >() ) ,
+        what + ", 4 interleaved: the same counts with the indices in OPEN" );
  check( ( r4.stats.sent_bytes == 16 * r4.stats.sent ) &&
         ( s4.stats.sent_bytes == 24 * s4.stats.sent ) &&
         ( u4.stats.bytes_nodes == 24 * u4.stats.stored ) &&
@@ -421,11 +428,46 @@ static void check_node_key( const FifteenPuzzle & d , const X & x , int cost ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the sliding-tile puzzle D with the Manhattan distance of the states of odd
+// hash only, 0 for the others: admissible but inconsistent, so that A*
+// reopens closed nodes and pushes again nodes that are not the last ones
+// allocated
+
+template< class D >
+struct HalfManhattan {
+ using state_type = typename D::state_type;
+ using cost_type = int;
+ using stored_cost_type = std::uint16_t;
+ const D & d;
+ [[nodiscard]] state_type initial_state( void ) const {
+  return( d.initial_state() );
+  }
+ [[nodiscard]] bool is_goal( state_type s ) const { return( d.is_goal( s ) ); }
+ [[nodiscard]] int heuristic( state_type s ) const {
+  return( ( d.hash( s ) & 1 ) ? d.heuristic( s ) : 0 );
+  }
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( d.hash( s ) );
+  }
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  d.for_each_successor( s , d.heuristic( s ) ,
+                        [ & ]( state_type t , int c , int ) {
+   f( t , c , heuristic( t ) );
+   } );
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the memory of a node [see stored_cost_t and NodeKey]: 16 bytes on the
 // 15-puzzle, 24 with the costs in int and the key; a cost beyond the stored
-// type throws std::overflow_error; the key of a state from scratch is the
-// one computed from its parent along random walks; HDA* with Z and AZ, the
-// same counts with the key recomputed, stored, and with the costs in int
+// type throws std::overflow_error; NodePool::index_of() of every node; the
+// key of a state from scratch is the one computed from its parent along
+// random walks; HDA* with Z and AZ, the same counts with the key
+// recomputed, stored, and with the costs in int; A* and HDA* with the
+// indices in OPEN [see IndexBucketOpenList], the same counts as with the
+// pointers, in half the bytes of OPEN with the structures of ADS, also with
+// an inconsistent heuristic, which reopens nodes
 
 void test_node_memory( const std::string & data )
 {
@@ -448,6 +490,24 @@ void test_node_memory( const std::string & data )
  check( thrown , "A* throws on a cost beyond the stored cost type" );
  check( store_cost< std::uint16_t >( 65535 ) == 65535 ,
         "store_cost: the largest stored cost" );
+
+ // the index of every node of a pool of chunks of 16 and of 12 nodes, in
+ // any order
+ if constexpr( requires( const NodePool< int > & q , const int * p ) {
+                q.index_of( p );
+                } )
+  for( const std::size_t chunk : { 16 , 12 } ) {
+   NodePool< int > pool( chunk );
+   std::vector< int * > v;
+   for( int i = 0 ; i < 1000 ; ++i )
+    v.push_back( pool.allocate() );
+   bool all = true;
+   for( std::size_t i = v.size() ; i-- > 0 ; )
+    all = all && ( pool.index_of( v[ i ] ) == i ) &&
+          ( pool.at( i ) == v[ i ] );
+   check( all , "NodePool::index_of: 1000 nodes in chunks of " +
+                std::to_string( chunk ) );
+   }
 
  const auto inst = korf( data );
  for( int id : { easy_korf[ 0 ] , easy_korf[ 2 ] } ) {
@@ -472,8 +532,47 @@ void test_node_memory( const std::string & data )
    s = t;
    }
   check( walk , tag + ": the keys of Z and AZ from scratch along a walk" );
+  const auto c = astar( d );
+  const auto u = astar( d , OpenKind::automatic , {} ,
+                        NodeLayout::compact_full );
+  using CO = IndexBucketOpenList< search_node_t< F > >;
+  using UO = BucketOpenList< layout_node_t< F , int , true > >;
+  check( ( c.cost == u.cost ) && ( c.stats.expanded == u.stats.expanded ) &&
+         ( c.stats.generated == u.stats.generated ) &&
+         ( c.stats.stored == u.stats.stored ) &&
+         ( c.stats.bytes_open * open_entry_bytes< UO >() ==
+           u.stats.bytes_open * open_entry_bytes< CO >() ) ,
+         tag + ": A*, the OPEN of the indices, the same counts" );
+
   check_node_key( d , z , inst[ id - 1 ].cost , tag + ", HDA*-Z" );
   check_node_key( d , az , inst[ id - 1 ].cost , tag + ", HDA*-AZ" );
+  }
+
+ // A* with reopenings, on the farthest states of the 8-puzzle
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ int far = 0;
+ for( const auto & [ x , c ] : dist )
+  far = std::max( far , c );
+ int k = 0;
+ for( const auto & [ x , c ] : dist ) {
+  if( ( c != far ) || ( k++ == 2 ) )
+   continue;
+  using H = HalfManhattan< EightPuzzle >;
+  const EightPuzzle e( EightPuzzle::unpack( x ) );
+  const H hm{ e };
+  const auto hi = AStar< H >( hm ).solve();
+  const auto hb = AStar< H , BucketOpenList< search_node_t< H > > >( hm )
+                  .solve();
+  check( ( hi.cost == c ) && ( hi.cost == hb.cost ) &&
+         ( hi.stats.reexpanded > 0 ) &&
+         ( hi.stats.expanded == hb.stats.expanded ) &&
+         ( hi.stats.reexpanded == hb.stats.reexpanded ) &&
+         ( hi.stats.generated == hb.stats.generated ) &&
+         ( hi.stats.duplicates == hb.stats.duplicates ) &&
+         ( hi.stats.stored == hb.stats.stored ) ,
+         "8-puzzle at " + std::to_string( c ) + ": A* with " +
+         std::to_string( hi.stats.reexpanded ) + " reopenings, the same "
+         "counts with the indices in OPEN" );
   }
  }
 

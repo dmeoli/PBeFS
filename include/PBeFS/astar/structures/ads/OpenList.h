@@ -3,10 +3,10 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the priority queues of the OPEN list of the set of data
- * structures of ADS [see Structures.h], HeapOpenList and BucketOpenList, on
- * the DaryHeap and the BucketQueue of ADS; OpenList.h includes it in place
- * of its own, with the same order of the entries but for the ties of f and
- * g.
+ * structures of ADS [see Structures.h], HeapOpenList, BucketOpenList and
+ * IndexBucketOpenList, on the DaryHeap and the BucketQueue of ADS;
+ * OpenList.h includes it in place of its own, with the same order of the
+ * entries but for the ties of f and g.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -30,6 +30,8 @@
 
 #include <cstdint>
 
+#include <stdexcept>
+
 #include <type_traits>
 
 #include "ADS/priority/BucketQueue.h"
@@ -37,6 +39,8 @@
 #include "ADS/priority/DaryHeap.h"
 
 #include "PBeFS/astar/OpenList.h"
+
+#include "PBeFS/astar/structures/ads/NodePool.h"
 
 #include "PBeFS/core/SearchUtils.h"
 
@@ -208,6 +212,111 @@ class BucketOpenList {
  ADS::BucketQueue< NodeT * , Cost > f_queue;               ///< the queue
 
  };  // end( class( BucketOpenList ) )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------- CLASS IndexBucketOpenList ------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the OPEN list on the BucketQueue of ADS, for integer costs, whose cells
+/// hold the index of the node in its NodePool instead of the pointer
+/** The same queue as BucketOpenList, with the same order of the entries,
+ * on the cells of 8 bytes of a BucketQueue of 32-bit indices instead of
+ * 16: the node of an entry is read through the pool (a shift and a mask),
+ * which must outlive the list, and the index of a node pushed is that of
+ * the last node allocated, \f$ O( 1 ) \f$, or else found among the
+ * chunks of the pool [see NodePool::index_of()], when the node is pushed
+ * again on a cheaper path. At most \f$ 2^{32} - 1 \f$ nodes, past which a
+ * push throws std::length_error. */
+template< class NodeT >
+class IndexBucketOpenList {
+
+ using Cost = node_cost_t< NodeT >;
+
+ static_assert( std::is_integral_v< Cost > ,
+                "IndexBucketOpenList requires an integer cost type" );
+
+ public:
+
+ /// constructor, taking the pool of the nodes
+
+ explicit IndexBucketOpenList( const NodePool< NodeT > & pool )
+  : f_pool( &pool ) {}
+
+ /// pushes a node with its current f and g
+
+ void push( NodeT * node ) { push( node , node->g ); }
+
+ /// pushes a node with the given g (and f = g + h), not reading node->g
+
+ void push( NodeT * node , Cost g ) {
+  f_queue.push( index_of( node ) , g + node->h , g );
+  }
+
+ /// pushes a node with the given g and the given key in place of f [see
+ /// Weight]
+
+ void push( NodeT * node , Cost g , Cost key ) {
+  f_queue.push( index_of( node ) , key , g );
+  }
+
+ /// the entry with the smallest f (and the largest g among those)
+
+ [[nodiscard]] OpenEntry< NodeT > top( void ) {
+  const auto e = f_queue.topEntry();
+  return( OpenEntry< NodeT >{ f_pool->at( e.item ) , e.g } );
+  }
+
+ /// the f of top(), or its key if it was pushed with one
+
+ [[nodiscard]] Cost top_f( void ) { return( f_queue.topF() ); }
+
+ /// removes and returns top(), and prefetches the node of the next top()
+ /// [see BucketOpenList::pop()]
+
+ OpenEntry< NodeT > pop( void ) {
+  const auto e = f_queue.popEntry();
+  if( ! f_queue.empty() )
+   prefetch( f_pool->at( f_queue.topEntry().item ) );
+  return( OpenEntry< NodeT >{ f_pool->at( e.item ) , e.g } );
+  }
+
+ /// true if there is no entry
+
+ [[nodiscard]] bool empty( void ) const noexcept {
+  return( f_queue.empty() );
+  }
+
+ /// the number of entries, the stale ones included
+
+ [[nodiscard]] std::size_t size( void ) const noexcept {
+  return( f_queue.size() );
+  }
+
+ /// the bytes that an entry takes in the structure: a cell of the queue,
+ /// the index of the node and the index of the next cell
+
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( Queue::cellBytes() );
+  }
+
+ private:
+
+ /// the queue of the indices
+ using Queue = ADS::BucketQueue< std::uint32_t , Cost >;
+
+ /// the index of node in the pool; throws std::length_error past
+ /// \f$ 2^{32} - 1 \f$ nodes
+ std::uint32_t index_of( const NodeT * node ) const {
+  const std::size_t i = f_pool->index_of( node );
+  if( i >= 0xFFFFFFFFu )
+   throw( std::length_error( "IndexBucketOpenList: more than 2^32 - 1 "
+                             "nodes" ) );
+  return( std::uint32_t( i ) );
+  }
+
+ const NodePool< NodeT > * f_pool;                         ///< the pool
+ Queue f_queue;                                            ///< the queue
+
+ };  // end( class( IndexBucketOpenList ) )
 
 /*--------------------------------------------------------------------------*/
 

@@ -275,10 +275,7 @@ struct LockedChannelsOf {
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< search_node_t< D > > ,
-           HeapOpenList< search_node_t< D > > > ,
+          class Open = search_open_t< D > ,
           class ChannelsOf = ADS::ChannelsOf< Executor > ,
           ClosedSlots S = ClosedSlots::index ,
           class Observer = NullObserver >
@@ -979,7 +976,7 @@ class HDAStar {
    f_a.f_options.expected_nodes
    ? closed_table_t< NodeT , S >::slots_for( f_a.f_options.expected_nodes )
    : 1024 , f_pool };
-  Open f_open;                                  // its OPEN list
+  Open f_open{ make_open< Open >( f_pool ) };   // its OPEN list
   std::size_t f_open_peak = 0;                  // the largest size of it
   std::vector< Msg > v_in;                      // the last inbox received
   std::vector< std::uint64_t > v_hash;          // the hashes of v_in

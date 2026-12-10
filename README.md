@@ -1100,8 +1100,10 @@ All the data structures of the searches are those of ADS. OPEN is either a
 ([`ADS::DaryHeap`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1DaryHeap.html)),
 for any cost type, or a two-level bucket queue
 ([`ADS::BucketQueue`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1BucketQueue.html),
-on f first, then on g) for integer costs. The latter is reported in
-[[4]](#ref-4) to be somewhat faster than a heap on the sliding-tile puzzles.
+on f first, then on g) for integer costs, whose cells hold the index of the
+node in the arena, 8 bytes, instead of the pointer, 16 (`IndexBucketOpenList`).
+The latter is reported in [[4]](#ref-4) to be somewhat faster than a heap on
+the sliding-tile puzzles.
 Neither supports decrease-key, and an entry made stale by a cheaper path is
 skipped when it surfaces. CLOSED (`NodeTable.h`) is an open-addressing hash
 table

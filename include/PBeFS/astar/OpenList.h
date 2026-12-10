@@ -25,7 +25,10 @@
  * ones included, and the static entry_bytes(), the bytes that an entry
  * takes in the structure. The BucketOpenList of ADS also prefetches at a
  * pop the node of the next top(), whose test of a stale entry would
- * otherwise miss the cache.
+ * otherwise miss the cache. IndexBucketOpenList, built on the pool of the
+ * nodes [see make_open()], is with the structures of ADS the same queue
+ * with the index of the node in a cell of 8 bytes instead of the pointer
+ * in 16, and BucketOpenList with the other sets.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -127,6 +130,22 @@ struct OpenEntry {
   }
 
  };  // end( struct( OpenEntry ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the OPEN list Open of a search whose nodes come from pool: built on
+/// pool if Open is built on the pool of its nodes, as IndexBucketOpenList
+/// with the structures of ADS, with no argument otherwise
+
+template< class Open , class Pool >
+[[nodiscard]] Open make_open( const Pool & pool )
+{
+ if constexpr( std::is_constructible_v< Open , const Pool & > )
+  return( Open( pool ) );
+ else {
+  static_cast< void >( pool );
+  return( Open() );
+  }
+ }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the bytes that an entry takes in the OPEN list Open: its entry_bytes()

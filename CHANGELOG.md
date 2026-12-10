@@ -1420,6 +1420,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HDA*); the case node-memory; sections 3.7, 9.1, 9.2 and 9.7 of the
   manual
 
+- IndexBucketOpenList, the bucket queue of OPEN whose cells hold the
+  index of the node in its NodePool, 8 bytes, instead of the pointer, 16
+  (BucketOpenList with the sets std and boost); NodePool::index_of(), the
+  index of any node of the pool, O(1) for the last one allocated and by a
+  binary search among the chunks otherwise; make_open(), which builds an
+  OPEN list on the pool of the nodes if it takes one; section 3.3 of the
+  manual
+
 ### Changed
 
 - campaign.py run moves to stale.csv, and so makes again, the runs of hda
@@ -1845,6 +1853,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carry g and h in the stored type and no key (16 bytes instead of 24 on
   the 15-puzzle), with the same owners, counts and messages;
   search_node_t< D , NodeKey::stored > keeps the key
+
+- the default OPEN of AStar and HDAStar for integer costs (astar_open_t,
+  search_open_t, and astar() with the default layout) is
+  IndexBucketOpenList, the same queue with the index of the node in a cell
+  of 8 bytes instead of the pointer in 16, with the same order of the
+  entries and the same counts; NodePool::at() reads a node by the shift
+  and the mask of the Arena of ADS instead of a division
 
 ### Fixed
 

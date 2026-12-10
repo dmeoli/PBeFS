@@ -425,10 +425,7 @@ inline auto run_hda( const D & d , const Dist & dist ,
   ho.sync_send = opt[ "sync" ] != "0";
   ho.outsource = std::stod( opt[ "lend" ] );
   ho.idle_sleep = opt[ "idle" ] == "sleep";
-  using NodeT = search_node_t< D >;
-  using Open = std::conditional_t< std::is_integral_v< cost_t< D > > ,
-                                   BucketOpenList< NodeT > ,
-                                   HeapOpenList< NodeT > >;
+  using Open = search_open_t< D >;
   if( layout_option() == NodeLayout::compact_full ) {
    // the costs in cost_t< D > and the key in the nodes and the messages,
    // on the threads and Z or AZ only

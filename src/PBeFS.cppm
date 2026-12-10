@@ -477,6 +477,7 @@ using PBeFS_di_unipi_it::LowGOpenList;
 using PBeFS_di_unipi_it::OpenEntry;
 using PBeFS_di_unipi_it::OpenKind;
 using PBeFS_di_unipi_it::QuantizedOpenList;
+using PBeFS_di_unipi_it::make_open;
 using PBeFS_di_unipi_it::node_cost_t;
 using PBeFS_di_unipi_it::open_entry_bytes;
 using PBeFS_di_unipi_it::open_key;
@@ -746,6 +747,7 @@ using PBeFS_di_unipi_it::NodeTable;
 // astar/structures/ads/OpenList.h
 using PBeFS_di_unipi_it::BucketOpenList;
 using PBeFS_di_unipi_it::HeapOpenList;
+using PBeFS_di_unipi_it::IndexBucketOpenList;
 
 // bnb/AffinityBranchAndBound.h
 using PBeFS_di_unipi_it::AffinityBranchAndBound;

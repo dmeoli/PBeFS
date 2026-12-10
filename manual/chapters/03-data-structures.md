@@ -278,6 +278,27 @@ block never moves, and a growth past the first block copies no cell, whereas a
 vector that doubles holds the old cells and the new ones at once, i.e., up to
 three times the cells, while it copies them.
 
+A cell holds the item and the index of 32 bits of the next cell; with the
+pointer to a node as the item, a cell takes 16 bytes, i.e., 8 for the pointer,
+4 for the index and 4 of padding. Since the next release, the default OPEN of
+`AStar` and `HDAStar` for integer costs is `IndexBucketOpenList`, the same
+queue whose item is the index of 32 bits of the node in its arena
+([§3.7](03-data-structures.md#sec-3-7)), whose cell takes 8 bytes, half as
+many. The list is built on the arena (`make_open`, which builds an OPEN list
+on the arena of the nodes if it takes one, and with no argument otherwise) and
+reads the node of an entry through it, by a shift and a mask; the index of a
+node pushed is that of the node just allocated, found in $O(1)$, except when
+the node is pushed again on a cheaper path, when `NodePool::index_of` finds it
+by a binary search among the blocks of the arena sorted by address, i.e., in
+$O(\log b)$ for $b$ blocks (about 8000 blocks of $2^{16}$ nodes for $5 \cdot
+10^8$ nodes, whose addresses take 128 KB). The order of the entries is that of
+`BucketOpenList`, since the lists and the order in which they are pushed and
+popped are the same, and so are the expansions and all the counts (the case
+`node-memory` of the tester, with an inconsistent heuristic that reopens
+nodes, and on HDA$^*$). With the sets `std` and `boost`, `IndexBucketOpenList`
+is `BucketOpenList`; with `NodeLayout::compact_full` and `NodeLayout::wide`,
+`astar()` keeps the pointers in the cells.
+
 **Algorithm 3.3** (The two-level bucket queue; $L$ is the layer of
 $f$, $v$ its runs, $\mathit{head}_L[g]$ its dense array).
 
@@ -839,7 +860,7 @@ which its nodes store $g$ and $h$ (`stored_cost_t`,
 puzzles, the pancakes, TopSpin, the Towers of Hanoi and the Rubik's cube, whose
 costs and heuristics are small integers; a node declares its cost type as
 `cost_type`, in which its fields are read (`node_cost_t`,
-[`OpenList.h:113`][OpenList.h:113]), the keys of OPEN are kept and the
+[`OpenList.h:116`][OpenList.h:116]), the keys of OPEN are kept and the
 arithmetic of the search is done, and a cost is narrowed only when it is
 written in a node, by `store_cost` ([`Node.h:407`][Node.h:407]), which
 `make_node`, `store_g` and `store_h` call and which throws
@@ -1152,14 +1173,16 @@ with the kinds
 --8<-- "snippets/data-structures-sig-openkind.cpp"
 ```
 
-Thus, `AStar< D , Open >` takes `BucketOpenList` by default for integer costs
-and otherwise `QuantizedOpenList` over `HeapOpenList`, the heap whose real keys
+Thus, `AStar< D , Open >` takes `IndexBucketOpenList` by default for integer
+costs ([§3.3](03-data-structures.md#sec-3-3); since the next release) and
+otherwise `QuantizedOpenList` over `HeapOpenList`, the heap whose real keys
 are rounded (`astar_open_t`, [§3.5](03-data-structures.md#sec-3-5); since the
-next release). In `astar`, `automatic` and `buckets` give `BucketOpenList` for
-integer costs and `heap` gives `HeapOpenList`; with costs that are not integers
-`automatic` and `buckets` give the heap with the rounded keys (a request of
-`buckets` is then silently served by it) and `heap` the heap that compares the
-keys as they are. `heap_qkey` asks for the rounded keys explicitly, and with
+next release). In `astar`, `automatic` and `buckets` give
+`IndexBucketOpenList` for integer costs (`BucketOpenList` with the layouts
+`compact_full` and `wide`) and `heap` gives `HeapOpenList`; with costs that
+are not integers `automatic` and `buckets` give the heap with the rounded keys
+(a request of `buckets` is then silently served by it) and `heap` the heap
+that compares the keys as they are. `heap_qkey` asks for the rounded keys explicitly, and with
 integer costs it is the plain heap. For any cost type, `heap_low_g` gives
 `LowGOpenList` over `HeapOpenList`, a heap whose ties of $f$ go to the smaller
 $g$ ([§3.5](03-data-structures.md#sec-3-5)). With integer costs,
@@ -1326,7 +1349,7 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L83-L104
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
-[OpenList.h:113]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L113
+[OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L116
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [structures.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.sh

@@ -269,7 +269,7 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:239`][AStar.h:239]) is
+The class template `AStar< D , Open >` ([`AStar.h:243`][AStar.h:243]) is
 constructed from the domain, which must outlive it, and from the
 `SearchOptions` of [`Solution.h:206`][Solution.h:206]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
@@ -296,7 +296,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:510`][AStar.h:510]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:516`][AStar.h:516]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -384,7 +384,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:275`][AStar.h:275]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:279`][AStar.h:279]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -2309,8 +2309,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:287`][AStar.h:287]) and read before it
-returns ([`AStar.h:468`][AStar.h:468]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:291`][AStar.h:291]) and read before it
+returns ([`AStar.h:472`][AStar.h:472]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -2571,11 +2571,11 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L239
-[AStar.h:275]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L275
-[AStar.h:287]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L287
-[AStar.h:468]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L468
-[AStar.h:510]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L510
+[AStar.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L243
+[AStar.h:279]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L279
+[AStar.h:291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L291
+[AStar.h:472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L472
+[AStar.h:516]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L516
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h

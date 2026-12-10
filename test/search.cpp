@@ -1146,6 +1146,176 @@ void test_ddd( const std::string & data )
         "DDD-A* leaves no file, also when it stops or throws" );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// n flags, all false at the start and all true in the goal, the operator i
+// setting the flag i at cost 1; the pruning applies in a state only the
+// operator of its first false flag, a strong stubborn set (it achieves a
+// false fact of the goal, and no other operator interferes with it), so
+// that the 2^n states become the n + 1 of one order; the operators are
+// 16-bit indices without codes, and the pruning takes them from the
+// applicable ones that the search generates
+
+namespace {
+
+ struct Flags;
+
+ // the pruning of Flags: the operator of the first false flag
+ struct FirstFalseFlag {
+  PruningSwitchOff switch_off;
+  FirstFalseFlag( bool on , double min_pruned , std::uint64_t after ,
+                  bool strict = false )
+   : switch_off( on , min_pruned , after , strict ) {}
+  bool select( const Flags & d , const std::uint32_t & s ,
+               const ApplicableOperators< Flags > & app ,
+               std::vector< std::uint16_t > & out ) const;
+  PruningStats stats( void ) const { return( switch_off.stats() ); }
+  };
+
+ struct Flags {
+  using state_type = std::uint32_t;
+  using cost_type = int;
+  using operator_type = std::uint16_t;
+  unsigned n = 0;
+  std::shared_ptr< const FirstFalseFlag > p;     // nullptr: no pruning
+  std::shared_ptr< std::atomic< std::uint64_t > > calls =
+   std::make_shared< std::atomic< std::uint64_t > >( 0 );
+  state_type initial_state( void ) const { return( 0 ); }
+  bool is_goal( state_type s ) const { return( s == ( 1u << n ) - 1 ); }
+  int heuristic( state_type ) const { return( 0 ); }
+  std::uint64_t hash( state_type s ) const { return( ADS::splitmix64( s ) ); }
+  template< class F >
+  void for_each_successor( state_type s , int , F && f ) const {
+   for( unsigned i = 0 ; i < n ; ++i )
+    if( ! ( s & ( 1u << i ) ) )
+     f( s | ( 1u << i ) , 1 , 0 );
+   }
+  const FirstFalseFlag * pruning( void ) const { return( p.get() ); }
+  void applicable_operators( state_type s ,
+                             std::vector< operator_type > & ops ) const {
+   ++*calls;
+   for( unsigned i = 0 ; i < n ; ++i )
+    if( ! ( s & ( 1u << i ) ) )
+     ops.push_back( operator_type( i ) );
+   }
+  template< class F >
+  void for_each_successor_of( state_type s ,
+                              std::span< const operator_type > ops ,
+                              F && f ) const {
+   for( const operator_type i : ops )
+    f( s | ( 1u << i ) , 1 );
+   }
+  };
+
+ bool FirstFalseFlag::select( const Flags & d , const std::uint32_t & s ,
+                              const ApplicableOperators< Flags > & app ,
+                              std::vector< std::uint16_t > & out ) const {
+  out.clear();
+  if( switch_off.off() || d.is_goal( s ) )
+   return( false );
+  const auto a = app.get();                 // the first is the first flag
+  out.push_back( a.front() );
+  if( switch_off.counting() )
+   switch_off.record( a.size() , 1 );
+  return( true );
+  }
+
+ }  // end( namespace )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the successor pruning on Flags: the optimal cost with A*, IDA* and HDA*,
+// n expansions instead of 2^n - 1, the switch-off, and the domains of the
+// library that model the concept
+
+void test_pruning_search( void )
+{
+ static_assert( PruningDomain< Flags > );
+ static_assert( ! PruningDomain< FifteenPuzzle > );
+ static_assert( PruningDomain< Planning< 4 > > );
+ static_assert( PruningDomain< Planning< 1 > > );
+ static_assert( SuccessorPruning< PlanningBase::StubbornSets , Planning<> > );
+
+ const unsigned n = 10;
+ Flags all;
+ all.n = n;
+ const auto r = astar( all );
+ check( r.solved() && ( r.cost == int( n ) ) &&
+        ( r.stats.expanded + 1 >= ( 1u << n ) - 1 ) ,
+        "A* without the pruning expands the states of cost below n (" +
+        std::to_string( r.stats.expanded ) + ")" );
+
+ Flags one = all;
+ one.p = std::make_shared< const FirstFalseFlag >( false , 0.2 , 1000 );
+ const auto z = astar( one );
+ check( z.solved() && ( z.cost == int( n ) ) &&
+        ( z.stats.expanded <= n + 1 ) &&
+        ( one.pruning()->stats().states == 0 ) &&
+        ( *one.calls <= z.stats.expanded + 1 ) ,
+        "A* with the pruning expands one order, generating the applicable "
+        "operators once per expansion (" +
+        std::to_string( z.stats.expanded ) + ")" );
+ const auto zi = idastar( one );
+ check( zi.solved() && ( zi.cost == int( n ) ) &&
+        ( zi.stats.expanded <= std::uint64_t( n + 1 ) * ( n + 1 ) ) ,
+        "IDA* with the pruning (" + std::to_string( zi.stats.expanded ) +
+        ")" );
+ ParallelOptions po;
+ po.threads = 2;
+ const StateHashDistribution< Flags > hd( one );
+ const auto zh = HDAStar< Flags , decltype( hd ) >( one , hd , po ).solve();
+ check( zh.solved() && ( zh.cost == int( n ) ) &&
+        ( zh.stats.expanded < r.stats.expanded ) ,
+        "HDA* with the pruning (" + std::to_string( zh.stats.expanded ) +
+        ")" );
+
+ // the switch-off: a pruning ratio of 1 gives up after 3 states, and the
+ // search goes on without the pruning
+ Flags off = all;
+ off.p = std::make_shared< const FirstFalseFlag >( true , 1 , 3 );
+ const auto zo = astar( off );
+ const PruningStats s = off.pruning()->stats();
+ check( zo.solved() && ( zo.cost == int( n ) ) && s.off &&
+        ( s.states == 3 ) && ( s.kept == 3 ) &&
+        ( s.applicable == n + ( n - 1 ) + ( n - 2 ) ) &&
+        ( zo.stats.expanded > n + 1 ) , "the switch-off of the pruning (" +
+        std::to_string( zo.stats.expanded ) + " expansions)" );
+ bool thrown = false;
+ try {
+  const PruningSwitchOff bad( true , 1.5 , 10 );
+  }
+ catch( const std::invalid_argument & ) { thrown = true; }
+ check( thrown , "the switch-off wants a fraction in [ 0 , 1 ]" );
+
+ // a state with no applicable operator is not recorded, and the strict
+ // switch-off keeps a pruning that prunes exactly min_pruned
+ for( const bool strict : { false , true } ) {
+  const PruningSwitchOff w( true , 0.75 , 2 , strict );
+  w.record( 0 , 0 );
+  w.record( 4 , 1 );
+  w.record( 0 , 0 );
+  const bool undecided = w.counting() && ( w.stats().states == 1 );
+  w.record( 4 , 1 );
+  const PruningStats ws = w.stats();
+  check( undecided && ! w.counting() && ( ws.states == 2 ) &&
+         ( ws.applicable == 8 ) && ( ws.kept == 2 ) && ( ws.off != strict ) ,
+         std::string( "the switch-off on a pruned share equal to "
+                      "min_pruned, " ) + ( strict ? "strict" : "not "
+                                                    "strict" ) );
+  }
+ Flags eight = all;
+ eight.n = 8;                               // 7 of 8 pruned at the start
+ for( const bool strict : { false , true } ) {
+  eight.p = std::make_shared< const FirstFalseFlag >( true , 0.875 , 1 ,
+                                                      strict );
+  const auto ze = astar( eight );
+  check( ze.solved() && ( ze.cost == 8 ) &&
+         ( eight.pruning()->stats().off != strict ) &&
+         ( ( ze.stats.expanded <= 9 ) == strict ) ,
+         std::string( "A* with the switch-off at 7 / 8, " ) +
+         ( strict ? "strict" : "not strict" ) + " (" +
+         std::to_string( ze.stats.expanded ) + " expansions)" );
+  }
+ }
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- End File search.cpp ---------------------------*/
 /*--------------------------------------------------------------------------*/

@@ -655,8 +655,12 @@ class PEMSearch {
        wrote += sizeof( Rec );
        made[ i ].insert( nb );
        };
-      if( b.d == forward_side )
-       for_each_child( d , x.s , hd , x.o.op , child );
+      if( b.d == forward_side ) {
+       if constexpr( c_bi )
+        for_each_unpruned_child( d , x.s , hd , x.o.op , child );
+       else
+        for_each_child( d , x.s , hd , x.o.op , child );
+       }
       else
        if constexpr( c_bi )
         for_each_parent( d , x.s , hd , x.o.op , child );

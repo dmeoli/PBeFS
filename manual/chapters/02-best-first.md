@@ -259,7 +259,7 @@ $w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-18)).
 ### The interface
 
 A search of the library takes a type `D` that models the concept `Domain` of
-[`Domain.h:158`][Domain.h:158]. Such a type has the type `state_type` (a
+[`Domain.h:273`][Domain.h:273]. Such a type has the type `state_type` (a
 copyable value compared with `==`), the arithmetic type `cost_type` of $g$, $h$
 and the costs, and the members `initial_state()`, `is_goal( s )`, `heuristic( s
 )`, `hash( s )` (a well spread hash of 64 bits, used by CLOSED) and
@@ -898,12 +898,12 @@ generates the parent of the node it expands. Such a successor is a duplicate
 that CLOSED would drop, since it is reached with a $g$ larger than that of the
 parent; yet, detecting it costs a hash and a lookup, i.e., one of the about $b$
 lookups of each expansion. A domain that models the concept `OperatorDomain`
-([`Domain.h:345`][Domain.h:345]) avoids it. Its `for_each_successor( s , h_s ,
+([`Domain.h:460`][Domain.h:460]) avoids it. Its `for_each_successor( s , h_s ,
 op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:800`][Domain.h:800]) calls this form when the
+`for_each_child` ([`Domain.h:1200`][Domain.h:1200]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -2579,9 +2579,9 @@ a path that is not optimal.
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:158]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L158
-[Domain.h:345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L345
-[Domain.h:800]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L800
+[Domain.h:1200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1200
+[Domain.h:273]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L273
+[Domain.h:460]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L460
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h

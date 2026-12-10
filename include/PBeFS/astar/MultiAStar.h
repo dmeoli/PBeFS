@@ -169,12 +169,12 @@ class MultiAStar {
   template< class F >
   void for_each_successor( const State & s , Cost h , F && f ) const {
    if( seed == 0 ) {
-    d.for_each_successor( s , h , std::forward< F >( f ) );
+    for_each_expanded_successor( d , s , h , std::forward< F >( f ) );
     return;
     }
    kids.clear();
-   d.for_each_successor( s , h , [ & ]( const State & t , Cost c ,
-                                        Cost ht ) {
+   for_each_expanded_successor( d , s , h , [ & ]( const State & t , Cost c ,
+                                                   Cost ht ) {
     kids.push_back( Kid{ t , c , ht , no_op } );
     } );
    shuffle();
@@ -186,12 +186,12 @@ class MultiAStar {
   void for_each_successor( const State & s , Cost h , std::uint8_t op ,
                            F && f ) const {
    if( seed == 0 ) {
-    d.for_each_successor( s , h , op , std::forward< F >( f ) );
+    for_each_child( d , s , h , op , std::forward< F >( f ) );
     return;
     }
    kids.clear();
-   d.for_each_successor( s , h , op , [ & ]( const State & t , Cost c ,
-                                             Cost ht , std::uint8_t ot ) {
+   for_each_child( d , s , h , op , [ & ]( const State & t , Cost c ,
+                                           Cost ht , std::uint8_t ot ) {
     kids.push_back( Kid{ t , c , ht , ot } );
     } );
    shuffle();

@@ -538,7 +538,10 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
   if( ! ( ( o.stubborn_min_pruned >= 0 ) && ( o.stubborn_min_pruned <= 1 ) ) )
    throw( std::invalid_argument( "PlanningBase: stubborn_min_pruned is not "
                                  "in [ 0 , 1 ]" ) );
-  auto ss = std::make_shared< Stubborn >();
+  auto ss = std::make_shared< StubbornSets >( o.stubborn_switch_off ,
+                                              o.stubborn_min_pruned ,
+                                              o.stubborn_after ,
+                                              o.stubborn_strict );
   const StripsTask & st = *p_strips;
   const auto csr = [ & ]( auto list , std::vector< std::uint32_t > & first ,
                           std::vector< std::uint32_t > & by ) {
@@ -563,9 +566,6 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
         return( a ); } , ss->ach_first , ss->ach );
   csr( []( const StripsTask::Operator & op ) { return( op.pre ); } ,
        ss->dep_first , ss->dep );
-  ss->switch_off = o.stubborn_switch_off;
-  ss->min_pruned = o.stubborn_min_pruned;
-  ss->after = o.stubborn_after;
   p_ss = std::move( ss );
   }
  }
@@ -575,10 +575,28 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
 bool PlanningBase::stubborn( const std::vector< int > & x ,
                              std::vector< std::uint32_t > & out ) const
 {
- out.clear();
- if( ( ! p_ss ) || p_ss->off.load( std::memory_order_relaxed ) )
+ if( ! stubborn_set( x , out ) )
   return( false );
- Stubborn & ss = *p_ss;
+ // the switch-off, counting the applicable operators until it decides
+ if( p_ss->switch_off.counting() ) {
+  std::uint64_t all = 0;
+  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
+  auto count = [ & ]( std::uint32_t ) { ++all; };
+  visit( 0 , get , count );
+  p_ss->switch_off.record( all , out.size() );
+  }
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::stubborn_set( const std::vector< int > & x ,
+                                 std::vector< std::uint32_t > & out ) const
+{
+ out.clear();
+ if( ( ! p_ss ) || p_ss->switch_off.off() )
+  return( false );
+ const StubbornSets & ss = *p_ss;
  const StripsTask & st = *p_strips;
  const auto var = [ & ]( int f ) {
   return( v_fact_var[ std::size_t( f ) ] );
@@ -675,42 +693,10 @@ bool PlanningBase::stubborn( const std::vector< int > & x ,
    }
   }
 
- // the switch-off, counting the applicable operators until it decides
- if( ss.switch_off && ! ss.decided.load( std::memory_order_relaxed ) ) {
-  std::uint64_t all = 0;
-  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
-  auto count = [ & ]( std::uint32_t ) { ++all; };
-  visit( 0 , get , count );
-  const std::uint64_t n = ss.states.fetch_add( 1 ,
-                                               std::memory_order_relaxed ) + 1;
-  const std::uint64_t na = ss.applicable.fetch_add(
-                            all , std::memory_order_relaxed ) + all;
-  const std::uint64_t nk = ss.kept.fetch_add(
-                            out.size() , std::memory_order_relaxed ) +
-                           out.size();
-  if( ( n >= ss.after ) &&
-      ! ss.decided.exchange( true , std::memory_order_relaxed ) ) {
-   const double pruned = na > 0 ? 1 - double( nk ) / double( na ) : 0;
-   if( pruned <= ss.min_pruned )
-    ss.off.store( true , std::memory_order_relaxed );
-   }
-  }
  return( true );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-
-PlanningBase::StubbornStats PlanningBase::stubborn_stats( void ) const
-{
- StubbornStats r;
- if( p_ss ) {
-  r.states = p_ss->states.load( std::memory_order_relaxed );
-  r.applicable = p_ss->applicable.load( std::memory_order_relaxed );
-  r.kept = p_ss->kept.load( std::memory_order_relaxed );
-  r.off = p_ss->off.load( std::memory_order_relaxed );
-  }
- return( r );
- }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 

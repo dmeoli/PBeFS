@@ -556,8 +556,8 @@ class FeatureModel : public FeatureGraph {
     }
    const Cost gs = g[ k ];
    std::vector< std::tuple< State , Cost , Cost > > succ;
-   f_domain.for_each_successor( s , h[ k ] , [ & ]( const State & t , Cost c ,
-                                                     Cost ht ) {
+   for_each_expanded_successor( f_domain , s , h[ k ] ,
+                                [ & ]( const State & t , Cost c , Cost ht ) {
     succ.emplace_back( t , c , ht );
     } );
    for( const auto & [ t , c , ht ] : succ ) {

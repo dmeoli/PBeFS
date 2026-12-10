@@ -1493,7 +1493,10 @@ only those of the applicable operators of a strong stubborn set of it
 [[218]](#ref-218), [[219]](#ref-219), computed from the facts as Röger et al.
 do [[220]](#ref-220), which every optimal search keeps optimal; the pruning is
 given up if, after the first 1000 states, it has removed at most 20% of the
-applicable operators. With `symmetries`, the states are the canonical ones of
+applicable operators. They are the pruning object of the domain, which is a
+`PruningDomain`: the generic interface by which the searches ask any domain
+for the operators to expand in a state, the switch-off inside the object.
+With `symmetries`, the states are the canonical ones of
 their orbits under the structural symmetries of the task [[228]](#ref-228),
 given or found by bliss [[230]](#ref-230), computed greedily as Pochter et
 al. do [[226]](#ref-226), and the plan of the real task is rebuilt by the

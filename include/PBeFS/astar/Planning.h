@@ -30,19 +30,17 @@
 
 #include <array>
 
-#include <atomic>
-
 #include <cstddef>
 
 #include <cstdint>
-
-#include <deque>
 
 #include <functional>
 
 #include <memory>
 
 #include <mutex>
+
+#include <span>
 
 #include <stdexcept>
 
@@ -168,6 +166,11 @@ struct PlanningOptions {
 
  /// the states after which the stubborn sets may be given up
  std::uint64_t stubborn_after = 1000;
+
+ /// whether the stubborn sets are given up only if they prune less than
+ /// stubborn_min_pruned, not when they prune exactly that much [see
+ /// PruningSwitchOff]
+ bool stubborn_strict = false;
 
  /// whether the states are the canonical representatives of their orbits
  /// under the symmetries of the task [see PlanningBase::canonical()]; the
@@ -385,17 +388,61 @@ class PlanningBase {
 /*----------------------------- STUBBORN SETS ------------------------------*/
  /// the counters of the stubborn sets [see stubborn()]
 
- struct StubbornStats {
-  std::uint64_t states = 0;       ///< the states whose operators were counted
-  std::uint64_t applicable = 0;   ///< their applicable operators
-  std::uint64_t kept = 0;         ///< ... and those kept
-  bool off = false;               ///< whether the sets have been given up
+ using StubbornStats = PruningStats;
+
+ /// the strong stubborn sets as the pruning object of a Planning domain
+ /** The achievers and the dependers of each fact and the switch-off,
+  * shared by the copies of the domain; select( d , s , out ) is
+  * d.stubborn() on the values of s [see SuccessorPruning]. */
+
+ struct StubbornSets {
+  std::vector< std::uint32_t > ach_first;          ///< CSR of the
+  std::vector< std::uint32_t > ach;                ///< achievers by fact
+  std::vector< std::uint32_t > dep_first;          ///< CSR of the
+  std::vector< std::uint32_t > dep;                ///< dependers by fact
+  PruningSwitchOff switch_off;                     ///< the switch-off
+
+  /// constructor, taking the options of the switch-off
+  StubbornSets( bool on , double min_pruned , std::uint64_t after ,
+                bool strict )
+   : switch_off( on , min_pruned , after , strict ) {}
+
+  /// the operators of s in a strong stubborn set of s, computed from the
+  /// facts; the applicable operators of app are generated only to count
+  /// them for the switch-off, until it decides
+  template< class D >
+  bool select( const D & d , const typename D::state_type & s ,
+               const ApplicableOperators< D > & app ,
+               std::vector< std::uint32_t > & out ) const {
+   out.clear();
+   if( switch_off.off() )
+    return( false );
+   thread_local std::vector< int > x;
+   d.unpack( s , x );
+   if( ! d.stubborn_set( x , out ) )
+    return( false );
+   if( switch_off.counting() )
+    switch_off.record( app.get().size() , out.size() );
+   return( true );
+   }
+
+  /// the counters
+  [[nodiscard]] PruningStats stats( void ) const noexcept {
+   return( switch_off.stats() );
+   }
   };
 
  /// whether the successors are pruned by the stubborn sets
 
  [[nodiscard]] bool stubborn_sets( void ) const noexcept {
   return( p_ss != nullptr );
+  }
+
+ /// the pruning object, the stubborn sets, nullptr if off [see
+ /// PruningDomain]
+
+ [[nodiscard]] const StubbornSets * pruning( void ) const noexcept {
+  return( p_ss.get() );
   }
 
  /// the operators applicable where the variables have the values x, one
@@ -433,9 +480,16 @@ class PlanningBase {
  bool stubborn( const std::vector< int > & x ,
                 std::vector< std::uint32_t > & out ) const;
 
+ /// as stubborn(), without counting the state for the switch-off
+
+ bool stubborn_set( const std::vector< int > & x ,
+                    std::vector< std::uint32_t > & out ) const;
+
  /// the counters of the stubborn sets, zero if they are off
 
- [[nodiscard]] StubbornStats stubborn_stats( void ) const;
+ [[nodiscard]] StubbornStats stubborn_stats( void ) const {
+  return( p_ss ? p_ss->stats() : StubbornStats{} );
+  }
 
 /*------------------------------ SYMMETRIES --------------------------------*/
  /// whether the states are the canonical ones of their orbits
@@ -603,24 +657,7 @@ class PlanningBase {
 
  std::shared_ptr< NBlocks > p_nb;                  ///< the nblocks
 
- /// the stubborn sets: the achievers and the dependers of each fact, and
- /// the counters of the switch-off, shared by the copies of the domain
- struct Stubborn {
-  std::vector< std::uint32_t > ach_first;          ///< CSR of the
-  std::vector< std::uint32_t > ach;                ///< achievers by fact
-  std::vector< std::uint32_t > dep_first;          ///< CSR of the
-  std::vector< std::uint32_t > dep;                ///< dependers by fact
-  bool switch_off = true;                          ///< the options
-  double min_pruned = 0.2;
-  std::uint64_t after = 1000;
-  std::atomic< std::uint64_t > states{ 0 };        ///< the counters
-  std::atomic< std::uint64_t > applicable{ 0 };
-  std::atomic< std::uint64_t > kept{ 0 };
-  std::atomic< bool > decided{ false };            ///< whether kept or
-  std::atomic< bool > off{ false };                ///< given up
-  };
-
- std::shared_ptr< Stubborn > p_ss;                 ///< the stubborn sets,
+ std::shared_ptr< StubbornSets > p_ss;             ///< the stubborn sets,
                                                    ///< nullptr if off
 
  /// the generators of the symmetries, nullptr if off
@@ -640,7 +677,8 @@ class PlanningBase {
  * AbstractFeatureDomain, an AbstractStateDomain, an NBlockDomain, an
  * OperatorDomain, a DeferredOperatorDomain (the successors without their
  * heuristic, which A* then computes only for the states it has not seen)
- * a DeadEndDomain and a ConsistencyDomain, and with W = 1 a
+ * a DeadEndDomain, a ConsistencyDomain and a PruningDomain (the stubborn
+ * sets, applied by the searches), and with W = 1 a
  * PerfectHashDomain too (the packed word), so that every search and every
  * distribution of the library runs on it. */
 
@@ -654,6 +692,7 @@ class Planning : public PlanningBase {
 /*------------------------------ PUBLIC TYPES ------------------------------*/
 
  using state_type = std::array< std::uint64_t , W >;  ///< a packed state
+ using operator_type = std::uint32_t;     ///< an operator, by its index
  using cost_type = int;                               ///< the cost type
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
@@ -797,45 +836,36 @@ class Planning : public PlanningBase {
 
  /// calls f( t , c , op_t ) for each successor t of s, without its
  /// heuristic, except those of the inverses of the operator of code op
- /// [see DeferredOperatorDomain]
+ /// [see DeferredOperatorDomain]; all of them, the stubborn sets being
+ /// applied by the searches [see PruningDomain]
 
  template< class F >
  void for_each_successor_state( const state_type & s , std::uint8_t op ,
                                 F && f ) const {
   const auto get = [ & ]( int v ) { return( value( s , v ) ); };
-  auto each = [ & ]( std::uint32_t o ) {
-   if( undoes( op , o ) )
-    return;
-   if( ! p_sym ) {
-    f( apply( s , o ) , v_cost[ o ] , v_code[ o ] );
-    return;
-    }
-   // the inverses of o lead back to s only if the successor is canonical
-   const state_type t = apply( s , o );
-   const state_type c = canonical( t );
-   f( c , v_cost[ o ] , c == t ? v_code[ o ] : std::uint8_t( no_op ) );
-   };
-  if( p_ss && ! p_ss->off.load( std::memory_order_relaxed ) ) {
-   // a buffer per depth, since f may generate the successors of t
-   thread_local std::deque< std::vector< std::uint32_t > > buf;
-   thread_local std::size_t depth = 0;
-   thread_local std::vector< int > x;
-   if( buf.size() <= depth )
-    buf.emplace_back();
-   std::vector< std::uint32_t > & kept = buf[ depth ];
-   x.resize( p_task->num_vars() );
-   for( std::size_t v = 0 ; v < x.size() ; ++v )
-    x[ v ] = value( s , int( v ) );
-   if( stubborn( x , kept ) ) {
-    struct Depth {
-     std::size_t & d;
-     ~Depth() { --d; }
-     } guard{ ++depth };
-    for( const std::uint32_t o : kept )
-     each( o );
-    return;
-    }
-   }
+  auto each = [ & ]( std::uint32_t o ) { successor( s , op , o , f ); };
+  visit( 0 , get , each );
+  }
+
+ /// calls f( t , c , op_t ) for the successor t of s by each operator of
+ /// ops, applicable in s, except those of the inverses of the operator of
+ /// code op [see PruningDomain]
+
+ template< class F >
+ void for_each_successor_of( const state_type & s , std::uint8_t op ,
+                             std::span< const std::uint32_t > ops ,
+                             F && f ) const {
+  for( const std::uint32_t o : ops )
+   successor( s , op , o , f );
+  }
+
+ /// appends to ops the operators applicable in s, in the order of the
+ /// successor generator [see PruningDomain]
+
+ void applicable_operators( const state_type & s ,
+                            std::vector< std::uint32_t > & ops ) const {
+  const auto get = [ & ]( int v ) { return( value( s , v ) ); };
+  auto each = [ & ]( std::uint32_t o ) { ops.push_back( o ); };
   visit( 0 , get , each );
   }
 
@@ -968,6 +998,27 @@ class Planning : public PlanningBase {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
+
+ /// calls f( t , c , op_t ) for the successor t of s by the operator o,
+ /// canonical if the symmetries are on, unless o is an inverse of the
+ /// operator of code op
+
+ template< class F >
+ void successor( const state_type & s , std::uint8_t op , std::uint32_t o ,
+                 F & f ) const {
+  if( undoes( op , o ) )
+   return;
+  if( ! p_sym ) {
+   f( apply( s , o ) , v_cost[ o ] , v_code[ o ] );
+   return;
+   }
+  // the inverses of o lead back to s only if the successor is canonical
+  const state_type t = apply( s , o );
+  const state_type c = canonical( t );
+  f( c , v_cost[ o ] , c == t ? v_code[ o ] : std::uint8_t( no_op ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
  state_type f_init;                               ///< the initial state
  state_type f_start;                              ///< its canonical one

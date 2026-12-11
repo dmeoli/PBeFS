@@ -977,7 +977,9 @@ one of the following schemes, the first three on the three runtimes:
 - synchronous rounds (`DeterministicBranchAndBound`), whose outcome depends
   neither on the timing of the workers nor on their number, as in the
   deterministic mode of FiberSCIP [[18]](#ref-18), and hence the experiments of
-  a paper can be repeated exactly;
+  a paper can be repeated exactly (with `share_deterministic` they also call
+  `share( n )` on the nodes that change worker, and are then repeated exactly
+  for a given number of workers);
 - the SelfSplit of Fischetti, Monaci and Salvagnin [[19]](#ref-19)
   (`SelfSplitBranchAndBound`), whose workers search apart, without exchanging
   anything, the subtrees of a first sampling of the tree. The sampling ends

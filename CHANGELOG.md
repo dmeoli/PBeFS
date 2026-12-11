@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- BasicParallelBBOptions::share_deterministic (false by default), with
+  which the deterministic search calls share( n ) at its hand-offs: before
+  each round, each worker shares the nodes that it produced and that go to
+  another worker, and the evaluations wait at a second barrier; the
+  outcome is then the same at each run with the same workers and round,
+  but it may depend on them, while the default keeps it independent of the
+  workers. BBQueue keeps, if given, the worker that pushed each node, which
+  pop() gives back. The test bb-share checks that the calls are made only
+  by the producers of the nodes that go to other workers, and that 10 runs
+  are the same
+
 - the Executor of parallel_branch_and_bound() runs also the racers of a
   race, which racing_branch_and_bound() takes as its last argument, and
   IncrementalBranchAndBound passes the Executor of set_executor() to its

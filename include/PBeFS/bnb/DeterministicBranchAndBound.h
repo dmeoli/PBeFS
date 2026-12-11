@@ -71,11 +71,15 @@
 
 #include <barrier>
 
+#include <cstdint>
+
 #include <exception>
 
 #include <mutex>
 
 #include <optional>
+
+#include <type_traits>
 
 #include <utility>
 
@@ -112,6 +116,17 @@ namespace PBeFS_di_unipi_it
  * on round, while with an evaluation that depends on the history of a
  * worker they may change with the number of workers, which changes that
  * history.
+ *
+ * With share_deterministic of the options and more than one worker, a node
+ * of a round given to a worker other than the one that produced it (by
+ * branching its parent) is a hand-off: each worker calls share( n ) of its
+ * evaluator on the nodes that it produced and that go to others, in the
+ * order of the round, and the evaluations of the round wait for all these
+ * calls at a second barrier [see BBEvaluator]. The evaluator then no
+ * longer stands on the parent of n; the calls depend on \f$ p \f$ and on
+ * round, and so may the outcome, which stays the same at each run with the
+ * same \f$ p \f$ and round. Without the option (the default) the search
+ * never calls it.
  *
  * The price is the wait of each round for its slowest node, which is
  * small when the evaluation dominates and its time varies little among the
@@ -188,6 +203,7 @@ class DeterministicBranchAndBound {
 
  struct Slot {
   Item it;                                      // the node
+  std::uint32_t by = BBQueue< Node , Value >::no_worker;  // its producer
   std::vector< Item > kids;                     // its children
   std::optional< std::pair< Value , Node > > best;  // its best value
   BBStats st;                                   // its counters
@@ -211,14 +227,22 @@ class DeterministicBranchAndBound {
   SolutionT sol;
   BBStats & st = sol.stats;
   st.evaluated_by.assign( p , 0 );
-  const auto push = [ & ]( Item && it ) {
+
+  // with share_deterministic, each node remembers the worker that produced
+  // it, which shares it if the node goes to another worker
+  using W = std::remove_cvref_t< decltype( detail::bb_worker( f_p , 0u ) ) >;
+  const bool hand = detail::bb_shares< W , Node > && o.share_deterministic &&
+                    ( p > 1 );
+  const auto push = [ & ]( Item && it , std::uint32_t by ) {
    const Value key = detail::bb_key( f_p , it.node , it.bound , it.depth ,
                                       o.selection );
-   q.push( std::move( it.node ) , it.bound , it.depth , key );
+   q.push( std::move( it.node ) , it.bound , it.depth , key , nullptr , 0 ,
+           by );
    st.max_open = std::max( st.max_open , q.size() );
    };
   for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
-   push( Item{ std::move( l.node ) , l.bound , l.depth } );
+   push( Item{ std::move( l.node ) , l.bound , l.depth } ,
+         BBQueue< Node , Value >::no_worker );
 
   BBIncumbent< Node , Value > inc( o.incumbent ?
                                    detail::bb_signed< P >( *o.incumbent ) :
@@ -255,7 +279,8 @@ class DeterministicBranchAndBound {
                BBLeafKind::pruned );
        }
       else
-       push( std::move( k ) );
+       push( std::move( k ) , hand ? std::uint32_t( j % p ) :
+                                     BBQueue< Node , Value >::no_worker );
      }
     nslots = 0;
 
@@ -286,7 +311,7 @@ class DeterministicBranchAndBound {
      r = std::min( r , std::size_t( o.node_limit - st.evaluated ) );
     while( ( nslots < r ) && ! q.empty() ) {
      Slot & s = slots[ nslots++ ];
-     s.it = q.pop();
+     s.it = q.pop( nullptr , & s.by );
      s.kids.clear();
      s.best.reset();
      s.st = BBStats();
@@ -303,12 +328,24 @@ class DeterministicBranchAndBound {
    };
 
   std::barrier sync( std::ptrdiff_t( p ) , next_round );
+  std::barrier<> handed{ std::ptrdiff_t( p ) };  // the hand-offs are done
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    auto w = detail::bb_worker( f_p , i );
    for( ;; ) {
     sync.arrive_and_wait();
     if( done )
      return;
+    if( hand ) {                        // the producer shares each node
+     for( std::size_t j = 0 ; j < nslots ; ++j )   // given to another
+      if( ( slots[ j ].by == i ) && ( j % p != i ) )
+       try {
+        detail::bb_share( w , std::as_const( slots[ j ].it.node ) );
+        }
+       catch( ... ) {                   // read by the merge, as those of
+        slots[ j ].error = std::current_exception();   // the evaluation
+        }
+     handed.arrive_and_wait();
+     }
     for( std::size_t j = i ; j < nslots ; j += p ) {
      Slot & s = slots[ j ];
      try {

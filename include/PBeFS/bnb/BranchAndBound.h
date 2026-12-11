@@ -435,7 +435,8 @@ concept BBCursor = requires( C & c ) {
  * the counts and the times of a search, never its correctness, the bounds
  * staying valid (as with move_cost( n )); a second call on the same node
  * has to be harmless; it is never called with one worker, nor by the
- * deterministic, the sequential and the MPI searches; what it attaches,
+ * sequential and the MPI searches, nor by the deterministic one unless
+ * share_deterministic of its options asks it; what it attaches,
  * and the memory of it, is the business of the evaluator. The evaluator
  * stands where it produced n (on the parent of a child, on the parent
  * itself) but in the hand-offs that come after its worker has moved on,
@@ -860,10 +861,10 @@ inline std::uint64_t bb_tie( std::uint64_t seq , unsigned depth , bool fifo ,
  * nodes, which the termination test needs when the key of the selection is
  * not the bound. When the slots outgrow the heaps, the heaps are rebuilt
  * on \f$ 2 i + 16 \f$ slots, \f$ i \f$ being the slots in use. A node may
- * be pushed with its trail [see BBTrail], which pop() gives back, and
- * pop_near() extracts, among the first nodes in the order of the keys
- * whose bound is within a limit, the one of least move cost from a given
- * trail [see BBLocalOptions]. */
+ * be pushed with its trail [see BBTrail] and with the worker that pushed
+ * it, which pop() gives back, and pop_near() extracts, among the first
+ * nodes in the order of the keys whose bound is within a limit, the one of
+ * least move cost from a given trail [see BBLocalOptions]. */
 
 template< class Node , class V = double >
 class BBQueue {
@@ -879,6 +880,9 @@ class BBQueue {
   unsigned depth;     ///< its depth in the tree
   };
 
+ /// the worker of a node pushed without one
+ static constexpr std::uint32_t no_worker = ~std::uint32_t( 0 );
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// constructor, taking the selection the keys are made by and whether the
  /// ties go by the depth [see BasicBBOptions::ties_by_depth]
@@ -888,12 +892,13 @@ class BBQueue {
     f_deep( deep && ( s != Selection::depth_first ) ) {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// adds a node with its bound, its depth, its key and, if any, its trail;
- /// seq is its place in the order of the pushes, the next one if 0, or
- /// else one of those given by reserve()
+ /// adds a node with its bound, its depth, its key and, if any, its trail
+ /// and the worker that pushed it; seq is its place in the order of the
+ /// pushes, the next one if 0, or else one of those given by reserve()
 
  void push( Node && n , V bound , unsigned depth , V key ,
-            BBTrailPtr t = nullptr , std::uint64_t seq = 0 ) {
+            BBTrailPtr t = nullptr , std::uint64_t seq = 0 ,
+            std::uint32_t by = no_worker ) {
   std::size_t i;
   if( v_free.empty() ) {
    i = v_slot.size();
@@ -912,6 +917,11 @@ class BBQueue {
    if( v_trail.size() < v_slot.size() )
     v_trail.resize( v_slot.size() );
    v_trail[ i ] = std::move( t );
+   }
+  if( ( by != no_worker ) || ( i < v_by.size() ) ) {
+   if( v_by.size() < v_slot.size() )
+    v_by.resize( v_slot.size() , no_worker );
+   v_by[ i ] = by;
    }
   f_q.push( int( i ) , Order( key , detail::bb_tie( seq , depth , f_fifo ,
                                                     f_deep ) ) , bound );
@@ -937,10 +947,10 @@ class BBQueue {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// removes and returns the next node, moving its trail to *t if t is
- /// given
+ /// given and writing in *by the worker that pushed it if by is given
 
- Item pop( BBTrailPtr * t = nullptr ) {
-  return( take( std::size_t( f_q.pop() ) , t ) );
+ Item pop( BBTrailPtr * t = nullptr , std::uint32_t * by = nullptr ) {
+  return( take( std::size_t( f_q.pop() ) , t , by ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1003,6 +1013,7 @@ class BBQueue {
   v_slot.clear();
   v_free.clear();
   v_trail.clear();
+  v_by.clear();
   f_q.clear();
   return( n );
   }
@@ -1065,8 +1076,10 @@ class BBQueue {
   }
 
  // removes the node of the slot i, which is no longer in the heaps, moving
- // its trail to *t if t is given
- Item take( std::size_t i , BBTrailPtr * t ) {
+ // its trail to *t if t is given and its worker to *by if by is given
+ Item take( std::size_t i , BBTrailPtr * t , std::uint32_t * by = nullptr ) {
+  if( by )
+   *by = i < v_by.size() ? v_by[ i ] : no_worker;
   Item it = std::move( *v_slot[ i ] );
   v_slot[ i ].reset();
   v_free.push_back( i );
@@ -1098,6 +1111,7 @@ class BBQueue {
  std::vector< std::optional< Item > > v_slot;   ///< the slots
  std::vector< std::size_t > v_free;    ///< the free slots
  std::vector< BBTrailPtr > v_trail;    ///< the trails, by slot, if any
+ std::vector< std::uint32_t > v_by;    ///< the workers, by slot, if any
  std::vector< Cand > v_cand;           ///< the nodes of pop_near()
  Queue f_q;                            ///< the heaps of the open nodes
 

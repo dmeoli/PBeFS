@@ -160,6 +160,15 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  /// one per worker [see DeterministicBranchAndBound]
  std::size_t round = 0;
 
+ /// true if the deterministic search calls share( n ) of the evaluator at
+ /// its hand-offs, i.e., on each node of a round given to a worker other
+ /// than the one that produced it, by the producer before the round; the
+ /// outcome is then the same at each run with the same workers and round,
+ /// but it may depend on them, while with false (the default) the workers
+ /// never share and the outcome does not depend on their number [see
+ /// BBEvaluator and DeterministicBranchAndBound]
+ bool share_deterministic = false;
+
  /// the open nodes per worker at which the sampling of the SelfSplit search
  /// stops, 0 for 4 [see SelfSplitBranchAndBound]
  std::size_t split = 0;

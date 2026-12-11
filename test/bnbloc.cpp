@@ -292,7 +292,9 @@ BBSolution< typename P::node_type , bb_value_t< P > > solve_by(
 // n), the depth of the deepest node shared plus 1, and, among the nodes
 // evaluated by a worker other than the one that produced them, those that
 // found nothing shared, those that found an attachment, and those whose
-// attachment is the parent of the node
+// attachment is the parent of the node; also, the calls on a node produced
+// by another worker, and the nodes shared by their producer and evaluated
+// by it
 
 struct ShareLog {
  std::atomic< std::uint64_t > calls{ 0 };
@@ -303,6 +305,8 @@ struct ShareLog {
  std::atomic< std::uint64_t > missed{ 0 };
  std::atomic< std::uint64_t > seen{ 0 };
  std::atomic< std::uint64_t > exact{ 0 };
+ std::atomic< std::uint64_t > notmine{ 0 };
+ std::atomic< std::uint64_t > stayed{ 0 };
  };
 
 /*--------------------------------------------------------------------------*/
@@ -357,6 +361,9 @@ struct ShareTree {
    }
 
   BasicEvaluation< long > evaluate( node_type & n ) {
+   if( ( n.producer == int( id ) ) && n.own &&
+       ( n.own->by.load() == int( id ) ) )
+    ++s.log.stayed;
    if( ( n.producer >= 0 ) && ( unsigned( n.producer ) != id ) ) {
     ++s.log.foreign;
     if( const Slot * a = attached( n ) ) {
@@ -396,6 +403,8 @@ struct ShareTree {
 
   void share( const node_type & n ) requires S {
    ++s.log.calls;
+   if( n.producer != int( id ) )
+    ++s.log.notmine;
    unsigned d = s.log.deepest.load();
    while( ( n.t.depth + 1 > d ) &&
           ! s.log.deepest.compare_exchange_weak( d , n.t.depth + 1 ) ) {}
@@ -873,10 +882,12 @@ void test_bb_affinity( const std::string & )
 // or that of its parent, with the lazy children and the frames), made where
 // the evaluator stood on the parent in the searches that promise it, and
 // it sees the parent in it; share() is never called with one worker, by the
-// sequential and the deterministic searches, nor with share_depth 0, and
-// with share_depth k only on the nodes above k; the optimum is that of an
-// evaluator without share(), with the same counts in the searches whose
-// counts depend on the nodes alone
+// sequential search, by the deterministic one without share_deterministic,
+// nor with share_depth 0, and with share_depth k only on the nodes above k;
+// the optimum is that of an evaluator without share(), with the same counts
+// in the searches whose counts depend on the nodes alone; with
+// share_deterministic, the deterministic search shares only the nodes that
+// go to another worker, by their producer, and repeats its runs
 
 void test_bb_share( const std::string & )
 {
@@ -995,6 +1006,47 @@ void test_bb_share( const std::string & )
                                ( log.exact.load() == log.seen.load() ) ) ,
            "share(): made on the parent, and the parent seen, in " + tag );
     seen += log.seen.load();
+    }
+
+  // the deterministic search with share_deterministic: no call with one
+  // worker; with 4, by round, the calls only by the producer of a node
+  // that another worker evaluates, each such node shared once and finding
+  // its attachment, and the same run 10 times
+  for( const std::size_t round : { std::size_t( 0 ) , std::size_t( 7 ) } )
+   for( const unsigned p : { 1u , 4u } ) {
+    BasicParallelBBOptions< long > o;
+    o.threads = p;
+    o.round = round;
+    o.share_deterministic = true;
+    const std::string tag = "deterministic with share_deterministic, " +
+                            std::to_string( p ) + " workers, round " +
+                            std::to_string( round ) + ", tree of seed " +
+                            std::to_string( t.seed );
+    std::optional< BBStats > first;
+    std::uint64_t calls = 0;
+    bool same = true , ok = true;
+    for( int run = 0 ; run < 10 ; ++run ) {
+     ShareLog log;
+     const auto s = solve( "deterministic" , ShareTree< true >{ t , log } ,
+                           o );
+     ok = ok && ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+          ( log.notmine.load() == 0 ) && ( log.stayed.load() == 0 ) &&
+          ( log.missed.load() == 0 ) &&
+          ( log.first.load() == log.calls.load() ) &&
+          ( ( p > 1 ) || ( log.calls.load() == 0 ) );
+     if( ! first ) {
+      first = s.stats;
+      calls = log.calls.load();
+      }
+     else
+      same = same && ( s.stats.evaluated == first->evaluated ) &&
+             ( s.stats.generated == first->generated ) &&
+             ( s.stats.evaluated_by == first->evaluated_by ) &&
+             ( log.calls.load() == calls );
+     }
+    check( ok , "share(): only at the hand-offs, " + tag );
+    check( same , "share(): the same 10 runs, " + tag );
+    check( ( p == 1 ) || ( calls > 0 ) , "share(): some calls, " + tag );
     }
   }
  check( seen > 0 , "share(): some attachments seen by the workers that take "

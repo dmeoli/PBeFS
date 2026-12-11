@@ -199,7 +199,7 @@ class FarmBranchAndBound {
   sol.stats.max_open = master.f_st.max_open;
   sol.stats.messages = master.f_st.messages;
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
+                          sh.time.load() , f_options , sh.abort.take() );
   sol.stats.seconds = clock.seconds();
   return( sol );
   }
@@ -223,6 +223,7 @@ class FarmBranchAndBound {
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
   std::atomic< bool > limit{ false };           // stopped by a limit
   std::atomic< bool > time{ false };            // ... the time limit
+  detail::BBAbort< Node > abort;                // a failed evaluation
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -259,7 +260,12 @@ class FarmBranchAndBound {
    v_free.push_back( t );
    check_limits();
    dispatch( emit );
-   return( ( f_out > 0 ) || ( ! f_sh.limit.load() && ! f_q.empty() ) );
+   return( ( f_out > 0 ) || ( ! stopped() && ! f_q.empty() ) );
+   }
+
+  // true if a limit or a failed evaluation stops the dispatch
+  [[nodiscard]] bool stopped( void ) const {
+   return( f_sh.limit.load() || f_sh.abort.on() );
    }
 
   // pushes a node in the queue
@@ -279,7 +285,7 @@ class FarmBranchAndBound {
   // sends tasks while there are nodes and free workers
   template< class E >
   void dispatch( E && emit ) {
-   while( ! f_sh.limit.load() && ( f_out < f_a.f_options.threads ) &&
+   while( ! stopped() && ( f_out < f_a.f_options.threads ) &&
           ! f_q.empty() ) {
     const Value best = f_q.best_bound();
     if( detail::bb_prunable< P >( best , f_sh.inc.value() , f_a.f_options ) ) {
@@ -341,14 +347,26 @@ class FarmBranchAndBound {
    for( Item & first : t->nodes ) {
     std::optional< Item > it( std::move( first ) );
     while( it ) {                  // the node, then the child that dives
+     if( f_sh.abort.on() ) {       // after a failure, back to the master
+      t->kids.push_back( std::move( *it ) );
+      break;
+      }
      v_kids.clear();
      const auto before = f_st.evaluated;
-     detail::bb_process< P >( it->node , it->bound , it->depth , *f_w , inc ,
-                              improve , [ & ]( Node && c , Value b ,
-                                               unsigned d ) {
-                               v_kids.push_back( Item{ std::move( c ) , b ,
-                                                       d } );
-                               } , o , f_st , f_fr );
+     try {
+      detail::bb_process< P >( it->node , it->bound , it->depth , *f_w ,
+                               inc , improve , [ & ]( Node && c , Value b ,
+                                                      unsigned d ) {
+                                v_kids.push_back( Item{ std::move( c ) , b ,
+                                                        d } );
+                                } , o , f_st , f_fr , NullObserver() ,
+                               f_id );
+      }
+     catch( detail::BBAbortSignal< Node > & a ) {
+      f_sh.abort.keep( std::move( a.error ) );
+      f_sh.evaluated.fetch_add( 1 );
+      break;
+      }
      if( f_st.evaluated != before )   // not a node pruned when extracted
       f_sh.evaluated.fetch_add( 1 );
      it.reset();

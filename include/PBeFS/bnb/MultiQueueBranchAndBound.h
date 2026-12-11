@@ -246,8 +246,7 @@ class MultiQueueBranchAndBound {
     sh.done.store( true , std::memory_order_release );
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;
@@ -261,7 +260,7 @@ class MultiQueueBranchAndBound {
    fr.add( std::move( e->item.node ) , e->item.bound , e->item.depth ,
            BBLeafKind::open );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
+                          sh.time.load() , f_options , std::move( abort ) );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

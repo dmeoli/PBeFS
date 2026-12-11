@@ -73,6 +73,8 @@
 
 #include <exception>
 
+#include <optional>
+
 #include <random>
 
 #include <span>
@@ -141,6 +143,40 @@ std::pair< V , int > bb_all_min( const V & v , MPI_Comm comm )
  return( std::pair( all[ r ] , r ) );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the failed evaluation of the least rank of comm that has one, mine
+/// being that of this process, given to every process; none if no process
+/// has one
+
+template< MPIBranchAndBound P >
+std::optional< BBError< typename P::node_type > > bb_all_error( const P & p ,
+                     const std::optional< BBError< typename P::node_type > > &
+                                                                       mine ,
+                                                                MPI_Comm comm )
+{
+ int np , rank;
+ MPI_Comm_size( comm , & np );
+ MPI_Comm_rank( comm , & rank );
+ const int r = bb_all_min( mine ? rank : np , comm ).first;
+ if( r == np )
+  return( std::nullopt );
+ std::vector< char > bytes;
+ if( rank == r ) {
+  bb_put_bytes( mine->code , bytes );
+  bb_put_bytes( mine->depth , bytes );
+  bb_put_node( p , mine->node , bytes );
+  }
+ unsigned long long n = bytes.size();
+ MPI_Bcast( & n , 1 , MPI_UNSIGNED_LONG_LONG , r , comm );
+ bytes.resize( std::size_t( n ) );
+ MPI_Bcast( bytes.data() , int( n ) , MPI_BYTE , r , comm );
+ const char * in = bytes.data();
+ const auto code = bb_get_bytes< std::int64_t >( in );
+ const auto depth = bb_get_bytes< unsigned >( in );
+ return( BBError< typename P::node_type >{ bb_get_node( p , in ) , depth ,
+                                           code , unsigned( r ) } );
+ }
+
 }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -162,7 +198,10 @@ std::pair< V , int > bb_all_min( const V & v , MPI_Comm comm )
  * included, bound the optimum. An exception of an evaluation stops all the
  * processes in the same way; the process keeps taking part in the end and
  * in the gather of the Solution, then throws it again, while the others
- * throw std::runtime_error.
+ * throw std::runtime_error. A failed evaluation [see
+ * BasicEvaluation::error] stops them in the same way too, and every
+ * process returns the Solution of BBStatus::aborted, with the failure of
+ * the least rank that had one (its node sent to all).
  *
  * MPI must be initialized by the caller, with at least MPI_THREAD_FUNNELED
  * if the problem uses threads; all the processes of the communicator call
@@ -299,7 +338,14 @@ class MPIBranchAndBoundSearch {
                                                 unsigned d ) {
                                 v_kids.push_back( Item{ std::move( c ) , b ,
                                                         d } );
-                                } , o , f_st , f_fr );
+                                } , o , f_st , f_fr , NullObserver() ,
+                               unsigned( f_rank ) );
+      }
+     catch( detail::BBAbortSignal< Node > & a ) {   // all stopped
+      if( ! f_abort )
+       f_abort.emplace( std::move( a.error ) );
+      f_mail.stop();
+      continue;
       }
      catch( ... ) {             // kept, and all the processes stopped
       f_error = std::current_exception();
@@ -478,6 +524,7 @@ class MPIBranchAndBoundSearch {
                       f_error ? 1 : 0 } , any[ 3 ];
    MPI_Allreduce( flags , any , 3 , MPI_INT , MPI_MAX , f_comm );
    f_failed = ( any[ 2 ] != 0 );
+   auto abort = detail::bb_all_error( f_a.f_p , f_abort , f_comm );
 
    // the bound: the nodes pruned by the tolerance and those left open
    f_fr.add( f_q , BBLeafKind::open );
@@ -517,6 +564,7 @@ class MPIBranchAndBoundSearch {
    sol.gap = Tr::finite( z ) && Tr::finite( lb ) ? Value( z - lb ) : inf;
    sol.closed_bound = detail::bb_signed< P >( gclosed );
    f_fr.template take< P >( sol.frontier );
+   detail::bb_set_abort( sol , std::move( abort ) );
    }
 
   const MPIBranchAndBoundSearch & f_a;          // the search
@@ -539,6 +587,7 @@ class MPIBranchAndBoundSearch {
   bool f_time_hit = false;                      // ... the time limit
   std::exception_ptr f_error;                    // thrown by an evaluation
   bool f_failed = false;                         // ... on some process
+  std::optional< BBError< Node > > f_abort;      // a failed evaluation
   BBStats f_st;                                 // the counters
   detail::BBFrontier< Node , Value > f_fr;      // the leaves owned here
   };

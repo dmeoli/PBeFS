@@ -940,7 +940,10 @@ extracted best-first, depth-first, breadth-first, by an estimate of the
 problem, or by plunging (a dive into the best child, then best-first). A search
 ends when no open node can improve the incumbent beyond an absolute or relative
 tolerance, usually well before the queue is empty. It reports the bound and the
-gap also when a node or time limit stops it. On request, the `Solution` also
+gap also when a node or time limit stops it. An evaluation may also fail
+without an exception (the flag `error` of its outcome, with a code), and then
+every search stops and returns the incumbent with the status `aborted` and the
+first failure, the node and the code. On request, the `Solution` also
 holds the leaves of the tree explored. A search can start from any set of nodes
 instead of the root, which allows one to reoptimize after a change of the data
 that leaves the branching valid, or to resume a search stopped by a limit.

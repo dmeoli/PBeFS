@@ -73,6 +73,8 @@
 
 #include <cstdint>
 
+#include <exception>
+
 #include <memory>
 
 #include <mutex>
@@ -249,10 +251,21 @@ class StealingBranchAndBound {
                        track ? bb_trail( nullptr , d ) : nullptr );
    }
 
+  // a failed evaluation stops the queues, as a limit does
+  std::exception_ptr error;
+  std::mutex error_m;
   const auto body = [ & ]( std::size_t i ) {
    if( ! ADS::isRunCaller() )
     pin_worker( unsigned( i ) );
-   w[ i ]->run();
+   try {
+    w[ i ]->run();
+    }
+   catch( const detail::BBAbortSignal< Node > & ) {
+    std::lock_guard< std::mutex > guard( error_m );
+    if( ! error )
+     error = std::current_exception();
+    sh.frontier.stop();
+    }
    };
   if( f_ex )
    sh.frontier.run( *f_ex , body );
@@ -287,9 +300,11 @@ class StealingBranchAndBound {
   sol.stats.sent = sh.frontier.steals();
   fr.low = std::max( fr.low , sh.sb.load() );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options ,
+                          detail::bb_abort_of< Node >( error ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

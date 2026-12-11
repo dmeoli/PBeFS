@@ -192,6 +192,7 @@ class DeterministicBranchAndBound {
   std::optional< std::pair< Value , Node > > best;  // its best value
   BBStats st;                                   // its counters
   detail::BBFrontier< Node , Value > fr;        // its leaves
+  std::exception_ptr error;                     // thrown by its PROCESS
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -244,6 +245,9 @@ class DeterministicBranchAndBound {
                                               s.best->second , o ) )
       ++st.incumbents;
      fr.merge( std::move( s.fr ) );
+     if( s.error && ! error )          // the first in the order of the
+      error = s.error;                 // nodes, whatever the timing
+     s.error = nullptr;
      for( Item & k : s.kids )
       if( detail::bb_prunable< P >( k.bound , inc.value() , o ) ) {
        ++st.pruned_generated;
@@ -323,18 +327,16 @@ class DeterministicBranchAndBound {
                                 } , o , s.st , s.fr , obs , i );
       }
      catch( ... ) {
-      std::lock_guard< std::mutex > guard( error_m );
-      if( ! error )
-       error = std::current_exception();
+      s.error = std::current_exception();
       }
      }
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   fr.add( q , BBLeafKind::open );       // left open by a limit
-  detail::bb_finish< P >( sol , inc , fr , limit , late , o );
+  detail::bb_finish< P >( sol , inc , fr , limit , late , o ,
+                          std::move( abort ) );
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

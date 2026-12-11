@@ -326,14 +326,17 @@ class BBIncumbent {
 namespace detail {
 
 /// fills the Solution of a parallel B&B from the incumbent and the leaves
-/// of all the workers, merged in fr
+/// of all the workers, merged in fr, and from the first failure abort of
+/// an evaluation, if any [see BasicEvaluation::error]
 
 template< BranchAndBound P >
 void bb_finish( BBSolution< typename P::node_type , bb_value_t< P > > & sol ,
                 BBIncumbent< typename P::node_type , bb_value_t< P > > & inc ,
                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
                 bool limit , bool time ,
-                const BasicBBOptions< bb_value_t< P > > & o )
+                const BasicBBOptions< bb_value_t< P > > & o ,
+                std::optional< BBError< typename P::node_type > > abort =
+                 std::nullopt )
 {
  using V = bb_value_t< P >;
  using Tr = BBValueTraits< V >;
@@ -351,6 +354,7 @@ void bb_finish( BBSolution< typename P::node_type , bb_value_t< P > > & sol ,
                                                : Tr::infinity();
  sol.closed_bound = bb_signed< P >( fr.closed );
  fr.template take< P >( sol.frontier );
+ bb_set_abort( sol , std::move( abort ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -642,8 +646,7 @@ class SharedBranchAndBound {
     sh.done.store( true , std::memory_order_release );
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( f_options );
@@ -670,9 +673,10 @@ class SharedBranchAndBound {
   sol.stats.max_open = sh.max_open;
   fr.low = std::max( fr.low , sh.sb );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options , std::move( abort ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -1192,8 +1196,7 @@ class DistributedBranchAndBound {
     sh.mail.stop();
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;
@@ -1213,9 +1216,10 @@ class DistributedBranchAndBound {
    }
   sh.mail.leftovers( open );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options , std::move( abort ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   return( sol );
   }

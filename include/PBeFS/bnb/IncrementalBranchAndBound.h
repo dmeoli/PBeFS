@@ -61,7 +61,10 @@
  * the kept tree, and the next re-solve goes on from them. The tests and the
  * callables of the events are called by the workers of the repair at the
  * same time, on different nodes. If a search throws, the kept tree and the
- * incumbent are lost, and the next solve() searches from the root.
+ * incumbent are lost, and the next solve() searches from the root; if an
+ * evaluation fails [see BasicEvaluation::error], solve() returns the
+ * Solution of BBStatus::aborted, with the incumbent found so far, and the
+ * kept tree is lost in the same way.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -350,6 +353,17 @@ class IncrementalBranchAndBound {
    f_solved = false;
    f_batch = BBBatch< P >{};
    throw;
+   }
+  if( sol.status == BBStatus::aborted ) {   // the tree is lost: from the
+   f_solved = false;                        // root
+   f_batch = BBBatch< P >{};
+   v_tree.clear();
+   sol.frontier.clear();
+   if( ! sol.node && n0 ) {
+    sol.node = std::move( n0 );
+    sol.value = detail::bb_signed< P >( z0 );
+    }
+   return( sol );
    }
   f_solved = true;
   if( ! seeds_given )

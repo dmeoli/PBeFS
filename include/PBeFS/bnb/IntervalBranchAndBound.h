@@ -202,8 +202,7 @@ class IntervalBranchAndBound {
     sh.stop.store( true );
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( o );
@@ -213,7 +212,7 @@ class IntervalBranchAndBound {
    fr.merge( std::move( x->f_fr ) );
    }
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , o );
+                          sh.time.load() , o , std::move( abort ) );
   sol.stats.seconds = clock.seconds();
   return( sol );
   }

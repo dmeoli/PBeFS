@@ -96,6 +96,7 @@ bb-dominance        -         the dominated nodes discarded, the knapsack node
 bb-skel-thread      -         the four skeletons, by nodes and by paths
 bb-ivm-thread       -         the work stealing of intervals of leaves
 bb-throw-thread     -         an evaluator that throws, every scheme and search
+bb-abort-thread     -         a failed evaluation stops every scheme and search
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
@@ -114,6 +115,7 @@ bb-split-openmp     openmp    the SelfSplit on OpenMP
 bb-skel-openmp      openmp    the skeletons on OpenMP
 bb-ivm-openmp       openmp    the work stealing of intervals on OpenMP
 bb-throw-openmp     openmp    an evaluator that throws on OpenMP
+bb-abort-openmp     openmp    a failed evaluation stops them on OpenMP
 bb-farm-openmp      openmp    the master-worker farm on OpenMP
 bb-affinity-openmp  openmp    the affinity, locality and feeds on OpenMP
 bb-inc-openmp       openmp    the incremental B&B on OpenMP
@@ -126,6 +128,7 @@ bb-split-fastflow   fastflow  the SelfSplit on FastFlow
 bb-skel-fastflow    fastflow  the skeletons on FastFlow
 bb-ivm-fastflow     fastflow  the work stealing of intervals on FastFlow
 bb-throw-fastflow   fastflow  an evaluator that throws on FastFlow
+bb-abort-fastflow   fastflow  a failed evaluation stops them on FastFlow
 bb-affinity-fastflow fastflow the affinity, locality and feeds on FastFlow
 bb-inc-fastflow     fastflow  the incremental B&B on FastFlow
 
@@ -224,3 +227,4 @@ pida-mpi            mpi       parallel IDA* over MPI, every frontier rule
 bb-hub-mpi          mpi       the master, hubs and workers over MPI
 bb-throw-mpi        mpi       an evaluator that throws over MPI, both searches
 bb-share-mpi        mpi       share() of the evaluator never called over MPI
+bb-abort-mpi        mpi       a failed evaluation stops both searches over MPI

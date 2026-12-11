@@ -53,6 +53,7 @@
  *     test bb-skel-thread | bb-skel-openmp | bb-skel-fastflow
  *     test bb-ivm-thread | bb-ivm-openmp | bb-ivm-fastflow
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
+ *     test bb-abort-thread | bb-abort-openmp | bb-abort-fastflow
  *     test bb-modes | bb-race | bb-checkpoint | bb-domains
  *     test bb-local | bb-share | bb-affinity-thread
  *     test bb-affinity-openmp | bb-affinity-fastflow
@@ -62,7 +63,7 @@
  *     test sym-variants | sym-topk
  *     test sym-par-thread | sym-par-openmp | sym-par-fastflow (Sylvan)
  *     test mpi | bb-mpi | pida-mpi | bb-hub-mpi | bb-throw-mpi
- *     test bb-share-mpi (under mpiexec)
+ *     test bb-share-mpi | bb-abort-mpi (under mpiexec)
  *     test registry <tests.txt>
  *
  * The cases are listed in test/tests.txt, which CMake and the makefile
@@ -147,6 +148,18 @@ void test_bb_incremental_thread( const std::string & );
 void test_bb_local( const std::string & );
 void test_bb_share( const std::string & );
 void test_bb_affinity_thread( const std::string & );
+
+// the control of the B&B while it runs [see bnbctl.cpp]
+void test_bb_abort_thread( const std::string & );
+#ifdef PBEFS_HAS_OPENMP
+ void test_bb_abort_openmp( const std::string & );
+#endif
+#ifdef PBEFS_HAS_FASTFLOW
+ void test_bb_abort_fastflow( const std::string & );
+#endif
+#ifdef PBEFS_HAS_MPI
+ void test_bb_abort_mpi( const std::string & );
+#endif
 #ifdef PBEFS_HAS_OPENMP
  void test_bb_affinity_openmp( const std::string & );
 #endif
@@ -291,6 +304,7 @@ static const std::vector< Case > cases = {
  { "bb-skel-thread" , "-" , test_bb_skeleton_thread } ,
  { "bb-ivm-thread" , "-" , test_bb_interval_thread } ,
  { "bb-throw-thread" , "-" , test_bb_throw_thread } ,
+ { "bb-abort-thread" , "-" , test_bb_abort_thread } ,
  { "bb-modes" , "-" , test_bb_modes } ,
  { "bb-race" , "-" , test_bb_race } ,
  { "bb-local" , "-" , test_bb_local } ,
@@ -328,6 +342,7 @@ static const std::vector< Case > cases = {
   { "bb-skel-openmp" , "openmp" , test_bb_skeleton_openmp } ,
   { "bb-ivm-openmp" , "openmp" , test_bb_interval_openmp } ,
   { "bb-throw-openmp" , "openmp" , test_bb_throw_openmp } ,
+  { "bb-abort-openmp" , "openmp" , test_bb_abort_openmp } ,
   { "bb-affinity-openmp" , "openmp" , test_bb_affinity_openmp } ,
   { "bb-farm-openmp" , "openmp" ,
     test_bb_parallel< 2 , ADS::OpenMPExecutor > } ,
@@ -387,6 +402,7 @@ static const std::vector< Case > cases = {
   { "bb-skel-fastflow" , "fastflow" , test_bb_skeleton_fastflow } ,
   { "bb-ivm-fastflow" , "fastflow" , test_bb_interval_fastflow } ,
   { "bb-throw-fastflow" , "fastflow" , test_bb_throw_fastflow } ,
+  { "bb-abort-fastflow" , "fastflow" , test_bb_abort_fastflow } ,
   { "bb-affinity-fastflow" , "fastflow" , test_bb_affinity_fastflow } ,
   { "bb-inc-fastflow" , "fastflow" , test_bb_incremental_fastflow } ,
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
@@ -418,6 +434,7 @@ static const std::vector< Case > cases = {
   { "bb-hub-mpi" , "mpi" , test_bb_hub_mpi } ,
   { "bb-throw-mpi" , "mpi" , test_bb_throw_mpi } ,
   { "bb-share-mpi" , "mpi" , test_bb_share_mpi } ,
+  { "bb-abort-mpi" , "mpi" , test_bb_abort_mpi } ,
  #endif
  };
 

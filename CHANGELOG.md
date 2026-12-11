@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the flag error and the code error_code of BasicEvaluation, by which an
+  evaluation fails without an exception: every B&B search (the sequential
+  one, the named schemes, the farm, the race, the checkpoints, the
+  incremental search, MPI and the MPI hubs) stops as for an exception,
+  each worker reading the stop before its next node, and returns the
+  incumbent with the new status aborted of BBStatus, the first failure in
+  BBSolution::error (a BBError with the node, its depth, the code and the
+  worker or rank) and bound_proven() false; the first failure is that of
+  the first node of the round in the deterministic search and that of the
+  least rank over MPI, sent to every process. The tests bb-abort and
+  bb-abort-mpi check the status, the failure, the end and that the search
+  stops early, with 1 and 4 workers
+
 - share( n ) of the evaluator of a B&B, optional, which the parallel
   searches call just before they put an open node where another worker
   may take it, so that an evaluator whose state is expensive to rebuild

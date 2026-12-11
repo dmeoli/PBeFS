@@ -98,7 +98,11 @@ namespace PBeFS_di_unipi_it
  * gets o without the race, with the incumbent of the race and what is left
  * of the node limit and of the time limit (at least 1e-9 seconds, so a race
  * that used up the time leaves the scheme no time). The racers run at once
- * on an executor of as many threads as there are settings. */
+ * on an executor of as many threads as there are settings. A failed
+ * evaluation of a racer [see BasicEvaluation::error] stops the others at
+ * their next extraction, and the search ends there, with BBStatus::aborted,
+ * the failure of the first racer that had one, the incumbent of all the
+ * racers and the bound of that racer, which is not proven. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Search >
@@ -142,6 +146,7 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
  std::exception_ptr error;
  std::mutex m;
  std::atomic< bool > failed{ false };   // the others end at an extraction
+ std::atomic< bool > halt{ false };     // ... and after a failed evaluation
  struct Failed {};
  run_workers< Executor >( nullptr , k , [ & ]( unsigned i ) {
   try {
@@ -171,8 +176,11 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
     from.push_back( Leaf{ problem.root() ,
                           detail::bb_signed< P >( - Tr::infinity() ) , 0 ,
                           BBLeafKind::open } );
-   out[ i ] = BranchAndBoundSearch< P >( problem , ro , i ).solve(
-                                                           std::move( from ) );
+   BranchAndBoundSearch< P > b( problem , ro , i );
+   b.set_stop( & halt );
+   out[ i ] = b.solve( std::move( from ) );
+   if( out[ i ]->error )
+    halt.store( true , std::memory_order_relaxed );
    }
   catch( ... ) {
    std::lock_guard< std::mutex > guard( m );
@@ -219,6 +227,29 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
    z = detail::bb_signed< P >( out[ i ]->value );
    zn = out[ i ]->node;
    }
+
+ // a failed evaluation: the incumbent of the race, and the rest of the
+ // first racer that failed
+ for( std::size_t i = 0 ; i < k ; ++i ) {
+  SolutionT & s = *out[ i ];
+  if( ! s.error )
+   continue;
+  SolutionT sol;
+  sol.node = std::move( zn );
+  if( Tr::finite( z ) )
+   sol.value = detail::bb_signed< P >( z );
+  const V lb = std::min( z , detail::bb_signed< P >( s.bound ) );
+  sol.bound = detail::bb_signed< P >( lb );
+  sol.gap = Tr::finite( z ) && Tr::finite( lb ) ? V( z - lb )
+                                               : Tr::infinity();
+  sol.closed_bound = s.closed_bound;
+  if( o.keep_frontier )
+   sol.frontier = std::move( s.frontier );
+  detail::bb_set_abort( sol , std::move( s.error ) );
+  sol.stats = std::move( st );
+  sol.stats.seconds = clock.seconds();
+  return( sol );
+  }
 
  // the scheme, from the open leaves of the winner, unless it ended; its
  // closed leaves are leaves of the search
@@ -269,7 +300,8 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
   sol.frontier.insert( sol.frontier.end() ,
                        std::make_move_iterator( closed.begin() ) ,
                        std::make_move_iterator( closed.end() ) );
- rep.template offer< P >( lb , o.on_bound );
+ if( sol.bound_proven() )
+  rep.template offer< P >( lb , o.on_bound );
  detail::bb_add_counters( st , sol.stats );
  st.evaluated_by = std::move( sol.stats.evaluated_by );
  st.max_open = std::max( st.max_open , sol.stats.max_open );

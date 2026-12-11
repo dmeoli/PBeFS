@@ -1302,7 +1302,8 @@ static nb::dict bb_result_dict( const Kp & kp ,
                                 std::vector< TraceRecord > && ev )
 {
  static const char * const status[] = { "optimal" , "infeasible" ,
-                                         "node_limit" , "time_limit" };
+                                         "node_limit" , "time_limit" ,
+                                         "aborted" };
  nb::dict d;
  d[ "status" ] = status[ std::size_t( sol.status ) ];
  d[ "value" ] = sol.feasible() ? double( sol.value ) : 0.0;

@@ -355,8 +355,7 @@ class AffinityBranchAndBound {
     sh.done.store( true , std::memory_order_release );
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too, and so do those
   // of the feed (pruned with the rest if the search is over)
@@ -403,9 +402,10 @@ class AffinityBranchAndBound {
   sol.stats.max_open = std::max( sol.stats.max_open , sh.max_open );
   fr.low = std::max( fr.low , sh.sb.load() );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options , std::move( abort ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

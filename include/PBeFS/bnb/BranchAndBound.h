@@ -392,7 +392,28 @@ concept BBCursor = requires( C & c ) {
  * than from a value it shares with the others: in the deterministic search
  * z is the incumbent of the start of the round [see
  * DeterministicBranchAndBound], so that the evaluation does not depend on
- * what the other workers find meanwhile. */
+ * what the other workers find meanwhile.
+ *
+ * Optionally, the evaluator may give share( n ), n being a const node,
+ * which a parallel search calls just before it puts the open node n where
+ * another worker may take it (a hand-off): an evaluator whose state is
+ * expensive to rebuild (e.g., the warm start of a relaxation) attaches to
+ * n, in a member of its node type that the searches never read, what the
+ * worker that takes n needs, and the evaluate( n ) and branch( n , sink )
+ * of that worker, which has no hook of its own, find it there. The node
+ * is the child that travels or, with the lazy children and the frames of
+ * the skeletons, the parent that travels with the cursor of its children,
+ * which the evaluator lets see the attachment of the parent (e.g., by a
+ * pointer to a slot of the parent that share() fills). share() may change
+ * the counts and the times of a search, never its correctness, the bounds
+ * staying valid (as with move_cost( n )); a second call on the same node
+ * has to be harmless; it is never called with one worker, nor by the
+ * deterministic, the sequential and the MPI searches; what it attaches,
+ * and the memory of it, is the business of the evaluator. The evaluator
+ * stands where it produced n (on the parent of a child, on the parent
+ * itself) but in the hand-offs that come after its worker has moved on,
+ * where share() takes what it attaches from n; section 13.24 of the manual
+ * lists where each search calls it. */
 
 template< class W , class N , class V = double >
 concept BBEvaluator = requires( W & w , N & n ) {
@@ -1337,6 +1358,53 @@ void bb_cutoff( W & w , const V & inc , const BasicBBOptions< V > & o )
  if constexpr( requires { w.cutoff( inc ); } )
   w.cutoff( bb_signed< P >( o.mode == BBMode::optimize ?
                             inc : BBValueTraits< V >::infinity() ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if the evaluator W gives share( n ) for the nodes N [see
+/// BBEvaluator]
+
+template< class W , class N >
+inline constexpr bool bb_shares = requires( W & w , const N & n ) {
+ w.share( n );
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// calls share( n ) of the evaluator w, if it has one, before the open node
+/// n is handed to where another worker may take it [see BBEvaluator]
+
+template< class W , class N >
+void bb_share( W & w , const N & n )
+{
+ if constexpr( bb_shares< W , N > )
+  w.share( n );
+ else {
+  ( void ) w;
+  ( void ) n;
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// shares, with lazy children, the parent pa if it travels with its child
+/// c, and c otherwise, when a hand-off is asked [see bb_share()]
+
+template< class W , class Ptr , class N >
+void bb_share_lazy( W & w , const Ptr & pa , const N & c , bool hand )
+{
+ if constexpr( bb_shares< W , N > ) {
+  if( ! hand )
+   return;
+  if( pa->keep )
+   w.share( std::as_const( pa->node ) );
+  else
+   w.share( c );
+  }
+ else {
+  ( void ) w;
+  ( void ) pa;
+  ( void ) c;
+  ( void ) hand;
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

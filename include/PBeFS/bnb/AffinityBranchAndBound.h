@@ -556,6 +556,7 @@ class AffinityBranchAndBound {
   // the main loop
   void run( void ) {
    auto w = detail::bb_worker( f_a.f_p , f_id );
+   f_w = &w;
    const auto & o = f_a.f_options;
    const auto inc = [ & ] { return( f_sh.inc.value() ); };
    const auto improve = [ & ]( Value v , const Node & n ) {
@@ -794,6 +795,7 @@ class AffinityBranchAndBound {
     v_local.swap( v_keep );
     v_keep.clear();
     }
+   share_out();
    if constexpr( c_mq )
     if( f_sh.mq ) {   // under the lock of one queue, with no report
      if( v_out.empty() )
@@ -846,6 +848,17 @@ class AffinityBranchAndBound {
    if( bound )                        // the incumbent read after the rest
     f_sh.rep.template offer< P >( std::min( *bound , f_sh.inc.value() ) ,
                                   f_a.f_options.on_bound );
+   }
+
+  // the nodes going to the pool shared by the evaluator [see
+  // BBEvaluator]: with lazy_children the parent that goes with its child,
+  // else the node itself; none with one worker
+  void share_out( void ) {
+   if constexpr( detail::bb_shares< W , Node > )
+    if( f_a.f_options.threads > 1 )
+     for( const Entry & e : v_out )
+      detail::bb_share( *f_w , e.parent ? std::as_const( e.parent->node )
+                                        : e.node );
    }
 
   // the next node: the dive if it is within the window, the best local one
@@ -1112,6 +1125,7 @@ class AffinityBranchAndBound {
   std::uint64_t f_seq = 0;                      // the pushes so far
   BBTrailPtr f_last;                            // its last node
   std::optional< Entry > f_dive;                // the node of its dive
+  W * f_w = nullptr;                            // its evaluator
   std::optional< Handle > f_hd;                 // its handle on the pool
   PendingShare f_m;                             // its share of alive
   Value f_pmin = BBValueTraits< Value >::infinity();   // the pool's least

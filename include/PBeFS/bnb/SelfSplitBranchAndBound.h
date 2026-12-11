@@ -224,8 +224,11 @@ class SelfSplitBranchAndBound {
   std::optional< Node > inc_node;
   detail::BBFrontier< Node , Value > fr( o );
   bool limit = false , late = false;
+  // the evaluator of the sampling, kept until the split, which gives it
+  // the nodes going to the other workers [see BBEvaluator]
+  std::optional< decltype( detail::bb_worker( f_p , 0u ) ) > w0;
   {
-   auto w = detail::bb_worker( f_p , 0u );
+   auto & w = w0.emplace( detail::bb_worker( f_p , 0u ) );
    const auto improve = [ & ]( Value v , const Node & n ) {
     if( v >= inc )
      return( false );
@@ -322,11 +325,15 @@ class SelfSplitBranchAndBound {
      limit = true;                      // a node left open by the limit
      fr.add( std::move( it.node ) , it.bound , it.depth , BBLeafKind::open );
      }
-    else
+    else {
+     if( i != 0 )
+      detail::bb_share( *w0 , std::as_const( it.node ) );
      part[ i ].push_back( Leaf{ std::move( it.node ) ,
                                 detail::bb_signed< P >( it.bound ) ,
                                 it.depth , BBLeafKind::open } );
+     }
     }
+  w0.reset();
   fr.add( q , BBLeafKind::open );        // left open by a limit
   st.evaluated_by.assign( p , 0 );
   st.evaluated_by[ 0 ] = st.evaluated;

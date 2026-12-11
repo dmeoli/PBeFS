@@ -139,9 +139,9 @@ namespace PBeFS_di_unipi_it
  * owners of the nodes when the problem gives no hash( n ) and the victims
  * of the steals, while round is used by the deterministic search only,
  * split by the SelfSplit one, spawn_depth, budget, steal_all, discrepancy
- * and indexed by the skeletons [see SkeletonBranchAndBound], and the
- * parameters of the race by the racing ramp-up [see
- * RacingBranchAndBound.h]. */
+ * and indexed by the skeletons [see SkeletonBranchAndBound], share_depth
+ * by two of them and by the work stealing, and the parameters of the race
+ * by the racing ramp-up [see RacingBranchAndBound.h]. */
 
 template< class V = double >
 struct BasicParallelBBOptions : public BasicBBOptions< V > ,
@@ -190,6 +190,11 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  /// true if a task of the skeletons is the path of the choices that lead
  /// to its node, which the worker that takes it rebuilds
  bool indexed = false;
+
+ /// the depth above which the frames of the stack stealing and of the
+ /// budget skeletons, and the nodes pushed by the work stealing, are given
+ /// to share( n ) of the evaluator, 0 for none [see BBEvaluator]
+ unsigned share_depth = 0;
 //! [branch-and-bound-sig-skeleton-options]
 
  /// true for the pool of the affinity search under one lock, false for the
@@ -775,6 +780,7 @@ class SharedBranchAndBound {
    const auto improve = [ & ]( Value v , const Node & n ) {
     return( f_sh.inc.template improve< P >( v , n , o ) );
     };
+   const bool hand = o.threads > 1;          // the pushes are hand-offs
    // with lazy_children, the children to push, each with its parent, the
    // bound it stands with in the queue, its depth, its trail and its place
    // among the ties [see BranchAndBoundSearch]
@@ -795,6 +801,7 @@ class SharedBranchAndBound {
                                         detail::bb_edge_cost( f_a.f_p , c ) )
                             : nullptr;
     const std::uint64_t seq = detail::bb_lazy_seq( *pa );
+    detail::bb_share_lazy( w , pa , std::as_const( c ) , hand );
     auto kept = detail::bb_lazy_kept( pa );
     lkids.push_back( Next{ Lazy{ std::move( c ) , cb , std::move( kept ) } ,
                            b , d , std::move( kt ) , seq } );
@@ -862,6 +869,17 @@ class SharedBranchAndBound {
       kids_t.push_back( bb_trail( t , k.depth ,
                                   detail::bb_edge_cost( f_a.f_p ,
                                                         k.node ) ) );
+    // the children shared out of the lock, but the one the worker dives
+    // into for sure (the last with depth_first); with plunging, the dive is
+    // decided under the lock, and its candidate is shared too
+    if constexpr( detail::bb_shares< W , Node > )
+     if( hand && ! kids.empty() ) {
+      const std::size_t last = sel == Selection::depth_first ?
+                               kids.size() - 1 : kids.size();
+      for( std::size_t j = 0 ; j < kids.size() ; ++j )
+       if( j != last )
+        detail::bb_share( w , std::as_const( kids[ j ].node ) );
+      }
 
     std::optional< Value > bound;     // read for on_bound
     {
@@ -1300,7 +1318,7 @@ class DistributedBranchAndBound {
       if( j == k )
        f_dive.emplace( std::move( v_kids[ j ] ) );
       else
-       send( std::move( v_kids[ j ] ) );
+       send( std::move( v_kids[ j ] ) , w );
      if( ++since_flush >= f_a.f_options.flush_period ) {
       since_flush = 0;
       f_sh.mail.flush( f_id );
@@ -1383,8 +1401,10 @@ class DistributedBranchAndBound {
    return( it );
    }
 
-  // sends a child to its owner, or keeps it if the worker owns it
-  void send( Item && it ) {
+  // sends a child to its owner, shared by the evaluator w first [see
+  // BBEvaluator], or keeps it if the worker owns it
+  template< class E >
+  void send( Item && it , E & w ) {
    const unsigned p = f_sh.p;
    unsigned dst;
    if constexpr( HashedBranchAndBound< P > )
@@ -1395,6 +1415,7 @@ class DistributedBranchAndBound {
     push( std::move( it ) );
     return;
     }
+   detail::bb_share( w , std::as_const( it.node ) );
    unsigned tag = 0;
    if( f_on ) {                       // covered until received
     tag = 2 * f_id + f_epoch;

@@ -99,6 +99,7 @@ bb-throw-thread     -         an evaluator that throws, every scheme and search
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
+bb-share            -         the hand-offs given to share() of the evaluator
 bb-affinity-thread  -         the affinity, locality and feeds, 1 to 16 workers
 bb-checkpoint       -         a search in segments, and resumed from a file
 bb-domains          -         cliques, subgraphs, QAPLIB, Taillard and UTS
@@ -222,3 +223,4 @@ bb-mpi              mpi       the B&B over MPI on the 0-1 knapsack
 pida-mpi            mpi       parallel IDA* over MPI, every frontier rule
 bb-hub-mpi          mpi       the master, hubs and workers over MPI
 bb-throw-mpi        mpi       an evaluator that throws over MPI, both searches
+bb-share-mpi        mpi       share() of the evaluator never called over MPI

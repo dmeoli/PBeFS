@@ -302,6 +302,7 @@ class MultiQueueBranchAndBound {
    const Selection sel = o.selection;
    auto hd = f_sh.q.handle();
    PendingShare m( f_sh.held , o.pending_batch );
+   const bool hand = o.threads > 1;          // the pushes are hand-offs
    ADS::Backoff backoff;
    std::optional< Item > dive;               // the node of the dive
    std::vector< Item > kids;                 // the children of a node
@@ -361,12 +362,15 @@ class MultiQueueBranchAndBound {
     for( std::size_t j = 0 ; j < kids.size() ; ++j )
      if( j == k )
       dive.emplace( std::move( kids[ j ] ) );
-     else
+     else {
+      if( hand )                       // any worker may pop it
+       detail::bb_share( w , std::as_const( kids[ j ].node ) );
       out.push_back( typename Mq::Entry{
        detail::bb_key( f_a.f_p , kids[ j ].node , kids[ j ].bound ,
                        kids[ j ].depth , sel ) ,
        Held{ std::move( kids[ j ].node ) , kids[ j ].bound ,
              kids[ j ].depth } } );
+      }
     // the children counted and the node processed dropped in one step,
     // before the pushes, so that held never misses a node [see line 16];
     // a net decrease may be kept back [see PendingShare]

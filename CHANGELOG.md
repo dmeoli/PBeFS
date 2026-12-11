@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- share( n ) of the evaluator of a B&B, optional, which the parallel
+  searches call just before they put an open node where another worker
+  may take it, so that an evaluator whose state is expensive to rebuild
+  attaches to the node what the receiver needs: the shared queue, the
+  distributed queues, the MultiQueue and the farm on each child that may
+  go to another worker, the affinity on each node moved to the pool (with
+  lazy children the parent that goes with it), the depth-bounded and the
+  ordered skeletons on each task, the SelfSplit on each node of the split
+  that goes to a worker other than 0; never with one worker, nor in the
+  sequential, the deterministic and the MPI searches. The option
+  share_depth of BasicParallelBBOptions (0, i.e., no call, by default)
+  shares the frames above that depth in the stack stealing and the budget
+  skeletons, and the nodes above it pushed by the work stealing, whose
+  steals come later. The tests bb-share and bb-share-mpi check the calls
+  and that every node evaluated by a worker other than its producer finds
+  an attachment
+
 - OrderedOpenList, a heap of the entries ordered by f, then by the larger
   g, then by the smaller key of an order of the states, given at each push,
   and order_t< D > for the keys of an OrderedDomain: on an OrderedDomain

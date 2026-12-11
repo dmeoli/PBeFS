@@ -6,8 +6,9 @@
  * knows of the position of its nodes and of the nodes it receives while it
  * runs: the feasible values of the children evaluated at once, the
  * selection by locality and the count of the moves, the shared bound, the
- * feed of nodes, and the affinity of the workers [see BBLocality.h and
- * AffinityBranchAndBound.h], on the random trees with ties [see
+ * feed of nodes, the affinity of the workers [see BBLocality.h and
+ * AffinityBranchAndBound.h] and the nodes handed to share( n ) of the
+ * evaluator [see BBEvaluator], on the random trees with ties [see
  * RandomTree.h], the knapsacks and the maximum cliques.
  *
  * \author Donato Meoli \n
@@ -27,6 +28,10 @@
 #include <chrono>
 
 #include <cstdint>
+
+#include <cstring>
+
+#include <memory>
 
 #include <optional>
 
@@ -48,6 +53,8 @@
 
 #include "PBeFS/bnb/BranchAndBoundScheme.h"
 
+#include "PBeFS/bnb/FarmBranchAndBound.h"
+
 #include "PBeFS/bnb/Knapsack.h"
 
 #include "PBeFS/bnb/MaxClique.h"
@@ -62,6 +69,10 @@
 
 #ifdef PBEFS_HAS_FASTFLOW
  #include "ADS/parallel/FastFlowExecutor.h"
+#endif
+
+#ifdef PBEFS_HAS_MPI
+ #include "PBeFS/bnb/MPIHubBranchAndBound.h"
 #endif
 
 /*--------------------------------------------------------------------------*/
@@ -273,6 +284,159 @@ BBSolution< typename P::node_type , bb_value_t< P > > solve_by(
  s.set_feed( f );
  return( s.solve() );
  }
+
+/*--------------------------------------------------------------------------*/
+// what the evaluators of a ShareTree record of the hand-offs [see
+// BBEvaluator]: the calls of share( n ), those that attached something,
+// those made where the evaluator did not stand on the parent of n (or on
+// n), the depth of the deepest node shared plus 1, and, among the nodes
+// evaluated by a worker other than the one that produced them, those that
+// found nothing shared, those that found an attachment, and those whose
+// attachment is the parent of the node
+
+struct ShareLog {
+ std::atomic< std::uint64_t > calls{ 0 };
+ std::atomic< std::uint64_t > first{ 0 };
+ std::atomic< std::uint64_t > astray{ 0 };
+ std::atomic< unsigned > deepest{ 0 };
+ std::atomic< std::uint64_t > foreign{ 0 };
+ std::atomic< std::uint64_t > missed{ 0 };
+ std::atomic< std::uint64_t > seen{ 0 };
+ std::atomic< std::uint64_t > exact{ 0 };
+ };
+
+/*--------------------------------------------------------------------------*/
+// a random tree whose evaluator gives share( n ) if S: each node carries
+// the worker that produced it (the one that branched its parent), the slot
+// that share( n ) fills with the node evaluated last by the evaluator, i.e.,
+// its warm state, and the slot of its parent, through which a child built
+// before or after the parent is shared sees the attachment of the parent;
+// the evaluator gives the children all at once and one at a time
+
+template< bool S >
+struct ShareTree {
+
+ using value_type = long;
+ static constexpr Sense sense = Sense::minimize;
+
+ struct Slot {
+  std::atomic< int > by{ -1 };                // the worker that shared it
+  std::atomic< std::uint64_t > what{ 0 };     // what it attached
+  };
+
+ struct node_type {
+  RandomTree::node_type t{};                  // the node of the tree
+  int producer = -1;                          // the worker that made it
+  std::uint64_t parent = 0;                   // the id of its parent
+  std::shared_ptr< Slot > own{};              // its slot
+  std::shared_ptr< Slot > up{};               // that of its parent
+  };
+
+ struct Cursor {
+  std::vector< BBChild< node_type , long > > kids;
+  std::size_t at = 0;
+  std::optional< BBChild< node_type , long > > next( void ) {
+   if( at == kids.size() )
+    return( std::nullopt );
+   return( std::move( kids[ at++ ] ) );
+   }
+  };
+
+ struct Worker {
+  const ShareTree & s;
+  unsigned id;
+  std::uint64_t last = 0;                     // the node evaluated last
+
+  // the slot holding an attachment: that of n, else that of its parent
+  static const Slot * attached( const node_type & n ) {
+   if( n.own && ( n.own->by.load() >= 0 ) )
+    return( n.own.get() );
+   if( n.up && ( n.up->by.load() >= 0 ) )
+    return( n.up.get() );
+   return( nullptr );
+   }
+
+  BasicEvaluation< long > evaluate( node_type & n ) {
+   if( ( n.producer >= 0 ) && ( unsigned( n.producer ) != id ) ) {
+    ++s.log.foreign;
+    if( const Slot * a = attached( n ) ) {
+     ++s.log.seen;
+     if( a->what.load() == n.parent )
+      ++s.log.exact;
+     }
+    else
+     ++s.log.missed;
+    }
+   last = n.t.id;
+   return( s.t.evaluate( n.t ) );
+   }
+
+  template< class F >
+  void branch( const node_type & n , F && f ) {
+   s.t.branch( n.t , [ & ]( RandomTree::node_type && c , long e ,
+                            auto && ... v ) {
+    node_type m;
+    m.t = c;
+    m.producer = int( id );
+    m.parent = n.t.id;
+    m.own = std::make_shared< Slot >();
+    m.up = n.own;
+    f( std::move( m ) , e , v ... );
+    } );
+   }
+
+  Cursor children( const node_type & n ) {
+   Cursor c;
+   branch( n , [ & ]( node_type && m , long e , auto && ... ) {
+    c.kids.push_back( BBChild< node_type , long >{ std::move( m ) , e ,
+                                                   std::nullopt } );
+    } );
+   return( c );
+   }
+
+  void share( const node_type & n ) requires S {
+   ++s.log.calls;
+   unsigned d = s.log.deepest.load();
+   while( ( n.t.depth + 1 > d ) &&
+          ! s.log.deepest.compare_exchange_weak( d , n.t.depth + 1 ) ) {}
+   int none = -1;
+   if( ! n.own->by.compare_exchange_strong( none , int( id ) ) )
+    return;                             // shared already: nothing to do
+   n.own->what.store( last );
+   ++s.log.first;
+   if( ( last != n.parent ) && ( last != n.t.id ) )
+    ++s.log.astray;
+   }
+  };
+
+ RandomTree t;
+ ShareLog & log;
+
+ node_type root( void ) const {
+  node_type r;
+  r.t = t.root();
+  r.own = std::make_shared< Slot >();
+  return( r );
+  }
+
+ Worker make_worker( unsigned i ) const { return( Worker{ *this , i } ); }
+
+ // the bytes of a node over MPI: those of the node of the tree, which
+ // arrives with no producer and a slot of its own
+ void serialize( const node_type & n , std::vector< char > & out ) const {
+  const char * a = reinterpret_cast< const char * >( & n.t );
+  out.insert( out.end() , a , a + sizeof( n.t ) );
+  }
+
+ node_type deserialize( const char * & in ) const {
+  node_type n;
+  std::memcpy( static_cast< void * >( & n.t ) , in , sizeof( n.t ) );
+  in += sizeof( n.t );
+  n.own = std::make_shared< Slot >();
+  return( n );
+  }
+
+ };  // end( struct( ShareTree ) )
 
 }  // end( namespace )
 
@@ -701,6 +865,168 @@ void test_bb_affinity( const std::string & )
   }
  test_bb_feed< Executor >();
  }
+
+/*--------------------------------------------------------------------------*/
+// the hand-offs given to share( n ) of the evaluator [see BBEvaluator]:
+// with 4 workers every node evaluated by a worker other than the one that
+// produced it finds an attachment (its own, with the children all at once,
+// or that of its parent, with the lazy children and the frames), made where
+// the evaluator stood on the parent in the searches that promise it, and
+// it sees the parent in it; share() is never called with one worker, by the
+// sequential and the deterministic searches, nor with share_depth 0, and
+// with share_depth k only on the nodes above k; the optimum is that of an
+// evaluator without share(), with the same counts in the searches whose
+// counts depend on the nodes alone
+
+void test_bb_share( const std::string & )
+{
+ using Rule = BBRule;
+ std::uint64_t seen = 0;
+ for( const RandomTree & t0 : small_trees() ) {
+  RandomTree t = t0;
+  t.eager = true;
+  const long opt = tree_optimum( t , t.root() );
+  // the search of the given name on the tree, with or without share()
+  const auto solve = [ & ]< bool S >( const std::string & name ,
+                                      const ShareTree< S > & q ,
+                                      const BasicParallelBBOptions< long > &
+                                       o ) {
+   using Q = ShareTree< S >;
+   if( name == "sequential" )
+    return( BranchAndBoundSearch< Q >( q , o ).solve() );
+   if( name == "shared" )
+    return( SharedBranchAndBound< Q >( q , o ).solve() );
+   if( name == "distributed" )
+    return( DistributedBranchAndBound< Q >( q , o ).solve() );
+   if( name == "multiqueue" )
+    return( MultiQueueBranchAndBound< Q >( q , o ).solve() );
+   if( name == "affinity" )
+    return( AffinityBranchAndBound< Q >( q , o ).solve() );
+   if( name == "stealing" )
+    return( StealingBranchAndBound< Q >( q , o ).solve() );
+   if( name == "selfsplit" )
+    return( SelfSplitBranchAndBound< Q >( q , o ).solve() );
+   if( name == "farm" )
+    return( FarmBranchAndBound< Q >( q , o ).solve() );
+   if( name == "deterministic" )
+    return( DeterministicBranchAndBound< Q >( q , o ).solve() );
+   const Rule r = name == "depthbounded" ? Rule::depth_bounded :
+                  name == "ordered" ? Rule::ordered :
+                  name == "budget" ? Rule::budget : Rule::stack_stealing;
+   return( SkeletonBranchAndBound< Q >( q , r , o ).solve() );
+   };
+
+  // a run: the name, its variant (0 eager best-first, 1 lazy, 2 eager
+  // depth-first, 3 eager plunging, 4 the locked pool), share_depth, and
+  // whether the evaluator stands on the parent at each share()
+  struct Run {
+   std::string name;
+   int v;
+   unsigned k;
+   bool stands;
+   };
+  const std::vector< Run > runs = {
+   { "sequential" , 0 , 0 , true } , { "sequential" , 1 , 0 , true } ,
+   { "deterministic" , 0 , 0 , true } ,
+   { "shared" , 0 , 0 , true } , { "shared" , 1 , 0 , false } ,
+   { "shared" , 2 , 0 , true } , { "shared" , 3 , 0 , true } ,
+   { "distributed" , 0 , 0 , true } , { "multiqueue" , 0 , 0 , true } ,
+   { "affinity" , 0 , 0 , false } , { "affinity" , 1 , 0 , false } ,
+   { "affinity" , 4 , 0 , false } , { "affinity" , 5 , 0 , false } ,
+   { "stealing" , 0 , 0 , false } , { "stealing" , 0 , 3 , false } ,
+   { "stealing" , 0 , 100 , false } , { "stealing" , 1 , 0 , false } ,
+   { "stealing" , 1 , 3 , false } , { "stealing" , 1 , 100 , false } ,
+   { "selfsplit" , 0 , 0 , false } , { "farm" , 0 , 0 , true } ,
+   { "depthbounded" , 0 , 0 , true } , { "ordered" , 0 , 0 , true } ,
+   { "stackstealing" , 0 , 0 , true } , { "stackstealing" , 0 , 3 , true } ,
+   { "stackstealing" , 0 , 100 , true } , { "budget" , 0 , 0 , true } ,
+   { "budget" , 0 , 3 , true } , { "budget" , 0 , 100 , true } };
+  for( const Run & r : runs )
+   for( const unsigned p : { 1u , 4u } ) {
+    BasicParallelBBOptions< long > o;
+    o.threads = p;
+    o.lazy_children = ( r.v == 1 ) || ( r.v == 5 );
+    o.selection = r.v == 2 ? Selection::depth_first :
+                  r.v == 3 ? Selection::plunging : Selection::best_first;
+    o.locked_pool = r.v >= 4;
+    o.share_depth = r.k;
+    o.spawn_depth = 3;
+    o.budget = 4;
+    ShareLog log , none;
+    const auto s = solve( r.name , ShareTree< true >{ t , log } , o );
+    const auto b = solve( r.name , ShareTree< false >{ t , none } , o );
+    const std::string tag = r.name + " variant " + std::to_string( r.v ) +
+                            " share_depth " + std::to_string( r.k ) +
+                            " with " + std::to_string( p ) +
+                            " workers, tree of seed " +
+                            std::to_string( t.seed );
+    check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+           ( b.status == BBStatus::optimal ) && ( b.value == opt ) ,
+           "share(): the optimum of " + tag );
+    const bool by_nodes = ( p == 1 ) || ( r.name == "deterministic" );
+    check( ( ! by_nodes ) ||
+           ( ( s.stats.evaluated == b.stats.evaluated ) &&
+             ( s.stats.generated == b.stats.generated ) ) ,
+           "share(): the counts of " + tag );
+    const bool never = ( p == 1 ) || ( r.name == "sequential" ) ||
+                       ( r.name == "deterministic" ) ||
+                       ( ( ( r.name == "stealing" ) ||
+                           ( r.name == "stackstealing" ) ||
+                           ( r.name == "budget" ) ) && ( r.k == 0 ) );
+    check( ( ! never ) || ( log.calls.load() == 0 ) ,
+           "share(): no call in " + tag );
+    if( never )
+     continue;
+    // the SelfSplit hands nodes off only if its sampling leaves some to
+    // the workers other than 0
+    bool split = r.name != "selfsplit";
+    for( std::size_t i = 1 ; i < s.stats.evaluated_by.size() ; ++i )
+     split = split || ( s.stats.evaluated_by[ i ] > 0 );
+    check( ( ! split ) || ( log.calls.load() > 0 ) ,
+           "share(): some calls in " + tag );
+    check( ( r.k == 0 ) || ( r.k == 100 ) ||
+           ( log.deepest.load() <= r.k ) ,
+           "share(): only above share_depth in " + tag );
+    check( ( r.k == 3 ) || ( log.missed.load() == 0 ) ,
+           "share(): every hand-off shared in " + tag + " (" +
+           std::to_string( log.missed.load() ) + " of " +
+           std::to_string( log.foreign.load() ) + " missed)" );
+    check( ( ! r.stands ) || ( ( log.astray.load() == 0 ) &&
+                               ( log.exact.load() == log.seen.load() ) ) ,
+           "share(): made on the parent, and the parent seen, in " + tag );
+    seen += log.seen.load();
+    }
+  }
+ check( seen > 0 , "share(): some attachments seen by the workers that take "
+        "the nodes (" + std::to_string( seen ) + ")" );
+ }
+
+/*--------------------------------------------------------------------------*/
+// share( n ) over MPI, by the search with the master alone and by the hubs:
+// never called, the nodes crossing the processes as bytes
+
+#ifdef PBEFS_HAS_MPI
+void test_bb_share_mpi( const std::string & )
+{
+ for( const RandomTree & t0 : small_trees() ) {
+  RandomTree t = t0;
+  t.eager = true;
+  const long opt = tree_optimum( t , t.root() );
+  ShareLog log;
+  const ShareTree< true > q{ t , log };
+  BasicParallelBBOptions< long > o;
+  const auto s = MPIBranchAndBoundSearch< ShareTree< true > >( q , o )
+                  .solve();
+  const auto h = MPIHubBranchAndBoundSearch< ShareTree< true > >( q , o )
+                  .solve();
+  check( ( s.status == BBStatus::optimal ) && ( s.value == opt ) &&
+         ( h.status == BBStatus::optimal ) && ( h.value == opt ) &&
+         ( log.calls.load() == 0 ) ,
+         "share() over MPI: the optimum and no call, tree of seed " +
+         std::to_string( t.seed ) );
+  }
+ }
+#endif
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- THE CASES OF THE TESTER ------------------------*/

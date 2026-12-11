@@ -382,6 +382,10 @@ class StealingBranchAndBound {
                                     return( s );
                                     } , [ & ]( std::shared_ptr< Parent > & pa ,
                                                Node && c , Value cb ) {
+                                    detail::bb_share_lazy( w , pa ,
+                                     std::as_const( c ) ,
+                                     shallow( pa->depth +
+                                              ( pa->keep ? 0 : 1 ) ) );
                                     push_lazy( pa , std::move( c ) , cb );
                                     } , o , f_st , f_fr , obs , f_id );
      f_up.reset();
@@ -424,12 +428,24 @@ class StealingBranchAndBound {
       f_dive.emplace( std::move( v_kids[ j ] ) );
       f_dive_t = std::move( kt );
       }
-     else
+     else {
+      if( shallow( v_kids[ j ].depth ) )
+       detail::bb_share( w , std::as_const( v_kids[ j ].node ) );
       push( std::move( v_kids[ j ] ) , std::move( kt ) );
+      }
      }
 
     report( read , period );
     }
+   }
+
+  // true if a node of depth d pushed in the queue of the worker is shared
+  // [see BBEvaluator]: a thief may take it later, when the worker no
+  // longer stands where it produced it, so only the nodes above
+  // share_depth are, and none with one worker
+  [[nodiscard]] bool shallow( unsigned d ) const noexcept {
+   return( ( f_a.f_options.threads > 1 ) &&
+           ( d < f_a.f_options.share_depth ) );
    }
 
   // for on_bound, the slot set to the least bound of the nodes of the

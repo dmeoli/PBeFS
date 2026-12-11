@@ -337,6 +337,7 @@ class FarmBranchAndBound {
    const auto improve = [ & ]( Value v , const Node & n ) {
     return( f_sh.inc.template improve< P >( v , n , o ) );
     };
+   const bool hand = o.threads > 1;          // the children are hand-offs
    for( Item & first : t->nodes ) {
     std::optional< Item > it( std::move( first ) );
     while( it ) {                  // the node, then the child that dives
@@ -355,10 +356,15 @@ class FarmBranchAndBound {
      for( std::size_t j = 0 ; j < v_kids.size() ; ++j )
       if( j == k )
        it.emplace( std::move( v_kids[ j ] ) );
-      else
+      else {
+       if( hand )               // the master may send it to any worker
+        detail::bb_share( *f_w , std::as_const( v_kids[ j ].node ) );
        t->kids.push_back( std::move( v_kids[ j ] ) );
+       }
      if( it && o.node_limit &&
          ( f_sh.evaluated.load() >= o.node_limit ) ) {
+      if( hand )
+       detail::bb_share( *f_w , std::as_const( it->node ) );
       t->kids.push_back( std::move( *it ) );     // the dive stops here
       it.reset();
       }

@@ -54,14 +54,15 @@
  *     test bb-ivm-thread | bb-ivm-openmp | bb-ivm-fastflow
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
  *     test bb-modes | bb-race | bb-checkpoint | bb-domains
- *     test bb-local | bb-affinity-thread | bb-affinity-openmp
- *     test bb-affinity-fastflow
+ *     test bb-local | bb-share | bb-affinity-thread
+ *     test bb-affinity-openmp | bb-affinity-fastflow
  *     test moa | moa-thread | moa-openmp | moa-fastflow
  *     test oversub-thread | oversub-openmp | oversub-fastflow
  *     test sym-bfs | sym-dijkstra | sym-astar | sym-sas | sym-pdb
  *     test sym-variants | sym-topk
  *     test sym-par-thread | sym-par-openmp | sym-par-fastflow (Sylvan)
- *     test mpi | bb-mpi | pida-mpi | bb-hub-mpi | bb-throw-mpi (under mpiexec)
+ *     test mpi | bb-mpi | pida-mpi | bb-hub-mpi | bb-throw-mpi
+ *     test bb-share-mpi (under mpiexec)
  *     test registry <tests.txt>
  *
  * The cases are listed in test/tests.txt, which CMake and the makefile
@@ -138,11 +139,13 @@ void test_bb_incremental_thread( const std::string & );
 #ifdef PBEFS_HAS_MPI
  void test_bb_hub_mpi( const std::string & );
  void test_bb_throw_mpi( const std::string & );
+ void test_bb_share_mpi( const std::string & );
 #endif
 
 // the values of the children, the locality, the shared bound, the feeds
 // and the affinity of the B&B [see bnbloc.cpp]
 void test_bb_local( const std::string & );
+void test_bb_share( const std::string & );
 void test_bb_affinity_thread( const std::string & );
 #ifdef PBEFS_HAS_OPENMP
  void test_bb_affinity_openmp( const std::string & );
@@ -291,6 +294,7 @@ static const std::vector< Case > cases = {
  { "bb-modes" , "-" , test_bb_modes } ,
  { "bb-race" , "-" , test_bb_race } ,
  { "bb-local" , "-" , test_bb_local } ,
+ { "bb-share" , "-" , test_bb_share } ,
  { "bb-affinity-thread" , "-" , test_bb_affinity_thread } ,
  { "bb-checkpoint" , "-" , test_bb_checkpoint } ,
  { "bb-domains" , "-" , test_bb_domains } ,
@@ -413,6 +417,7 @@ static const std::vector< Case > cases = {
   { "pida-mpi" , "mpi" , test_pida_mpi } ,
   { "bb-hub-mpi" , "mpi" , test_bb_hub_mpi } ,
   { "bb-throw-mpi" , "mpi" , test_bb_throw_mpi } ,
+  { "bb-share-mpi" , "mpi" , test_bb_share_mpi } ,
  #endif
  };
 

@@ -470,6 +470,24 @@ class SkeletonBranchAndBound {
    return( t );
    }
 
+  // true if a node may be handed to another worker: with more than one
+  // worker
+  [[nodiscard]] bool hand( void ) const noexcept {
+   return( f_sh.p > 1 );
+   }
+
+  // the node of a task that another worker may take given to share( n )
+  // of the evaluator [see BBEvaluator]; none for a path, which the worker
+  // that takes it rebuilds
+  void share( const Task & t ) {
+   if constexpr( detail::bb_shares< W , Node > ) {
+    if( t.node && hand() )
+     detail::bb_share( f_w , *t.node );
+    }
+   else
+    ( void ) t;
+   }
+
   // spawns a task in the pool of the worker
   void spawn( Task && t ) {
    f_sh.pending.fetch_add( 1 , std::memory_order_acq_rel );
@@ -563,12 +581,18 @@ class SkeletonBranchAndBound {
    ++f_st.branched;
    detail::bb_cutoff< P >( f_w , inc() , o );
    Frame & f = v_stack.emplace_back( std::move( n ) , *b , depth , kind );
+   if( ( ( f_a.f_rule == BBRule::stack_stealing ) ||
+         ( f_a.f_rule == BBRule::budget ) ) && ( depth < o.share_depth ) &&
+       hand() )   // before its children are built
+    detail::bb_share( f_w , std::as_const( f.node ) );
    f.cur.emplace( detail::bb_children< P >( f_w , std::as_const( f.node ) ) );
    if( ( f_a.f_rule == BBRule::depth_bounded ) &&
        ( depth < o.spawn_depth ) ) {
     const std::size_t j = v_stack.size() - 1;
-    while( std::optional< Task > s = take( j ) )
+    while( std::optional< Task > s = take( j ) ) {
+     share( *s );
      spawn( std::move( *s ) );
+     }
     if( ! f.any )
      f_fr.add( std::move( f.node ) , f.bound , f.depth , f.kind , false );
     else
@@ -831,6 +855,7 @@ class SkeletonBranchAndBound {
      if( d >= o.spawn_depth ) {
       all.push_back( task_of( std::move( c->node ) , *cb , d ,
                               v_stack.size() - 1 , k ) );
+      share( all.back() );
       prio.push_back( dk );
       continue;
       }

@@ -129,8 +129,9 @@
  * affinity, which --locked-pool 1 puts back under one lock, and
  * --steal-group the groups of victims of stealing (the cores of a socket,
  * with PBEFS_PIN) [see BasicParallelBBOptions]. With --executor once, the
- * threads of --threads are started once, before the first run, and lent to
- * every search of the scheme, so that the column seconds does not hold
+ * threads of --threads (of --race, if it has more settings) are started
+ * once, before the first run, and lent to every search of the scheme and
+ * to its racers, so that the column seconds does not hold
  * their start, which is printed on stderr instead as one line
  * start,<runtime>,<threads>,<seconds>. In the column
  * algo, SelfSplit with --share 1 is selfsplit-shared, and with --dive 0
@@ -628,8 +629,9 @@ static void print( const std::string & instance , const S & s )
 
 #ifndef PBEFS_BENCH_MPI
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// with --executor once, the Executor E of --threads threads lent to every
-// search, built at the first call and its threads started by an empty
+// with --executor once, the Executor E of --threads threads (or of as many
+// as the settings of --race, if more) lent to every search and race, built
+// at the first call and its threads started by an empty
 // run, the seconds of both printed on stderr as "start,<runtime>,<p>,<s>";
 // nullptr with --executor search, each search then building its own
 
@@ -641,8 +643,11 @@ static E * lent( void )
  if( opt[ "executor" ] != "once" )
   throw( std::invalid_argument( "--executor wants search or once" ) );
  static const std::unique_ptr< E > ex = [] {
-  const unsigned p = std::max( 1u , unsigned( std::stoul(
-                                               opt[ "threads" ] ) ) );
+  unsigned p = std::max( 1u , unsigned( std::stoul( opt[ "threads" ] ) ) );
+  if( ! opt[ "race" ].empty() )
+   p = std::max( p , unsigned( 1 + std::count( opt[ "race" ].begin() ,
+                                               opt[ "race" ].end() ,
+                                               ',' ) ) );
   Stopwatch c;
   auto e = std::make_unique< E >( p );
   e->run( p , []( std::size_t ) {} );

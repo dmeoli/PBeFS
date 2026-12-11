@@ -30,6 +30,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <array>
 
 #include <optional>
@@ -132,9 +134,12 @@ namespace detail {
 /// atomic with no lock [see MultiQueueValue], and for a feed given to a race
 /// or to a scheme other than sequential, shared and affinity; the observer,
 /// if given, is that of the search of the scheme [see SearchObserver.h];
-/// the executor, if given, runs the workers of the search of the scheme,
-/// after the race too [see set_executor() of the searches], so that a
-/// caller that runs many searches starts its threads once
+/// the executor, if given, runs the racers and the workers of the search
+/// of the scheme after the race [see set_executor() of the searches], so
+/// that a caller that runs many searches starts its threads once; it must
+/// have as many threads as the workers of the scheme (none for
+/// sequential) and as the settings of the race, or the call throws
+/// std::invalid_argument
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
@@ -156,6 +161,11 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
   throw( std::invalid_argument( "parallel_branch_and_bound: a feed is "
                                 "taken only by the schemes sequential, "
                                 "shared and affinity, with no race" ) );
+ std::size_t p = ( s == BBScheme::sequential ) ? 0 :
+                 std::size_t( o.threads ? o.threads : 1 );
+ if( ! o.race.empty() && ( o.mode != BBMode::enumerate ) )
+  p = std::max( p , o.race.size() );
+ detail::bb_check_executor( ex , p , "parallel_branch_and_bound" );
  if( ! o.race.empty() )
   return( racing_branch_and_bound< P , Executor >( problem , o ,
           [ s , ex ]( const P & q , const auto & ro , auto && starts ) {
@@ -164,7 +174,7 @@ template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
            return( parallel_branch_and_bound< P , Executor , NullObserver >(
                     q , s , x , std::move( starts ) , nullptr , nullptr ,
                     ex ) );
-           } , std::move( seeds ) ) );
+           } , std::move( seeds ) , ex ) );
  const auto solve = [ & ]( auto && b ) {
   if constexpr( requires { b.set_feed( feed ); } )
    b.set_feed( feed );

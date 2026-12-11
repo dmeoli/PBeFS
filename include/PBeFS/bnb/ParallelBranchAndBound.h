@@ -108,6 +108,10 @@
 
 #include <random>
 
+#include <stdexcept>
+
+#include <string>
+
 #include <type_traits>
 
 #include "PBeFS/bnb/BranchAndBound.h"
@@ -238,6 +242,20 @@ struct bb_lock_free : std::false_type {};
 template< class V >
 struct bb_lock_free< V , true >
  : std::bool_constant< std::atomic< V >::is_always_lock_free > {};
+
+/// throws std::invalid_argument, naming who, if the Executor ex is given
+/// and has fewer threads than the p workers that a search runs on it at
+/// once (with no Executor, the search builds one of p threads)
+template< ADS::WorkerExecutor Executor >
+void bb_check_executor( const Executor * ex , std::size_t p ,
+                        const char * who ) {
+ if( ex && ( ex->concurrency() < p ) )
+  throw( std::invalid_argument( std::string( who ) + ": the Executor has " +
+                                std::to_string( ex->concurrency() ) +
+                                " threads, fewer than the " +
+                                std::to_string( p ) + " workers of the "
+                                "search" ) );
+ }
 
 }  // end( namespace detail )
 

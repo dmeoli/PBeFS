@@ -97,6 +97,7 @@ bb-skel-thread      -         the four skeletons, by nodes and by paths
 bb-ivm-thread       -         the work stealing of intervals of leaves
 bb-throw-thread     -         an evaluator that throws, every scheme and search
 bb-abort-thread     -         a failed evaluation stops every scheme and search
+bb-executor-thread  -         one Executor lent to races and incremental B&Bs
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
@@ -116,6 +117,7 @@ bb-skel-openmp      openmp    the skeletons on OpenMP
 bb-ivm-openmp       openmp    the work stealing of intervals on OpenMP
 bb-throw-openmp     openmp    an evaluator that throws on OpenMP
 bb-abort-openmp     openmp    a failed evaluation stops them on OpenMP
+bb-executor-openmp  openmp    one Executor lent to races and more on OpenMP
 bb-farm-openmp      openmp    the master-worker farm on OpenMP
 bb-affinity-openmp  openmp    the affinity, locality and feeds on OpenMP
 bb-inc-openmp       openmp    the incremental B&B on OpenMP
@@ -129,6 +131,7 @@ bb-skel-fastflow    fastflow  the skeletons on FastFlow
 bb-ivm-fastflow     fastflow  the work stealing of intervals on FastFlow
 bb-throw-fastflow   fastflow  an evaluator that throws on FastFlow
 bb-abort-fastflow   fastflow  a failed evaluation stops them on FastFlow
+bb-executor-fastflow fastflow one Executor lent to races and more on FastFlow
 bb-affinity-fastflow fastflow the affinity, locality and feeds on FastFlow
 bb-inc-fastflow     fastflow  the incremental B&B on FastFlow
 

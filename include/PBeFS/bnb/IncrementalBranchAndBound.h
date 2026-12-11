@@ -233,8 +233,10 @@ class IncrementalBranchAndBound {
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
- /// sets the Executor that runs the workers of the repair, which must
- /// outlive the object; without it, a repair on several workers builds one
+ /// sets the Executor that runs the workers of the repair and those of
+ /// the searches (and of their race), which must outlive the object and
+ /// have as many threads as they [see parallel_branch_and_bound()];
+ /// without it, a repair or a search on several workers builds one
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
@@ -347,7 +349,7 @@ class IncrementalBranchAndBound {
   try {
    sol = parallel_branch_and_bound< P , Executor , Observer >(
           f_p , f_scheme , o , std::move( seeds ) , nullptr ,
-          & f_obs.get( "IncrementalBranchAndBound" ) );
+          & f_obs.get( "IncrementalBranchAndBound" ) , f_ex );
    }
   catch( ... ) {                      // the tree is lost: from the root
    f_solved = false;

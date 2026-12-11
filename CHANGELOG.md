@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the Executor of parallel_branch_and_bound() runs also the racers of a
+  race, which racing_branch_and_bound() takes as its last argument, and
+  IncrementalBranchAndBound passes the Executor of set_executor() to its
+  searches, so that its repairs, races and searches share one set of
+  threads; an Executor with fewer threads than the workers of the scheme
+  or than the settings of the race is refused with std::invalid_argument
+  before any search starts, and without one nothing changes.
+  BranchAndBoundBench with --executor once builds its Executor with as
+  many threads as the settings of --race, if more. The test bb-executor
+  lends one Executor to 100 searches and races and to 100 incremental
+  solves, and checks them against searches on threads of their own
+
 - the flag error and the code error_code of BasicEvaluation, by which an
   evaluation fails without an exception: every B&B search (the sequential
   one, the named schemes, the farm, the race, the checkpoints, the

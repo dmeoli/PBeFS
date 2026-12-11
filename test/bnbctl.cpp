@@ -4,7 +4,8 @@
 /** @file
  * The cases of the tester of PBeFS for the control of a Branch-and-Bound
  * (B&B) while it runs: the stop of every search at a failed evaluation
- * [see BasicEvaluation::error], on the knapsacks.
+ * [see BasicEvaluation::error] and the Executor lent to the races and to
+ * the incremental B&B, on the knapsacks.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -33,6 +34,10 @@
 #include <mutex>
 
 #include <optional>
+
+#include <random>
+
+#include <stdexcept>
 
 #include <string>
 
@@ -393,6 +398,121 @@ void test_bb_abort( const std::string & )
   }
  }
 
+/*--------------------------------------------------------------------------*/
+// one Executor of 4 threads lent to 100 searches with and without a race
+// and to 100 solves of two incremental B&Bs: each gives the value of the
+// same search on threads of its own, and with the deterministic scheme and
+// no race also its counts, its bound and its node; an Executor with fewer
+// threads than the workers or than the racers is refused
+
+template< class Executor >
+void test_bb_executor( const std::string & )
+{
+ const std::string ex = executor_name< Executor >();
+ constexpr unsigned p = 4;
+ Executor lent( p );
+ Knapsack kp = Knapsack::random( 2 , 30 , 1000 , 202 );
+ kp.explicit_children = true;
+ ParallelBBOptions o;
+ o.threads = p;
+ ParallelBBOptions r = o;
+ r.race.resize( 3 );
+ r.race[ 1 ].selection = Selection::depth_first;
+ r.race[ 2 ].selection = Selection::plunging;
+ r.race_nodes = 20;
+ const auto same_run = [ & ]( const auto & a , const auto & b , bool all ,
+                              bool opt = true ) {
+  bool ok = ( a.status == BBStatus::optimal ) &&
+            ( b.status == BBStatus::optimal ) && ( a.value == b.value ) &&
+            ( ( ! opt ) || ( long( a.value ) == kp.optimum() ) );
+  if( all )
+   ok = ok && ( a.bound == b.bound ) &&
+        ( a.stats.evaluated == b.stats.evaluated ) &&
+        ( a.stats.branched == b.stats.branched ) &&
+        ( a.stats.generated == b.stats.generated ) && a.node && b.node &&
+        same( *a.node , *b.node );
+  return( ok );
+  };
+
+ // the searches, a race every other 6
+ const BBScheme schemes[] = { BBScheme::deterministic , BBScheme::shared ,
+                              BBScheme::selfsplit , BBScheme::stealing ,
+                              BBScheme::budget , BBScheme::affinity };
+ int bad = 0;
+ for( int i = 0 ; i < 100 ; ++i ) {
+  const BBScheme s = schemes[ i % 6 ];
+  const bool race = ( i / 6 ) % 2 == 1;
+  const ParallelBBOptions & so = race ? r : o;
+  const auto a = parallel_branch_and_bound< Knapsack , Executor ,
+                                            NullObserver >(
+                  kp , s , so , std::nullopt , nullptr , nullptr , & lent );
+  const auto b = parallel_branch_and_bound< Knapsack , Executor >( kp , s ,
+                                                                    so );
+  bad += ! same_run( a , b , ( s == BBScheme::deterministic ) && ! race );
+  }
+ check( bad == 0 , "100 searches and races on one lent Executor of 4 "
+                   "threads, as on their own, " + ex );
+
+ // the incremental B&Bs, after random changes of the knapsack
+ for( const bool race : { false , true } ) {
+  const BBScheme s = race ? BBScheme::shared : BBScheme::deterministic;
+  IncrementalBranchAndBound< Knapsack , Executor > h( kp , race ? r : o ,
+                                                      s );
+  IncrementalBranchAndBound< Knapsack , Executor > g( kp , race ? r : o ,
+                                                      s );
+  h.set_executor( lent );
+  std::mt19937_64 gen( 7 );
+  bad = 0;
+  for( int i = 0 ; i < 50 ; ++i ) {
+   if( i > 0 )
+    for( const auto & e : kp.random_changes( gen , 2 ) ) {
+     h.on( e );
+     g.on( e );
+     }
+   bad += ! same_run( h.solve() , g.solve() , ! race , race );
+   }
+  check( bad == 0 , std::string( "50 incremental solves by " ) +
+                    ( race ? "a race and shared" : "deterministic" ) +
+                    " on one lent Executor, as on their own, " + ex );
+  }
+
+ // the Executors too small
+ Executor small( 2 );
+ const auto refused = [ & ]( BBScheme s , const ParallelBBOptions & so ) {
+  try {
+   ( void ) parallel_branch_and_bound< Knapsack , Executor , NullObserver >(
+             kp , s , so , std::nullopt , nullptr , nullptr , & small );
+   }
+  catch( const std::invalid_argument & ) {
+   return( true );
+   }
+  return( false );
+  };
+ ParallelBBOptions r2 = r;
+ r2.threads = 2;
+ IncrementalBranchAndBound< Knapsack , Executor > h( kp , o ,
+                                                     BBScheme::shared );
+ h.set_executor( small );
+ bool inc = false;
+ try {
+  ( void ) h.solve();
+  }
+ catch( const std::invalid_argument & ) {
+  inc = true;
+  }
+ check( refused( BBScheme::shared , o ) &&
+        refused( BBScheme::shared , r2 ) &&
+        refused( BBScheme::sequential , r2 ) &&
+        ! refused( BBScheme::sequential , o ) &&
+        ! refused( BBScheme::deterministic , [ & ] {
+          ParallelBBOptions x = o;
+          x.threads = 2;
+          return( x );
+          }() ) && inc ,
+        "an Executor of 2 threads refused for 4 workers and for a race of "
+        "3, also in the incremental B&B, " + ex );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the searches over MPI: the evaluation of the last rank fails at its call
 // k, and every process returns BBStatus::aborted with that failure
@@ -459,14 +579,23 @@ void test_bb_abort_mpi( const std::string & )
 void test_bb_abort_thread( const std::string & d ) {
  test_bb_abort< ADS::ThreadPool >( d ); }
 
+void test_bb_executor_thread( const std::string & d ) {
+ test_bb_executor< ADS::ThreadPool >( d ); }
+
 #ifdef PBEFS_HAS_OPENMP
 void test_bb_abort_openmp( const std::string & d ) {
  test_bb_abort< ADS::OpenMPExecutor >( d ); }
+
+void test_bb_executor_openmp( const std::string & d ) {
+ test_bb_executor< ADS::OpenMPExecutor >( d ); }
 #endif
 
 #ifdef PBEFS_HAS_FASTFLOW
 void test_bb_abort_fastflow( const std::string & d ) {
  test_bb_abort< ADS::FastFlowExecutor >( d ); }
+
+void test_bb_executor_fastflow( const std::string & d ) {
+ test_bb_executor< ADS::FastFlowExecutor >( d ); }
 #endif
 
 /*--------------------------------------------------------------------------*/

@@ -2511,7 +2511,16 @@ that path, and therefore the expansions of the search, in their order, are
 those without the budget. A `WorkerDomain` takes in its variant the index $w$
 of the worker that expands $s$: 0 in the sequential searches, and in $[0, p)$
 in a search of $p$ workers, two calls with the same index never overlapping, so
-that the domain can keep a scratch space per worker. `AStar`, `BatchAStar`,
+that the domain can keep a scratch space per worker. Also, no state is expanded
+by two workers at once in `AStar`, `BatchAStar` (whose batch holds each node
+once) and `FarmAStar`, whose master, since the next release, puts aside a node
+reopened by a cheaper path while its expansion is out at a worker, and sends
+it again only when that task is back; and neither in `HDAStar` when `outsource`
+is 0 and the distribution gives each state one owner, since only the owner of a
+state expands it. With `outsource` above 0 the owner may expand again, reached
+by a cheaper path, a node that it has lent and that the borrower is still
+expanding, and the other parallel searches make no such promise; a domain that
+keeps data per state must then protect it. `AStar`, `BatchAStar`,
 `HDAStar`, SafePBNF, SPA$^*$, TDS, PA*SE and the parallel greedy searches pass
 it, and so do the farm, MQA$^*$, PSDD and BFPSDD since the next release; a
 domain with both variants and also the joint one, a `WorkerBudgetDomain`, gets

@@ -25,6 +25,12 @@
 
 #include <array>
 
+#include <chrono>
+
+#include <memory>
+
+#include <thread>
+
 #include "test.h"
 
 #include "PBeFS/astar/AStarScheme.h"
@@ -344,6 +350,73 @@ class TwoPaths {
  double f_delta;                                ///< the saving of 2
 
  };  // end( class( TwoPaths ) )
+
+/// a layered DAG whose expansions are slow, of a time that changes from
+/// state to state, so that the tasks of a farm come back out of order and
+/// a node is reached by a cheaper path while it is being expanded: the
+/// root 0, L layers of W states, each leading to every state of the next
+/// one at a cost in [ 1 , 40 ], and the goal 1 + L W; h = 0. An expansion
+/// of a state that another one is still expanding is counted in overlaps
+
+class SlowDag {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = int;
+
+ SlowDag( unsigned layers , unsigned width , std::uint64_t seed )
+  : f_l( layers ) , f_w( width ) , f_c( ( layers + 1 ) * width * width ) ,
+    f_busy( new std::atomic< bool >[ 2 + layers * width ]() ) {
+  std::uint64_t x = seed * 0x9E3779B97F4A7C15ull + 1;
+  for( int & c : f_c ) {
+   x ^= x << 13;
+   x ^= x >> 7;
+   x ^= x << 17;
+   c = 1 + int( ( x >> 11 ) % 40 );
+   }
+  }
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] state_type goal( void ) const { return( 1 + f_l * f_w ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const { return( s == goal() ); }
+
+ [[nodiscard]] int heuristic( state_type ) const { return( 0 ); }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  if( f_busy[ s ].exchange( true ) )
+   ++overlaps;
+  std::this_thread::sleep_for( std::chrono::microseconds(
+                                50 + ( s * 7919 ) % 900 ) );
+  const unsigned l = s == 0 ? 0 : 1 + ( s - 1 ) / f_w;
+  const unsigned i = s == 0 ? 0 : ( s - 1 ) % f_w;
+  if( l < f_l )
+   for( unsigned j = 0 ; j < f_w ; ++j )
+    f( state_type( 1 + l * f_w + j ) , f_c[ ( l * f_w + i ) * f_w + j ] ,
+       0 );
+  else
+   if( l == f_l )
+    f( goal() , 1 , 0 );
+  f_busy[ s ].store( false );
+  }
+
+ mutable std::atomic< std::uint64_t > overlaps{ 0 };   ///< at once
+
+ private:
+
+ unsigned f_l;                                  ///< the layers
+ unsigned f_w;                                  ///< their width
+ std::vector< int > f_c;                        ///< the costs of the edges
+ std::unique_ptr< std::atomic< bool >[] > f_busy;  ///< being expanded
+
+ };  // end( class( SlowDag ) )
 
 /// the optimal costs g* of the states of d and the canonical path: the
 /// parent of each state is its predecessor of least index along which g*
@@ -1111,6 +1184,28 @@ void test_exhaustive( const std::string & )
    }
   check( same == 1000 , "one Executor of 4 threads for 1000 batch A*, "
          "the same searches as without it" );
+  }
+
+ // no state expanded by two workers at once: the farm, whose tasks come
+ // back out of order, puts aside a node reopened while it is out; HDA*
+ // without lending and the batches on an Executor never have it
+ {
+  for( std::uint64_t seed = 1 ; seed <= 4 ; ++seed ) {
+   const int opt = int( astar( SlowDag( 8 , 16 , seed ) ).cost );
+   ParallelOptions o;
+   o.threads = 9;
+   o.batch = 1;
+   for( AStarScheme s : { AStarScheme::farm , AStarScheme::hda ,
+                          AStarScheme::batch } ) {
+    const SlowDag d( 8 , 16 , seed );
+    const auto r = run_astar_scheme( s , d , o );
+    check( r.solved() && ( r.cost == opt ) && ( d.overlaps == 0 ) ,
+           std::string( astar_scheme_name( s ) ) + " on 9 threads, " +
+           std::to_string( d.overlaps ) + " states expanded by two workers "
+           "at once, " + std::to_string( r.stats.reexpanded ) +
+           " reexpansions, seed " + std::to_string( seed ) );
+    }
+   }
   }
 
  // the tolerance of the real costs: the path cheaper by 1e-10 is a tie by

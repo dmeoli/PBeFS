@@ -2180,6 +2180,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the asynchronous FarmAStar could send a worker a node whose expansion
+  was still out at another one, when a cheaper path reopened it meanwhile,
+  so that a Domain with data per state needed a lock of its own: the
+  master now puts such a node aside until its task comes back. The
+  contract of WorkerDomain states which searches never expand a state in
+  two workers at once (AStar, BatchAStar, FarmAStar, and HDAStar without
+  outsource and with one owner per state), and the test exhaustive checks
+  it on a domain that counts the overlapping expansions
 - the exhaustive AStar with goal_at_generation compared a goal with the
   g of the node of the best goal after writing the cheaper g into that
   node, so that a cheaper path to the goal already recorded (e.g., to a

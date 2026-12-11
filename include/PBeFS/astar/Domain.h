@@ -831,7 +831,17 @@ concept BudgetDomain = Domain< D > &&
  * for_each_successor() of Domain does, w being the index of the worker
  * that expands s, 0 in a sequential search and in [ 0 , p ) in a search of
  * p workers, so that the Domain can keep a scratch space per worker. Two
- * calls with the same index never overlap in time. */
+ * calls with the same index never overlap in time. No state is expanded
+ * by two workers at once, i.e., two calls of for_each_successor() (of any
+ * variant) on the same state never overlap, in AStar, BatchAStar (whose
+ * batch holds each node once) and FarmAStar (whose master puts aside a
+ * node reopened while its expansion is out, until its task comes back),
+ * and in HDAStar with HDAOptions::outsource 0 and a distribution that
+ * gives each state one owner (not one with per_worker), since only the
+ * owner of a state expands it; with outsource above 0 the owner may expand
+ * again, reached by a cheaper path, a node that it has lent and that the
+ * borrower is still expanding. The other parallel searches make no such
+ * promise, and a Domain that keeps data per state must protect it. */
 
 template< class D >
 concept WorkerDomain = Domain< D > &&

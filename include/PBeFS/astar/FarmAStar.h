@@ -42,7 +42,10 @@
  * the generation costs much more than the bookkeeping of line 8, which the
  * master does alone. The weight, the duplicate dropping and the anytime
  * search change the tests of lines 5, 8, 10 and 12 and the reopening of
- * INSERT as in HDAStar [see HDAStar.h and Weight.h].
+ * INSERT as in HDAStar [see HDAStar.h and Weight.h]. A node of a task
+ * that is out may be reopened at line 8 by a cheaper path; DISPATCH then
+ * puts it aside, without sending it, until its task comes back, so that
+ * no state is expanded by two workers at once [see WorkerDomain].
  *
  * With SearchOptions::tie_gap_abs, tie_gap_rel or upper_bound off their
  * defaults the termination is exhaustive, as in AStar [see TieGapLimit]:
@@ -98,6 +101,8 @@
 #include <tuple>
 
 #include <type_traits>
+
+#include <unordered_set>
 
 #include <vector>
 
@@ -336,6 +341,8 @@ class FarmAStar {
     }
    else
     insert_all( t );
+   if( f_track )
+    release( t );
    if( f_a.f_options.node_limit &&
        ( f_pool.size() >= f_a.f_options.node_limit ) )
     f_limit_hit = true;
@@ -421,6 +428,8 @@ class FarmAStar {
       t->goals = 0;
       }
      t->nodes.push_back( n );
+     if( f_track )
+      f_flight.insert( n );
      t->ops.push_back( n->op );
      t->gs.push_back( n->g );
      t->budgets.push_back( f_lim.budget( n->g ) );
@@ -458,13 +467,37 @@ class FarmAStar {
     }
    }
 
-  // the best node of OPEN that has_work() finds, removed, or nullptr
+  // the best node of OPEN that has_work() finds, removed, or nullptr; a
+  // node whose expansion is still out at a worker (reopened by a cheaper
+  // path meanwhile) is put aside until its task comes back
   NodeT * next( void ) {
-   if( ! has_work() )
-    return( nullptr );
-   NodeT * n = f_open.pop().node;
-   f_obs.on_open_pop( 0u , f_open.size() );
-   return( n );
+   while( has_work() ) {
+    NodeT * n = f_open.pop().node;
+    f_obs.on_open_pop( 0u , f_open.size() );
+    if( f_track && n->expanded && f_flight.contains( n ) ) {
+     v_deferred.push_back( n );
+     continue;
+     }
+    return( n );
+    }
+   return( nullptr );
+   }
+
+  // the nodes of t no longer out, and the nodes put aside for them back
+  // in OPEN, unless closed since
+  void release( const Task * t ) {
+   for( const NodeT * n : t->nodes )
+    f_flight.erase( n );
+   std::size_t k = 0;
+   for( NodeT * n : v_deferred )
+    if( f_flight.contains( n ) )
+     v_deferred[ k++ ] = n;
+    else
+     if( ! n->closed ) {
+      f_open.push( n , n->g , f_a.f_w.key( n->g , n->h ) );
+      f_obs.on_open_push( 0u , f_open.size() );
+      }
+   v_deferred.resize( k );
    }
 
   // the path to s, whose hash is hash, of cost g through parent and op
@@ -543,6 +576,11 @@ class FarmAStar {
   std::vector< Task * > v_free;                 // tasks to reuse
   std::vector< Task * > v_round;                // the round, in order
   std::vector< std::uint64_t > v_hash;          // hashes of a task back
+  // the nodes out at the workers, tracked with more workers and no rounds,
+  // and the nodes reopened meanwhile, put aside
+  bool f_track = ( f_a.f_options.threads > 1 ) && ! f_a.f_options.synchronous;
+  std::unordered_set< const NodeT * > f_flight;
+  std::vector< NodeT * > v_deferred;
   unsigned f_out = 0;                           // tasks at the workers
   Cost f_incumbent = infinite_cost< Cost >();   // the best cost found
   NodeT * f_goal = nullptr;                     // the best goal found

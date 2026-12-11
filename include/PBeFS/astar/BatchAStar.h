@@ -324,15 +324,16 @@ class BatchAStar {
   const bool exh = lim.on();               // the exhaustive termination
   // the goals tested when generated, with the exhaustive termination
   const bool gen = exh && f_options.goal_at_generation;
+  const double tol = f_options.cost_tolerance;  // of the real costs
   // true if the goal n is better than goal, compared by z and not by the
   // g of goal, which a cheaper path to the same goal lowers first
   const auto better_goal = [ & ]( const NodeT * n ) {
    if( ! goal )
     return( true );
-   if( exh ? cheaper( n->g , z ) : ( n->g < z ) )
+   if( exh ? cheaper( n->g , z , tol ) : ( n->g < z ) )
     return( true );
    if constexpr( OrderedDomain< D > )
-    return( detail::same_cost( n->g , z ) &&
+    return( detail::same_cost( n->g , z , tol ) &&
             ( dom.order( n->state ) < dom.order( goal->state ) ) );
    else
     return( false );
@@ -374,12 +375,12 @@ class BatchAStar {
      fresh.push_back( m );
      continue;
      }
-    if( ! cheaper( g , m->g ) ) {
+    if( ! cheaper( g , m->g , tol ) ) {
      push.pop_back();
      // a path of the same g: the parent of the smaller order, and a
      // closed node is not reopened
      if constexpr( OrderedDomain< D > )
-      if( detail::same_cost( g , m->g ) &&
+      if( detail::same_cost( g , m->g , tol ) &&
           detail::better_parent( dom , *m ,
                                  dom.order( n->state ) ) ) {
        m->parent = n;
@@ -405,7 +406,7 @@ class BatchAStar {
      break;
     NodeT * n = open.pop().node;
     if constexpr( DominatingDomain< D > )
-     if( detail::dominated( dom , table , n->state , n->g , doms ) ) {
+     if( detail::dominated( dom , table , n->state , n->g , doms , tol ) ) {
       n->closed = true;  // dropped: closed and not expanded
       ++st.dominated;
       continue;
@@ -503,7 +504,7 @@ class BatchAStar {
 
   if( ( sol.status != Status::node_limit ) && goal ) {
    if( ( ! exh ) || ( ! lim.bounded() ) ||
-       cheaper( double( goal->g ) , lim.upper_bound() ) ) {
+       cheaper( double( goal->g ) , lim.upper_bound() , tol ) ) {
     sol.status = Status::solved;
     sol.cost = goal->g;
     if( exh )

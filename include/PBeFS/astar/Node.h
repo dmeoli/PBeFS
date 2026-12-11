@@ -53,6 +53,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/Solution.h"
+
 #include "PBeFS/astar/Structures.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -275,11 +277,6 @@ template< class Cost >
  }
 
 /*--------------------------------------------------------------------------*/
-/// the relative tolerance of the comparisons of real costs
-
-inline constexpr double real_cost_tolerance = 1e-9;
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the slack within which a cost compares equal to x: 0 with integer
 /// costs, \f$ \tau \max\{ 1 , | x | \} \f$ with real ones, \f$ \tau \f$
 /// being tol, so that two sums of the same edge costs in another order are
@@ -300,19 +297,24 @@ template< class Cost >
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// true if the path of cost g is cheaper than the one of cost old by more
-/// than cost_slack( old ), so that a sum of the same edge costs in another
-/// order does not reopen a node; any finite g is cheaper than an infinite
-/// old, whose slack would be infinite too
+/// than cost_slack( old , tol ), so that a sum of the same edge costs in
+/// another order does not reopen a node; any finite g is cheaper than an
+/// infinite old, whose slack would be infinite too; tol is the
+/// SearchOptions::cost_tolerance of the search
 
 template< class Cost >
-[[nodiscard]] constexpr bool cheaper( Cost g , Cost old ) noexcept
+[[nodiscard]] constexpr bool cheaper( Cost g , Cost old ,
+                                      double tol = real_cost_tolerance )
+ noexcept
 {
  if constexpr( std::is_floating_point_v< Cost > )
   return( ( g < old ) &&
           ( ( old == infinite_cost< Cost >() ) ||
-            ( double( g ) + cost_slack( old ) < double( old ) ) ) );
- else
+            ( double( g ) + cost_slack( old , tol ) < double( old ) ) ) );
+ else {
+  static_cast< void >( tol );
   return( g < old );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

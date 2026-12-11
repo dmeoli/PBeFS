@@ -154,7 +154,7 @@ class BeamSearch {
       return( x );
       } ).first;
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_options.cost_tolerance ) ) {
        ++st.duplicates;
        return;
        }

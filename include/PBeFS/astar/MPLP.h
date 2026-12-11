@@ -532,7 +532,8 @@ class MPLP {
      const Cost g = x->g + ( s == c_done ? e.cost.load(
                                             std::memory_order_relaxed )
                                          : e.low );
-     if( ( y->sid != sid ) || cheaper( g , y->g ) ) {
+     if( ( y->sid != sid ) ||
+         cheaper( g , y->g , f_options.cost_tolerance ) ) {
       y->sid = sid;
       y->g = g;
       y->parent = x;

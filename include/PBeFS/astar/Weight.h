@@ -102,14 +102,20 @@ class Weight {
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
- /// constructor, taking the weight and the modes [see SearchOptions];
- /// throws std::invalid_argument if \f$ w < 1 \f$, or if both modes are
- /// asked, since a dropped duplicate may hold the only optimal path
+ /// constructor, taking the weight, the modes and the tolerance of the
+ /// real costs [see SearchOptions]; throws std::invalid_argument if
+ /// \f$ w < 1 \f$, if the tolerance is negative or not a number, or if
+ /// both modes are asked, since a dropped duplicate may hold the only
+ /// optimal path
 
- explicit Weight( double w = 1 , bool anytime = false , bool drop = false )
+ explicit Weight( double w = 1 , bool anytime = false , bool drop = false ,
+                  double tol = real_cost_tolerance ) : f_tol( tol )
  {
   if( ! ( w >= 1 ) || ! std::isfinite( w ) )
    throw( std::invalid_argument( "Weight: the weight must be at least 1" ) );
+  if( ! ( tol >= 0 ) )
+   throw( std::invalid_argument( "Weight: the cost tolerance must be at "
+                                 "least 0" ) );
   if( anytime && drop )
    throw( std::invalid_argument( "Weight: an anytime search cannot drop "
                                  "duplicates" ) );
@@ -137,7 +143,7 @@ class Weight {
  /// constructor, taking the weight and the modes of the options
 
  explicit Weight( const SearchOptions & o )
-  : Weight( o.weight , o.anytime , o.drop_duplicates ) {}
+  : Weight( o.weight , o.anytime , o.drop_duplicates , o.cost_tolerance ) {}
 
  /// constructor, taking the weight and the modes of the options of a
  /// search on the Domain d: the duplicates are not dropped if d is a
@@ -218,7 +224,8 @@ class Weight {
 
  /// true if a node v of cost g_old, closed or not, reached through a path
  /// of cost g from a node u, gets the new path: if g is cheaper than
- /// \f$ g_{\mathrm{old}} \f$ [see cheaper()] and, when v is closed and
+ /// \f$ g_{\mathrm{old}} \f$ [see cheaper(), with the tolerance of the
+ /// real costs] and, when v is closed and
  /// duplicates are dropped,
  /// \f$ g_{\mathrm{old}} - g > ( w - 1 ) ( h( u ) - h( v ) ) \f$; h_u() is
  /// called only in the latter case, the parent being far away maybe
@@ -226,7 +233,7 @@ class Weight {
  template< class HU >
  [[nodiscard]] bool improves( Cost g_old , Cost g , bool closed , HU && h_u ,
                               Cost h_v ) const {
-  if( ! cheaper( g , g_old ) )
+  if( ! cheaper( g , g_old , f_tol ) )
    return( false );
   if( ! ( closed && f_drop ) )
    return( true );
@@ -307,6 +314,11 @@ class Weight {
 
  [[nodiscard]] bool drops( void ) const noexcept { return( f_drop ); }
 
+ /// the tolerance of the comparisons of real costs [see
+ /// SearchOptions::cost_tolerance]
+
+ [[nodiscard]] double tolerance( void ) const noexcept { return( f_tol ); }
+
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
@@ -314,6 +326,7 @@ class Weight {
  std::int64_t f_num = 1;                     ///< a, with integer costs
  std::int64_t f_den = 1;                     ///< b, with integer costs
  double f_w = 1;                             ///< the weight
+ double f_tol;                               ///< the tolerance of costs
  bool f_anytime = false;                     ///< the search is anytime
  bool f_drop = false;                        ///< duplicates are dropped
  bool f_unit = true;                         ///< the weight is 1
@@ -326,10 +339,16 @@ class Weight {
 /// the weight 1 known at compile time: the interface of Weight, whose
 /// rules are those of A* and cost nothing, so that a search written over
 /// either compiles, with this one, to the code it would have without
-/// weights
+/// weights; it keeps the tolerance of the real costs, which improves()
+/// passes to cheaper()
 
 template< class Cost >
 struct UnitWeight {
+
+ /// constructor, taking the tolerance of the real costs [see
+ /// SearchOptions::cost_tolerance]
+ constexpr explicit UnitWeight( double tol = real_cost_tolerance ) noexcept
+  : f_tol( tol ) {}
 
  /// \f$ g + h \f$
  [[nodiscard]] static constexpr Cost key( Cost g , Cost h ) noexcept {
@@ -352,13 +371,20 @@ struct UnitWeight {
 
  /// g cheaper than \f$ g_{\mathrm{old}} \f$ [see cheaper()]
  template< class HU >
- [[nodiscard]] static constexpr bool improves( Cost g_old , Cost g , bool ,
-                                               HU && , Cost ) noexcept {
-  return( cheaper( g , g_old ) );
+ [[nodiscard]] constexpr bool improves( Cost g_old , Cost g , bool , HU && ,
+                                        Cost ) const noexcept {
+  return( cheaper( g , g_old , f_tol ) );
+  }
+
+ /// the tolerance of the real costs
+ [[nodiscard]] constexpr double tolerance( void ) const noexcept {
+  return( f_tol );
   }
 
  /// true
  [[nodiscard]] static constexpr bool unit( void ) noexcept { return( true ); }
+
+ double f_tol;                         ///< the tolerance of the real costs
 
  };  // end( struct( UnitWeight ) )
 

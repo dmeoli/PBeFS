@@ -304,6 +304,47 @@ class LateGoalDag {
 
  };  // end( class( LateGoalDag ) )
 
+/// two paths of real costs to the goal 3, the first one generated through
+/// 1 at cost 2 and the second one through 2 cheaper by delta, less than
+/// the tolerance by default of the real costs; h = 0
+
+class TwoPaths {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = double;
+
+ explicit TwoPaths( double delta ) : f_delta( delta ) {}
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const { return( s == 3 ); }
+
+ [[nodiscard]] double heuristic( state_type ) const { return( 0 ); }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , double , F && f ) const {
+  if( s == 0 ) {
+   f( state_type( 1 ) , 1.0 , 0.0 );
+   f( state_type( 2 ) , 1.5 , 0.0 );
+   }
+  if( s == 1 )
+   f( state_type( 3 ) , 1.0 , 0.0 );
+  if( s == 2 )
+   f( state_type( 3 ) , 0.5 - f_delta , 0.0 );
+  }
+
+ private:
+
+ double f_delta;                                ///< the saving of 2
+
+ };  // end( class( TwoPaths ) )
+
 /// the optimal costs g* of the states of d and the canonical path: the
 /// parent of each state is its predecessor of least index along which g*
 /// is reached
@@ -966,6 +1007,43 @@ void test_exhaustive( const std::string & )
    }
   check( same == 1000 , "one Executor of 4 threads for 1000 batch A*, "
          "the same searches as without it" );
+  }
+
+ // the tolerance of the real costs: the path cheaper by 1e-10 is a tie by
+ // default, and wins with the tolerance 0, in every search
+ {
+  const TwoPaths d( 1e-10 );
+  const std::vector< std::uint32_t > first{ 0 , 1 , 3 } , second{ 0 , 2 , 3 };
+  for( bool exh : { false , true } )
+   for( double tol : { real_cost_tolerance , 0.0 } ) {
+    ParallelOptions o;
+    o.cost_tolerance = tol;
+    o.threads = 1;
+    o.batch = 1;
+    if( exh )
+     o.upper_bound = 10;
+    const auto & want = tol > 0 ? first : second;
+    const std::string e = std::string( exh ? "exhaustive " : "" ) +
+                          "with the tolerance " + std::to_string( tol );
+    for( std::size_t i : { std::size_t( 0 ) , std::size_t( 1 ) ,
+                           std::size_t( 2 ) , std::size_t( 3 ) } ) {
+     const AStarScheme s = std::array< AStarScheme , 4 >{
+      AStarScheme::astar , AStarScheme::batch , AStarScheme::hda ,
+      AStarScheme::kbfs }[ i ];
+     const auto r = run_astar_scheme( s , d , o );
+     check( r.solved() && ( r.path == want ) &&
+            ( ( r.cost < 2 ) == ( tol == 0 ) ) ,
+            std::string( astar_scheme_name( s ) ) + " " + e +
+            ": the path through " + std::to_string( r.path.size() > 1
+                                                    ? r.path[ 1 ] : 0 ) );
+     }
+    }
+  SearchOptions o;
+  o.cost_tolerance = -1;
+  bool thrown = false;
+  try { ( void ) astar( d , OpenKind::automatic , o ); }
+  catch( const std::invalid_argument & ) { thrown = true; }
+  check( thrown , "a negative cost tolerance is refused" );
   }
 
  // the options checked

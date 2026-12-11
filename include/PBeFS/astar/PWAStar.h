@@ -310,7 +310,7 @@ class PWAStar {
     if( fresh )
      push( x );
     else
-     if( ! x->closed && cheaper( g , x->g ) ) {
+     if( ! x->closed && cheaper( g , x->g , f_options.cost_tolerance ) ) {
       x->g = g;
       x->parent = s;
       push( x );

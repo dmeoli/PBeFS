@@ -655,7 +655,7 @@ class EPASE {
 
   // a better g' for the known node x, reached from s (lock held)
   void improve( ENode * s , ENode * x , Cost gx ) {
-   if( ! cheaper( gx , x->g ) ) {
+   if( ! cheaper( gx , x->g , f_a.f_options.cost_tolerance ) ) {
     ++f_st.duplicates;
     return;
     }

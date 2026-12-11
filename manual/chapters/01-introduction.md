@@ -973,7 +973,11 @@ a rounding could reverse, allow the slack `cost_slack( x , τ )` of
 [`Node.h`][Node.h]. It is 0 for an integer `cost_type` and $\tau
 \max\{1, |x|\}$ for a real one, where $\tau$ is `real_cost_tolerance` $=
 10^{-9}$ by default; two values $x$ and $y$ are taken as equal when
-$|x - y| \le$ `cost_slack( x )`. The slack is relative, since the
+$|x - y| \le$ `cost_slack( x )`. Since the next release $\tau$ is the option
+`cost_tolerance` of `SearchOptions`, whose default is `real_cost_tolerance`,
+and the searches pass it to `cheaper()` and `cost_slack()` in each of their
+comparisons, so that a caller who needs a path cheaper by less than $10^{-9}$
+to win gives $\tau = 0$; a negative $\tau$ is refused. The slack is relative, since the
 rounding error of a sum grows with its value, and it is at least $\tau$,
 since a cost near 0 has (arguably) no relative error to speak of. PEA$^*$ and
 EPEA$^*$ use it, through the option `tolerance` of their
@@ -1091,6 +1095,7 @@ keep a table of the states.
 | `drop_duplicates` | `bool` | reopen only beyond what $w$ allows | `false` |
 | `anytime` | `bool` | go on after the first goal | `false` |
 | `goal_at_generation` | `bool` | test the goal when generated | `false` |
+| `cost_tolerance` | `double` | $\tau$ of the real costs | $10^{-9}$ |
 | `threads` | `unsigned` | the number $p$ of workers | 1 |
 | `batch` | `size_t` | the states in a message | 64 |
 | `flush_period` | `unsigned` | steps between two flushes | 64 |

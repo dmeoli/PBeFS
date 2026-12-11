@@ -192,7 +192,7 @@ class PotentialSearch {
      return( x );
      } );
     if( ! fresh ) {
-     if( ! cheaper( g , m->g ) ) {
+     if( ! cheaper( g , m->g , f_options.cost_tolerance ) ) {
       ++st.duplicates;
       continue;
       }

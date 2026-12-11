@@ -732,7 +732,7 @@ class BestFirstWidth {
      open.push( Item{ w , key , g , seq++ , m } );
      return;
      }
-    if( cheaper( g , m->g ) && ! m->closed ) {
+    if( cheaper( g , m->g , f_options.cost_tolerance ) && ! m->closed ) {
      m->g = g;
      m->parent = n;
      m->op = op;

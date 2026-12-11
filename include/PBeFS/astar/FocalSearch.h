@@ -342,7 +342,7 @@ class FocalSearch {
     } );
    if( fresh )
     return( m );
-   if( ! cheaper( g , m->g ) ) {
+   if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
     ++st.duplicates;
     return( nullptr );
     }

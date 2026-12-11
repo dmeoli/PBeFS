@@ -231,7 +231,9 @@ using nblock_open_t = std::conditional_t<
  * again whenever z improves [see set_incumbent()]; L is infinite while B
  * is. on() tells whether the search is exhaustive, i.e., whether one of
  * the three options is not at its default. The constructor throws
- * std::invalid_argument for a negative or NaN tie gap or a NaN bound. */
+ * std::invalid_argument for a negative or NaN tie gap or a NaN bound, and
+ * for a negative or NaN SearchOptions::cost_tolerance, the slack of the
+ * real costs of the budget. */
 
 template< class Cost >
 class TieGapLimit {
@@ -244,11 +246,15 @@ class TieGapLimit {
 
  /// constructor, taking the options and the name of the search
  TieGapLimit( const SearchOptions & o , const char * who )
-  : f_abs( o.tie_gap_abs ) , f_rel( o.tie_gap_rel ) , f_u( o.upper_bound ) {
+  : f_abs( o.tie_gap_abs ) , f_rel( o.tie_gap_rel ) , f_u( o.upper_bound ) ,
+    f_tol( o.cost_tolerance ) {
   if( ! ( f_abs >= 0 ) || ! ( f_rel >= 0 ) || std::isnan( f_u ) )
    throw( std::invalid_argument( std::string( who ) + ": the tie gaps "
                                  "must be at least 0 and the upper bound "
                                  "a number" ) );
+  if( ! ( f_tol >= 0 ) )
+   throw( std::invalid_argument( std::string( who ) + ": the cost "
+                                 "tolerance must be at least 0" ) );
   f_on = ( f_abs != 0 ) || ( f_rel != 0 ) ||
          ( f_u != std::numeric_limits< double >::infinity() );
   update();
@@ -270,6 +276,9 @@ class TieGapLimit {
  /// L, as a double
  [[nodiscard]] double limit( void ) const noexcept { return( f_l ); }
 
+ /// the tolerance of the real costs [see SearchOptions::cost_tolerance]
+ [[nodiscard]] double tolerance( void ) const noexcept { return( f_tol ); }
+
  /// true if the key k of an OPEN list Open is beyond L, i.e., if a node of
  /// that key is dropped: k > L on the scale of the keys of Open [see
  /// open_key()], so that a key equal to L is kept
@@ -289,7 +298,8 @@ class TieGapLimit {
                                             : infinite_cost< Cost >() } );
   if constexpr( std::is_floating_point_v< Cost > )
    return( SuccessorBudget< Cost >{
-            Cost( f_l - double( g ) + cost_slack( Cost( f_l ) ) ) } );
+            Cost( f_l - double( g ) +
+                  cost_slack( Cost( f_l ) , f_tol ) ) } );
   else
    if constexpr( std::is_unsigned_v< Cost > )
     return( SuccessorBudget< Cost >{ g >= f_lc ? Cost( 0 )
@@ -350,6 +360,7 @@ class TieGapLimit {
  double f_abs;                      ///< the absolute tie gap
  double f_rel;                      ///< the relative tie gap
  double f_u;                        ///< the upper bound U
+ double f_tol;                      ///< the tolerance of the real costs
  double f_z = std::numeric_limits< double >::infinity();  ///< z
  double f_l = std::numeric_limits< double >::infinity();  ///< L
  Cost f_lc = infinite_cost< Cost >();  ///< L as a cost
@@ -377,20 +388,25 @@ namespace detail {
   return( b );
   }
 
- /// true if g and old are the same cost, i.e., neither is cheaper
+ /// true if g and old are the same cost, i.e., neither is cheaper with
+ /// the tolerance tol of the real costs
  template< class Cost >
- [[nodiscard]] constexpr bool same_cost( Cost g , Cost old ) noexcept {
-  return( ( ! cheaper( g , old ) ) && ( ! cheaper( old , g ) ) );
+ [[nodiscard]] constexpr bool same_cost( Cost g , Cost old ,
+                                         double tol = real_cost_tolerance )
+  noexcept {
+  return( ( ! cheaper( g , old , tol ) ) && ( ! cheaper( old , g , tol ) ) );
   }
 
  /// true if the node n, of state s and cost g, is dominated: a candidate
  /// of d.dominators( s ) [see DominatingDomain], listed in buf, is stored
  /// in table with a cost not larger than g and has not been dropped
- /// itself (a node closed and not expanded, a dead end included)
+ /// itself (a node closed and not expanded, a dead end included); tol is
+ /// the tolerance of the real costs
  template< class D , class Table , class Cost >
  [[nodiscard]] bool dominated( const D & d , const Table & table ,
                                const state_t< D > & s , Cost g ,
-                               std::vector< state_t< D > > & buf ) {
+                               std::vector< state_t< D > > & buf ,
+                               double tol = real_cost_tolerance ) {
   buf.clear();
   d.dominators( s , buf );
   for( const state_t< D > & a : buf ) {
@@ -398,7 +414,7 @@ namespace detail {
     continue;
    const auto * x = table.find( a , d.hash( a ) );
    if( x && ( ( ! x->closed ) || x->expanded ) &&
-       ( ! cheaper( g , Cost( x->g ) ) ) )
+       ( ! cheaper( g , Cost( x->g ) , tol ) ) )
     return( true );
    }
   return( false );
@@ -419,7 +435,8 @@ namespace detail {
  * SearchOptions make it weighted A*, whose path costs at most
  * \f$ w C^* \f$; the anytime search is AnytimeAStar, and the constructor
  * throws std::invalid_argument if the options ask for it. With real costs
- * a path is cheaper only by more than cost_slack() [see cheaper()], so that
+ * a path is cheaper only by more than cost_slack(), with the tolerance
+ * SearchOptions::cost_tolerance [see cheaper()], so that
  * the rounding of two sums of the same costs does not reopen a node. On a
  * DeferredDomain the successors come without their heuristic, which is
  * computed only for the states not yet in CLOSED, once each (the counter
@@ -607,7 +624,8 @@ class AStar {
  /// the search on the structures wk, empty
  [[nodiscard]] SolutionT run( Work & wk ) const {
   // the weight 1 known at compile time, so that A* pays nothing for it
-  return( f_w.unit() ? run( UnitWeight< Cost >() , wk ) : run( f_w , wk ) );
+  return( f_w.unit() ? run( UnitWeight< Cost >( f_w.tolerance() ) , wk )
+                      : run( f_w , wk ) );
   }
 
  /// the search with the rules of w [see Weight and UnitWeight], on the
@@ -649,6 +667,7 @@ class AStar {
   NodeT * best = nullptr;                  // the incumbent goal, if any
   TieGapLimit< Cost > lim( f_options , "AStar" );
   const bool exh = lim.on();               // the exhaustive termination
+  const double tol = f_options.cost_tolerance;  // of the real costs
   NodeT * zgoal = nullptr;                 // its best goal, if any
   // z, kept apart from the g of zgoal, which a cheaper path to the same
   // goal lowers before the goal is compared with z
@@ -658,10 +677,10 @@ class AStar {
   const auto better_goal = [ & ]( const NodeT * m , Cost g ) {
    if( ! zgoal )
     return( true );
-   if( cheaper( g , z ) )
+   if( cheaper( g , z , tol ) )
     return( true );
    if constexpr( OrderedDomain< D > )
-    return( detail::same_cost( g , z ) &&
+    return( detail::same_cost( g , z , tol ) &&
             ( dom.order( m->state ) < dom.order( zgoal->state ) ) );
    else
     return( false );
@@ -725,7 +744,7 @@ class AStar {
      }
    if constexpr( DominatingDomain< D > )
     if( detail::dominated( dom , table , n->state , Cost( n->g ) ,
-                           doms ) ) {
+                           doms , tol ) ) {
      n->closed = true;   // dropped: closed and not expanded
      ++st.dominated;
      continue;
@@ -839,7 +858,7 @@ class AStar {
       // a path of the same g: the parent of the smaller order, and a
       // closed node is not reopened
       if constexpr( OrderedDomain< D > )
-       if( detail::same_cost( g , Cost( m->g ) ) &&
+       if( detail::same_cost( g , Cost( m->g ) , tol ) &&
            detail::better_parent( dom , *m ,
                                   dom.order( n->state ) ) )
         set_parent( *m , n , k.op );
@@ -876,7 +895,8 @@ class AStar {
   // bound held if U is finite, and a lower bound on C* in both cases
   if( exh && ( sol.status != Status::node_limit ) ) {
    if( zgoal && ( ( ! lim.bounded() ) ||
-                  cheaper( double( zgoal->g ) , lim.upper_bound() ) ) ) {
+                  cheaper( double( zgoal->g ) , lim.upper_bound() ,
+                           tol ) ) ) {
     sol.status = Status::solved;
     sol.bound = Cost( zgoal->g );
     sol.path = path( zgoal );

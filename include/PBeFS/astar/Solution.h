@@ -226,6 +226,12 @@ struct Solution {
  };  // end( struct( Solution ) )
 
 /*--------------------------------------------------------------------------*/
+/// the relative tolerance of the comparisons of real costs, by default [see
+/// SearchOptions::cost_tolerance]
+
+inline constexpr double real_cost_tolerance = 1e-9;
+
+/*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS SearchOptions ---------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the options shared by all the searches
@@ -304,6 +310,18 @@ struct SearchOptions {
  /// if it is cheaper than U, and otherwise ends with Status::bound_held
  /// [see tie_gap_abs]
  double upper_bound = std::numeric_limits< double >::infinity();
+
+ /// the relative tolerance \f$ \tau \geq 0 \f$ of the comparisons of
+ /// real costs: a path of cost g is cheaper than one of cost
+ /// \f$ g_{\mathrm{old}} \f$ only if
+ /// \f$ g < g_{\mathrm{old}} - \tau \max\{ 1 , | g_{\mathrm{old}} | \} \f$
+ /// [see cheaper()], so that two sums of the same edge costs in another
+ /// order are a tie; 0 makes any cheaper path win, and the searches whose
+ /// options derive from these pass it to every such comparison (with
+ /// integer costs it is unused); Weight and TieGapLimit, and hence the
+ /// searches that build them, throw std::invalid_argument if it is
+ /// negative or not a number
+ double cost_tolerance = real_cost_tolerance;
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]

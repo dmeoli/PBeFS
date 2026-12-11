@@ -503,7 +503,7 @@ class ParallelIDAStar {
      ++live;
      }
     else
-     if( cheaper( g , m->g ) ) {
+     if( cheaper( g , m->g , f_options.cost_tolerance ) ) {
       if( m->closed )
        ++live;
       m->g = g;

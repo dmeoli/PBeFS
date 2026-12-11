@@ -259,7 +259,8 @@ class ImprovedOptimisticSearch {
       auto [ m , fresh ] = find( n , k , false );
       const Cost g = n->g + k.c;
       if( ! fresh ) {
-       if( m->closed || ! cheaper( g , m->g ) ) {
+       if( m->closed ||
+           ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
         ++st.duplicates;
         continue;
         }
@@ -322,7 +323,7 @@ class ImprovedOptimisticSearch {
      if( ! m->seen )                            // reopened, once
       m->seen = true;
      else
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }

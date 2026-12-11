@@ -992,7 +992,7 @@ class HDLPAStar {
   bool eligible( const LNode * n , const Key & k , const Key & kt ) const {
    if( f_a.f_deep && ( n->g.load( std::memory_order_relaxed ) > n->rhs ) )
     return( k.k1 < kt.k1 );
-   return( lpa_below( k , kt ) );
+   return( lpa_below( k , kt , f_a.f_options.cost_tolerance ) );
    }
 
   // g( n ) ← x, by an atomic store

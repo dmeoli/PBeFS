@@ -365,7 +365,7 @@ class FarmAStar {
     // the rounds of KBFS test the goals here, in the order of the tasks,
     // so that each round is the same at every run
     if( f_gen && f_a.f_options.synchronous && ( h == Cost( 0 ) ) &&
-        f_a.f_domain.is_goal( s ) && lower( f_z , g ) ) {
+        f_a.f_domain.is_goal( s ) && f_a.lower( f_z , g ) ) {
      ++f_st.goals_generated;
      refresh();
      }
@@ -394,7 +394,7 @@ class FarmAStar {
        f_incumbent = n->g;
        f_goal = n;
        if( f_gen ) {
-        lower( f_z , n->g );
+        f_a.lower( f_z , n->g );
         refresh();
         }
        else
@@ -494,7 +494,7 @@ class FarmAStar {
      // a path of the same g: the parent of the smaller order, and a
      // closed node is not reopened
      if constexpr( OrderedDomain< D > )
-      if( detail::same_cost( g , x->g ) &&
+      if( detail::same_cost( g , x->g , w.tolerance() ) &&
           detail::better_parent( f_a.f_domain , *x ,
                                  f_a.f_domain.order( parent->state ) ) ) {
        x->parent = parent;
@@ -526,7 +526,8 @@ class FarmAStar {
   // than the goal recorded, on an OrderedDomain
   bool tie_goal( const NodeT * n ) const {
    if constexpr( OrderedDomain< D > )
-    return( f_goal && detail::same_cost( n->g , f_incumbent ) &&
+    return( f_goal &&
+            detail::same_cost( n->g , f_incumbent , f_a.f_w.tolerance() ) &&
             ( f_a.f_domain.order( n->state ) <
               f_a.f_domain.order( f_goal->state ) ) );
    else {
@@ -565,9 +566,9 @@ class FarmAStar {
  // z lowered to g if g is cheaper, by a compare and swap that never raises
  // it; true if lowered
 
- static bool lower( std::atomic< Cost > & z , Cost g ) {
+ bool lower( std::atomic< Cost > & z , Cost g ) const {
   Cost x = z.load( std::memory_order_relaxed );
-  while( cheaper( g , x ) )
+  while( cheaper( g , x , f_w.tolerance() ) )
    if( z.compare_exchange_weak( x , g , std::memory_order_relaxed ) )
     return( true );
   return( false );

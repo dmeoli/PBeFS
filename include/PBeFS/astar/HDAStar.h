@@ -250,7 +250,8 @@ namespace detail {
   if( goal )
    lim.set_incumbent( Cost( goal->g ) );
   if( goal && ( ( ! lim.bounded() ) ||
-                cheaper( double( goal->g ) , lim.upper_bound() ) ) ) {
+                cheaper( double( goal->g ) , lim.upper_bound() ,
+                         lim.tolerance() ) ) ) {
    sol.status = Status::solved;
    sol.bound = Cost( goal->g );
    sol.path = path( goal );
@@ -450,7 +451,7 @@ class HDAStar {
   // the weight 1 known at compile time, so that A* pays nothing for it
   if( f_w.unit() )
    run_turns( f_ex , p , [ & ]( unsigned i ) {
-    return( w[ i ]->turn( UnitWeight< Cost >() ) );
+    return( w[ i ]->turn( UnitWeight< Cost >( f_w.tolerance() ) ) );
     } );
   else
    run_turns( f_ex , p , [ & ]( unsigned i ) {
@@ -1070,7 +1071,8 @@ class HDAStar {
     // a path of the same g: the parent of the smaller order, and a
     // closed node is not reopened
     if constexpr( OrderedDomain< D > )
-     if( detail::same_cost( Cost( m.g ) , Cost( x->g ) ) ) {
+     if( detail::same_cost( Cost( m.g ) , Cost( x->g ) ,
+                            f_a.f_w.tolerance() ) ) {
       bool b = false;
       with_parent_of( m , [ & ]( const State * ps ) {
        b = ps && detail::better_parent( f_a.f_domain , *x ,
@@ -1099,7 +1101,7 @@ class HDAStar {
   // never raises it; true if lowered
   bool lower( Cost g ) {
    Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
-   while( cheaper( g , z ) )
+   while( cheaper( g , z , f_a.f_w.tolerance() ) )
     if( f_sh.incumbent.compare_exchange_weak( z , g ,
                                               std::memory_order_relaxed ) )
      return( true );
@@ -1121,7 +1123,8 @@ class HDAStar {
   bool tie_goal( const NodeT * n ) const {
    if constexpr( OrderedDomain< D > )
     return( f_sh.goal &&
-            detail::same_cost( Cost( n->g ) , f_sh.goal_g ) &&
+            detail::same_cost( Cost( n->g ) , f_sh.goal_g ,
+                               f_a.f_w.tolerance() ) &&
             ( f_a.f_domain.order( n->state ) <
               f_a.f_domain.order( f_sh.goal->state ) ) );
    else {

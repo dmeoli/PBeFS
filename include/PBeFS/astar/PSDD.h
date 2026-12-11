@@ -606,7 +606,7 @@ class LayeredNBlockSearch {
     return( y );
     } );
    if( ! fresh ) {
-    if( ! cheaper( k.g , x->g ) ) {
+    if( ! cheaper( k.g , x->g , f_a.f_options.cost_tolerance ) ) {
      ++f_st.duplicates;
      return;
      }

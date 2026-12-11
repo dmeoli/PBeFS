@@ -310,7 +310,7 @@ class AnytimeAStar {
       return( x );
       } );
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }
@@ -355,7 +355,7 @@ class AnytimeAStar {
       return( x );
       } );
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }

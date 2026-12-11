@@ -190,7 +190,7 @@ class MQAStar {
 
   if( f_w.unit() )               // the weight 1 known at compile time
    run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() );
+    w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) );
     } );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } );

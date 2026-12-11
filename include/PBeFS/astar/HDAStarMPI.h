@@ -157,7 +157,7 @@ class HDAStarMPI {
   Stopwatch clock;
   Process w( *this , clock );
   if( f_w.unit() )               // the weight 1 known at compile time
-   w.run( UnitWeight< Cost >() );
+   w.run( UnitWeight< Cost >( f_w.tolerance() ) );
   else
    w.run( f_w );
   SolutionT sol;

@@ -442,7 +442,7 @@ class BiFronts {
     }
    else {
     old = m->g[ d ];
-    if( ! cheaper( g , m->g[ d ] ) ) {
+    if( ! cheaper( g , m->g[ d ] , f_o.cost_tolerance ) ) {
      ++st.duplicates;
      observe( [ & ]( Observer & o ) { o.on_duplicate( d , k.s , g ); } );
      continue;

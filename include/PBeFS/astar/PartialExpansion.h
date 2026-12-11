@@ -197,8 +197,9 @@ class PartialExpansionBase {
   NodeTable< PNode > table;
   ADS::DaryHeap< Item , Better > open;
   SearchStats * st;
+  double tol;                                     // the cost tolerance
 
-  explicit Run( std::size_t slots ) : table( slots ) {}
+  Run( std::size_t slots , double t ) : table( slots ) , tol( t ) {}
 
   /// the successor t of n, of edge cost c and heuristic ht, enters OPEN
   /// if new or reached through a cheaper path
@@ -214,7 +215,7 @@ class PartialExpansionBase {
     open.push( Item{ m->F , g , m } );
     return;
     }
-   if( cheaper( g , m->g ) ) {
+   if( cheaper( g , m->g , tol ) ) {
     m->g = g;
     m->parent = n;
     m->op = op;
@@ -244,7 +245,8 @@ class PartialExpansionBase {
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( f_base.expected_nodes
-         ? NodeTable< PNode >::slots_for( f_base.expected_nodes ) : 1024 );
+         ? NodeTable< PNode >::slots_for( f_base.expected_nodes ) : 1024 ,
+         f_base.cost_tolerance );
   r.st = &st;
   const State s0 = f_domain.initial_state();
   const Cost h0 = Cost( f_domain.heuristic( s0 ) );
@@ -357,7 +359,8 @@ class PEAStar : public PartialExpansionBase< D , PEAStar< D > > {
     if( f < next ) {
      if( f_skip ) {
       const auto * m = r.table.find( t , hash );
-      if( m && ! cheaper( Cost( n->g + c ) , m->g ) ) {
+      if( m && ! cheaper( Cost( n->g + c ) , m->g ,
+                          this->f_base.cost_tolerance ) ) {
        ++r.st->duplicates;
        return;
        }

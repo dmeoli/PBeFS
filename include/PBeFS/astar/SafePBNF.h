@@ -278,8 +278,9 @@ class SafePBNF {
 
  explicit SafePBNF( const D & domain , const PBNFOptions & options = {} )
   : f_domain( domain ) , f_options( options ) ,
-    f_w( options.schedule.empty() ? Weight< Cost >( domain , options )
-                                  : Weight< Cost >( 1 ) ) {
+    f_w( options.schedule.empty()
+         ? Weight< Cost >( domain , options )
+         : Weight< Cost >( 1 , false , false , options.cost_tolerance ) ) {
   f_options.normalize();
   if( f_options.min_expansions == 0 )
    f_options.min_expansions = 1;
@@ -328,7 +329,8 @@ class SafePBNF {
   // the weight 1 known at compile time, so that PBNF pays nothing for it
   if( f_w.unit() && ! g.ara )
    run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() , UnitWeight< Cost >() );
+    w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) ,
+                 UnitWeight< Cost >( f_w.tolerance() ) );
     } );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) {
@@ -402,8 +404,8 @@ class SafePBNF {
    : f_d( d ) , f_w( w ) , wp( w ) , ara( ! sch.empty() ) ,
      schedule( sch ) , clock( c ) , map( d ) {
    if( ara ) {
-    f_w = Weight< Cost >( sch[ 0 ] );
-    wp = Weight< Cost >( sch[ 0 ] , true );
+    f_w = Weight< Cost >( sch[ 0 ] , false , false , w.tolerance() );
+    wp = Weight< Cost >( sch[ 0 ] , true , false , w.tolerance() );
     }
    }
 
@@ -577,8 +579,9 @@ class SafePBNF {
     ++iteration;
     const double nw = iteration < schedule.size() ? schedule[ iteration ]
                                                   : 1.0;
-    f_w = Weight< Cost >( nw );
-    wp = Weight< Cost >( nw , true );
+    const double tol = f_w.tolerance();
+    f_w = Weight< Cost >( nw , false , false , tol );
+    wp = Weight< Cost >( nw , true , false , tol );
     Cost bound = z;
     std::vector< NodeT * > live;
     bool any = false;
@@ -865,7 +868,8 @@ class SafePBNF {
     return( y );
     } );
    if( ! fresh ) {
-    if( f_g.ara && x->closed && cheaper( g , x->g ) ) {  // to INCONS
+    if( f_g.ara && x->closed &&                           // to INCONS
+        cheaper( g , x->g , f_a.f_options.cost_tolerance ) ) {
      x->g = g;
      x->parent = parent;
      x->op = op;

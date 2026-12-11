@@ -403,7 +403,8 @@ class TDS {
     return( y );
     } );
    if( ! fresh ) {
-    if( ( x->iteration == it ) && ! cheaper( m.g , x->g ) ) {
+    if( ( x->iteration == it ) && ! cheaper( m.g , x->g ,
+                                             f_a.f_options.cost_tolerance ) ) {
      ++f_st.duplicates;
      return;
      }

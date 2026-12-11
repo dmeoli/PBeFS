@@ -455,7 +455,7 @@ class ParallelBidirectional {
      continue;
     const auto [ m , fresh ] = node( k.s , d , g , k.h , n , k.op );
     if( ! fresh ) {
-     if( ! cheaper( g , m->g[ d ] ) ) {
+     if( ! cheaper( g , m->g[ d ] , sh->s.f_options.cost_tolerance ) ) {
       ++st.duplicates;
       if constexpr( observes< Observer > )
        sh->obs->on_duplicate( d , k.s , g );

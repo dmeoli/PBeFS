@@ -395,13 +395,14 @@ class PASE {
    : f_a( a ) , f_sh( s ) , f_obs( o ) , f_id( i ) {}
 
   // true if s is independent of t: g( s ) - g( t ) <= eps h( t , s ), up
-  // to cost_slack( g( s ) ) for real costs, whose rounding would otherwise
-  // make the goal dependent on the states with f' = f'( goal )
+  // to cost_slack( g( s ) ) for real costs [see SearchOptions::
+  // cost_tolerance], whose rounding would otherwise make the goal
+  // dependent on the states with f' = f'( goal )
   bool independent( const NodeT * s , const NodeT * t ) const {
    const double lhs = double( s->g - t->g );
    const double rhs = f_a.f_options.eps *
     double( f_a.f_domain.pairwise_heuristic( t->state , s->state ) );
-   return( lhs <= rhs + cost_slack( s->g ) );
+   return( lhs <= rhs + cost_slack( s->g , f_a.f_options.cost_tolerance ) );
    }
 
   // true if x is pruned (lock held): not a goal, and g + eps h not
@@ -549,7 +550,8 @@ class PASE {
       f_obs.on_open_push( f_id , f_sh.open.size() );
       }
      else
-      if( ! x->closed && cheaper( gt , x->g ) ) {
+      if( ! x->closed && cheaper( gt , x->g ,
+                                  f_a.f_options.cost_tolerance ) ) {
        f_sh.open.remove( Key( x , f_a ) );
        f_obs.on_open_pop( f_id , f_sh.open.size() );
        x->g = gt;

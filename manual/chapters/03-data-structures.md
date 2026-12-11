@@ -575,7 +575,8 @@ another order may differ in their last bits. A node closed with the larger one
 would then be reopened with the smaller, and its subtree expanded again,
 although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
-g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
+g(v)\}$, $\tau = 10^{-9}$ by default (the option `cost_tolerance` of
+`SearchOptions`; `cheaper()` and `cost_slack()` of
 [`Node.h:283-316`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of

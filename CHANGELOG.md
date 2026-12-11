@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchOptions::cost_tolerance, the relative tolerance of the
+  comparisons of real costs, which was the constant real_cost_tolerance
+  (10^-9, still its default, so that the searches are the same): the
+  searches pass it to cheaper(), which takes it as a third argument, and to
+  cost_slack(), through Weight, UnitWeight and TieGapLimit, which keep it,
+  so that a caller who needs a path cheaper by less than 10^-9 to win gives
+  0; Weight and TieGapLimit refuse a negative or NaN tolerance with
+  std::invalid_argument. The test exhaustive checks that with 0 a path
+  cheaper by 10^-10 wins in AStar, BatchAStar, HDAStar and the farm
+
 - SearchOptions::goal_at_generation in the exhaustive termination of
   BatchAStar, HDAStar and FarmAStar, which lower z, and hence L and the
   budgets, when they generate a goal within L instead of when they select

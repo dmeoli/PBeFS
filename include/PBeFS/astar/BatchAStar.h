@@ -69,7 +69,13 @@
  * reads "while OPEN has a node of \f$ f \leq L \f$" and line 14 pushes the
  * nodes of \f$ f \leq L \f$, \f$ L = \min\{ U , z \} + \epsilon \f$, so
  * that a node of f equal to L is expanded too; the dominance drops a node
- * at line 4, when it is taken from OPEN.
+ * at line 4, when it is taken from OPEN. With
+ * SearchOptions::goal_at_generation, line 14 also records as the goal each
+ * node of \f$ h = 0 \f$ and \f$ f \leq L \f$ that is a goal cheaper
+ * than z (of the smaller order among those of the same g, on an
+ * OrderedDomain), lowering z and L before the next node is pushed; the
+ * nodes are taken in the order of the batch, so that z, the budgets and the
+ * counters stay those of the search without the Executor, whatever p.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -316,6 +322,8 @@ class BatchAStar {
   Cost z = infinite_cost< Cost >();
   TieGapLimit< Cost > lim( f_options , "BatchAStar" );
   const bool exh = lim.on();               // the exhaustive termination
+  // the goals tested when generated, with the exhaustive termination
+  const bool gen = exh && f_options.goal_at_generation;
   // true if the goal n is better than goal, compared by z and not by the
   // g of goal, which a cheaper path to the same goal lowers first
   const auto better_goal = [ & ]( const NodeT * n ) {
@@ -472,10 +480,20 @@ class BatchAStar {
     }
 
    heuristics( fresh , states , hs );                   // line 13
-   for( NodeT * m : push )               // line 14, in the order of A*
+   for( NodeT * m : push ) {             // line 14, in the order of A*
+    // a goal generated within L lowers z, in the order of the batch
+    if( gen && ( m->h == Cost( 0 ) ) &&
+        ! lim.template beyond< Open >( m->g ) && better_goal( m ) &&
+        dom.is_goal( m->state ) ) {
+     z = m->g;
+     goal = m;
+     lim.set_incumbent( m->g );
+     ++st.goals_generated;
+     }
     if( exh ? ! lim.template beyond< Open >( Cost( m->g + m->h ) )
             : ( m->g + m->h < z ) )
      open.push( m );
+    }
 
    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
     sol.status = Status::node_limit;

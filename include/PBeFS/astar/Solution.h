@@ -268,8 +268,10 @@ struct SearchOptions {
  /// if true, the sequential A* keeps the cheapest goal generated so far
  /// and stops as soon as no entry of OPEN has a smaller f [see AStar], and
  /// the greedy searches with eager evaluation return a goal when it is
- /// generated [see GreedyOptions]; by default the goal is tested only when
- /// a node is selected
+ /// generated [see GreedyOptions]; with the exhaustive termination [see
+ /// tie_gap_abs], AStar, BatchAStar, HDAStar and FarmAStar lower z, and
+ /// hence L and the budgets, when they generate a goal; by default the goal
+ /// is tested only when a node is selected
  bool goal_at_generation = false;
 
  /// if true, the sequential A* on a DeferredDomain stores a new state with

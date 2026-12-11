@@ -56,7 +56,18 @@
  * one of the smaller order, as AStar does. A worker passes to a
  * WorkerDomain its index in \f$ [ 0 , p ) \f$, and to a BudgetDomain the
  * budget \f$ L - g( u ) \f$ of the L of the master when it sent u,
- * infinite unless the search is exhaustive.
+ * infinite unless the search is exhaustive. With
+ * SearchOptions::goal_at_generation the exhaustive search shares
+ * \f$ z \f$ with the workers, as an atomic value that a compare and swap
+ * never raises: a worker that generates at line 19 a goal v of
+ * \f$ h( v ) = 0 \f$ and f not above its L lowers \f$ z \f$, and takes
+ * the budget of each node of its task down to that of the L of the z it
+ * reads, and the master computes L again from \f$ z \f$ at each task back;
+ * the goal is recorded when the master selects it, as without the option.
+ * By the rounds of KBFS the workers keep the budgets sent, and the master
+ * tests the goals at line 8, in the order of the tasks, so that each round
+ * is the same search at every run. The test of line 5 stays exact, since
+ * with no task out no worker changes \f$ z \f$.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -75,6 +86,10 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+#include <algorithm>
+
+#include <atomic>
 
 #include <memory>
 
@@ -232,7 +247,7 @@ class FarmAStar {
     }
    if constexpr( observes< Observer > )
     t->worker = unsigned( i + 1 );
-   expand( t , i );
+   expand( t , i , master.f_z );
    return( t );
    };
   if( f_ex )
@@ -269,10 +284,12 @@ class FarmAStar {
  struct Task {
   std::vector< NodeT * > nodes;                           // the nodes
   std::vector< std::uint8_t > ops;          // their operators, when sent
+  std::vector< Cost > gs;                   // their g, when sent
   std::vector< SuccessorBudget< Cost > > budgets;  // their budgets
   std::vector< std::tuple< std::size_t , State , Cost , Cost ,
                            std::uint8_t > > succ;
           // per successor: its node, state, edge cost, h and operator
+  std::uint64_t goals = 0;                  // the goals that lowered z
   // the worker of the farm that expanded it, + 1, if observed
   [[no_unique_address]] std::conditional_t< observes< Observer > , unsigned ,
                                             NullObserver > worker{};
@@ -308,6 +325,8 @@ class FarmAStar {
   template< class E >
   bool back( Task * t , E && emit ) {
    --f_out;
+   if( f_gen )                           // z lowered by the workers
+    refresh();
    if( f_a.f_options.synchronous ) {     // the round, once all are back
     if( f_out > 0 )
      return( true );
@@ -328,6 +347,7 @@ class FarmAStar {
   void insert_all( Task * t ) {
    if constexpr( observes< Observer > )
     f_obs.on_message( t->worker , 0 , t->succ.size() );
+   f_st.goals_generated += t->goals;
    v_hash.resize( t->succ.size() );       // prefetch the batch first
    for( std::size_t i = 0 ; i < t->succ.size() ; ++i ) {
     v_hash[ i ] = f_a.f_domain.hash( std::get< 1 >( t->succ[ i ] ) );
@@ -340,8 +360,16 @@ class FarmAStar {
     const Cost g = parent->g + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( t->worker , s , & parent->state , g , h );
-    if( ! cut( g , h ) )
-     insert( s , g , h , parent , o , v_hash[ i ] );
+    if( cut( g , h ) )
+     continue;
+    // the rounds of KBFS test the goals here, in the order of the tasks,
+    // so that each round is the same at every run
+    if( f_gen && f_a.f_options.synchronous && ( h == Cost( 0 ) ) &&
+        f_a.f_domain.is_goal( s ) && lower( f_z , g ) ) {
+     ++f_st.goals_generated;
+     refresh();
+     }
+    insert( s , g , h , parent , o , v_hash[ i ] );
     }
    v_free.push_back( t );
    }
@@ -365,8 +393,13 @@ class FarmAStar {
        f_obs.on_solution( 0u , n->g );
        f_incumbent = n->g;
        f_goal = n;
-       if( f_exh )
-        f_lim.set_incumbent( n->g );
+       if( f_gen ) {
+        lower( f_z , n->g );
+        refresh();
+        }
+       else
+        if( f_exh )
+         f_lim.set_incumbent( n->g );
        if( f_a.f_w.anytime() )
         v_impr.push_back( { n->g , f_h0 , f_st.expanded ,
                             f_clock.seconds() } );
@@ -382,11 +415,14 @@ class FarmAStar {
        }
       t->nodes.clear();
       t->ops.clear();
+      t->gs.clear();
       t->budgets.clear();
       t->succ.clear();
+      t->goals = 0;
       }
      t->nodes.push_back( n );
      t->ops.push_back( n->op );
+     t->gs.push_back( n->g );
      t->budgets.push_back( f_lim.budget( n->g ) );
      if( t->nodes.size() >= f_a.f_options.batch )
       break;
@@ -477,6 +513,15 @@ class FarmAStar {
    return( f_a.f_w.prunes( g , h , f_incumbent ) );
    }
 
+  // L computed again from z, which the workers may have lowered
+  void refresh( void ) {
+   const Cost z = f_z.load( std::memory_order_relaxed );
+   if( z != f_seen ) {
+    f_seen = z;
+    f_lim.set_incumbent( z );
+    }
+   }
+
   // true if the goal n, of the cost of the incumbent, is of a smaller order
   // than the goal recorded, on an OrderedDomain
   bool tie_goal( const NodeT * n ) const {
@@ -502,7 +547,12 @@ class FarmAStar {
   NodeT * f_goal = nullptr;                     // the best goal found
   bool f_limit_hit = false;                     // the node limit is hit
   bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
+  // the goals tested when generated, with the exhaustive termination
+  bool f_gen = f_exh && f_a.f_options.goal_at_generation;
   TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
+  // z, shared with the workers if they test the goals when generated
+  std::atomic< Cost > f_z{ infinite_cost< Cost >() };
+  Cost f_seen = infinite_cost< Cost >();        // the z of f_lim
   SearchStats f_st;                             // the counters
   Stopwatch f_clock;                            // started at the start
   Cost f_h0{};                                  // the h of the root
@@ -512,16 +562,54 @@ class FarmAStar {
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- // the work of the worker i: the successors of the nodes of a task
+ // z lowered to g if g is cheaper, by a compare and swap that never raises
+ // it; true if lowered
 
- void expand( Task * t , std::size_t i ) const {
+ static bool lower( std::atomic< Cost > & z , Cost g ) {
+  Cost x = z.load( std::memory_order_relaxed );
+  while( cheaper( g , x ) )
+   if( z.compare_exchange_weak( x , g , std::memory_order_relaxed ) )
+    return( true );
+  return( false );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the work of the worker i: the successors of the nodes of a task; with
+ // the goals tested when generated and no rounds, a goal of h = 0 within
+ // L lowers z, and each budget is taken down to that of the L of z
+
+ void expand( Task * t , std::size_t i , std::atomic< Cost > & z ) const {
+  const bool gen = f_lim.on() && f_options.goal_at_generation &&
+                   ! f_options.synchronous;
+  TieGapLimit< Cost > lim( f_lim );       // L of the z read by the worker
+  Cost seen = infinite_cost< Cost >();
+  const auto refresh = [ & ]( void ) {
+   const Cost x = z.load( std::memory_order_relaxed );
+   if( x != seen ) {
+    seen = x;
+    lim.set_incumbent( x );
+    }
+   };
   for( std::size_t k = 0 ; k < t->nodes.size() ; ++k ) {
    const NodeT * n = t->nodes[ k ];
+   SuccessorBudget< Cost > b = t->budgets[ k ];
+   if( gen ) {
+    refresh();
+    b.value = std::min( b.value , lim.budget( t->gs[ k ] ).value );
+    }
    for_each_child( f_domain , n->state , n->h , t->ops[ k ] ,
-                   WorkerIndex{ i } , t->budgets[ k ] ,
+                   WorkerIndex{ i } , b ,
                    [ & ]( const State & s , Cost c , Cost h ,
                           std::uint8_t o ) {
     t->succ.emplace_back( k , s , c , h , o );
+    if( gen && ( h == Cost( 0 ) ) ) {
+     const Cost g = t->gs[ k ] + c;
+     if( ( ! lim.template beyond< Open >( g ) ) && f_domain.is_goal( s ) &&
+         lower( z , g ) ) {
+      ++t->goals;
+      refresh();
+      }
+     }
     } );
    }
   }

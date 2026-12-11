@@ -2597,9 +2597,24 @@ smaller order. In HDA$^*$ each worker computes $L$ again from the value of $z$
 that it reads in the shared incumbent, and it tests $f \le L$ where Algorithm
 9.1 tests $f < z$ (at the selection, at the generation and at the insertion).
 In the farm only the master holds $z$ and $L$, and each node that it sends to a
-worker carries the budget $L - g$ of that moment. Since $z$ never increases, a
-value of $L$ read late is at least the current one, and a worker that uses it
-keeps (or expands) more nodes, never fewer; we now show that this is all the
+worker carries the budget $L - g$ of that moment. Since the next release, with
+`goal_at_generation` the three searches lower $z$ when they generate a goal
+within $L$ (of $h = 0$), and not only when they select one, so that $L$ and the
+budgets tighten as soon as a goal is generated. `BatchAStar` tests the goals
+when it merges the successors of a batch, in the order of the batch, which
+keeps its search the same for every $p$. In HDA$^*$ the worker that generates
+the goal lowers the shared incumbent by a compare and swap that never raises
+it (on a `DeferredDomain`, the owner, which computes $h$); in the asynchronous
+farm $z$ becomes an atomic value shared by the master and the workers, lowered
+in the same way by the worker that generates the goal, which also takes the
+budget of each node of its task down to that of the $L$ it reads, while the
+master computes $L$ again at each task back; in the rounds of KBFS the master
+tests the goals when it inserts the successors, in the order of the tasks, so
+that each round stays the same search at every run. In all of them a goal is
+recorded only when it is selected, and compared with the $g$ of the goal
+recorded before, which may now be above $z$. Since $z$ never increases, a value
+of $L$ read late is at least the current one, and a worker that uses it keeps
+(or expands) more nodes, never fewer; we now show that this is all the
 termination needs, i.e., that the condition of
 [§8.3](08-shared-memory.md#sec-8-3) still holds with $f \le L$ in place of $f
 < z$.
@@ -2622,7 +2637,8 @@ transit: in HDA$^*$ this is the condition that the mailbox detects
 ([§9.3](09-hash-distributed.md#sec-9-3)), since a worker becomes passive only
 when its OPEN holds no such node and a message makes it active again, and in
 the farm it is the test of line 5 of Algorithm 8.6, which is exact since the
-master alone changes OPEN, CLOSED and $z$. Let $P$ be a path of least cost from
+master alone changes OPEN and CLOSED and, with `goal_at_generation`, no worker
+changes $z$ while no task is out. Let $P$ be a path of least cost from
 $s_0$ to $v$ whose inner nodes are not goals, and suppose that some node of $P$
 is never expanded with $g = g^*$; let $u$ be the first one, and $t$ its
 predecessor on $P$ ($u \ne s_0$, which is inserted with $g = 0$ and, by
@@ -2635,7 +2651,15 @@ value. In both cases $u$ is expanded with $g^*(u)$, since otherwise an entry of
 $f \le L_\infty$ would be left at the end, which contradicts the choice of $u$.
 The claims (ii) and (iii) follow from (i) as in the proof of [Proposition
 2.36](#prop-2-36), whose argument on $z$ and $U$ does not depend on the order
-of the expansions. $\square$
+of the expansions. With `goal_at_generation`, $z$ is also lowered to the cost
+$g$ of a path generated into a goal $t$ with $f = g \le L$; the final value
+$z_\infty$ is then the cost of such a path or of a goal selected, and in the
+first case the node of $t$ with $g = z_\infty$, of $f = z_\infty \le
+L_\infty$, is pruned at no time, reaches the OPEN list of its owner (of the
+master) unless $t$ is already stored with a $g$ not larger, and is selected,
+since otherwise an entry of $f \le L_\infty$ would be left at the end. Hence,
+a goal of cost $z_\infty$ is recorded, and the argument of (ii) applies to it.
+$\square$
 
 <a id="cor-2-40"></a>**Corollary 2.40** (The canonical path of the parallel
 searches). Under the hypotheses of [Corollary 2.37](#cor-2-37), the
@@ -2700,6 +2724,8 @@ where *ordered* means that, on an `OrderedDomain`, the exhaustive search
 returns the canonical path whatever the schedule of its workers ([Corollary
 2.37](#cor-2-37) and [Corollary 2.40](#cor-2-40)), *exhaustive* that the
 scheme takes the options `tie_gap_abs`, `tie_gap_rel` and `upper_bound`,
+*generation* that its exhaustive search lowers $z$ when it generates a goal,
+with `goal_at_generation` (see the parallel searches above),
 *budget*, *dominance* and *worker* that it passes the budget, drops the
 dominated states and passes the index of the worker, *executor* that it runs on
 an `Executor` of the caller, and *reusable* that its repeated searches run on
@@ -2707,21 +2733,21 @@ the structures that it keeps (`AStar::search()`). The constexpr function
 `astar_scheme_supports( s , f )` reads the following table, in which the
 mark is that of a feature that the scheme takes.
 
-| scheme | class | ordered | exhaustive | budget | dominance | worker | executor | reusable |
-|---|---|---|---|---|---|---|---|---|
-| `astar` | `AStar` | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| `batch` | `BatchAStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `hda` | `HDAStar` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `farm` | `FarmAStar` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `kbfs` | `FarmAStar`, `synchronous` | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `spastar` | `SPAStar` | | | | | ✓ | ✓ | |
-| `mqastar` | `MQAStar` | | | | | ✓ | ✓ | |
-| `multiastar` | `MultiAStar` | | | | | | ✓ | |
-| `safepbnf` | `SafePBNF` | | | | | ✓ | ✓ | |
-| `psdd` | `PSDD` | | | | | ✓ | ✓ | |
-| `bfpsdd` | `BFPSDD` | | | | | ✓ | ✓ | |
-| `pase` | `PASE` | | | | | ✓ | ✓ | |
-| `epase` | `EPASE` | | | | | | ✓ | |
+| scheme | class | ordered | exhaustive | generation | budget | dominance | worker | executor | reusable |
+|---|---|---|---|---|---|---|---|---|---|
+| `astar` | `AStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| `batch` | `BatchAStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `hda` | `HDAStar` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `farm` | `FarmAStar` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `kbfs` | `FarmAStar`, `synchronous` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
+| `spastar` | `SPAStar` | | | | | | ✓ | ✓ | |
+| `mqastar` | `MQAStar` | | | | | | ✓ | ✓ | |
+| `multiastar` | `MultiAStar` | | | | | | | ✓ | |
+| `safepbnf` | `SafePBNF` | | | | | | ✓ | ✓ | |
+| `psdd` | `PSDD` | | | | | | ✓ | ✓ | |
+| `bfpsdd` | `BFPSDD` | | | | | | ✓ | ✓ | |
+| `pase` | `PASE` | | | | | | ✓ | ✓ | |
+| `epase` | `EPASE` | | | | | | | ✓ | |
 
 The dominance needs a lookup of the candidates in a CLOSED list that holds
 them, which only the sequential searches have, and the workers of

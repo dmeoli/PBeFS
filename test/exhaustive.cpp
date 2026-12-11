@@ -854,6 +854,100 @@ void test_exhaustive( const std::string & )
             "exhaustive A*, the goal improved " +
             std::to_string( a.stats.goals_generated ) + " times" + e );
     }
+
+  // the parallel searches: z lowered at the generation of the goal, and
+  // the budgets with it
+  SearchOptions o;
+  o.tie_gap_abs = 0.5;
+  o.upper_bound = 100;
+  o.goal_at_generation = true;
+  const std::uint64_t solved = 3 + 2 * ( Late::M - 1 ) + 1;
+  const auto produced = [ & ]( auto && run , bool gen ) {
+   const Late d;
+   SearchOptions x = o;
+   x.goal_at_generation = gen;
+   const auto r = run( d , x );
+   check( r.solved() && ( r.cost == opt ) && ( r.path == cpath ) &&
+          ( ( r.stats.goals_generated > 0 ) == gen ) ,
+          "a goal generated again, the path" );
+   return( std::make_pair( std::uint64_t( d.produced ) , r ) );
+   };
+  for( std::size_t k : { std::size_t( 1 ) , std::size_t( 3 ) ,
+                         std::size_t( 16 ) } ) {
+   const auto batch = [ & ]( unsigned p ) {
+    return( [ k , p ]( const Late & d , const SearchOptions & x ) {
+     BatchOptions bo;
+     static_cast< SearchOptions & >( bo ) = x;
+     bo.batch = k;
+     if( p == 0 )
+      return( batch_astar( d , bo ) );
+     ADS::ThreadPool tp( p );
+     return( batch_astar( d , bo , & tp ) );
+     } );
+    };
+   const auto [ n0 , r0 ] = produced( batch( 0 ) , false );
+   const auto [ n1 , r1 ] = produced( batch( 0 ) , true );
+   std::size_t same = 0;
+   for( unsigned p : { 1u , 2u , 4u } ) {
+    const auto [ np , rp ] = produced( batch( p ) , true );
+    same += same_run( rp , r1 ) && ( np == n1 ) &&
+            ( rp.stats.goals_generated == r1.stats.goals_generated );
+    }
+   const std::string e = ", K " + std::to_string( k );
+   check( ( n1 < n0 ) && ( same == 3 ) &&
+          ( r1.stats.expanded <= r0.stats.expanded ) ,
+          "exhaustive batch A*, goal at generation: " + std::to_string( n1 ) +
+          " subproblems instead of " + std::to_string( n0 ) + ", the same "
+          "search on 1, 2 and 4 threads" + e );
+   if( k == 1 )
+    check( ( r1.stats.expanded == within( d0 , g , opt + 0.5 ) ) &&
+           ( n1 == solved + 4 ) ,
+           "exhaustive batch A* K 1, goal at generation: " +
+           std::to_string( r1.stats.expanded ) + " expansions and " +
+           std::to_string( n1 ) + " subproblems" );
+   }
+  for( unsigned p : { 1u , 2u , 4u } ) {
+   const auto hda = [ p ]( const Late & d , const SearchOptions & x ) {
+    HDAOptions ho;
+    static_cast< SearchOptions & >( ho ) = x;
+    ho.threads = p;
+    const StateHashDistribution< Late > z( d );
+    return( HDAStar< Late , decltype( z ) , ADS::ThreadPool >( d , z , ho )
+            .solve() );
+    };
+   const auto farm = [ p ]( bool sync ) {
+    return( [ p , sync ]( const Late & d , const SearchOptions & x ) {
+     FarmOptions fo;
+     static_cast< SearchOptions & >( fo ) = x;
+     fo.threads = p;
+     fo.batch = 2;
+     fo.synchronous = sync;
+     return( FarmAStar< Late >( d , fo ).solve() );
+     } );
+    };
+   const std::string e = " on " + std::to_string( p ) + " threads";
+   const auto [ h0 , q0 ] = produced( hda , false );
+   const auto [ h1 , q1 ] = produced( hda , true );
+   // one worker: the search of A*, with the budget of C* + eps at the hub
+   check( ( p > 1 ) || ( ( q1.stats.expanded == within( d0 , g , opt + 0.5 ) )
+                         && ( h1 == 2 * solved + 4 ) && ( h1 < h0 ) ) ,
+          "exhaustive HDA*, goal at generation: " + std::to_string( h1 ) +
+          " subproblems instead of " + std::to_string( h0 ) + e );
+   for( bool sync : { false , true } ) {
+    const auto [ f0 , s0 ] = produced( farm( sync ) , false );
+    const auto [ f1 , s1 ] = produced( farm( sync ) , true );
+    const std::string w = sync ? "KBFS" : "farm";
+    check( ( p > 1 ) || ( f1 < f0 ) ,
+           "exhaustive " + w + ", goal at generation: " + std::to_string( f1 )
+           + " subproblems instead of " + std::to_string( f0 ) + e );
+    if( sync ) {                         // the same round at every run
+     const auto [ f2 , s2 ] = produced( farm( sync ) , true );
+     check( ( f2 == f1 ) && same_run( s2 , s1 ) &&
+            ( s2.stats.goals_generated == s1.stats.goals_generated ) ,
+            "exhaustive KBFS, goal at generation, the same search twice" + e );
+     }
+    }
+   }
   }
 
  // (f) one Executor for 1000 short searches
@@ -1014,6 +1108,24 @@ void test_astar_scheme( const std::string & )
     check( ( m.find( name( s ) ) != std::string::npos ) &&
            ( m.find( "exhaustive" ) != std::string::npos ) ,
            "the exhaustive termination refused: " + m );
+    }
+
+   // the goal at generation: z lowered by the goals generated, in the
+   // schemes that take it, all exhaustive
+   if( has( s , AStarFeature::generation ) ) {
+    ParallelOptions o;
+    o.threads = 4;
+    o.batch = 4;
+    o.tie_gap_abs = 0.5;
+    o.upper_bound = 100;
+    o.goal_at_generation = true;
+    const LateGoalDag< true > dl;
+    const auto r = run_astar_scheme( s , dl , o );
+    check( has( s , AStarFeature::exhaustive ) && r.solved() &&
+           ( r.cost == 10 ) && ( r.stats.goals_generated > 0 ) ,
+           "the goal at generation, " +
+           std::to_string( r.stats.goals_generated ) + " goals that lowered "
+           "z, " + who );
     }
 
    // the budget: fewer subproblems an expansion, the same path

@@ -115,6 +115,7 @@ enum class AStarScheme {
 enum class AStarFeature {
  ordered ,      ///< the canonical path of an OrderedDomain, exhaustive
  exhaustive ,   ///< SearchOptions::tie_gap_abs, tie_gap_rel, upper_bound
+ generation ,   ///< SearchOptions::goal_at_generation, when exhaustive
  budget ,       ///< the budget of a BudgetDomain
  dominance ,    ///< the dominance of a DominatingDomain
  worker ,       ///< the index of the worker of a WorkerDomain
@@ -133,9 +134,9 @@ inline constexpr std::array< std::string_view , 13 > astar_scheme_names = {
  "multiastar" , "safepbnf" , "psdd" , "bfpsdd" , "pase" , "epase" };
 
 /// the names of the features, in the order of AStarFeature
-inline constexpr std::array< std::string_view , 7 > astar_feature_names = {
- "ordered" , "exhaustive" , "budget" , "dominance" , "worker" , "executor" ,
- "reusable" };
+inline constexpr std::array< std::string_view , 8 > astar_feature_names = {
+ "ordered" , "exhaustive" , "generation" , "budget" , "dominance" ,
+ "worker" , "executor" , "reusable" };
 
 namespace detail {
 
@@ -149,6 +150,7 @@ namespace detail {
   // astar
   std::uint8_t( astar_bit( AStarFeature::ordered ) |
                 astar_bit( AStarFeature::exhaustive ) |
+                astar_bit( AStarFeature::generation ) |
                 astar_bit( AStarFeature::budget ) |
                 astar_bit( AStarFeature::dominance ) |
                 astar_bit( AStarFeature::worker ) |
@@ -156,6 +158,7 @@ namespace detail {
   // batch
   std::uint8_t( astar_bit( AStarFeature::ordered ) |
                 astar_bit( AStarFeature::exhaustive ) |
+                astar_bit( AStarFeature::generation ) |
                 astar_bit( AStarFeature::budget ) |
                 astar_bit( AStarFeature::dominance ) |
                 astar_bit( AStarFeature::worker ) |
@@ -164,18 +167,21 @@ namespace detail {
   // hda
   std::uint8_t( astar_bit( AStarFeature::ordered ) |
                 astar_bit( AStarFeature::exhaustive ) |
+                astar_bit( AStarFeature::generation ) |
                 astar_bit( AStarFeature::budget ) |
                 astar_bit( AStarFeature::worker ) |
                 astar_bit( AStarFeature::executor ) ) ,
   // farm
   std::uint8_t( astar_bit( AStarFeature::ordered ) |
                 astar_bit( AStarFeature::exhaustive ) |
+                astar_bit( AStarFeature::generation ) |
                 astar_bit( AStarFeature::budget ) |
                 astar_bit( AStarFeature::worker ) |
                 astar_bit( AStarFeature::executor ) ) ,
   // kbfs
   std::uint8_t( astar_bit( AStarFeature::ordered ) |
                 astar_bit( AStarFeature::exhaustive ) |
+                astar_bit( AStarFeature::generation ) |
                 astar_bit( AStarFeature::budget ) |
                 astar_bit( AStarFeature::worker ) |
                 astar_bit( AStarFeature::executor ) ) ,
@@ -239,8 +245,10 @@ namespace detail {
 /// OrderedDomain its exhaustive search returns the canonical path of
 /// Corollary 2.37 of the manual whatever the schedule of its workers;
 /// exhaustive, that it takes the options of the exhaustive termination
-/// [see TieGapLimit]; budget, dominance and worker, that it passes the
-/// budget, drops the dominated states and passes the index of the worker
+/// [see TieGapLimit]; generation, that its exhaustive search lowers z
+/// when it generates a goal, with SearchOptions::goal_at_generation;
+/// budget, dominance and worker, that it passes the budget, drops the
+/// dominated states and passes the index of the worker
 /// [see BudgetDomain, DominatingDomain and WorkerDomain]; executor, that
 /// it runs on an Executor of the caller; reusable, that
 /// AStarSchemeSearch::search() runs it on the structures of the last one

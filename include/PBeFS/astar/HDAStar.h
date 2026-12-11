@@ -102,7 +102,16 @@
  * detects the end no node of \f$ f \leq L \f$, L being taken at the end,
  * is in OPEN of a worker or in transit. A BudgetDomain gets the budget
  * \f$ L - g( u ) \f$ of the L of the worker, infinite unless the search is
- * exhaustive.
+ * exhaustive. With SearchOptions::goal_at_generation the exhaustive search
+ * also lowers \f$ z \f$ at line 12, by a compare and swap that never
+ * raises it, when the successor v is a goal of \f$ h( v ) = 0 \f$ not
+ * pruned (on a DeferredDomain at line 26, by the owner, which has
+ * \f$ h( v ) \f$), so that L and the budgets of all the workers tighten
+ * before the goal is selected; a goal is recorded when it is selected, as
+ * without the option, and the one of the final \f$ z \f$ is selected,
+ * since its \f$ f = z \f$ is not above L at any time. A goal selected is
+ * then compared with the g of the goal recorded before, kept apart from
+ * \f$ z \f$ under the lock of the goal.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -456,6 +465,7 @@ class HDAStar {
    st.generated += x->f_st.generated;
    st.evaluated += x->f_st.evaluated;
    st.duplicates += x->f_st.duplicates;
+   st.goals_generated += x->f_st.goals_generated;
    st.sleeps += x->f_st.sleeps;
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
@@ -541,6 +551,7 @@ class HDAStar {
   std::atomic< bool > limit_hit{ false };
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
+  Cost goal_g = infinite_cost< Cost >();        // its g, under goal_mutex
   // the incumbents of an anytime search, under goal_mutex
   std::vector< typename SolutionT::Improvement > improvements;
   const Stopwatch & clock;                      // started at the start
@@ -865,10 +876,17 @@ class HDAStar {
 
    if( f_a.f_domain.is_goal( n->state ) ) {
     std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
-    if( ( n->g < f_sh.incumbent.load() ) || ( f_exh && tie_goal( n ) ) ) {
+    // the exhaustive search compares with the g of the goal recorded,
+    // since a goal generated may have lowered the incumbent below it
+    if( f_exh ? ( n->g < f_sh.goal_g ) || tie_goal( n )
+              : ( n->g < f_sh.incumbent.load() ) ) {
      f_obs.on_solution( f_id , Cost( n->g ) );
-     f_sh.incumbent.store( n->g );
+     if( f_exh )
+      lower( n->g );
+     else
+      f_sh.incumbent.store( n->g );
      f_sh.goal = n;
+     f_sh.goal_g = n->g;
      if( f_a.f_w.anytime() )
       f_sh.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
                                      f_sh.clock.seconds() } );
@@ -923,6 +941,12 @@ class HDAStar {
      f_obs.on_generate( f_id , t , & s , g , ht );
     if( cut( w , g , ht ) )
      return;
+    if constexpr( ! DeferredDomain< D > )  // a goal generated within L
+     if( f_gen && ( ht == Cost( 0 ) ) && f_a.f_domain.is_goal( t ) &&
+         lower( g ) ) {
+      ++f_st.goals_generated;
+      f_obs.on_solution( f_id , g );
+      }
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
      const std::uint64_t hk = f_a.f_domain.hash( t );
@@ -1022,6 +1046,12 @@ class HDAStar {
      }
     if( prunes( hm ) )   // stored, pushed if reached by a cheaper path
      return;
+    // a goal generated within L, tested by its owner, which has its h
+    if( f_gen && ( hm == Cost( 0 ) ) && f_a.f_domain.is_goal( m.s ) &&
+        lower( Cost( m.g ) ) ) {
+     ++f_st.goals_generated;
+     f_obs.on_solution( f_id , Cost( m.g ) );
+     }
     }
    if( fresh ) {
     f_open.push( x , m.g , w.key( m.g , hm ) );
@@ -1065,6 +1095,17 @@ class HDAStar {
    return( f_lim );
    }
 
+  // the incumbent lowered to g if g is cheaper, by a compare and swap that
+  // never raises it; true if lowered
+  bool lower( Cost g ) {
+   Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
+   while( cheaper( g , z ) )
+    if( f_sh.incumbent.compare_exchange_weak( z , g ,
+                                              std::memory_order_relaxed ) )
+     return( true );
+   return( false );
+   }
+
   // true if a node of cost g and heuristic h is pruned: f > L if the
   // search is exhaustive, by the incumbent and the rules of w otherwise
   template< class W >
@@ -1075,12 +1116,12 @@ class HDAStar {
                                          std::memory_order_relaxed ) ) );
    }
 
-  // true if the goal n, of the cost of the incumbent, is of a smaller order
-  // than the goal recorded, on an OrderedDomain; under the lock of the goal
+  // true if the goal n, of the g of the goal recorded, is of a smaller
+  // order than it, on an OrderedDomain; under the lock of the goal
   bool tie_goal( const NodeT * n ) const {
    if constexpr( OrderedDomain< D > )
     return( f_sh.goal &&
-            detail::same_cost( Cost( n->g ) , f_sh.incumbent.load() ) &&
+            detail::same_cost( Cost( n->g ) , f_sh.goal_g ) &&
             ( f_a.f_domain.order( n->state ) <
               f_a.f_domain.order( f_sh.goal->state ) ) );
    else {
@@ -1135,6 +1176,8 @@ class HDAStar {
   std::vector< char > v_dirty;                  // the workers in v_dests
   std::vector< unsigned > v_dests;     // written since the outboxes emptied
   bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
+  // the goals tested when generated, with the exhaustive termination
+  bool f_gen = f_exh && f_a.f_options.goal_at_generation;
   TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
   Cost f_seen = infinite_cost< Cost >();        // the incumbent of f_lim
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer

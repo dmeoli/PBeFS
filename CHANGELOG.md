@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchOptions::goal_at_generation in the exhaustive termination of
+  BatchAStar, HDAStar and FarmAStar, which lower z, and hence L and the
+  budgets, when they generate a goal within L instead of when they select
+  one: BatchAStar in the order of the batch, so that its search stays the
+  same for every number of threads; HDAStar by a compare and swap of the
+  shared incumbent that never raises it, in the worker that generates the
+  goal (in its owner on a DeferredDomain); the asynchronous farm by an
+  atomic z shared with the workers, which also take the budgets of their
+  task down to the L they read, and the rounds of KBFS on the master, in
+  the order of the tasks, so that each round stays the same search at
+  every run. The goal is still recorded when it is selected, compared with
+  the g of the goal recorded before. The feature generation of
+  AStarFeature marks the schemes that take it (astar, batch, hda, farm,
+  kbfs); Proposition 2.39 of the manual covers the goals generated, and
+  the test exhaustive checks the budgets on a DAG whose goal is reached
+  first by an expensive path
+
 - AStarScheme.h, the choice of an optimal best-first search of a Domain by
   its name, the twin of BranchAndBoundScheme.h: the enumeration AStarScheme
   (astar, batch, hda, farm, kbfs, spastar, mqastar, multiastar, safepbnf,

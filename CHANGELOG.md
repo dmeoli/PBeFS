@@ -2265,6 +2265,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test bb-inc checks a sequence of batches that ended below the
   optimum, and bb-executor the optimum of the deterministic incremental
   B&B again
+- the test astar-scheme compared the subproblems per expansion with and
+  without the budget also on 4 threads, where the states expanded, whose
+  successors are not as many, depend on the schedule (it failed under
+  the coverage flags on hda): there it checks that the budget leaves
+  successors unsolved, and the ratio on 1 thread only
 - clang++ with OpenMP rejected the lambdas that capture a structured
   binding, in the goal distances of CostPartitioning.h, in the frontier
   of ParallelIDAStar, in the tie of the parents of HDAStar and in the test

@@ -2878,8 +2878,9 @@ do: each scheme returns a path of cost $C^*$ on 1 and 4 threads; each
 exhaustive one, on 1, 2, 4 and 8 threads and for $\epsilon = 0.5$, 1 and 2,
 expands every state of $g^* + h \le C^* + \epsilon$ but the goal and returns
 the canonical path if it is ordered, and ends with `bound_held` for $U =
-C^* - 1$ and $C^*$; each scheme with the budget solves fewer subproblems per
-expansion, with the same path; the dominance drops states and the domain
+C^* - 1$ and $C^*$; each scheme with the budget leaves successors beyond it
+unsolved, with the same path, and on 1 thread solves fewer subproblems per
+expansion; the dominance drops states and the domain
 gets an index below $p$, never the same twice at once, exactly in the
 schemes that take them; an option or an executor that a scheme does not
 take, an executor of too few threads, a scheme on a domain without the

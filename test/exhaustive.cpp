@@ -177,6 +177,7 @@ class LayerDag {
 
  mutable std::atomic< std::uint64_t > produced{ 0 };   ///< subproblems
  mutable std::atomic< std::uint64_t > calls{ 0 };      ///< expansions
+ mutable std::atomic< std::uint64_t > cut{ 0 };        ///< over budget
  mutable std::atomic< std::uint64_t > overlaps{ 0 };   ///< same worker
  mutable std::atomic< std::size_t > max_worker{ 0 };   ///< largest index
  mutable std::atomic< std::uint64_t > workers{ 0 };    ///< calls with one
@@ -199,8 +200,10 @@ class LayerDag {
   for( std::size_t j = 0 ; j < edges( s ) ; ++j ) {
    const auto [ t , c ] = edge( s , j );
    const int h = heuristic( t );
-   if( c + h > budget )
-    continue;                          // beyond the budget: not solved
+   if( c + h > budget ) {
+    ++cut;                             // beyond the budget: not solved
+    continue;
+    }
    ++produced;
    f( t , c , h );
    }
@@ -1471,7 +1474,9 @@ void test_astar_scheme( const std::string & )
            "z, " + who );
     }
 
-   // the budget: fewer subproblems an expansion, the same path
+   // the budget: successors left unsolved, the same path; on one thread,
+   // fewer subproblems an expansion (on more, the states expanded, whose
+   // successors are not as many, depend on the schedule)
    if( has( s , AStarFeature::budget ) &&
        astar_scheme_runs_on< Budgeted >( s ) )
     for( unsigned p : { 1u , 4u } ) {
@@ -1484,9 +1489,12 @@ void test_astar_scheme( const std::string & )
      const auto rb = run_astar_scheme( s , db , o );
      const auto rn = run_astar_scheme( s , dn , o );
      check( ( rb.path == cpath ) && ( rn.path == cpath ) &&
-            ( db.produced * dn.calls < dn.produced * db.calls ) ,
+            ( db.cut > 0 ) && ( dn.cut == 0 ) &&
+            ( ( p > 1 ) ||
+              ( db.produced * dn.calls < dn.produced * db.calls ) ) ,
             "the budget: " + std::to_string( db.produced ) + " subproblems "
-            "in " + std::to_string( db.calls ) + " expansions instead of " +
+            "in " + std::to_string( db.calls ) + " expansions, " +
+            std::to_string( db.cut ) + " cut, instead of " +
             std::to_string( dn.produced ) + " in " +
             std::to_string( dn.calls ) + " on " + std::to_string( p ) +
             " threads, " + who );

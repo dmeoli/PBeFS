@@ -2255,6 +2255,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BasicKnapsack::set_capacity() raised, by the extra capacity times the
+  ratio of the first free item, also the bound of a node that did not fit
+  in the old capacity, which is the bound of an ancestor (e.g., of a child
+  pruned before its evaluation) and may be below the profit of the node:
+  after such an enlargement the incremental B&B could keep the leaf closed
+  and end below the optimum with a proven bound, in every scheme. The
+  bound of such a node is now unknown, and its leaf is searched again; the
+  test bb-inc checks a sequence of batches that ended below the
+  optimum, and bb-executor the optimum of the deterministic incremental
+  B&B again
+
 - the asynchronous FarmAStar could send a worker a node whose expansion
   was still out at another one, when a cheaper path reopened it meanwhile,
   so that a Domain with data per state needed a lock of its own: the

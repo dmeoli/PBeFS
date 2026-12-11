@@ -435,7 +435,9 @@ struct BasicKnapsack {
  /// extra capacity times the ratio of its first free item, which raises
  /// its fractional bound by no more (and every bound of the tree is the
  /// fractional bound of the node or of an ancestor, or of a child itself
- /// with explicit_children); throws std::logic_error for an enlargement
+ /// with explicit_children), and the bound of each node that did not fit
+ /// unknown, since the bound held for it is that of an ancestor, which may
+ /// be below its own profit; throws std::logic_error for an enlargement
  /// without explicit_children, whose children that did not fit were never
  /// generated. The event is built only if returned or if an observer of
  /// subject() wants it, and the vector is empty unless returned
@@ -467,8 +469,10 @@ struct BasicKnapsack {
                    return( ( n.weight <= c ) && ( n.weight + rest[ n.k ] >
                                                   old ) );
                    } ,
-                  [ pp = p , ww = w , d ]( const node_type & n , V b )
+                  [ pp = p , ww = w , d , old ]( const node_type & n , V b )
                   -> std::optional< V > {
+                   if( n.weight > old )        // b is not its own bound
+                    return( std::nullopt );
                    if( n.k == pp.size() )
                     return( b );
                    if constexpr( std::is_integral_v< V > )

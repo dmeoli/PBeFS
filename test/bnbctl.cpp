@@ -405,7 +405,7 @@ void test_bb_abort( const std::string & )
 
 /*--------------------------------------------------------------------------*/
 // one Executor of 4 threads lent to 100 searches with and without a race
-// and to 100 solves of two incremental B&Bs: each gives the value of the
+// and to 100 solves of two incremental B&Bs: each gives the optimum of the
 // same search on threads of its own, and with the deterministic scheme and
 // no race also its counts, its bound and its node; an Executor with fewer
 // threads than the workers or than the racers is refused
@@ -425,11 +425,10 @@ void test_bb_executor( const std::string & )
  r.race[ 1 ].selection = Selection::depth_first;
  r.race[ 2 ].selection = Selection::plunging;
  r.race_nodes = 20;
- const auto same_run = [ & ]( const auto & a , const auto & b , bool all ,
-                              bool opt = true ) {
+ const auto same_run = [ & ]( const auto & a , const auto & b , bool all ) {
   bool ok = ( a.status == BBStatus::optimal ) &&
             ( b.status == BBStatus::optimal ) && ( a.value == b.value ) &&
-            ( ( ! opt ) || ( long( a.value ) == kp.optimum() ) );
+            ( long( a.value ) == kp.optimum() );
   if( all )
    ok = ok && ( a.bound == b.bound ) &&
         ( a.stats.evaluated == b.stats.evaluated ) &&
@@ -474,7 +473,7 @@ void test_bb_executor( const std::string & )
      h.on( e );
      g.on( e );
      }
-   bad += ! same_run( h.solve() , g.solve() , ! race , race );
+   bad += ! same_run( h.solve() , g.solve() , ! race );
    }
   check( bad == 0 , std::string( "50 incremental solves by " ) +
                     ( race ? "a race and shared" : "deterministic" ) +

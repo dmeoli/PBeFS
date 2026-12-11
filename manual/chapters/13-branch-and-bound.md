@@ -2266,8 +2266,8 @@ searches, so that its repairs, its races and its searches share one set of
 threads. The test `bb-executor-thread` (with `bb-executor-openmp` and
 `bb-executor-fastflow`) lends one executor of 4 threads to 100 searches, half
 of them after a race, and to 100 solves of two incremental searches after
-random changes of a knapsack, and checks that each gives the value of the same
-search on threads of its own, and the same counts, bound and node with the
+random changes of a knapsack, and checks that each gives the optimum of the
+same search on threads of its own, and the same counts, bound and node with the
 deterministic rounds and no race; it also checks that an executor of 2 threads
 is refused for 4 workers and for a race of 3 settings.
 
@@ -2497,7 +2497,13 @@ different, since a bound of $X(l)$ gives no information on the new elements.
 Thus, `bound(l, b)` is a statement on the bounds that the caller's evaluator
 computes (cf. `BasicKnapsack::set_capacity()`): for the knapsack, each of them
 is the fractional bound of the node or of an ancestor, which grows by at most
-the extra capacity times the best ratio of the free items.
+the extra capacity times the best ratio of the free items as long as the node
+fits in the old capacity. A node that did not fit in it holds the bound of an
+ancestor (e.g., a child pruned before its evaluation), which may be below the
+profit of the node itself; hence, since the next release, the bound of such a
+node is $-\infty$, and its leaf is searched again (before, such a leaf could
+stay closed with a bound below the optimum, and the search could end at a
+worse value as if it were optimal).
 
 ### The batch
 

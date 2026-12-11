@@ -189,7 +189,8 @@ struct BBRegionRestricted {
  * has to ensure (e.g., by generating also the children that are infeasible
  * when they are generated). bound( n , b ), if given, returns a bound (in
  * the sense of the problem) of the new subset of n, b being the bound that
- * the tree holds for n (always a finite one), or nothing if it knows
+ * the tree holds for n (always a finite one, possibly that of an ancestor,
+ * e.g., for a child pruned before its evaluation), or nothing if it knows
  * none. */
 
 template< class Node , class V = double >

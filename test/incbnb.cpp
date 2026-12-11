@@ -505,6 +505,25 @@ void test_bb_incremental( const std::string & )
                               Selection::plunging } )
   check_problems< ADS::ThreadPool >( BBScheme::sequential , 1 , sel ,
                                      seed++ );
+
+ // the capacity raised over the weight of a node pruned before its
+ // evaluation, whose bound is that of an ancestor, below the profit of the
+ // node: at the batch 13 the search ended below the optimum
+ const auto dp = []( const Knapsack & k ) {
+  return( std::optional< double >( double( k.optimum() ) ) );
+  };
+ const auto nothing = []( std::size_t , auto && ) {};
+ for( const BBScheme s : { BBScheme::sequential ,
+                           BBScheme::deterministic } ) {
+  Knapsack kp = Knapsack::random( 2 , 30 , 1000 , 203 );
+  kp.explicit_children = true;
+  ParallelBBOptions o;
+  o.threads = 1;
+  check_sequence< ADS::ThreadPool >( kp , o , s , 13 , 2 , 8 ,
+                                     "knapsack, capacities raised over "
+                                     "nodes that did not fit" , dp ,
+                                     nothing );
+  }
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

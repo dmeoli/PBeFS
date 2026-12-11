@@ -93,8 +93,10 @@
  * reads "while OPEN has an entry of \f$ f \leq L \f$", a goal selected at
  * line 8 lowers z instead of ending the search and is not expanded, and a
  * successor of \f$ f > L \f$ is stored but not pushed at lines 13 and 16.
- * Every node of \f$ f \leq L \f$ is then expanded, L being taken at the
- * end, and the search returns the best goal if it is cheaper than U,
+ * The value z is kept apart from the g of the node of its goal, so that a
+ * cheaper path to the goal recorded, which lowers that g, lowers z and L
+ * too. Every node of \f$ f \leq L \f$ is then expanded, L being taken at
+ * the end, and the search returns the best goal if it is cheaper than U,
  * ending otherwise with Status::bound_held, the path empty and the bound
  * the cost of the best goal found or, if none, L. With a consistent
  * heuristic z is then \f$ C^* \f$ whenever a goal is found, since the
@@ -648,18 +650,28 @@ class AStar {
   TieGapLimit< Cost > lim( f_options , "AStar" );
   const bool exh = lim.on();               // the exhaustive termination
   NodeT * zgoal = nullptr;                 // its best goal, if any
+  // z, kept apart from the g of zgoal, which a cheaper path to the same
+  // goal lowers before the goal is compared with z
+  Cost z = infinite_cost< Cost >();
   std::vector< State > & doms = wk.doms;   // the candidate dominators
   // true if the goal m, of cost g, is better than zgoal
   const auto better_goal = [ & ]( const NodeT * m , Cost g ) {
    if( ! zgoal )
     return( true );
-   if( cheaper( g , Cost( zgoal->g ) ) )
+   if( cheaper( g , z ) )
     return( true );
    if constexpr( OrderedDomain< D > )
-    return( detail::same_cost( g , Cost( zgoal->g ) ) &&
+    return( detail::same_cost( g , z ) &&
             ( dom.order( m->state ) < dom.order( zgoal->state ) ) );
    else
     return( false );
+   };
+  // m, of cost g, recorded as the best goal
+  const auto record_goal = [ & ]( NodeT * m , Cost g ) {
+   zgoal = m;
+   z = g;
+   lim.set_incumbent( g );
+   obs.on_solution( 0 , g );
    };
 
   for( ; ; ) {
@@ -731,11 +743,8 @@ class AStar {
 
    if( dom.is_goal( n->state ) ) {
     if( exh ) {          // recorded, not expanded, and the search goes on
-     if( better_goal( n , Cost( n->g ) ) ) {
-      zgoal = n;
-      lim.set_incumbent( Cost( n->g ) );
-      obs.on_solution( 0 , Cost( n->g ) );
-      }
+     if( better_goal( n , Cost( n->g ) ) )
+      record_goal( n , Cost( n->g ) );
      continue;
      }
     obs.on_solution( 0 , Cost( n->g ) );
@@ -841,10 +850,8 @@ class AStar {
     if( f_options.goal_at_generation && ( h == Cost( 0 ) ) ) {
      if( exh ) {
       if( ( ! out ) && better_goal( m , g ) && dom.is_goal( k.s ) ) {
-       zgoal = m;
-       lim.set_incumbent( g );
+       record_goal( m , g );
        ++st.goals_generated;
-       obs.on_solution( 0 , g );
        }
       }
      else

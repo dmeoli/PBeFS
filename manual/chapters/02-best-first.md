@@ -2398,7 +2398,10 @@ is pushed if a cheaper path brings it within $L$; with the keys rounded of
 `QuantizedOpenList` ([§3.5](03-data-structures.md#sec-3-5)) the comparisons
 with $L$ are made on the keys, which keeps more nodes and never fewer. With
 `goal_at_generation` ([§2.11](02-best-first.md#sec-2-11)) a goal generated
-within $L$ lowers $z$ as well, and line 4' gives way to line 4 above; the
+within $L$ lowers $z$ as well, and line 4' gives way to line 4 above; $z$ is
+kept apart from the $g$ of the node of its goal, so that a cheaper path to the
+goal already recorded (e.g., to the only goal state) lowers $z$ and $L$ as
+soon as it is generated. The
 weight of [Chapter 6](06-bounded-suboptimal.md#ch-6) is refused (the
 constructors throw `std::invalid_argument`), and so are a negative tolerance and
 a bound that is not a number.

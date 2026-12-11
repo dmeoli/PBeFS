@@ -232,6 +232,78 @@ class LayerDag {
 
  };  // end( class( LayerDag ) )
 
+/// a DAG whose single goal is generated first by an expensive path and
+/// then by cheaper ones, the states in a topological order: the root 0,
+/// the chain 1, ..., M of edges of cost 1, from each state i of the chain
+/// (the root included) an edge of cost 20 - 3 i to the goal M + 1, i.e., a
+/// path of cost 20 - 2 i, and the hub M + 2, at cost M + 1 from the root,
+/// whose W leaves cost 1, ..., W more; h = 0. With Budget the expansion
+/// skips the successors beyond the budget, and the successors given are
+/// counted in produced
+
+template< bool Budget >
+class LateGoalDag {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = int;
+
+ static constexpr unsigned M = 5;               ///< the chain
+ static constexpr unsigned W = 20;              ///< the leaves of the hub
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] state_type goal( void ) const { return( M + 1 ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const { return( s == goal() ); }
+
+ [[nodiscard]] int heuristic( state_type ) const { return( 0 ); }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ [[nodiscard]] std::size_t size( void ) const { return( M + 3 + W ); }
+
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  expand( s , std::numeric_limits< int >::max() , f );
+  }
+
+ template< class F > requires( Budget )
+ void for_each_successor( state_type s , SuccessorBudget< int > b ,
+                          F && f ) const {
+  expand( s , b.value , f );
+  }
+
+ mutable std::atomic< std::uint64_t > produced{ 0 };   ///< subproblems
+
+ private:
+
+ template< class F >
+ void expand( state_type s , int budget , F && f ) const {
+  const auto give = [ & ]( state_type t , int c ) {
+   if( c > budget )
+    return;                            // beyond the budget: not solved
+   ++produced;
+   f( t , c , 0 );
+   };
+  const state_type hub = M + 2;
+  if( s <= M ) {
+   if( s < M )
+    give( s + 1 , 1 );
+   give( goal() , int( 20 - 3 * s ) );
+   if( s == 0 )
+    give( hub , int( M + 1 ) );
+   }
+  if( s == hub )
+   for( unsigned j = 1 ; j <= W ; ++j )
+    give( hub + j , int( j ) );
+  }
+
+ };  // end( class( LateGoalDag ) )
+
 /// the optimal costs g* of the states of d and the canonical path: the
 /// parent of each state is its predecessor of least index along which g*
 /// is reached
@@ -744,6 +816,45 @@ void test_exhaustive( const std::string & )
 
  check( fewer > 0 , "batch A* with the budget solves fewer subproblems "
         "on " + std::to_string( fewer ) + " seeds of 4" );
+
+ // the goal at generation: the goal generated again by cheaper paths
+ // lowers z each time, so that the exhaustive A* expands exactly the
+ // nodes of f <= C* + eps and gives the hub the budget of C* + eps
+ {
+  using Late = LateGoalDag< true >;
+  const Late d0;
+  const auto [ g , cpath ] = canonical( d0 );
+  const int opt = g[ d0.goal() ];
+  for( double eps : { 0.0 , 0.5 , 2.0 } )
+   for( bool gen : { false , true } ) {
+    SearchOptions o;
+    o.tie_gap_abs = eps;
+    o.upper_bound = 100;
+    o.goal_at_generation = gen;
+    const Late d;
+    const auto a = astar( d , OpenKind::automatic , o );
+    const std::uint64_t in = within( d , g , opt + eps );
+    // the leaves of the hub within the budget, all of them if z is not
+    // known when the hub is expanded, and the successors of the root and
+    // of the chain, twice since path_cost() expands the path again
+    const std::uint64_t leaves = gen ? std::uint64_t( opt + eps - 6 )
+                                     : Late::W;
+    const std::uint64_t chain = 2 * ( 3 + 2 * ( Late::M - 1 ) + 1 );
+    const std::string e = std::string( gen ? ", goal at generation" : "" ) +
+                          ", eps " + std::to_string( eps );
+    check( a.solved() && ( a.cost == opt ) && ( a.path == cpath ) &&
+           ( a.stats.expanded == in ) &&
+           ( d.produced == chain + leaves ) ,
+           "exhaustive A* of a goal generated again, " +
+           std::to_string( a.stats.expanded ) + " expansions (" +
+           std::to_string( in ) + " of f <= C* + eps) and " +
+           std::to_string( d.produced ) + " subproblems" + e );
+    if( gen )
+     check( a.stats.goals_generated == Late::M + 1 ,
+            "exhaustive A*, the goal improved " +
+            std::to_string( a.stats.goals_generated ) + " times" + e );
+    }
+  }
 
  // (f) one Executor for 1000 short searches
  {

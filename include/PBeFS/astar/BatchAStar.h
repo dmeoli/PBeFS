@@ -316,14 +316,15 @@ class BatchAStar {
   Cost z = infinite_cost< Cost >();
   TieGapLimit< Cost > lim( f_options , "BatchAStar" );
   const bool exh = lim.on();               // the exhaustive termination
-  // true if the goal n, of cost g, is better than goal
+  // true if the goal n is better than goal, compared by z and not by the
+  // g of goal, which a cheaper path to the same goal lowers first
   const auto better_goal = [ & ]( const NodeT * n ) {
    if( ! goal )
     return( true );
-   if( exh ? cheaper( n->g , goal->g ) : ( n->g < goal->g ) )
+   if( exh ? cheaper( n->g , z ) : ( n->g < z ) )
     return( true );
    if constexpr( OrderedDomain< D > )
-    return( detail::same_cost( n->g , goal->g ) &&
+    return( detail::same_cost( n->g , z ) &&
             ( dom.order( n->state ) < dom.order( goal->state ) ) );
    else
     return( false );

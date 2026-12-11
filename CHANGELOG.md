@@ -2144,6 +2144,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the exhaustive AStar with goal_at_generation compared a goal with the
+  g of the node of the best goal after writing the cheaper g into that
+  node, so that a cheaper path to the goal already recorded (e.g., to a
+  single goal state) never lowered z, and L stayed at the cost of the first
+  goal generated (1.5 to 15 times the expansions on graphs whose goal is
+  reached first by an expensive path); z is now kept apart from the node,
+  in AStar and in BatchAStar, whose z a goal reopened by a cheaper path did
+  not lower either
 - GCC 13 warned on BranchAndBoundCounts at -O3 (-Wstringop-overflow in the
   children of BBEagerCursor, -Wuninitialized in the move of a task out of
   the pool of SkeletonBranchAndBound): bb_children reserves the children at

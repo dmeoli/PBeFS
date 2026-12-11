@@ -452,7 +452,7 @@ jobs:
           lcov --capture --directory build --output-file lcov.info \
                --ignore-errors mismatch,inconsistent,unused,negative
           lcov --extract lcov.info "$PWD/include/*" "$PWD/src/*" \
-               --output-file lcov.info --ignore-errors unused
+               --output-file lcov.info --ignore-errors unused,inconsistent
       - uses: coverallsapp/github-action@v2
         with:
           file: lcov.info

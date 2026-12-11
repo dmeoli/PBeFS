@@ -721,13 +721,25 @@ static void check_open( const std::string & name )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // OffsetOpenList against the bucket queue that it wraps, on the same pushes
-// and pops: the same nodes in the same order, the ties of f and g included,
-// with keys far from 0 that fall below the first one of a filling, so that
-// the offset moves down, and with the list emptied now and then
+// and pops: the same f and g in the same order, with keys far from 0 that
+// fall below the first one of a filling, so that the offset moves down, and
+// with the list emptied now and then; with the structures of ADS, whose
+// bucket queue is LIFO among the entries of equal f and g, the same nodes,
+// the ties included (a heap breaks them in its own order when the offset
+// moves and the entries are pushed again)
 
 static void check_offset_order( void )
 {
  using N = Node< unsigned int , int >;
+ #ifdef PBEFS_STRUCTURES_ADS
+  constexpr bool same_ties = true;
+ #else
+  constexpr bool same_ties = false;
+ #endif
+ const auto same = []( const OpenEntry< N > & a , const OpenEntry< N > & b ) {
+  return( ( a.g == b.g ) && ( a.node->h == b.node->h ) &&
+          ( ! same_ties || ( a.node == b.node ) ) );
+  };
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
   std::mt19937_64 rng( seed );
   std::deque< N > nodes;
@@ -748,12 +760,12 @@ static void check_offset_order( void )
    else {
     ok = plain.top_f() == shifted.top_f();
     const auto a = plain.pop() , b = shifted.pop();
-    ok = ok && ( a.node == b.node ) && ( a.g == b.g );
+    ok = ok && same( a , b );
     }
    ok = ok && ( plain.size() == shifted.size() );
    }
   while( ok && ! plain.empty() )
-   ok = plain.pop().node == shifted.pop().node;
+   ok = same( plain.pop() , shifted.pop() );
   check( ok && shifted.empty() , "the buckets with an offset pop as the "
                                  "plain ones, seed " +
                                  std::to_string( seed ) );

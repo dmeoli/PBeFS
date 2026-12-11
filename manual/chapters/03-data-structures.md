@@ -1179,11 +1179,13 @@ bucket queue, if it has none).
 
 With all the sets the searches are the same, and so is the order of
 their expansions, but for the ties of $f$ and $g$ in OPEN, which the
-sets break differently. By [Proposition
-3.7](03-data-structures.md#prop-3-7), with a consistent heuristic they
-expand the same nodes but in the last layer, and the costs returned are
-the same. A search is parametrized by its OPEN list at compile time,
-and the function `astar` chooses it at run time by an `OpenKind`. We
+sets break differently (except on an `OrderedDomain`, whose
+`OrderedOpenList` breaks them by `order()` with every set), and for the
+bytes of the arena and of CLOSED, which are those of each structure.
+By [Proposition 3.7](03-data-structures.md#prop-3-7), with a consistent
+heuristic they expand the same nodes but in the last layer, and the costs
+returned are the same. A search is parametrized by its OPEN list at compile
+time, and the function `astar` chooses it at run time by an `OpenKind`. We
 give their declarations ([`AStar.h`][AStar.h], here without the bodies):
 
 ```cpp
@@ -1225,9 +1227,11 @@ $g$ ([§3.5](03-data-structures.md#sec-3-5)). With integer costs,
 `OffsetOpenList< Base >` stores in `Base` each key less an offset, the key of
 the first push into the empty list, lowered (with the entries pushed again in
 the reverse order of their extraction, which keeps the order of the pops of the
-bucket queue) when a smaller key comes, so that a bucket queue holds the layers
-of the band of $f$ of its entries instead of all those from 0; it is the
-default list of the nblocks of the searches of [Chapter
+bucket queue, the ties of $f$ and $g$ included with the default set, whose
+bucket queue is LIFO among them, and only that of $f$ and $g$ with the heaps
+of `std` and `boost`) when a smaller key comes, so that a bucket queue holds
+the layers of the band of $f$ of its entries instead of all those from 0; it is
+the default list of the nblocks of the searches of [Chapter
 11](11-safepbnf.md#ch-11) and [§12.2](12-more-parallel-schemes.md#sec-12-2)
 (`nblock_open_t`, since the next release), each of which keeps a short list
 whose keys lie far from 0. As to the options, `SearchOptions`

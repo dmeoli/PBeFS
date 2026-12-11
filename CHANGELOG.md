@@ -2255,6 +2255,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- with the structures std and boost, the tests open, exhaustive and
+  search-reuse asserted what only the structures of ADS give: the ties of
+  f and g of OffsetOpenList across a move of its offset and those of a
+  Domain without order() (the bucket queue of ADS is LIFO among them, the
+  heaps of std and boost break them in their own order), and the bytes of
+  CLOSED; with the other sets they check the order of f and g, the path
+  and the slots. Section 3.12 of the manual says which guarantees are of
+  the set
 - BasicKnapsack::set_capacity() raised, by the extra capacity times the
   ratio of the first free item, also the bound of a node that did not fit
   in the old capacity, which is the bound of an ancestor (e.g., of a child

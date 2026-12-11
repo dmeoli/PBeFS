@@ -657,8 +657,12 @@ void test_search_reuse( const std::string & )
   o.expected_nodes = 4;
   const auto r = astar( OpenGrid< int >( 2 , 2 , false ) ,
                         OpenKind::automatic , o );
-  check( ( T::slots_for( 4 ) == 16 ) && r.solved() &&
-         ( r.stats.bytes_closed == 16 * 8 ) ,
+  #ifdef PBEFS_STRUCTURES_ADS
+   const bool bytes = r.stats.bytes_closed == 16 * 8;  // 8 bytes a slot
+  #else
+   const bool bytes = true;           // the bytes of the node-based tables
+  #endif
+  check( ( T::slots_for( 4 ) == 16 ) && r.solved() && bytes ,
          "4 nodes expected: CLOSED of 16 slots, " +
          std::to_string( r.stats.bytes_closed ) + " bytes" );
   }
@@ -1254,18 +1258,25 @@ void test_exhaustive( const std::string & )
   }
 
  // the ties of f and g in OPEN: by order() on an OrderedDomain, whatever
- // the order of the successors; without it, the buckets take the last one
+ // the order of the successors; without it, the buckets of ADS take the
+ // last one, and the heaps of the other sets one of their own
  {
   const auto fan = [ & ]< class Cost , bool Order >( void ) {
    const TieFan< Cost , Order > d;
    const auto a = AStar< TieFan< Cost , Order > >( d ).solve();
    const auto b = BatchAStar< TieFan< Cost , Order > >( d ).solve();
    const auto f = astar( d );
+   #ifdef PBEFS_STRUCTURES_ADS
+    const bool any = false;
+   #else
+    const bool any = ! Order;
+   #endif
    const std::uint32_t first = Order ? 1 : 5;
    bool ok = true;
    for( const auto * r : { & a , & b , & f } )
     ok = ok && r->solved() && ( r->path.size() == 3 ) &&
-         ( r->stats.expanded == 3 ) && ( r->path[ 1 ] == first );
+         ( r->stats.expanded == 3 ) &&
+         ( any || ( r->path[ 1 ] == first ) );
    check( ok , std::string( "ties of f and g by order(): " ) +
           ( std::is_integral_v< Cost > ? "int" : "double" ) +
           ( Order ? ", ordered" : ", not ordered" ) + ", paths through " +

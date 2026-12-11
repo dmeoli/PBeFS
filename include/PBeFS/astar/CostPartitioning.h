@@ -770,7 +770,8 @@ template< LabelledSpace S >
    q.emplace( 0 , g );
    } );
   while( ! q.empty() ) {
-   const auto [ c , b ] = q.top();
+   const std::int64_t c = q.top().first;
+   const std::uint64_t b = q.top().second;
    q.pop();
    if( c > d[ b ] )
     continue;

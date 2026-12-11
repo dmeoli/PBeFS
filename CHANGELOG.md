@@ -2207,6 +2207,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- clang++ with OpenMP rejected the lambdas that capture a structured
+  binding, in the goal distances of CostPartitioning.h and in the frontier
+  of ParallelIDAStar: the two loops name the members of the pair; the
+  searches are unchanged
 - the test search did not compile with the structures std and boost,
   whose NodePool has no index_of(), nor on macOS, where std::uint64_t is
   not std::size_t: the check of index_of() is in a template, discarded

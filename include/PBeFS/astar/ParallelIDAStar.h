@@ -555,7 +555,9 @@ class ParallelIDAStar {
   while( level.size() < f_options.frontier ) {
    next.clear();
    bool grew = false;
-   for( const auto & [ n , id ] : level ) {
+   for( const auto & e : level ) {
+    NodeT * const n = e.first;
+    const std::uint32_t id = e.second;
     if( f_domain.is_goal( n->state ) ) {
      next.emplace_back( n , id );
      continue;

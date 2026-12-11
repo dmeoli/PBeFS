@@ -1028,7 +1028,9 @@ searches of the skeletons of Archibald et al. [[67]](#ref-67) [[68]](#ref-68)
 by spawning as tasks the children of the nodes above a depth, by spawning the
 children left on their stack after a budget of backtracks, by letting an idle
 worker steal from the stack of a busy one, or by taking the nodes of a depth in
-a fixed order of discrepancy, which makes the runtimes repeatable. A task is a
+a fixed order of discrepancy, which makes the runtimes repeatable. With
+`adaptive_granularity` the budget and the spawn depth follow the measured time
+of an evaluation, so that a task takes about `adaptive_task_ms`. A task is a
 node or, with `indexed`, the path that leads to it, a few bytes whatever the
 node. Each search may seek an optimal value, decide whether a value within a
 target exists (stopping at the first one), or enumerate the tree, counting its

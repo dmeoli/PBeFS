@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- BasicParallelBBOptions::adaptive_granularity (false by default) and
+  adaptive_task_ms (10 by default, taken in [0.01 , 10^4]): each worker of
+  the budget skeleton sets its budget, and each worker of the
+  depth-bounded one its spawn depth, from the time of an evaluation that
+  it measures by BBGrain, with a clock read after its first evaluation,
+  after 8 more and then every 64, so that a task takes about
+  adaptive_task_ms; the counts then depend on the timing, and the other
+  searches, the deterministic one included, ignore the option.
+  BBStats::grain holds the largest last budget, or spawn depth. The test
+  bb-grain checks that without the option nothing changes and that with
+  it the grain moves toward the target on trees of slow and of fast nodes
+
 - BasicParallelBBOptions::share_deterministic (false by default), with
   which the deterministic search calls share( n ) at its hand-offs: before
   each round, each worker shares the nodes that it produced and that go to

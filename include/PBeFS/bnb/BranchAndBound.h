@@ -741,6 +741,10 @@ struct BBStats {
  /// extractions [see BBLocalOptions]
  std::uint64_t scanned = 0;
  std::size_t max_open = 0;            ///< the most open nodes of a queue
+ /// with adaptive_granularity, the largest last budget of the workers of
+ /// the budget skeleton, or spawn depth of the depth-bounded one; 0
+ /// otherwise [see BasicParallelBBOptions]
+ std::uint64_t grain = 0;
  double seconds = 0;                  ///< wall-clock time of the search
  std::vector< std::uint64_t > evaluated_by;  ///< evaluations per worker
 
@@ -764,6 +768,7 @@ struct BBStats {
   moved += o.moved;
   scanned += o.scanned;
   max_open = std::max( max_open , o.max_open );
+  grain = std::max( grain , o.grain );
   evaluated_by.push_back( o.evaluated );
   }
 

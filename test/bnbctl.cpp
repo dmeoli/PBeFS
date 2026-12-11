@@ -4,8 +4,9 @@
 /** @file
  * The cases of the tester of PBeFS for the control of a Branch-and-Bound
  * (B&B) while it runs: the stop of every search at a failed evaluation
- * [see BasicEvaluation::error] and the Executor lent to the races and to
- * the incremental B&B, on the knapsacks.
+ * [see BasicEvaluation::error], the Executor lent to the races and to the
+ * incremental B&B, on the knapsacks, and the grain of the tasks of the
+ * skeletons [see BasicParallelBBOptions::adaptive_granularity].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -53,11 +54,15 @@
 
 #include "PBeFS/bnb/BranchAndBoundScheme.h"
 
+#include "PBeFS/bnb/DeterministicBranchAndBound.h"
+
 #include "PBeFS/bnb/FarmBranchAndBound.h"
 
 #include "PBeFS/bnb/IncrementalBranchAndBound.h"
 
 #include "PBeFS/bnb/Knapsack.h"
+
+#include "PBeFS/bnb/SkeletonBranchAndBound.h"
 
 #include "test.h"
 
@@ -513,9 +518,115 @@ void test_bb_executor( const std::string & )
         "3, also in the incremental B&B, " + ex );
  }
 
+/*--------------------------------------------------------------------------*/
+// a complete binary tree of the given depth, to minimize, whose nodes have
+// the bound 1 and whose leaves have the value 2 but the last one, of value
+// 1, so that a depth-first search evaluates all of it; an evaluation spins
+// for spin microseconds
+
+struct SpinTree {
+
+ using value_type = long;
+ static constexpr Sense sense = Sense::minimize;
+
+ struct node_type {
+  std::uint64_t path = 0;                       // the choices, 1 the right
+  unsigned depth = 0;                           // its depth
+  };
+
+ unsigned depth;
+ double spin;
+
+ node_type root( void ) const { return( node_type{} ); }
+
+ BasicEvaluation< long > evaluate( node_type & n ) const {
+  const auto t0 = std::chrono::steady_clock::now();
+  while( std::chrono::duration< double , std::micro >(
+          std::chrono::steady_clock::now() - t0 ).count() < spin ) {}
+  BasicEvaluation< long > e;
+  e.bound = 1;
+  if( n.depth == depth )
+   e.feasible = ( n.path + 1 == ( std::uint64_t( 1 ) << depth ) ) ? 1 : 2;
+  return( e );
+  }
+
+ template< class F >
+ void branch( const node_type & n , F && f ) const {
+  if( n.depth == depth )
+   return;
+  for( std::uint64_t k = 0 ; k < 2 ; ++k )
+   f( node_type{ 2 * n.path + k , n.depth + 1 } , 1L );
+  }
+ };
+
+/*--------------------------------------------------------------------------*/
+// adaptive_granularity: off, the budget and the depth-bounded skeletons
+// count as without it, whatever adaptive_task_ms; on, they give the
+// optimum, and the budget (the spawn depth) of the workers moves from the
+// one given toward a task of adaptive_task_ms, smaller (deeper) on a tree
+// whose evaluations spin for 100 microseconds than on one whose
+// evaluations do not; the deterministic search ignores it
+
+template< class Executor >
+void test_bb_grain( const std::string & )
+{
+ const std::string ex = executor_name< Executor >();
+ const SpinTree slow{ 10 , 100 } , fast{ 10 , 0 };
+ using S = SkeletonBranchAndBound< SpinTree , Executor >;
+ using O = typename S::Options;
+ for( const BBRule r : { BBRule::budget , BBRule::depth_bounded } ) {
+  const std::string rule = r == BBRule::budget ? "budget" : "depth-bounded";
+  for( const unsigned p : { 1u , 2u } ) {
+   const std::string tag = rule + ", " + std::to_string( p ) +
+                           " workers on " + ex;
+   O o;
+   o.threads = p;
+   o.budget = 1000;
+   o.spawn_depth = 2;
+   O x = o;
+   x.adaptive_task_ms = 0.5;
+   const auto a = S( fast , r , o ).solve();
+   const auto b = S( fast , r , x ).solve();
+   check( ( a.value == 1 ) && ( a.stats.grain == 0 ) &&
+          ( p > 1 || ( ( a.stats.evaluated == b.stats.evaluated ) &&
+                       ( a.stats.generated == b.stats.generated ) &&
+                       ( a.stats.sent == b.stats.sent ) ) ) ,
+          "adaptive_granularity off: the counts as without it, " + tag );
+
+   x.adaptive_granularity = true;
+   x.adaptive_task_ms = 1;
+   const auto s = S( slow , r , x ).solve();
+   const auto f = S( fast , r , x ).solve();
+   const bool moved = r == BBRule::budget ?
+                      ( s.stats.grain < o.budget ) &&
+                      ( f.stats.grain > s.stats.grain ) :
+                      ( s.stats.grain > o.spawn_depth ) &&
+                      ( f.stats.grain < s.stats.grain );
+   check( ( s.status == BBStatus::optimal ) && ( s.value == 1 ) &&
+          ( f.status == BBStatus::optimal ) && ( f.value == 1 ) && moved ,
+          "adaptive_granularity on: the optimum, and the grain " +
+          std::to_string( s.stats.grain ) + " on slow nodes and " +
+          std::to_string( f.stats.grain ) + " on fast ones, " + tag );
+   }
+  }
+
+ // the deterministic search: the same counts with and without it
+ O o;
+ o.threads = 2;
+ O x = o;
+ x.adaptive_granularity = true;
+ using D = DeterministicBranchAndBound< SpinTree , Executor >;
+ const auto a = D( fast , o ).solve();
+ const auto b = D( fast , x ).solve();
+ check( ( a.value == 1 ) && ( a.stats.evaluated == b.stats.evaluated ) &&
+        ( a.stats.generated == b.stats.generated ) && ( b.stats.grain == 0 ) ,
+        "adaptive_granularity ignored by the deterministic search, " + ex );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// the searches over MPI: the evaluation of the last rank fails at its call
-// k, and every process returns BBStatus::aborted with that failure
+// the searches over MPI: the evaluation of the last rank (of the rank 0,
+// the only one sure to evaluate, with the hubs) fails at its call k, and
+// every process returns BBStatus::aborted with that failure
 
 #ifdef PBEFS_HAS_MPI
 void test_bb_abort_mpi( const std::string & )
@@ -582,12 +693,18 @@ void test_bb_abort_thread( const std::string & d ) {
 void test_bb_executor_thread( const std::string & d ) {
  test_bb_executor< ADS::ThreadPool >( d ); }
 
+void test_bb_grain_thread( const std::string & d ) {
+ test_bb_grain< ADS::ThreadPool >( d ); }
+
 #ifdef PBEFS_HAS_OPENMP
 void test_bb_abort_openmp( const std::string & d ) {
  test_bb_abort< ADS::OpenMPExecutor >( d ); }
 
 void test_bb_executor_openmp( const std::string & d ) {
  test_bb_executor< ADS::OpenMPExecutor >( d ); }
+
+void test_bb_grain_openmp( const std::string & d ) {
+ test_bb_grain< ADS::OpenMPExecutor >( d ); }
 #endif
 
 #ifdef PBEFS_HAS_FASTFLOW
@@ -596,6 +713,9 @@ void test_bb_abort_fastflow( const std::string & d ) {
 
 void test_bb_executor_fastflow( const std::string & d ) {
  test_bb_executor< ADS::FastFlowExecutor >( d ); }
+
+void test_bb_grain_fastflow( const std::string & d ) {
+ test_bb_grain< ADS::FastFlowExecutor >( d ); }
 #endif
 
 /*--------------------------------------------------------------------------*/

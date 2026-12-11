@@ -157,7 +157,13 @@ enum class BBRule {
  * is not used, the order being depth-first, and with prune_level the lazy
  * children pruned when generated end their siblings [see BBOptions]. The
  * counter sent of the statistics holds the tasks that moved between the
- * workers, and messages the successful steals.
+ * workers, and messages the successful steals. With adaptive_granularity,
+ * each worker of budget sets its budget from the time of an evaluation
+ * that it measures [see BBGrain], to the evaluations of adaptive_task_ms
+ * within [4 , 10^7], and each worker of depth_bounded moves its spawn
+ * depth by one after a task below it that took more than adaptive_task_ms,
+ * or less than a quarter of it, within [1 , 64]; the counter grain holds
+ * the largest last budget, or depth, and the counts depend on the timing.
  * Observer is called at the evaluations, the prunings and the incumbents
  * [see SearchObserver.h], with the index of the worker; the branchings,
  * whose children are taken one at a time, and the tasks are not seen. */
@@ -411,7 +417,13 @@ class SkeletonBranchAndBound {
           const Stopwatch & c )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_w( detail::bb_worker( a.f_p , i ) ) ,
-     f_gen( a.f_options.seed + i ) , f_fr( a.f_options ) {}
+     f_gen( a.f_options.seed + i ) , f_fr( a.f_options ) ,
+     f_budget( a.f_options.budget ) , f_depth( a.f_options.spawn_depth ) {
+   if( a.f_options.adaptive_granularity &&
+       ( ( a.f_rule == BBRule::budget ) ||
+         ( a.f_rule == BBRule::depth_bounded ) ) )
+    f_grain.emplace( a.f_options.adaptive_task_ms );
+   }
 
   // the incumbent and its improvement
   Value inc( void ) const { return( f_sh.inc.value() ); }
@@ -424,10 +436,41 @@ class SkeletonBranchAndBound {
   void run( void ) {
    std::optional< Task > t;
    while( next( t ) ) {
+    const std::uint64_t e = f_st.evaluated;
+    const unsigned d = t->depth;
     dfs( std::move( *t ) );
+    if( f_grain && ( f_a.f_rule == BBRule::depth_bounded ) )
+     resize( d , f_st.evaluated - e );
     f_sh.pending.fetch_sub( 1 , std::memory_order_acq_rel );
     }
    answer_nothing();
+   }
+
+  // with adaptive_granularity, the budget from the time of an evaluation,
+  // so that the children left on the stack become tasks about every
+  // adaptive_task_ms
+  void regrain( void ) {
+   if( f_a.f_rule != BBRule::budget )
+    return;
+   f_budget = f_grain->evaluations( c_budget_min , c_budget_max );
+   f_st.grain = f_budget;
+   }
+
+  // with adaptive_granularity, the spawn depth of the depth-bounded rule
+  // after a task of depth d that made e evaluations: one more if the task
+  // took longer than adaptive_task_ms, one less (but 1) if it took less
+  // than a quarter of it; a task above the spawn depth, which spawns its
+  // children, tells nothing
+  void resize( unsigned d , std::uint64_t e ) {
+   if( ( ! f_grain->measured() ) || ( d < f_depth ) )
+    return;
+   const double s = double( e ) * f_grain->each();
+   if( s > f_grain->task() )
+    f_depth = std::min( f_depth + 1 , c_depth_max );
+   else
+    if( ( 4 * s < f_grain->task() ) && ( f_depth > 1 ) )
+     --f_depth;
+   f_st.grain = f_depth;
    }
 
   // true if a limit is reached, which stops all the workers
@@ -539,7 +582,7 @@ class SkeletonBranchAndBound {
      }
     if( rule == BBRule::stack_stealing )
      answer();
-    if( ( rule == BBRule::budget ) && ( backtracks >= o.budget ) ) {
+    if( ( rule == BBRule::budget ) && ( backtracks >= f_budget ) ) {
      backtracks = 0;
      for( std::size_t j = 0 ; j + 1 < v_stack.size() ; ++j )
       while( std::optional< Task > s = take( j ) )
@@ -596,8 +639,11 @@ class SkeletonBranchAndBound {
                                      } , o , f_st , f_fr , kind , nullptr ,
                                     f_a.f_obs.get( "SkeletonBranchAndBound" ) ,
                                     f_id );
-   if( f_st.evaluated != e )
+   if( f_st.evaluated != e ) {
     f_sh.evaluated.fetch_add( 1 , std::memory_order_relaxed );
+    if( f_grain && f_grain->tick( f_st.evaluated ) )
+     regrain();
+    }
    if( ! b )
     return;
    ++f_st.branched;
@@ -608,8 +654,7 @@ class SkeletonBranchAndBound {
        hand() )   // before its children are built
     detail::bb_share( f_w , std::as_const( f.node ) );
    f.cur.emplace( detail::bb_children< P >( f_w , std::as_const( f.node ) ) );
-   if( ( f_a.f_rule == BBRule::depth_bounded ) &&
-       ( depth < o.spawn_depth ) ) {
+   if( ( f_a.f_rule == BBRule::depth_bounded ) && ( depth < f_depth ) ) {
     const std::size_t j = v_stack.size() - 1;
     while( std::optional< Task > s = take( j ) ) {
      share( *s );
@@ -913,6 +958,14 @@ class SkeletonBranchAndBound {
   std::vector< std::uint32_t > v_path;          // ... and from it
   BBStats f_st;                                 // its counters
   detail::BBFrontier< Node , Value > f_fr;      // its leaves
+  std::uint64_t f_budget;                       // the budget
+  unsigned f_depth;                             // the spawn depth
+  std::optional< BBGrain > f_grain;             // with adaptive_granularity
+
+  // the bounds of the budget and of the spawn depth that adapt
+  static constexpr std::uint64_t c_budget_min = 4;
+  static constexpr std::uint64_t c_budget_max = 10000000;
+  static constexpr unsigned c_depth_max = 64;
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

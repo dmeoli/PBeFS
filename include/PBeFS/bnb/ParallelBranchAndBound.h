@@ -96,9 +96,13 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <atomic>
 
 #include <chrono>
+
+#include <cmath>
 
 #include <exception>
 
@@ -208,6 +212,18 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  /// budget skeletons, and the nodes pushed by the work stealing, are given
  /// to share( n ) of the evaluator, 0 for none [see BBEvaluator]
  unsigned share_depth = 0;
+
+ /// true if the budget skeleton sets its budget, and the depth-bounded one
+ /// its spawn depth, from the time of an evaluation that each worker
+ /// measures as it goes, so that a task takes about adaptive_task_ms;
+ /// false (the default) for budget and spawn_depth as given. The other
+ /// searches, the deterministic one included, ignore it; with it, the
+ /// tasks, and hence the counts, depend on the timing [see BBGrain]
+ bool adaptive_granularity = false;
+
+ /// the milliseconds of a task aimed at by adaptive_granularity, taken in
+ /// [0.01 , 10000] (10 if not finite)
+ double adaptive_task_ms = 10;
 //! [branch-and-bound-sig-skeleton-options]
 
  /// true for the pool of the affinity search under one lock, false for the
@@ -267,6 +283,93 @@ void bb_check_executor( const Executor * ex , std::size_t p ,
  }
 
 }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- CLASS BBGrain ------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the grain of the tasks of a worker [see
+/// BasicParallelBBOptions::adaptive_granularity]
+/** The worker tells tick( n ) the evaluations that it has made so far
+ * after each one; the clock is read at the first, after c_first more
+ * (i.e., the first node of the worker and its first children), and then
+ * every c_period evaluations, and the time \f$ \tau \f$ of an evaluation
+ * is that of the last window, averaged with the previous one. A task of
+ * \f$ T \f$ milliseconds is then evaluations( lo , hi ) =
+ * \f$ \min\{ hi , \max\{ lo , \lfloor T / \tau \rfloor \} \} \f$
+ * evaluations (hi while \f$ \tau \f$ is not measured or is 0). Reading
+ * the clock once every c_period evaluations costs nothing next to them. */
+
+class BBGrain {
+
+ public:
+
+ /// the first window, after the first evaluation, and the next ones
+ static constexpr std::uint64_t c_first = 8;
+ static constexpr std::uint64_t c_period = 64;
+
+ /// the bounds of the milliseconds of a task
+ static constexpr double c_min_ms = 0.01;
+ static constexpr double c_max_ms = 10000;
+
+ /// constructor, taking the milliseconds of a task
+ explicit BBGrain( double task_ms ) noexcept
+  : f_task( 1e-3 * std::clamp( std::isfinite( task_ms ) ? task_ms : 10.0 ,
+                               c_min_ms , c_max_ms ) ) {}
+
+ /// notes that the worker has made n evaluations so far; true if the time
+ /// of an evaluation has just been measured again
+ bool tick( std::uint64_t n ) {
+  if( n < f_next )
+   return( false );
+  const auto t = std::chrono::steady_clock::now();
+  if( ! f_started ) {
+   f_started = true;
+   f_t0 = t;
+   f_n0 = n;
+   f_next = n + c_first;
+   return( false );
+   }
+  const double e = std::chrono::duration< double >( t - f_t0 ).count() /
+                   double( n - f_n0 );
+  f_each = f_measured ? ( f_each + e ) / 2 : e;
+  f_measured = true;
+  f_t0 = t;
+  f_n0 = n;
+  f_next = n + c_period;
+  return( true );
+  }
+
+ /// true once the time of an evaluation has been measured
+ [[nodiscard]] bool measured( void ) const noexcept { return( f_measured ); }
+
+ /// the seconds of an evaluation, 0 if not measured
+ [[nodiscard]] double each( void ) const noexcept { return( f_each ); }
+
+ /// the seconds of a task
+ [[nodiscard]] double task( void ) const noexcept { return( f_task ); }
+
+ /// the evaluations of a task, in [ lo , hi ]
+ [[nodiscard]] std::uint64_t evaluations( std::uint64_t lo ,
+                                          std::uint64_t hi ) const noexcept {
+  if( ! ( f_each > 0 ) )
+   return( hi );
+  const double k = f_task / f_each;
+  if( k >= double( hi ) )
+   return( hi );
+  return( std::max( lo , std::uint64_t( k ) ) );
+  }
+
+ private:
+
+ double f_task;                                 ///< the seconds of a task
+ double f_each = 0;                             ///< of an evaluation
+ bool f_started = false;                        ///< the clock is read
+ bool f_measured = false;                       ///< f_each is measured
+ std::chrono::steady_clock::time_point f_t0;    ///< the last reading
+ std::uint64_t f_n0 = 0;                        ///< the evaluations then
+ std::uint64_t f_next = 1;                      ///< those of the next one
+
+ };  // end( class( BBGrain ) )
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS BBIncumbent ----------------------------*/

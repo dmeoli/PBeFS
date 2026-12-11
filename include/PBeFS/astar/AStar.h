@@ -105,13 +105,14 @@
  * On an OrderedDomain, line 14 is followed by "else if g' = g(v) and
  * order(u) < order(parent(v)) then parent(v) ← u", which does not reopen
  * v; among the goals of the same g the one of the smaller order is
- * kept. On a DominatingDomain, line 6 is followed by "if a candidate
- * dominator of u is in CLOSED with g not larger than g(u), and has not
- * been dropped, then drop u (closed, not expanded) and continue" [see
- * DominatingDomain]. A Domain with a variant of for_each_successor() that
- * takes the worker or the budget [see WorkerDomain and BudgetDomain] gets
- * the worker 0 and the budget \f$ L - g( u ) \f$, infinite unless the
- * search is exhaustive.
+ * kept, and the OPEN list by default breaks the ties of f and g by the
+ * smaller order [see astar_open_t]. On a DominatingDomain, line 6 is
+ * followed by "if a candidate dominator of u is in CLOSED with g not
+ * larger than g(u), and has not been dropped, then drop u (closed, not
+ * expanded) and continue" [see DominatingDomain]. A Domain with a
+ * variant of for_each_successor() that takes the worker or the budget [see
+ * WorkerDomain and BudgetDomain] gets the worker 0 and the budget
+ * \f$ L - g( u ) \f$, infinite unless the search is exhaustive.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -200,15 +201,36 @@ using search_open_t = std::conditional_t<
  HeapOpenList< search_node_t< D > > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+namespace detail {
+
+ /// the OPEN list of AStar over the nodes NodeT, for a Domain D that is
+ /// not an OrderedDomain
+ template< Domain D , class NodeT , bool = OrderedDomain< D > >
+ struct AStarOpen {
+  using type = std::conditional_t<
+   std::is_integral_v< cost_t< D > > , IndexBucketOpenList< NodeT > ,
+   QuantizedOpenList< HeapOpenList< NodeT > > >;
+  };
+
+ /// the OPEN list of AStar over the nodes NodeT, for an OrderedDomain D
+ template< Domain D , class NodeT >
+ struct AStarOpen< D , NodeT , true > {
+  using O = OrderedOpenList< NodeT , order_t< D > >;
+  using type = std::conditional_t< std::is_integral_v< cost_t< D > > , O ,
+                                   QuantizedOpenList< O > >;
+  };
+
+ }  // end( namespace detail )
+
 /// the OPEN list by default of AStar: search_open_t for integer costs, and
 /// otherwise the heap with the keys rounded [see QuantizedOpenList], whose
-/// ties of f up to the rounding go to the larger g
+/// ties of f up to the rounding go to the larger g; on an OrderedDomain,
+/// the heap whose ties of f and g go to the smaller order() [see
+/// OrderedOpenList], its keys rounded likewise for real costs
 
 template< Domain D >
-using astar_open_t = std::conditional_t<
- std::is_integral_v< cost_t< D > > ,
- IndexBucketOpenList< search_node_t< D > > ,
- QuantizedOpenList< HeapOpenList< search_node_t< D > > > >;
+using astar_open_t = typename detail::AStarOpen< D , search_node_t< D > >
+                      ::type;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the OPEN list by default of the nblocks of SafePBNF, PSDD and BFPSDD:
@@ -386,6 +408,19 @@ namespace detail {
    b = p && ( k < d.order( *p ) );
    } );
   return( b );
+  }
+
+ /// pushes the node n of the state of a Domain d in open, with g and the
+ /// key k, and with the key order() of its state if open takes it [see
+ /// OrderedOpenList]
+ template< class Open , class D , class NodeT , class Cost >
+ void push_open( Open & open , const D & d , NodeT * n , Cost g , Cost k ) {
+  if constexpr( requires { open.push( n , g , k , d.order( n->state ) ); } )
+   open.push( n , g , k , d.order( n->state ) );
+  else {
+   static_cast< void >( d );
+   open.push( n , g , k );
+   }
   }
 
  /// true if g and old are the same cost, i.e., neither is cheaper with
@@ -682,7 +717,8 @@ class AStar {
   if( h0 == infinite_cost< Cost >() )
    root->closed = true;           // a dead end, kept closed
   else {
-   open.push( root , root->g , w.key( root->g , root->h ) );
+   detail::push_open( open , dom , root , Cost( root->g ) ,
+                      w.key( root->g , root->h ) );
    obs.on_open_push( 0 , open.size() );
    }
   NodeT * best = nullptr;                  // the incumbent goal, if any
@@ -758,7 +794,7 @@ class AStar {
       }
      if( h > n->h ) {
       store_h( *n , h );
-      open.push( n , n->g , w.key( n->g , h ) );
+      detail::push_open( open , dom , n , Cost( n->g ) , w.key( n->g , h ) );
       obs.on_open_push( 0 , open.size() );
       continue;
       }
@@ -860,7 +896,7 @@ class AStar {
     const bool out = exh && lim.template beyond< Open >( w.key( g , h ) );
     if( fresh ) {
      if( ! out ) {
-      open.push( m , g , w.key( g , h ) );
+      detail::push_open( open , dom , m , g , w.key( g , h ) );
       obs.on_open_push( 0 , open.size() );
       }
      }
@@ -871,7 +907,7 @@ class AStar {
       set_parent( *m , n , k.op );
       m->closed = false;
       if( ! out ) {
-       open.push( m , g , w.key( g , h ) );
+       detail::push_open( open , dom , m , g , w.key( g , h ) );
        obs.on_open_push( 0 , open.size() );
        }
       }
@@ -961,7 +997,9 @@ class AStar {
  * QuantizedOpenList], unless \p open asks for the heap, whose real keys
  * are then compared as they are, or for the heap whose ties go to the
  * smaller g [see LowGOpenList]; OpenKind::heap_qkey is the heap with the
- * keys rounded for any cost type. The
+ * keys rounded for any cost type. On an OrderedDomain the automatic list
+ * is the one of astar_open_t, whose ties of f and g go to the smaller
+ * order() [see OrderedOpenList]. The
  * nodes and CLOSED are those of AStar by default, with \p layout
  * NodeLayout::wide the nodes with the pointer to the parent and CLOSED in
  * places of 16 bytes, and with NodeLayout::compact_full the nodes of the
@@ -980,6 +1018,10 @@ template< Domain D >
   if( open == OpenKind::heap_low_g )
    return( AStar< D , LowGOpenList< HeapOpenList< NodeT > > , S >(
             domain , options ).solve() );
+  if constexpr( OrderedDomain< D > )
+   if( open == OpenKind::automatic )
+    return( AStar< D , typename detail::AStarOpen< D , NodeT >::type , S >(
+             domain , options ).solve() );
   if constexpr( std::is_integral_v< cost_t< D > > ) {
    if( ( open != OpenKind::heap ) && ( open != OpenKind::heap_qkey ) ) {
     if( layout == NodeLayout::compact )

@@ -380,7 +380,7 @@ template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
    BatchOptions bo;
    static_cast< SearchOptions & >( bo ) = o;
    bo.batch = o.batch;
-   BatchAStar< D , default_open_t< D > , Executor > b( domain , bo );
+   BatchAStar< D , batch_open_t< D > , Executor > b( domain , bo );
    std::optional< Executor > own;
    if( ex )
     b.set_executor( ex );
@@ -585,7 +585,7 @@ class AStarSchemeSearch {
  std::unique_ptr< Executor > f_own;            ///< built for batch
  unsigned f_own_p = 0;                         ///< its threads
  std::optional< AStar< D > > f_astar;          ///< astar, if the scheme
- std::optional< BatchAStar< D , default_open_t< D > , Executor > >
+ std::optional< BatchAStar< D , batch_open_t< D > , Executor > >
   f_batch;                                     ///< batch, if the scheme
 
  };  // end( class( AStarSchemeSearch ) )

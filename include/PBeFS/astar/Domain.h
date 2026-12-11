@@ -769,13 +769,23 @@ concept ConsistencyDomain = Domain< D > && requires( const D & d ) {
  * backward, have the smallest keys, whatever the order of the expansions.
  * The edges of cost 0 must not close a cycle, which the parents would
  * otherwise do. A Domain without order() keeps the first parent of the
- * least g. */
+ * least g. The OPEN lists by default of AStar and BatchAStar on an
+ * OrderedDomain break the ties of f and g by the smaller key [see
+ * OrderedOpenList], so that the order of their expansions does not depend
+ * on that of the successors. */
 
 template< class D >
 concept OrderedDomain = Domain< D > &&
  requires( const D & d , const typename D::state_type & s ) {
   { d.order( s ) } -> std::totally_ordered;
   };
+
+/// the type of the keys of order() of an OrderedDomain D
+
+template< OrderedDomain D >
+using order_t = std::remove_cvref_t< decltype(
+ std::declval< const D & >().order(
+  std::declval< const typename D::state_type & >() ) ) >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a Domain that lists the states that may dominate a state

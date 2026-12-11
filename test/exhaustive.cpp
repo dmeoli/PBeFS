@@ -418,6 +418,46 @@ class SlowDag {
 
  };  // end( class( SlowDag ) )
 
+/// a root 0 with the successors 1, ..., 5, generated in this order and
+/// all of the same f and g, each leading to the goal 6: the first one
+/// expanded gives the path; with Order, order( s ) = s
+
+template< class Cost , bool Order >
+class TieFan {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = Cost;
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const { return( s == 6 ); }
+
+ [[nodiscard]] Cost heuristic( state_type s ) const {
+  return( Cost( s == 0 ? 2 : s == 6 ? 0 : 1 ) );
+  }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , Cost , F && f ) const {
+  if( s == 0 )
+   for( state_type t = 1 ; t <= 5 ; ++t )
+    f( t , Cost( 1 ) , Cost( 1 ) );
+  else
+   if( s < 6 )
+    f( state_type( 6 ) , Cost( 1 ) , Cost( 0 ) );
+  }
+
+ [[nodiscard]] state_type order( state_type s ) const requires( Order ) {
+  return( s );
+  }
+
+ };  // end( class( TieFan ) )
+
 /// the optimal costs g* of the states of d and the canonical path: the
 /// parent of each state is its predecessor of least index along which g*
 /// is reached
@@ -1206,6 +1246,30 @@ void test_exhaustive( const std::string & )
            " reexpansions, seed " + std::to_string( seed ) );
     }
    }
+  }
+
+ // the ties of f and g in OPEN: by order() on an OrderedDomain, whatever
+ // the order of the successors; without it, the buckets take the last one
+ {
+  const auto fan = [ & ]< class Cost , bool Order >( void ) {
+   const TieFan< Cost , Order > d;
+   const auto a = AStar< TieFan< Cost , Order > >( d ).solve();
+   const auto b = BatchAStar< TieFan< Cost , Order > >( d ).solve();
+   const auto f = astar( d );
+   const std::uint32_t first = Order ? 1 : 5;
+   bool ok = true;
+   for( const auto * r : { & a , & b , & f } )
+    ok = ok && r->solved() && ( r->path.size() == 3 ) &&
+         ( r->stats.expanded == 3 ) && ( r->path[ 1 ] == first );
+   check( ok , std::string( "ties of f and g by order(): " ) +
+          ( std::is_integral_v< Cost > ? "int" : "double" ) +
+          ( Order ? ", ordered" : ", not ordered" ) + ", paths through " +
+          std::to_string( a.path[ 1 ] ) + " " + std::to_string( b.path[ 1 ] ) +
+          " " + std::to_string( f.path[ 1 ] ) );
+   };
+  fan.template operator()< int , true >();
+  fan.template operator()< double , true >();
+  fan.template operator()< int , false >();
   }
 
  // the tolerance of the real costs: the path cheaper by 1e-10 is a tie by

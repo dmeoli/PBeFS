@@ -292,6 +292,16 @@ class QuantizedOpenList {
   f_base.push( node , g , QuantizedOpenList::key( key ) );
   }
 
+ /// pushes a node with the given g, key, rounded, and key o of an order
+ /// of the states, if Base takes it [see OrderedOpenList]
+ template< class Order >
+  requires requires( Base & b , NodeT * n , Cost g , const Order & o ) {
+   b.push( n , g , g , o );
+   }
+ void push( NodeT * node , Cost g , Cost key , const Order & o ) {
+  f_base.push( node , g , QuantizedOpenList::key( key ) , o );
+  }
+
  /// the entry with the least rounded key and the largest g among those
  [[nodiscard]] OpenEntry< NodeT > top( void ) { return( f_base.top() ); }
 
@@ -344,6 +354,91 @@ template< class Open , class Cost >
  else
   return( z );
  }
+/*--------------------------------------------------------------------------*/
+/*------------------------- CLASS OrderedOpenList --------------------------*/
+/*--------------------------------------------------------------------------*/
+/// an OPEN list whose ties of f (or of the key) and g go to the smaller key
+/// of an order of the states
+/** A binary heap of the entries \f$ ( f , g , o , n ) \f$, ordered by
+ * increasing f, then decreasing g, then increasing o, o being a key of a
+ * totally ordered type Order that the search gives at each push, the
+ * order() of an OrderedDomain [see AStar and BatchAStar]: the order of the
+ * expansions then depends on the states and not on the order in which they
+ * were generated, which the bucket queues follow (LIFO) and the heaps do
+ * not fix. It has only push( node , g , key , o ), since the key o comes
+ * from the Domain, and the interface of the other lists otherwise. */
+
+template< class NodeT , class Order >
+class OrderedOpenList {
+
+ using Cost = node_cost_t< NodeT >;
+
+ public:
+
+ /// pushes a node with the given g, key in place of f, and key o of order
+ void push( NodeT * node , Cost g , Cost key , const Order & o ) {
+  v_heap.push_back( Item{ key , g , o , node } );
+  std::push_heap( v_heap.begin() , v_heap.end() , After() );
+  }
+
+ /// the entry with the least f (or key), the largest g among those and the
+ /// smallest key of order among these
+ [[nodiscard]] OpenEntry< NodeT > top( void ) const {
+  return( OpenEntry< NodeT >{ v_heap.front().node , v_heap.front().g } );
+  }
+
+ /// the f (or key) of top()
+ [[nodiscard]] Cost top_f( void ) const { return( v_heap.front().f ); }
+
+ /// removes and returns top()
+ OpenEntry< NodeT > pop( void ) {
+  std::pop_heap( v_heap.begin() , v_heap.end() , After() );
+  const Item x = std::move( v_heap.back() );
+  v_heap.pop_back();
+  return( OpenEntry< NodeT >{ x.node , x.g } );
+  }
+
+ /// true if there is no entry
+ [[nodiscard]] bool empty( void ) const noexcept { return( v_heap.empty() ); }
+
+ /// the number of entries, the stale ones included
+ [[nodiscard]] std::size_t size( void ) const noexcept {
+  return( v_heap.size() );
+  }
+
+ /// the bytes that an entry takes in the structure
+ [[nodiscard]] static constexpr std::size_t entry_bytes( void ) noexcept {
+  return( sizeof( Item ) );
+  }
+
+ /// no entry, the memory of the heap kept
+ void clear( void ) noexcept { v_heap.clear(); }
+
+ private:
+
+ /// an entry of the heap
+ struct Item {
+  Cost f;
+  Cost g;
+  Order o;
+  NodeT * node;
+  };
+
+ /// true if a comes after b: larger f, or smaller g, or larger o
+ struct After {
+  bool operator()( const Item & a , const Item & b ) const {
+   if( a.f != b.f )
+    return( b.f < a.f );
+   if( a.g != b.g )
+    return( a.g < b.g );
+   return( b.o < a.o );
+   }
+  };
+
+ std::vector< Item > v_heap;                           ///< the heap
+
+ };  // end( class( OrderedOpenList ) )
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS OffsetOpenList --------------------------*/
 /*--------------------------------------------------------------------------*/

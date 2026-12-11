@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- OrderedOpenList, a heap of the entries ordered by f, then by the larger
+  g, then by the smaller key of an order of the states, given at each push,
+  and order_t< D > for the keys of an OrderedDomain: on an OrderedDomain
+  the OPEN lists by default of AStar (astar_open_t, rounded by
+  QuantizedOpenList for real costs) and of BatchAStar (batch_open_t), and
+  the automatic one of astar(), break the ties of f and g by order(), so
+  that the expansions no longer follow the order of the successors; a
+  Domain without order() keeps its lists, nodes and counts. The test
+  exhaustive checks it on a fan of successors of the same f and g
+
 - set_options() of AStar, BatchAStar and AStarSchemeSearch, which change
   the options of the next searches (e.g., the upper bound and the tie gaps
   of the exhaustive termination) on the structures kept by search(),

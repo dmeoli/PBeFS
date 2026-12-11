@@ -139,22 +139,48 @@ struct BatchOptions : public SearchOptions {
 //! [bounded-suboptimal-sig-batch]
 
 /*--------------------------------------------------------------------------*/
+/*--------------------------------- TYPES ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+namespace detail {
+
+ /// the OPEN list of BatchAStar for a Domain D that is not an
+ /// OrderedDomain
+ template< Domain D , bool = OrderedDomain< D > >
+ struct BatchOpen {
+  using type = default_open_t< D >;
+  };
+
+ /// the OPEN list of BatchAStar for an OrderedDomain D
+ template< Domain D >
+ struct BatchOpen< D , true > {
+  using type = OrderedOpenList< Node< state_t< D > , cost_t< D > > ,
+                                order_t< D > >;
+  };
+
+ }  // end( namespace detail )
+
+/// the OPEN list by default of BatchAStar: that of default_open_t, and on
+/// an OrderedDomain the heap whose ties of f and g go to the smaller
+/// order() [see OrderedOpenList]
+
+template< Domain D >
+using batch_open_t = typename detail::BatchOpen< D >::type;
+
+/*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS BatchAStar ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the batch weighted A* over a Domain, with the OPEN list Open
 /** A node keeps \f$ w h \f$ in its field h, rounded down with integer
  * costs, so that the OPEN list orders by \f$ g + w h \f$; the Solution
  * counts in generated the successors, and the heuristic is computed for
- * stored of them, one per node. search(), reset() and set_domain() keep
+ * stored of them, one per node. On an OrderedDomain the OPEN list by
+ * default breaks the ties of f and g by the smaller order() [see
+ * batch_open_t]. search(), reset() and set_domain() keep
  * the structures from one search to the next as those of AStar do [see
  * AStar::search()], CLOSED, the pool, OPEN and the buffers of the
  * successors of the workers, and the Executor is the one set. */
 
-template< Domain D ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > ,
+template< Domain D , class Open = batch_open_t< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class BatchAStar {
 
@@ -332,7 +358,16 @@ class BatchAStar {
   table.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
    return( root );
    } );
-  open.push( root );
+  // a node pushed with f = g + h, and the key order() of its state if Open
+  // takes it [see batch_open_t]
+  const auto push_node = [ & ]( NodeT * m ) {
+   if constexpr( requires { open.push( m , m->g , m->g ,
+                                       dom.order( m->state ) ); } )
+    open.push( m , m->g , Cost( m->g + m->h ) , dom.order( m->state ) );
+   else
+    open.push( m );
+   };
+  push_node( root );
 
   NodeT * goal = nullptr;
   Cost z = infinite_cost< Cost >();
@@ -509,7 +544,7 @@ class BatchAStar {
      }
     if( exh ? ! lim.template beyond< Open >( Cost( m->g + m->h ) )
             : ( m->g + m->h < z ) )
-     open.push( m );
+     push_node( m );
     }
 
    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
@@ -616,11 +651,7 @@ template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
  const D & domain , const BatchOptions & options = {} ,
  Executor * ex = nullptr )
 {
- using Open = std::conditional_t<
-  std::is_integral_v< cost_t< D > > ,
-  BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-  HeapOpenList< Node< state_t< D > , cost_t< D > > > >;
- BatchAStar< D , Open , Executor > b( domain , options );
+ BatchAStar< D , batch_open_t< D > , Executor > b( domain , options );
  b.set_executor( ex );
  return( b.solve() );
  }

@@ -1159,7 +1159,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:206`][FarmAStar.h:206]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:226`][FarmAStar.h:206]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -1296,7 +1296,7 @@ line 19, a closed state is never improved and never reopened, which is sound
 only because of Lemma 8.21 below. We give the selection as the code makes it,
 with the options `candidates` ($K$, 64 by default) and `prune` (true by
 default) and with $z$ the least $g$ of a goal in OPEN ($\infty$ if none), which
-the insertions of lines 18 and 20 keep ([`PASE.h:377-441`][PASE.h:377-441] and
+the insertions of lines 18 and 20 keep ([`PASE.h:377-442`][PASE.h:377-441] and
 `453-476`).
 
 **Algorithm 8.9** (The selection of PA$^*$SE, under $L$).
@@ -1481,7 +1481,7 @@ were all added at line 18) and no goal was selected; hence none is reachable.
 $\square$
 
 We remark that the proposition relies on two choices of the code
-([`PASE.h:399-416`][PASE.h:399-416] and `456-461`), i.e., the states skipped at
+([`PASE.h:400-417`][PASE.h:399-416] and `456-461`), i.e., the states skipped at
 line 3 do not count among the $K$ states examined, and SAFE does not check the
 pruned states of OPEN. Were they counted, with `prune` and $K > 0$ the first
 $K$ states of OPEN could all be skipped while BE is empty (which is possible
@@ -1617,7 +1617,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:1075`][Domain.h:1075]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:1095`][Domain.h:1075]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1627,11 +1627,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:1091`][Domain.h:1091]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:1111`][Domain.h:1091]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:1107`][Domain.h:1107]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:1127`][Domain.h:1107]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2282,9 +2282,9 @@ and whose bounds do not exceed $C^*$.
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
 [ConcurrentClosed.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/structures/std/ConcurrentClosed.h#L134
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1075]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1075
-[Domain.h:1091]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1091
-[Domain.h:1107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1107
+[Domain.h:1075]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1095
+[Domain.h:1091]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1111
+[Domain.h:1107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1127
 [Domain.h:425]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L425
 [Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
@@ -2296,7 +2296,7 @@ and whose bounds do not exceed $C^*$.
 [EPASE.h:846-888]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L846-L888
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L206
+[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L226
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L305-L465
@@ -2312,9 +2312,9 @@ and whose bounds do not exceed $C^*$.
 [PASE.h:18]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L18
 [PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L227-L244
 [PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L238
-[PASE.h:377-441]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L377-L441
+[PASE.h:377-441]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L377-L442
 [PASE.h:379-380]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L379-L380
-[PASE.h:399-416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L399-L416
+[PASE.h:399-416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L400-L417
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
 [PWAStar.h:201-345]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L201-L345

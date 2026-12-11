@@ -167,12 +167,13 @@ duplicate).
 
 The class `Weight` is built from the weight and the two modes, or from the
 `SearchOptions`; we quote its declarations (the bodies are
-in [`Weight.h:109-318`][Weight.h:109-318]):
+in [`Weight.h:111-331`][Weight.h:109-318]):
 
 ```cpp
 template< class Cost > class Weight {
  public:
-  explicit Weight( double w = 1 , bool anytime = false , bool drop = false );
+  explicit Weight( double w = 1 , bool anytime = false , bool drop = false ,
+                   double tol = real_cost_tolerance );
   explicit Weight( const SearchOptions & o );
   Cost key( Cost g , Cost h ) const noexcept;          // b g + a h, or g + w h
   Cost key_weighted( Cost g , Cost h ) const noexcept; // key() with w > 1
@@ -190,6 +191,7 @@ template< class Cost > class Weight {
   bool unit( void ) const noexcept;
   bool anytime( void ) const noexcept;
   bool drops( void ) const noexcept;
+  double tolerance( void ) const noexcept;             // tol
   };
 ```
 
@@ -199,7 +201,7 @@ to be rounded, and a rounding could change the order of two nodes or the
 outcome of a test. Hence, the weight is the exact fraction $w = a / b$ with the
 least $b \le 10^4$ such that $w b$ is an integer (to a relative tolerance of
 $10^{-9}$), or $\lfloor 10^4 w \rfloor / 10^4$ if there is none
-([`Weight.h:119-129`][Weight.h:119-129]), and the key of a node is the integer
+([`Weight.h:125-135`][Weight.h:119-129]), and the key of a node is the integer
 $b g + a h$. The weight that the search uses, `value()` $= a / b$, is the given
 one when the latter is a fraction with a denominator up to $10^4$ (e.g., 1.5 is
 $3 / 2$ and 1.1 is $11 / 10$), and otherwise slightly smaller than it; in both
@@ -222,14 +224,14 @@ reached with $g = g^*$, is at least $k$, then $C^* \ge$ `key_lower_bound( k )`.
 
 *Proof.* (i) $b g + a h = b (g + (a / b) h) = b f'$, and $b > 0$. (ii) `scale(
 z )` is $b z$, and $b f' < b z$ if and only if $f' < z$; an anytime search
-tests only that the key is finite ([`Weight.h:189-191`][Weight.h:189-191]).
+tests only that the key is finite ([`Weight.h:195-197`][Weight.h:189-191]).
 (iii) Without duplicate dropping the test is $a (g + h) \ge b z$ in 64-bit
 arithmetic, i.e., $(a / b) f \ge z$; with it, the key is compared with $b z$ as
 in (ii); the other modes test $g + h \ge z$
-([`Weight.h:197-218`][Weight.h:197-218]). (iv) The test $b (g_{\mathrm{old}} -
+([`Weight.h:203-224`][Weight.h:197-218]). (iv) The test $b (g_{\mathrm{old}} -
 g) > (a - b)(h(u) - h(v))$ is the stated one multiplied by $b > 0$, and the
 heuristic of $u$ is computed only in this case
-([`Weight.h:227-239`][Weight.h:227-239]), since the parent may be far away
+([`Weight.h:234-246`][Weight.h:227-239]), since the parent may be far away
 (another worker, in HDA$^*$ over MPI). (v) `times( f )` is $\lfloor a f / b
 \rfloor$, and an integer is at most $w f$ if and only if it is at most its
 floor. (vi) $c \le w C^* = a C^* / b$ gives $C^* \ge b c / a$, and since $C^*$
@@ -239,11 +241,11 @@ with $g = g^*$ has the key $b g^* + a h \le a (g^* + h) \le a C^*$, since $b
 \rceil$ as in (vi). $\square$
 
 The searches are written once over the rules, as templates of the weight. Its
-variant `UnitWeight< Cost >` ([`Weight.h:332-362`][Weight.h:332-362]) has the
+variant `UnitWeight< Cost >` ([`Weight.h:346-388`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:492-498`][AStar.h:481-487]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:681-685`][AStar.h:481-487]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -461,7 +463,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:675-689`][AStar.h:569-583]). The pseudocode is that
+([`AStar.h:763-777`][AStar.h:569-583]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -618,7 +620,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:765-805`][HDAStar.h:765-805]), and
+  $z$ prunes (the loop of [`HDAStar.h:777-817`][HDAStar.h:765-805]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -902,7 +904,7 @@ none is in use. Then the worker that finds no nblock in use, with the graph
 locked, orders OPEN $\cup$ INCONS of all the nblocks by the next weight and
 empties the CLOSED lists; it records the incumbent with the bound $\min(z, \min
 f)$ over OPEN $\cup$ INCONS, and it frees the nblocks again, until the bound
-reaches $z$ ([`SafePBNF.h:570-616`][SafePBNF.h:570-616]). The weights after the
+reaches $z$ ([`SafePBNF.h:572-619`][SafePBNF.h:570-616]). The weights after the
 schedule are 1, and the constructor refuses a schedule that does not decrease
 strictly or has a weight below 1. In the paper the lists are ordered again at
 each new incumbent, with all the workers stopped by a dedicated protocol; we do
@@ -926,7 +928,7 @@ each iteration being a wPBNF that ends by [Theorem
 11.12](11-safepbnf.md#thm-11-12) (with the rules of `Weight`, as in [Theorem
 6.9](06-bounded-suboptimal.md#thm-6-9)). At the node limit the search returns
 the path of its incumbent with the bound $\min(L, z)$ of the last iteration
-ended ([`SafePBNF.h:352-359`][SafePBNF.h:352-359]). $\square$
+ended ([`SafePBNF.h:354-361`][SafePBNF.h:352-359]). $\square$
 
 ## 6.6 Searches with a second order {#sec-6-6}
 
@@ -2759,8 +2761,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L492-L498
-[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L675-L689
+[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L681-L685
+[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L763-L777
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2770,7 +2772,7 @@ heuristic is computed once per state stored.
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L765-L805
+[HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L777-L817
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
 [HDLPAStar.h:1048-1063]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1048-L1063
@@ -2787,14 +2789,14 @@ heuristic is computed once per state stored.
 [OptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OptimisticSearch.h
 [PotentialSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PotentialSearch.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
-[SafePBNF.h:352-359]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L352-L359
-[SafePBNF.h:570-616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L570-L616
+[SafePBNF.h:352-359]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L354-L361
+[SafePBNF.h:570-616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L572-L619
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h
-[Weight.h:109-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L109-L318
-[Weight.h:119-129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L119-L129
-[Weight.h:189-191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L189-L191
-[Weight.h:197-218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L197-L218
-[Weight.h:227-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L227-L239
-[Weight.h:332-362]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L332-L362
+[Weight.h:109-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L111-L331
+[Weight.h:119-129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L125-L135
+[Weight.h:189-191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L195-L197
+[Weight.h:197-218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L203-L224
+[Weight.h:227-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L234-L246
+[Weight.h:332-362]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L346-L388

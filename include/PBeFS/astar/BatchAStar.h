@@ -176,16 +176,7 @@ class BatchAStar {
  /// termination with a weight other than 1 [see TieGapLimit]
 
  explicit BatchAStar( const D & domain , const BatchOptions & options = {} )
-  : f_domain( & domain ) , f_options( options ) {
-  if( f_options.batch == 0 )
-   f_options.batch = 1;
-  if( ! ( f_options.weight >= 1 ) )
-   f_options.weight = 1;
-  if( TieGapLimit< Cost >( f_options , "BatchAStar" ).on() &&
-      ( f_options.weight != 1 ) )
-   throw( std::invalid_argument( "BatchAStar: the exhaustive search takes "
-                                 "the weight 1" ) );
-  }
+  : f_domain( & domain ) , f_options( checked( options ) ) {}
 
  /// copy constructor: the Domain, the options and the Executor, not the
  /// structures kept by search()
@@ -209,6 +200,16 @@ class BatchAStar {
  /// structures kept by search() stay [see AStar::set_domain()]
 
  void set_domain( const D & domain ) noexcept { f_domain = & domain; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the options of the next searches, checked and completed as the
+ /// constructor does, which throws the same std::invalid_argument and
+ /// leaves the object as it was; the structures kept by search() stay [see
+ /// AStar::set_options()]
+
+ void set_options( const BatchOptions & options ) {
+  f_options = checked( options );
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution, on structures of its own
@@ -281,6 +282,21 @@ class BatchAStar {
   std::vector< std::vector< Kid > > kids;  // the successors of work
   std::vector< Snap > snap;                // g and op when generated
   };
+
+ /// the options o with a batch of 1 for 0 and the weight 1 for a smaller
+ /// one; throws std::invalid_argument if they ask for the exhaustive
+ /// termination with a weight other than 1, or for a tie gap or a
+ /// tolerance that TieGapLimit refuses
+ [[nodiscard]] static BatchOptions checked( BatchOptions o ) {
+  if( o.batch == 0 )
+   o.batch = 1;
+  if( ! ( o.weight >= 1 ) )
+   o.weight = 1;
+  if( TieGapLimit< Cost >( o , "BatchAStar" ).on() && ( o.weight != 1 ) )
+   throw( std::invalid_argument( "BatchAStar: the exhaustive search takes "
+                                 "the weight 1" ) );
+  return( o );
+  }
 
  /// the slots of CLOSED at the start: for the expected nodes, if given
  [[nodiscard]] std::size_t first_slots( void ) const noexcept {

@@ -630,6 +630,110 @@ void test_search_reuse( const std::string & )
          std::to_string( same ) + " the same as a new one" );
   }
 
+ // set_options(): one object whose options change from search to search,
+ // the same searches as new objects, and the options refused as the
+ // constructor refuses them, the object left as it was
+ {
+  std::vector< ParallelOptions > opts( 7 );
+  opts[ 1 ].tie_gap_abs = 1;
+  opts[ 2 ].upper_bound = 9;
+  opts[ 3 ].tie_gap_rel = 0.2;
+  opts[ 4 ].tie_gap_abs = 2;
+  opts[ 4 ].goal_at_generation = true;
+  opts[ 5 ].upper_bound = 12;
+  opts[ 5 ].cost_tolerance = 0;
+  opts[ 6 ].weight = 2;
+  for( auto & o : opts ) {
+   o.batch = 4;
+   o.threads = 2;
+   }
+  const auto batch_options = []( const ParallelOptions & o ) {
+   BatchOptions bo;
+   static_cast< SearchOptions & >( bo ) = o;
+   bo.batch = o.batch;
+   return( bo );
+   };
+  const auto message = []( auto && f ) {
+   try { f(); }
+   catch( const std::invalid_argument & e ) {
+    return( std::string( e.what() ) );
+    }
+   return( std::string() );
+   };
+  const All d0( 3 , 6 , 1 );
+  AStar< All > a( d0 );
+  BatchAStar< All > b( d0 );
+  AStarSchemeSearch< All > sa( AStarScheme::astar , d0 ) ,
+                           sb( AStarScheme::batch , d0 ) ,
+                           sk( AStarScheme::kbfs , d0 );
+  std::size_t same = 0 , runs = 0;
+  for( std::size_t i = 0 ; i < 70 ; ++i ) {
+   const All d = dag.template operator()< All >( i );
+   const ParallelOptions & o = opts[ i % opts.size() ];
+   a.set_domain( d );
+   a.set_options( o );
+   same += same_search( a.search() , AStar< All >( d , o ).solve() );
+   ++runs;
+   if( o.weight == 1 ) {
+    b.set_domain( d );
+    b.set_options( batch_options( o ) );
+    same += same_search( b.search() ,
+                         BatchAStar< All >( d , batch_options( o ) )
+                         .solve() );
+    for( auto * x : { & sa , & sb , & sk } ) {
+     x->set_domain( d );
+     x->set_options( o );
+     same += same_search( x->search() ,
+                          run_astar_scheme( x->scheme() , d , o ) );
+     }
+    runs += 4;
+    }
+   }
+  check( same == runs , "set_options() between " + std::to_string( runs ) +
+         " searches, " + std::to_string( same ) + " the same as new objects" );
+
+  // the refusals: the same messages as the constructors, nothing changed
+  ParallelOptions bad;
+  bad.tie_gap_abs = -1;
+  ParallelOptions heavy;
+  heavy.tie_gap_abs = 1;
+  heavy.weight = 2;
+  ParallelOptions tol;
+  tol.cost_tolerance = -1;
+  const All d( 4 , 6 , 3 );
+  a.set_domain( d );
+  a.set_options( opts[ 1 ] );
+  const auto before = a.search();
+  std::size_t refused = 0;
+  for( const ParallelOptions * o : { & bad , & heavy , & tol } ) {
+   const std::string m = message( [ & ] { a.set_options( *o ); } );
+   refused += ( ! m.empty() ) &&
+              ( m == message( [ & ] { AStar< All > x( d , *o ); } ) );
+   const std::string mb = message( [ & ] {
+    b.set_options( batch_options( *o ) ); } );
+   refused += ( ! mb.empty() ) &&
+              ( mb == message( [ & ] {
+               BatchAStar< All > x( d , batch_options( *o ) ); } ) );
+   ParallelOptions u = *o;
+   u.weight = 1;
+   const std::string ms = message( [ & ] { sa.set_options( u ); } );
+   refused += ( o == & heavy ) ||
+              ( ( ! ms.empty() ) &&
+                ( ms == message( [ & ] {
+                 AStarSchemeSearch< All > x( AStarScheme::astar , d ,
+                                             u ); } ) ) );
+   }
+  ParallelOptions ex;
+  ex.upper_bound = 9;
+  const std::string mm = message( [ & ] {
+   AStarSchemeSearch< All > x( AStarScheme::multiastar , d );
+   x.set_options( ex ); } );
+  check( ( refused == 9 ) && same_search( a.search() , before ) &&
+         ( mm.find( "exhaustive" ) != std::string::npos ) ,
+         "set_options() refuses " + std::to_string( refused ) + " of 9 "
+         "options as the constructors do, the object unchanged; " + mm );
+  }
+
  // reset() before a search, twice, and on an object never searched
  {
   const OpenGrid< int > d( 9 , 7 , false );

@@ -327,6 +327,7 @@ class AStar {
  [[nodiscard]] Solution< state_t< D > , cost_t< D > > search( void );
  void reset( void );
  void set_domain( const D & domain );
+ void set_options( const SearchOptions & options );
  };
 
 template< Domain D >
@@ -354,7 +355,12 @@ slots and about a dozen allocations cost much more than the expansions
 themselves. The member `search()` (since the next release) runs the same
 search, with the same `Solution`, its counters included, on structures that
 the object keeps from one call to the next, and `set_domain( domain )` gives
-the domain of the next calls, of the same type `D`. Each call but the first
+the domain of the next calls, of the same type `D`, and `set_options( options
+)` their options (e.g., the upper bound and the tie gaps of
+[§2.16](02-best-first.md#sec-2-16), which may change from one call to the next;
+since the next release), checked as the constructor checks them, which throws
+the same `std::invalid_argument` and leaves the object as it was. Each call but
+the first
 empties the structures by `reset()`, which keeps their memory: OPEN is emptied
 with its capacity, the arena is rewound to its first block, and CLOSED, which
 records the hashes of the nodes it inserts as long as they are at most a
@@ -2779,6 +2785,7 @@ class AStarSchemeSearch {
                      const ParallelOptions & o = {} ,
                      Executor * ex = nullptr );
   void set_domain( const D & domain );
+  void set_options( const ParallelOptions & o );
   [[nodiscard]] AStarScheme scheme( void ) const noexcept;
   [[nodiscard]] Solution< state_t< D > , cost_t< D > > search( void );
   void reset( void );
@@ -2806,7 +2813,10 @@ several schemes, and whether it is used can only be read in the table.
 `search()` returns the `Solution` of `run_astar_scheme()`: for the reusable
 schemes it keeps one `AStar` or `BatchAStar` and runs its `search()`, on the
 structures of the last search, and for the others it runs a new search each
-time.
+time. Its `set_options( o )` changes the options of the next searches, with the
+checks of the constructor and the same exceptions, the object being left as it
+was if they fail, and keeps the structures; `batch` without the executor of
+the caller builds its own again when `threads` changes.
 
 The searches of the library that are not in the enumeration are not optimal
 best-first searches of a plain `Domain`, and they are used by their own

@@ -1281,6 +1281,7 @@ class BatchAStar {
   explicit BatchAStar( const D & domain , const BatchOptions & options = {} );
   void set_executor( Executor * ex ) noexcept;
   void set_domain( const D & domain ) noexcept;
+  void set_options( const BatchOptions & options );
   [[nodiscard]] SolutionT solve( void ) const;
   [[nodiscard]] SolutionT search( void );
   void reset( void );
@@ -1292,8 +1293,8 @@ template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 ```
 
 A `batch` of 0 is taken as 1, and a weight below 1 as 1. As in `AStar`
-([§2.3](02-best-first.md#sec-2-3)), `search()`, `reset()` and `set_domain()`
-(since the next release) repeat the search on the structures that the object
+([§2.3](02-best-first.md#sec-2-3)), `search()`, `reset()`, `set_domain()` and
+`set_options()` (since the next release) repeat the search on the structures that the object
 keeps, CLOSED, the arena, OPEN and the buffers of the successors of the
 workers, with the `Solution` of `solve()`, and the executor set stays the
 same from one search to the next. The heuristic is

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- set_options() of AStar, BatchAStar and AStarSchemeSearch, which change
+  the options of the next searches (e.g., the upper bound and the tie gaps
+  of the exhaustive termination) on the structures kept by search(),
+  checked as the constructors check them, with the same
+  std::invalid_argument and the object left as it was if they fail;
+  AStarSchemeSearch builds the Executor of batch again when the threads
+  change. The test search-reuse checks that a reused object with changing
+  options gives the searches of new objects
+
 - SearchOptions::cost_tolerance, the relative tolerance of the
   comparisons of real costs, which was the constant real_cost_tolerance
   (10^-9, still its default, so that the searches are the same): the

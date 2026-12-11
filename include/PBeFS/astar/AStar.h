@@ -508,12 +508,7 @@ class AStar {
 
  explicit AStar( const D & domain , const SearchOptions & options = {} )
   : f_domain( & domain ) , f_options( options ) , f_w( domain , options ) {
-  if( f_w.anytime() )
-   throw( std::invalid_argument( "AStar: the anytime search is "
-                                 "AnytimeAStar" ) );
-  if( TieGapLimit< Cost >( options , "AStar" ).on() && ! f_w.unit() )
-   throw( std::invalid_argument( "AStar: the exhaustive search takes the "
-                                 "weight 1" ) );
+  validate( f_w , options );
   }
 
  /// copy constructor: the Domain, the options and the observer, not the
@@ -539,6 +534,20 @@ class AStar {
  void set_domain( const D & domain ) {
   f_domain = & domain;
   f_w = Weight< Cost >( domain , f_options );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the options of the next searches (e.g., another upper bound or
+ /// tie gap), checked as the constructor checks them, which throws the
+ /// same std::invalid_argument and leaves the object as it was; the
+ /// structures kept by search() stay, and SearchOptions::expected_nodes
+ /// sizes CLOSED only when they are first built
+
+ void set_options( const SearchOptions & options ) {
+  Weight< Cost > w( *f_domain , options );
+  validate( w , options );
+  f_options = options;
+  f_w = w;
   }
 
 /*-------------------------------- SOLVING ---------------------------------*/
@@ -619,6 +628,18 @@ class AStar {
  [[nodiscard]] std::size_t first_slots( void ) const noexcept {
   return( f_options.expected_nodes
           ? Table::slots_for( f_options.expected_nodes ) : 1024 );
+  }
+
+ /// throws std::invalid_argument if the options o, of the weight w, ask
+ /// for the anytime search, for the exhaustive one with a weight other
+ /// than 1, or for a tie gap or a tolerance that TieGapLimit refuses
+ static void validate( const Weight< Cost > & w , const SearchOptions & o ) {
+  if( w.anytime() )
+   throw( std::invalid_argument( "AStar: the anytime search is "
+                                 "AnytimeAStar" ) );
+  if( TieGapLimit< Cost >( o , "AStar" ).on() && ! w.unit() )
+   throw( std::invalid_argument( "AStar: the exhaustive search takes the "
+                                 "weight 1" ) );
   }
 
  /// the search on the structures wk, empty

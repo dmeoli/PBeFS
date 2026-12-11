@@ -480,15 +480,8 @@ class AStarSchemeSearch {
   if( s == AStarScheme::astar )
    f_astar.emplace( domain , o );
   if( s == AStarScheme::batch ) {
-   BatchOptions bo;
-   static_cast< SearchOptions & >( bo ) = o;
-   bo.batch = o.batch;
-   f_batch.emplace( domain , bo );
-   if( ( ! ex ) && ( o.threads > 1 ) ) {
-    f_own = std::make_unique< Executor >( o.threads );
-    ex = f_own.get();
-    }
-   f_batch->set_executor( ex );
+   f_batch.emplace( domain , batch_options( o ) );
+   own_executor( o.threads );
    }
   }
 
@@ -501,6 +494,25 @@ class AStarSchemeSearch {
    f_astar->set_domain( domain );
   if( f_batch )
    f_batch->set_domain( domain );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the options of the next searches (e.g., another upper bound or
+ /// tie gap), checked as the constructor checks them, which throws the
+ /// same std::invalid_argument and leaves the object as it was; the
+ /// structures kept stay [see AStar::set_options()], and batch without
+ /// the Executor of the caller builds its own again if the threads change
+
+ void set_options( const ParallelOptions & o ) {
+  detail::check_astar_scheme< D >( f_scheme , o , f_ex ,
+                                   "AStarSchemeSearch" );
+  if( f_astar )
+   f_astar->set_options( o );
+  if( f_batch ) {
+   f_batch->set_options( batch_options( o ) );
+   own_executor( o.threads );
+   }
+  f_options = o;
   }
 
 /*---------------------- METHODS FOR READING THE DATA ----------------------*/
@@ -538,11 +550,40 @@ class AStarSchemeSearch {
 
  private:
 
+ /// the options of BatchAStar of o
+ [[nodiscard]] static BatchOptions batch_options( const ParallelOptions & o )
+ {
+  BatchOptions bo;
+  static_cast< SearchOptions & >( bo ) = o;
+  bo.batch = o.batch;
+  return( bo );
+  }
+
+ /// the Executor of batch: that of the caller, or else one of p threads
+ /// built here if p is above 1, kept while p does not change
+ void own_executor( unsigned p ) {
+  if( f_ex )
+   f_batch->set_executor( f_ex );
+  else
+   if( p > 1 ) {
+    if( ( ! f_own ) || ( f_own_p != p ) ) {
+     f_own = std::make_unique< Executor >( p );
+     f_own_p = p;
+     }
+    f_batch->set_executor( f_own.get() );
+    }
+   else {
+    f_batch->set_executor( nullptr );
+    f_own.reset();
+    }
+  }
+
  AStarScheme f_scheme;                         ///< the scheme
  const D * f_domain;                           ///< the Domain
  ParallelOptions f_options;                    ///< the options
  Executor * f_ex;                              ///< given, or nullptr
  std::unique_ptr< Executor > f_own;            ///< built for batch
+ unsigned f_own_p = 0;                         ///< its threads
  std::optional< AStar< D > > f_astar;          ///< astar, if the scheme
  std::optional< BatchAStar< D , default_open_t< D > , Executor > >
   f_batch;                                     ///< batch, if the scheme

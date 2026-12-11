@@ -229,7 +229,8 @@ jobs:
       # checked (ADS_CONTRACTS=1: its invariants, at 3, check whole
       # structures at each operation, and the 15-puzzle takes more than the
       # timeout of 900 s), and without MPI, whose library is not
-      # instrumented; one unit at a time, as in the job sanitizers
+      # instrumented; one unit at a time and without the redzones of the
+      # globals, as in the job sanitizers
       - name: Sanitizers
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
@@ -237,6 +238,7 @@ jobs:
           PBEFS_TEST_LIGHT: 1
         run: |
           f="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          f="$f --param=asan-globals=0"
           cmake --preset gnu -S . -B build-san \
                 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
                 -DPBEFS_STRUCTURES=${{ matrix.structures }} \
@@ -375,9 +377,13 @@ jobs:
       matrix:
         include:
           # ASan and UBSan on all the cases but MPI, whose library is not
-          # instrumented
+          # instrumented; without the redzones of the globals, whose
+          # descriptors (one per string literal) put the data of the tester
+          # beyond the 2 GB that the relocations of 32 bits reach
           - sanitizer: address
-            flags: -fsanitize=address,undefined -fno-omit-frame-pointer
+            flags: >-
+              -fsanitize=address,undefined -fno-omit-frame-pointer
+              --param=asan-globals=0
             cflags: -fsanitize=address,undefined -fno-omit-frame-pointer
             tests: -E mpi
             jobs: 1

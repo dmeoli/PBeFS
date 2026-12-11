@@ -278,11 +278,11 @@ static void check_headroom( const D & d , const std::string & what )
   const std::size_t x = Table::slots_for( s.stored );
   check( s.bytes_closed == 8 * m ,
          what + ": CLOSED doubled from 1024 places" );
-  check( ( x == std::max( std::size_t( 16 ) , ( 10 * s.stored + 6 ) / 7 ) ) &&
+  check( ( x == std::max< std::size_t >( 16 , ( 10 * s.stored + 6 ) / 7 ) ) &&
          ( e.stats.bytes_closed == 8 * x ) &&
          ( e.stats.bytes_closed <= s.bytes_closed ) ,
          what + ": CLOSED built once for the nodes, at the load 7 / 10" );
-  o.expected_nodes = std::max( std::size_t( 1 ) , s.stored / 2 );
+  o.expected_nodes = std::max< std::size_t >( 1 , s.stored / 2 );
   const auto u = astar( d , OpenKind::automatic , o );
   std::size_t g = Table::slots_for( o.expected_nodes );
   while( s.stored * 10 > g * 7 )
@@ -586,22 +586,24 @@ void test_node_memory( const std::string & data )
   }
 
  // the index of every node of a pool of chunks of 16 and of 12 nodes, in
- // any order
- if constexpr( requires( const NodePool< int > & q , const int * p ) {
-                q.index_of( p );
-                } )
-  for( const std::size_t chunk : { 16 , 12 } ) {
-   NodePool< int > pool( chunk );
-   std::vector< int * > v;
-   for( int i = 0 ; i < 1000 ; ++i )
-    v.push_back( pool.allocate() );
-   bool all = true;
-   for( std::size_t i = v.size() ; i-- > 0 ; )
-    all = all && ( pool.index_of( v[ i ] ) == i ) &&
-          ( pool.at( i ) == v[ i ] );
-   check( all , "NodePool::index_of: 1000 nodes in chunks of " +
-                std::to_string( chunk ) );
-   }
+ // any order, with the pools that have index_of()
+ [] < class Pool > () {
+  if constexpr( requires( const Pool & q , const int * p ) {
+                 q.index_of( p );
+                 } )
+   for( const std::size_t chunk : { 16 , 12 } ) {
+    Pool pool( chunk );
+    std::vector< int * > v;
+    for( int i = 0 ; i < 1000 ; ++i )
+     v.push_back( pool.allocate() );
+    bool all = true;
+    for( std::size_t i = v.size() ; i-- > 0 ; )
+     all = all && ( pool.index_of( v[ i ] ) == i ) &&
+           ( pool.at( i ) == v[ i ] );
+    check( all , "NodePool::index_of: 1000 nodes in chunks of " +
+                 std::to_string( chunk ) );
+    }
+ }.template operator()< NodePool< int > >();
 
  const auto inst = korf( data );
  for( int id : { easy_korf[ 0 ] , easy_korf[ 2 ] } ) {

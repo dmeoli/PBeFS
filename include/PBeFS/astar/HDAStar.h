@@ -1074,8 +1074,9 @@ class HDAStar {
      if( detail::same_cost( Cost( m.g ) , Cost( x->g ) ,
                             f_a.f_w.tolerance() ) ) {
       bool b = false;
+      const auto & nx = *x;
       with_parent_of( m , [ & ]( const State * ps ) {
-       b = ps && detail::better_parent( f_a.f_domain , *x ,
+       b = ps && detail::better_parent( f_a.f_domain , nx ,
                                         f_a.f_domain.order( *ps ) );
        } );
       if( b )

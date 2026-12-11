@@ -842,6 +842,7 @@ using PBeFS_di_unipi_it::BBRegionRestricted;
 // bnb/BranchAndBound.h
 using PBeFS_di_unipi_it::BBChild;
 using PBeFS_di_unipi_it::BBCursor;
+using PBeFS_di_unipi_it::BBError;
 using PBeFS_di_unipi_it::BBEvaluator;
 using PBeFS_di_unipi_it::BBLeaf;
 using PBeFS_di_unipi_it::BBLeafKind;
@@ -924,6 +925,7 @@ using PBeFS_di_unipi_it::MultiQueueBranchAndBound;
 using PBeFS_di_unipi_it::MultiQueueValue;
 
 // bnb/ParallelBranchAndBound.h
+using PBeFS_di_unipi_it::BBGrain;
 using PBeFS_di_unipi_it::BBIncumbent;
 using PBeFS_di_unipi_it::BasicParallelBBOptions;
 using PBeFS_di_unipi_it::DistributedBranchAndBound;

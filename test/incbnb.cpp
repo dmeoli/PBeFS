@@ -427,14 +427,14 @@ struct Grows {
 static void check_subjects( void )
 {
  using N = Knapsack::node_type;
- static_assert( ( search_effects_v< BBRegionRestricted< N > > &
-                  SearchEffect::bounds_kept ) &&
-                ( search_effects_v< BBRegionEnlarged< N > > &
-                  SearchEffect::bounds_may_drop ) &&
-                ( search_effects_v< BBBoundsInvalidated< N > > &
-                  SearchEffect::forget ) &&
-                ( search_effects_v< BBNodesUpdated< N > > &
-                  SearchEffect::data_only ) &&
+ static_assert( ( ( search_effects_v< BBRegionRestricted< N > > &
+                    SearchEffect::bounds_kept ) != 0u ) &&
+                ( ( search_effects_v< BBRegionEnlarged< N > > &
+                    SearchEffect::bounds_may_drop ) != 0u ) &&
+                ( ( search_effects_v< BBBoundsInvalidated< N > > &
+                    SearchEffect::forget ) != 0u ) &&
+                ( ( search_effects_v< BBNodesUpdated< N > > &
+                    SearchEffect::data_only ) != 0u ) &&
                 ( search_effects_v< EdgeCostRaised< int , int > > ==
                   ( SearchEffect::bounds_kept |
                     SearchEffect::incumbent_dropped ) ) &&
@@ -450,8 +450,8 @@ static void check_subjects( void )
                                     Sense::maximize > ==
                   ( SearchEffect::bounds_kept |
                     SearchEffect::incumbent_dropped ) ) &&
-                ( search_effects_v< ADS::mod::Rebuilt > &
-                  SearchEffect::forget ) ,
+                ( ( search_effects_v< ADS::mod::Rebuilt > &
+                    SearchEffect::forget ) != 0u ) ,
                 "the class of the events by their four effects and the "
                 "sense" );
  const BBObjectiveChanged< N > rise{ nullptr , nullptr ,

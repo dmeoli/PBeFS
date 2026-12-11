@@ -1081,7 +1081,9 @@ void test_exhaustive( const std::string & )
  {
   using Late = LateGoalDag< true >;
   const Late d0;
-  const auto [ g , cpath ] = canonical( d0 );
+  const auto can = canonical( d0 );
+  const auto & g = can.first;
+  const auto & cpath = can.second;
   const int opt = g[ d0.goal() ];
   for( double eps : { 0.0 , 0.5 , 2.0 } )
    for( bool gen : { false , true } ) {

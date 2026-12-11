@@ -60,6 +60,7 @@ using PBeFS_di_unipi_it::TieGapLimit;
 using PBeFS_di_unipi_it::astar;
 using PBeFS_di_unipi_it::astar_open_t;
 using PBeFS_di_unipi_it::default_open_t;
+using PBeFS_di_unipi_it::nblock_open_t;
 using PBeFS_di_unipi_it::search_open_t;
 
 // astar/AStarScheme.h
@@ -90,6 +91,7 @@ using PBeFS_di_unipi_it::anytime_astar;
 
 // astar/AutoDistribution.h
 using PBeFS_di_unipi_it::CodedKernel;
+using PBeFS_di_unipi_it::CodedKernelOptions;
 using PBeFS_di_unipi_it::CutObjective;
 using PBeFS_di_unipi_it::DistributionEstimate;
 using PBeFS_di_unipi_it::FeatureGraph;
@@ -114,6 +116,7 @@ using PBeFS_di_unipi_it::state_abstraction;
 using PBeFS_di_unipi_it::BatchAStar;
 using PBeFS_di_unipi_it::BatchOptions;
 using PBeFS_di_unipi_it::batch_astar;
+using PBeFS_di_unipi_it::batch_open_t;
 
 // astar/BeamSearch.h
 using PBeFS_di_unipi_it::BeamOptions;
@@ -185,14 +188,14 @@ using PBeFS_di_unipi_it::DDDOptions;
 using PBeFS_di_unipi_it::DiskDomain;
 using PBeFS_di_unipi_it::ddd_astar;
 
+// astar/DVCBS.h
+using PBeFS_di_unipi_it::DVCBS;
+using PBeFS_di_unipi_it::dvcbs;
+
 // astar/DeadEndStore.h
 using PBeFS_di_unipi_it::DeadEndPruningDomain;
 using PBeFS_di_unipi_it::DeadEndStore;
 using PBeFS_di_unipi_it::dead_ends;
-
-// astar/DVCBS.h
-using PBeFS_di_unipi_it::DVCBS;
-using PBeFS_di_unipi_it::dvcbs;
 
 // astar/Deepening.h
 using PBeFS_di_unipi_it::CutoffHistogram;
@@ -237,8 +240,8 @@ using PBeFS_di_unipi_it::DeadEndDomain;
 using PBeFS_di_unipi_it::DeferredDomain;
 using PBeFS_di_unipi_it::DeferredOperatorDomain;
 using PBeFS_di_unipi_it::DistanceDomain;
-using PBeFS_di_unipi_it::DominatingDomain;
 using PBeFS_di_unipi_it::Domain;
+using PBeFS_di_unipi_it::DominatingDomain;
 using PBeFS_di_unipi_it::EdgeDomain;
 using PBeFS_di_unipi_it::EventSource;
 using PBeFS_di_unipi_it::FeatureDomain;
@@ -280,15 +283,16 @@ using PBeFS_di_unipi_it::for_each_expanded_successor;
 using PBeFS_di_unipi_it::for_each_parent;
 using PBeFS_di_unipi_it::for_each_tree_child;
 using PBeFS_di_unipi_it::for_each_unpruned_child;
-using PBeFS_di_unipi_it::stored_cost_t;
 using PBeFS_di_unipi_it::heuristic_of;
 using PBeFS_di_unipi_it::heuristic_or_dead;
 using PBeFS_di_unipi_it::heuristics_of;
 using PBeFS_di_unipi_it::no_abstract_feature;
 using PBeFS_di_unipi_it::no_op;
 using PBeFS_di_unipi_it::operator_t;
+using PBeFS_di_unipi_it::order_t;
 using PBeFS_di_unipi_it::path_cost;
 using PBeFS_di_unipi_it::state_t;
+using PBeFS_di_unipi_it::stored_cost_t;
 
 // astar/DynamicGraph.h
 using PBeFS_di_unipi_it::DynamicGraph;
@@ -497,17 +501,19 @@ using PBeFS_di_unipi_it::NodeKey;
 using PBeFS_di_unipi_it::ParentNode;
 using PBeFS_di_unipi_it::cheaper;
 using PBeFS_di_unipi_it::cost_slack;
+using PBeFS_di_unipi_it::dead_end_node;
 using PBeFS_di_unipi_it::infinite_cost;
 using PBeFS_di_unipi_it::layout_node_t;
 using PBeFS_di_unipi_it::make_node;
+using PBeFS_di_unipi_it::narrow_node;
 using PBeFS_di_unipi_it::packed_fg;
 using PBeFS_di_unipi_it::path_to;
-using PBeFS_di_unipi_it::real_cost_tolerance;
 using PBeFS_di_unipi_it::search_node_t;
 using PBeFS_di_unipi_it::set_parent;
 using PBeFS_di_unipi_it::store_cost;
 using PBeFS_di_unipi_it::store_g;
 using PBeFS_di_unipi_it::store_h;
+using PBeFS_di_unipi_it::store_h_cost;
 using PBeFS_di_unipi_it::trace_back;
 using PBeFS_di_unipi_it::trace_path;
 using PBeFS_di_unipi_it::with_parent_state;
@@ -519,8 +525,10 @@ using PBeFS_di_unipi_it::closed_table_t;
 
 // astar/OpenList.h
 using PBeFS_di_unipi_it::LowGOpenList;
+using PBeFS_di_unipi_it::OffsetOpenList;
 using PBeFS_di_unipi_it::OpenEntry;
 using PBeFS_di_unipi_it::OpenKind;
+using PBeFS_di_unipi_it::OrderedOpenList;
 using PBeFS_di_unipi_it::QuantizedOpenList;
 using PBeFS_di_unipi_it::make_open;
 using PBeFS_di_unipi_it::node_cost_t;
@@ -633,6 +641,7 @@ using PBeFS_di_unipi_it::PDBDomain;
 using PBeFS_di_unipi_it::PermutationDomain;
 using PBeFS_di_unipi_it::PermutationGroup;
 using PBeFS_di_unipi_it::PermutationHeuristic;
+using PBeFS_di_unipi_it::PermutationLookup;
 using PBeFS_di_unipi_it::PermutationMove;
 using PBeFS_di_unipi_it::PermutationPDB;
 using PBeFS_di_unipi_it::PermutationSpace;
@@ -723,6 +732,7 @@ using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;
 using PBeFS_di_unipi_it::Solution;
 using PBeFS_di_unipi_it::Status;
+using PBeFS_di_unipi_it::real_cost_tolerance;
 
 // astar/SortedDDDAStar.h
 using PBeFS_di_unipi_it::SortedDDDAStar;
@@ -848,6 +858,7 @@ using PBeFS_di_unipi_it::BasicBBOptions;
 using PBeFS_di_unipi_it::BasicEvaluation;
 using PBeFS_di_unipi_it::BranchAndBound;
 using PBeFS_di_unipi_it::BranchAndBoundSearch;
+using PBeFS_di_unipi_it::DominatingBranchAndBound;
 using PBeFS_di_unipi_it::EstimatingBranchAndBound;
 using PBeFS_di_unipi_it::Evaluation;
 using PBeFS_di_unipi_it::HashedBranchAndBound;
@@ -977,6 +988,7 @@ using PBeFS_di_unipi_it::InterleavedExecutor;
 using PBeFS_di_unipi_it::InterleavesTurns;
 using PBeFS_di_unipi_it::OutboxHold;
 using PBeFS_di_unipi_it::ParallelParams;
+using PBeFS_di_unipi_it::PendingShare;
 using PBeFS_di_unipi_it::Stopwatch;
 using PBeFS_di_unipi_it::cache_line;
 using PBeFS_di_unipi_it::pin_worker;

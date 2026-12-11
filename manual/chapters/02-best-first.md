@@ -2757,19 +2757,19 @@ mark is that of a feature that the scheme takes.
 
 | scheme | class | ordered | exhaustive | generation | budget | dominance | worker | executor | reusable |
 |---|---|---|---|---|---|---|---|---|---|
-| `astar` | `AStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| `batch` | `BatchAStar` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `hda` | `HDAStar` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `farm` | `FarmAStar` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `kbfs` | `FarmAStar`, `synchronous` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ | |
-| `spastar` | `SPAStar` | | | | | | ✓ | ✓ | |
-| `mqastar` | `MQAStar` | | | | | | ✓ | ✓ | |
-| `multiastar` | `MultiAStar` | | | | | | | ✓ | |
-| `safepbnf` | `SafePBNF` | | | | | | ✓ | ✓ | |
-| `psdd` | `PSDD` | | | | | | ✓ | ✓ | |
-| `bfpsdd` | `BFPSDD` | | | | | | ✓ | ✓ | |
-| `pase` | `PASE` | | | | | | ✓ | ✓ | |
-| `epase` | `EPASE` | | | | | | | ✓ | |
+| `astar` | `AStar` | yes | yes | yes | yes | yes | yes | | yes |
+| `batch` | `BatchAStar` | yes | yes | yes | yes | yes | yes | yes | yes |
+| `hda` | `HDAStar` | yes | yes | yes | yes | | yes | yes | |
+| `farm` | `FarmAStar` | yes | yes | yes | yes | | yes | yes | |
+| `kbfs` | `FarmAStar`, `synchronous` | yes | yes | yes | yes | | yes | yes | |
+| `spastar` | `SPAStar` | | | | | | yes | yes | |
+| `mqastar` | `MQAStar` | | | | | | yes | yes | |
+| `multiastar` | `MultiAStar` | | | | | | | yes | |
+| `safepbnf` | `SafePBNF` | | | | | | yes | yes | |
+| `psdd` | `PSDD` | | | | | | yes | yes | |
+| `bfpsdd` | `BFPSDD` | | | | | | yes | yes | |
+| `pase` | `PASE` | | | | | | yes | yes | |
+| `epase` | `EPASE` | | | | | | | yes | |
 
 The dominance needs a lookup of the candidates in a CLOSED list that holds
 them, which only the sequential searches have, and the workers of

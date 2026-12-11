@@ -2265,7 +2265,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test bb-inc checks a sequence of batches that ended below the
   optimum, and bb-executor the optimum of the deterministic incremental
   B&B again
-
+- clang++ with OpenMP rejected the lambdas that capture a structured
+  binding, in the goal distances of CostPartitioning.h and in the frontier
+  of ParallelIDAStar: the two loops name the members of the pair; the
+  searches are unchanged
+- the test search did not compile with the structures std and boost,
+  whose NodePool has no index_of(), nor on macOS, where std::uint64_t is
+  not std::size_t: the check of index_of() is in a template, discarded
+  for the pools without it, and std::max takes std::size_t
 - the asynchronous FarmAStar could send a worker a node whose expansion
   was still out at another one, when a cheaper path reopened it meanwhile,
   so that a Domain with data per state needed a lock of its own: the

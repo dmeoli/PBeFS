@@ -339,16 +339,22 @@ jobs:
           cmake --build "$RUNNER_TEMP/sylvan-build" -j 4
           cmake --install "$RUNNER_TEMP/sylvan-build"
           echo "SYLVAN_ROOT=$RUNNER_TEMP/sylvan" >> "$GITHUB_ENV"
-      # two units at a time on macOS, as in the job cmake
+      # two units at a time on macOS and three elsewhere, as in the job
+      # cmake, after the benchmarks of B&B, of MOA* and of the PDBs one at a
+      # time: g++ takes up to 8.5 GB for one of them, and 24 GB for the three
+      # with -j 4, past the 16 GB of the runner
       - name: Build
-        run: >
-          make -j ${{ runner.os == 'macOS' && 2 || 4 }} CC="$CXX"
-          ${{ matrix.mk }}
+        run: |
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} \
+            BranchAndBoundBench MOABench PDBBench
+          make -j ${{ runner.os == 'macOS' && 2 || 3 }} CC="$CXX" \
+            ${{ matrix.mk }}
       - name: Test
         run: make test CC="$CXX" ${{ matrix.mk }}
       - name: Test MPI
         if: runner.os != 'Windows'
         run: |
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} BranchAndBoundBenchMPI
           make -C tools mpi -j 2 CC="$CXX" ${{ matrix.mk }}
           make test_mpi CC="$CXX" ${{ matrix.mk }}
       # the targets of the GNUmakefile at the root: the shared library, the

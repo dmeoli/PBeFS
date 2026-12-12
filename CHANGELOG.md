@@ -2255,6 +2255,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the job Linux g++ makefiles of the CI lost its runner in the build: g++
+  takes 8.5 GB for BranchAndBoundBench, 7.4 for MOABench and 6.3 for
+  PDBBench, 24 GB at once with -j 4 on a runner of 16; the job builds them
+  one at a time (and BranchAndBoundBenchMPI before the MPI tools), then
+  the rest with -j 3 as the jobs of CMake
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

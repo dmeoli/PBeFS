@@ -304,7 +304,8 @@ struct SearchOptions {
  /// heuristic [see CheapHeuristicDomain], and computes the heuristic only
  /// when it selects the state, putting it back in OPEN if its key grows:
  /// the lazy A* of Tolpin et al. (IJCAI 2013), which does not evaluate
- /// the states left in OPEN at the end
+ /// the states left in OPEN at the end; a cheap value that the Domain marks
+ /// exact [see ExactCheapHeuristicDomain] is not computed again
  bool lazy_heuristic = false;
 
  /// the absolute part \f$ \epsilon_a \f$ of the tolerance of the

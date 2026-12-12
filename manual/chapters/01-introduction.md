@@ -417,7 +417,7 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:1349`][Domain.h:1329]). Its argument
+template `for_each_child` ([`Domain.h:1380`][Domain.h:1329]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
 `no_op` (the value 255, [`Domain.h:470`][Domain.h:470]) is the operator
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:1182`][Domain.h:1162]), which is an empty type when `D` is not
+([`Domain.h:1213`][Domain.h:1162]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -736,6 +736,7 @@ the chapter that describes each one.
 | `DeferredOperatorDomain` | `for_each_successor_state( s , op , f )` | the same, skipping the move back ([§2.9](02-best-first.md#sec-2-9)) |
 | `DeadEndDomain` | `heuristic_or_dead( s )` | the same ([§2.3](02-best-first.md#sec-2-3)); `CostPartitionDomain` and `DeadEndPruningDomain` make any domain one ([§5.17](05-heuristics.md#sec-5-17)) |
 | `CheapHeuristicDomain` | `cheap_heuristic( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
+| `ExactCheapHeuristicDomain` | `cheap_estimate( s )` | the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)) |
 | `ConsistencyDomain` | `consistent_heuristic()` | the searches with `drop_duplicates` ([Chapter 6](06-bounded-suboptimal.md#ch-6)) |
 | `OrderedDomain` | `order( s )` | A$^*$, batch A$^*$, HDA$^*$, the farm ([§2.16](02-best-first.md#sec-2-16)) |
 | `DominatingDomain` | `dominators( s , out )` | A$^*$, batch A$^*$ ([§2.16](02-best-first.md#sec-2-16)) |
@@ -823,7 +824,12 @@ We now describe them in the order of the table.
   A `CheapHeuristicDomain` gives by `cheap_heuristic( s )` a second
   admissible heuristic, weaker and cheaper than `heuristic( s )`, by which
   the lazy A$^*$ orders a state until it selects it
-  ([§2.3](02-best-first.md#sec-2-3); since the next release). A
+  ([§2.3](02-best-first.md#sec-2-3); since the next release). An
+  `ExactCheapHeuristicDomain` gives by `cheap_estimate( s )` the same value
+  in a `CheapEstimate`, with a flag `exact` that tells when it is
+  `heuristic_or_dead( s )` itself, e.g., when a cheap test settles the
+  value, so that the lazy A$^*$ does not compute it again (since the next
+  release); `DeadEndPruningDomain` forwards it. A
   `ConsistencyDomain` tells by `consistent_heuristic()` whether the searches
   may take its heuristic as consistent; if not, those that would drop the
   duplicates reopen them ([Chapter 6](06-bounded-suboptimal.md#ch-6);
@@ -1554,8 +1560,8 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1182
-[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1349
+[Domain.h:1162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1213
+[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1380
 [Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
 [Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
 [Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339

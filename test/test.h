@@ -1406,6 +1406,7 @@ void test_astar_scheme( const std::string & );
 
 // [see prove.cpp]
 void test_bound_prove( const std::string & );
+void test_exact_cheap( const std::string & );
 
 // [see parallel.cpp]
 template< class Executor >

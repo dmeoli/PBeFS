@@ -344,7 +344,8 @@ namespace detail {
  * SearchOptions::lazy_heuristic, the successors travel with f of the
  * parent less their g, and the owner stores them with the larger of that
  * and of the cheap heuristic [see CheapHeuristicDomain], computing h when
- * it selects the state, as AStar does.
+ * it selects the state, as AStar does, unless the Domain marks the cheap
+ * value exact [see ExactCheapHeuristicDomain].
  * Observer is called at the events of the search [see SearchObserver.h],
  * with a message for each node sent. */
 
@@ -1042,10 +1043,14 @@ class HDAStar {
    if( prunes( m.h ) )
     return;
    Cost hm = m.h;
+   bool exact = false;   // the cheap heuristic is h [see CheapEstimate]
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     if constexpr( DeferredDomain< D > ) {
-     if( f_a.f_options.lazy_heuristic )
-      hm = std::max( hm , cheap_heuristic( f_a.f_domain , m.s ) );
+     if( f_a.f_options.lazy_heuristic ) {
+      const CheapEstimate< Cost > ce = cheap_estimate( f_a.f_domain , m.s );
+      hm = std::max( hm , ce.value );
+      exact = ce.exact;
+      }
      else {
       hm = heuristic_or_dead( f_a.f_domain , m.s );
       ++f_st.evaluated;
@@ -1055,7 +1060,7 @@ class HDAStar {
     *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
                              m.key.key() );
     if constexpr( DeferredDomain< D > )
-     y->cheap = f_a.f_options.lazy_heuristic;
+     y->cheap = f_a.f_options.lazy_heuristic && ! exact;
     return( y );
     } );
    if constexpr( DeferredDomain< D > ) {

@@ -875,7 +875,7 @@ has no field for it).
 Since the next release, the node of `search_node_t` takes less memory in two
 more ways. First, a domain may declare the member type `stored_cost_type`, in
 which its nodes store $g$ and $h$ (`stored_cost_t`,
-[`Domain.h:1174`][Domain.h:1154]), e.g., `std::uint16_t` on the sliding-tile
+[`Domain.h:1205`][Domain.h:1154]), e.g., `std::uint16_t` on the sliding-tile
 puzzles, the pancakes, TopSpin, the Towers of Hanoi and the Rubik's cube, whose
 costs and heuristics are small integers; a node declares its cost type as
 `cost_type`, in which its fields are read (`node_cost_t`,
@@ -1376,7 +1376,7 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
-[Domain.h:1154]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1174
+[Domain.h:1154]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1205
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h

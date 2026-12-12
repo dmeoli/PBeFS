@@ -560,7 +560,10 @@ namespace detail {
  * heuristic is computed when the state is selected: if it raises the key,
  * the state goes back to OPEN instead of being expanded, and a dead end is
  * then closed (it was counted as generated). The states left in OPEN at the
- * end are thus never evaluated [see Tolpin et al., IJCAI 2013].
+ * end are thus never evaluated [see Tolpin et al., IJCAI 2013]. A cheap
+ * value that the Domain marks exact [see ExactCheapHeuristicDomain] is
+ * the heuristic of the state, which is then not computed at its selection
+ * nor counted in evaluated.
  *
  * Open defaults to IndexBucketOpenList, the bucket queue whose entries
  * hold the index of the node in its pool (8 bytes, instead of the 16 of the
@@ -948,6 +951,7 @@ class AStar {
       continue;           // a dead end, generated but not stored
     const Cost g = n->g + k.c;
     Cost h = k.h;
+    bool exact = false;    // the cheap heuristic is h [see CheapEstimate]
     // the cut of BoundMode::prove before the lookup: g alone on a
     // DeferredDomain, whose h is not yet known
     if( prv && lim.cuts( g , DeferredDomain< D > ? Cost( 0 ) : h ) )
@@ -955,7 +959,9 @@ class AStar {
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
      if constexpr( DeferredDomain< D > ) {
       if( f_options.lazy_heuristic ) {
-       h = cheap_heuristic( dom , k.s );
+       const CheapEstimate< Cost > ce = cheap_estimate( dom , k.s );
+       h = ce.value;
+       exact = ce.exact;
        if( n->g + n->h > g )
         h = std::max( h , Cost( n->g + n->h - g ) );
        }
@@ -967,7 +973,7 @@ class AStar {
      NodeT * x = pool.allocate();
      *x = make_node< NodeT >( k.s , g , h , n , k.op );
      if constexpr( DeferredDomain< D > )
-      x->cheap = f_options.lazy_heuristic;
+      x->cheap = f_options.lazy_heuristic && ! exact;
      return( x );
      } );
     if constexpr( DeferredDomain< D > ) {

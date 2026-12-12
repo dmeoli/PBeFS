@@ -444,6 +444,17 @@ class DeadEndPruningDomain
   return( cost_type( this->domain().cheap_heuristic( s ) ) );
   }
 
+ /// that of D [see ExactCheapHeuristicDomain], exact and infinite_cost()
+ /// on a dead end of the store
+
+ [[nodiscard]] CheapEstimate< cost_type > cheap_estimate(
+  const state_type & s ) const requires ExactCheapHeuristicDomain< D > {
+  if( this->f_lookup.store->is_dead_end( s ) )
+   return( CheapEstimate< cost_type >{ infinite_cost< cost_type >() ,
+                                       true } );
+  return( CheapEstimate< cost_type >( this->domain().cheap_estimate( s ) ) );
+  }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// calls f( t , c ) for each successor t of s that the store does not
  /// prove a dead end, without its heuristic [see DeferredDomain]

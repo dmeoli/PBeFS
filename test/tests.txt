@@ -28,6 +28,7 @@ exhaustive          -         canonical parent, tolerance, budget, dominance
 search-reuse        -         AStar and BatchAStar on kept structures
 astar-scheme        -         the searches by name and their features
 bound-prove         -         a known path cost U proven optimal or improved
+exact-cheap         -         the lazy A* skips the cheap values marked exact
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
 pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off

@@ -20,7 +20,8 @@
 `IteratedWidth`, `SerializedWidth`, `BestFirstWidth`, `WidthOptions`,
 `iw`, `siw`, `bfws`, `features_of`, `added_features`); the tests `astar`,
 `grid`, `graph`, `limits` and `reopen` of [`test/test.cpp`][test.cpp], and
-`gbfs`, `gbfs-queues`, `ehc`, `iterated`, `width` and `planning`]
+`gbfs`, `gbfs-queues`, `ehc`, `iterated`, `width`, `planning`, `bound-prove`
+and `exact-cheap`]
 
 We are concerned in this chapter with the sequential best-first search of the
 graph of a `Domain` (cf. [Chapter 1](01-introduction.md#ch-1), whose notation
@@ -277,7 +278,7 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:600`][AStar.h:458]) is
+The class template `AStar< D , Open >` ([`AStar.h:603`][AStar.h:458]) is
 constructed from the domain, which must outlive it, and from the
 `SearchOptions` of [`Solution.h:258`][Solution.h:234]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
@@ -308,7 +309,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:1110`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:1116`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -424,7 +425,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:668`][AStar.h:497]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:671`][AStar.h:497]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -506,7 +507,14 @@ order of the expansions is that of an A$^*$ with the admissible heuristic
 $\max\{ h , h_c \}$, and the path is optimal. The gain is the evaluations of
 the states that are still in OPEN when the goal is selected, which are often
 most of those generated; of course, a state whose $h$ raises its key is
-pushed twice. The other searches ignore the option.
+pushed twice. If the domain is an `ExactCheapHeuristicDomain` and marks the
+cheap value of $v$ as exact, i.e., equal to $h(v)$ (infinite on a dead end),
+line 19 stores $v$ with $\max\{ h(v) , f(u) - g(v) \}$ and does not mark it,
+so that its selection costs no evaluation (since the next release). The
+search is still the A$^*$ with the heuristic $\max\{ h , h_c \}$ (only the
+order of the ties may change, since $v$ enters OPEN once with its final
+key), and a dead end so marked is closed at once and not counted as
+generated. The other searches ignore the option.
 
 ### A trace
 
@@ -943,7 +951,7 @@ op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1349`][Domain.h:1329]) calls this form when the
+`for_each_child` ([`Domain.h:1380`][Domain.h:1329]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -2984,7 +2992,26 @@ take, an executor of too few threads, a scheme on a domain without the
 concepts it needs and an unknown name are refused; the rounds of KBFS on 4
 threads are the same search at every run; and one `AStarSchemeSearch` of
 each reusable scheme gives, on 1000 layered graphs, exhaustive or not, the
-results of new runs, `batch` on an executor of 4 threads.
+results of new runs, `batch` on an executor of 4 threads. The test
+`bound-prove` runs `astar`, `batch`, `hda`, `farm` and `kbfs` in the proving
+mode on 1 and 4 threads, on grids of 12 by 9 cells of integer and of real
+costs, with $U$ equal to $h(s_0)$, to $C^*$ and above it, and checks against
+the distances of the algorithm of Dijkstra that the path is optimal or the
+status `bound_optimal` with the cost $U$, that no state of $g^* + h \ge U'$
+is expanded, that every state of $f$ below $U'$ by more than the slack is
+expanded when the bound holds, that $h(s_0) \ge U$ expands nothing, and, on
+the deferred grid, eager and lazy, that no state of $g^* \ge U'$ is
+evaluated; it also checks that an infinite $U$ gives the counters of the
+default options, that the weighted A$^*$ returns a path within $w C^*$, that
+HDA$^*$ gives the same outcome at every run, and that the tie gaps, a weight
+other than 1 in the three parallel searches, the duplicate dropping and the
+schemes without the mode are refused. The test `exact-cheap` runs the lazy
+A$^*$ and HDA$^*$ (on 1 and 4 threads) on a grid whose cheap heuristic is
+exact on the last row and column, and checks that the path is optimal, that
+no exact state is evaluated, that the counter `evaluated` is the sum of the
+evaluations of the states but $s_0$, that A$^*$ expands every state of $f <
+C^*$ and none above, with fewer evaluations than without the flag, and that
+`DeadEndPruningDomain` forwards the flag.
 
 ## 2.17 Benchmark {#sec-2-17}
 
@@ -3002,9 +3029,9 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:774`][AStar.h:615]) and read before it
-returns ([`AStar.h:1075`][AStar.h:787]). Hence, it does not include the start of
-the process, the reading of the instance and the construction of the domain;
+`AStar::solve()` calls ([`AStar.h:777`][AStar.h:615]) and read before it
+returns ([`AStar.h:1081`][AStar.h:787]). Hence, it does not include the start
+of the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
 been read, while it includes their allocation.
@@ -3265,16 +3292,16 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L600
-[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L668
-[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L774
-[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1075
-[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1110
+[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L603
+[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L671
+[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L777
+[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1081
+[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1116
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1349
+[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1380
 [Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
 [Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h

@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ExactCheapHeuristicDomain, a Domain whose cheap_estimate( s ) gives the
+  cheap heuristic in a CheapEstimate with a flag exact, true when the value
+  is heuristic_or_dead( s ) itself; the lazy A* of AStar and HDAStar
+  (SearchOptions::lazy_heuristic) then stores the state with that value
+  and does not compute its heuristic at the selection. The free function
+  cheap_estimate() gives cheap_heuristic() not exact for the other Domains,
+  which are unchanged, and DeadEndPruningDomain forwards the member, exact
+  and infinite on a dead end of its store. The test exact-cheap checks
+  that no exact state is evaluated, the expansions of A* and HDA* and the
+  forwarding
+
 - SearchOptions::bound_mode, BoundMode::enumerate by default (the
   exhaustive termination of upper_bound, as before) or BoundMode::prove,
   in which upper_bound U is the cost of a path that the caller holds:

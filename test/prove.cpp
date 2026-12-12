@@ -6,7 +6,8 @@
  * the cost of a path that the caller holds: bound-prove, the searches in
  * BoundMode::prove [see SearchOptions::bound_mode], against the costs and
  * the sets of states of Dijkstra's algorithm on grids of integer and of
- * real costs.
+ * real costs; and exact-cheap, the lazy A* on a Domain whose cheap
+ * heuristic is exact on some states [see ExactCheapHeuristicDomain].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -23,6 +24,7 @@
 #include "test.h"
 
 #include "PBeFS/astar/AStarScheme.h"
+#include "PBeFS/astar/DeadEndStore.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -35,10 +37,13 @@ namespace {
 /// start in a corner and the goal in the opposite one; h is the Manhattan
 /// distance, consistent since no cell costs less than 1. With Deferred the
 /// successors come also without their h [see DeferredDomain], and with
-/// Cheap the cheap heuristic is half of h [see CheapHeuristicDomain]. The
-/// evaluations of h and the expansions of each state are counted.
+/// Cheap the cheap heuristic is half of h [see CheapHeuristicDomain]; with
+/// Exact it is h itself, marked exact, on the last row and column [see
+/// ExactCheapHeuristicDomain]. The evaluations of h and the expansions of
+/// each state are counted.
 
-template< bool Real , bool Deferred , bool Cheap = false >
+template< bool Real , bool Deferred , bool Cheap = false ,
+          bool Exact = false >
 class CostGrid {
 
  public:
@@ -76,6 +81,14 @@ class CostGrid {
   return( cost_type( manhattan( s ) / 2 ) );
   }
 
+ [[nodiscard]] CheapEstimate< cost_type > cheap_estimate( state_type s )
+  const requires Exact {
+  if( exact_at( s ) )
+   return( CheapEstimate< cost_type >{ manhattan( s ) , true } );
+  return( CheapEstimate< cost_type >{ cost_type( manhattan( s ) / 2 ) ,
+                                     false } );
+  }
+
  [[nodiscard]] std::uint64_t hash( state_type s ) const {
   return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
   }
@@ -97,6 +110,12 @@ class CostGrid {
 
  /// the number of the states
  [[nodiscard]] std::size_t size( void ) const { return( f_c.size() ); }
+
+ /// whether the cheap value of s is exact with Exact: the last row and
+ /// column
+ [[nodiscard]] bool exact_at( state_type s ) const {
+  return( ( s % f_w == f_w - 1 ) || ( s / f_w == f_h - 1 ) );
+  }
 
  /// h of s, not counted
  [[nodiscard]] cost_type manhattan( state_type s ) const {
@@ -374,6 +393,78 @@ void prove_grids( void )
   }
  }
 
+/// the lazy A* and HDA* on a grid whose cheap value is exact on the last
+/// row and column, against the same grid without the flag
+template< bool Real >
+void exact_grids( void )
+{
+ using Plain = CostGrid< Real , true , true >;
+ using Exact = CostGrid< Real , true , true , true >;
+ using Pruned = DeadEndPruningDomain< Exact >;
+ static_assert( ExactCheapHeuristicDomain< Exact > &&
+                ExactCheapHeuristicDomain< Pruned > &&
+                ! ExactCheapHeuristicDomain< Plain > &&
+                ! ExactCheapHeuristicDomain< DeadEndPruningDomain< Plain > > );
+ using Cost = cost_t< Exact >;
+ const std::string kind = Real ? "real costs" : "integer costs";
+ const DeadEndStore< std::uint32_t > store;
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const Plain dp( 14 , 10 , seed );
+  const Exact de( 14 , 10 , seed );
+  const Pruned dx( de , store );
+  const auto g = de.distances();
+  const Cost opt = g.back();
+  const double slack = 1e-9 * ( 1 + double( opt ) );
+  const std::string tag = ", " + kind + ", seed " + std::to_string( seed );
+  // the evaluations: none of an exact state, the counter the sum of
+  // those of the states but s0; the expansions: those of f < C*, and none
+  // of f > C* by A* (the workers of HDA* may expand above C*)
+  const auto checked = [ & ]( const auto & r , const std::string & who ,
+                              bool parallel ) {
+   check( r.solved() && same_cost( r.cost , opt ) ,
+          "exact-cheap, optimal, " + who + tag );
+   std::uint64_t ev = 0;
+   bool none = true , all = true , over = false;
+   for( std::uint32_t s = 0 ; s < de.size() ; ++s ) {
+    ev += de.evaluations( s );
+    none = none && ( ( ! de.exact_at( s ) ) || ( de.evaluations( s ) == 0 ) );
+    const double f = double( g[ s ] ) + double( de.manhattan( s ) );
+    if( f < double( opt ) - slack )
+     all = all && ( de.expansions( s ) > 0 );
+    if( f > double( opt ) + slack )
+     over = over || ( de.expansions( s ) > 0 );
+    }
+   check( none , "exact-cheap, no exact state evaluated, " + who + tag );
+   check( ev == r.stats.evaluated + 1 ,
+          "exact-cheap, the counter evaluated, " + who + tag );
+   check( all && ( parallel || ! over ) , "exact-cheap, the states of "
+          "f < C* expanded, none of f > C* by A*, " + who + tag );
+   };
+  SearchOptions o;
+  o.lazy_heuristic = true;
+  dp.clear();
+  const auto rp = AStar< Plain >( dp , o ).solve();
+  de.clear();
+  const auto re = AStar< Exact >( de , o ).solve();
+  checked( re , "A*" , false );
+  check( re.stats.evaluated < rp.stats.evaluated ,
+         "exact-cheap, fewer evaluations than without the flag" + tag );
+  de.clear();
+  const auto rx = AStar< Pruned >( dx , o ).solve();
+  checked( rx , "A* on DeadEndPruningDomain" , false );
+  check( rx.stats.evaluated == re.stats.evaluated ,
+         "exact-cheap, DeadEndPruningDomain forwards the flag" + tag );
+  for( unsigned p : { 1u , 4u } ) {
+   ParallelOptions op;
+   op.lazy_heuristic = true;
+   op.threads = p;
+   de.clear();
+   const auto rh = run_astar_scheme( AStarScheme::hda , de , op );
+   checked( rh , "HDA* on " + std::to_string( p ) + " threads" , p > 1 );
+   }
+  }
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -428,6 +519,16 @@ void test_bound_prove( const std::string & )
          "prove refused by the scheme " +
          std::string( astar_scheme_name( s ) ) + ": " + m );
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the exact flag of the cheap heuristic: no exact state evaluated, the
+// expansions of A*, the flag forwarded by DeadEndPruningDomain
+
+void test_exact_cheap( const std::string & )
+{
+ exact_grids< false >();
+ exact_grids< true >();
  }
 
 /*--------------------------------------------------------------------------*/

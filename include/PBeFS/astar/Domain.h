@@ -1030,6 +1030,37 @@ concept CheapHeuristicDomain = Domain< D > &&
                                   typename D::cost_type >;
   };
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a value of the cheap heuristic, and whether it is the heuristic itself
+/** value is a lower bound on the cost to a goal; if exact, it is
+ * heuristic_or_dead() of the state [see DeadEndDomain], infinite_cost()
+ * on a dead end, and a search need not compute that again. */
+
+template< class Cost >
+struct CheapEstimate {
+
+ Cost value{};                    ///< the value
+ bool exact = false;              ///< value is the heuristic of the state
+
+ };  // end( struct( CheapEstimate ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a Domain whose cheap heuristic may tell that it is exact
+/** cheap_estimate( s ) gives the value of the cheap heuristic of s [see
+ * CheapHeuristicDomain], and true in CheapEstimate::exact when that value
+ * is the heuristic of s itself, e.g., when a cheap test settles it; the
+ * lazy A* then stores s with that value and does not compute the
+ * heuristic of s when it selects s [see SearchOptions::lazy_heuristic].
+ * A Domain without the member keeps the cheap heuristic as it is, never
+ * exact [see cheap_estimate()]. */
+
+template< class D >
+concept ExactCheapHeuristicDomain = Domain< D > &&
+ requires( const D & d , const typename D::state_type & s ) {
+  { d.cheap_estimate( s ) } -> std::convertible_to<
+                                 CheapEstimate< typename D::cost_type > >;
+  };
+
 /*--------------------------------------------------------------------------*/
 /// a FeatureDomain whose goal is a conjunction of features
 /** for_each_goal_feature( f ) calls f( i ) for every feature i of the goal,
@@ -1468,6 +1499,20 @@ template< Domain D >
   static_cast< void >( s );
   return( cost_t< D >( 0 ) );
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the cheap heuristic of s and whether it is exact: cheap_estimate() of an
+/// ExactCheapHeuristicDomain, cheap_heuristic() not exact otherwise
+
+template< Domain D >
+[[nodiscard]] CheapEstimate< cost_t< D > > cheap_estimate(
+ const D & d , const state_t< D > & s ) {
+ if constexpr( ExactCheapHeuristicDomain< D > )
+  return( CheapEstimate< cost_t< D > >( d.cheap_estimate( s ) ) );
+ else
+  return( CheapEstimate< cost_t< D > >{ cheap_heuristic( d , s ) ,
+                                        false } );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -994,11 +994,17 @@ void test_planning( const std::string & data )
         ( b.abstractions().size() == t.goal.size() ) &&
         ( ( m > 1 ) || ( a( t.init ) == 0 ) );
    }
+  // the time: 1 ns, below the tick of some steady clocks (1 us on macOS),
+  // stops the refinement at the first tick, far below the 300 states
   SASCartesianAbstraction::Limits l;
+  l.max_states = 300;
+  const SASCartesianAbstraction full( t , l );
   l.max_time = 1e-9;
   const SASCartesianAbstraction a( t , l );
-  check( ok && ( a.size() == 1 ) && ( a( t.init ) == 0 ) ,
-         "the Cartesian abstractions keep within the limits" );
+  check( ok && ( a.size() < full.size() ) &&
+         ( a( t.init ) <= full( t.init ) ) ,
+         "the Cartesian abstractions keep within the limits (" +
+         std::to_string( a.size() ) + " states in 1 ns)" );
   }
 
  // A* with the Cartesian abstractions: the optimal cost, and no more

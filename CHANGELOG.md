@@ -2255,6 +2255,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the test planning asked a Cartesian abstraction with a time limit of
+  1 ns to stay at 1 state, which fails where the steady clock ticks every
+  microsecond (macOS) and the first check reads no time elapsed; it now
+  asks fewer states than without the limit, and no larger h on the initial
+  state
 - the module pbefs did not load with g++ 15 (recursive lazy load of
   std::__tree_barrier) since share_deterministic: the deterministic search
   named std::barrier<>, a specialization that g++ instantiates in the

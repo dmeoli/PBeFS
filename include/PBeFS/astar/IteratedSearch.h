@@ -96,6 +96,10 @@ struct IteratedOptions {
  /// the most phases run, the repetitions included (0: no limit)
  std::size_t max_phases = 0;
 
+ /// the cost of a path known before the first phase, which bounds the
+ /// phases with pass_bound as the incumbent does (infinite: none)
+ double bound = std::numeric_limits< double >::infinity();
+
  };  // end( struct( IteratedOptions ) )
  //! [best-first-sig-iterated-options]
 
@@ -147,7 +151,7 @@ class IteratedSearch {
   SolutionT best;
   SearchStats total;
   HeuristicCache< D > cache( f_domain );
-  double bound = std::numeric_limits< double >::infinity();
+  double bound = f_options.bound;
   const std::size_t np = f_options.phases.size();
   bool limit = false;
   for( std::size_t i = 0 ; ; ) {
@@ -162,7 +166,7 @@ class IteratedSearch {
    if( f_options.share_cache )
     s.set_cache( &cache );
    SolutionT x = s.solve();
-   add( total , x.stats );
+   add_counters( total , x.stats );
    v_phases.push_back( Phase{ x.solved() ? x.cost : infinite_cost< Cost >() ,
                               x.stats } );
    limit = limit || ( x.status == Status::node_limit );
@@ -202,16 +206,6 @@ class IteratedSearch {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
-
- /// adds the counters of s to t
- static void add( SearchStats & t , const SearchStats & s ) {
-  t.expanded += s.expanded;
-  t.reexpanded += s.reexpanded;
-  t.generated += s.generated;
-  t.duplicates += s.duplicates;
-  t.stored += s.stored;
-  t.evaluated += s.evaluated;
-  }
 
  const D & f_domain;                                 ///< the Domain
  IteratedOptions f_options;                          ///< the options

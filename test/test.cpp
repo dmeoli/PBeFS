@@ -32,6 +32,7 @@
  *     test bfs | batch | exhaustive | search-reuse | astar-scheme
  *     test bound-prove
  *     test exact-cheap
+ *     test portfolio
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -257,6 +258,7 @@ static const std::vector< Case > cases = {
  { "astar-scheme" , "-" , test_astar_scheme } ,
  { "bound-prove" , "-" , test_bound_prove } ,
  { "exact-cheap" , "-" , test_exact_cheap } ,
+ { "portfolio" , "-" , test_portfolio } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

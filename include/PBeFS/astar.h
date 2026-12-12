@@ -270,6 +270,8 @@
 
 #include "PBeFS/astar/PEMSearch.h"
 
+#include "PBeFS/astar/PortfolioSearch.h"
+
 #include "PBeFS/astar/Permutation.h"
 
 #include "PBeFS/astar/PermutationPDB.h"

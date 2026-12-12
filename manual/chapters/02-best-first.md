@@ -16,12 +16,15 @@
 (`EnforcedHillClimbing`, `EHCOptions`, `ehc`),
 [`include/PBeFS/astar/IteratedSearch.h`][IteratedSearch.h]
 (`IteratedSearch`, `IteratedOptions`, `lama_phases`),
+[`include/PBeFS/astar/PortfolioSearch.h`][PortfolioSearch.h]
+(`PortfolioSearch`, `PortfolioStep`, `greedy_step`, `iterated_step`,
+`scheme_step`),
 [`include/PBeFS/astar/WidthSearch.h`][WidthSearch.h] (`NoveltyTable`,
 `IteratedWidth`, `SerializedWidth`, `BestFirstWidth`, `WidthOptions`,
 `iw`, `siw`, `bfws`, `features_of`, `added_features`); the tests `astar`,
 `grid`, `graph`, `limits` and `reopen` of [`test/test.cpp`][test.cpp], and
-`gbfs`, `gbfs-queues`, `ehc`, `iterated`, `width`, `planning`, `bound-prove`
-and `exact-cheap`]
+`gbfs`, `gbfs-queues`, `ehc`, `iterated`, `width`, `planning`, `bound-prove`,
+`exact-cheap` and `portfolio`]
 
 We are concerned in this chapter with the sequential best-first search of the
 graph of a `Domain` (cf. [Chapter 1](01-introduction.md#ch-1), whose notation
@@ -280,7 +283,7 @@ the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 
 The class template `AStar< D , Open >` ([`AStar.h:603`][AStar.h:458]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:258`][Solution.h:234]. The two options that
+`SearchOptions` of [`Solution.h:272`][Solution.h:234]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -293,7 +296,7 @@ is that of [§2.11](02-best-first.md#sec-2-11), and `tie_gap_abs`,
 the next release), are those of [§2.16](02-best-first.md#sec-2-16), with the
 status `bound_held`, as is `bound_mode`, whose proving mode ends with the
 status `bound_optimal` (since the next release). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:217`][Solution.h:199]), i.e., the
+and returns a `Solution` ([`Solution.h:231`][Solution.h:199]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -1937,7 +1940,9 @@ cheaper path. Once a path is known, a phase that finds none ends the search,
 unless `continue_on_fail` holds, while before that the search always goes on.
 With `share_cache` (the default), the phases share a `HeuristicCache`, and a
 state is evaluated once over the whole sequence. Last, `max_phases` bounds the
-phases run, the repetitions included (0 for no limit). The class is
+phases run, the repetitions included (0 for no limit), and `bound` is the cost
+of a path known before the first phase, which bounds the phases from the
+start (infinite by default; since the next release). The class is
 
 ```cpp
 template< Domain D >
@@ -2825,6 +2830,103 @@ The parallel searches keep their guarantees: the path or the status is the
 same at every run, and `BatchAStar` makes the search without the executor for
 every $p$.
 
+### A portfolio of searches
+
+The proving mode is meant to follow a search that finds a path quickly, and
+[`PortfolioSearch.h`][PortfolioSearch.h] (since the next release) runs such
+a sequence: the class template `PortfolioSearch< State , Cost >` takes a list
+of *steps*, each a search of a *view* of the same graph, i.e., of a `Domain`
+with the same states, costs and goals but possibly another heuristic or other
+concepts (e.g., a cheap heuristic for a greedy step and a deferred one for
+A$^*$), and it gives each step the cost $U$ of the best path found by those
+before it. A step is a `PortfolioStep`, i.e., a name, a function that runs
+the search given $U$, and a flag `optimal`; the three functions
+
+```cpp
+template< Domain V >
+[[nodiscard]] PortfolioStep< state_t< V > , cost_t< V > > greedy_step(
+ const V & v , const GreedyOptions & o , std::string name = "greedy" );
+template< Domain V >
+[[nodiscard]] PortfolioStep< state_t< V > , cost_t< V > > iterated_step(
+ const V & v , const IteratedOptions & o , std::string name = "iterated" );
+template< Domain V , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+[[nodiscard]] PortfolioStep< state_t< V > , cost_t< V > > scheme_step(
+ AStarScheme s , const V & v , const ParallelOptions & o = {} ,
+ Executor * ex = nullptr );
+```
+
+build a step from the options of a `GreedySearch` (GBFS, or the weighted A$^*$
+of a finite weight), of an `IteratedSearch` ([§2.14](#sec-2-14)) or of a
+scheme ([`run_astar_scheme()`][AStarScheme.h]), the view $v$ having to
+outlive the search. The first two lower their `bound` to $U$ (that of
+`IteratedOptions`, the cost of a path known before the first phase, is
+infinite by default), so that they return a cheaper path or none; the third
+sets `bound_mode` to `BoundMode::prove` and lowers `upper_bound` to $U$, and
+it is optimal if its weight is 1. `scheme_step()` throws
+`std::invalid_argument` for a scheme without the proving mode, for a tie gap
+and for the options that the scheme refuses, and `iterated_step()` for
+options without phases or without `pass_bound`. Each step keeps its own node
+limit; the searches have no limit of time, and a step is thus bounded by its
+nodes. The class is
+
+```cpp
+template< class State , class Cost >
+class PortfolioSearch {
+ public:
+ struct Outcome {
+  Status status;
+  Cost cost;
+  SearchStats stats;
+  };
+ explicit PortfolioSearch( std::vector< PortfolioStep< State , Cost > > steps ,
+                           double upper_bound = infinity );
+ [[nodiscard]] Solution< State , Cost > solve( void );
+ [[nodiscard]] const std::vector< Outcome > & outcomes( void ) const noexcept;
+ };
+```
+
+whose constructor takes the steps and the cost of a path that the caller
+already holds (infinite if none), and throws `std::invalid_argument` if there
+is no step or a step has no search. The pseudocode of the header is the
+following.
+
+**Algorithm 2.10** (A portfolio of searches).
+
+```text
+ 1  procedure PORTFOLIO(steps, U)
+ 2     best ← none
+ 3     for each step S do
+ 4        x ← the outcome of S given U
+ 5        if x is a path cheaper than U then U ← cost(x);  best ← x
+ 6        if x proves that no path is cheaper than U, or S is optimal
+            and x is a path or no path exists, then stop: best is
+            optimal
+ 7     return best
+```
+
+Then `solve()` returns the cheapest path with the status `solved`, and with
+`bound` equal to its cost if a step proved it optimal (0 otherwise); with no
+path, the status is `bound_optimal` if a step proved that no path is cheaper
+than the $U$ given to the constructor, `unsolvable` if an optimal step proved
+that no path exists or no step hit its node limit, and `node_limit`
+otherwise. The counters are summed over the steps (`add_counters()` in
+[`Solution.h`][Solution.h], which `IteratedSearch` uses as well), and
+`outcomes()` gives the status, the cost and the counters of each step run by
+the last `solve()`. By (i) and (ii) of [Proposition 2.41](#prop-2-41), a
+portfolio whose last step is an optimal scheme step that ends without its
+node limit returns an optimal path, or none if no path exists, and the
+scheme expands no node of $f \ge U'$, $U$ being the cost of the best path of
+the steps before it. A typical portfolio is thus
+
+```cpp
+PortfolioSearch< state_t< D > , cost_t< D > > p( {
+ greedy_step( d , GreedyOptions() ) ,
+ scheme_step( AStarScheme::astar , d ) } );
+```
+
+i.e., GBFS and then A$^*$ in the proving mode, whose last layer the path of
+GBFS removes when it is optimal.
+
 ### The searches by name
 
 The optimal best-first searches of a `Domain` can be chosen at run time by a
@@ -3011,7 +3113,17 @@ exact on the last row and column, and checks that the path is optimal, that
 no exact state is evaluated, that the counter `evaluated` is the sum of the
 evaluations of the states but $s_0$, that A$^*$ expands every state of $f <
 C^*$ and none above, with fewer evaluations than without the flag, and that
-`DeadEndPruningDomain` forwards the flag.
+`DeadEndPruningDomain` forwards the flag. The test `portfolio` runs, on the
+same grids, GBFS and the weighted A$^*$ of $w = 2$ followed by `astar`,
+`batch`, `hda` and `farm` in the proving mode, GBFS followed by the lazy
+A$^*$ on the deferred view of the grid, and an iterated search followed by
+A$^*$, and checks that the path is optimal and proven, that the last step
+returns `bound_optimal` if the first found an optimal path and a cheaper path
+otherwise, and that the counters are summed; it also checks that a known $U
+= C^*$ gives `bound_optimal`, that the node limit of the last step leaves
+the path of the first unproven, that a weighted scheme step does not end the
+portfolio, and that the schemes without the proving mode, a tie gap, an
+iterated step without phases and a portfolio without steps are refused.
 
 ## 2.17 Benchmark {#sec-2-17}
 
@@ -3315,11 +3427,12 @@ a path that is not optimal.
 [Node.h:93]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L97
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
+[PortfolioSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PortfolioSearch.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L217
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L258
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L231
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L272
 [Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

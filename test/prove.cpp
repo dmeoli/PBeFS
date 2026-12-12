@@ -6,8 +6,10 @@
  * the cost of a path that the caller holds: bound-prove, the searches in
  * BoundMode::prove [see SearchOptions::bound_mode], against the costs and
  * the sets of states of Dijkstra's algorithm on grids of integer and of
- * real costs; and exact-cheap, the lazy A* on a Domain whose cheap
- * heuristic is exact on some states [see ExactCheapHeuristicDomain].
+ * real costs; exact-cheap, the lazy A* on a Domain whose cheap heuristic
+ * is exact on some states [see ExactCheapHeuristicDomain]; and portfolio,
+ * the sequences of a satisficing search and of one in BoundMode::prove
+ * [see PortfolioSearch].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -25,6 +27,7 @@
 
 #include "PBeFS/astar/AStarScheme.h"
 #include "PBeFS/astar/DeadEndStore.h"
+#include "PBeFS/astar/PortfolioSearch.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
@@ -465,6 +468,96 @@ void exact_grids( void )
   }
  }
 
+/// the portfolios on the grids: a greedy or weighted step, then a scheme in
+/// BoundMode::prove, on the same grid or on its deferred view
+template< bool Real >
+void portfolio_grids( void )
+{
+ using Eager = CostGrid< Real , false >;
+ using Lazy = CostGrid< Real , true , true >;
+ using Cost = cost_t< Eager >;
+ using Steps = std::vector< PortfolioStep< std::uint32_t , Cost > >;
+ const std::string kind = Real ? "real costs" : "integer costs";
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const Eager d( 12 , 9 , seed );
+  const Lazy dl( 12 , 9 , seed );
+  const Cost opt = d.distances().back();
+  const std::string tag = ", " + kind + ", seed " + std::to_string( seed );
+  // the portfolio proves its path optimal; the last step either improves
+  // the path of the first or proves it optimal
+  const auto proved = [ & ]( PortfolioSearch< std::uint32_t , Cost > & p ,
+                             const std::string & who ) {
+   const auto r = p.solve();
+   const auto & o = p.outcomes();
+   check( r.solved() && same_cost( r.cost , opt ) &&
+          same_cost( r.bound , r.cost ) && ( o.size() == 2 ) ,
+          "portfolio, optimal and proven, " + who + tag );
+   if( o.size() != 2 )
+    return;
+   const bool first = same_cost( o[ 0 ].cost , opt );
+   check( first ? ( o[ 1 ].status == Status::bound_optimal )
+                : ( o[ 1 ].status == Status::solved ) ,
+          "portfolio, the last step proves or improves, " + who + tag );
+   check( r.stats.expanded == o[ 0 ].stats.expanded +
+                              o[ 1 ].stats.expanded ,
+          "portfolio, the counters summed, " + who + tag );
+   };
+  GreedyOptions gbfs , wa;
+  wa.weight = 2;
+  for( AStarScheme s : { AStarScheme::astar , AStarScheme::batch ,
+                         AStarScheme::hda , AStarScheme::farm } ) {
+   ParallelOptions po;
+   po.threads = s == AStarScheme::astar ? 1 : 4;
+   const std::string name( astar_scheme_name( s ) );
+   PortfolioSearch< std::uint32_t , Cost > p( Steps{
+    greedy_step( d , gbfs ) , scheme_step( s , d , po ) } );
+   proved( p , "GBFS then " + name );
+   PortfolioSearch< std::uint32_t , Cost > q( Steps{
+    greedy_step( d , wa ) , scheme_step( s , d , po ) } );
+   proved( q , "weighted A* then " + name );
+   }
+  // the views: the greedy step on the grid, A* lazy on its deferred view
+  ParallelOptions lz;
+  lz.lazy_heuristic = true;
+  PortfolioSearch< std::uint32_t , Cost > v( Steps{
+   greedy_step( d , gbfs ) , scheme_step( AStarScheme::astar , dl , lz ) } );
+  proved( v , "GBFS then lazy A* on the deferred view" );
+  // an iterated search, GBFS and then w = 2, then A*
+  IteratedOptions it;
+  it.phases = { gbfs , wa };
+  PortfolioSearch< std::uint32_t , Cost > i( Steps{
+   iterated_step( d , it ) , scheme_step( AStarScheme::astar , d ) } );
+  proved( i , "iterated then A*" );
+  // a known U = C*: proven with no path, and no expansion of f = C*
+  PortfolioSearch< std::uint32_t , Cost > u( Steps{
+   scheme_step( AStarScheme::astar , d ) } , double( opt ) );
+  const auto ru = u.solve();
+  check( ( ru.status == Status::bound_optimal ) && ru.path.empty() &&
+         same_cost( ru.cost , opt ) ,
+         "portfolio, a known U = C* proven" + tag );
+  // the node limit of the last step: the path of the first, not proven
+  ParallelOptions one;
+  one.node_limit = 1;
+  PortfolioSearch< std::uint32_t , Cost > l( Steps{
+   greedy_step( d , gbfs ) , scheme_step( AStarScheme::astar , d , one ) } );
+  const auto rl = l.solve();
+  check( rl.solved() && ( rl.bound == Cost( 0 ) ) &&
+         ( l.outcomes().back().status == Status::node_limit ) ,
+         "portfolio, the node limit of A*: the greedy path, not proven" +
+         tag );
+  // a weighted scheme step is not optimal: the next step still runs
+  ParallelOptions w2;
+  w2.weight = 2;
+  PortfolioSearch< std::uint32_t , Cost > ws( Steps{
+   scheme_step( AStarScheme::astar , d , w2 ) ,
+   scheme_step( AStarScheme::astar , d ) } );
+  const auto rw = ws.solve();
+  check( rw.solved() && same_cost( rw.cost , opt ) &&
+         ( ws.outcomes().size() == 2 ) ,
+         "portfolio, weighted A* then A*" + tag );
+  }
+ }
+
 }  // end( namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -529,6 +622,41 @@ void test_exact_cheap( const std::string & )
 {
  exact_grids< false >();
  exact_grids< true >();
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the portfolios: the path optimal and proven, the last step proving or
+// improving, the views, a known U, the node limit, the refusals
+
+void test_portfolio( const std::string & )
+{
+ portfolio_grids< false >();
+ portfolio_grids< true >();
+
+ using Eager = CostGrid< false , false >;
+ using Steps = std::vector< PortfolioStep< std::uint32_t , int > >;
+ const Eager d( 6 , 5 , 1 );
+ for( AStarScheme s : { AStarScheme::spastar , AStarScheme::mqastar ,
+                        AStarScheme::multiastar } ) {
+  const std::string m = refusal( [ & ] {
+   ( void ) scheme_step( s , d ); } );
+  check( m.find( "feature prove" ) != std::string::npos ,
+         "portfolio, the scheme " + std::string( astar_scheme_name( s ) ) +
+         " refused: " + m );
+  }
+ ParallelOptions gap;
+ gap.tie_gap_abs = 1;
+ check( refusal( [ & ] { ( void ) scheme_step( AStarScheme::astar , d ,
+                                               gap ); } ) != "" ,
+        "portfolio, a tie gap refused" );
+ check( refusal( [ & ] { ( void ) iterated_step( d , IteratedOptions{} ); } )
+        != "" , "portfolio, an iterated step without phases refused" );
+ check( refusal( [ & ] {
+         PortfolioSearch< std::uint32_t , int > p( Steps{} ); } ) != "" ,
+        "portfolio, no step refused" );
+ check( refusal( [ & ] {
+         PortfolioSearch< std::uint32_t , int > p( Steps( 1 ) ); } ) != "" ,
+        "portfolio, a step without search refused" );
  }
 
 /*--------------------------------------------------------------------------*/

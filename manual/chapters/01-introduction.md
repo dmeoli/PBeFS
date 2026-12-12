@@ -1016,7 +1016,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:217`][Solution.h:199]), whose fields are those of
+([`Solution.h:231`][Solution.h:199]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:48`][Solution.h:48]) are `solved` (a path was found,
@@ -1039,7 +1039,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:217`][Solution.h:199]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:231`][Solution.h:199]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1054,7 +1054,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:258`][Solution.h:234]), in Table 1.5. The first is a limit on the
+([`Solution.h:272`][Solution.h:234]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -1089,7 +1089,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:258`][Solution.h:234]) and of `ParallelParams`
+([`Solution.h:272`][Solution.h:234]) and of `ParallelParams`
 ([`SearchUtils.h:111`][SearchUtils.h:111]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1592,8 +1592,8 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:87]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L87
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L217
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L258
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L231
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L272
 [Solution.h:48]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L48
 [Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

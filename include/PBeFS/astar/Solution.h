@@ -199,6 +199,20 @@ struct SearchStats {
 
  };  // end( struct( SearchStats ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// adds to t the counters of the work of s, for a search made of several
+/// searches: expanded, reexpanded, generated, duplicates, stored and
+/// evaluated
+
+inline void add_counters( SearchStats & t , const SearchStats & s ) {
+ t.expanded += s.expanded;
+ t.reexpanded += s.reexpanded;
+ t.generated += s.generated;
+ t.duplicates += s.duplicates;
+ t.stored += s.stored;
+ t.evaluated += s.evaluated;
+ }
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Solution -----------------------------*/
 /*--------------------------------------------------------------------------*/

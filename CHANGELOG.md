@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- PortfolioSearch (PortfolioSearch.h), a list of PortfolioStep, each a
+  search of a view of the same graph given the cost U of the best path
+  found by the steps before it: greedy_step() of a GreedySearch, whose
+  bound is lowered to U, iterated_step() of an IteratedSearch, and
+  scheme_step() of a scheme of AStarScheme in BoundMode::prove with
+  upper_bound lowered to U, optimal with the weight 1. solve() keeps the
+  cheapest path and stops at the first step that proves it optimal (by
+  Status::bound_optimal, or an optimal step that returns a path or
+  unsolvable), summing the counters, and outcomes() gives the status, the
+  cost and the counters of each step. IteratedOptions::bound gives an
+  IteratedSearch the cost of a path known before its first phase
+  (infinite by default), and add_counters() sums the counters of the
+  searches of IteratedSearch and PortfolioSearch. The test portfolio
+  checks GBFS and weighted A* followed by astar, batch, hda and farm, a
+  deferred view, an iterated step, a known U, the node limit and the
+  refusals
+
 - ExactCheapHeuristicDomain, a Domain whose cheap_estimate( s ) gives the
   cheap heuristic in a CheapEstimate with a flag exact, true when the value
   is heuristic_or_dead( s ) itself; the lazy A* of AStar and HDAStar

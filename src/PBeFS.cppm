@@ -660,6 +660,13 @@ using PBeFS_di_unipi_it::PlanningSymmetry;
 using PBeFS_di_unipi_it::find_symmetries;
 using PBeFS_di_unipi_it::planning_heuristic;
 
+// astar/PortfolioSearch.h
+using PBeFS_di_unipi_it::PortfolioSearch;
+using PBeFS_di_unipi_it::PortfolioStep;
+using PBeFS_di_unipi_it::greedy_step;
+using PBeFS_di_unipi_it::iterated_step;
+using PBeFS_di_unipi_it::scheme_step;
+
 // astar/PotentialSearch.h
 using PBeFS_di_unipi_it::PotentialSearch;
 
@@ -736,6 +743,7 @@ using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;
 using PBeFS_di_unipi_it::Solution;
 using PBeFS_di_unipi_it::Status;
+using PBeFS_di_unipi_it::add_counters;
 using PBeFS_di_unipi_it::real_cost_tolerance;
 
 // astar/SortedDDDAStar.h

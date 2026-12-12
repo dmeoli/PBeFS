@@ -757,7 +757,11 @@ preferred successors or with them first, and a fallback on GBFS.
 the best path found before it, all of them sharing the evaluations
 (`HeuristicCache`). With `lama_phases()` it is the schedule of LAMA
 [[102]](#ref-102), and in general the restarting search of Richter, Thayer and
-Ruml [[103]](#ref-103). The width-based searches of Lipovetzky and Geffner
+Ruml [[103]](#ref-103). `PortfolioSearch` (`PortfolioSearch.h`) runs a list of
+greedy, iterated and optimal searches of views of the same graph, each given
+the cost of the best path found before it, so that, e.g., GBFS followed by A*
+in the proving mode returns a path proven optimal without the last layer of
+$f = C^*$. The width-based searches of Lipovetzky and Geffner
 (`WidthSearch.h`) need the features of a state: `iw()` is IW(k), the
 breadth-first search that prunes the states that make no tuple of at most k
 features true for the first time, and `siw()` achieves the goal features of a

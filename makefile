@@ -127,6 +127,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/Permutation.h \
            $(PBeFSSDR)/include/PBeFS/astar/PermutationPDB.h \
            $(PBeFSSDR)/include/PBeFS/astar/Planning.h \
+           $(PBeFSSDR)/include/PBeFS/astar/PortfolioSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/PotentialSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/PWAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/RBFS.h \

@@ -328,7 +328,10 @@ class DeterministicBranchAndBound {
    };
 
   std::barrier sync( std::ptrdiff_t( p ) , next_round );
-  std::barrier<> handed{ std::ptrdiff_t( p ) };  // the hand-offs are done
+  // the hand-offs are done; a completion of its own, whose type depends on
+  // the template, and not std::barrier<>, which g++ 15 would instantiate in
+  // the module pbefs and then fail to load in an importer
+  std::barrier handed( std::ptrdiff_t( p ) , []() noexcept {} );
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    auto w = detail::bb_worker( f_p , i );
    for( ;; ) {

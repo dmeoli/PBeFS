@@ -2255,6 +2255,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the module pbefs did not load with g++ 15 (recursive lazy load of
+  std::__tree_barrier) since share_deterministic: the deterministic search
+  named std::barrier<>, a specialization that g++ instantiates in the
+  module; its second barrier now has a completion of its own
 - with the structures std and boost, the tests open, exhaustive and
   search-reuse asserted what only the structures of ADS give: the ties of
   f and g of OffsetOpenList across a move of its offset and those of a

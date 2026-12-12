@@ -337,6 +337,13 @@ namespace detail {
            ( w > beta * s.lastScratch ) );
    }
 
+  /// the expansions of a repair before abandon() stops it, \f$ \infty \f$
+  /// if none stops it
+  [[nodiscard]] double allowance( const ADS::ReoptStats & s ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) ?
+           beta * s.lastScratch : HUGE_VAL );
+   }
+
   /// whether to stop in phase 1 a repair that expanded w states, u of them
   /// underconsistent
   [[nodiscard]] bool abandon_early( const ADS::ReoptStats & s , double w ,
@@ -1340,8 +1347,14 @@ class HDLPAStar {
    f_stall = 0;
    Mailbox & mail = *f_a.f_mail;
    bool active = true;
-   unsigned since = 0;
+   unsigned since = 0 , checked = 0;
    std::uint64_t spent = 0 , under = 0;
+   // the budget checked at each flush, or more often if the allowance of
+   // the p workers is below p flushes, so that no repair goes over it
+   // only because each worker expands less than flush_period states
+   const unsigned stride = unsigned( std::clamp(
+    f_a.f_reopt.allowance( f_a.f_rstats ) / double( f_a.f_p ) , 1.0 ,
+    double( std::max( 1u , unsigned( f_a.f_options.flush_period ) ) ) ) );
    ADS::Backoff backoff;
    f_hold.restart();
    for( ; ; ) {
@@ -1371,19 +1384,20 @@ class HDLPAStar {
       if( ++since >= f_a.f_options.flush_period ) {
        since = 0;
        mail.flush( f_id );
-       if( budget ) {
-        const std::uint64_t all = f_a.f_spent.fetch_add(
-         spent , std::memory_order_relaxed ) + spent;
-        const std::uint64_t und = f_a.f_under.fetch_add(
-         under , std::memory_order_relaxed ) + under;
-        spent = under = 0;
-        if( f_a.f_reopt.abandon( f_a.f_rstats , double( all ) ) ||
-            ( ( phase == 1 ) &&
-              f_a.f_reopt.abandon_early( f_a.f_rstats , double( all ) ,
-                                         double( und ) ) ) ) {
-         f_a.f_aborted.store( true , std::memory_order_relaxed );
-         mail.stop();
-         }
+       }
+      if( budget && ( ++checked >= stride ) ) {
+       checked = 0;
+       const std::uint64_t all = f_a.f_spent.fetch_add(
+        spent , std::memory_order_relaxed ) + spent;
+       const std::uint64_t und = f_a.f_under.fetch_add(
+        under , std::memory_order_relaxed ) + under;
+       spent = under = 0;
+       if( f_a.f_reopt.abandon( f_a.f_rstats , double( all ) ) ||
+           ( ( phase == 1 ) &&
+             f_a.f_reopt.abandon_early( f_a.f_rstats , double( all ) ,
+                                        double( und ) ) ) ) {
+        f_a.f_aborted.store( true , std::memory_order_relaxed );
+        mail.stop();
         }
        }
       continue;

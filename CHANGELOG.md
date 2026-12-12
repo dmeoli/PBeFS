@@ -2255,6 +2255,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HDLPAStar checked the budget of a repair (beta times the mean of the
+  restarts) only when a worker flushed its outboxes, every flush_period
+  expansions, so that a repair whose workers each expanded fewer states
+  was never stopped: with 4 workers and the ties deep, the repairs of the
+  test hdlpa went over a budget of beta = 0.01 and none restarted (0 of 20
+  on clang++). The workers now check it also every beta Ŝ / p expansions
+  when that is fewer, the flushes unchanged; section 6.9 of the manual
+  says so
 - the test planning asked a Cartesian abstraction with a time limit of
   1 ns to stay at 1 state, which fails where the steady clock ticks every
   microsecond (macOS) and the first check reads no time elapsed; it now

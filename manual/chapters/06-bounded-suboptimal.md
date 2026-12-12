@@ -1997,7 +1997,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1048-1063`][HDLPAStar.h:1048-1063]).
+state is then frozen ([`HDLPAStar.h:1055-1070`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2252,7 +2252,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1123-1142`][HDLPAStar.h:1123-1142]). We remark that the window
+([`HDLPAStar.h:1130-1149`][HDLPAStar.h:1130-1149]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2339,7 +2339,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1563-1641`][HDLPAStar.h:1563-1641]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1577-1655`][HDLPAStar.h:1577-1655]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2348,17 +2348,20 @@ first time sharing what the others do not explain, and raised toward the
 expansions of a repair stopped by the budget if below them. A repair that
 expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped and
 restarted; the workers check the expansions of all of them at each flush of
-their outboxes; before the first restart $\hat S$ is unknown, and no budget
-applies. With `kappa` finite (since the next release; $\infty$ by default), a
-repair is also stopped in phase 1 when its underconsistent expansions exceed
-$\kappa$ times the prediction and its expansions so far exceed $\hat S$, since
-each underconsistent expansion is usually followed by an overconsistent one in
-phase 2; the counter `aborts` of the statistics counts the restarts of a repair
-stopped in either way, and the column `aborted` of `AStarBench --domain
-lpaworld` gives it per episode. The choice is a recompute policy of ADS (the
-concept `ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as
-the events and $\hat S$ as the work of a computation from scratch, its
-`abandon()` is the budget, and its `record()` of a restart updates $\hat S$.
+their outboxes, or every $\beta \hat S / p$ expansions if fewer (since the next
+release), so that a repair is stopped even when each worker expands fewer than
+`flush_period` states; before the first restart $\hat S$ is unknown, and no
+budget applies. With `kappa` finite (since the next release; $\infty$ by
+default), a repair is also stopped in phase 1 when its underconsistent
+expansions exceed $\kappa$ times the prediction and its expansions so far
+exceed $\hat S$, since each underconsistent expansion is usually followed by an
+overconsistent one in phase 2; the counter `aborts` of the statistics counts
+the restarts of a repair stopped in either way, and the column `aborted` of
+`AStarBench --domain lpaworld` gives it per episode. The choice is a recompute
+policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads the
+changes that matter as the events and $\hat S$ as the work of a computation
+from scratch, its `abandon()` is the budget, and its `record()` of a restart
+updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2775,9 +2778,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L777-L817
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1048-1063]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1048-L1063
-[HDLPAStar.h:1123-1142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1123-L1142
-[HDLPAStar.h:1563-1641]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1563-L1641
+[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1055-L1070
+[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1130-L1149
+[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1577-L1655
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:195-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L195-L248
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

@@ -345,7 +345,7 @@ jobs:
       # with -j 4, past the 16 GB of the runner
       - name: Build
         run: |
-          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} \
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
             ./BranchAndBoundBench ./MOABench ./PDBBench
           make -j ${{ runner.os == 'macOS' && 2 || 3 }} CC="$CXX" \
             ${{ matrix.mk }}
@@ -354,7 +354,8 @@ jobs:
       - name: Test MPI
         if: runner.os != 'Windows'
         run: |
-          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} ./BranchAndBoundBenchMPI
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
+            ./BranchAndBoundBenchMPI
           make -C tools mpi -j 2 CC="$CXX" ${{ matrix.mk }}
           make test_mpi CC="$CXX" ${{ matrix.mk }}
       # the targets of the GNUmakefile at the root: the shared library, the

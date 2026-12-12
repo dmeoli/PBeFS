@@ -2340,6 +2340,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hours: the g++ of Homebrew takes more than 5 hours to build every target;
   they build the library, the tests and the examples (and no MPI test),
   the tools being built by the other compilers
+- the jobs Linux structures of the CI ran out of their 6 hours: the build
+  and the tests, then the build under ASan and UBSan with -j 1 and its
+  tests, together took from 4.7 to 5.7 hours and now more; the sanitizers
+  run in a job of their own for each set of structures
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

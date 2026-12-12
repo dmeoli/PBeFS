@@ -2304,6 +2304,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PDBBench, 24 GB at once with -j 4 on a runner of 16; the job builds them
   one at a time (and BranchAndBoundBenchMPI before the MPI tools), then
   the rest with -j 3 as the jobs of CMake
+- the jobs macOS g++ and macOS g++ makefiles of the CI ran out of their 6
+  hours: the g++ of Homebrew takes more than 5 hours to build every target;
+  they build the library, the tests and the examples (and no MPI test),
+  the tools being built by the other compilers
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

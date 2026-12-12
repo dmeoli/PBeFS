@@ -104,7 +104,7 @@ jobs:
           - { name: Linux g++, os: ubuntu-24.04, cxx: g++ }
           - { name: Linux clang++, os: ubuntu-24.04, cxx: clang++ }
           - { name: macOS clang++, os: macos-latest, cxx: clang++ }
-          - { name: macOS g++, os: macos-latest, cxx: g++ }
+          - { name: macOS g++, os: macos-latest, cxx: g++, notools: 1 }
           - { name: Windows g++, os: windows-latest, cxx: g++,
               msys: UCRT64, msyspkg: "gcc libgomp" }
           - { name: Windows clang++, os: windows-latest, cxx: clang++,
@@ -159,11 +159,14 @@ jobs:
             Windows) o="-G Ninja -DPBEFS_WITH_FASTFLOW=OFF"
                      o="$o -DPBEFS_WITH_MPI=OFF" ;;
           esac
+          [ -n "${{ matrix.notools }}" ] && o="$o -DPBEFS_BUILD_TOOLS=OFF"
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_CXX_COMPILER="$CXX" $o
       # the units of the benchmarks of B&B and MOA take up to 7 GB each with
       # g++, and the runners have 16 GB (7 on macOS): those one at a time,
-      # then the others, of up to 4.5 GB, 3 at a time (2 on macOS)
+      # then the others, of up to 4.5 GB, 3 at a time (2 on macOS); the g++
+      # of Homebrew takes more than 5 hours for all of them, so that its
+      # jobs (notools) leave the tools to the other compilers
       - name: Build
         run: |
           cmake --build build --target help > build/targets.txt
@@ -266,7 +269,7 @@ jobs:
           - { name: Linux clang++, os: ubuntu-24.04, cxx: clang++ }
           - { name: macOS clang++, os: macos-latest, cxx: clang++,
               mk: "PBeFSPLATFORM=macos" }
-          - { name: macOS g++, os: macos-latest, cxx: g++,
+          - { name: macOS g++, os: macos-latest, cxx: g++, notools: 1,
               mk: "PBeFSPLATFORM=macos OMP_SW=-fopenmp OMP_LIB=-fopenmp" }
           - { name: Windows g++, os: windows-latest, cxx: g++,
               msys: UCRT64, msyspkg: "gcc libgomp",
@@ -345,14 +348,19 @@ jobs:
       # with -j 4, past the 16 GB of the runner
       - name: Build
         run: |
+          j=${{ runner.os == 'macOS' && 2 || 3 }}
+          if [ -n "${{ matrix.notools }}" ]; then
+            make -C examples -j $j CC="$CXX" ${{ matrix.mk }}
+            make -C test -j $j CC="$CXX" ${{ matrix.mk }}
+            exit 0
+          fi
           make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
             ./BranchAndBoundBench ./MOABench ./PDBBench
-          make -j ${{ runner.os == 'macOS' && 2 || 3 }} CC="$CXX" \
-            ${{ matrix.mk }}
+          make -j $j CC="$CXX" ${{ matrix.mk }}
       - name: Test
         run: make test CC="$CXX" ${{ matrix.mk }}
       - name: Test MPI
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && ! matrix.notools
         run: |
           make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
             ./BranchAndBoundBenchMPI

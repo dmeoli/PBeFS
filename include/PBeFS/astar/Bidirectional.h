@@ -68,6 +68,8 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <cmath>
 
 #include <cstddef>
@@ -356,9 +358,18 @@ class BiFronts {
     f_table( options.expected_nodes
              ? NodeTable< NodeT >::slots_for( options.expected_nodes )
              : 1024 ) ,
-    f_eps( epsilon_of( domain , options ) ) , f_obs( obs ) {
+    f_eps( epsilon_of( domain , options ) ) , f_obs( obs ) ,
+    f_budget( options , nullptr , f_clock ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "BiFronts: no weight" ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit [see
+ /// full()]; the flag must outlive the search
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_budget = detail::SearchBudget( f_o , stop , f_clock );
   }
 
 /*-------------------------------- SEARCHING -------------------------------*/
@@ -503,20 +514,25 @@ class BiFronts {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// true if the node limit has been reached
+ /// true if the node limit, the time limit (measured from the
+ /// construction) or the flag of set_stop() has been reached, and from
+ /// then on [see detail::SearchBudget]
 
- [[nodiscard]] bool full( void ) const noexcept {
-  return( f_o.node_limit && ( f_pool.size() >= f_o.node_limit ) );
+ [[nodiscard]] bool full( void ) noexcept {
+  if( ! f_full )
+   f_full = f_budget.exhausted( f_pool.size() );
+  return( f_full );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the Solution: the path through the meeting node if U is finite and the
- /// search was not stopped, with the counters
+ /// search was not stopped, with the counters; a stopped search ends with
+ /// the limit reached [see full()]
 
  [[nodiscard]] SolutionT finish( bool stopped , double seconds ) {
   SolutionT sol;
   if( stopped )
-   sol.status = Status::node_limit;
+   sol.status = f_budget.status();
   else
    if( U < inf() ) {
     sol.status = Status::solved;
@@ -645,6 +661,9 @@ class BiFronts {
  std::size_t f_open[ 2 ] = { 0 , 0 };              ///< open nodes by side
  std::vector< Kid > f_kids;                        ///< the generated ones
  Observer * f_obs;                                 ///< the observer, if any
+ Stopwatch f_clock;                                ///< started at the start
+ detail::SearchBudget f_budget;                    ///< the limits
+ bool f_full = false;                              ///< a limit reached
 
  // calls f on the observer, if any
  template< class F >

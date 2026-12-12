@@ -160,6 +160,15 @@ class PartialExpansionBase {
  using Cost = cost_t< D >;                         ///< the cost type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*---------------------- PROTECTED PART OF THE CLASS -----------------------*/
 
  protected:
@@ -242,6 +251,7 @@ class PartialExpansionBase {
 
  SolutionT search( void ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_base , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( f_base.expected_nodes
@@ -278,8 +288,8 @@ class PartialExpansionBase {
     n->F = F;
     r.open.push( Item{ F , n->g , n } );
     }
-   if( f_base.node_limit && ( r.pool.size() >= f_base.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( r.pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
@@ -299,6 +309,7 @@ class PartialExpansionBase {
 
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_base;                               ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( PartialExpansionBase ) )
 

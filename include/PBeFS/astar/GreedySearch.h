@@ -784,6 +784,15 @@ class GreedySearch {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -992,6 +1001,7 @@ class GreedySearch {
 
  SolutionT solve_eager( Observer & obs ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( *this );
@@ -1080,8 +1090,8 @@ class GreedySearch {
    if( goal )
     break;
 
-   if( f_options.node_limit && ( r.pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( r.pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
@@ -1095,6 +1105,7 @@ class GreedySearch {
 
  SolutionT solve_lazy( Observer & obs ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( *this );
@@ -1163,8 +1174,8 @@ class GreedySearch {
                                 ! DeferredDomain< D > } );
      r.open_l.push( r.records.size() - 1 , r.hv.data() , g , k.preferred );
      }
-    if( f_options.node_limit && ( r.pool.size() >= f_options.node_limit ) ) {
-     sol.status = Status::node_limit;
+    if( budget.exhausted( r.pool.size() ) ) {
+     sol.status = budget.status();
      break;
      }
     }
@@ -1207,6 +1218,7 @@ class GreedySearch {
  bool f_preferred = false;                           ///< the preferred
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
                                                      ///< successors matter
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( GreedySearch ) )
 

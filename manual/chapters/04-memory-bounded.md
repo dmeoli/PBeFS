@@ -223,7 +223,7 @@ generated with the old $g$. Hence, the path rebuilt from the parents at the end
 may then differ from the one through which the goal was generated, with
 more edges and a smaller cost, and the cost returned is the smaller of
 the $g$ of the goal when it was generated and the cost of the rebuilt
-path ([`BeamSearch.h:198-200`][BeamSearch.h:198-200]). For instance, if
+path ([`BeamSearch.h:208-210`][BeamSearch.h:198-200]). For instance, if
 $a$, reached first by an edge of cost 10 from $s_0$, generates $c$ and
 then gets the parent $b$ at the cost 2, the goal generated from $c$ in
 the next layer is returned with the path through $b$ and with the cost
@@ -1812,7 +1812,7 @@ Korf and on grids of $50 \times 50$ cells with 8 moves, the node limit,
 and a graph with no path. We remark that the code, besides the proof,
 needs a finite
 $h$: a dead end whose $h$ is `infinite_cost()` makes $g + h$ overflow
-with integer costs ([`FringeSearch.h:155`][FringeSearch.h:155]),
+with integer costs ([`FringeSearch.h:165`][FringeSearch.h:155]),
 whereas `BeamSearch` and `RBFS` drop such a successor when it is
 generated.
 
@@ -1955,7 +1955,7 @@ code returns the incumbent of the branch-and-bound also when the node
 limit stops the iteration before its end, which (ii) does not cover:
 the cost of the incumbent is then only an upper bound on $C^*$, and
 `Solution::bound` is $\min(z, \ell_k)$, i.e., the lower bound of (i)
-([`IDAStar.h:220-231`][IDAStar.h:220-231]). The test `idastar` checks
+([`IDAStar.h:231-242`][IDAStar.h:220-231]). The test `idastar` checks
 IDA$^*$-CR with $r = 2$ on grids with 8 moves and costs from 1 to 3,
 where the classical bounds are many, and on two instances of the
 15-puzzle of Korf, against A$^*$; it also checks that the first path of
@@ -2568,7 +2568,7 @@ first two depths of the tree that the test checks.
 <!-- the links to the sources, written by srclinks.py -->
 
 [BeamSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h
-[BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L198-L200
+[BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L208-L210
 [BreadthFirst.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BreadthFirst.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [DDDAStar.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L136
@@ -2576,10 +2576,10 @@ first two depths of the tree that the test checks.
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [FringeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h
-[FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L155
+[FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L165
 [HPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HPAStar.h
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:220-231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L220-L231
+[IDAStar.h:220-231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L231-L242
 [PartialExpansion.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PartialExpansion.h
 [RBFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RBFS.h
 [RealTimeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RealTimeSearch.h

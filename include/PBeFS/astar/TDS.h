@@ -170,6 +170,15 @@ class TDS {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -179,7 +188,7 @@ class TDS {
   Stopwatch clock;
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , i );
+   w[ i ] = std::make_unique< Worker >( *this , i , clock );
 
   const State s0 = f_domain.initial_state();
   const Cost h0 = Cost( f_domain.heuristic( s0 ) );
@@ -212,7 +221,7 @@ class TDS {
     all += x->f_st.expanded;
     }
    if( sh.limit_hit.load() ) {
-    sol.status = Status::node_limit;
+    sol.status = sh.limit_status.load();
     break;
     }
    if( sh.goal ) {
@@ -278,6 +287,7 @@ class TDS {
   bool bnb = false;                             // goes on at a goal
   std::atomic< Cost > z{ infinite_cost< Cost >() };  // the incumbent if bnb
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   TNode * goal = nullptr;                       // the goal found
   };
@@ -287,8 +297,9 @@ class TDS {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const TDS & a , unsigned i )
-   : f_a( a ) , f_id( i ) , f_dist( a.f_dist ) {}
+  Worker( const TDS & a , unsigned i , const Stopwatch & c )
+   : f_a( a ) , f_id( i ) , f_dist( a.f_dist ) ,
+     f_budget( a.f_options , a.f_stop , c ) {}
 
   // one iteration, inserting the root r if it is given
   void run( Shared & sh , const Msg * r ) {
@@ -315,8 +326,8 @@ class TDS {
       since_flush = 0;
       mail.flush( f_id );
       }
-     if( f_a.f_options.node_limit &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     if( f_budget.exhausted( f_pool.size() ) ) {
+      sh.limit_status.store( f_budget.status() );
       sh.limit_hit.store( true );
       mail.stop();
       }
@@ -426,6 +437,7 @@ class TDS {
   std::vector< std::pair< TNode * , Cost > > v_stack;  // its stack
   CutoffHistogram< Cost > f_cut;                // the f above the bound
   SearchStats f_st;                             // its counters
+  detail::SearchBudget f_budget;                // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -453,6 +465,7 @@ class TDS {
  const Dist & f_dist;                                  ///< the distribution
  TDSOptions f_options;                                 ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( TDS ) )
 

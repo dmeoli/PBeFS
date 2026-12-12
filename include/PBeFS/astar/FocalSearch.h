@@ -240,6 +240,15 @@ class FocalSearch {
   : f_domain( domain ) , f_options( options ) , f_w( options.weight ) ,
     f_wo( 2 * options.weight - 1 ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -272,6 +281,7 @@ class FocalSearch {
 
   explicit Run( const FocalSearch & a )
    : f_a( a ) , d( a.f_domain ) ,
+     budget( a.f_options , a.f_stop , clock ) ,
      table( a.f_options.expected_nodes
             ? NodeTable< NodeT >::slots_for( a.f_options.expected_nodes )
             : 1024 ) {
@@ -353,10 +363,9 @@ class FocalSearch {
    return( m );
    }
 
-  // true if the node limit is reached
+  // true if the node limit or the time limit is reached
   bool limit( void ) {
-   if( f_a.f_options.node_limit &&
-       ( pool.size() >= f_a.f_options.node_limit ) )
+   if( budget.exhausted( pool.size() ) )
     limit_hit = true;
    return( limit_hit );
    }
@@ -483,7 +492,7 @@ class FocalSearch {
   SolutionT finish( void ) {
    SolutionT sol;
    if( limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = budget.status();
    else
     if( goal ) {
      sol.status = Status::solved;
@@ -502,6 +511,7 @@ class FocalSearch {
   const FocalSearch & f_a;                      // the search
   const D & d;                                  // the Domain
   Stopwatch clock;                              // started at the start
+  detail::SearchBudget budget;                  // the limits
   NodePool< NodeT > pool;                       // the nodes
   NodeTable< NodeT > table;                     // CLOSED
   std::vector< Kid > kids;                      // the successors of a node
@@ -509,7 +519,7 @@ class FocalSearch {
   NodeT * root = nullptr;                       // the node of s0
   NodeT * goal = nullptr;                       // the goal found
   Cost bound{};                                 // the lower bound
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -518,6 +528,7 @@ class FocalSearch {
  FocalOptions f_options;                             ///< the options
  Weight< Cost > f_w;                                 ///< the bound w
  Weight< Cost > f_wo;                                ///< the weight 2w - 1
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( FocalSearch ) )
 

@@ -107,12 +107,22 @@ class FringeSearch {
    throw( std::invalid_argument( "FringeSearch: no weight" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void )
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< FNode > pool;
@@ -199,7 +209,7 @@ class FringeSearch {
     FNode * after = n->next;
     unlink( n );
     n = after;
-    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
+    if( budget.exhausted( pool.size() ) ) {
      limit = true;
      break;
      }
@@ -214,7 +224,7 @@ class FringeSearch {
    }
   else
    if( limit )
-    sol.status = Status::node_limit;
+    sol.status = budget.status();
   st.stored = pool.size();
   st.evaluated = st.stored;
   st.expanded_by = { st.expanded };
@@ -249,6 +259,7 @@ class FringeSearch {
 
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  std::size_t f_iterations = 0;                       ///< iterations
 
  };  // end( class( FringeSearch ) )

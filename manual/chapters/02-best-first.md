@@ -283,23 +283,26 @@ the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 
 The class template `AStar< D , Open >` ([`AStar.h:603`][AStar.h:458]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:272`][Solution.h:234]. The two options that
+`SearchOptions` of [`Solution.h:281`][Solution.h:234]. The three options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
-and `expected_nodes`, the number of nodes for which CLOSED is sized at the
-start, instead of growing by doublings as it fills (0, the default, for a small
-initial table). The others (`weight`, `drop_duplicates` and `anytime`) are
-those of [Chapter 6](06-bounded-suboptimal.md#ch-6), `goal_at_generation`
-is that of [§2.11](02-best-first.md#sec-2-11), and `tie_gap_abs`,
-`tie_gap_rel` and `upper_bound`, which make the termination exhaustive (since
-the next release), are those of [§2.16](02-best-first.md#sec-2-16), with the
-status `bound_held`, as is `bound_mode`, whose proving mode ends with the
-status `bound_optimal` (since the next release). Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:231`][Solution.h:199]), i.e., the
-`Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
-`path` itself as the sequence of its states from $s_0$ to the goal (empty
-unless the status is `solved`), and the counters `stats` of
+`time_limit`, the seconds after which it returns `Status::time_limit`, read
+with the node limit every 256 tests ([§1.5](01-introduction.md#sec-1-5); since
+the next release), and `expected_nodes`, the number of nodes for which CLOSED
+is sized at the start, instead of growing by doublings as it fills (0, the
+default, for a small initial table). The others (`weight`, `drop_duplicates`
+and `anytime`) are those of [Chapter 6](06-bounded-suboptimal.md#ch-6),
+`goal_at_generation` is that of [§2.11](02-best-first.md#sec-2-11), and
+`tie_gap_abs`, `tie_gap_rel` and `upper_bound`, which make the termination
+exhaustive (since the next release), are those of
+[§2.16](02-best-first.md#sec-2-16), with the status `bound_held`, as is
+`bound_mode`, whose proving mode ends with the status `bound_optimal` (since
+the next release). Then `solve()` runs the search and returns a `Solution`
+([`Solution.h:240`][Solution.h:199]), i.e., the `Status` (`solved`,
+`unsolvable`, `node_limit` or `time_limit`), the `cost` of the path, the `path`
+itself as the sequence of its states from $s_0$ to the goal (empty unless the
+status is `solved`), and the counters `stats` of
 [§2.10](02-best-first.md#sec-2-10). Its other fields, the lower bound `bound`
 on $C^*$ and the list `improvements` of the paths of an anytime search, are
 also those of [Chapter 6](06-bounded-suboptimal.md#ch-6) (as is the status
@@ -312,7 +315,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:1116`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:1127`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -428,7 +431,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:671`][AStar.h:497]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:680`][AStar.h:497]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -991,8 +994,8 @@ path.](../figures/best-first-pruning.svg){#fig-2-8}
 ## 2.10 The cost of a search and its counters {#sec-2-10}
 
 We read what a search did in the `SearchStats` of its `Solution`
-([`Solution.h:114`][Solution.h:96]). For `AStar` the counters are the following,
-each written by the lines of Algorithm 2.3 given in parentheses.
+([`Solution.h:123`][Solution.h:96]). For `AStar` the counters are the
+following, each written by the lines of Algorithm 2.3 given in parentheses.
 
 * `expanded`, the expansions, the reexpansions included (line 7; an
   iteration that drops a stale entry is not an expansion);
@@ -1942,7 +1945,10 @@ With `share_cache` (the default), the phases share a `HeuristicCache`, and a
 state is evaluated once over the whole sequence. Last, `max_phases` bounds the
 phases run, the repetitions included (0 for no limit), and `bound` is the cost
 of a path known before the first phase, which bounds the phases from the
-start (infinite by default; since the next release). The class is
+start (infinite by default; since the next release), and `time_limit` the
+seconds of all the phases together (0 for no limit): each phase runs with at
+most the time left, as its own `time_limit`, and none starts once the time is
+out or the flag of `set_stop()` is set (since the next release). The class is
 
 ```cpp
 template< Domain D >
@@ -1953,6 +1959,7 @@ class IteratedSearch {
   SearchStats stats;
   };
  IteratedSearch( const D & domain , const IteratedOptions & options );
+ void set_stop( const std::atomic< bool > * stop ) noexcept;
  [[nodiscard]] Solution< state_t< D > , cost_t< D > > solve( void );
  [[nodiscard]] const std::vector< Phase > & phases( void ) const noexcept;
  };
@@ -2840,7 +2847,9 @@ with the same states, costs and goals but possibly another heuristic or other
 concepts (e.g., a cheap heuristic for a greedy step and a deferred one for
 A$^*$), and it gives each step the cost $U$ of the best path found by those
 before it. A step is a `PortfolioStep`, i.e., a name, a function that runs
-the search given $U$, and a flag `optimal`; the three functions
+the search given $U$, a time limit in seconds and a flag of the caller that
+stops it, a flag `optimal` and the seconds `seconds` of the step (0 for no
+limit); the three functions
 
 ```cpp
 template< Domain V >
@@ -2866,8 +2875,12 @@ it is optimal if its weight is 1. `scheme_step()` throws
 `std::invalid_argument` for a scheme without the proving mode, for a tie gap
 and for the options that the scheme refuses, and `iterated_step()` for
 options without phases or without `pass_bound`. Each step keeps its own node
-limit; the searches have no limit of time, and a step is thus bounded by its
-nodes. The class is
+limit, and runs within the smaller of its `seconds` and of the time left of
+the limit of the portfolio, if any, which the three functions give to the
+search as its `time_limit` (lowering that of the options); a step that ends
+at its time limit is followed by the next one, with the $U$ held, as one that
+ends at its node limit, and no step starts once the time of the portfolio is
+out or the flag of `set_stop()` is set (since the next release). The class is
 
 ```cpp
 template< class State , class Cost >
@@ -2879,14 +2892,17 @@ class PortfolioSearch {
   SearchStats stats;
   };
  explicit PortfolioSearch( std::vector< PortfolioStep< State , Cost > > steps ,
-                           double upper_bound = infinity );
+                           double upper_bound = infinity ,
+                           double time_limit = 0 );
+ void set_stop( const std::atomic< bool > * stop ) noexcept;
  [[nodiscard]] Solution< State , Cost > solve( void );
  [[nodiscard]] const std::vector< Outcome > & outcomes( void ) const noexcept;
  };
 ```
 
-whose constructor takes the steps and the cost of a path that the caller
-already holds (infinite if none), and throws `std::invalid_argument` if there
+whose constructor takes the steps, the cost of a path that the caller
+already holds (infinite if none) and the seconds of all the steps (0 for no
+limit), and throws `std::invalid_argument` if there
 is no step or a step has no search. The pseudocode of the header is the
 following.
 
@@ -2908,8 +2924,9 @@ Then `solve()` returns the cheapest path with the status `solved`, and with
 `bound` equal to its cost if a step proved it optimal (0 otherwise); with no
 path, the status is `bound_optimal` if a step proved that no path is cheaper
 than the $U$ given to the constructor, `unsolvable` if an optimal step proved
-that no path exists or no step hit its node limit, and `node_limit`
-otherwise. The counters are summed over the steps (`add_counters()` in
+that no path exists or no step hit its node limit or its time limit, and
+otherwise the status of the last step that did, `node_limit` or
+`time_limit`. The counters are summed over the steps (`add_counters()` in
 [`Solution.h`][Solution.h], which `IteratedSearch` uses as well), and
 `outcomes()` gives the status, the cost and the counters of each step run by
 the last `solve()`. By (i) and (ii) of [Proposition 2.41](#prop-2-41), a
@@ -3141,8 +3158,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:777`][AStar.h:615]) and read before it
-returns ([`AStar.h:1081`][AStar.h:787]). Hence, it does not include the start
+`AStar::solve()` calls ([`AStar.h:786`][AStar.h:615]) and read before it
+returns ([`AStar.h:1091`][AStar.h:787]). Hence, it does not include the start
 of the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -3405,10 +3422,10 @@ a path that is not optimal.
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L603
-[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L671
-[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L777
-[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1081
-[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1116
+[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L680
+[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L786
+[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1091
+[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1127
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -3431,9 +3448,9 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L231
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L272
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L240
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L281
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L123
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391

@@ -48,8 +48,9 @@
  * traced back from the goal. The states must be trivially copyable and the
  * costs integers (the concept DiskDomain); the search stops with
  * Status::node_limit when the table is 7/8 full or the node_limit of the
- * SearchOptions is reached, and with Status::disk_limit when the files
- * exceed IDDOptions::disk_limit.
+ * SearchOptions is reached, with Status::time_limit at the time limit,
+ * and with Status::disk_limit when the files exceed
+ * IDDOptions::disk_limit.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -181,12 +182,22 @@ class IDDAStar {
    throw( std::invalid_argument( "IDDAStar: no weight" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
-  Run r( f_domain , f_options , f_idd );
+  Run r( f_domain , f_options , f_idd ,
+         detail::SearchBudget( f_options , f_stop , clock ) );
   SolutionT sol = r.search();
   sol.stats = r.st;
   sol.stats.expanded_by = { sol.stats.expanded };
@@ -242,6 +253,7 @@ class IDDAStar {
   const D & d;
   const SearchOptions & opt;
   const IDDOptions & idd;
+  detail::SearchBudget budget;            ///< the limits
   ADS::TempDirectory dir;
   std::map< Key , Stack > open;           ///< the buckets
   unsigned bits;                          ///< of a place of the table
@@ -255,8 +267,10 @@ class IDDAStar {
   SearchStats st;
   std::size_t counter = 0;                ///< files made
 
-  Run( const D & domain , const SearchOptions & o , const IDDOptions & x )
-   : d( domain ) , opt( o ) , idd( x ) , dir( x.directory , "pbefs-idd-" ) ,
+  Run( const D & domain , const SearchOptions & o , const IDDOptions & x ,
+       const detail::SearchBudget & b )
+   : d( domain ) , opt( o ) , idd( x ) , budget( b ) ,
+     dir( x.directory , "pbefs-idd-" ) ,
      bits( unsigned( std::bit_width( std::uint64_t( x.slots ) ) ) ) ,
      table( ( x.slots * bits + 63 ) / 64 + 1 , 0 ) {
    buf.reserve( x.partitions );
@@ -461,9 +475,12 @@ class IDDAStar {
      ++st.generated;
      push( Rec{ t , n.s , Cost( n.g + c ) , ot } , ht );
      } );
-    if( ( used * 8 >= idd.slots * 7 ) ||
-        ( opt.node_limit && ( st.stored >= opt.node_limit ) ) ) {
+    if( used * 8 >= idd.slots * 7 ) {
      sol.status = Status::node_limit;
+     return( sol );
+     }
+    if( budget.exhausted( st.stored ) ) {
+     sol.status = budget.status();
      return( sol );
      }
     if( idd.disk_limit && ( disk > idd.disk_limit ) ) {
@@ -497,6 +514,7 @@ class IDDAStar {
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
  IDDOptions f_idd;                                   ///< the options of IDD
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IDDAStar ) )
 

@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:360-529`][HDAStar.h:337-496], where they come with their bodies,
+[`HDAStar.h:360-540`][HDAStar.h:337-496], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -113,7 +113,7 @@ class HDAStarMPI {
  };
 ```
 
-([`HDAStarMPI.h:123-155`][HDAStarMPI.h:123-155]), which we describe
+([`HDAStarMPI.h:125-167`][HDAStarMPI.h:123-155]), which we describe
 in [§9.6](#sec-9-6); there `threads` is not read, since the number of workers
 is that of the processes of the communicator.
 
@@ -572,7 +572,11 @@ the option `node_limit` of the sequential search ([Chapter
 nodes after one of its expansions stops the mailbox, all the workers return,
 and the status is `node_limit`, with no claim on the cost. We remark that the
 test is made after each expansion only, and the insertions since the previous
-test may therefore overshoot the limit.
+test may therefore overshoot the limit. The time limit and the flag of
+`set_stop()` ([§1.5](01-introduction.md#sec-1-5); since the next release)
+stop the mailbox in the same way, with the status `time_limit`: each worker
+reads the clock and the flag at every 256-th of its tests, so that the
+search may go on for some hundreds of expansions per worker past the limit.
 
 We end the section with the cost of the steps of the search.
 
@@ -1304,7 +1308,7 @@ the parent, which takes a node and a message of the 15-puzzle from 32 to 24
 bytes), and the incumbent travels as a message to all the other
 processes. The state and the cost types must be trivially copyable, since the
 nodes travel as bytes (a static assertion checks the state
-type, [`HDAStarMPI.h:125`][HDAStarMPI.h:125]). MPI is initialized by the caller
+type, [`HDAStarMPI.h:127`][HDAStarMPI.h:125]). MPI is initialized by the caller
 (with at least `MPI_THREAD_FUNNELED` if the `Domain` uses threads), all the
 processes of the communicator call `solve()`, and all of them return the same
 `Solution`.
@@ -1363,7 +1367,7 @@ made as follows, with the parent of a node given as a state, nil at the root.
 ```
 
 Line 10 is a reduction (the maximum of the flags of the processes), and line 11
-a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:503`][HDAStarMPI.h:503]), after
+a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:517`][HDAStarMPI.h:503]), after
 the counters of all the processes have been gathered (`MPI_Allgather`). Over
 MPI the counter `messages` is the number of the batches sent, those that carry
 only incumbents included, while `sent` counts nodes only; hence, unlike on a
@@ -1497,7 +1501,7 @@ We rebuild the path after the end, by the procedure PATH of Algorithm 9.6
 ([Figure 9.10](#fig-9-10)). Each process knows the next parent, hence its
 owner, and the owner looks it up in its closed list. For this reason the
 distribution of `HDAStarMPI` must be deterministic (a static assertion rejects
-one declared `per_worker`, [`HDAStarMPI.h:127`][HDAStarMPI.h:127]), since with
+one declared `per_worker`, [`HDAStarMPI.h:129`][HDAStarMPI.h:127]), since with
 the random owner the process queried for a state need not be the one that
 stores it. We now prove that the rebuilding is sound.
 
@@ -1537,7 +1541,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:572`][HDAStar.h:539]
+  each worker is aligned to a cache line ([`HDAStar.h:583`][HDAStar.h:539]
   and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1814,14 +1818,14 @@ hand-made projection.
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L360-L529
-[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L572
+[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L360-L540
+[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L583
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
-[HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
-[HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
-[HDAStarMPI.h:127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
+[HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125-L167
+[HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
+[HDAStarMPI.h:127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L129
 [HDAStarMPI.h:15-32]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L15-L32
-[HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L503
+[HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L517
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
 [SearchUtils.h:103-127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L103-L127

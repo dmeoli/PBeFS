@@ -166,7 +166,8 @@ struct DDDOptions {
  * file and against the closed files), and stored the states written to the
  * closed files, i.e., the distinct states expanded. The node_limit of the
  * SearchOptions bounds stored, and the search stops with
- * Status::node_limit when it reaches it; expected_nodes is not used. The
+ * Status::node_limit when it reaches it (Status::time_limit at the time
+ * limit, read with it); expected_nodes is not used. The
  * order of the buckets is what confines the duplicates, so that the search
  * has no weight: the constructor throws std::invalid_argument if the
  * options give one other than 1. */
@@ -198,13 +199,23 @@ class DDDAStar {
    throw( std::invalid_argument( "DDDAStar: no weight" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
-  Run r( f_domain , f_options , f_ddd );
+  Run r( f_domain , f_options , f_ddd ,
+         detail::SearchBudget( f_options , f_stop , clock ) );
   SolutionT sol = r.search();
   sol.stats = std::move( r.st );
   sol.stats.expanded_by = { sol.stats.expanded };
@@ -256,6 +267,7 @@ class DDDAStar {
   const D & d;                                    ///< the Domain
   const SearchOptions & opt;                      ///< the options
   const DDDOptions & ddd;                         ///< the options of DDD
+  detail::SearchBudget budget;                    ///< the limits
   ADS::TempDirectory dir;                         ///< where the files are
   std::size_t buffer;                             ///< records per buffer
   std::set< Key > open;                           ///< the open buckets
@@ -263,8 +275,10 @@ class DDDAStar {
                                                   ///< buckets, by h
   SearchStats st;                                 ///< the counters
 
-  Run( const D & domain , const SearchOptions & o , const DDDOptions & x )
-   : d( domain ) , opt( o ) , ddd( x ) , dir( x.directory , "pbefs-ddd-" ) ,
+  Run( const D & domain , const SearchOptions & o , const DDDOptions & x ,
+       const detail::SearchBudget & b )
+   : d( domain ) , opt( o ) , ddd( x ) , budget( b ) ,
+     dir( x.directory , "pbefs-ddd-" ) ,
      buffer( std::max< std::size_t >( 1 , x.buffer_bytes / sizeof( Rec ) ) )
    {}
 
@@ -369,9 +383,9 @@ class DDDAStar {
        } );
       }
 
-     if( opt.node_limit && ( st.stored >= opt.node_limit ) ) {
+     if( budget.exhausted( st.stored ) ) {
       mark_closed( g , h );
-      sol.status = Status::node_limit;
+      sol.status = budget.status();
       return( sol );
       }
      }
@@ -445,6 +459,7 @@ class DDDAStar {
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
  DDDOptions f_ddd;                                   ///< the options of DDD
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( DDDAStar ) )
 

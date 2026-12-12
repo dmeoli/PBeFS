@@ -172,6 +172,15 @@ class BiBestFirst {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -214,6 +223,7 @@ class BiBestFirst {
          ( P == BiPriority::bae ) || need[ by_d ] ,
          & search.f_obs.get( "BiBestFirst" ) ) ,
      side( search.f_options.side ) {
+   fr.set_stop( search.f_stop );
    if( side == SideChoice::automatic )
     side = P == BiPriority::bae ? SideChoice::alternate
            : P == BiPriority::bs ? SideChoice::cardinality
@@ -379,6 +389,7 @@ class BiBestFirst {
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( BiBestFirst ) )
 

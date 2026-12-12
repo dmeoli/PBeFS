@@ -626,12 +626,12 @@ class AStar {
   validate( f_w , options );
   }
 
- /// copy constructor: the Domain, the options and the observer, not the
- /// structures kept by search()
+ /// copy constructor: the Domain, the options, the observer and the stop
+ /// flag, not the structures kept by search()
 
  AStar( const AStar & o )
   : f_domain( o.f_domain ) , f_options( o.f_options ) , f_w( o.f_w ) ,
-    f_obs( o.f_obs ) {}
+    f_obs( o.f_obs ) , f_stop( o.f_stop ) {}
 
  /// move constructor, the structures kept by search() included
 
@@ -641,6 +641,15 @@ class AStar {
  /// sets the observer of the searches, which must outlive them
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// sets the Domain of the next searches, which must outlive them; the
@@ -777,6 +786,7 @@ class AStar {
  [[nodiscard]] SolutionT run( const W & w , Work & wk ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   Observer & obs = f_obs.get( "AStar" );
   obs.on_start( 1 );
   const D & dom = *f_domain;            // the Domain
@@ -1041,15 +1051,15 @@ class AStar {
 
    open_peak = std::max( open_peak , open.size() );
 
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
 
   // the exhaustive search: the best goal if cheaper than U, otherwise the
   // bound held if U is finite, and a lower bound on C* in both cases
-  if( exh && ( sol.status != Status::node_limit ) ) {
+  if( exh && ! detail::at_limit( sol.status ) ) {
    if( zgoal && ( ( ! lim.bounded() ) ||
                   cheaper( double( zgoal->g ) , lim.upper_bound() ,
                            tol ) ) ) {
@@ -1088,6 +1098,7 @@ class AStar {
  Weight< Cost > f_w;                                 ///< the weight
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  std::unique_ptr< Work > f_work;          ///< the structures of search()
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( AStar ) )
 

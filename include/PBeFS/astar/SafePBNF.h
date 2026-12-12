@@ -303,6 +303,15 @@ class SafePBNF {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -362,6 +371,8 @@ class SafePBNF {
   else
    finish_solution( sol , g.goal , g.limit_hit.load() , g.h0 ,
                     f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = g.limit_status.load();
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -647,6 +658,7 @@ class SafePBNF {
   std::atomic< bool > done{ false };
   std::atomic< Cost > incumbent{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
   };
@@ -699,10 +711,10 @@ class SafePBNF {
      n.best.store( n.open.empty() ? infinite_cost< Cost >()
                                   : n.open.top_f() ,
                    std::memory_order_relaxed );
-     if( f_a.f_options.node_limit &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     if( f_budget.exhausted( f_pool.size() ) ) {
       std::lock_guard< Lock > guard( f_g.lock );
       ++f_st.locks;
+      f_g.limit_status.store( f_budget.status() );
       f_g.limit_hit.store( true );
       f_g.done = true;
       f_g.wake.notify_all();
@@ -912,6 +924,8 @@ class SafePBNF {
   SearchStats f_st;                             // its counters
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_g.clock };   // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -921,6 +935,7 @@ class SafePBNF {
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( SafePBNF ) )
 

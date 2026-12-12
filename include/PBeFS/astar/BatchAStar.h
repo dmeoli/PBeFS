@@ -214,11 +214,12 @@ class BatchAStar {
  explicit BatchAStar( const D & domain , const BatchOptions & options = {} )
   : f_domain( & domain ) , f_options( checked( options ) ) {}
 
- /// copy constructor: the Domain, the options and the Executor, not the
- /// structures kept by search()
+ /// copy constructor: the Domain, the options, the Executor and the stop
+ /// flag, not the structures kept by search()
 
  BatchAStar( const BatchAStar & o )
-  : f_domain( o.f_domain ) , f_options( o.f_options ) , f_ex( o.f_ex ) {}
+  : f_domain( o.f_domain ) , f_options( o.f_options ) , f_ex( o.f_ex ) ,
+    f_stop( o.f_stop ) {}
 
  /// move constructor, the structures kept by search() included
 
@@ -230,6 +231,15 @@ class BatchAStar {
  /// other on the calling thread
 
  void set_executor( Executor * ex ) noexcept { f_ex = ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// sets the Domain of the next searches, which must outlive them; the
@@ -348,6 +358,7 @@ class BatchAStar {
  [[nodiscard]] SolutionT run( Work & wk ) const
  {
   Stopwatch clock;
+  detail::SearchBudget limits( f_options , f_stop , clock );
   const D & dom = *f_domain;             // the Domain
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -565,13 +576,13 @@ class BatchAStar {
      push_node( m );
     }
 
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( limits.exhausted( pool.size() ) ) {
+    sol.status = limits.status();
     break;
     }
    }
 
-  if( ( sol.status != Status::node_limit ) && goal ) {
+  if( ( ! detail::at_limit( sol.status ) ) && goal ) {
    if( ( ! exh ) || ( ! lim.bounded() ) ||
        cheaper( double( goal->g ) , lim.upper_bound() , tol ) ) {
     sol.status = Status::solved;
@@ -581,12 +592,12 @@ class BatchAStar {
     sol.path = trace_path( goal );
     }
    }
-  if( exh && ( sol.status != Status::node_limit ) &&
+  if( exh && ( ! detail::at_limit( sol.status ) ) &&
       ( sol.status != Status::solved ) && lim.bounded() ) {
    sol.status = Status::bound_held;
    sol.bound = goal ? goal->g : lim.limit_cost();
    }
-  if( prv && ( ! goal ) && ( sol.status != Status::node_limit ) ) {
+  if( prv && ( ! goal ) && ( ! detail::at_limit( sol.status ) ) ) {
    sol.status = Status::bound_optimal;
    sol.cost = sol.bound = lim.bound_cost();
    }
@@ -660,6 +671,7 @@ class BatchAStar {
  BatchOptions f_options;                             ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
  std::unique_ptr< Work > f_work;          ///< the structures of search()
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( BatchAStar ) )
 

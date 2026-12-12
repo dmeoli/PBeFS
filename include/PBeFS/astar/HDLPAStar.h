@@ -461,12 +461,30 @@ class HDLPAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read at the start of solve(): if
+ /// another thread has set it, solve() returns Status::time_limit with no
+ /// work and keeps the changes told for the next one; an episode, once
+ /// started, runs to its end, which keeps the structures of the repairs,
+ /// and SearchOptions::node_limit and time_limit are not used; the flag
+ /// must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing or
  /// restarting the last search after the changes told
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
+  if( f_stop && f_stop->load( std::memory_order_relaxed ) ) {
+   SolutionT sol;
+   sol.status = Status::time_limit;
+   sol.stats.seconds = clock.seconds();
+   return( sol );
+   }
   ++f_episode;
   f_target_rose = f_target_rose || f_km_changed;
   f_km_changed = false;
@@ -1781,6 +1799,7 @@ class HDLPAStar {
  HDLPAOptions f_options;                               ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
  Observer * f_run = nullptr;               ///< the observer of a solve()
  unsigned f_p = 1;                                     ///< the workers
  State f_s0{};                                         ///< the start
@@ -1867,6 +1886,12 @@ class HDDStarLite {
  /// sets the observer of the searches [see HDLPAStar]
 
  void set_observer( Observer & o ) noexcept { f_s.set_observer( o ); }
+
+ /// sets the flag that stops the searches [see HDLPAStar::set_stop()]
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_s.set_stop( stop );
+  }
 
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot

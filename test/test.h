@@ -1409,6 +1409,9 @@ void test_bound_prove( const std::string & );
 void test_exact_cheap( const std::string & );
 void test_portfolio( const std::string & );
 
+// [see timelimit.cpp]
+void test_time_limit( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

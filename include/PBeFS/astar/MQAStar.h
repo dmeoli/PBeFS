@@ -166,6 +166,15 @@ class MQAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -209,6 +218,8 @@ class MQAStar {
   sol.improvements = std::move( sh.improvements );
   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = sh.limit_status.load();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -262,6 +273,7 @@ class MQAStar {
                                                    infinite_cost< Cost >() };
   std::atomic< bool > done{ false };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
   // the incumbents of an anytime search, under goal_mutex
@@ -371,8 +383,8 @@ class MQAStar {
                                         w ) )
      fresh.push_back( OpenEntry< NodeT >{ x , v.g } );
 
-   if( f_a.f_options.node_limit &&
-       ( f_local.stored() >= f_a.f_options.node_limit ) ) {
+   if( f_budget.exhausted( f_local.stored() ) ) {
+    f_sh.limit_status.store( f_budget.status() );
     f_sh.limit_hit.store( true );
     f_sh.done.store( true , std::memory_order_release );
     }
@@ -393,6 +405,8 @@ class MQAStar {
   typename Closed::Local f_local;               // the nodes it allocated
   std::vector< typename Closed::Successor > f_succ;  // of the expansion
   SearchStats f_st;                             // its counters
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_sh.clock };  // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -401,6 +415,7 @@ class MQAStar {
  ParallelOptions f_options;                            ///< the options
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( MQAStar ) )
 

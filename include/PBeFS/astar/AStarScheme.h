@@ -37,6 +37,8 @@
 
 #include <array>
 
+#include <atomic>
+
 #include <cstdint>
 
 #include <memory>
@@ -347,12 +349,99 @@ namespace detail {
   return( fo );
   }
 
- /// the Solution of the search t, run on the Executor ex if given
+ /// the Solution of the search t, run on the Executor ex if given, with
+ /// the stop flag stop
  template< class Executor , class T >
- [[nodiscard]] auto run_on( T && t , Executor * ex ) {
+ [[nodiscard]] auto run_on( T && t , Executor * ex ,
+                            const std::atomic< bool > * stop ) {
   if( ex )
    t.set_executor( *ex );
+  t.set_stop( stop );
   return( t.solve() );
+  }
+
+ }  // end( namespace detail )
+
+namespace detail {
+
+ /// run_astar_scheme() with the stop flag stop [see AStar::set_stop()],
+ /// with no check of the options
+ template< Domain D , ADS::WorkerExecutor Executor >
+ [[nodiscard]] Solution< state_t< D > , cost_t< D > > run_astar_scheme(
+  AStarScheme s , const D & domain , const ParallelOptions & o ,
+  Executor * ex , const std::atomic< bool > * stop )
+ {
+  switch( s ) {
+   case( AStarScheme::astar ): {
+    AStar< D > a( domain , o );
+    a.set_stop( stop );
+    return( a.solve() );
+    }
+   case( AStarScheme::batch ): {
+    BatchOptions bo;
+    static_cast< SearchOptions & >( bo ) = o;
+    bo.batch = o.batch;
+    BatchAStar< D , batch_open_t< D > , Executor > b( domain , bo );
+    std::optional< Executor > own;
+    if( ex )
+     b.set_executor( ex );
+    else
+     if( o.threads > 1 )
+      b.set_executor( & own.emplace( o.threads ) );
+    b.set_stop( stop );
+    return( b.solve() );
+    }
+   case( AStarScheme::hda ): {
+    const StateHashDistribution< D > dist( domain );
+    return( run_on( HDAStar< D , StateHashDistribution< D > , Executor >(
+                     domain , dist , HDAOptions( o ) ) , ex , stop ) );
+    }
+   case( AStarScheme::farm ):
+   case( AStarScheme::kbfs ):
+    return( run_on( FarmAStar< D , Executor >(
+                     domain , farm_options( o , s == AStarScheme::kbfs ) ) ,
+                    ex , stop ) );
+   case( AStarScheme::spastar ):
+    return( run_on( SPAStar< D , Executor >( domain , o ) , ex , stop ) );
+   case( AStarScheme::mqastar ):
+    return( run_on( MQAStar< D , Executor >( domain , o ) , ex , stop ) );
+   case( AStarScheme::multiastar ):
+    return( run_on( MultiAStar< D , Executor >( domain , o ) , ex ,
+                    stop ) );
+   case( AStarScheme::safepbnf ):
+    if constexpr( NBlockDomain< D > ) {
+     PBNFOptions po;
+     static_cast< ParallelOptions & >( po ) = o;
+     return( run_on( SafePBNF< D , Executor >( domain , po ) , ex ,
+                     stop ) );
+     }
+    break;
+   case( AStarScheme::psdd ):
+    if constexpr( NBlockDomain< D > )
+     return( run_on( PSDD< D , Executor >( domain , PSDDOptions( o ) ) ,
+                     ex , stop ) );
+    break;
+   case( AStarScheme::bfpsdd ):
+    if constexpr( NBlockDomain< D > )
+     return( run_on( BFPSDD< D , Executor >( domain , PSDDOptions( o ) ) ,
+                     ex , stop ) );
+    break;
+   case( AStarScheme::pase ):
+    if constexpr( PairwiseDomain< D > ) {
+     PASEOptions po;
+     static_cast< ParallelOptions & >( po ) = o;
+     return( run_on( PASE< D , Executor >( domain , po ) , ex , stop ) );
+     }
+    break;
+   case( AStarScheme::epase ):
+    if constexpr( PairwiseDomain< D > && EdgeDomain< D > ) {
+     EPASEOptions eo;
+     static_cast< ParallelOptions & >( eo ) = o;
+     return( run_on( EPASE< D , Executor >( domain , eo ) , ex , stop ) );
+     }
+    break;
+   }
+  throw( std::invalid_argument( "run_astar_scheme: unknown scheme" ) );
   }
 
  }  // end( namespace detail )
@@ -385,74 +474,8 @@ template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
  Executor * ex = nullptr )
 {
  detail::check_astar_scheme< D >( s , o , ex , "run_astar_scheme" );
- switch( s ) {
-  case( AStarScheme::astar ):
-   return( AStar< D >( domain , o ).solve() );
-  case( AStarScheme::batch ): {
-   BatchOptions bo;
-   static_cast< SearchOptions & >( bo ) = o;
-   bo.batch = o.batch;
-   BatchAStar< D , batch_open_t< D > , Executor > b( domain , bo );
-   std::optional< Executor > own;
-   if( ex )
-    b.set_executor( ex );
-   else
-    if( o.threads > 1 )
-     b.set_executor( & own.emplace( o.threads ) );
-   return( b.solve() );
-   }
-  case( AStarScheme::hda ): {
-   const StateHashDistribution< D > dist( domain );
-   return( detail::run_on( HDAStar< D , StateHashDistribution< D > ,
-                                    Executor >( domain , dist ,
-                                                HDAOptions( o ) ) , ex ) );
-   }
-  case( AStarScheme::farm ):
-  case( AStarScheme::kbfs ):
-   return( detail::run_on( FarmAStar< D , Executor >(
-                            domain , detail::farm_options(
-                                      o , s == AStarScheme::kbfs ) ) ,
-                           ex ) );
-  case( AStarScheme::spastar ):
-   return( detail::run_on( SPAStar< D , Executor >( domain , o ) , ex ) );
-  case( AStarScheme::mqastar ):
-   return( detail::run_on( MQAStar< D , Executor >( domain , o ) , ex ) );
-  case( AStarScheme::multiastar ):
-   return( detail::run_on( MultiAStar< D , Executor >( domain , o ) , ex ) );
-  case( AStarScheme::safepbnf ):
-   if constexpr( NBlockDomain< D > ) {
-    PBNFOptions po;
-    static_cast< ParallelOptions & >( po ) = o;
-    return( detail::run_on( SafePBNF< D , Executor >( domain , po ) , ex ) );
-    }
-   break;
-  case( AStarScheme::psdd ):
-   if constexpr( NBlockDomain< D > )
-    return( detail::run_on( PSDD< D , Executor >( domain ,
-                                                  PSDDOptions( o ) ) , ex ) );
-   break;
-  case( AStarScheme::bfpsdd ):
-   if constexpr( NBlockDomain< D > )
-    return( detail::run_on( BFPSDD< D , Executor >( domain ,
-                                                    PSDDOptions( o ) ) ,
-                            ex ) );
-   break;
-  case( AStarScheme::pase ):
-   if constexpr( PairwiseDomain< D > ) {
-    PASEOptions po;
-    static_cast< ParallelOptions & >( po ) = o;
-    return( detail::run_on( PASE< D , Executor >( domain , po ) , ex ) );
-    }
-   break;
-  case( AStarScheme::epase ):
-   if constexpr( PairwiseDomain< D > && EdgeDomain< D > ) {
-    EPASEOptions eo;
-    static_cast< ParallelOptions & >( eo ) = o;
-    return( detail::run_on( EPASE< D , Executor >( domain , eo ) , ex ) );
-    }
-   break;
-  }
- throw( std::invalid_argument( "run_astar_scheme: unknown scheme" ) );
+ return( detail::run_astar_scheme< D , Executor >( s , domain , o , ex ,
+                                                   nullptr ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -527,6 +550,19 @@ class AStarSchemeSearch {
   f_options = o;
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  if( f_astar )
+   f_astar->set_stop( stop );
+  if( f_batch )
+   f_batch->set_stop( stop );
+  }
+
 /*---------------------- METHODS FOR READING THE DATA ----------------------*/
  /// the scheme
 
@@ -543,8 +579,9 @@ class AStarSchemeSearch {
    return( f_astar->search() );
   if( f_batch )
    return( f_batch->search() );
-  return( run_astar_scheme< D , Executor >( f_scheme , *f_domain ,
-                                            f_options , f_ex ) );
+  return( detail::run_astar_scheme< D , Executor >( f_scheme , *f_domain ,
+                                                    f_options , f_ex ,
+                                                    f_stop ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -599,6 +636,7 @@ class AStarSchemeSearch {
  std::optional< AStar< D > > f_astar;          ///< astar, if the scheme
  std::optional< BatchAStar< D , batch_open_t< D > , Executor > >
   f_batch;                                     ///< batch, if the scheme
+ const std::atomic< bool > * f_stop = nullptr; ///< the stop, if any
 
  };  // end( class( AStarSchemeSearch ) )
 

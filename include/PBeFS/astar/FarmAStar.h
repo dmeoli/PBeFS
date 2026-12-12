@@ -237,6 +237,15 @@ class FarmAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -288,6 +297,8 @@ class FarmAStar {
   else
    finish_solution( sol , master.f_goal , master.f_limit_hit ,
                     master.f_h0 , f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = master.f_budget.status();
   if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
    sol.status = Status::bound_optimal;
    sol.cost = sol.bound = f_lim.bound_cost();
@@ -359,8 +370,7 @@ class FarmAStar {
     insert_all( t );
    if( f_track )
     release( t );
-   if( f_a.f_options.node_limit &&
-       ( f_pool.size() >= f_a.f_options.node_limit ) )
+   if( f_budget.exhausted( f_pool.size() ) )
     f_limit_hit = true;
    dispatch( emit );
    return( ( f_out > 0 ) || ( ! f_limit_hit && has_work() ) );
@@ -602,7 +612,7 @@ class FarmAStar {
   Cost f_incumbent = f_a.f_lim.proving() ? f_a.f_lim.cut_cost()
                                          : infinite_cost< Cost >();
   NodeT * f_goal = nullptr;                     // the best goal found
-  bool f_limit_hit = false;                     // the node limit is hit
+  bool f_limit_hit = false;                     // a limit is hit
   bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
   // the goals tested when generated, with the exhaustive termination
   bool f_gen = f_exh && f_a.f_options.goal_at_generation;
@@ -612,6 +622,8 @@ class FarmAStar {
   Cost f_seen = infinite_cost< Cost >();        // the z of f_lim
   SearchStats f_st;                             // the counters
   Stopwatch f_clock;                            // started at the start
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_clock };     // the limits
   Cost f_h0{};                                  // the h of the root
   // the incumbents of an anytime search
   std::vector< typename SolutionT::Improvement > v_impr;
@@ -679,6 +691,7 @@ class FarmAStar {
  TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( FarmAStar ) )
 

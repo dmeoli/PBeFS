@@ -437,6 +437,15 @@ class HDAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -519,6 +528,8 @@ class HDAStar {
   else
    finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 , f_w ,
                     f_domain , path );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = sh.limit_status.load();
   if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
    sol.status = Status::bound_optimal;
    sol.cost = sol.bound = f_lim.bound_cost();
@@ -572,6 +583,7 @@ class HDAStar {
   alignas( cache_line ) std::atomic< Cost > incumbent{
                                                    infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
   Cost goal_g = infinite_cost< Cost >();        // its g, under goal_mutex
@@ -648,8 +660,8 @@ class HDAStar {
       flush();
       wait_for( to );
       }
-    if( f_a.f_options.node_limit &&
-        ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+    if( f_budget.exhausted( f_pool.size() ) ) {
+     f_sh.limit_status.store( f_budget.status() );
      f_sh.limit_hit.store( true );
      f_sh.mail.stop();
      wake_all();
@@ -1211,6 +1223,8 @@ class HDAStar {
   bool f_gen = f_exh && f_a.f_options.goal_at_generation;
   TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
   Cost f_seen = infinite_cost< Cost >();        // the incumbent of f_lim
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_sh.clock };  // its limits
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
@@ -1223,6 +1237,7 @@ class HDAStar {
  TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDAStar ) )
 

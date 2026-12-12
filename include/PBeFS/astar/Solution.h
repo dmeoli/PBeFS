@@ -3,8 +3,9 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the outcome of a search: the class template Solution, the
- * statistics SearchStats collected on the way, and the SearchOptions shared
- * by all the searches.
+ * statistics SearchStats collected on the way, the SearchOptions shared
+ * by all the searches and detail::SearchBudget, by which they check their
+ * limits.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -24,6 +25,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <atomic>
+
 #include <cstddef>
 
 #include <cstdint>
@@ -31,6 +34,8 @@
 #include <limits>
 
 #include <vector>
+
+#include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -54,9 +59,13 @@ enum class Status {
  disk_limit ,   ///< the limit on the bytes on the disk was reached first
  bound_held ,   ///< the exhaustive search found no path cheaper than
                 ///< SearchOptions::upper_bound [see AStar]
- bound_optimal  ///< the search in BoundMode::prove found no path cheaper
-                ///< than SearchOptions::upper_bound, which is therefore
-                ///< the optimal cost; the path is the caller's [see AStar]
+ bound_optimal ,  ///< the search in BoundMode::prove found no path
+                  ///< cheaper than SearchOptions::upper_bound, which is
+                  ///< therefore the optimal cost; the path is the
+                  ///< caller's [see AStar]
+ time_limit     ///< the time limit was reached first, or another thread
+                ///< stopped the search [see SearchOptions::time_limit];
+                ///< an anytime search keeps the best path found
  };
 
 /*--------------------------------------------------------------------------*/
@@ -218,14 +227,14 @@ inline void add_counters( SearchStats & t , const SearchStats & s ) {
 /*--------------------------------------------------------------------------*/
 /// a path from the initial state to a goal, its cost and a bound
 /** path.front() is the initial state and path.back() the goal; the path
- * is empty unless status == Status::solved, or Status::node_limit after
- * an anytime search has found a goal. bound is a lower bound on the cost
- * \f$ C^* \f$ of an optimal path, which the search has proven: the cost
- * itself when the path is optimal, \f$ \lceil c / w \rceil \f$ (or
- * better) for a path of cost \f$ c \f$ found with the weight \f$ w \f$,
- * so that \f$ c / \mathrm{bound} \f$ bounds the suboptimality. The
- * anytime searches record in improvements each path that lowers the
- * incumbent, as it is found. */
+ * is empty unless status == Status::solved, or Status::node_limit or
+ * Status::time_limit after an anytime search has found a goal. bound is a
+ * lower bound on the cost \f$ C^* \f$ of an optimal path, which the
+ * search has proven: the cost itself when the path is optimal,
+ * \f$ \lceil c / w \rceil \f$ (or better) for a path of cost \f$ c \f$
+ * found with the weight \f$ w \f$, so that \f$ c / \mathrm{bound} \f$
+ * bounds the suboptimality. The anytime searches record in improvements
+ * each path that lowers the incumbent, as it is found. */
 
 template< class State , class Cost >
 struct Solution {
@@ -276,6 +285,14 @@ struct SearchOptions {
  /// written to its closed files, and in a parallel search the limit holds
  /// for each worker
  std::size_t node_limit = 0;
+
+ /// stop with Status::time_limit after these seconds (0 = no limit),
+ /// measured from the start of the search; the clock is read with the node
+ /// limit, every 256 of its checks (in a parallel search, of those of each
+ /// worker), so that the search may run a little past the limit [see
+ /// detail::SearchBudget]; a flag of the caller stops the search in the
+ /// same way [see set_stop() of each search]
+ double time_limit = 0;
 
  /// the number of nodes the search is expected to store (0 = unknown): the
  /// closed list is sized for them at the start, at the load 7 / 10 with the
@@ -371,6 +388,87 @@ struct SearchOptions {
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS SearchBudget ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the limits of a search: the node limit, the time limit and the stop
+ /// flag of the caller
+ /** exhausted( n ) is true once n reaches the node limit and, every 256
+  * calls, once the time limit has passed or the stop flag is set;
+  * status() then tells which, Status::node_limit or Status::time_limit.
+  * With no time limit and no flag, the call is the test of the node
+  * limit alone. A parallel search gives each worker a copy, which counts
+  * its own calls. */
+
+ class SearchBudget {
+
+  public:
+
+  /// constructor, taking the node limit and the seconds (0: none), the
+  /// flag (nullptr: none) and the clock started with the search, which
+  /// must outlive the object
+
+  SearchBudget( std::size_t node_limit , double time_limit ,
+                const std::atomic< bool > * stop ,
+                const Stopwatch & clock ) noexcept
+   : f_nodes( node_limit ) , f_seconds( time_limit ) , f_stop( stop ) ,
+     f_clock( & clock ) , f_timed( ( time_limit > 0 ) || stop ) {}
+
+  /// constructor, taking the limits of o
+
+  SearchBudget( const SearchOptions & o , const std::atomic< bool > * stop ,
+                const Stopwatch & clock ) noexcept
+   : SearchBudget( o.node_limit , o.time_limit , stop , clock ) {}
+
+  /// true if nodes reaches the node limit or, every 256 calls, if the time
+  /// is out [see out_of_time()]
+
+  [[nodiscard]] bool exhausted( std::size_t nodes ) noexcept {
+   if( f_nodes && ( nodes >= f_nodes ) ) {
+    f_status = Status::node_limit;
+    return( true );
+    }
+   return( f_timed && ( ( ++f_calls & 255u ) == 0 ) && out_of_time() );
+   }
+
+  /// true if the time limit has passed or the flag is set, read now
+
+  [[nodiscard]] bool out_of_time( void ) noexcept {
+   if( ( ( f_seconds > 0 ) && ( f_clock->seconds() >= f_seconds ) ) ||
+       ( f_stop && f_stop->load( std::memory_order_relaxed ) ) ) {
+    f_status = Status::time_limit;
+    return( true );
+    }
+   return( false );
+   }
+
+  /// the limit reached: Status::node_limit or Status::time_limit
+
+  [[nodiscard]] Status status( void ) const noexcept { return( f_status ); }
+
+  private:
+
+  std::size_t f_nodes;                    ///< the node limit, or 0
+  double f_seconds;                       ///< the time limit, or 0
+  const std::atomic< bool > * f_stop;     ///< the flag, or nullptr
+  const Stopwatch * f_clock;              ///< the clock of the search
+  bool f_timed;                           ///< a time limit or a flag
+  unsigned f_calls = 0;                   ///< the calls, modulo 2^32
+  Status f_status = Status::node_limit;   ///< the limit reached
+
+  };  // end( class( SearchBudget ) )
+
+ /// true if s is Status::node_limit or Status::time_limit, the ends of a
+ /// search stopped by its budget
+ [[nodiscard]] constexpr bool at_limit( Status s ) noexcept {
+  return( ( s == Status::node_limit ) || ( s == Status::time_limit ) );
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 

@@ -172,7 +172,7 @@
  *     --gen     <1: GePA*SE>                               (0)
  *     --dispatch <0: epase without its dispatcher>         (1)
  *     --step    <decrease of the weight of anytime epase>  (0.5)
- *     --time    <seconds of anytime epase>                 (0: none)
+ *     --time    <seconds of epase>                         (0: none)
  *     --heur    blind | goalcount | hmax | hadd | hff | pdb | lmcut |
  *               mas | cegar | cegaradd <the heuristic of planning> (lmcut)
  *     --massize <abstract states of merge-and-shrink>      (1000)

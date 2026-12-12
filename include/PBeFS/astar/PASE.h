@@ -255,6 +255,15 @@ class PASE {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -267,7 +276,7 @@ class PASE {
   Shared sh;
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i , obs );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , obs , clock );
 
   {
    const State s0 = f_domain.initial_state();
@@ -296,7 +305,7 @@ class PASE {
    st.stored_by.push_back( x->f_pool.size() );
    }
   if( sh.limit_hit )
-   sol.status = Status::node_limit;
+   sol.status = sh.limit_status;
   else
    if( sh.goal ) {
     sol.status = Status::solved;
@@ -380,7 +389,8 @@ class PASE {
   ADS::BTreeMap< Key , bool > be;              // being expanded
   NodeTable< NodeT > table;                     // all the states
   bool done = false;                            // the search is over
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
+  Status limit_status = Status::node_limit;     // which one
   NodeT * goal = nullptr;                       // the goal, once safe
   Cost z = infinite_cost< Cost >();             // the least g of a goal
                                                 // in OPEN
@@ -391,8 +401,10 @@ class PASE {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const PASE & a , Shared & s , unsigned i , Observer & o )
-   : f_a( a ) , f_sh( s ) , f_obs( o ) , f_id( i ) {}
+  Worker( const PASE & a , Shared & s , unsigned i , Observer & o ,
+          const Stopwatch & c )
+   : f_a( a ) , f_sh( s ) , f_obs( o ) , f_id( i ) ,
+     f_budget( a.f_options , a.f_stop , c ) {}
 
   // true if s is independent of t: g( s ) - g( t ) <= eps h( t , s ), up
   // to cost_slack( g( s ) ) for real costs [see SearchOptions::
@@ -569,8 +581,8 @@ class PASE {
       f_sh.z = x->g;
      }
     f_sh.be.remove( Key( s , f_a ) );
-    if( f_a.f_options.node_limit &&
-        ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+    if( f_budget.exhausted( f_pool.size() ) ) {
+     f_sh.limit_status = f_budget.status();
      f_sh.limit_hit = true;
      f_sh.done = true;
      }
@@ -584,6 +596,7 @@ class PASE {
   SearchStats f_st;                             // its counters
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
+  detail::SearchBudget f_budget;                // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -594,6 +607,7 @@ class PASE {
  std::uint64_t f_wb = 1;                               ///< w = a / b, the b
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( PASE ) )
 

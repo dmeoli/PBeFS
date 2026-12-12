@@ -175,6 +175,9 @@ namespace PBeFS_di_unipi_it
 /*--------------------------- CLASS EPASEOptions ---------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the options of EPASE
+/** SearchOptions::time_limit ends the anytime search at the end of an
+ * iteration, with the best path found, and the others as in every
+ * search. */
 
 //! [shared-memory-sig-epase-options]
 struct EPASEOptions : public ParallelOptions {
@@ -211,10 +214,6 @@ struct EPASEOptions : public ParallelOptions {
  /// records in Solution::improvements the best path of each iteration with
  /// the bound \f$ c / w_i \f$ on the optimal cost
  double weight_step = 0.5;
-
- /// the seconds after which the anytime search stops with the best path
- /// found (0: no limit)
- double time_limit = 0;
 
  };  // end( struct( EPASEOptions ) )
 //! [shared-memory-sig-epase-options]
@@ -277,6 +276,15 @@ class EPASE {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution (the best one found by the
  /// anytime search)
@@ -329,7 +337,7 @@ class EPASE {
    }
   else
    if( sh.limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = sh.limit_status;
   sol.improvements = std::move( sh.improvements );
   st.seconds = sh.clock.seconds();
   return( sol );
@@ -475,7 +483,8 @@ class EPASE {
   std::uint64_t iterations = 0;                 // iterations ended
   bool done = false;                            // the search is over
   bool draining = false;                        // iteration ending
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
+  Status limit_status = Status::node_limit;     // which one
   ENode * goal = nullptr;                       // the goal of the iteration
   std::uint64_t nodes = 1;                      // nodes made, the root
   double z = infinite_cost< double >();         // the least g of a goal
@@ -810,8 +819,8 @@ class EPASE {
    s->pending -= std::uint32_t( f_res.size() );
    if( ( s->pending == 0 ) && ( s->where == c_be ) )
     close( s );
-   if( f_a.f_options.node_limit &&
-       ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+   if( f_budget.exhausted( f_pool.size() ) ) {
+    f_sh.limit_status = f_budget.status();
     f_sh.limit_hit = true;
     stop();
     }
@@ -1032,6 +1041,11 @@ class EPASE {
   std::vector< Result > f_res;                  // the results of the job
   std::vector< std::uint32_t > f_actions;       // the actions of a state
   std::vector< ENode * > f_nodes;               // the nodes moved to OPEN
+  // its limits, the time but in the anytime search [see out_of_time()]
+  detail::SearchBudget f_budget{ f_a.f_options.node_limit ,
+                                 f_a.f_options.anytime
+                                  ? 0 : f_a.f_options.time_limit ,
+                                 f_a.f_stop , f_sh.clock };
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1039,6 +1053,7 @@ class EPASE {
  const D & f_domain;                                   ///< the Domain
  EPASEOptions f_options;                               ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( EPASE ) )
 

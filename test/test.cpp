@@ -33,6 +33,7 @@
  *     test bound-prove
  *     test exact-cheap
  *     test portfolio
+ *     test time-limit
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -259,6 +260,7 @@ static const std::vector< Case > cases = {
  { "bound-prove" , "-" , test_bound_prove } ,
  { "exact-cheap" , "-" , test_exact_cheap } ,
  { "portfolio" , "-" , test_portfolio } ,
+ { "time-limit" , "-" , test_time_limit } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

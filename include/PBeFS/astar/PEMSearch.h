@@ -175,8 +175,9 @@ struct PEMOptions {
  * expanded_by by direction, generated the children, duplicates the copies
  * dropped, stored the states written to the closed files, sent the bytes
  * written to the disk, and messages the most bytes held on the disk at
- * once. The node_limit of the SearchOptions bounds stored, and the
- * argument threads of the constructor is the number of workers. */
+ * once. The node_limit of the SearchOptions bounds stored, the time limit
+ * is read with it after each bucket, and the argument threads of the
+ * constructor is the number of workers. */
 
 template< DiskDomain D , PEMKind K ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool >
@@ -213,12 +214,21 @@ class PEMSearch {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
-  Run r( *this );
+  Run r( *this , clock );
   SolutionT sol = r.search();
   sol.stats = r.stats();
   sol.stats.seconds = clock.seconds();
@@ -278,6 +288,7 @@ class PEMSearch {
 
   const PEMSearch & s;
   const D & d;
+  detail::SearchBudget budget;                  ///< the limits
   ADS::TempDirectory dir;
   std::size_t buffer;
   std::set< Bucket > open;                      ///< the open buckets
@@ -300,8 +311,9 @@ class PEMSearch {
   std::unique_ptr< Executor > own;              ///< if none was given
   Executor * ex;                                ///< runs the workers
 
-  explicit Run( const PEMSearch & search )
+  Run( const PEMSearch & search , const Stopwatch & clock )
    : s( search ) , d( search.f_domain ) ,
+     budget( search.f_options , search.f_stop , clock ) ,
      dir( search.f_pem.directory , "pbefs-pem-" ) ,
      buffer( std::max< std::size_t >( 1 , search.f_pem.buffer_bytes /
                                            sizeof( Rec ) ) ) ,
@@ -476,9 +488,8 @@ class PEMSearch {
      sol.status = Status::disk_limit;
      return( sol );
      }
-    if( s.f_options.node_limit && ( n_stored.load() >=
-                                    s.f_options.node_limit ) ) {
-     sol.status = Status::node_limit;
+    if( budget.exhausted( n_stored.load() ) ) {
+     sol.status = budget.status();
      return( sol );
      }
     }
@@ -755,6 +766,7 @@ class PEMSearch {
  SearchOptions f_options;                            ///< the options
  PEMOptions f_pem;                                   ///< the options of PEM
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( PEMSearch ) )
 

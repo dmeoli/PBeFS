@@ -122,6 +122,15 @@ class GBFHS {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -154,7 +163,9 @@ class GBFHS {
   explicit Run( const GBFHS & search )
    : s( search ) , fr( search.f_domain , search.f_options , false ,
           & search.f_obs.get( "GBFHS" ) ) ,
-     eps( std::max( Cost( 0 ) , fr.epsilon() ) ) {}
+     eps( std::max( Cost( 0 ) , fr.epsilon() ) ) {
+   fr.set_stop( search.f_stop );
+   }
 
   void push( unsigned d , NodeT * n ) {
    waiting[ d ].push( n , Cost( n->g[ d ] + n->h[ d ] ) , n->g[ d ] );
@@ -261,6 +272,7 @@ class GBFHS {
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( GBFHS ) )
 

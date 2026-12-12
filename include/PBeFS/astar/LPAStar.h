@@ -101,6 +101,8 @@
 
 #include <cstdint>
 
+#include <optional>
+
 #include <stdexcept>
 
 #include <type_traits>
@@ -525,12 +527,22 @@ class LPAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing the last
  /// search after the changes told
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
+  f_budget.emplace( f_options , f_stop , clock );
   SolutionT sol;
   if constexpr( observes< Observer > ) {
    f_run = & f_obs.get( "LPAStar" );
@@ -540,7 +552,7 @@ class LPAStar {
    restart();
   compute();
   if( f_limit_hit )
-   sol.status = Status::node_limit;
+   sol.status = f_limit;
   else
    if( ! f_mu.empty() ) {
     const LNode * goal = v_goals[ std::size_t( f_mu.top().id ) ];
@@ -939,8 +951,9 @@ class LPAStar {
      if( v->parent == u )
       update_vertex( v );
     }
-   if( f_options.node_limit && ( f_pool.size() >= f_options.node_limit ) ) {
+   if( f_budget->exhausted( f_pool.size() ) ) {
     f_limit_hit = true;
+    f_limit = f_budget->status();
     return;
     }
    }
@@ -965,6 +978,9 @@ class LPAStar {
  std::uint32_t f_gen = 0;                            ///< ... of the search
  bool f_rebuilt = false;                             ///< restart() to do
  bool f_limit_hit = false;                           ///< the limit is hit
+ Status f_limit = Status::node_limit;                ///< which one
+ std::optional< detail::SearchBudget > f_budget;     ///< the limits
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  Observer * f_run = nullptr;               ///< the observer of a solve()
 
@@ -1006,6 +1022,12 @@ class DStarLite {
  /// sets the observer of the searches, which must outlive them
 
  void set_observer( Observer & o ) noexcept { f_lpa.set_observer( o ); }
+
+ /// sets the flag of the searches [see LPAStar::set_stop()]
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_lpa.set_stop( stop );
+  }
 
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot

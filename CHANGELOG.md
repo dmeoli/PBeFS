@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchOptions::time_limit, the seconds after which a search stops with
+  the new Status::time_limit (0, the default, for no limit), and
+  set_stop( const std::atomic< bool > * ) on every search, a flag by which
+  another thread stops it with the same status, as BBOptions::time_limit
+  and BranchAndBoundSearch::set_stop() for the branch-and-bound. The
+  searches test their limits through detail::SearchBudget, which takes the
+  place of the tests of the node limit written in each search, reads the
+  clock and the flag once every 256 tests (in each worker of a parallel
+  search) and with no time limit and no flag is the test of the node limit
+  alone, so that the counters do not change. MOSearchOptions takes
+  time_limit as well. PortfolioStep::seconds bounds the time of a step,
+  the new last argument of the constructor of PortfolioSearch that of all
+  the steps, and a step that ends at its time limit is followed by the next
+  one as one that ends at its node limit; IteratedOptions::time_limit bounds
+  the phases of an IteratedSearch together. The test time-limit checks
+  every scheme of AStarScheme, the greedy, IDA* and bidirectional searches,
+  the iterated search and the portfolio on a grid that none can finish in
+  0.05 s, the stop flag set by another thread, and the counters with no
+  limit reached
+
 - PortfolioSearch (PortfolioSearch.h), a list of PortfolioStep, each a
   search of a view of the same graph given the cost U of the best path
   found by the steps before it: greedy_step() of a GreedySearch, whose
@@ -1807,6 +1827,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual
 
 ### Changed
+
+- EPASEOptions::time_limit is SearchOptions::time_limit, inherited: in the
+  anytime mode it ends the search at the end of an iteration with the best
+  path, as before, and otherwise it stops the search with
+  Status::time_limit (the option time of AStarBench for epase as well).
+  PortfolioStep::run takes the time limit of the step and the stop flag
+  after U. IDPSDD builds a PSDD for each iteration and DynamicBoundedPSDD
+  one for each search, so that the time limit holds for all the iterations;
+  HDLPAStar reads the stop flag at the start of solve() only, a repair
+  stopped halfway leaving its structures broken; RealTimeSearch reads the
+  time limit and the flag at each move, and not the node limit. The
+  counters are unchanged
 
 - A Domain whose stored_cost_type is narrower than its cost type may have an
   infinite h: AStar and HDAStar drop a successor of infinite h before building

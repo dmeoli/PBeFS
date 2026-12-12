@@ -86,9 +86,11 @@ namespace PBeFS_di_unipi_it
 /** The options are those of ParallelIDAStar, of which threads, schedule,
  * asynchronous, split, table_depth and deterministic are not used (the
  * processes are those of the communicator); node_limit bounds the
- * expansions of each process. MPI must be initialized by the caller; all
- * the processes of the communicator call solve(), and all of them get the
- * same Solution, whose counters are summed over them. */
+ * expansions of each process, which reads with it its time limit and its
+ * stop flag, and all the processes stop at the end of the iteration in
+ * which one of them reached a limit. MPI must be initialized by the
+ * caller; all the processes of the communicator call solve(), and all of
+ * them get the same Solution, whose counters are summed over them. */
 
 template< Domain D >
 class ParallelIDAStarMPI {
@@ -128,6 +130,16 @@ class ParallelIDAStarMPI {
    f_options.frontier = std::size_t( 128 ) * f_options.threads;
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread of this process sets it, the search ends on every
+ /// process with Status::time_limit [see SearchOptions::time_limit]; the
+ /// flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution (on every process)
 
@@ -156,8 +168,9 @@ class ParallelIDAStarMPI {
   std::vector< unsigned long long > w( n , 0 ) , work( n );
   for( std::size_t u = 0 ; u < n ; ++u )
    t[ u ] = double( fr.units[ u ].threshold );     // the pathmax
-  Run r( *this , rank , np );
-  bool found = false , limit = false;
+  Run r( *this , rank , np , clock );
+  bool found = false;
+  int limit = 0;                       // 1 the node limit, 2 the time
   std::vector< State > best;
   Cost cost{};
   for( ; ; ) {
@@ -209,7 +222,9 @@ class ParallelIDAStarMPI {
    MPI_Allreduce( work.data() , w.data() , int( n ) ,
                   MPI_UNSIGNED_LONG_LONG , MPI_MAX , f_comm );
    r.drain();
-   int lim = r.limit ? 1 : 0 , any = 0;
+   int lim = r.limit ? ( r.budget.status() == Status::time_limit ? 2 : 1 )
+                     : 0;
+   int any = 0;
    MPI_Allreduce( & lim , & any , 1 , MPI_INT , MPI_MAX , f_comm );
    struct { double c; int r; } mine{ best.empty()
                                      ? std::numeric_limits< double >::
@@ -228,7 +243,7 @@ class ParallelIDAStarMPI {
     break;
     }
    if( any ) {
-    limit = true;
+    limit = any;
     break;
     }
    }
@@ -253,7 +268,8 @@ class ParallelIDAStarMPI {
    sol.path = std::move( best );
    }
   else
-   sol.status = limit ? Status::node_limit : Status::unsolvable;
+   sol.status = limit == 2 ? Status::time_limit
+                : limit == 1 ? Status::node_limit : Status::unsolvable;
   sol.stats.seconds = clock.seconds();
   return( sol );
   }
@@ -285,9 +301,10 @@ class ParallelIDAStarMPI {
   int heard = 0;                                // stops received
   std::vector< MPI_Request > sends;
   int dummy = 0;
+  detail::SearchBudget budget;                  // the limits
 
-  Run( const ParallelIDAStarMPI & s , int r , int p )
-   : a( s ) , rank( r ) , np( p ) {}
+  Run( const ParallelIDAStarMPI & s , int r , int p , const Stopwatch & c )
+   : a( s ) , rank( r ) , np( p ) , budget( s.f_options , s.f_stop , c ) {}
 
   [[nodiscard]] bool stopped( void ) const noexcept {
    return( goal_found || limit || ( heard > 0 ) );
@@ -314,7 +331,7 @@ class ParallelIDAStarMPI {
     goal_cost = g;
     return( true );
     }
-   if( a.f_options.node_limit && ( expanded >= a.f_options.node_limit ) ) {
+   if( budget.exhausted( expanded ) ) {
     limit = true;
     return( false );
     }
@@ -397,6 +414,7 @@ class ParallelIDAStarMPI {
  PIDAOptions f_options;                              ///< the options
  MPI_Comm f_comm;                                    ///< the processes
  mutable std::uint64_t f_iterations = 0;     ///< iterations of last solve
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( ParallelIDAStarMPI ) )
 

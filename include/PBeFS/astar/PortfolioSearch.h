@@ -51,6 +51,8 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <functional>
 
 #include <limits>
@@ -79,44 +81,65 @@ namespace PBeFS_di_unipi_it
 /*-------------------------- CLASS PortfolioStep ---------------------------*/
 /*--------------------------------------------------------------------------*/
 /// a step of a PortfolioSearch
-/** run( U ) searches a view of the graph given the cost U of the best path
- * known (infinite if none), and returns a path cheaper than U, or none;
- * if optimal, a path that it returns is optimal, Status::bound_optimal
- * proves that no path is cheaper than U, and Status::unsolvable that no
- * path exists. */
+/** run( U , t , stop ) searches a view of the graph given the cost U of the
+ * best path known (infinite if none), within t seconds (0: no limit) and
+ * until the flag stop, if not nullptr, is set [see
+ * SearchOptions::time_limit and AStar::set_stop()], and returns a path
+ * cheaper than U, or none; if optimal, a path that it returns is optimal,
+ * Status::bound_optimal proves that no path is cheaper than U, and
+ * Status::unsolvable that no path exists. seconds bounds the time of the
+ * step, which PortfolioSearch gives as t, lowered to the time left. */
 
 template< class State , class Cost >
 struct PortfolioStep {
 
  std::string name;                              ///< the name of the step
- std::function< Solution< State , Cost >( double ) > run;  ///< the search
+ std::function< Solution< State , Cost >(
+  double , double , const std::atomic< bool > * ) > run;  ///< the search
  bool optimal = false;                          ///< the search is optimal
+ double seconds = 0;                            ///< its time (0: no limit)
 
  };  // end( struct( PortfolioStep ) )
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the smaller of the time limits a and b, 0 being none
+ [[nodiscard]] constexpr double min_time( double a , double b ) noexcept {
+  return( a <= 0 ? b : b <= 0 ? a : std::min( a , b ) );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the step of a GreedySearch of the view v, which must outlive the
-/// search, with the options o, whose bound is lowered to U
+/// search, with the options o, whose bound is lowered to U and time limit
+/// to that of the step
 
 template< Domain V >
 [[nodiscard]] PortfolioStep< state_t< V > , cost_t< V > > greedy_step(
  const V & v , const GreedyOptions & o , std::string name = "greedy" )
 {
  return( PortfolioStep< state_t< V > , cost_t< V > >{
-          std::move( name ) , [ & v , o ]( double u ) {
+          std::move( name ) , [ & v , o ]( double u , double t ,
+                                           const std::atomic< bool > * f ) {
            GreedyOptions x = o;
            x.bound = std::min( x.bound , u );
-           return( GreedySearch< V >( v , x ).solve() );
+           x.time_limit = detail::min_time( x.time_limit , t );
+           GreedySearch< V > g( v , x );
+           g.set_stop( f );
+           return( g.solve() );
            } , false } );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the step of an IteratedSearch of the view v, which must outlive the
 /// search, with the options o, whose bound is lowered to U [see
-/// IteratedOptions::bound]; throws std::invalid_argument if o has no phase
-/// or does not pass the bound
+/// IteratedOptions::bound] and time limit to that of the step; throws
+/// std::invalid_argument if o has no phase or does not pass the bound
 
 template< Domain V >
 [[nodiscard]] PortfolioStep< state_t< V > , cost_t< V > > iterated_step(
@@ -126,17 +149,22 @@ template< Domain V >
   throw( std::invalid_argument( "iterated_step: no phase, or the bound "
                                 "not passed" ) );
  return( PortfolioStep< state_t< V > , cost_t< V > >{
-          std::move( name ) , [ & v , o ]( double u ) {
+          std::move( name ) , [ & v , o ]( double u , double t ,
+                                           const std::atomic< bool > * f ) {
            IteratedOptions x = o;
            x.bound = std::min( x.bound , u );
-           return( IteratedSearch< V >( v , x ).solve() );
+           x.time_limit = detail::min_time( x.time_limit , t );
+           IteratedSearch< V > i( v , x );
+           i.set_stop( f );
+           return( i.solve() );
            } , false } );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the step of the scheme s on the view v, which must outlive the search,
-/// with the options o in BoundMode::prove and the upper bound lowered to
-/// U, on the Executor ex if given [see run_astar_scheme()]
+/// with the options o in BoundMode::prove, the upper bound lowered to U
+/// and the time limit to that of the step, on the Executor ex if given
+/// [see run_astar_scheme()]
 /** The step is optimal if the weight of o is 1. Throws
  * std::invalid_argument, naming the scheme, if s does not take
  * BoundMode::prove [see AStarFeature::prove] or the other options [see
@@ -155,10 +183,13 @@ template< Domain V , ADS::WorkerExecutor Executor = ADS::ThreadPool >
                                 "gap" ) );
  return( PortfolioStep< state_t< V > , cost_t< V > >{
           std::string( astar_scheme_name( s ) ) ,
-          [ s , & v , p , ex ]( double u ) {
+          [ s , & v , p , ex ]( double u , double t ,
+                                const std::atomic< bool > * f ) {
            ParallelOptions x = p;
            x.upper_bound = std::min( x.upper_bound , u );
-           return( run_astar_scheme< V , Executor >( s , v , x , ex ) );
+           x.time_limit = detail::min_time( x.time_limit , t );
+           return( detail::run_astar_scheme< V , Executor >( s , v , x , ex ,
+                                                             f ) );
            } , o.weight == 1 } );
  }
 
@@ -175,9 +206,14 @@ template< Domain V , ADS::WorkerExecutor Executor = ADS::ThreadPool >
  * proven optimal (0 otherwise); with no path, Status::bound_optimal if a
  * step proved that none is cheaper than the upper bound given to the
  * constructor, Status::unsolvable if an optimal step proved that none
- * exists or no step hit its node limit, Status::node_limit otherwise. The
- * counters are summed over the steps, and outcomes() gives the outcome
- * of each step run. */
+ * exists or no step hit its node limit or its time limit, and otherwise
+ * the status of the last step that did, Status::node_limit or
+ * Status::time_limit. Each step runs within its seconds and the time
+ * left of the time limit given to the constructor, the smaller of the two
+ * (0: none), and a step that ends at its limit is followed by the next
+ * one; no step starts once the time is out or the flag of set_stop() is
+ * set. The counters are summed over the steps, and outcomes() gives the
+ * outcome of each step run. */
 
 template< class State , class Cost >
 class PortfolioSearch {
@@ -199,20 +235,33 @@ class PortfolioSearch {
   };
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
- /// constructor, taking the steps and the cost U of a path known before
- /// the first step (infinite: none); throws std::invalid_argument if
- /// there is no step or a step has no search
+ /// constructor, taking the steps, the cost U of a path known before the
+ /// first step (infinite: none) and the seconds of all the steps (0: no
+ /// limit); throws std::invalid_argument if there is no step or a step
+ /// has no search
 
  explicit PortfolioSearch( std::vector< StepT > steps ,
                            double upper_bound =
-                            std::numeric_limits< double >::infinity() )
-  : v_steps( std::move( steps ) ) , f_upper_bound( upper_bound ) {
+                            std::numeric_limits< double >::infinity() ,
+                           double time_limit = 0 )
+  : v_steps( std::move( steps ) ) , f_upper_bound( upper_bound ) ,
+    f_time_limit( time_limit ) {
   if( v_steps.empty() )
    throw( std::invalid_argument( "PortfolioSearch: no step" ) );
   for( const StepT & s : v_steps )
    if( ! s.run )
     throw( std::invalid_argument( "PortfolioSearch: the step " + s.name +
                                   " has no search" ) );
+  }
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, given to each step: once another
+ /// thread sets it, the step that runs ends with Status::time_limit and no
+ /// other starts [see SearchOptions::time_limit]; the flag must outlive
+ /// the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
   }
 
 /*-------------------------------- SOLVING ---------------------------------*/
@@ -225,13 +274,32 @@ class PortfolioSearch {
   SearchStats total;
   double u = f_upper_bound;
   bool limit = false , proven = false , none = false;
+  Status lim = Status::node_limit;        // the last limit reached
   Cost proof{};
   for( const StepT & s : v_steps ) {
-   SolutionT x = s.run( u );
+   double t = s.seconds;                  // the time of the step
+   if( f_time_limit > 0 ) {
+    const double left = f_time_limit - clock.seconds();
+    if( left <= 0 ) {
+     limit = true;
+     lim = Status::time_limit;
+     break;
+     }
+    t = detail::min_time( t , left );
+    }
+   if( f_stop && f_stop->load( std::memory_order_relaxed ) ) {
+    limit = true;
+    lim = Status::time_limit;
+    break;
+    }
+   SolutionT x = s.run( u , t , f_stop );
    add_counters( total , x.stats );
    v_outcomes.push_back( Outcome{ x.status , x.solved() ? x.cost :
                                   infinite_cost< Cost >() , x.stats } );
-   limit = limit || ( x.status == Status::node_limit );
+   if( detail::at_limit( x.status ) ) {
+    limit = true;
+    lim = x.status;
+    }
    const bool solved = x.solved();
    if( solved && ( double( x.cost ) < u ) ) {
     u = double( x.cost );
@@ -259,8 +327,7 @@ class PortfolioSearch {
     best.cost = best.bound = proof;
     }
    else
-    best.status = ( limit && ! none ) ? Status::node_limit
-                                      : Status::unsolvable;
+    best.status = ( limit && ! none ) ? lim : Status::unsolvable;
   best.stats = total;
   best.stats.expanded_by = { best.stats.expanded };
   best.stats.stored_by = { best.stats.stored };
@@ -282,6 +349,8 @@ class PortfolioSearch {
 
  std::vector< StepT > v_steps;                       ///< the steps
  double f_upper_bound;                               ///< the initial U
+ double f_time_limit;                                ///< the seconds
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  std::vector< Outcome > v_outcomes;                  ///< the steps run
 
  };  // end( class( PortfolioSearch ) )

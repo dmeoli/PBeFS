@@ -107,10 +107,11 @@ struct OptimisticOptions : public SearchOptions {
  * the options; each path that lowers the incumbent is recorded in
  * Solution::improvements with the least \f$ f \f$ of FQ at that moment.
  * The closed nodes reached through a cheaper path are reopened, and the
- * goal is tested when it is selected. With the node limit, the Solution
- * keeps the best path found, with Status::node_limit. anytime and
- * drop_duplicates of the options are not read; the constructor throws
- * std::invalid_argument if a weight is below 1. */
+ * goal is tested when it is selected. With the node limit or the time
+ * limit, the Solution keeps the best path found, with Status::node_limit
+ * or Status::time_limit. anytime and drop_duplicates of the options are
+ * not read; the constructor throws std::invalid_argument if a weight is
+ * below 1. */
 
 template< Domain D ,
           class Open = std::conditional_t<
@@ -140,12 +141,22 @@ class OptimisticSearch {
     f_wo( options.optimism == 0 ? 2 * options.weight - 1
                                 : options.optimism ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< NodeT > pool;
@@ -233,7 +244,7 @@ class OptimisticSearch {
     fq.push( m , g );
     }
 
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
+   if( budget.exhausted( pool.size() ) ) {
     limit_hit = true;
     break;
     }
@@ -241,7 +252,7 @@ class OptimisticSearch {
 
   clean( fq );
   if( limit_hit )
-   sol.status = Status::node_limit;
+   sol.status = budget.status();
   else
    if( goal )
     sol.status = Status::solved;
@@ -275,6 +286,7 @@ class OptimisticSearch {
  OptimisticOptions f_options;                        ///< the options
  Weight< Cost > f_wb;                                ///< the bound w
  Weight< Cost > f_wo;                                ///< the weight w_o
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( OptimisticSearch ) )
 

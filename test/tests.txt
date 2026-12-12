@@ -30,6 +30,7 @@ astar-scheme        -         the searches by name and their features
 bound-prove         -         a known path cost U proven optimal or improved
 exact-cheap         -         the lazy A* skips the cheap values marked exact
 portfolio           -         a greedy search, then A* proving its path optimal
+time-limit          -         the time limit and the stop flag of every search
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
 pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off

@@ -109,6 +109,8 @@
 
 #include <mutex>
 
+#include <optional>
+
 #include <queue>
 
 #include <stdexcept>
@@ -173,7 +175,8 @@ enum class UnitOrder : std::uint8_t {
 /// the options of ParallelIDAStar
 /** Those of the parallel searches, of which batch and flush_period are not
  * used, and node_limit bounds the expansions of each worker in the
- * iterations; deterministic needs the synchronous scheme and no splitting,
+ * iterations (time_limit and the stop flag are read with it);
+ * deterministic needs the synchronous scheme and no splitting,
  * table_depth a frontier rule with a table, exact_counts the rule depth,
  * the synchronous scheme, deterministic, no splitting, no unit bounds and
  * no bpmx, and the constructor of ParallelIDAStar throws
@@ -313,6 +316,15 @@ class ParallelIDAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -329,7 +341,7 @@ class ParallelIDAStar {
    build_best_first( fr , sol );
   f_units = fr.units.size();
   if( ! fr.done )
-   search( fr , sol );
+   search( fr , sol , clock );
   sol.stats.seconds = clock.seconds();
   return( sol );
   }
@@ -645,6 +657,7 @@ class ParallelIDAStar {
   // scheme, the units after cut are abandoned
   std::atomic< bool > stop{ false };
   std::atomic< bool > limit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::atomic< std::uint64_t > cut{ ~std::uint64_t( 0 ) };
   std::atomic< Cost > z;
   Lock best_lock;
@@ -691,18 +704,23 @@ class ParallelIDAStar {
   std::vector< State > path;             // the states from the unit
   std::uint64_t expanded = 0 , generated = 0 , duplicates = 0 ,
                 sent = 0 , messages = 0 , longest = 0 , units = 0;
+  std::optional< detail::SearchBudget > budget;  // its limits
 
   };  // end( struct( Worker ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- // the iterations below the units of fr, on p workers
+ // the iterations below the units of fr, on p workers, the limits counted
+ // from clock
 
- void search( Frontier & fr , SolutionT & sol ) const {
+ void search( Frontier & fr , SolutionT & sol ,
+              const Stopwatch & clock ) const {
   const unsigned p = f_options.threads;
   Shared sh( fr , p );
   std::vector< Worker > workers( p );
-  for( unsigned i = 0 ; i < p ; ++i )
+  for( unsigned i = 0 ; i < p ; ++i ) {
    workers[ i ].id = i;
+   workers[ i ].budget.emplace( f_options , f_stop , clock );
+   }
   sh.workers = & workers;
   if( f_options.asynchronous )
    for( std::uint32_t i = 0 ; i < sh.units.size() ; ++i )
@@ -739,7 +757,8 @@ class ParallelIDAStar {
    sol.path = std::move( sh.best.path );
    }
   else
-   sol.status = sh.limit.load() ? Status::node_limit : Status::unsolvable;
+   sol.status = sh.limit.load() ? sh.limit_status.load()
+                                : Status::unsolvable;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1191,7 +1210,8 @@ class ParallelIDAStar {
        ( f_options.deterministic &&
          ( u > sh.cut.load( std::memory_order_relaxed ) ) ) )
     break;
-   if( f_options.node_limit && ( w.expanded >= f_options.node_limit ) ) {
+   if( w.budget->exhausted( w.expanded ) ) {
+    sh.limit_status.store( w.budget->status() );
     sh.limit.store( true );
     sh.stop.store( true );
     break;
@@ -1221,7 +1241,8 @@ class ParallelIDAStar {
  bool expand( Shared & sh , Worker & w , Cost g , Cost h , std::uint8_t op ,
               std::uint64_t & mine , std::uint64_t & made , Cost bd ,
               Cost & nb ) const {
-  if( f_options.node_limit && ( w.expanded >= f_options.node_limit ) ) {
+  if( w.budget->exhausted( w.expanded ) ) {
+   sh.limit_status.store( w.budget->status() );
    sh.limit.store( true );
    sh.stop.store( true );
    return( false );
@@ -1359,6 +1380,7 @@ class ParallelIDAStar {
  const D & f_domain;                                 ///< the Domain
  PIDAOptions f_options;                              ///< the options
  Executor * f_ex = nullptr;                          ///< the Executor
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  mutable std::uint64_t f_iterations = 0;     ///< iterations of last solve
  mutable std::size_t f_units = 0;            ///< units of last solve
 

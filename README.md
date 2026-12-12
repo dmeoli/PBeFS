@@ -759,7 +759,8 @@ the best path found before it, all of them sharing the evaluations
 [[102]](#ref-102), and in general the restarting search of Richter, Thayer and
 Ruml [[103]](#ref-103). `PortfolioSearch` (`PortfolioSearch.h`) runs a list of
 greedy, iterated and optimal searches of views of the same graph, each given
-the cost of the best path found before it, so that, e.g., GBFS followed by A*
+the cost of the best path found before it and the smaller of its own seconds
+and of the time left, so that, e.g., GBFS followed by A*
 in the proving mode returns a path proven optimal without the last layer of
 $f = C^*$. The width-based searches of Lipovetzky and Geffner
 (`WidthSearch.h`) need the features of a state: `iw()` is IW(k), the
@@ -1212,9 +1213,11 @@ nodes
 ([`ADS::IndexedHeapPair`](https://dmeoli.github.io/ADS/doxygen/classADS_1_1IndexedHeapPair.html)),
 one by the key of the selection and one by the bound, which the test of
 termination needs. Each search returns a `Solution` holding the status (solved,
-unsolvable or stopped at the node limit), the cost, the path and the counters
-of the search. For the parallel ones, these include the load balance and the
-communication overhead of [[2]](#ref-2).
+unsolvable, or stopped at the node limit or at the time limit,
+`SearchOptions::time_limit`, or by a flag that another thread sets through
+`set_stop()`), the cost, the path and the counters of the search. For the
+parallel ones, these include the load balance and the communication overhead
+of [[2]](#ref-2).
 
 The structures of A* can be replaced at compile time, with the same interface
 (`Structures.h`), by those of the standard library (`std::deque`,

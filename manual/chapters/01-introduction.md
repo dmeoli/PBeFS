@@ -300,7 +300,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:114`][Solution.h:96]), which all the searches fill. They
+([`Solution.h:123`][Solution.h:96]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -1016,10 +1016,10 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:231`][Solution.h:199]), whose fields are those of
+([`Solution.h:240`][Solution.h:199]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
-([`Solution.h:48`][Solution.h:48]) are `solved` (a path was found,
+([`Solution.h:53`][Solution.h:48]) are `solved` (a path was found,
 optimal under the conditions on $h$ stated by the search), `unsolvable`
 (OPEN emptied without reaching a goal), `node_limit` (the limit of
 `SearchOptions` was reached first, see below), `disk_limit` (the
@@ -1029,7 +1029,9 @@ external searches of [Chapter 4](04-memory-bounded.md#ch-4) have) and
 bound given, [§2.16](02-best-first.md#sec-2-16); since the next release) and
 `bound_optimal` (the search in the proving mode found no path cheaper than
 the upper bound, the cost of a path that the caller holds, which is thus
-optimal, [§2.16](02-best-first.md#sec-2-16); since the next release).
+optimal, [§2.16](02-best-first.md#sec-2-16); since the next release) and
+`time_limit` (the time limit of `SearchOptions` was reached first, or
+another thread stopped the search, see below; since the next release).
 Then, the
 field `bound` is a lower bound on $C^*$ that the search has proven,
 i.e., the cost when the path is optimal, and less than it for
@@ -1039,7 +1041,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:231`][Solution.h:199]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:240`][Solution.h:199]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1054,11 +1056,23 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:272`][Solution.h:234]), in Table 1.5. The first is a limit on the
+([`Solution.h:281`][Solution.h:234]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
-closed files ([Chapter 4](04-memory-bounded.md#ch-4)). The second is the number
+closed files ([Chapter 4](04-memory-bounded.md#ch-4)). The second is a limit on
+the seconds of the search, measured from its start, after which it stops with
+the status `time_limit` (since the next release); every search also takes, by
+its member `set_stop()`, a flag `std::atomic< bool >` of the caller, by which
+another thread stops it with the same status (the branch-and-bound searches of
+[Chapter 13](13-branch-and-bound.md#ch-13) take such a flag as well, and end
+with the status `aborted`). The clock and the flag are
+read where the node limit is tested, once every 256 tests (by each worker, in
+a parallel search), since reading the clock costs as much as a fraction of a
+cheap expansion; the search may thus run some hundreds of expansions per worker
+past the limit, and with no time limit and no flag the test is that of the node
+limit alone, so that the counters of the search do not change. The third is the
+number
 of states the search is expected to store, by which a sequential search sizes
 CLOSED at the start (otherwise CLOSED is doubled, and rehashed, as it fills).
 `AStar` reads it, and so do most of the other sequential searches (the greedy
@@ -1089,16 +1103,17 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:272`][Solution.h:234]) and of `ParallelParams`
+([`Solution.h:281`][Solution.h:234]) and of `ParallelParams`
 ([`SearchUtils.h:111`][SearchUtils.h:111]): the name, the type, the
-meaning and the default of each field. In the first two, 0 means "no
+meaning and the default of each field. In the first three, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
-search, and `expected_nodes` is read by the sequential searches that
-keep a table of the states.
+search, the time limit for the whole search, and `expected_nodes` is
+read by the sequential searches that keep a table of the states.
 
 | field | type | meaning | default |
 |---|---|---|---|
 | `node_limit` | `size_t` | stop after this many states | 0 |
+| `time_limit` | `double` | stop after these seconds | 0 |
 | `expected_nodes` | `size_t` | the states CLOSED is sized for | 0 |
 | `weight` | `double` | the weight $w$ of $h$ in $g + w h$ | 1 |
 | `drop_duplicates` | `bool` | reopen only beyond what $w$ allows | `false` |
@@ -1592,10 +1607,10 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:87]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L87
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L231
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L272
-[Solution.h:48]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L48
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L240
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L281
+[Solution.h:48]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L53
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L123
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

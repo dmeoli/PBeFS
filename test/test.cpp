@@ -30,6 +30,7 @@
  *     test pase-thread
  *     test pida-thread | pida-openmp | pida-fastflow
  *     test bfs | batch | exhaustive | search-reuse | astar-scheme
+ *     test bound-prove
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -253,6 +254,7 @@ static const std::vector< Case > cases = {
  { "exhaustive" , "-" , test_exhaustive } ,
  { "search-reuse" , "-" , test_search_reuse } ,
  { "astar-scheme" , "-" , test_astar_scheme } ,
+ { "bound-prove" , "-" , test_bound_prove } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchOptions::bound_mode, BoundMode::enumerate by default (the
+  exhaustive termination of upper_bound, as before) or BoundMode::prove,
+  in which upper_bound U is the cost of a path that the caller holds:
+  AStar, BatchAStar, HDAStar and FarmAStar prune every node of
+  g + h >= U (with real costs, of g + h >= U less the slack of
+  cost_tolerance), the successors of g >= U before they are looked up in
+  CLOSED and, on a DeferredDomain, before their heuristic is computed, and
+  return either an optimal path cheaper than U or the new status
+  Status::bound_optimal, with no path and the cost U; if h( s0 ) >= U
+  nothing is expanded. The tie gaps are refused in this mode, AStar takes
+  a weight above 1 but not the duplicate dropping, and the other three
+  take the weight 1 only. AStarFeature::prove marks the schemes astar,
+  batch, hda, farm and kbfs, and the others refuse the mode. The test
+  bound-prove checks every scheme on grids of integer and real costs
+  against Dijkstra's algorithm, and astar-scheme the new feature
+
 - BasicParallelBBOptions::adaptive_granularity (false by default) and
   adaptive_task_ms (10 by default, taken in [0.01 , 10^4]): each worker of
   the budget skeleton sets its budget, and each worker of the

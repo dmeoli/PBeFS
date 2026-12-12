@@ -1404,6 +1404,9 @@ void test_exhaustive( const std::string & );
 void test_search_reuse( const std::string & );
 void test_astar_scheme( const std::string & );
 
+// [see prove.cpp]
+void test_bound_prove( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

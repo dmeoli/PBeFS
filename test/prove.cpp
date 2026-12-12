@@ -1,0 +1,435 @@
+/*--------------------------------------------------------------------------*/
+/*----------------------------- File prove.cpp -----------------------------*/
+/*--------------------------------------------------------------------------*/
+/** @file
+ * The case of the tester of PBeFS [see test.cpp] for the searches given
+ * the cost of a path that the caller holds: bound-prove, the searches in
+ * BoundMode::prove [see SearchOptions::bound_mode], against the costs and
+ * the sets of states of Dijkstra's algorithm on grids of integer and of
+ * real costs.
+ *
+ * \author Donato Meoli \n
+ *         Dipartimento di Informatica \n
+ *         Università di Pisa \n
+ *
+ * \copyright &copy; by Donato Meoli
+ */
+/*--------------------------------------------------------------------------*/
+/*-------------------------------- INCLUDES --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+#include <memory>
+
+#include "test.h"
+
+#include "PBeFS/astar/AStarScheme.h"
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace {
+
+/// a grid of W x H cells, each with the cost of entering it (1, 2 or 3,
+/// or with Real 1.1, 1.7 or 2.3), the moves in the 4 directions, the
+/// start in a corner and the goal in the opposite one; h is the Manhattan
+/// distance, consistent since no cell costs less than 1. With Deferred the
+/// successors come also without their h [see DeferredDomain], and with
+/// Cheap the cheap heuristic is half of h [see CheapHeuristicDomain]. The
+/// evaluations of h and the expansions of each state are counted.
+
+template< bool Real , bool Deferred , bool Cheap = false >
+class CostGrid {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = std::conditional_t< Real , double , int >;
+
+ CostGrid( unsigned w , unsigned h , std::uint64_t seed )
+  : f_w( w ) , f_h( h ) , f_c( w * h ) ,
+    f_eval( new std::atomic< std::uint32_t >[ w * h ]() ) ,
+    f_exp( new std::atomic< std::uint32_t >[ w * h ]() ) {
+  std::uint64_t x = seed * 0x9E3779B97F4A7C15ull + 7;
+  for( auto & c : f_c ) {
+   x ^= x << 13;
+   x ^= x >> 7;
+   x ^= x << 17;
+   const unsigned k = unsigned( ( x >> 11 ) % 3 );
+   c = Real ? cost_type( 1.1 + 0.6 * k ) : cost_type( 1 + k );
+   }
+  }
+
+ [[nodiscard]] state_type initial_state( void ) const { return( 0 ); }
+
+ [[nodiscard]] bool is_goal( state_type s ) const {
+  return( s == f_w * f_h - 1 );
+  }
+
+ [[nodiscard]] cost_type heuristic( state_type s ) const {
+  ++f_eval[ s ];
+  return( manhattan( s ) );
+  }
+
+ [[nodiscard]] cost_type cheap_heuristic( state_type s ) const
+  requires Cheap {
+  return( cost_type( manhattan( s ) / 2 ) );
+  }
+
+ [[nodiscard]] std::uint64_t hash( state_type s ) const {
+  return( ( std::uint64_t( s ) + 1 ) * 0x9E3779B97F4A7C15ull );
+  }
+
+ template< class F >
+ void for_each_successor( state_type s , cost_type , F && f ) const {
+  ++f_exp[ s ];
+  moves( s , [ & ]( state_type t , cost_type c ) {
+   f( t , c , heuristic( t ) );
+   } );
+  }
+
+ template< class F >
+ void for_each_successor_state( state_type s , F && f ) const
+  requires Deferred {
+  ++f_exp[ s ];
+  moves( s , f );
+  }
+
+ /// the number of the states
+ [[nodiscard]] std::size_t size( void ) const { return( f_c.size() ); }
+
+ /// h of s, not counted
+ [[nodiscard]] cost_type manhattan( state_type s ) const {
+  const unsigned x = s % f_w , y = s / f_w;
+  return( cost_type( ( f_w - 1 - x ) + ( f_h - 1 - y ) ) );
+  }
+
+ /// the costs of the paths of least cost from the start, by Dijkstra
+ [[nodiscard]] std::vector< cost_type > distances( void ) const {
+  std::vector< cost_type > g( size() , infinite_cost< cost_type >() );
+  using E = std::pair< cost_type , state_type >;
+  std::priority_queue< E , std::vector< E > , std::greater< E > > q;
+  g[ 0 ] = 0;
+  q.push( { cost_type( 0 ) , 0 } );
+  while( ! q.empty() ) {
+   const cost_type d = q.top().first;
+   const state_type s = q.top().second;
+   q.pop();
+   if( d > g[ s ] )
+    continue;
+   moves( s , [ & ]( state_type t , cost_type c ) {
+    if( d + c < g[ t ] ) {
+     g[ t ] = d + c;
+     q.push( { g[ t ] , t } );
+     }
+    } );
+   }
+  return( g );
+  }
+
+ /// the evaluations of h of s
+ [[nodiscard]] std::uint32_t evaluations( state_type s ) const {
+  return( f_eval[ s ].load() );
+  }
+
+ /// the expansions of s
+ [[nodiscard]] std::uint32_t expansions( state_type s ) const {
+  return( f_exp[ s ].load() );
+  }
+
+ /// the counters set to 0
+ void clear( void ) const {
+  for( std::size_t s = 0 ; s < size() ; ++s ) {
+   f_eval[ s ] = 0;
+   f_exp[ s ] = 0;
+   }
+  }
+
+ private:
+
+ template< class F >
+ void moves( state_type s , F && f ) const {
+  const unsigned x = s % f_w , y = s / f_w;
+  if( x + 1 < f_w )
+   f( s + 1 , f_c[ s + 1 ] );
+  if( y + 1 < f_h )
+   f( s + f_w , f_c[ s + f_w ] );
+  if( x > 0 )
+   f( s - 1 , f_c[ s - 1 ] );
+  if( y > 0 )
+   f( s - f_w , f_c[ s - f_w ] );
+  }
+
+ unsigned f_w;                                  ///< the columns
+ unsigned f_h;                                  ///< the rows
+ std::vector< cost_type > f_c;                  ///< the costs of the cells
+ std::unique_ptr< std::atomic< std::uint32_t >[] > f_eval;  ///< h computed
+ std::unique_ptr< std::atomic< std::uint32_t >[] > f_exp;   ///< expanded
+
+ };  // end( class( CostGrid ) )
+
+/// the message of the std::invalid_argument thrown by f, "" if none
+template< class F >
+std::string refusal( F && f )
+{
+ try { f(); }
+ catch( const std::invalid_argument & e ) {
+  return( std::string( e.what() ) );
+  }
+ return( std::string() );
+ }
+
+/// the checks of a search in BoundMode::prove of d, whose costs of least
+/// cost from the start are g, with the bound U: r is its Solution, made
+/// with the counters of d cleared before; if no path is cheaper than U,
+/// the status bound_optimal with the cost U and every state of
+/// \f$ g^* + h < U \f$ but the goal expanded, otherwise the optimal path
+/// (any path cheaper than U, if not optimal); in both cases no state of
+/// \f$ g^* + h \geq U \f$ expanded and, if deferred, none of
+/// \f$ g^* \geq U \f$ evaluated
+template< class D , class S >
+void check_prove( const D & d , const std::vector< cost_t< D > > & g ,
+                  double u , const S & r , bool deferred ,
+                  const std::string & who , bool optimal = true )
+{
+ using Cost = cost_t< D >;
+ const Cost opt = g.back();
+ const double slack = std::is_floating_point_v< Cost >
+                      ? cost_slack( u , real_cost_tolerance ) : 0;
+ const bool held = ! ( double( opt ) < u - slack );
+ std::size_t beyond = 0 , missed = 0 , early = 0;
+ for( std::uint32_t s = 0 ; s + 1 < g.size() ; ++s ) {
+  const double f = double( g[ s ] ) + double( d.manhattan( s ) );
+  if( d.expansions( s ) && ( f >= u ) )
+   ++beyond;
+  if( held && ( f < u - 2 * slack ) && ! d.expansions( s ) )
+   ++missed;
+  if( deferred && d.evaluations( s ) && ( double( g[ s ] ) >= u ) )
+   ++early;
+  }
+ const std::string e = who + ", U = " + std::to_string( u ) + ", C* = " +
+                       std::to_string( double( opt ) );
+ check( ( beyond == 0 ) && ( missed == 0 ) && ( early == 0 ) ,
+        "prove: " + std::to_string( beyond ) + " states of f >= U "
+        "expanded, " + std::to_string( missed ) + " of f < U not, " +
+        std::to_string( early ) + " of g >= U evaluated, " + e );
+ if( held )
+  check( ( r.status == Status::bound_optimal ) && r.path.empty() &&
+         ( double( r.cost ) ==
+           ( std::is_floating_point_v< Cost > ? u : std::ceil( u ) ) ) &&
+         ( r.cost == r.bound ) , "prove, U optimal, " + e );
+ else
+  if( optimal )
+   check_solution( d , r , opt , "prove, a path cheaper than U, " + e );
+  else
+   check_path( d , r , "prove, a path cheaper than U, " + e , u - slack );
+ }
+
+/// the bounds U tried on a grid of optimal cost opt and h( s_0 ) h0: C*,
+/// above it, h0 (below C*, so that nothing is expanded) and, with real
+/// costs, C* within the slack of the real costs and C* just above it
+template< class Cost >
+std::vector< double > bounds( Cost opt , Cost h0 )
+{
+ std::vector< double > u = { double( opt ) , double( opt ) + 1 ,
+                             double( h0 ) };
+ if constexpr( std::is_floating_point_v< Cost > ) {
+  u.push_back( double( opt ) * ( 1 + 1e-12 ) );
+  u.push_back( double( opt ) + 1e-3 );
+  u.push_back( double( opt ) - 0.05 );
+  }
+ return( u );
+ }
+
+/// BoundMode::prove on grids of the costs of Real, every scheme that
+/// takes it, the sequential A* deferred, lazy and weighted, against
+/// Dijkstra's algorithm
+template< bool Real >
+void prove_grids( void )
+{
+ using Eager = CostGrid< Real , false >;
+ using Lazy = CostGrid< Real , true , true >;
+ using Cost = cost_t< Eager >;
+ const std::string kind = Real ? "real costs" : "integer costs";
+ const AStarScheme schemes[] = { AStarScheme::astar , AStarScheme::batch ,
+                                 AStarScheme::hda , AStarScheme::farm ,
+                                 AStarScheme::kbfs };
+ for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
+  const Eager d( 12 , 9 , seed );
+  const Lazy dl( 12 , 9 , seed );
+  const auto g = d.distances();
+  const Cost opt = g.back() , h0 = d.manhattan( 0 );
+  const std::string tag = ", " + kind + ", seed " + std::to_string( seed );
+  for( double u : bounds( opt , h0 ) ) {
+   ParallelOptions o;
+   o.upper_bound = u;
+   o.bound_mode = BoundMode::prove;
+   o.batch = 4;
+   for( AStarScheme s : schemes )
+    for( unsigned p : { 1u , 4u } ) {
+     o.threads = p;
+     const std::string who = std::string( astar_scheme_name( s ) ) +
+                             " on " + std::to_string( p ) + " threads" + tag;
+     d.clear();
+     const auto r = run_astar_scheme( s , d , o );
+     check_prove( d , g , u , r , false , who );
+     if( u == double( h0 ) )
+      check( r.stats.expanded == 0 , "prove, h( s0 ) >= U expands "
+             "nothing, " + who );
+     // the deferred evaluation, eager and lazy, by A* and HDA*
+     if( ( s == AStarScheme::astar ) || ( s == AStarScheme::hda ) )
+      for( bool lazy : { false , true } ) {
+       ParallelOptions ol = o;
+       ol.lazy_heuristic = lazy;
+       dl.clear();
+       const auto rl = run_astar_scheme( s , dl , ol );
+       check_prove( dl , g , u , rl , true , who + ", deferred" +
+                    ( lazy ? ", lazy" : "" ) );
+       }
+     }
+   // weighted A*: a path cheaper than U within w C*, or U proven optimal
+   SearchOptions ow;
+   ow.upper_bound = u;
+   ow.bound_mode = BoundMode::prove;
+   ow.weight = 2;
+   d.clear();
+   const auto rw = AStar< Eager >( d , ow ).solve();
+   check_prove( d , g , u , rw , false , "weighted A*, w = 2" + tag ,
+                false );
+   if( rw.solved() )
+    check( double( rw.cost ) <= 2 * double( opt ) * ( 1 + 1e-9 ) ,
+           "prove, weighted A* within w C*" + tag );
+   }
+
+  // an infinite U prunes nothing: the counts of the default mode
+  {
+   SearchOptions od , op;
+   op.bound_mode = BoundMode::prove;
+   const auto a = AStar< Eager >( d , od ).solve();
+   const auto b = AStar< Eager >( d , op ).solve();
+   BatchOptions bd , bp;
+   bd.batch = bp.batch = 4;
+   bp.bound_mode = BoundMode::prove;
+   const auto c = batch_astar( d , bd );
+   const auto e = batch_astar( d , bp );
+   check( b.solved() && ( a.cost == b.cost ) && ( a.path == b.path ) &&
+          ( a.stats.expanded == b.stats.expanded ) &&
+          ( a.stats.generated == b.stats.generated ) &&
+          ( a.stats.stored == b.stats.stored ) && e.solved() &&
+          ( c.cost == e.cost ) && ( c.path == e.path ) &&
+          ( c.stats.expanded == e.stats.expanded ) &&
+          ( c.stats.stored == e.stats.stored ) ,
+          "prove with U infinite, the counts of the default mode" + tag );
+   }
+
+  // the reused A*, the batches on an Executor and HDA* at every run: the
+  // same outcome as a new search
+  {
+   SearchOptions o;
+   o.upper_bound = double( opt );
+   o.bound_mode = BoundMode::prove;
+   AStar< Eager > a( d , SearchOptions{} );
+   ( void ) a.search();
+   a.set_options( o );
+   const auto r1 = a.search();
+   const auto r0 = AStar< Eager >( d , o ).solve();
+   check( ( r1.status == Status::bound_optimal ) &&
+          ( r1.stats.expanded == r0.stats.expanded ) &&
+          ( r1.stats.stored == r0.stats.stored ) ,
+          "prove, AStar::search() after set_options()" + tag );
+   BatchOptions bo;
+   static_cast< SearchOptions & >( bo ) = o;
+   bo.batch = 8;
+   ADS::ThreadPool tp( 4 );
+   BatchAStar< Eager > b1( d , bo ) , b4( d , bo );
+   b4.set_executor( & tp );
+   const auto s1 = b1.solve() , s4 = b4.solve();
+   check( ( s1.status == Status::bound_optimal ) &&
+          ( s4.status == Status::bound_optimal ) &&
+          ( s1.stats.expanded == s4.stats.expanded ) &&
+          ( s1.stats.generated == s4.stats.generated ) &&
+          ( s1.stats.stored == s4.stats.stored ) ,
+          "prove, BatchAStar on an Executor, the same search" + tag );
+   for( double u : { double( opt ) , double( opt ) + 1 } ) {
+    ParallelOptions po;
+    po.upper_bound = u;
+    po.bound_mode = BoundMode::prove;
+    po.threads = 4;
+    std::size_t same = 0;
+    for( int k = 0 ; k < 5 ; ++k ) {
+     const auto r = run_astar_scheme( AStarScheme::hda , d , po );
+     same += ( u == double( opt ) ) ? ( r.status == Status::bound_optimal )
+                                    : ( r.solved() &&
+                                        same_cost( r.cost , opt ) );
+     }
+    check( same == 5 , "prove, HDA* on 4 threads, the same outcome at "
+           "every run, U = C* + " + std::to_string( u - double( opt ) ) +
+           tag );
+    }
+   SearchOptions ol = o;
+   ol.node_limit = 5;
+   check( AStar< Eager >( d , ol ).solve().status == Status::node_limit ,
+          "prove, the node limit first" + tag );
+   }
+  }
+ }
+
+}  // end( namespace )
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------------- CASES ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+// BoundMode::prove: the bound proven optimal or a cheaper path, the
+// pruning of f >= U, the deferred evaluation, the refusals
+
+void test_bound_prove( const std::string & )
+{
+ prove_grids< false >();
+ prove_grids< true >();
+
+ // the tie gaps, the weight of the searches that take 1 only, the
+ // duplicate dropping and the schemes without the mode refused
+ using Eager = CostGrid< false , false >;
+ const Eager d( 6 , 5 , 1 );
+ ParallelOptions o;
+ o.bound_mode = BoundMode::prove;
+ o.upper_bound = 20;
+ for( AStarScheme s : { AStarScheme::astar , AStarScheme::batch ,
+                        AStarScheme::hda , AStarScheme::farm } ) {
+  ParallelOptions t = o;
+  t.tie_gap_abs = 1;
+  const std::string m = refusal( [ & ] {
+   ( void ) run_astar_scheme( s , d , t ); } );
+  check( m.find( "prove" ) != std::string::npos ,
+         "prove, a tie gap refused by " +
+         std::string( astar_scheme_name( s ) ) + ": " + m );
+  if( s == AStarScheme::astar )
+   continue;
+  ParallelOptions w = o;
+  w.weight = 2;
+  const std::string mw = refusal( [ & ] {
+   ( void ) run_astar_scheme( s , d , w ); } );
+  check( mw.find( "prove" ) != std::string::npos ,
+         "prove, the weight 2 refused by " +
+         std::string( astar_scheme_name( s ) ) + ": " + mw );
+  }
+ SearchOptions dd = o;
+ dd.weight = 2;
+ dd.drop_duplicates = true;
+ const std::string md = refusal( [ & ] {
+  ( void ) AStar< Eager >( d , dd ).solve(); } );
+ check( md.find( "prove" ) != std::string::npos ,
+        "prove, the duplicate dropping refused: " + md );
+ for( AStarScheme s : { AStarScheme::spastar , AStarScheme::mqastar ,
+                        AStarScheme::multiastar } ) {
+  const std::string m = refusal( [ & ] {
+   ( void ) run_astar_scheme( s , d , o ); } );
+  check( m.find( "feature prove" ) != std::string::npos ,
+         "prove refused by the scheme " +
+         std::string( astar_scheme_name( s ) ) + ": " + m );
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- End File prove.cpp ---------------------------*/
+/*--------------------------------------------------------------------------*/

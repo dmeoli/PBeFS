@@ -52,8 +52,26 @@ enum class Status {
  node_limit ,   ///< the node limit was reached first; an anytime
                 ///< search keeps the best path found
  disk_limit ,   ///< the limit on the bytes on the disk was reached first
- bound_held     ///< the exhaustive search found no path cheaper than
+ bound_held ,   ///< the exhaustive search found no path cheaper than
                 ///< SearchOptions::upper_bound [see AStar]
+ bound_optimal  ///< the search in BoundMode::prove found no path cheaper
+                ///< than SearchOptions::upper_bound, which is therefore
+                ///< the optimal cost; the path is the caller's [see AStar]
+ };
+
+/*--------------------------------------------------------------------------*/
+/// what SearchOptions::upper_bound U means to the searches that take it
+/** In enumerate, U makes the termination exhaustive [see
+ * SearchOptions::tie_gap_abs]. In prove, U is the cost of a path that the
+ * caller holds: every node of \f$ g + h \geq U \f$ is pruned, the
+ * successors of \f$ g \geq U \f$ before their heuristic is computed,
+ * and the search returns either an optimal path among those cheaper than
+ * U or, with no path, Status::bound_optimal. */
+
+enum class BoundMode {
+ enumerate ,    ///< U bounds the exhaustive termination (the default)
+ prove          ///< U is the cost of a known path, to be proven optimal
+                ///< or improved
  };
 
 /*--------------------------------------------------------------------------*/
@@ -298,7 +316,8 @@ struct SearchOptions {
  /// drops only the nodes of \f$ f > B + \epsilon \f$, strictly, and ends
  /// when OPEN has no node of \f$ f \leq B + \epsilon \f$; the search is
  /// exhaustive if one of tie_gap_abs, tie_gap_rel and upper_bound is not
- /// at its default, which gives the termination of the search as it was
+ /// at its default and bound_mode is BoundMode::enumerate, which gives the
+ /// termination of the search as it was
  double tie_gap_abs = 0;
 
  /// the relative part \f$ \epsilon_r \f$ of the tolerance [see
@@ -306,10 +325,22 @@ struct SearchOptions {
  double tie_gap_rel = 0;
 
  /// an upper bound U on the cost of the paths that matter, e.g., that of a
- /// path the caller already has: the exhaustive search returns a path only
- /// if it is cheaper than U, and otherwise ends with Status::bound_held
- /// [see tie_gap_abs]
+ /// path the caller already has: with BoundMode::enumerate the exhaustive
+ /// search returns a path only if it is cheaper than U, and otherwise ends
+ /// with Status::bound_held [see tie_gap_abs]; with BoundMode::prove see
+ /// bound_mode
  double upper_bound = std::numeric_limits< double >::infinity();
+
+ /// the meaning of upper_bound; BoundMode::prove, taken by AStar,
+ /// BatchAStar, HDAStar and FarmAStar, prunes every node of
+ /// \f$ g + h \geq U \f$ (with real costs, of
+ /// \f$ g + h \geq U - \tau \max\{ 1 , | U | \} \f$ [see
+ /// cost_tolerance]), returns an optimal path if one is cheaper than U,
+ /// and otherwise ends with Status::bound_optimal, the path empty and the
+ /// cost and the bound U (rounded up with integer costs); it is not
+ /// exhaustive, and the tie gaps must be 0 [see TieGapLimit]; an infinite
+ /// U prunes nothing
+ BoundMode bound_mode = BoundMode::enumerate;
 
  /// the relative tolerance \f$ \tau \geq 0 \f$ of the comparisons of
  /// real costs: a path of cost g is cheaper than one of cost

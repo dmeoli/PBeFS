@@ -152,7 +152,7 @@ own cores). As in the sequential search, a `Solution`
 holds the status (`solved`, `unsolvable` or `node_limit`), the cost and the
 path, which is rebuilt from the goal through the parent pointers after all the
 workers have returned. It also holds the counters of `SearchStats`
-([`Solution.h:96`][Solution.h:96]). These are the expansions (re-expansions
+([`Solution.h:114`][Solution.h:96]). These are the expansions (re-expansions
 included), the re-expansions, the successors generated, the duplicates, the
 nodes sent to another worker, the batches sent, the nodes stored, the seconds
 of the wall clock, and the expansions and the stored nodes of each worker (in
@@ -1077,7 +1077,11 @@ budget of a `BudgetDomain` (since the next release;
 2.39](02-best-first.md#prop-2-39) and [Corollary
 2.40](02-best-first.md#cor-2-40) prove the termination and the canonical path);
 the rounds of KBFS ([§12.3](12-more-parallel-schemes.md#sec-12-3)) then stay
-the same search at each run.
+the same search at each run. With `bound_mode` set to `BoundMode::prove` the
+incumbent of the master starts just below the upper bound, the cost of a path
+that the caller holds, and the farm returns a cheaper path or the status
+`bound_optimal` ([Proposition 2.41](02-best-first.md#prop-2-41), since the
+next release).
 
 **Algorithm 8.7** (The return of a task, on the master).
 
@@ -1159,7 +1163,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:226`][FarmAStar.h:206]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:238`][FarmAStar.h:206]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -2296,7 +2300,7 @@ and whose bounds do not exceed $C^*$.
 [EPASE.h:846-888]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L846-L888
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L226
+[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L238
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L305-L465
@@ -2326,7 +2330,7 @@ and whose bounds do not exceed $C^*$.
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L96
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
 [SPAStar.h:228]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L228

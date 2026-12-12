@@ -300,7 +300,7 @@ termination theorems of [Chapter 2](02-best-first.md#ch-2).
 ### The counters of a run
 
 In the library, a run is measured by the counters of `SearchStats`
-([`Solution.h:96`][Solution.h:96]), which all the searches fill. They
+([`Solution.h:114`][Solution.h:96]), which all the searches fill. They
 are the expansions (`expanded`, including the `reexpanded` states, i.e.,
 the expansions of a state already expanded with a larger $g$), the
 generated successors (`generated`), those dropped as duplicates with a
@@ -1010,7 +1010,7 @@ option `tolerance` above).
 ### What a search returns
 
 Each graph search returns a `Solution< State , Cost >`
-([`Solution.h:199`][Solution.h:199]), whose fields are those of
+([`Solution.h:217`][Solution.h:199]), whose fields are those of
 Table 1.4, and whose method `solved()` is true if and only if the status
 is `solved`. The values of the enumeration `Status`
 ([`Solution.h:48`][Solution.h:48]) are `solved` (a path was found,
@@ -1020,7 +1020,10 @@ optimal under the conditions on $h$ stated by the search), `unsolvable`
 limit on the bytes written to the disk was reached first, which only the
 external searches of [Chapter 4](04-memory-bounded.md#ch-4) have) and
 `bound_held` (the exhaustive search found no path cheaper than the upper
-bound given, [§2.16](02-best-first.md#sec-2-16); since the next release).
+bound given, [§2.16](02-best-first.md#sec-2-16); since the next release) and
+`bound_optimal` (the search in the proving mode found no path cheaper than
+the upper bound, the cost of a path that the caller holds, which is thus
+optimal, [§2.16](02-best-first.md#sec-2-16); since the next release).
 Then, the
 field `bound` is a lower bound on $C^*$ that the search has proven,
 i.e., the cost when the path is optimal, and less than it for
@@ -1030,7 +1033,7 @@ with their costs, their bounds, the expansions and the time at which
 each was found; both fields are described with those searches in
 [Chapter 6](06-bounded-suboptimal.md#ch-6).
 
-**Table 1.4.** The fields of `Solution` ([`Solution.h:199`][Solution.h:199]):
+**Table 1.4.** The fields of `Solution` ([`Solution.h:217`][Solution.h:199]):
 the name, the type, the meaning and the default of each field;
 `path.front()` is $s_0$ and `path.back()` the goal, and the path is
 empty unless the status is `solved`.
@@ -1045,7 +1048,7 @@ empty unless the status is `solved`.
 | `stats` | `SearchStats` | the counters of [§1.3](#sec-1-3) | all 0 |
 
 Next, the options shared by all the searches are those of `SearchOptions`
-([`Solution.h:240`][Solution.h:234]), in Table 1.5. The first is a limit on the
+([`Solution.h:258`][Solution.h:234]), in Table 1.5. The first is a limit on the
 stored states (per worker, in a parallel search), after which the search stops
 with the status `node_limit`; IDA$^*$, which stores only a path, applies it to
 the expansions instead, and the search on the disk to the states written to its
@@ -1080,7 +1083,7 @@ along edges of the domain, and that its cost, so computed, is the one
 returned.
 
 **Table 1.5.** The fields of `SearchOptions`
-([`Solution.h:240`][Solution.h:234]) and of `ParallelParams`
+([`Solution.h:258`][Solution.h:234]) and of `ParallelParams`
 ([`SearchUtils.h:111`][SearchUtils.h:111]): the name, the type, the
 meaning and the default of each field. In the first two, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
@@ -1168,7 +1171,7 @@ the random draws of the searches that make some (the queues of the MultiQueue
 A$^*$ and of several branch-and-bound schemes), while a work distribution of
 HDA$^*$ takes a separate seed in its constructor. In turn, the options of the
 parallel graph searches are `ParallelOptions`
-([`HDAStar.h:181`][HDAStar.h:172]), which derives from both `SearchOptions` and
+([`HDAStar.h:193`][HDAStar.h:172]), which derives from both `SearchOptions` and
 `ParallelParams` and adds no field; hence, a node limit is per worker (the
 expected number of states is not used by the parallel searches), and the
 searches with further parameters derive their options from it (`PBNFOptions` in
@@ -1564,7 +1567,7 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:172]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L181
+[HDAStar.h:172]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L193
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
@@ -1583,10 +1586,10 @@ returns the cost of A$^*$ on such grids.
 [SearchUtils.h:87]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L87
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L199
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L240
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L217
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L258
 [Solution.h:48]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L48
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L96
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h
 [TraceRecorder.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/TraceRecorder.h

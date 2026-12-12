@@ -727,6 +727,7 @@ using PBeFS_di_unipi_it::SlowDomain;
 using PBeFS_di_unipi_it::SlowEdgeDomain;
 
 // astar/Solution.h
+using PBeFS_di_unipi_it::BoundMode;
 using PBeFS_di_unipi_it::BoundStats;
 using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;

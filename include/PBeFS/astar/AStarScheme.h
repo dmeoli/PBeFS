@@ -120,7 +120,8 @@ enum class AStarFeature {
  dominance ,    ///< the dominance of a DominatingDomain
  worker ,       ///< the index of the worker of a WorkerDomain
  executor ,     ///< an Executor of the caller
- reusable       ///< search() on kept structures [see AStarSchemeSearch]
+ reusable ,     ///< search() on kept structures [see AStarSchemeSearch]
+ prove          ///< SearchOptions::bound_mode BoundMode::prove
  };
 //! [astar-scheme-sig-feature]
 
@@ -134,77 +135,83 @@ inline constexpr std::array< std::string_view , 13 > astar_scheme_names = {
  "multiastar" , "safepbnf" , "psdd" , "bfpsdd" , "pase" , "epase" };
 
 /// the names of the features, in the order of AStarFeature
-inline constexpr std::array< std::string_view , 8 > astar_feature_names = {
+inline constexpr std::array< std::string_view , 9 > astar_feature_names = {
  "ordered" , "exhaustive" , "generation" , "budget" , "dominance" ,
- "worker" , "executor" , "reusable" };
+ "worker" , "executor" , "reusable" , "prove" };
 
 namespace detail {
 
  /// the bit of the feature f
- [[nodiscard]] constexpr std::uint8_t astar_bit( AStarFeature f ) noexcept {
-  return( std::uint8_t( 1u << unsigned( f ) ) );
+ [[nodiscard]] constexpr std::uint16_t astar_bit( AStarFeature f )
+  noexcept {
+  return( std::uint16_t( 1u << unsigned( f ) ) );
   }
 
  /// the features of the schemes, in the order of AStarScheme
- inline constexpr std::array< std::uint8_t , 13 > astar_scheme_features = {
+ inline constexpr std::array< std::uint16_t , 13 > astar_scheme_features = {
   // astar
-  std::uint8_t( astar_bit( AStarFeature::ordered ) |
-                astar_bit( AStarFeature::exhaustive ) |
-                astar_bit( AStarFeature::generation ) |
-                astar_bit( AStarFeature::budget ) |
-                astar_bit( AStarFeature::dominance ) |
-                astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::reusable ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::ordered ) |
+                 astar_bit( AStarFeature::exhaustive ) |
+                 astar_bit( AStarFeature::generation ) |
+                 astar_bit( AStarFeature::budget ) |
+                 astar_bit( AStarFeature::dominance ) |
+                 astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::reusable ) |
+                 astar_bit( AStarFeature::prove ) ) ,
   // batch
-  std::uint8_t( astar_bit( AStarFeature::ordered ) |
-                astar_bit( AStarFeature::exhaustive ) |
-                astar_bit( AStarFeature::generation ) |
-                astar_bit( AStarFeature::budget ) |
-                astar_bit( AStarFeature::dominance ) |
-                astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) |
-                astar_bit( AStarFeature::reusable ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::ordered ) |
+                 astar_bit( AStarFeature::exhaustive ) |
+                 astar_bit( AStarFeature::generation ) |
+                 astar_bit( AStarFeature::budget ) |
+                 astar_bit( AStarFeature::dominance ) |
+                 astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) |
+                 astar_bit( AStarFeature::reusable ) |
+                 astar_bit( AStarFeature::prove ) ) ,
   // hda
-  std::uint8_t( astar_bit( AStarFeature::ordered ) |
-                astar_bit( AStarFeature::exhaustive ) |
-                astar_bit( AStarFeature::generation ) |
-                astar_bit( AStarFeature::budget ) |
-                astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::ordered ) |
+                 astar_bit( AStarFeature::exhaustive ) |
+                 astar_bit( AStarFeature::generation ) |
+                 astar_bit( AStarFeature::budget ) |
+                 astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) |
+                 astar_bit( AStarFeature::prove ) ) ,
   // farm
-  std::uint8_t( astar_bit( AStarFeature::ordered ) |
-                astar_bit( AStarFeature::exhaustive ) |
-                astar_bit( AStarFeature::generation ) |
-                astar_bit( AStarFeature::budget ) |
-                astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::ordered ) |
+                 astar_bit( AStarFeature::exhaustive ) |
+                 astar_bit( AStarFeature::generation ) |
+                 astar_bit( AStarFeature::budget ) |
+                 astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) |
+                 astar_bit( AStarFeature::prove ) ) ,
   // kbfs
-  std::uint8_t( astar_bit( AStarFeature::ordered ) |
-                astar_bit( AStarFeature::exhaustive ) |
-                astar_bit( AStarFeature::generation ) |
-                astar_bit( AStarFeature::budget ) |
-                astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::ordered ) |
+                 astar_bit( AStarFeature::exhaustive ) |
+                 astar_bit( AStarFeature::generation ) |
+                 astar_bit( AStarFeature::budget ) |
+                 astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) |
+                 astar_bit( AStarFeature::prove ) ) ,
   // spastar
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // mqastar
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // multiastar
   astar_bit( AStarFeature::executor ) ,
   // safepbnf
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // psdd
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // bfpsdd
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // pase
-  std::uint8_t( astar_bit( AStarFeature::worker ) |
-                astar_bit( AStarFeature::executor ) ) ,
+  std::uint16_t( astar_bit( AStarFeature::worker ) |
+                 astar_bit( AStarFeature::executor ) ) ,
   // epase
   astar_bit( AStarFeature::executor ) };
 
@@ -251,7 +258,8 @@ namespace detail {
 /// dominated states and passes the index of the worker
 /// [see BudgetDomain, DominatingDomain and WorkerDomain]; executor, that
 /// it runs on an Executor of the caller; reusable, that
-/// AStarSchemeSearch::search() runs it on the structures of the last one
+/// AStarSchemeSearch::search() runs it on the structures of the last one;
+/// prove, that it takes SearchOptions::bound_mode BoundMode::prove
 
 [[nodiscard]] constexpr bool astar_scheme_supports( AStarScheme s ,
                                                     AStarFeature f ) {
@@ -312,6 +320,9 @@ namespace detail {
   if( TieGapLimit< double >( o , who ).on() &&
       ! astar_scheme_supports( s , AStarFeature::exhaustive ) )
    refuse( AStarFeature::exhaustive );
+  if( ( o.bound_mode == BoundMode::prove ) &&
+      ! astar_scheme_supports( s , AStarFeature::prove ) )
+   refuse( AStarFeature::prove );
   if( ex && ! astar_scheme_supports( s , AStarFeature::executor ) )
    refuse( AStarFeature::executor );
   if( ! astar_scheme_runs_on< D >( s ) )
@@ -360,9 +371,10 @@ namespace detail {
  * Executor of the threads they run, for the search. \p ex, if given, must
  * outlive the search and have at least the threads that the scheme runs.
  * Throws std::invalid_argument, naming the scheme and the feature, if the
- * options ask for the exhaustive termination or \p ex is given to a scheme
- * that does not take it [see astar_scheme_supports()], and if the scheme
- * does not run on D [see astar_scheme_runs_on()]; the concepts of the
+ * options ask for the exhaustive termination or BoundMode::prove, or
+ * \p ex is given, to a scheme that does not take it [see
+ * astar_scheme_supports()], and if the scheme does not run on D [see
+ * astar_scheme_runs_on()]; the concepts of the
  * Domain that a scheme does not use are not refused, since a Domain may
  * serve several schemes, and astar_scheme_supports() tells which ones it
  * uses. */

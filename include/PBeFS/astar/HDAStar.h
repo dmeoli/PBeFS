@@ -113,6 +113,18 @@
  * then compared with the g of the goal recorded before, kept apart from
  * \f$ z \f$ under the lock of the goal.
  *
+ * With SearchOptions::bound_mode set to BoundMode::prove and a finite
+ * upper bound U [see AStar], the incumbent starts at U', the least cost
+ * cut [see TieGapLimit::cuts()], so that lines 6, 12 and 20 prune every
+ * node of \f$ f \geq U' \f$ (on a DeferredDomain, the successors of
+ * \f$ g \geq U' \f$ before their owner computes their heuristic), a
+ * BudgetDomain gets the budget \f$ L - g( u ) \f$ of
+ * \f$ L = \min\{ U , z \} \f$, and the search ends
+ * with Status::bound_optimal, no path and the cost U if no goal cheaper
+ * than U is selected; the weight must be 1. Whatever the order of the
+ * expansions, the outcome (an optimal path cheaper than U, or U proven
+ * optimal) is the same at every run.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -396,8 +408,8 @@ class HDAStar {
 
  /// constructor, taking the Domain and the distribution (which must
  /// outlive the HDAStar); throws std::invalid_argument if the options ask
- /// for the exhaustive termination with a weight other than 1 [see
- /// TieGapLimit]
+ /// for the exhaustive termination or BoundMode::prove with a weight other
+ /// than 1 [see TieGapLimit]
 
  HDAStar( const D & domain , const Dist & dist ,
           const HDAOptions & options = {} )
@@ -407,6 +419,9 @@ class HDAStar {
   if( f_lim.on() && ! f_w.unit() )
    throw( std::invalid_argument( "HDAStar: the exhaustive search takes "
                                  "the weight 1" ) );
+  if( ( options.bound_mode == BoundMode::prove ) && ! f_w.unit() )
+   throw( std::invalid_argument( "HDAStar: the prove mode takes the "
+                                 "weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -431,6 +446,8 @@ class HDAStar {
   Observer & obs = f_obs.get( "HDAStar" );
   obs.on_start( p );
   Shared sh( p , f_options.sync_send ? 1 : f_options.batch , clock );
+  if( f_lim.proving() )               // BoundMode::prove: z starts at U'
+   sh.incumbent.store( f_lim.cut_cost() , std::memory_order_relaxed );
 
   // the root, which its owner inserts before the first expansion
   const State s0 = f_domain.initial_state();
@@ -501,6 +518,10 @@ class HDAStar {
   else
    finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 , f_w ,
                     f_domain , path );
+  if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
+   sol.status = Status::bound_optimal;
+   sol.cost = sol.bound = f_lim.bound_cost();
+   }
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -979,9 +1000,10 @@ class HDAStar {
     if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
                   BudgetDomain< D > )
      for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
-                     f_exh ? limit().budget( gs )
-                           : SuccessorBudget< Cost >{
-                              infinite_cost< Cost >() } , each );
+                     ( f_exh || f_a.f_lim.proving() )
+                     ? limit().budget( gs )
+                     : SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
+                     each );
     else
      for_each_child( f_a.f_domain , s , h , op , each );
    // the successors kept, whose slots are now prefetched

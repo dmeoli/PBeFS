@@ -11,7 +11,8 @@
  * search-reuse, the searches of AStar and BatchAStar repeated on the
  * structures that the object keeps [see AStar::search()], against new
  * objects; the case astar-scheme, the searches chosen by their scheme and
- * the table of their features against what they do [see AStarScheme.h].
+ * the table of their features against what they do [see AStarScheme.h],
+ * BoundMode::prove included.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -1465,6 +1466,43 @@ void test_astar_scheme( const std::string & )
     check( ( m.find( name( s ) ) != std::string::npos ) &&
            ( m.find( "exhaustive" ) != std::string::npos ) ,
            "the exhaustive termination refused: " + m );
+    }
+
+   // prove: U = C* proven optimal, the nodes of f < C* expanded and no
+   // other, and the optimal path below U = C* + 1
+   if( has( s , AStarFeature::prove ) )
+    for( int u : { opt , opt + 1 } ) {
+     ParallelOptions o;
+     o.threads = 4;
+     o.batch = 4;
+     o.upper_bound = u;
+     o.bound_mode = BoundMode::prove;
+     const Net dp( 6 , 8 , seed );
+     const auto r = run_astar_scheme( s , dp , o );
+     std::uint64_t wrong = 0;
+     for( std::uint32_t t = 0 ; t + 1 < g.size() ; ++t )
+      if( dp.expanded( t ) ? ( g[ t ] + dp.heuristic( t ) >= u )
+                           : ( ( u == opt ) &&
+                               ( g[ t ] + dp.heuristic( t ) < u ) ) )
+       ++wrong;
+     const std::string e = ", U = C* " + std::to_string( u - opt ) + ", " +
+                           who;
+     check( ( wrong == 0 ) &&
+            ( u == opt ? ( r.status == Status::bound_optimal ) &&
+                         r.path.empty() && ( r.cost == opt )
+                       : r.solved() && ( r.cost == opt ) ) ,
+            "prove, " + std::to_string( wrong ) + " nodes expanded "
+            "against f < U" + e );
+     }
+   else {
+    ParallelOptions o;
+    o.bound_mode = BoundMode::prove;
+    o.upper_bound = opt;
+    const std::string m = refusal( [ & ] {
+     ( void ) run_astar_scheme( s , d , o ); } );
+    check( ( m.find( name( s ) ) != std::string::npos ) &&
+           ( m.find( "prove" ) != std::string::npos ) ,
+           "the prove mode refused: " + m );
     }
 
    // the goal at generation: z lowered by the goals generated, in the

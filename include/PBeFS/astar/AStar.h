@@ -102,6 +102,26 @@
  * heuristic z is then \f$ C^* \f$ whenever a goal is found, since the
  * nodes of an optimal path have \f$ f \leq C^* \leq L \f$.
  *
+ * With SearchOptions::bound_mode set to BoundMode::prove and a finite
+ * upper bound U, the cost of a path that the caller holds, the search is
+ * not exhaustive: the root is not pushed if \f$ h( s_0 ) \geq U \f$, a
+ * successor of \f$ g' \geq U \f$ or \f$ g' + h( v ) \geq U \f$ is
+ * dropped at line 11 before it is looked up in CLOSED (on a
+ * DeferredDomain, the one of \f$ g' \geq U \f$ before its heuristic is
+ * computed, and the other one is stored but not pushed), a lazy node whose
+ * heuristic computed at its selection gives \f$ g + h \geq U \f$ is not
+ * pushed again, and line 17 returns Status::bound_optimal, with no path
+ * and the cost U, instead of unsolvable. A goal selected is cheaper than
+ * U and, h being admissible, optimal: the search is A* on the graph of
+ * the nodes of \f$ f < U \f$, and if it ends with no goal no path is
+ * cheaper than U, since a node of a path of cost \f$ C < U \f$ with its
+ * g at most that along the path would have \f$ f \leq C < U \f$ and stay
+ * in OPEN. The test \f$ \geq U \f$ uses the slack of the real costs
+ * [see TieGapLimit::cuts()] and h, not the key \f$ g + w h \f$, so that
+ * with a weight \f$ w > 1 \f$ the path found costs at most
+ * \f$ \min\{ w C^* , U \} \f$, the reopening staying that of every
+ * cheaper path (duplicate dropping is refused).
+ *
  * On an OrderedDomain, line 14 is followed by "else if g' = g(v) and
  * order(u) < order(parent(v)) then parent(v) ← u", which does not reopen
  * v; among the goals of the same g the one of the smaller order is
@@ -247,15 +267,23 @@ using nblock_open_t = std::conditional_t<
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS TieGapLimit ----------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the limit \f$ L = B + \epsilon \f$ of the exhaustive termination
+/// the limit \f$ L = B + \epsilon \f$ of the exhaustive termination, and
+/// the cut of BoundMode::prove
 /** With the options of SearchOptions::tie_gap_abs, \f$ B = \min\{ U , z
  * \} \f$ and \f$ \epsilon = \epsilon_a + \epsilon_r | B | \f$, computed
  * again whenever z improves [see set_incumbent()]; L is infinite while B
  * is. on() tells whether the search is exhaustive, i.e., whether one of
- * the three options is not at its default. The constructor throws
- * std::invalid_argument for a negative or NaN tie gap or a NaN bound, and
- * for a negative or NaN SearchOptions::cost_tolerance, the slack of the
- * real costs of the budget. */
+ * the three options is not at its default and SearchOptions::bound_mode
+ * is BoundMode::enumerate. With BoundMode::prove the search is not
+ * exhaustive, and proving() tells whether U is finite: a node is then cut
+ * if \f$ g + h \geq U' \f$ [see cuts()], U' being U rounded up with
+ * integer costs and \f$ U - \tau \max\{ 1 , | U | \} \f$ with real
+ * ones, \f$ \tau \f$ being SearchOptions::cost_tolerance, so that a cost
+ * not cheaper than U [see cheaper()] is cut; the budget is that of
+ * \f$ L = U \f$. The constructor throws std::invalid_argument for a
+ * negative or NaN tie gap or a NaN bound, for a negative or NaN
+ * SearchOptions::cost_tolerance, the slack of the real costs of the
+ * budget, and for a tie gap other than 0 with BoundMode::prove. */
 
 template< class Cost >
 class TieGapLimit {
@@ -277,9 +305,15 @@ class TieGapLimit {
   if( ! ( f_tol >= 0 ) )
    throw( std::invalid_argument( std::string( who ) + ": the cost "
                                  "tolerance must be at least 0" ) );
-  f_on = ( f_abs != 0 ) || ( f_rel != 0 ) ||
-         ( f_u != std::numeric_limits< double >::infinity() );
+  f_prove = o.bound_mode == BoundMode::prove;
+  if( f_prove && ( ( f_abs != 0 ) || ( f_rel != 0 ) ) )
+   throw( std::invalid_argument( std::string( who ) + ": the prove mode "
+                                 "takes no tie gap" ) );
+  f_on = ( ! f_prove ) &&
+         ( ( f_abs != 0 ) || ( f_rel != 0 ) ||
+           ( f_u != std::numeric_limits< double >::infinity() ) );
   update();
+  set_cut();
   }
 
 /*---------------------- METHODS FOR READING THE DATA ----------------------*/
@@ -333,6 +367,25 @@ class TieGapLimit {
  /// L as a cost: the largest cost not above L with integer costs
  [[nodiscard]] Cost limit_cost( void ) const noexcept { return( f_lc ); }
 
+ /// true if the mode is BoundMode::prove and U is finite
+ [[nodiscard]] bool proving( void ) const noexcept { return( f_cut_on ); }
+
+ /// U', the least cost cut in BoundMode::prove [see cuts()]; infinite
+ /// unless proving()
+ [[nodiscard]] Cost cut_cost( void ) const noexcept { return( f_cut ); }
+
+ /// U as a cost, rounded up with integer costs: the cost and the bound of
+ /// Status::bound_optimal
+ [[nodiscard]] Cost bound_cost( void ) const noexcept { return( f_uc ); }
+
+ /// true if proving() and a node of cost g and heuristic h is cut:
+ /// \f$ g + h \geq U' \f$, h infinite included
+ [[nodiscard]] bool cuts( Cost g , Cost h ) const noexcept {
+  if( ( ! f_cut_on ) || ( g >= f_cut ) || ( h >= f_cut ) )
+   return( f_cut_on );
+  return( h >= Cost( f_cut - g ) );
+  }
+
 /*------------------------- METHODS FOR CHANGING --------------------------*/
 
  /// z, the cost of the best goal found so far, set to z
@@ -379,6 +432,26 @@ class TieGapLimit {
    }
   }
 
+ /// U' and U as costs, for BoundMode::prove
+ void set_cut( void ) {
+  if( ! ( f_prove &&
+          ( f_u < std::numeric_limits< double >::infinity() ) ) )
+   return;
+  if constexpr( std::is_floating_point_v< Cost > ) {
+   f_uc = Cost( f_u );
+   f_cut = Cost( f_u - cost_slack( f_u , f_tol ) );
+   }
+  else {
+   const double cu = std::ceil( f_u );
+   if( cu > double( std::numeric_limits< Cost >::max() ) )
+    return;                         // no cost reaches U: nothing is cut
+   f_uc = cu < double( std::numeric_limits< Cost >::lowest() )
+          ? std::numeric_limits< Cost >::lowest() : Cost( cu );
+   f_cut = f_uc;
+   }
+  f_cut_on = true;
+  }
+
  double f_abs;                      ///< the absolute tie gap
  double f_rel;                      ///< the relative tie gap
  double f_u;                        ///< the upper bound U
@@ -389,6 +462,10 @@ class TieGapLimit {
  bool f_on = false;                 ///< whether the search is exhaustive
  bool f_finite = false;             ///< whether L is finite
  bool f_none = false;               ///< whether no cost is within L
+ bool f_prove = false;              ///< whether the mode is prove
+ bool f_cut_on = false;             ///< whether U' cuts
+ Cost f_cut = infinite_cost< Cost >();  ///< U'
+ Cost f_uc = infinite_cost< Cost >();   ///< U as a cost
 
  };  // end( class( TieGapLimit ) )
 
@@ -667,7 +744,8 @@ class AStar {
 
  /// throws std::invalid_argument if the options o, of the weight w, ask
  /// for the anytime search, for the exhaustive one with a weight other
- /// than 1, or for a tie gap or a tolerance that TieGapLimit refuses
+ /// than 1, for BoundMode::prove with duplicate dropping, or for a tie
+ /// gap or a tolerance that TieGapLimit refuses
  static void validate( const Weight< Cost > & w , const SearchOptions & o ) {
   if( w.anytime() )
    throw( std::invalid_argument( "AStar: the anytime search is "
@@ -675,6 +753,11 @@ class AStar {
   if( TieGapLimit< Cost >( o , "AStar" ).on() && ! w.unit() )
    throw( std::invalid_argument( "AStar: the exhaustive search takes the "
                                  "weight 1" ) );
+  if( ( o.bound_mode == BoundMode::prove ) && ! w.unit() &&
+      o.drop_duplicates )
+   throw( std::invalid_argument( "AStar: the prove mode reopens every "
+                                 "cheaper path, with no duplicate "
+                                 "dropping" ) );
   }
 
  /// the search on the structures wk, empty
@@ -714,16 +797,18 @@ class AStar {
    *n = make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr );
    return( n );
    } ).first;
-  if( h0 == infinite_cost< Cost >() )
-   root->closed = true;           // a dead end, kept closed
-  else {
-   detail::push_open( open , dom , root , Cost( root->g ) ,
-                      w.key( root->g , root->h ) );
-   obs.on_open_push( 0 , open.size() );
-   }
-  NodeT * best = nullptr;                  // the incumbent goal, if any
   TieGapLimit< Cost > lim( f_options , "AStar" );
   const bool exh = lim.on();               // the exhaustive termination
+  const bool prv = lim.proving();          // the cut of BoundMode::prove
+  if( h0 == infinite_cost< Cost >() )
+   root->closed = true;           // a dead end, kept closed
+  else
+   if( ! ( prv && lim.cuts( Cost( 0 ) , h0 ) ) ) {
+    detail::push_open( open , dom , root , Cost( root->g ) ,
+                       w.key( root->g , root->h ) );
+    obs.on_open_push( 0 , open.size() );
+    }
+  NodeT * best = nullptr;                  // the incumbent goal, if any
   const double tol = f_options.cost_tolerance;  // of the real costs
   NodeT * zgoal = nullptr;                 // its best goal, if any
   // z, kept apart from the g of zgoal, which a cheaper path to the same
@@ -794,6 +879,8 @@ class AStar {
       }
      if( h > n->h ) {
       store_h( *n , h );
+      if( prv && lim.cuts( Cost( n->g ) , h ) )
+       continue;         // stored, pushed if reached by a cheaper path
       detail::push_open( open , dom , n , Cost( n->g ) , w.key( n->g , h ) );
       obs.on_open_push( 0 , open.size() );
       continue;
@@ -861,6 +948,10 @@ class AStar {
       continue;           // a dead end, generated but not stored
     const Cost g = n->g + k.c;
     Cost h = k.h;
+    // the cut of BoundMode::prove before the lookup: g alone on a
+    // DeferredDomain, whose h is not yet known
+    if( prv && lim.cuts( g , DeferredDomain< D > ? Cost( 0 ) : h ) )
+     continue;
     auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
      if constexpr( DeferredDomain< D > ) {
       if( f_options.lazy_heuristic ) {
@@ -892,8 +983,10 @@ class AStar {
      }
     obs.on_generate( 0 , k.s , & n->state , g , h );
     // with the exhaustive termination, a node beyond L is stored but not
-    // pushed, and pushed if a cheaper path brings it within L
-    const bool out = exh && lim.template beyond< Open >( w.key( g , h ) );
+    // pushed, and pushed if a cheaper path brings it within L; the same
+    // for a node cut by BoundMode::prove on a DeferredDomain
+    const bool out = exh ? lim.template beyond< Open >( w.key( g , h ) )
+                         : ( prv && lim.cuts( g , h ) );
     if( fresh ) {
      if( ! out ) {
       detail::push_open( open , dom , m , g , w.key( g , h ) );
@@ -931,7 +1024,7 @@ class AStar {
        }
       }
      else
-      if( ( ( ! best ) || ( m->g < best->g ) ) &&
+      if( ( ! out ) && ( ( ! best ) || ( m->g < best->g ) ) &&
           dom.is_goal( k.s ) ) {
        best = m;
        ++st.goals_generated;
@@ -965,6 +1058,11 @@ class AStar {
      sol.status = Status::bound_held;
      sol.bound = zgoal ? Cost( zgoal->g ) : lim.limit_cost();
      }
+   }
+  // BoundMode::prove: no path cheaper than U, which is then optimal
+  if( prv && ( sol.status == Status::unsolvable ) ) {
+   sol.status = Status::bound_optimal;
+   sol.cost = sol.bound = lim.bound_cost();
    }
 
   st.stored = pool.size();

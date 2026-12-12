@@ -72,6 +72,14 @@
  * is the same search at every run. The test of line 5 stays exact, since
  * with no task out no worker changes \f$ z \f$.
  *
+ * With SearchOptions::bound_mode set to BoundMode::prove and a finite
+ * upper bound U [see AStar], the incumbent of the master starts at U', the
+ * least cost cut [see TieGapLimit::cuts()], so that lines 5, 8, 10 and 12
+ * prune every node of \f$ f \geq U' \f$, a BudgetDomain gets the budget
+ * \f$ U - g( u ) \f$, and the search ends with Status::bound_optimal, no
+ * path and the cost U if no goal cheaper than U is selected; the weight
+ * must be 1.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -202,7 +210,8 @@ class FarmAStar {
  /// constructor, taking the Domain (which must outlive the FarmAStar);
  /// threads is the number of workers, batch the nodes per task; throws
  /// std::invalid_argument if the options ask for the exhaustive
- /// termination with a weight other than 1 [see TieGapLimit]
+ /// termination or BoundMode::prove with a weight other than 1 [see
+ /// TieGapLimit]
 
  explicit FarmAStar( const D & domain , const FarmOptions & options = {} )
   : f_domain( domain ) , f_options( options ) , f_w( domain , options ) ,
@@ -211,6 +220,9 @@ class FarmAStar {
   if( f_lim.on() && ! f_w.unit() )
    throw( std::invalid_argument( "FarmAStar: the exhaustive search takes "
                                  "the weight 1" ) );
+  if( ( options.bound_mode == BoundMode::prove ) && ! f_w.unit() )
+   throw( std::invalid_argument( "FarmAStar: the prove mode takes the "
+                                 "weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -276,6 +288,10 @@ class FarmAStar {
   else
    finish_solution( sol , master.f_goal , master.f_limit_hit ,
                     master.f_h0 , f_w , f_domain );
+  if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
+   sol.status = Status::bound_optimal;
+   sol.cost = sol.bound = f_lim.bound_cost();
+   }
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -582,7 +598,9 @@ class FarmAStar {
   std::unordered_set< const NodeT * > f_flight;
   std::vector< NodeT * > v_deferred;
   unsigned f_out = 0;                           // tasks at the workers
-  Cost f_incumbent = infinite_cost< Cost >();   // the best cost found
+  // the best cost found, U' at the start with BoundMode::prove
+  Cost f_incumbent = f_a.f_lim.proving() ? f_a.f_lim.cut_cost()
+                                         : infinite_cost< Cost >();
   NodeT * f_goal = nullptr;                     // the best goal found
   bool f_limit_hit = false;                     // the node limit is hit
   bool f_exh = f_a.f_lim.on();                  // the search is exhaustive

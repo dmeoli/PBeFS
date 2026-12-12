@@ -277,9 +277,9 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:523`][AStar.h:458]) is
+The class template `AStar< D , Open >` ([`AStar.h:600`][AStar.h:458]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:240`][Solution.h:234]. The two options that
+`SearchOptions` of [`Solution.h:258`][Solution.h:234]. The two options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -290,8 +290,9 @@ those of [Chapter 6](06-bounded-suboptimal.md#ch-6), `goal_at_generation`
 is that of [§2.11](02-best-first.md#sec-2-11), and `tie_gap_abs`,
 `tie_gap_rel` and `upper_bound`, which make the termination exhaustive (since
 the next release), are those of [§2.16](02-best-first.md#sec-2-16), with the
-status `bound_held`. Then `solve()` runs the search
-and returns a `Solution` ([`Solution.h:199`][Solution.h:199]), i.e., the
+status `bound_held`, as is `bound_mode`, whose proving mode ends with the
+status `bound_optimal` (since the next release). Then `solve()` runs the search
+and returns a `Solution` ([`Solution.h:217`][Solution.h:199]), i.e., the
 `Status` (`solved`, `unsolvable` or `node_limit`), the `cost` of the path, the
 `path` itself as the sequence of its states from $s_0$ to the goal (empty
 unless the status is `solved`), and the counters `stats` of
@@ -307,7 +308,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:1012`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:1110`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -423,7 +424,7 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:591`][AStar.h:497]) with all
+also give the loop of `AStar::solve()` ([`AStar.h:668`][AStar.h:497]) with all
 of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -979,7 +980,7 @@ path.](../figures/best-first-pruning.svg){#fig-2-8}
 ## 2.10 The cost of a search and its counters {#sec-2-10}
 
 We read what a search did in the `SearchStats` of its `Solution`
-([`Solution.h:96`][Solution.h:96]). For `AStar` the counters are the following,
+([`Solution.h:114`][Solution.h:96]). For `AStar` the counters are the following,
 each written by the lines of Algorithm 2.3 given in parentheses.
 
 * `expanded`, the expansions, the reexpansions included (line 7; an
@@ -2349,7 +2350,10 @@ on by an option or by a concept that the domain models ([`Domain.h`][Domain.h]):
 (iii) the budget of the expansion of a `BudgetDomain`; (iv) the dominance of a
 `DominatingDomain`; and (v) the index of the worker of a `WorkerDomain`, by
 which `BatchAStar` runs the expansions of a batch on the threads of an
-`Executor` of ADS. With the default options and a domain that models none of
+`Executor` of ADS. A sixth one, the proving mode of the option `bound_mode`,
+in which $U$ is the cost of a path that the caller holds and the search either
+improves it or proves it optimal, is described with the parallel searches
+below. With the default options and a domain that models none of
 the concepts both searches are those of [§2.3](02-best-first.md#sec-2-3) and
 [§6.7](06-bounded-suboptimal.md#sec-6-7), expansion by expansion. The interface
 is the following, where each concept is a requirement that the domain may meet
@@ -2361,6 +2365,7 @@ struct SearchOptions {
   double tie_gap_abs = 0;       // the absolute tolerance
   double tie_gap_rel = 0;       // the relative tolerance
   double upper_bound = inf;     // U
+  BoundMode bound_mode = BoundMode::enumerate;  // or BoundMode::prove
   };
 template< class Cost > struct SuccessorBudget { Cost value; };
 struct WorkerIndex { std::size_t value = 0; };
@@ -2721,6 +2726,97 @@ and `EPASE` (at their default options) return a path of cost $C^*$, possibly a
 different one at each run, with counters that may change from run to run, and
 they do not take the exhaustive termination.
 
+### The proving mode
+
+A caller that already holds a path of cost $U$, e.g., one found by a greedy
+search (see the portfolio below), needs from an optimal search either a
+cheaper path or the proof that there is none, and nothing of the last layer of
+$f = U$, which the exhaustive termination expands. Since the next release, the
+option `bound_mode` of `SearchOptions` set to `BoundMode::prove` (the default,
+`BoundMode::enumerate`, is the exhaustive termination above) gives
+`upper_bound` this meaning, and `AStar`, `BatchAStar`, `HDAStar` and
+`FarmAStar` then prune every node whose $f$ reaches $U$. A value $x$ reaches
+$U$ when it is not cheaper than $U$ in the sense of
+[§2.8](02-best-first.md#sec-2-8), i.e., when $x \ge U'$, with $U' = U - \tau
+\max\{1, |U|\}$ for real costs, $\tau$ being `cost_tolerance`, and $U' =
+\lceil U \rceil$ for integer ones (`TieGapLimit::cuts()` in
+[`AStar.h`][AStar.h]). The search is not exhaustive, and the tie gaps, which
+belong to the exhaustive termination, are refused (the constructors throw
+`std::invalid_argument`); an infinite $U$ prunes nothing, and the search is
+then that of the default options, counters included. Algorithm 2.2 changes as
+follows.
+
+**Algorithm 2.9** (A$^*$ in the proving mode).
+
+```text
+ 3  OPEN ← {(f(s₀), g(s₀), s₀)} only if h(s₀) < U'
+11     if g' ≥ U', or h(v) is known and g' + h(v) ≥ U', then continue
+13,16  push (g' + h(v), g', v) in OPEN only if g' + h(v) < U'
+17  if U < ∞ then return "bound optimal", of cost U;  return unsolvable
+```
+
+Line 11 drops a successor before it is looked up in CLOSED, so that it takes
+no memory. On a `DeferredDomain` the test of $g'$ alone comes before $h(v)$ is
+computed, and a node of $g' + h(v) \ge U'$ is stored without its entry (and
+pushed if a cheaper path brings it below $U'$), as is, with the lazy A$^*$ of
+[§2.3](02-best-first.md#sec-2-3), a node whose heuristic computed at its
+selection gives $f \ge U'$; hence, no heuristic is computed for a state of $g
+\ge U'$. A goal selected ends the search as in Algorithm 2.2, and its path is
+cheaper than $U'$; with no goal, line 17 returns the status `bound_optimal`,
+an empty path (the caller has its own) and `cost` and `bound` equal to $U$,
+rounded up with integer costs. In `HDAStar` and `FarmAStar` the incumbent $z$
+starts at $U'$ instead of $\infty$, so that their tests $f < z$ (Algorithm 9.1
+and Algorithm 8.6) are those of lines 13 and 16, and `BatchAStar` starts with
+$z = U'$ at line 2 of its algorithm, dropping at line 8 the successors of $g'
+\ge U'$; a `BudgetDomain` receives the budget $L - g(u)$ of $L = \min\{U,
+z\}$. `AStar` takes a weight $w > 1$ as well: it prunes by $g + h$ and orders
+OPEN by $g + wh$, so that its path is cheaper than $U'$ and costs at most
+$wC^*$, and it refuses the duplicate dropping, since a closed node that is not
+reopened may hide a path cheaper than $U'$; the other three take the weight 1
+only.
+
+<a id="prop-2-41"></a>**Proposition 2.41** (The proving mode). Let $h$ be
+admissible, let $U$ be finite, and let `AStar` (with the weight 1),
+`BatchAStar`, `HDAStar` or `FarmAStar` in the proving mode end without the
+node limit. (i) If it returns a path, the path is optimal and $C^* < U'$.
+(ii) If it returns `bound_optimal`, then $C^* \ge U'$, so that a path of cost
+$U$ is optimal up to the slack of the real costs. (iii) No node $v$ of
+$g^*(v) + h(v) \ge U'$ is expanded, and if $h$ is consistent every node $v$
+of $g^*(v) + h(v) < \min\{U', C^*\}$ is expanded.
+
+*Proof.* Let $P$ be a path from $s_0$ to a goal of cost $C < U'$. As long as
+the search runs and no goal of $P$ is selected, OPEN (of some worker, or a
+message in transit, in the parallel searches) holds a node $v$ of $P$ whose
+$g(v)$ is not above the cost $g_P(v)$ of the prefix of $P$ up to $v$
+([Lemma 2.7](02-best-first.md#lem-2-7)), and $g(v) + h(v) \le g_P(v) +
+h^*(v) \le C < U'$ since $h$ is admissible; hence, neither line 11 nor lines
+13 and 16 withhold its entry, and the search cannot end with its OPEN lists
+empty, which is (ii) by contraposition. For (i), a goal $t$ is selected only
+with $g(t) = f(t) < U'$, and if a path cheaper than $U'$ exists the argument
+above, applied to an optimal path, gives a node of key at most $C^*$ in OPEN
+whenever a goal is selected, whence $g(t) \le C^*$ in `AStar` as in the proof
+of [Theorem 2.9](02-best-first.md#thm-2-9), and in the other three by their
+stopping criterion ([Theorem 8.6](08-shared-memory.md#thm-8-6)), whose proof
+uses only that every entry pruned or left in OPEN has $f \ge z$, which holds
+with the initial value $z = U'$. For (iii), a
+node is expanded only with $g + h < U'$ and $g \ge g^*$, and with a consistent
+$h$ the nodes of a path of least cost to $v$ have $g^* + h \le g^*(v) + h(v) <
+U'$, so that the argument of (i) of [Proposition 2.36](#prop-2-36) holds with
+$U'$ in place of $L$ for as long as no goal is selected, i.e., for every $v$
+of $g^*(v) + h(v) < C^*$. $\square$
+
+We remark that `bound_optimal` says only that no path is cheaper than $U$; the
+search does not see the path of the caller, and a $U$ below $C^*$ is reported
+in the same way, which is why the status leaves the path empty. With a
+consistent $h$ the proving mode therefore expands exactly the nodes of $f <
+U'$ when $U \le C^*$, i.e., at most the nodes of $f < C^*$, which every A$^*$
+expands, and none of the last layer
+$f = C^*$, which on the planning tasks of [Chapter 16](16-planning.md#ch-16)
+may hold most of the expansions; if $h(s_0) \ge U'$ the search expands nothing.
+The parallel searches keep their guarantees: the path or the status is the
+same at every run, and `BatchAStar` makes the search without the executor for
+every $p$.
+
 ### The searches by name
 
 The optimal best-first searches of a `Domain` can be chosen at run time by a
@@ -2750,26 +2846,27 @@ scheme takes the options `tie_gap_abs`, `tie_gap_rel` and `upper_bound`,
 with `goal_at_generation` (see the parallel searches above),
 *budget*, *dominance* and *worker* that it passes the budget, drops the
 dominated states and passes the index of the worker, *executor* that it runs on
-an `Executor` of the caller, and *reusable* that its repeated searches run on
-the structures that it keeps (`AStar::search()`). The constexpr function
+an `Executor` of the caller, *reusable* that its repeated searches run on
+the structures that it keeps (`AStar::search()`), and *prove* that it takes
+the proving mode (since the next release). The constexpr function
 `astar_scheme_supports( s , f )` reads the following table, in which the
 mark is that of a feature that the scheme takes.
 
-| scheme | class | ordered | exhaustive | generation | budget | dominance | worker | executor | reusable |
-|---|---|---|---|---|---|---|---|---|---|
-| `astar` | `AStar` | yes | yes | yes | yes | yes | yes | | yes |
-| `batch` | `BatchAStar` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `hda` | `HDAStar` | yes | yes | yes | yes | | yes | yes | |
-| `farm` | `FarmAStar` | yes | yes | yes | yes | | yes | yes | |
-| `kbfs` | `FarmAStar`, `synchronous` | yes | yes | yes | yes | | yes | yes | |
-| `spastar` | `SPAStar` | | | | | | yes | yes | |
-| `mqastar` | `MQAStar` | | | | | | yes | yes | |
-| `multiastar` | `MultiAStar` | | | | | | | yes | |
-| `safepbnf` | `SafePBNF` | | | | | | yes | yes | |
-| `psdd` | `PSDD` | | | | | | yes | yes | |
-| `bfpsdd` | `BFPSDD` | | | | | | yes | yes | |
-| `pase` | `PASE` | | | | | | yes | yes | |
-| `epase` | `EPASE` | | | | | | | yes | |
+| scheme | class | ordered | exhaustive | generation | budget | dominance | worker | executor | reusable | prove |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `astar` | `AStar` | yes | yes | yes | yes | yes | yes | | yes | yes |
+| `batch` | `BatchAStar` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `hda` | `HDAStar` | yes | yes | yes | yes | | yes | yes | | yes |
+| `farm` | `FarmAStar` | yes | yes | yes | yes | | yes | yes | | yes |
+| `kbfs` | `FarmAStar`, `synchronous` | yes | yes | yes | yes | | yes | yes | | yes |
+| `spastar` | `SPAStar` | | | | | | yes | yes | | |
+| `mqastar` | `MQAStar` | | | | | | yes | yes | | |
+| `multiastar` | `MultiAStar` | | | | | | | yes | | |
+| `safepbnf` | `SafePBNF` | | | | | | yes | yes | | |
+| `psdd` | `PSDD` | | | | | | yes | yes | | |
+| `bfpsdd` | `BFPSDD` | | | | | | yes | yes | | |
+| `pase` | `PASE` | | | | | | yes | yes | | |
+| `epase` | `EPASE` | | | | | | | yes | | |
 
 The dominance needs a lookup of the candidates in a CLOSED list that holds
 them, which only the sequential searches have, and the workers of
@@ -2905,8 +3002,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:691`][AStar.h:615]) and read before it
-returns ([`AStar.h:977`][AStar.h:787]). Hence, it does not include the start of
+`AStar::solve()` calls ([`AStar.h:774`][AStar.h:615]) and read before it
+returns ([`AStar.h:1075`][AStar.h:787]). Hence, it does not include the start of
 the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -3168,11 +3265,11 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L523
-[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L591
-[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L691
-[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L977
-[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1012
+[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L600
+[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L668
+[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L774
+[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1075
+[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1110
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -3194,9 +3291,9 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L199
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L240
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L96
+[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L217
+[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L258
+[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L114
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391

@@ -311,8 +311,13 @@ upper bound $U$ and a tolerance (`SearchOptions::upper_bound`, `tie_gap_abs`
 and `tie_gap_rel`): with $B$ the least of $U$ and of the best goal found so far,
 the search expands every node of $f \le B + \epsilon$, drops only those beyond,
 and returns a path only if it is cheaper than $U$ (`Status::bound_held`
-otherwise). A domain may also give a canonical order of its states, by which the
-path returned does not depend on the order of the expansions, the candidate
+otherwise). With `SearchOptions::bound_mode` set to `BoundMode::prove`, $U$
+is instead the cost of a path that the caller holds: A*, the batch A*, HDA*
+and the farm prune every node of $f \ge U$, the successors of $g \ge U$
+before their heuristic is computed, and return either a path cheaper than
+$U$, optimal, or `Status::bound_optimal`, the proof that no path is cheaper
+than $U$, without the last layer of $f = U$. A domain may also give a
+canonical order of its states, by which the path returned does not depend on the order of the expansions, the candidate
 dominators of a state, a budget on the successors of an expansion, and the
 index of the worker that expands a state; the batch A* then runs the expansions
 of a batch on the threads of an executor of the caller, with the result of the

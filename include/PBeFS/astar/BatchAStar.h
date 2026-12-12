@@ -77,6 +77,15 @@
  * nodes are taken in the order of the batch, so that z, the budgets and the
  * counters stay those of the search without the Executor, whatever p.
  *
+ * With SearchOptions::bound_mode set to BoundMode::prove and a finite
+ * upper bound U [see AStar], line 2 sets \f$ z \gets U' \f$, U' being
+ * the least cost cut [see TieGapLimit::cuts()], line 8 drops before line 9
+ * a successor of \f$ g' \geq U' \f$ (or \f$ g' + h \geq U' \f$, with
+ * the h given by for_each_successor on a Domain that is not a
+ * BatchHeuristicDomain), and line 15 returns Status::bound_optimal, with
+ * no path and the cost U, if no goal cheaper than U has been found; the
+ * weight must be 1.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -199,7 +208,8 @@ class BatchAStar {
 
  /// constructor, taking the Domain (which must outlive the BatchAStar);
  /// throws std::invalid_argument if the options ask for the exhaustive
- /// termination with a weight other than 1 [see TieGapLimit]
+ /// termination or BoundMode::prove with a weight other than 1 [see
+ /// TieGapLimit]
 
  explicit BatchAStar( const D & domain , const BatchOptions & options = {} )
   : f_domain( & domain ) , f_options( checked( options ) ) {}
@@ -311,8 +321,8 @@ class BatchAStar {
 
  /// the options o with a batch of 1 for 0 and the weight 1 for a smaller
  /// one; throws std::invalid_argument if they ask for the exhaustive
- /// termination with a weight other than 1, or for a tie gap or a
- /// tolerance that TieGapLimit refuses
+ /// termination or BoundMode::prove with a weight other than 1, or for a
+ /// tie gap or a tolerance that TieGapLimit refuses
  [[nodiscard]] static BatchOptions checked( BatchOptions o ) {
   if( o.batch == 0 )
    o.batch = 1;
@@ -321,6 +331,9 @@ class BatchAStar {
   if( TieGapLimit< Cost >( o , "BatchAStar" ).on() && ( o.weight != 1 ) )
    throw( std::invalid_argument( "BatchAStar: the exhaustive search takes "
                                  "the weight 1" ) );
+  if( ( o.bound_mode == BoundMode::prove ) && ( o.weight != 1 ) )
+   throw( std::invalid_argument( "BatchAStar: the prove mode takes the "
+                                 "weight 1" ) );
   return( o );
   }
 
@@ -376,6 +389,9 @@ class BatchAStar {
   // the goals tested when generated, with the exhaustive termination
   const bool gen = exh && f_options.goal_at_generation;
   const double tol = f_options.cost_tolerance;  // of the real costs
+  const bool prv = lim.proving();          // the cut of BoundMode::prove
+  if( prv )
+   z = lim.cut_cost();
   // true if the goal n is better than goal, compared by z and not by the
   // g of goal, which a cheaper path to the same goal lowers first
   const auto better_goal = [ & ]( const NodeT * n ) {
@@ -415,6 +431,8 @@ class BatchAStar {
    for( const Kid & k : v ) {
     ++st.generated;
     const Cost g = n->g + k.c;
+    if( prv && lim.cuts( g , BatchHeuristicDomain< D > ? Cost( 0 ) : k.h ) )
+     continue;
     auto [ m , isnew ] = table.find_or_insert( k.s , dom.hash( k.s ) ,
                                                [ & ] {
      NodeT * x = pool.allocate();
@@ -567,6 +585,10 @@ class BatchAStar {
       ( sol.status != Status::solved ) && lim.bounded() ) {
    sol.status = Status::bound_held;
    sol.bound = goal ? goal->g : lim.limit_cost();
+   }
+  if( prv && ( ! goal ) && ( sol.status != Status::node_limit ) ) {
+   sol.status = Status::bound_optimal;
+   sol.cost = sol.bound = lim.bound_cost();
    }
 
   st.stored = pool.size();

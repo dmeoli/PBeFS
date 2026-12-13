@@ -136,12 +136,15 @@ bool same_counters( const S & a , const S & b )
 // the time limit of every search on a grid that none can finish in time,
 // the stop flag, the counters unchanged with no limit reached
 
-void test_time_limit( const std::string & )
+void test_time_limit( const std::string & data )
 {
  const int w = 4001 , h = 4001;
  const GridMap big = zigzag( w , h );
  const Grid< 4 > g( big , 0 , 0 , goal_x( w , h ) , h - 1 );
  const EdgeGrid ge( big , 0 , 0 , goal_x( w , h ) , h - 1 );
+ // IDA* on the instance 1 of Korf, 57 moves deep, since its recursion
+ // follows the corridors of the grid deeper than a stack of 1 MB
+ const FifteenPuzzle p( korf( data )[ 0 ].board );
 
  // every scheme of AStarScheme, the parallel ones on 4 threads
  for( std::size_t i = 0 ; i < astar_scheme_names.size() ; ++i ) {
@@ -172,9 +175,9 @@ void test_time_limit( const std::string & )
  {
   IDAOptions o;
   o.time_limit = c_limit;
-  Solution< std::uint32_t , int > r;
+  decltype( IDAStar< FifteenPuzzle >( p , o ).solve() ) r;
   const double t = seconds_of( [ & ] {
-   r = IDAStar< Grid< 4 > >( g , o ).solve(); } );
+   r = IDAStar< FifteenPuzzle >( p , o ).solve(); } );
   timed_out( r , t , "IDA*" );
   }
  {
@@ -237,14 +240,14 @@ void test_time_limit( const std::string & )
                                   c_limit ) );
     stop = true;
     } );
-   Solution< std::uint32_t , int > r;
+   decltype( search.solve() ) r;
    const double s = seconds_of( [ & ] { r = search.solve(); } );
    t.join();
    timed_out( r , s , "the stop flag of " + who );
    };
   stopped( AStar< Grid< 4 > >( g ) , "A*" );
   stopped( GreedySearch< Grid< 4 > >( g ) , "GBFS" );
-  stopped( IDAStar< Grid< 4 > >( g ) , "IDA*" );
+  stopped( IDAStar< FifteenPuzzle >( p ) , "IDA*" );
   stopped( NBS< Grid< 4 > >( g ) , "NBS" );
   ParallelOptions po;
   po.threads = 4;

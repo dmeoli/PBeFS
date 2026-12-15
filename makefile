@@ -114,6 +114,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/Node.h \
            $(PBeFSSDR)/include/PBeFS/astar/NodeTable.h \
            $(PBeFSSDR)/include/PBeFS/astar/NQueens.h \
+           $(PBeFSSDR)/include/PBeFS/astar/ObjectBlocks.h \
            $(PBeFSSDR)/include/PBeFS/astar/OpenList.h \
            $(PBeFSSDR)/include/PBeFS/astar/OptimisticSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/Pancake.h \

@@ -186,8 +186,10 @@
  *               0 for no limit>                            (0)
  *     --stubborn off | on | always  <the strong stubborn sets of planning,
  *               given up by the switch-off if on>          (off)
- *     --sym     off | on  <the orbit space search of planning, on the
- *               symmetries of find_symmetries()>           (off)
+ *     --sym     off | on | blocks | all  <the orbit space search of
+ *               planning, on the symmetries of find_symmetries() if on,
+ *               the blocks of find_object_blocks() if blocks, both if
+ *               all>                                       (off)
  *     --deadends 0 | 1  <A* of planning on DeadEndPruningDomain, the dead
  *               ends of the Cartesian abstraction of --cegarsize and
  *               --cegartime in its store>                  (0)
@@ -466,9 +468,14 @@ static void run_planning( void )
                                 "always" ) );
  o.stubborn_sets = ss != "off";
  o.stubborn_switch_off = ss == "on";
- if( ( opt[ "sym" ] != "off" ) && ( opt[ "sym" ] != "on" ) )
-  throw( std::invalid_argument( "run_planning: --sym is not off or on" ) );
- o.symmetries = opt[ "sym" ] == "on";
+ const std::string & sy = opt[ "sym" ];
+ if( ( sy != "off" ) && ( sy != "on" ) && ( sy != "blocks" ) &&
+     ( sy != "all" ) )
+  throw( std::invalid_argument( "run_planning: --sym is not off, on, "
+                                "blocks or all" ) );
+ o.symmetries = ( sy == "on" ) || ( sy == "all" );
+ if( ( sy == "blocks" ) || ( sy == "all" ) )
+  o.blocks = find_object_blocks( t );
  if( ( opt[ "deadends" ] != "0" ) && ( opt[ "deadends" ] != "1" ) )
   throw( std::invalid_argument( "run_planning: --deadends is not 0 or 1" ) );
  if( ( opt[ "deadends" ] == "1" ) && ( opt[ "algo" ] != "astar" ) )

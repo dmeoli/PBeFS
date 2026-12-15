@@ -26,7 +26,13 @@
 
 #include <iterator>
 
+#include <map>
+
+#include <numeric>
+
 #include <stdexcept>
+
+#include <string>
 
 #include <utility>
 
@@ -472,20 +478,44 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
  p_nb->max_nblocks = o.max_nblocks;
  p_nb->max_facts = o.nblock_facts;
 
- // the symmetries: the generators given, or those of bliss, all checked;
- // before the heuristic, which may depend on them
- if( o.symmetries ) {
-  auto gens = o.generators.empty() ? find_symmetries( t ) : o.generators;
+ // the blocks, each exchange of two adjacent objects checked; then the
+ // symmetries: the generators given, or those of bliss, all checked, less
+ // those within the group of the blocks; before the heuristic, which may
+ // depend on them
+ if( ! o.blocks.empty() ) {
+  p_blocks = std::make_shared< const ObjectBlocks >( t.range , o.blocks );
+  const ObjectBlocks & x = *p_blocks;
+  std::vector< std::vector< int > > perm( x.num_blocks() );
+  for( std::size_t b = 0 ; b < x.num_blocks() ; ++b ) {
+   perm[ b ].resize( x.size( b ) );
+   std::iota( perm[ b ].begin() , perm[ b ].end() , 0 );
+   }
+  for( std::size_t b = 0 ; b < x.num_blocks() ; ++b )
+   for( std::size_t k = 0 ; k + 1 < x.size( b ) ; ++k ) {
+    std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+    PlanningSymmetry g;
+    x.permutation( perm , g.var , g.val );
+    std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+    if( ! is_symmetry( g ) )
+     throw( std::invalid_argument( "PlanningBase: the objects of a block "
+                                   "are not interchangeable" ) );
+    }
+  }
+ if( o.symmetries || p_blocks ) {
+  auto gens = o.symmetries ? ( o.generators.empty() ? find_symmetries( t )
+                                                    : o.generators )
+                           : std::vector< PlanningSymmetry >{};
   const PlanningSymmetry id = identity();
   std::vector< PlanningSymmetry > kept;
   for( auto & g : gens ) {
    if( ! is_symmetry( g ) )
     throw( std::invalid_argument( "PlanningBase: a generator is not a "
                                   "symmetry of the task" ) );
-   if( ( g.var != id.var ) || ( g.val != id.val ) )
+   if( ( ( g.var != id.var ) || ( g.val != id.val ) ) &&
+       ! ( p_blocks && p_blocks->contains( g.var , g.val ) ) )
     kept.push_back( std::move( g ) );
    }
-  if( ! kept.empty() )
+  if( ! kept.empty() || p_blocks )
    p_sym = std::make_shared< const std::vector< PlanningSymmetry > >(
                                                        std::move( kept ) );
   }
@@ -770,9 +800,13 @@ std::vector< int > PlanningBase::image( const PlanningSymmetry & g ,
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
-bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
+namespace {
+
+// true if g is a structural symmetry of the task t [see
+// PlanningBase::is_symmetry()]
+
+bool structural_symmetry( const SASTask & t , const PlanningSymmetry & g )
 {
- const SASTask & t = *p_task;
  const std::size_t n = t.num_vars();
  if( ( g.var.size() != n ) || ( g.val.size() != n ) )
   return( false );
@@ -847,6 +881,223 @@ bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
  return( ops == images );
  }
 
+}  // end( namespace )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
+{
+ return( structural_symmetry( *p_task , g ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+std::vector< ObjectBlock > PBeFS_di_unipi_it::find_object_blocks(
+                                                        const SASTask & t )
+{
+ const std::size_t n = t.num_vars();
+ if( t.values.size() != n )
+  return( std::vector< ObjectBlock >{} );
+
+ // the arguments of the atom of each value, by the place of the value
+ // among all, the place of each name, and the objects in the order met
+ std::vector< std::size_t > first( 1 , 0 );
+ for( std::size_t v = 0 ; v < n ; ++v )
+  first.push_back( first.back() + t.values[ v ].size() );
+ std::vector< std::vector< std::string > > args( first.back() );
+ std::map< std::string , std::pair< std::size_t , int > > where;
+ std::vector< std::string > objects;
+ std::map< std::string , std::vector< std::string > > profile;
+ for( std::size_t v = 0 ; v < n ; ++v )
+  for( std::size_t d = 0 ; d < t.values[ v ].size() ; ++d ) {
+   const std::string & s = t.values[ v ][ d ];
+   where.emplace( s , std::pair{ v , int( d ) } );
+   const auto p = s.find( '(' ) , q = s.rfind( ')' );
+   if( ( s.rfind( "Atom " , 0 ) != 0 ) && ( s.rfind( "NegatedAtom " , 0 ) !=
+                                            0 ) )
+    continue;
+   if( ( p == std::string::npos ) || ( q == std::string::npos ) || ( q < p ) )
+    continue;
+   const std::string pred = s.substr( s.find( ' ' ) + 1 ,
+                                      p - s.find( ' ' ) - 1 );
+   std::size_t i = p + 1 , k = 0;
+   while( i < q ) {
+    auto e = s.find( ',' , i );
+    if( ( e == std::string::npos ) || ( e > q ) )
+     e = q;
+    const auto b = s.find_first_not_of( ' ' , i );
+    const auto z = s.find_last_not_of( ' ' , e - 1 );
+    if( ( b < e ) && ( z != std::string::npos ) && ( z >= b ) ) {
+     const std::string a = s.substr( b , z - b + 1 );
+     args[ first[ v ] + d ].push_back( a );
+     if( ! profile.count( a ) )
+      objects.push_back( a );
+     profile[ a ].push_back( pred + "/" + std::to_string( k ) );
+     }
+    i = e + 1;
+    ++k;
+    }
+   }
+ for( auto & [ a , pr ] : profile )
+  std::sort( pr.begin() , pr.end() );
+
+ // the name s with the objects a and b exchanged
+ const auto rename = [ & ]( const std::string & s , const std::string & a ,
+                            const std::string & b ) {
+  const auto p = s.find( '(' ) , q = s.rfind( ')' );
+  if( ( p == std::string::npos ) || ( q == std::string::npos ) ||
+      ( q < p ) )
+   return( s );
+  std::string r = s.substr( 0 , p + 1 );
+  for( std::size_t i = p + 1 ; i <= q ; ) {
+   auto e = s.find( ',' , i );
+   if( ( e == std::string::npos ) || ( e > q ) )
+    e = q;
+   const auto bg = s.find_first_not_of( ' ' , i );
+   std::string piece = s.substr( i , e - i );
+   if( bg < e ) {
+    const auto z = s.find_last_not_of( ' ' , e - 1 );
+    const std::string x = s.substr( bg , z - bg + 1 );
+    if( ( x == a ) || ( x == b ) )
+     piece = s.substr( i , bg - i ) + ( x == a ? b : a ) +
+             s.substr( z + 1 , e - z - 1 );
+    }
+   r += piece;
+   r += s[ e ];
+   i = e + 1;
+   }
+  return( r + s.substr( q + 1 ) );
+  };
+
+ // the exchange of a and b as a map of the facts, empty if the names
+ // renamed are not those of a variable
+ const auto exchange = [ & ]( const std::string & a ,
+                              const std::string & b ) {
+  PlanningSymmetry g;
+  g.var.assign( n , -1 );
+  g.val.resize( n );
+  for( std::size_t v = 0 ; v < n ; ++v ) {
+   const auto & names = t.values[ v ];
+   long w = -1;
+   for( std::size_t d = 0 ; d < names.size() ; ++d ) {
+    const auto it = where.find( rename( names[ d ] , a , b ) );
+    if( ( it == where.end() ) ||
+        ( ( w >= 0 ) && ( it->second.first != std::size_t( w ) ) &&
+          ( args[ first[ v ] + d ].size() > 0 ) ) )
+     return( PlanningSymmetry{} );
+    if( args[ first[ v ] + d ].size() > 0 )
+     w = long( it->second.first );
+    }
+   if( w < 0 )
+    w = long( v );
+   const auto & to = t.values[ std::size_t( w ) ];
+   if( to.size() != names.size() )
+    return( PlanningSymmetry{} );
+   g.var[ v ] = int( w );
+   for( std::size_t d = 0 ; d < names.size() ; ++d ) {
+    const auto it = std::find( to.begin() , to.end() ,
+                               rename( names[ d ] , a , b ) );
+    if( it == to.end() )
+     return( PlanningSymmetry{} );
+    g.val[ v ].push_back( int( it - to.begin() ) );
+    }
+   }
+  if( ! structural_symmetry( t , g ) )
+   return( PlanningSymmetry{} );
+  return( g );
+  };
+
+ // the classes of the objects
+ std::vector< std::vector< std::string > > classes;
+ for( const auto & a : objects ) {
+  bool placed = false;
+  for( auto & c : classes )
+   if( ( profile[ c[ 0 ] ] == profile[ a ] ) &&
+       ! exchange( c[ 0 ] , a ).var.empty() ) {
+    c.push_back( a );
+    placed = true;
+    break;
+    }
+  if( ! placed )
+   classes.push_back( { a } );
+  }
+
+ // the block of each class, kept if it is the class and keeps a forest
+ const auto mentions = [ & ]( std::size_t v , const std::string & a ) {
+  for( std::size_t d = 0 ; d < t.values[ v ].size() ; ++d ) {
+   const auto & x = args[ first[ v ] + d ];
+   if( std::find( x.begin() , x.end() , a ) != x.end() )
+    return( true );
+   }
+  return( false );
+  };
+ std::vector< ObjectBlock > kept;
+ for( const auto & c : classes ) {
+  if( c.size() < 2 )
+   continue;
+  std::vector< PlanningSymmetry > g( c.size() );
+  for( std::size_t i = 1 ; i < c.size() ; ++i )
+   g[ i ] = exchange( c[ 0 ] , c[ i ] );
+  ObjectBlock x;
+  std::vector< int > row;
+  bool ok = true;
+  for( std::size_t v = 0 ; v < n ; ++v ) {
+   if( std::size_t( g[ 1 ].var[ v ] ) != v ) {
+    if( mentions( v , c[ 0 ] ) )
+     row.push_back( int( v ) );
+    continue;
+    }
+   std::vector< int > moved;
+   for( std::size_t d = 0 ; d < g[ 1 ].val[ v ].size() ; ++d )
+    if( ( g[ 1 ].val[ v ][ d ] != int( d ) ) &&
+        ( std::find( args[ first[ v ] + d ].begin() ,
+                     args[ first[ v ] + d ].end() , c[ 0 ] ) !=
+          args[ first[ v ] + d ].end() ) )
+     moved.push_back( int( d ) );
+   if( moved.empty() )
+    continue;
+   if( moved.size() > 1 ) {
+    ok = false;
+    break;
+    }
+   ObjectBlock::Ref r{ int( v ) , { moved[ 0 ] } };
+   for( std::size_t i = 1 ; i < c.size() ; ++i )
+    r.val.push_back( g[ i ].val[ v ][ std::size_t( moved[ 0 ] ) ] );
+   x.refs.push_back( std::move( r ) );
+   }
+  if( ! ok || ( row.empty() && x.refs.empty() ) )
+   continue;
+  if( ! row.empty() ) {
+   x.rows.push_back( row );
+   for( std::size_t i = 1 ; i < c.size() ; ++i ) {
+    x.rows.emplace_back();
+    for( const int v : row )
+     x.rows.back().push_back( g[ i ].var[ std::size_t( v ) ] );
+    }
+   }
+  try {
+   const ObjectBlocks one( t.range , { x } );
+   std::vector< std::vector< int > > perm( 1 );
+   for( std::size_t i = 1 ; ok && ( i < c.size() ) ; ++i ) {
+    perm[ 0 ].resize( c.size() );
+    std::iota( perm[ 0 ].begin() , perm[ 0 ].end() , 0 );
+    std::swap( perm[ 0 ][ 0 ] , perm[ 0 ][ i ] );
+    PlanningSymmetry p;
+    one.permutation( perm , p.var , p.val );
+    ok = ( p.var == g[ i ].var ) && ( p.val == g[ i ].val );
+    }
+   if( ! ok )
+    continue;
+   auto all = kept;
+   all.push_back( x );
+   const ObjectBlocks forest( t.range , all );
+   kept.push_back( std::move( x ) );
+   }
+  catch( const std::invalid_argument & ) {}
+  }
+ return( kept );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
 bool PlanningBase::consistent_heuristic( void ) const noexcept
@@ -864,6 +1115,34 @@ void PlanningBase::canonical( std::vector< int > & x ,
  if( ! p_sym )
   return;
  thread_local std::vector< int > y;
+ if( p_blocks ) {
+  // x <- B( x ), then B( g( x ) ) while smaller
+  thread_local std::vector< std::vector< int > > perm;
+  PlanningSymmetry s;
+  p_blocks->canonical( x , p ? & perm : nullptr );
+  if( p ) {
+   p_blocks->permutation( perm , s.var , s.val );
+   *p = compose( s , *p );
+   }
+  for( bool smaller = true ; smaller ; ) {
+   smaller = false;
+   for( const PlanningSymmetry & g : *p_sym ) {
+    y.resize( x.size() );
+    for( std::size_t v = 0 ; v < x.size() ; ++v )
+     y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+    p_blocks->canonical( y , p ? & perm : nullptr );
+    if( y < x ) {
+     x.swap( y );
+     if( p ) {
+      p_blocks->permutation( perm , s.var , s.val );
+      *p = compose( s , compose( g , *p ) );
+      }
+     smaller = true;
+     }
+    }
+   }
+  return;
+  }
  for( bool smaller = true ; smaller ; ) {
   smaller = false;
   for( const PlanningSymmetry & g : *p_sym ) {

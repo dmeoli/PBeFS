@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ObjectBlocks (ObjectBlocks.h), the exact canonical state of a state under
+  the exchanges of interchangeable objects: an ObjectBlock holds the rows of
+  variables of its objects and the reference variables whose values name
+  them, and when the blocks form a forest (one reference variable per row
+  at most, no cycle among the blocks) canonical() sorts the objects by the
+  canonical form of trees of Aho, Hopcroft and Ullman, bottom-up, and
+  gives the permutation of each block. PlanningOptions::blocks makes the
+  states of Planning canonical under them, with or without the generators,
+  which then descend from the canonical state of the blocks and are dropped
+  if they lie in their group; the constructor checks each exchange of two
+  adjacent objects by is_symmetry(), and plan() composes the permutations.
+  find_object_blocks() finds the blocks of a task from the names of its
+  values. AStarBench takes --sym blocks and --sym all; with --sym off and
+  on the counters do not change. The test planning-blocks checks the
+  exactness on all the states of gripper-01, the orbit space search on
+  gripper-01 to gripper-04 and on a task like childsnack, and the
+  refusals, and planning-thread HDA* on the orbits of the blocks
+
 - SearchOptions::time_limit, the seconds after which a search stops with
   the new Status::time_limit (0, the default, for no limit), and
   set_stop( const std::atomic< bool > * ) on every search, a flag by which

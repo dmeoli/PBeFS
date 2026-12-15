@@ -79,6 +79,7 @@ realtime            -         LRTA* and LSS-LRTA* converge to an optimal path
 hpa                 -         HPA* against A* on random grids
 pgbfs-rounds        -         parallel GBFS in rounds: the BTS, OBAT's bounds
 planning            -         the SAS+ tasks of IPC, their heuristics, A*
+planning-blocks     -         canonical states of blocks of objects, exact
 manual              -         the examples of use of the manual
 
 # the multi-objective searches

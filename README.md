@@ -1569,7 +1569,12 @@ their orbits under the structural symmetries of the task [[228]](#ref-228),
 given or found by bliss [[230]](#ref-230), computed greedily as Pochter et
 al. do [[226]](#ref-226), and the plan of the real task is rebuilt by the
 trace-forward of Domshlak et al. [[227]](#ref-227); this orbit space search
-is optimal, also with the stubborn sets [[229]](#ref-229).
+is optimal, also with the stubborn sets [[229]](#ref-229). With `blocks`,
+given or found by `find_object_blocks()` from the names of the values, the
+states are canonical under the exchanges of interchangeable objects (the
+balls of gripper, say) as well, exactly, by the canonical form of trees of
+Aho, Hopcroft and Ullman [[232]](#ref-232) when the objects referenced by
+the variables of the objects form a forest.
 
 Its heuristics, in `SASHeuristics.h`, are of two kinds, and the admissible ones
 are the following:
@@ -1619,7 +1624,9 @@ are grounded by relaxed reachability, and the atoms are grouped into variables
 by the invariants "at most one atom of the group holds", which are proved on
 the ground actions. With
 `--domain planning --file <output.sas> --heur <heuristic>`, `AStarBench` solves
-a task with any search of the library, the state in 2 or 16 words.
+a task with any search of the library, the state in 2 or 16 words, and with
+`--sym on | blocks | all` on the orbits of the generators of bliss, of the
+blocks of `find_object_blocks()` or of both.
 
 ## Building and using the library
 
@@ -2534,3 +2541,5 @@ at the University of Pisa.
 <a id="ref-230"></a>[230] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.
 
 <a id="ref-231"></a>[231] M. Williams, P. Sanders and R. Dementiev, [*Engineering MultiQueues: fast relaxed concurrent priority queues*](https://doi.org/10.4230/LIPIcs.ESA.2021.81), Proceedings of the 29th Annual European Symposium on Algorithms (ESA), LIPIcs 204, 81:1-81:17, 2021.
+
+<a id="ref-232"></a>[232] A. V. Aho, J. E. Hopcroft and J. D. Ullman, *The Design and Analysis of Computer Algorithms*, Addison-Wesley, 1974.

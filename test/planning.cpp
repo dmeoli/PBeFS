@@ -1043,6 +1043,316 @@ void test_planning( const std::string & data )
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the exchanges of two adjacent objects of each block of x, as generators
+
+static std::vector< PlanningSymmetry > transpositions( const ObjectBlocks & x )
+{
+ std::vector< PlanningSymmetry > g;
+ std::vector< std::vector< int > > perm( x.num_blocks() );
+ for( std::size_t b = 0 ; b < x.num_blocks() ; ++b ) {
+  perm[ b ].resize( x.size( b ) );
+  std::iota( perm[ b ].begin() , perm[ b ].end() , 0 );
+  }
+ for( std::size_t b = 0 ; b < x.num_blocks() ; ++b )
+  for( std::size_t k = 0 ; k + 1 < x.size( b ) ; ++k ) {
+   std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+   g.emplace_back();
+   x.permutation( perm , g.back().var , g.back().val );
+   std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+   }
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a task like childsnack: 4 sandwiches, made in the kitchen, put on one of
+// 2 trays there, which move among the kitchen and 2 tables, and served to
+// the 4 children, 2 at each table; the cost of a plan is 3 per sandwich
+// and 1 per move of a tray, 3 * 4 + 2 at best
+
+static SASTask childsnack( void )
+{
+ std::ostringstream os;
+ os << "begin_version\n3\nend_version\nbegin_metric\n0\nend_metric\n10\n";
+ for( int t = 0 ; t < 2 ; ++t )
+  os << "begin_variable\nvar" << t << "\n-1\n3\nAtom at(t" << t
+     << ", kitchen)\nAtom at(t" << t << ", table0)\nAtom at(t" << t
+     << ", table1)\nend_variable\n";
+ for( int s = 0 ; s < 4 ; ++s )
+  os << "begin_variable\nvar" << 2 + s << "\n-1\n5\nAtom notexist(s" << s
+     << ")\nAtom inkitchen(s" << s << ")\nAtom ontray(s" << s
+     << ", t0)\nAtom ontray(s" << s << ", t1)\nAtom consumed(s" << s
+     << ")\nend_variable\n";
+ for( int c = 0 ; c < 4 ; ++c )
+  os << "begin_variable\nvar" << 6 + c << "\n-1\n2\nNegatedAtom served(c"
+     << c << ")\nAtom served(c" << c << ")\nend_variable\n";
+ os << "0\nbegin_state\n0\n0\n0\n0\n0\n0\n0\n0\n0\n0\nend_state\n"
+    << "begin_goal\n4\n6 1\n7 1\n8 1\n9 1\nend_goal\n"
+    << 4 + 8 + 12 + 32 << "\n";
+ const auto op = [ & ]( const std::string & name ,
+                        std::vector< std::array< int , 2 > > prevail ,
+                        std::vector< std::array< int , 3 > > effects ) {
+  os << "begin_operator\n" << name << "\n" << prevail.size() << "\n";
+  for( const auto & p : prevail )
+   os << p[ 0 ] << " " << p[ 1 ] << "\n";
+  os << effects.size() << "\n";
+  for( const auto & e : effects )
+   os << "0 " << e[ 0 ] << " " << e[ 1 ] << " " << e[ 2 ] << "\n";
+  os << "1\nend_operator\n";
+  };
+ for( int s = 0 ; s < 4 ; ++s )
+  op( "make s" + std::to_string( s ) , {} , { { 2 + s , 0 , 1 } } );
+ for( int s = 0 ; s < 4 ; ++s )
+  for( int t = 0 ; t < 2 ; ++t )
+   op( "put s" + std::to_string( s ) + " t" + std::to_string( t ) ,
+       { { t , 0 } } , { { 2 + s , 1 , 2 + t } } );
+ for( int t = 0 ; t < 2 ; ++t )
+  for( int a = 0 ; a < 3 ; ++a )
+   for( int b = 0 ; b < 3 ; ++b )
+    if( a != b )
+     op( "move t" + std::to_string( t ) + " " + std::to_string( a ) + " " +
+         std::to_string( b ) , {} , { { t , a , b } } );
+ for( int s = 0 ; s < 4 ; ++s )
+  for( int c = 0 ; c < 4 ; ++c )
+   for( int t = 0 ; t < 2 ; ++t )
+    op( "serve s" + std::to_string( s ) + " c" + std::to_string( c ) + " t" +
+        std::to_string( t ) , { { t , 1 + c / 2 } } ,
+        { { 2 + s , 2 + t , 4 } , { 6 + c , 0 , 1 } } );
+ os << "0\n";
+ std::istringstream is( os.str() );
+ return( SASTask::read( is ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the canonical states of the blocks of interchangeable objects: exact on
+// gripper-01, the orbit space search on the tasks of gripper and on a task
+// like childsnack, the refusals
+
+void test_planning_blocks( const std::string & data )
+{
+ const auto tasks = planning_tasks( data );
+ const auto optimal = [ & ]( const std::string & name ) {
+  return( std::find_if( tasks.begin() , tasks.end() , [ & ]( const auto & x ) {
+                         return( x.first == name );
+                         } )->second );
+  };
+
+ // the blocks of gripper-01, its 4 balls and 2 grippers, and the canonical
+ // state on all the reachable states: the same for a state and its image
+ // under each exchange of two adjacent objects, the image of the state
+ // under the permutation returned, and as many as the orbits, counted by
+ // union-find over those exchanges
+ {
+  const SASTask t = SASTask::read_file( data + "/planning/gripper-01.sas" );
+  const auto blocks = find_object_blocks( t );
+  std::multiset< std::size_t > sizes;
+  for( const auto & b : blocks )
+   sizes.insert( b.rows.size() );
+  check( sizes == std::multiset< std::size_t >{ 2 , 4 } ,
+         "the blocks of gripper-01 are its balls and its grippers" );
+  const ObjectBlocks x( t.range , blocks );
+  const auto gens = transpositions( x );
+  std::map< std::vector< int > , int > id{ { t.init , 0 } };
+  std::vector< std::vector< int > > st{ t.init };
+  for( std::size_t i = 0 ; i < st.size() ; ++i )
+   for( std::size_t o = 0 ; o < t.ops.size() ; ++o ) {
+    const auto pre = t.preconditions( o );
+    if( std::any_of( pre.begin() , pre.end() , [ & ]( const auto & p ) {
+         return( st[ i ][ std::size_t( p.var ) ] != p.val );
+         } ) )
+     continue;
+    auto y = st[ i ];
+    for( const auto & e : t.ops[ o ].effects )
+     y[ std::size_t( e.var ) ] = e.post;
+    if( id.emplace( y , int( st.size() ) ).second )
+     st.push_back( std::move( y ) );
+    }
+  std::vector< int > up( st.size() );
+  std::iota( up.begin() , up.end() , 0 );
+  const auto root = [ & ]( int i ) {
+   while( up[ std::size_t( i ) ] != i )
+    i = up[ std::size_t( i ) ] = up[ std::size_t( up[ std::size_t( i ) ] ) ];
+   return( i );
+   };
+  std::set< std::vector< int > > canon;
+  bool same = true , image = true , closed = true;
+  std::vector< std::vector< int > > perm;
+  for( std::size_t i = 0 ; i < st.size() ; ++i ) {
+   auto c = st[ i ];
+   x.canonical( c , & perm );
+   PlanningSymmetry p;
+   x.permutation( perm , p.var , p.val );
+   image = image && ( PlanningBase::image( p , st[ i ] ) == c );
+   canon.insert( c );
+   for( const auto & g : gens ) {
+    const auto y = PlanningBase::image( g , st[ i ] );
+    auto cy = y;
+    x.canonical( cy );
+    same = same && ( cy == c );
+    const auto it = id.find( y );
+    if( it == id.end() ) {
+     closed = false;
+     continue;
+     }
+    const int ri = root( int( i ) ) , ry = root( it->second );
+    up[ std::size_t( ri ) ] = ry;
+    }
+   }
+  std::size_t orbits = 0;
+  for( std::size_t i = 0 ; i < st.size() ; ++i )
+   orbits += root( int( i ) ) == int( i );
+  check( same && image && closed && ( canon.size() == orbits ) ,
+         "the canonical states of the blocks are exact on gripper-01 (" +
+         std::to_string( st.size() ) + " states, " +
+         std::to_string( orbits ) + " orbits, " +
+         std::to_string( canon.size() ) + " canonical states)" );
+  }
+
+ // the orbit space search on the tasks of gripper with LM-cut: the
+ // optimal cost and a plan of the real task, alone, lazy and with the
+ // stubborn sets, fewer expansions than without the symmetries (on
+ // gripper-03 and gripper-04 only in a full run), and those of the
+ // exchanges as generators of Pochter et al.
+ for( const std::string name : { "gripper-01.sas" , "gripper-02.sas" ,
+                                  "gripper-03.sas" , "gripper-04.sas" } ) {
+  const SASTask t = SASTask::read_file( data + "/planning/" + name );
+  const int opt = optimal( name );
+  PlanningOptions bo;
+  bo.blocks = find_object_blocks( t );
+  const PlanningD db( t , bo );
+  const auto z = astar( db );
+  check_plan( db , z , opt , "the orbit space search with the blocks on " +
+              name );
+  PlanningOptions go;
+  go.symmetries = true;
+  go.generators = transpositions( *db.object_blocks() );
+  const PlanningD dg( t , go );
+  const auto zg = astar( dg );
+  check_plan( dg , zg , opt , "the orbit space search with the exchanges "
+              "as generators on " + name );
+  std::string what = "the blocks expand " +
+                     std::to_string( z.stats.expanded ) + " states on " +
+                     name + ", the generators " +
+                     std::to_string( zg.stats.expanded );
+  if( ( name == "gripper-01.sas" ) || ( name == "gripper-02.sas" ) ||
+      ! light_run() ) {
+   const auto r = astar( planning( data , name , PlanningHeuristic::lmcut ) );
+   check( z.stats.expanded < r.stats.expanded , what + ", A* " +
+          std::to_string( r.stats.expanded ) );
+   }
+  else
+   check( z.solved() , what );
+  SearchOptions lazy;
+  lazy.lazy_heuristic = true;
+  check_plan( db , astar( db , OpenKind::automatic , lazy ) , opt ,
+              "the lazy orbit space search with the blocks on " + name );
+  PlanningOptions sb = bo;
+  sb.stubborn_sets = true;
+  sb.stubborn_switch_off = false;
+  const PlanningD ds( t , sb );
+  check_plan( ds , astar( ds ) , opt , "the orbit space search with the "
+              "blocks and the stubborn sets on " + name );
+  }
+
+ // the generators within the group of the blocks are dropped, and the
+ // generators of bliss, if PBeFS has it, together with the blocks
+ {
+  const SASTask t = SASTask::read_file( data + "/planning/gripper-01.sas" );
+  PlanningOptions so;
+  so.symmetries = true;
+  so.blocks = find_object_blocks( t );
+  for( const auto & [ a , b ] : { std::pair{ "ball1" , "ball2" } ,
+                                  std::pair{ "ball3" , "ball4" } ,
+                                  std::pair{ "left" , "right" } } )
+   so.generators.push_back( rename_symmetry( t , a , b ) );
+  const PlanningD ds( t , so );
+  check( ds.symmetries() && ds.generators().empty() &&
+         ( ds.object_blocks()->num_blocks() == 2 ) ,
+         "the generators within the group of the blocks are dropped" );
+  check_plan( ds , astar( ds ) , optimal( "gripper-01.sas" ) ,
+              "the orbit space search with the blocks and the generators" );
+  so.generators.clear();
+  try {
+   const PlanningD dk( t , so );
+   const auto zk = astar( dk );
+   check_plan( dk , zk , optimal( "gripper-01.sas" ) , "the orbit space "
+               "search with the blocks and the generators of bliss (" +
+               std::to_string( dk.generators().size() ) + " generators "
+               "kept, " + std::to_string( zk.stats.expanded ) +
+               " expansions)" );
+   }
+  catch( const std::invalid_argument & e ) {
+   check( false , std::string( "the generators of bliss: " ) + e.what() );
+   }
+  catch( const std::logic_error & e ) {        // a build without bliss
+   std::cout << "skipped: the generators of bliss (" << e.what() << ")"
+             << std::endl;
+   }
+  }
+
+ // the task like childsnack, blind: the optimal cost 3 * 4 + 2 and fewer
+ // expansions with the blocks than with the exchanges as generators, and
+ // with these than without symmetries; the blocks are the sandwiches, the
+ // trays and the children of each table
+ {
+  const SASTask t = childsnack();
+  PlanningOptions no , bo , go;
+  no.heuristic = bo.heuristic = go.heuristic = PlanningHeuristic::blind;
+  bo.blocks = find_object_blocks( t );
+  std::multiset< std::size_t > sizes;
+  for( const auto & b : bo.blocks )
+   sizes.insert( b.rows.size() );
+  check( sizes == std::multiset< std::size_t >{ 2 , 2 , 2 , 4 } ,
+         "the blocks of the task like childsnack" );
+  const PlanningD dn( t , no ) , db( t , bo );
+  go.symmetries = true;
+  go.generators = transpositions( *db.object_blocks() );
+  const PlanningD dg( t , go );
+  const auto rn = astar( dn ) , rb = astar( db ) , rg = astar( dg );
+  check_plan( dn , rn , 14 , "the task like childsnack" );
+  check_plan( db , rb , 14 , "the task like childsnack with the blocks" );
+  check_plan( dg , rg , 14 , "the task like childsnack with the exchanges "
+              "as generators" );
+  check( ( rb.stats.expanded < rg.stats.expanded ) &&
+         ( rg.stats.expanded < rn.stats.expanded ) ,
+         "the task like childsnack: the blocks expand " +
+         std::to_string( rb.stats.expanded ) + " states, the generators " +
+         std::to_string( rg.stats.expanded ) + ", neither " +
+         std::to_string( rn.stats.expanded ) );
+
+  // the refusals: two children of different tables are not
+  // interchangeable, a row holds two references, the references form a
+  // cycle
+  const auto refused = [ & ]( const auto & f ) {
+   try {
+    f();
+    }
+   catch( const std::invalid_argument & ) {
+    return( true );
+    }
+   return( false );
+   };
+  PlanningOptions bad = no;
+  bad.blocks.push_back( ObjectBlock{ { { 6 } , { 8 } } , {} } );
+  check( refused( [ & ] { const PlanningD d( t , bad ); } ) ,
+         "a block of objects that are not interchangeable is refused" );
+  check( refused( [] {
+          const ObjectBlocks x( { 2 , 2 , 2 , 2 , 3 , 3 } , {
+           ObjectBlock{ { { 0 , 1 } , { 2 , 3 } } , {} } ,
+           ObjectBlock{ { { 4 } , { 5 } } , { { 0 , { 0 , 1 } } ,
+                                              { 1 , { 0 , 1 } } ,
+                                              { 2 , { 0 , 1 } } ,
+                                              { 3 , { 0 , 1 } } } } } );
+          } ) , "a row with two references is refused" );
+  check( refused( [] {
+          const ObjectBlocks x( { 2 , 2 , 2 , 2 } , {
+           ObjectBlock{ { { 0 } , { 1 } } , { { 2 , { 0 , 1 } } ,
+                                              { 3 , { 0 , 1 } } } } ,
+           ObjectBlock{ { { 2 } , { 3 } } , { { 0 , { 0 , 1 } } ,
+                                              { 1 , { 0 , 1 } } } } } );
+          } ) , "references that form a cycle are refused" );
+  }
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the parallel searches on the planning tasks, 1 to 8 workers; SafePBNF,
 // SPA* and MQA* only if All
 
@@ -1126,6 +1436,13 @@ void test_planning_parallel( const std::string & data )
     check_plan( dy , HDAStar< PlanningD , decltype( hy ) , Executor >( dy ,
                       hy , o ).solve() , opt , "HDA*[H] on the orbits" +
                 tag );
+    PlanningOptions sb = po1;
+    sb.blocks = find_object_blocks( t );
+    const PlanningD db( t , sb );
+    const StateHashDistribution< PlanningD > hb( db );
+    check_plan( db , HDAStar< PlanningD , decltype( hb ) , Executor >( db ,
+                      hb , o ).solve() , opt , "HDA*[H] on the orbits of "
+                "the blocks" + tag );
     }
    const PerfectHashDistribution< Planning< 1 > > ph( d1 );
    const auto r1 = HDAStar< Planning< 1 > , decltype( ph ) , Executor >(

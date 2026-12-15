@@ -217,8 +217,8 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:686`][Planning.h:686]), which derives from the
-class `PlanningBase` ([`Planning.h:243`][Planning.h:243]), i.e., from the part
+`Planning< W >` ([`Planning.h:726`][Planning.h:726]), which derives from the
+class `PlanningBase` ([`Planning.h:269`][Planning.h:269]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -279,6 +279,14 @@ whose fields are the following.
   `std::invalid_argument` if a generator is not a symmetry of the task; with
   the symmetries, merge-and-shrink keeps the abstract states not reachable
   from the abstract initial state. See the end of section 16.3.
+* `blocks` (since the next release): the blocks of interchangeable objects
+  of the task, each an `ObjectBlock`, under whose group the states are
+  canonical, exactly, with or without `symmetries` (empty by default);
+  `find_object_blocks( task )` finds them from the names of the values.
+  The constructor throws `std::invalid_argument` if the blocks do not form a
+  forest or if the exchange of two adjacent objects of a block is not a
+  symmetry of the task, and drops the generators that lie in the group of
+  the blocks. See the end of section 16.3.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:
@@ -287,7 +295,7 @@ declared as follows:
 --8<-- "snippets/planning-sig-base.cpp"
 ```
 
-In [`src/Planning.cpp:287`][Planning.cpp:287], the constructor takes the task
+In [`src/Planning.cpp:293`][Planning.cpp:293], the constructor takes the task
 by value and keeps it, with its STRIPS view, behind shared pointers, which the
 copies of a domain share. It packs the variables into at most `max_words` words
 (throwing `std::invalid_argument` if they do not fit), builds the successor
@@ -319,7 +327,7 @@ $O(e)$ for $e$ effects, and two states are compared and hashed in $O(W)$.
 
 *Proof.* The bits of $b_v$ are those of `std::bit_width( |D_v| - 1 )`, at least
 1, which hold the values $0, \ldots, |D_v| - 1$. The function `fields` of
-[`src/Planning.cpp:211`][Planning.cpp:211] opens a new word when
+[`src/Planning.cpp:217`][Planning.cpp:217] opens a new word when
 `used + b > 64`, and hence each field lies in one word. Then `value( s , v )`
 is `( s[ word ] >> shift ) & mask`, and `apply( s , o )` clears and sets the
 field of each effect. Both the comparison of `std::array` and the hash, which
@@ -342,7 +350,7 @@ tree tests a variable $v$, has a child for each value of $v$ required by some
 operator below it and a *don't care* child for the operators that require no
 value of $v$, and lists the operators whose preconditions have all been tested
 on the way to it. It is built by the recursive procedure `GenBuilder::build` of
-[`src/Planning.cpp:91`][Planning.cpp:91], applied to all the operators, each
+[`src/Planning.cpp:97`][Planning.cpp:97], applied to all the operators, each
 with the index 0 of its next precondition in the sorted list $\mathrm{pre}(o)$.
 At each node, the operators whose preconditions are exhausted are listed and
 the node tests the least variable $v$ among the next preconditions of the
@@ -350,7 +358,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:581`][Planning.h:581]; the header has no pseudocode of it).
+([`Planning.h:618`][Planning.h:618]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -403,7 +411,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:816`][Planning.h:816]), which also passes the code of $o$ and
+([`Planning.h:856`][Planning.h:856]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -468,7 +476,7 @@ of $o$ and no other, each to the value $p$ that $o$ required before, i.e., to
 $s_v$; the other variables are those of $s$. $\square$
 
 The conditions of Lemma 16.7 are checked by the function `inverse` of
-[`src/Planning.cpp:234`][Planning.cpp:234] (with the same number of effects,
+[`src/Planning.cpp:240`][Planning.cpp:240] (with the same number of effects,
 each variable of $o$ being found among those of $o'$). The constructor gives
 the first 255 operators that have an inverse the codes $0, \ldots, 254$
 (`code( o )`) and the others the code `no_op`. It also keeps the list of the
@@ -540,7 +548,7 @@ sets, with the blind heuristic and LM-cut, on a task whose optimal plan
 flips a variable twice by inverse operators of cost 0.
 
 `PlanningBase::stubborn( x , out )`, in
-[`src/Planning.cpp:575`][Planning.cpp:575], computes the set from the facts
+[`src/Planning.cpp:605`][Planning.cpp:605], computes the set from the facts
 rather than from the operators, as Röger et al. do
 [[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
 lists the achievers and the dependers (the operators with the fact as a
@@ -751,6 +759,113 @@ a symmetry and the graph of the nblocks are refused; it also checks that bliss
 finds four generators, with which the search makes the same 16 expansions,
 while `planning-thread` checks the plan of HDA$^*$ with the distribution H on
 the orbits of the same task.
+
+The greedy canonical state may leave many states in one orbit when the group
+is large: the balls of gripper, or the sandwiches and the trays of childsnack,
+generate the symmetric groups of the objects, of order $k!$, whose orbits the
+descent along the generators splits among its local minima. For such groups
+the option `blocks` (since the next release) gives an exact representative.
+An `ObjectBlock`, declared in
+[`include/PBeFS/astar/ObjectBlocks.h`][ObjectBlocks.h] as follows,
+
+```cpp
+--8<-- "snippets/object-blocks-sig.cpp"
+```
+
+describes $k$ interchangeable objects: `rows[ o ]` holds the variables of the
+object $o$ (as many for every object, with equal ranges place by place), and
+each reference `Ref` is a variable whose value `val[ o ]` names $o$. A
+permutation $\pi$ of the objects of a block moves the row of $o$ to the place
+of the row of $\pi(o)$ and renames the value `val[ o ]` of each reference as
+the value that names $\pi(o)$, and the group $H$ of the blocks is the product
+of their symmetric groups. In the encoding SAS+ of gripper, the variable of the
+position of a ball is the row of the ball, and the variable of a gripper is
+both the row of the gripper and a reference to the balls, whose values
+`carry(ball, gripper)` name them; hence the exchange of two balls moves two
+variables and renames two values of each gripper, while the exchange of the
+grippers moves their two variables only.
+
+The class `ObjectBlocks` asks that the blocks form a forest: each variable
+lies in at most one row, each row holds at most one reference variable (in
+the same place of every row of its block, with the same references), and the
+graph with an arc from a block to each block that its rows reference is
+acyclic; its constructor throws `std::invalid_argument` otherwise. A state
+then points each object to at most one object of another block, and each
+reference variable out of the rows to at most one object, i.e., it is a
+forest whose nodes are the objects, and `canonical( x , perm )` computes the
+canonical form of trees of Aho, Hopcroft and Ullman
+[[232]](Z-bibliography.md#ref-232): from the blocks that no block references
+to those that reference none, the signature of an object is its row with the
+reference erased (the block referenced kept), followed by the sorted pairs of
+the block and the signature of each object that points to it and by the
+reference variables out of the rows that point to it; then, from the blocks
+that reference none back, the objects of each block are sorted by their
+signature and by the new place of the object they point to, the rows are
+moved to their new places and the values of the references renamed, and
+`perm` receives the permutation of each block. With $n$ variables and the
+block $b$ of $k_b$ rows of $w_b$ variables, this costs $O(n + \sum_b k_b w_b
+\log k_b)$, against $O(|\mathrm{gens}|\, n)$ for each pass of the greedy
+descent, which is repeated after each improvement; the scratch vectors are
+`thread_local`, so that the function is safe from several threads at once.
+The canonical state is exact, i.e., two states have the same canonical state
+if and only if one is the image of the other under $H$: the result is an
+image of the state, and the signatures and the order are functions of its
+orbit, since two objects of one block with the same signature that point to
+the same object have isomorphic subtrees, whose exchange leaves the result
+as it is. The forest cannot be dropped: with two references in a row a state
+is a general graph, three objects that reference each other in a cycle defeat
+any sort, and the canonical state would need the canonical labelling of a
+graph; such tasks keep the generators.
+
+The domain checks with `is_symmetry` the exchange of every two adjacent
+objects of each block, which generate $H$, and throws `std::invalid_argument`
+if one is not a symmetry. With blocks and generators together, the canonical
+state of $x$ is $B(x)$, $B$ being that of the blocks, then $B(g(x))$ while a
+generator $g$ gives one lexicographically smaller, and the generators that
+lie in $H$ are dropped (`ObjectBlocks::contains`, while
+`ObjectBlocks::permutation` gives the map of the facts of a permutation of
+the objects); the result is constant on every orbit of $H$, and an orbit of
+the group $G$ generated by both has at most $[G : H]$ canonical states,
+against no bound for the descent alone. Without blocks the canonical state is
+that of the descent alone, computed as before. The rest of this section holds
+as it is: the searches see canonical states only, the trace-forward composes
+the permutations of the blocks, HDA$^*$ finds the owner of a canonical state,
+the stubborn sets and the lazy heuristic combine with them, and Safe PBNF and
+PSDD refuse them. We remark that a sort moves every row between the old and
+the new place of the object changed, so that the incremental key of Zobrist
+hashing and any incremental evaluation see more changes than one operator
+makes.
+
+`find_object_blocks( task )` finds the blocks from the names of the values,
+the atoms `Atom p(a, b)` of the translators: two objects are in one class if
+the renaming that exchanges them in the names maps the variables onto
+variables and is a structural symmetry, which is an equivalence since $(a\,c)
+= (a\,b)(b\,c)(a\,b)$; the row of an object holds the variables that its
+exchange with another object of the class moves and whose values name it,
+and the references of the class are the variables that the exchange does not
+move but whose values it renames. A class becomes a block if the exchanges
+of its objects are the permutations of the block, and if the block keeps the
+blocks taken before it a forest. The case `planning-blocks` checks on
+gripper-01 that `find_object_blocks` finds the 4 balls and the 2 grippers,
+and, on all the reachable states, that the canonical state of a state is
+that of its image under each exchange of two adjacent objects and the image
+of the state under the permutation returned, and that there are as many
+canonical states as orbits, counted by union-find over the exchanges (256
+reachable states, 24 orbits). On gripper-01 to gripper-04, with LM-cut, it
+checks the optimal cost and a plan of the real task, alone, with the lazy
+heuristic and with the stubborn sets, with fewer expansions than without the
+symmetries, and prints them with those of the exchanges as generators of the
+descent: 15, 27, 39 and 51 expansions with the blocks, 16, 28, 40 and 52 with
+the generators, 103, 1346, 10557 and 66208 without symmetries. It checks that
+the generators within $H$ are dropped (bliss gives none outside $H$ on
+gripper-01); on a task like childsnack written in the test (4 sandwiches, 2
+trays, 2 tables with 2 children each, of optimal cost $3 \cdot 4 + 2$),
+blind, that the blocks expand fewer states than the exchanges as generators,
+and these fewer than no symmetry (559, 574 and 17189); and the
+refusals of a block whose objects are not interchangeable, of a row with two
+references and of references in a cycle. The case `planning-thread` checks
+the plan of HDA$^*$ with the distribution H on the orbits of the blocks of
+gripper-01.
 
 ## 16.4 The delete relaxation: $h^{\max}$, $h^{\rm add}$ and $h^{\rm FF}$ {#sec-16-4}
 
@@ -1383,7 +1498,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:956`][Planning.h:956])
+`for_each_feature_change( s , t , f )` ([`Planning.h:996`][Planning.h:996])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1423,7 +1538,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:330`][Planning.h:330]) calls `f( i , j )` for each operator, each
+([`Planning.h:356`][Planning.h:356]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1438,7 +1553,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:885`][Planning.cpp:885])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:1164`][Planning.cpp:1164])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1554,8 +1669,10 @@ variables left out of the abstraction of AZH (0.3), `--nblocks` (the most
 nblocks, 10000), `--nbfacts` (the largest fraction of the facts in the nblocks,
 0 for no limit), `--stubborn off | on | always` (the stubborn sets, with the
 switch-off if `on`, off by default; their counters are written on the
-standard error), `--sym off | on` (the orbit space search on the generators
-of `find_symmetries`, off by default), `--deadends 0 | 1` (with `--algo astar`, A$^*$ on
+standard error), `--sym off | on | blocks | all` (the orbit space search on
+the generators of `find_symmetries` if `on`, on the blocks of
+`find_object_blocks` if `blocks`, since the next release, on both if `all`,
+off by default), `--deadends 0 | 1` (with `--algo astar`, A$^*$ on
 the `DeadEndPruningDomain` of the task, [§5.17](05-heuristics.md#sec-5-17), whose
 store holds the dead ends of a Cartesian abstraction of `--cegarsize` states
 refined for `--cegartime` seconds, since the next release; 0 by default) and
@@ -1732,23 +1849,24 @@ the value `dead_end` of its initial state, as the case checks.
 
 <!-- the links to the sources, written by srclinks.py -->
 
+[ObjectBlocks.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ObjectBlocks.h
 [optimal.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/planning/optimal.txt
 [pddl2sas.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/pddl2sas.py
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp
-[Planning.cpp:211]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L211
-[Planning.cpp:234]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L234
-[Planning.cpp:287]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L287
-[Planning.cpp:575]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L575
-[Planning.cpp:885]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L885
-[Planning.cpp:91]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L91
+[Planning.cpp:1164]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L1164
+[Planning.cpp:217]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L217
+[Planning.cpp:240]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L240
+[Planning.cpp:293]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L293
+[Planning.cpp:605]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L605
+[Planning.cpp:97]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L97
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L243
-[Planning.h:330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L330
-[Planning.h:581]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L581
-[Planning.h:686]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L686
-[Planning.h:816]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L816
-[Planning.h:956]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L956
+[Planning.h:269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L269
+[Planning.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L356
+[Planning.h:618]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L618
+[Planning.h:726]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L726
+[Planning.h:856]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L856
+[Planning.h:996]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L996
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
 [SASHeuristics.cpp:1083]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1083
 [SASHeuristics.cpp:1148]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1148

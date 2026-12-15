@@ -38,7 +38,8 @@
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
- *     test planning | planning-thread | planning-openmp | planning-fastflow
+ *     test planning | planning-blocks | planning-thread | planning-openmp
+ *     test planning-fastflow
  *     test distributions | hda-owners
  *     test lpa | hdlpa-thread | hdlpa-openmp | hdlpa-fastflow
  *     test shift | weighted-wrapper | domains | manual
@@ -295,6 +296,7 @@ static const std::vector< Case > cases = {
  { "edge" , "-" , test_edge } ,
  { "edge-thread" , "-" , test_edge_parallel< ADS::ThreadPool > } ,
  { "planning" , "-" , test_planning } ,
+ { "planning-blocks" , "-" , test_planning_blocks } ,
  { "planning-thread" , "-" , test_planning_parallel< ADS::ThreadPool > } ,
  { "bb" , "-" , test_bb } ,
  { "bb-shared-thread" , "-" , test_bb_parallel< 0 , ADS::ThreadPool > } ,

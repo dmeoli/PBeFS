@@ -1513,6 +1513,7 @@ void test_multi( const std::string & );
 
 // [see planning.cpp]
 void test_planning( const std::string & );
+void test_planning_blocks( const std::string & );
 template< class Executor , bool All = true >
 void test_planning_parallel( const std::string & );
 

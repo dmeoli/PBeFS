@@ -50,6 +50,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/ObjectBlocks.h"
+
 #include "PBeFS/astar/SASHeuristics.h"
 
 #include "PBeFS/astar/SASTask.h"
@@ -106,6 +108,24 @@ struct PlanningSymmetry {
 /// AAAI 2015]; throws std::logic_error if PBeFS was built without bliss
 
 [[nodiscard]] std::vector< PlanningSymmetry > find_symmetries(
+                                                       const SASTask & t );
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the blocks of interchangeable objects of the task t, found from the
+/// names of its values [see ObjectBlocks]
+/** The objects are the arguments of the atoms that name the values, as
+ * "Atom p(a, b)", and two of them are in one class if the renaming that
+ * exchanges them in the names maps the variables onto variables and is a
+ * structural symmetry of the task [see PlanningBase::is_symmetry()]; since
+ * \f$ ( a\,c ) = ( a\,b ) ( b\,c ) ( a\,b ) \f$, this is an equivalence.
+ * The row of an object holds the variables that its exchange with another
+ * object of the class moves and whose values name it, and the references
+ * of the class are the variables that the exchange does not move but whose
+ * values it renames. A class becomes a block if the exchanges of its
+ * objects are the permutations of the block, and if the blocks taken
+ * before it and the block form a forest [see ObjectBlocks]. */
+
+[[nodiscard]] std::vector< ObjectBlock > find_object_blocks(
                                                        const SASTask & t );
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -183,6 +203,12 @@ struct PlanningOptions {
  /// the generators of the symmetries; if empty, those that bliss finds
  /// [see find_symmetries()]
  std::vector< PlanningSymmetry > generators;
+
+ /// the blocks of interchangeable objects [see ObjectBlocks]; if not
+ /// empty, the states are canonical under their group too, with or
+ /// without the symmetries, and the generators within that group are
+ /// dropped
+ std::vector< ObjectBlock > blocks;
 
  };  // end( struct( PlanningOptions ) )
 //! [planning-sig-options]
@@ -513,10 +539,17 @@ class PlanningBase {
 
  [[nodiscard]] bool consistent_heuristic( void ) const noexcept;
 
- /// the generators of the symmetries, none if they are off
+ /// the generators of the symmetries, none if they are off, without those
+ /// within the group of the blocks
 
  [[nodiscard]] const std::vector< PlanningSymmetry > & generators( void )
   const noexcept;
+
+ /// the blocks of interchangeable objects, nullptr if none
+
+ [[nodiscard]] const ObjectBlocks * object_blocks( void ) const noexcept {
+  return( p_blocks.get() );
+  }
 
  /// true if g maps the variables onto variables of the same range, the
  /// goal onto itself and the operators onto operators with the same
@@ -537,7 +570,11 @@ class PlanningBase {
   * canonical states, which costs pruning and not correctness; the search
   * on the canonical states is the orbit space search, optimal with every
   * admissible heuristic, and with the stubborn sets as well [see Wehrle
-  * et al., IJCAI 2015]. */
+  * et al., IJCAI 2015]. With the blocks, B being the canonical state of
+  * ObjectBlocks, x becomes B( x ), and then B( g( x ) ) while a generator
+  * g gives one smaller than x: the canonical state is exact for the group
+  * H of the blocks, and an orbit of the group G of the blocks and the
+  * generators has at most \f$ [ G : H ] \f$ canonical states. */
 
  void canonical( std::vector< int > & x ,
                  PlanningSymmetry * p = nullptr ) const;
@@ -662,6 +699,9 @@ class PlanningBase {
 
  /// the generators of the symmetries, nullptr if off
  std::shared_ptr< const std::vector< PlanningSymmetry > > p_sym;
+
+ /// the blocks of interchangeable objects, nullptr if none
+ std::shared_ptr< const ObjectBlocks > p_blocks;
 
  };  // end( class( PlanningBase ) )
 

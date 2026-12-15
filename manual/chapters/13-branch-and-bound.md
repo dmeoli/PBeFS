@@ -1302,9 +1302,10 @@ as after an exception ([§13.12](#sec-13-12)). The test `bb-abort` makes the
 evaluation fail at a chosen call, once or at each later call, in every scheme,
 the farm, the race, the checkpoints and the incremental search with 1 and 4
 workers, and checks the status, the first failure, that the search ends within
-a watchdog, that no evaluation follows the failure with one worker, and that
-with more workers (whose evaluations started before they see the stop depend on
-the timing) the search evaluates fewer nodes than without the failure;
+a watchdog, and that no evaluation follows the failure with one worker; with
+more workers it checks no count, since the others go on until the failing one
+has returned from `evaluate( n )` and set the stop, and a stall of that worker
+(e.g., preempted by the system) lets them evaluate the rest of the tree;
 `bb-abort-mpi` makes a rank fail (the last one, or the rank 0 with the hubs,
 the only one sure to evaluate a node) and checks that every process returns
 its failure.

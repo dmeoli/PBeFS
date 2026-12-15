@@ -297,10 +297,13 @@ struct SearchOptions {
  /// the number of nodes the search is expected to store (0 = unknown): the
  /// closed list is sized for them at the start, at the load 7 / 10 with the
  /// structures of ADS, instead of being grown (and rehashed) as it fills,
- /// by the searches with a closed list of their own that read it (AStar,
- /// the bidirectional and the greedy searches and most of the others; in
- /// HDAStar, the nodes of each worker); a search that stores no more nodes
- /// never holds the places of two tables at once
+ /// by the searches with a closed list of their own (AStar, the
+ /// bidirectional and the greedy searches, PWAStar, PASE, EPASE, MPLP,
+ /// FarmAStar and most of the others; in HDAStar, TDS, HDGBFS and
+ /// HDAStarMPI, the nodes of each worker); not by those with a table per
+ /// nblock (SafePBNF, PSDD), in shards (ParallelGreedy) or concurrent
+ /// (SPAStar, MQAStar, HDLPAStar, ParallelBidirectional); a search that
+ /// stores no more nodes never holds the places of two tables at once
  std::size_t expected_nodes = 0;
 
  /// the weight \f$ w \geq 1 \f$ of the heuristic: OPEN is ordered by

@@ -273,7 +273,9 @@ class PASE {
   Stopwatch clock;
   Observer & obs = f_obs.get( "PASE" );
   obs.on_start( p );
-  Shared sh;
+  Shared sh( f_options.expected_nodes
+             ? NodeTable< NodeT >::slots_for( f_options.expected_nodes )
+             : 1024 );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , obs , clock );
@@ -383,6 +385,8 @@ class PASE {
  // the data shared by the workers, all protected by lock
 
  struct Shared {
+  // the table built with that many slots
+  explicit Shared( std::size_t slots ) : table( slots ) {}
   Lock lock;                                    // protects everything
   std::condition_variable changed;              // OPEN or BE changed
   ADS::BTreeMap< Key , bool > open;            // OPEN

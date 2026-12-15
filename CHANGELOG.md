@@ -1828,6 +1828,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- SearchOptions::expected_nodes sizes, besides the closed list of AStar and
+  of the searches that already read it, the table of the states of PWAStar,
+  PASE, EPASE, MPLP and FarmAStar, and the one of each worker of TDS and
+  HDGBFS and of each process of HDAStarMPI, as HDAStar does;
+  MOSearchOptions::expected_states that of each worker of MOAStarPar and
+  HDMOAStar. With 0, the default, the tables start at 1024 slots as
+  before, and the counters do not change either way. SafePBNF and PSDD (a
+  table per nblock), ParallelGreedy (64 shards) and the searches on a
+  concurrent table (SPAStar, MQAStar, HDLPAStar, ParallelBidirectional) do
+  not read it. The test closed-sizing checks the tables built for n nodes
+  (n insertions with no growth, twice with a reset() in between) and the
+  same Solution and counters with 1 worker for the nodes stored, half of
+  them and none expected; section 3.6 and chapters 1, 8 and 17 of the
+  manual say which searches read the option.
+
 - EPASEOptions::time_limit is SearchOptions::time_limit, inherited: in the
   anytime mode it ends the search at the end of an iteration with the best
   path, as before, and otherwise it stops the search with

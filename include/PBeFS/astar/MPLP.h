@@ -178,7 +178,9 @@ class MPLP {
  {
   const unsigned p = f_options.threads;
   Stopwatch clock;
-  Shared sh;
+  Shared sh( f_options.expected_nodes
+             ? NodeTable< MNode >::slots_for( f_options.expected_nodes )
+             : 1024 );
   std::vector< SearchStats > st( p );
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( i == 0 )
@@ -280,6 +282,8 @@ class MPLP {
  // the data shared by the workers
 
  struct Shared {
+  // the table built with that many slots
+  explicit Shared( std::size_t slots ) : table( slots ) {}
   Lock lock;                                    // protects all but nodes
   std::condition_variable work;                 // an edge queued, or done
   std::condition_variable changed;              // a cost changed, or done

@@ -433,7 +433,12 @@ class TDS {
   std::optional< OutboxHold< Mailbox > > f_hold;  // its flow control
   Shared * f_sh = nullptr;                      // the iteration
   NodePool< TNode > f_pool;                     // its entries
-  NodeTable< TNode > f_table;                   // its part of the table
+  // its part of the table, sized for the expected nodes of a worker, if
+  // any
+  NodeTable< TNode > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< TNode >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   std::vector< std::pair< TNode * , Cost > > v_stack;  // its stack
   CutoffHistogram< Cost > f_cut;                // the f above the bound
   SearchStats f_st;                             // its counters

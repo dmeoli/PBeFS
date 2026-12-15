@@ -292,7 +292,9 @@ class EPASE {
  [[nodiscard]] SolutionT solve( void ) const
  {
   const unsigned p = f_options.threads;
-  Shared sh( p );
+  Shared sh( p , f_options.expected_nodes
+                 ? NodeTable< ENode >::slots_for( f_options.expected_nodes )
+                 : 1024 );
   sh.w = f_options.weight;
   sh.eps = f_options.anytime ? sh.w : f_options.eps;
   std::vector< std::unique_ptr< Worker > > w( p );
@@ -464,7 +466,9 @@ class EPASE {
 
  struct Shared {
 
-  explicit Shared( unsigned p ) : slot( new Slot[ p ] ) , n_slots( p ) {}
+  // p workers, the table built with that many slots
+  Shared( unsigned p , std::size_t slots )
+   : table( slots ) , slot( new Slot[ p ] ) , n_slots( p ) {}
 
   Lock lock;                                    // protects everything
   std::condition_variable changed;              // a set or a worker changed

@@ -224,6 +224,7 @@ static const std::vector< Case > cases = {
  { "layout" , "-" , test_layout } ,
  { "headroom" , "-" , test_headroom } ,
  { "headroom-limit" , "-" , test_headroom_limit } ,
+ { "closed-sizing" , "-" , test_closed_sizing } ,
  { "node-memory" , "-" , test_node_memory } ,
  { "open" , "-" , []( const std::string & ) { test_open(); } } ,
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,

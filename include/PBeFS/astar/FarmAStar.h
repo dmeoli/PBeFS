@@ -597,7 +597,11 @@ class FarmAStar {
 
   const FarmAStar & f_a;                        // the search
   NodePool< NodeT > f_pool;                     // the nodes
-  NodeTable< NodeT > f_table;                   // CLOSED
+  // CLOSED, sized for the expected nodes, if any
+  NodeTable< NodeT > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< NodeT >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   Open f_open;                                  // OPEN
   std::vector< Task * > v_free;                 // tasks to reuse
   std::vector< Task * > v_round;                // the round, in order

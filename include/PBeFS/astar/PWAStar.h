@@ -248,7 +248,10 @@ class PWAStar {
   const double w = f_options.weight;
   const unsigned p = f_options.threads;
   NodePool< NodeT > pool;
-  NodeTable< NodeT > table;
+  NodeTable< NodeT > table( f_options.expected_nodes
+                            ? NodeTable< NodeT >::slots_for(
+                                               f_options.expected_nodes )
+                            : 1024 );
   ADS::DaryHeap< Item > open;
   SearchStats & s0 = st[ 0 ];
   std::uint64_t pushes = 0;

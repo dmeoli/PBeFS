@@ -731,13 +731,19 @@ insertions, $n'$ being the nodes stored, and the test of line 8 fails for
 each of them. $\square$
 
 `SearchOptions::expected_nodes` gives the number $n$ of nodes for which
-`AStar`, and each worker of `HDAStar`, builds its table with `slots_for( n )`
-places at the start of a search ([§2.3](02-best-first.md#sec-2-3)); by Lemma
-3.10, a search that stores at most that many nodes never grows its table,
-and hence never holds the places of two tables at once. Otherwise, the table
-starts at 1024 places and doubles. With a power of 2 of places (before the
-next release) the load of a table built for $n$ nodes is anywhere from $7/20$
-to $7/10$, and its places are up to twice those of Lemma 3.10. A table that
+`AStar` builds its table with `slots_for( n )` places at the start of a
+search ([§2.3](02-best-first.md#sec-2-3)), as do the other searches with a
+table of their own (the shared one of PwA$^*$, PA$^*$SE, ePA$^*$SE, MPLP and
+of the farm, since the next release) and each worker of `HDAStar`, of TDS
+and of HDGBFS (and each process of HDA$^*$ over MPI); by Lemma 3.10, a search
+that stores at most that many nodes never grows its table, and hence never
+holds the places of two tables at once. Otherwise, the table starts at 1024
+places and doubles. The searches whose tables are per nblock (SafePBNF and
+PSDD), in shards (the parallel GBFS) or concurrent (SPA$^*$, MQA$^*$,
+HD-LPA$^*$ and the parallel bidirectional searches) do not read it. With a
+power of 2 of places (before the next release) the load of a table built for
+$n$ nodes is anywhere from $7/20$ to $7/10$, and its places are up to twice
+those of Lemma 3.10. A table that
 grows by half its places instead of doubling holds $5 m / 2$ places at once
 instead of $3 m$, but its growths come at other numbers of nodes, and one
 late in a search may take more memory than a doubling made earlier, when the

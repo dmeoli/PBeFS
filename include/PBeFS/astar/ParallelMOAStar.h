@@ -551,7 +551,11 @@ class MOAStarPar {
   Shared & f_sh;                                // the shared data
   std::array< unsigned , K > f_order;           // the order
   NodePool< Rec > f_recs;                       // the records
-  NodeTable< Rec > f_table{ 1024 };             // the states
+  // the states, sized for the expected ones, if any
+  NodeTable< Rec > f_table{
+   f_a.f_options.expected_states
+   ? NodeTable< Rec >::slots_for( f_a.f_options.expected_states )
+   : 1024 };
   NodePool< Label > f_labels;                   // the labels
   std::vector< Label * > v_spare;               // the labels to recycle
   Q< Item , Better > f_open;                    // OPEN
@@ -1029,7 +1033,11 @@ class HDMOAStar {
   unsigned f_id;                                // the index of the worker
   OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< Rec > f_recs;                       // the records
-  NodeTable< Rec > f_table{ 1024 };             // its states
+  // its states, sized for the expected ones of a worker, if any
+  NodeTable< Rec > f_table{
+   f_a.f_options.expected_states
+   ? NodeTable< Rec >::slots_for( f_a.f_options.expected_states )
+   : 1024 };
   NodePool< Label > f_labels;                   // its labels
   std::vector< Label * > v_spare;               // the labels to recycle
   MOHeap< Item , Better > f_open;               // its OPEN

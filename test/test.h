@@ -1412,6 +1412,9 @@ void test_portfolio( const std::string & );
 // [see timelimit.cpp]
 void test_time_limit( const std::string & );
 
+// [see sizing.cpp]
+void test_closed_sizing( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

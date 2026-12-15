@@ -2344,6 +2344,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the tests, then the build under ASan and UBSan with -j 1 and its
   tests, together took from 4.7 to 5.7 hours and now more; the sanitizers
   run in a job of their own for each set of structures
+- the job Linux address of the CI ran out of its 6 hours, 5.3 of them in
+  the build of the tester one unit at a time under ASan and UBSan; the
+  sanitizers build with the line tables alone (-g1), which take about 30%
+  less time and memory than the full debug information and are enough for
+  their reports, and so do the jobs Linux structures
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

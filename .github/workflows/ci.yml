@@ -251,6 +251,7 @@ jobs:
           f="$f --param=asan-globals=0"
           cmake --preset gnu -S . -B build-san \
                 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
                 -DPBEFS_STRUCTURES=${{ matrix.structures }} \
                 -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF \
                 -DCMAKE_CXX_FLAGS="$f -DADS_CONTRACTS=1" \
@@ -421,9 +422,13 @@ jobs:
             jobs: 2
     steps:
       - uses: actions/checkout@v4
+      # with the line tables alone (-g1), enough for the reports of the
+      # sanitizers: the full debug information took a third of the time and
+      # of the memory of the build, which went past 5 hours under ASan
       - name: Configure
         run: >
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
           -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF
           -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           -DCMAKE_C_FLAGS="${{ matrix.cflags }}"

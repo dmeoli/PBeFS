@@ -495,10 +495,6 @@ using PBeFS_di_unipi_it::NBlockMap;
 // astar/NQueens.h
 using PBeFS_di_unipi_it::NQueens;
 
-// astar/ObjectBlocks.h
-using PBeFS_di_unipi_it::ObjectBlock;
-using PBeFS_di_unipi_it::ObjectBlocks;
-
 // astar/Node.h
 using PBeFS_di_unipi_it::CompactNode;
 using PBeFS_di_unipi_it::KeyOf;
@@ -529,6 +525,10 @@ using PBeFS_di_unipi_it::with_parent_state;
 using PBeFS_di_unipi_it::ClosedSlots;
 using PBeFS_di_unipi_it::NodeLayout;
 using PBeFS_di_unipi_it::closed_table_t;
+
+// astar/ObjectBlocks.h
+using PBeFS_di_unipi_it::ObjectBlock;
+using PBeFS_di_unipi_it::ObjectBlocks;
 
 // astar/OpenList.h
 using PBeFS_di_unipi_it::LowGOpenList;

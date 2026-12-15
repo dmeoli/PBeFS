@@ -244,7 +244,9 @@ jobs:
         if: matrix.part == 'sanitizers'
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
-          UBSAN_OPTIONS: halt_on_error=1 print_stacktrace=1
+          UBSAN_OPTIONS: >-
+            halt_on_error=1 print_stacktrace=1
+            suppressions=${{ github.workspace }}/test/ubsan.supp
           PBEFS_TEST_LIGHT: 1
         run: |
           f="-fsanitize=address,undefined -fno-omit-frame-pointer"
@@ -447,7 +449,9 @@ jobs:
             halt_on_error=1 second_deadlock_stack=1
             suppressions=${{ github.workspace }}/test/tsan.supp
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
-          UBSAN_OPTIONS: halt_on_error=1 print_stacktrace=1
+          UBSAN_OPTIONS: >-
+            halt_on_error=1 print_stacktrace=1
+            suppressions=${{ github.workspace }}/test/ubsan.supp
           PBEFS_TEST_LIGHT: 1
         run: >
           ctest --test-dir build -L PBeFS --output-on-failure

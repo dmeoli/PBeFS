@@ -339,6 +339,18 @@ struct SearchOptions {
  /// exact [see ExactCheapHeuristicDomain] is not computed again
  bool lazy_heuristic = false;
 
+ /// if true, AStar and HDAStar on a BatchHeuristicDomain compute the
+ /// heuristic of the new successors of an expansion in one call of
+ /// heuristic_batch(), instead of taking the h given with each successor
+ /// or computing it for each new state of a DeferredDomain: the states
+ /// not in CLOSED, each once, without those cut by their g alone [see
+ /// AStar]; HDAStar on a DeferredDomain makes a batch of the new states of
+ /// each inbox and of the successors that a worker keeps. The expansions
+ /// and the counters are those without the option when the batch gives
+ /// the same values; the lazy A* and the other Domains ignore it, and
+ /// BatchAStar calls heuristic_batch() in any case
+ bool batch_heuristic = false;
+
  /// the absolute part \f$ \epsilon_a \f$ of the tolerance of the
  /// exhaustive termination of AStar and BatchAStar: with
  /// \f$ B = \min\{ U , z \} \f$, U being upper_bound and z the cost of the

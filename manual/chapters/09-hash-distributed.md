@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:360-540`][HDAStar.h:337-496], where they come with their bodies,
+[`HDAStar.h:372-552`][HDAStar.h:337-496], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -186,7 +186,7 @@ in [`Domain.h`][Domain.h]).
 * `AbstractStateDomain` ([`Domain.h:397`][Domain.h:397]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:558`][Domain.h:558]): an injective map
+* `PerfectHashDomain` ([`Domain.h:561`][Domain.h:558]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
 On the sliding-tile puzzles ([`SlidingTile.h:418-503`][SlidingTile.h:418-503])
@@ -314,6 +314,16 @@ instead with $\max\{ 0 , h(u) - c \}$, i.e., $f(u)$ less their $g$, which is
 admissible and prunes more; the owner stores them with the larger of that bound
 and of the cheap heuristic, and computes $h$ only when it takes the state from
 its OPEN list at line 7, putting it back if its key grows.
+With `SearchOptions::batch_heuristic` on a `BatchHeuristicDomain` (since the
+next release; [§2.3](02-best-first.md#sec-2-3)), the owner evaluates instead in
+one call of `heuristic_batch()` the new states of each inbox and of the
+successors that it keeps from one expansion, those not in its CLOSED list and
+not pruned by their $g$, each once; on a domain that is not deferred, the
+worker that expands evaluates in one call the successors not pruned by their
+$g$ alone before line 12, and a dead end of the batch is not sent. With one
+worker the search and its counters are those without the option; with more, a
+state may be evaluated and then pruned at line 20 by an incumbent lowered in
+the meantime.
 
 ![Figure 9.1. One expansion of HDA$^*$ with three workers. Before
 (left), worker 0 takes $u$, the first node of its OPEN list; after
@@ -1159,7 +1169,7 @@ its key and its owner are computed and updated by the procedures of Algorithm
 projection written out as a `FeatureAbstraction`
 ([`Distribution.h:274`][Distribution.h:274]), i.e., the vector of the abstract
 feature of each feature (or
-`no_abstract_feature`, [`Domain.h:464`][Domain.h:464], for a feature that the
+`no_abstract_feature`, [`Domain.h:467`][Domain.h:464], for a feature that the
 projection ignores) and the number of the abstract features. Its
 `table( seed )` holds $R'[A(x)]$ at each feature $x$, with $R'$ drawn from the
 seed, and 0 at the ignored ones, while `of()` builds it from a vector and
@@ -1185,7 +1195,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:546`][Domain.h:546]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:549`][Domain.h:546]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1541,7 +1551,7 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:583`][HDAStar.h:539]
+  each worker is aligned to a cache line ([`HDAStar.h:595`][HDAStar.h:539]
   and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
@@ -1813,13 +1823,13 @@ hand-made projection.
 [Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339
 [Domain.h:351]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L351
 [Domain.h:397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L397
-[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L464
-[Domain.h:546]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L546
-[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
+[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L467
+[Domain.h:546]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L549
+[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L360-L540
-[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L583
+[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L372-L552
+[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L595
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125-L167
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127

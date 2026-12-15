@@ -1412,6 +1412,9 @@ void test_portfolio( const std::string & );
 // [see timelimit.cpp]
 void test_time_limit( const std::string & );
 
+// [see batchchildren.cpp]
+void test_batch_children( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

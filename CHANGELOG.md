@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchOptions::batch_heuristic, false by default: AStar and HDAStar on a
+  BatchHeuristicDomain compute the heuristic of the new successors of an
+  expansion in one call of heuristic_batch(). AStar looks the successors up
+  in CLOSED first and evaluates the states not found, each once and
+  without those cut by their g alone in BoundMode::prove; HDAStar does so
+  on a DeferredDomain for each inbox and for the successors that a worker
+  keeps, and on another Domain for the successors of an expansion before
+  it sends them. With the same values of the heuristic, the expansions,
+  the path and the counters are those without the option (for HDAStar,
+  with one worker); the lazy A* ignores it. On a DeadEndDomain,
+  heuristic_batch() gives infinite_cost() for a dead end, and
+  DeadEndPruningDomain forwards heuristic_batch(), infinite on a dead end
+  of its store, so that BatchAStar now uses it on such a wrapper of a
+  BatchHeuristicDomain. The test batch-children checks one call per
+  expansion with its new successors, and the counters against the
+  per-child evaluation for AStar (also in the proving mode, with the
+  exhaustive termination and with dead ends) and HDAStar on 1 and 4
+  threads
+
 - SearchOptions::time_limit, the seconds after which a search stops with
   the new Status::time_limit (0, the default, for no limit), and
   set_stop( const std::atomic< bool > * ) on every search, a flag by which

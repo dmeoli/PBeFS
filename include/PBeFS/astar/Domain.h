@@ -447,8 +447,11 @@ concept DistanceDomain = Domain< D > &&
  * s[ i ], for the spans s and h of equal size: a learned heuristic on an
  * accelerator, or any heuristic whose cost per state falls with the
  * number of states, pays once per batch [see Agostinelli et al., Nature
- * Machine Intelligence 2019]. The searches that use it ignore the h that
- * for_each_successor passes with each successor, which may then be 0. */
+ * Machine Intelligence 2019]. The searches that use it (BatchAStar, and
+ * AStar and HDAStar with SearchOptions::batch_heuristic) ignore the h that
+ * for_each_successor passes with each successor, which may then be 0. On
+ * a DeadEndDomain, h[ i ] is heuristic_or_dead( s[ i ] ), i.e.,
+ * infinite_cost() on a dead end. */
 
 template< class D >
 concept BatchHeuristicDomain = Domain< D > &&

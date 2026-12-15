@@ -253,11 +253,13 @@ std::string fail_name( const Fail & f )
 // checks the Solution s of a search whose evaluation failed as f says, the
 // evaluations being counted by calls and the failures by log: aborted, the
 // bound not proven, the first failure reported (the only one, if once),
-// if once no evaluation after it when the search evaluates one node at a
-// time (inflight false), and in all fewer evaluations than the full ones
-// of the search without failures, and an incumbent that is a feasible
-// solution of kp; with more evaluations at a time, those that start
-// before the other workers see the stop are a matter of timing
+// if once no evaluation after it, and so fewer evaluations than the full
+// ones of the search without failures, when the search evaluates one node
+// at a time (inflight false), and an incumbent that is a feasible solution
+// of kp; with more evaluations at a time, the other workers go on until
+// the failing one has returned from evaluate( n ) and set the stop, and a
+// stall of that worker (e.g., preempted by the system) lets them evaluate
+// the rest of the tree, so that no count bounds them
 
 template< class S >
 void check_abort( const S & s , const Knapsack & kp , const Fail & f ,
@@ -279,7 +281,8 @@ void check_abort( const S & s , const Knapsack & kp , const Fail & f ,
  const std::uint64_t after = calls > f.k ? calls - f.k : 0;
  check( ( s.status == BBStatus::aborted ) && ( ! s.bound_proven() ) &&
         s.error && ( s.error->code == 42 ) && first &&
-        ( f.every || inflight || ( after == 0 ) ) && ( calls < full ) &&
+        ( f.every || inflight || ( after == 0 ) ) &&
+        ( inflight || ( calls < full ) ) &&
         ( ( ! s.node ) || kp.check( *s.node , s.value ) ) ,
         what + ": aborted, the first failure, " +
         std::to_string( after ) + " evaluations after it" );

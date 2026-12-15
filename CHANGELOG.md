@@ -2331,6 +2331,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the case bb-abort of the tester failed now and then with 4 workers
+  (affinity on FastFlow, once on the CI): it asked every search to
+  evaluate fewer nodes than the sequential search without failures, but
+  the other workers go on until the failing one has returned from
+  evaluate( n ) and set the stop, and a stall of that worker lets them
+  evaluate the rest of the tree (a stall of 50 ms in the failing
+  evaluation takes stealing, depthbounded, stackstealing, ordered and
+  affinity past that count); the count is checked with 1 worker only
+
 - the job Linux g++ makefiles of the CI lost its runner in the build: g++
   takes 8.5 GB for BranchAndBoundBench, 7.4 for MOABench and 6.3 for
   PDBBench, 24 GB at once with -j 4 on a runner of 16; the job builds them

@@ -160,6 +160,8 @@
 
 #include <memory>
 
+#include <span>
+
 #include <stdexcept>
 
 #include <string>
@@ -532,6 +534,71 @@ namespace detail {
   return( false );
   }
 
+ /// the states of a call of heuristic_batch() of a Domain D [see
+ /// BatchHeuristicDomain], each once, and their values
+ template< Domain D >
+ class HeuristicBatch {
+
+  public:
+
+  /// the place of no state
+  static constexpr std::size_t none = std::size_t( -1 );
+
+  /// the batch emptied, its memory kept
+  void clear( void ) noexcept {
+   f_s.clear();
+   f_hash.clear();
+   }
+
+  /// the place of the state t, of hash k, which is added if it is not
+  /// in the batch yet
+  std::size_t add( const state_t< D > & t , std::uint64_t k ) {
+   for( std::size_t j = 0 ; j < f_s.size() ; ++j )
+    if( ( f_hash[ j ] == k ) && ( f_s[ j ] == t ) )
+     return( j );
+   f_s.push_back( t );
+   f_hash.push_back( k );
+   return( f_s.size() - 1 );
+   }
+
+  /// the number of the states
+  [[nodiscard]] std::size_t size( void ) const noexcept {
+   return( f_s.size() );
+   }
+
+  /// the heuristic of the states, by one call of d.heuristic_batch(),
+  /// none if the batch is empty
+  void evaluate( const D & d ) {
+   if constexpr( BatchHeuristicDomain< D > ) {
+    if( f_s.empty() )
+     return;
+    f_h.assign( f_s.size() , cost_t< D >( 0 ) );
+    d.heuristic_batch( std::span< const state_t< D > >( f_s ) ,
+                       std::span< cost_t< D > >( f_h ) );
+    }
+   else
+    static_cast< void >( d );
+   }
+
+  /// the heuristic of the state of place j, after evaluate()
+  [[nodiscard]] cost_t< D > operator[]( std::size_t j ) const {
+   return( f_h[ j ] );
+   }
+
+  /// the address of the heuristic of the state of place j, nullptr if j
+  /// is none
+  [[nodiscard]] const cost_t< D > * value( std::size_t j ) const {
+   return( j == none ? nullptr : & f_h[ j ] );
+   }
+
+  private:
+
+  std::vector< state_t< D > > f_s;          ///< the states
+  std::vector< std::uint64_t > f_hash;      ///< their hashes
+  std::vector< cost_t< D > > f_h;           ///< their heuristic
+
+  };  // end( class( HeuristicBatch ) )
+
  }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
@@ -563,7 +630,17 @@ namespace detail {
  * end are thus never evaluated [see Tolpin et al., IJCAI 2013]. A cheap
  * value that the Domain marks exact [see ExactCheapHeuristicDomain] is
  * the heuristic of the state, which is then not computed at its selection
- * nor counted in evaluated.
+ * nor counted in evaluated. With SearchOptions::batch_heuristic, on a
+ * BatchHeuristicDomain and without the lazy A*, the successors of an
+ * expansion are looked up in CLOSED before any of them is stored, and the
+ * states not found, each once, are evaluated in one call of
+ * heuristic_batch(), those cut by their g alone in BoundMode::prove
+ * excluded; a duplicate takes the h of its node, the h given with the
+ * successors is ignored, and a dead end of the batch is generated but not
+ * stored (on a DeferredDomain, stored closed and not generated, as above).
+ * Nothing that decides which states are evaluated changes during the
+ * expansion, so that with a batch that gives the values of the heuristic
+ * the search, its path and its counters are those without the option.
  *
  * Open defaults to IndexBucketOpenList, the bucket queue whose entries
  * hold the index of the node in its pool (8 bytes, instead of the 16 of the
@@ -740,12 +817,16 @@ class AStar {
    pool.clear();
    kids.clear();
    doms.clear();
+   batch.clear();
+   at.clear();
    }
   NodePool< NodeT > pool;                  // the nodes
   Table table;                             // CLOSED
   Open open;                               // OPEN
   std::vector< Kid > kids;                 // the successors of a node
   std::vector< State > doms;               // the candidate dominators
+  detail::HeuristicBatch< D > batch;       // the new successors
+  std::vector< std::size_t > at;           // the place of each in batch
   };
 
  /// the slots of CLOSED at the start: for the expected nodes, if given
@@ -813,6 +894,10 @@ class AStar {
   TieGapLimit< Cost > lim( f_options , "AStar" );
   const bool exh = lim.on();               // the exhaustive termination
   const bool prv = lim.proving();          // the cut of BoundMode::prove
+  // the new successors of an expansion evaluated in one batch [see
+  // SearchOptions::batch_heuristic]
+  const bool bat = BatchHeuristicDomain< D > && f_options.batch_heuristic &&
+                   ! ( DeferredDomain< D > && f_options.lazy_heuristic );
   if( h0 == infinite_cost< Cost >() )
    root->closed = true;           // a dead end, kept closed
   else
@@ -955,9 +1040,34 @@ class AStar {
     else
      for_each_child( dom , n->state , n->h , n->op , kid );
    st.generated += kids.size();
+   if( bat ) {
+    // the states not cut by g alone nor in CLOSED, each once, evaluated
+    // in one batch; a duplicate takes the h of its node
+    detail::HeuristicBatch< D > & hb = wk.batch;
+    std::vector< std::size_t > & at = wk.at;
+    hb.clear();
+    at.assign( kids.size() , hb.none );
+    for( std::size_t i = 0 ; i < kids.size() ; ++i ) {
+     Kid & k = kids[ i ];
+     k.h = Cost( 0 );
+     if( prv && lim.cuts( Cost( n->g + k.c ) , Cost( 0 ) ) )
+      continue;
+     if( const NodeT * m = table.find( k.s , k.hash ) )
+      k.h = Cost( m->h );
+     else
+      at[ i ] = hb.add( k.s , k.hash );
+     }
+    hb.evaluate( dom );
+    if constexpr( DeferredDomain< D > )
+     st.evaluated += hb.size();
+    for( std::size_t i = 0 ; i < kids.size() ; ++i )
+     if( at[ i ] != hb.none )
+      kids[ i ].h = hb[ at[ i ] ];
+    }
    for( const Kid & k : kids ) {
-    if constexpr( ! DeferredDomain< D > && narrow_node< NodeT > )
-     if( k.h == infinite_cost< Cost >() )
+    if constexpr( ! DeferredDomain< D > )
+     if( ( narrow_node< NodeT > || bat ) &&
+         ( k.h == infinite_cost< Cost >() ) )
       continue;           // a dead end, generated but not stored
     const Cost g = n->g + k.c;
     Cost h = k.h;
@@ -975,10 +1085,11 @@ class AStar {
        if( n->g + n->h > g )
         h = std::max( h , Cost( n->g + n->h - g ) );
        }
-      else {
-       h = heuristic_or_dead( dom , k.s );
-       ++st.evaluated;
-       }
+      else
+       if( ! bat ) {      // otherwise the h of the batch
+        h = heuristic_or_dead( dom , k.s );
+        ++st.evaluated;
+        }
       }
      NodeT * x = pool.allocate();
      *x = make_node< NodeT >( k.s , g , h , n , k.op );

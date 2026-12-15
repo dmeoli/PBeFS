@@ -345,7 +345,19 @@ namespace detail {
  * parent less their g, and the owner stores them with the larger of that
  * and of the cheap heuristic [see CheapHeuristicDomain], computing h when
  * it selects the state, as AStar does, unless the Domain marks the cheap
- * value exact [see ExactCheapHeuristicDomain].
+ * value exact [see ExactCheapHeuristicDomain]. With
+ * SearchOptions::batch_heuristic, on a BatchHeuristicDomain and without
+ * the lazy A*, the heuristic comes from heuristic_batch(): on a
+ * DeferredDomain the owner evaluates in one call the new states of each
+ * inbox and of the successors that it keeps from one expansion, those not
+ * in its CLOSED list and not pruned by their g, each once (the counter
+ * evaluated adds the states of the batches to the root, evaluated alone);
+ * on another Domain the worker that expands evaluates in one call the
+ * successors not pruned by their g alone, each once, before it sends
+ * them, and a dead end of the batch is generated but not sent. With one worker the search and its counters are
+ * those without the option when the batch gives the values of the
+ * heuristic; with more, a state evaluated may be pruned at its insertion
+ * by an incumbent lowered meanwhile.
  * Observer is called at the events of the search [see SearchObserver.h],
  * with a message for each node sent. */
 
@@ -600,6 +612,21 @@ class HDAStar {
 
  struct alignas( cache_line ) Worker {
 
+  // the states of a call of heuristic_batch(), and the place in it of
+  // each node or successor given
+  struct Batch {
+   detail::HeuristicBatch< D > b;
+   std::vector< std::size_t > at;
+   };
+
+  // a successor waiting for its h: its state, the cost of its edge, its
+  // operator
+  struct Kid {
+   State s;
+   Cost c;
+   std::uint8_t op;
+   };
+
   Worker( const HDAStar & a , Shared & s , unsigned i , Observer & o )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
      f_hold( s.mail , i , s.batch ) , f_obs( o ) {}
@@ -630,11 +657,12 @@ class HDAStar {
      v_hash[ k ] = f_a.f_domain.hash( v_in[ k ].s );
      f_table.prefetch( v_hash[ k ] );
      }
+    evaluate_new( w , v_in , v_hash , f_bin );
     for( std::size_t k = 0 ; k < n ; ++k )
      if( v_in[ k ].lent )
       expand_lent( w , v_in[ k ] );
      else
-      insert( w , v_in[ k ] , v_hash[ k ] );
+      insert( w , v_in[ k ] , v_hash[ k ] , batched( f_bin , k ) );
     v_in.clear();
     }
 
@@ -965,12 +993,12 @@ class HDAStar {
   void generate( const W & w , const State & s , Cost gs , Cost h ,
                  std::uint8_t op , std::uint32_t key , NodeT * n ) {
    const auto owner = successor_owners< D >( f_dist , s , key , f_sh.p );
-   const auto each = [ & ]( const State & t , Cost c , Cost ht ,
-                            std::uint8_t ot ) {
-    ++f_st.generated;
-    if constexpr( narrow_node< NodeT > )
-     if( ht == infinite_cost< Cost >() )
-      return;             // a dead end, generated but not sent
+   // a successor generated, sent to its owner or kept
+   const auto place = [ & ]( const State & t , Cost c , Cost ht ,
+                             std::uint8_t ot ) {
+    if( ( narrow_node< NodeT > || f_bat ) &&
+        ( ht == infinite_cost< Cost >() ) )
+     return;              // a dead end, generated but not sent
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & s , g , ht );
@@ -1000,6 +1028,11 @@ class HDAStar {
     if constexpr( observes< Observer > )
      f_obs.on_message( f_id , dst , 1 );
     };
+   const auto each = [ & ]( const State & t , Cost c , Cost ht ,
+                            std::uint8_t ot ) {
+    ++f_st.generated;
+    place( t , c , ht , ot );
+    };
    if constexpr( DeferredDomain< D > )   // h 0 until the owner computes it
     for_each_deferred_child( f_a.f_domain , s , op ,
                              [ & ]( const State & t , Cost c ,
@@ -1009,21 +1042,82 @@ class HDAStar {
                                                            : Cost( 0 ) ,
            ot );
      } );
-   else
-    if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
-                  BudgetDomain< D > )
-     for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
-                     ( f_exh || f_a.f_lim.proving() )
-                     ? limit().budget( gs )
-                     : SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
-                     each );
+   else {
+    const auto children = [ & ]( auto && f ) {
+     if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                   BudgetDomain< D > )
+      for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                      ( f_exh || f_a.f_lim.proving() )
+                      ? limit().budget( gs )
+                      : SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
+                      f );
+     else
+      for_each_child( f_a.f_domain , s , h , op , f );
+     };
+    if( f_bat ) {
+     // the successors not pruned by g alone, each state once, evaluated
+     // in one batch before they are sent
+     v_kids.clear();
+     f_bloc.b.clear();
+     f_bloc.at.clear();
+     children( [ & ]( const State & t , Cost c , Cost ,
+                      std::uint8_t ot ) {
+      ++f_st.generated;
+      if( cut( w , Cost( gs + c ) , Cost( 0 ) ) )
+       return;
+      f_bloc.at.push_back( f_bloc.b.add( t , f_a.f_domain.hash( t ) ) );
+      v_kids.push_back( Kid{ t , c , ot } );
+      } );
+     f_bloc.b.evaluate( f_a.f_domain );
+     for( std::size_t k = 0 ; k < v_kids.size() ; ++k )
+      place( v_kids[ k ].s , v_kids[ k ].c , f_bloc.b[ f_bloc.at[ k ] ] ,
+             v_kids[ k ].op );
+     }
     else
-     for_each_child( f_a.f_domain , s , h , op , each );
+     children( each );
+    }
    // the successors kept, whose slots are now prefetched
+   evaluate_new( w , v_local , v_lhash , f_bloc );
    for( std::size_t k = 0 ; k < v_local.size() ; ++k )
-    insert( w , v_local[ k ] , v_lhash[ k ] );
+    insert( w , v_local[ k ] , v_lhash[ k ] , batched( f_bloc , k ) );
    v_local.clear();
    v_lhash.clear();
+   }
+
+  // on a DeferredDomain with the batches, the states of the nodes of v,
+  // of hashes hv, that are not lent, not pruned by their g and h and not
+  // in CLOSED, each once, evaluated in one batch in bt
+  template< class W >
+  void evaluate_new( const W & w , const std::vector< Msg > & v ,
+                     const std::vector< std::uint64_t > & hv , Batch & bt )
+  {
+   if constexpr( DeferredDomain< D > )
+    if( f_bat ) {
+     bt.b.clear();
+     bt.at.assign( v.size() , bt.b.none );
+     for( std::size_t k = 0 ; k < v.size() ; ++k )
+      if( ( ! v[ k ].lent ) && ( ! cut( w , v[ k ].g , v[ k ].h ) ) &&
+          ( ! f_table.find( v[ k ].s , hv[ k ] ) ) )
+       bt.at[ k ] = bt.b.add( v[ k ].s , hv[ k ] );
+     bt.b.evaluate( f_a.f_domain );
+     f_st.evaluated += bt.b.size();
+     return;
+     }
+   static_cast< void >( w );
+   static_cast< void >( v );
+   static_cast< void >( hv );
+   static_cast< void >( bt );
+   }
+
+  // the address of the h of the node k given to evaluate_new() with bt,
+  // nullptr if it was not evaluated there
+  const Cost * batched( const Batch & bt , std::size_t k ) const {
+   if constexpr( DeferredDomain< D > )
+    if( f_bat )
+     return( bt.b.value( bt.at[ k ] ) );
+   static_cast< void >( bt );
+   static_cast< void >( k );
+   return( nullptr );
    }
 
   // the parent of the node of m, nullptr if Msg has no pointer
@@ -1046,9 +1140,12 @@ class HDAStar {
    }
 
   // adds the node of m, whose state has hash h, to OPEN, unless it is a
-  // duplicate
+  // duplicate; on a DeferredDomain, hb is the address of the heuristic of
+  // the state computed in a batch, nullptr if it was not
   template< class W >
-  void insert( const W & w , const Msg & m , std::uint64_t h ) {
+  void insert( const W & w , const Msg & m , std::uint64_t h ,
+               const Cost * hb = nullptr ) {
+   static_cast< void >( hb );
    const auto prunes = [ & ]( Cost hm ) {
     return( cut( w , m.g , hm ) );
     };
@@ -1063,10 +1160,13 @@ class HDAStar {
       hm = std::max( hm , ce.value );
       exact = ce.exact;
       }
-     else {
-      hm = heuristic_or_dead( f_a.f_domain , m.s );
-      ++f_st.evaluated;
-      }
+     else
+      if( hb )
+       hm = *hb;
+      else {
+       hm = heuristic_or_dead( f_a.f_domain , m.s );
+       ++f_st.evaluated;
+       }
      }
     NodeT * y = f_pool.allocate();
     *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
@@ -1211,6 +1311,13 @@ class HDAStar {
   unsigned f_sent_to = 0;                       // the worker it went to
   std::vector< Msg > v_local;          // the successors kept by the worker
   std::vector< std::uint64_t > v_lhash;         // the hashes of v_local
+  std::vector< Kid > v_kids;           // the successors waiting for h
+  Batch f_bin;                                  // the batch of v_in
+  Batch f_bloc;                        // that of v_local, or of v_kids
+  // the heuristic in batches [see SearchOptions::batch_heuristic]
+  bool f_bat = BatchHeuristicDomain< D > &&
+               f_a.f_options.batch_heuristic &&
+               ! ( DeferredDomain< D > && f_a.f_options.lazy_heuristic );
   SearchStats f_st;                             // its counters
   bool f_started = false;                       // its first turn made
   unsigned f_since_flush = 0;                   // expansions since a flush

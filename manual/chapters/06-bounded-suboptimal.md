@@ -245,7 +245,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:346-388`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:776-780`][AStar.h:481-487]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:857-861`][AStar.h:481-487]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -463,7 +463,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:861-875`][AStar.h:569-583]). The pseudocode is that
+([`AStar.h:946-960`][AStar.h:569-583]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -620,7 +620,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:811-851`][HDAStar.h:765-805]), and
+  $z$ prunes (the loop of [`HDAStar.h:839-879`][HDAStar.h:765-805]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -1304,7 +1304,11 @@ computed in batches when the domain models the concept `BatchHeuristicDomain`
 of [`Domain.h`][Domain.h], i.e., when it provides `heuristic_batch( s , h )`,
 which writes in `h[ i ]` the heuristic of the state `s[ i ]` for two spans of
 equal size. The search then ignores the $h$ that `for_each_successor` passes
-with each successor, which may be 0. A node keeps $w h$ in its field `h`
+with each successor, which may be 0 (on a `DeadEndDomain`, `h[ i ]` is
+`heuristic_or_dead( s[ i ] )`). `AStar` and `HDAStar` call it once per
+expansion, on the new successors, with the option `batch_heuristic` of
+[§2.3](02-best-first.md#sec-2-3), and `DeadEndPruningDomain` forwards it (since
+the next release). A node keeps $w h$ in its field `h`
 (rounded down with integer costs), and thus the OPEN lists of A$^*$ order by
 $g + w h$ unchanged:
 
@@ -2764,8 +2768,8 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L776-L780
-[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L861-L875
+[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L857-L861
+[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L946-L960
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2775,7 +2779,7 @@ heuristic is computed once per state stored.
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L419-L429
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L811-L851
+[HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L839-L879
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
 [HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1073-L1088

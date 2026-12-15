@@ -417,10 +417,10 @@ when the quantity is not computed by the library).
 
 As an example, Algorithm 1.1 is the procedure by which all the searches
 of the library enumerate the successors of a state, i.e., the function
-template `for_each_child` ([`Domain.h:1380`][Domain.h:1329]). Its argument
+template `for_each_child` ([`Domain.h:1383`][Domain.h:1329]). Its argument
 `o` is the *operator* by which `u` was generated (a "small" integer that
 names the move, e.g., the cell left by the blank of a puzzle), and
-`no_op` (the value 255, [`Domain.h:470`][Domain.h:470]) is the operator
+`no_op` (the value 255, [`Domain.h:473`][Domain.h:470]) is the operator
 of $s_0$, which no move generated. When the problem knows its operators
 (the refinement `OperatorDomain` of [§1.5](#sec-1-5)), the procedure
 passes to each successor its operator and skips the move back to the
@@ -624,11 +624,11 @@ pairwise heuristic proves independent. In the order of
   `pairwise_heuristic( s , t )` between any two states, which must be
   forward-backward consistent, as PA$^*$SE
   [[6]](Z-bibliography.md#ref-6) requires.
-* `OperatorDomain` ([`Domain.h:486`][Domain.h:486]) knows the operator by which
+* `OperatorDomain` ([`Domain.h:489`][Domain.h:486]) knows the operator by which
   a state was generated: its second `for_each_successor( s , h_s , op , f )`
   skips the successor reached by the inverse of `op`, and passes to `f` the
   operator of each successor ([Lemma 1.8](#lem-1-8)).
-* `PerfectHashDomain` ([`Domain.h:558`][Domain.h:558]) gives an injective map
+* `PerfectHashDomain` ([`Domain.h:561`][Domain.h:558]) gives an injective map
   `perfect_hash( s )` of the states into the integers, which the work
   distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
   reduces modulo $p$ (see [Chapter 3](03-data-structures.md#ch-3) for
@@ -637,7 +637,7 @@ pairwise heuristic proves independent. In the order of
 
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
-([`Domain.h:1213`][Domain.h:1162]), which is an empty type when `D` is not
+([`Domain.h:1216`][Domain.h:1162]), which is an empty type when `D` is not
 an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
 message of a problem without operators does not grow by a single byte.
 
@@ -829,7 +829,8 @@ We now describe them in the order of the table.
   in a `CheapEstimate`, with a flag `exact` that tells when it is
   `heuristic_or_dead( s )` itself, e.g., when a cheap test settles the
   value, so that the lazy A$^*$ does not compute it again (since the next
-  release); `DeadEndPruningDomain` forwards it. A
+  release); `DeadEndPruningDomain` forwards it, as it forwards
+  `heuristic_batch()` of a `BatchHeuristicDomain`. A
   `ConsistencyDomain` tells by `consistent_heuristic()` whether the searches
   may take its heuristic as consistent; if not, those that would drop the
   duplicates reopen them ([Chapter 6](06-bounded-suboptimal.md#ch-6);
@@ -958,7 +959,9 @@ searches) are in [Chapter 7](07-bidirectional.md#ch-7).
 `PredecessorDomain` and `EventSource`, with the events `EdgeCostChanged`
 and `GoalChanged` of the incremental searches, are in
 [Chapter 6](06-bounded-suboptimal.md#ch-6), and so is
-`BatchHeuristicDomain`. `EdgeDomain`, `LazyEdgeDomain` and
+`BatchHeuristicDomain`, which A$^*$ and HDA$^*$ also read with the option
+`batch_heuristic` ([§2.3](02-best-first.md#sec-2-3)). `EdgeDomain`,
+`LazyEdgeDomain` and
 `HeterogeneousEdgeDomain`, whose `expensive_edge( s , a )` lets GePA$^*$SE
 evaluate the "cheap" edges of a state together and each "expensive" one apart
 [[122]](Z-bibliography.md#ref-122), are in
@@ -1575,8 +1578,8 @@ returns the cost of A$^*$ on such grids.
 [core.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1213
-[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1380
+[Domain.h:1162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1216
+[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1383
 [Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
 [Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
 [Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339
@@ -1584,9 +1587,9 @@ returns the cost of A$^*$ on such grids.
 [Domain.h:397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L397
 [Domain.h:411]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L411
 [Domain.h:425]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L425
-[Domain.h:470]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L470
-[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L486
-[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L558
+[Domain.h:470]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L473
+[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L489
+[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:172]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L193
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h

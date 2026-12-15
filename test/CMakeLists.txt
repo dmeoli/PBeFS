@@ -21,7 +21,7 @@ add_executable(${modName}_test test.cpp search.cpp files.cpp pdb.cpp
         bnb.cpp schemes.cpp planning.cpp incremental.cpp distributions.cpp
         manual.cpp moa.cpp oversubscribed.cpp incbnb.cpp observer.cpp
         costpartition.cpp cartesian.cpp exhaustive.cpp prove.cpp
-        timelimit.cpp)
+        timelimit.cpp batchchildren.cpp)
 target_link_libraries(${modName}_test PRIVATE ${modNamespace}::${modName})
 target_compile_options(${modName}_test PRIVATE ${PBEFS_CXX_OPTIONS})
 

@@ -304,7 +304,10 @@ nodes by $g + w h$. When the domain provides it (the concept
 cycle in one call, `heuristic_batch()`, as a learned heuristic on an
 accelerator wants. A goal does not stop the search before each node of smaller
 $f$ has been expanded; thus, with $w = 1$ the path is optimal for any $K$, and
-with $K = 1$ the search is A* with the heuristic $w h$.
+with $K = 1$ the search is A* with the heuristic $w h$. With
+`SearchOptions::batch_heuristic`, A* and HDA* call `heuristic_batch()` too,
+once per expansion on its new successors, and expand the nodes that they
+expand when the states are evaluated one at a time.
 
 For the graphs whose expansions are expensive, both A* and the batch A* take an
 upper bound $U$ and a tolerance (`SearchOptions::upper_bound`, `tie_gap_abs`

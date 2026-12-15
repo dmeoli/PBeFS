@@ -34,6 +34,7 @@
  *     test exact-cheap
  *     test portfolio
  *     test time-limit
+ *     test batch-children
  *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
@@ -261,6 +262,7 @@ static const std::vector< Case > cases = {
  { "exact-cheap" , "-" , test_exact_cheap } ,
  { "portfolio" , "-" , test_portfolio } ,
  { "time-limit" , "-" , test_time_limit } ,
+ { "batch-children" , "-" , test_batch_children } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,

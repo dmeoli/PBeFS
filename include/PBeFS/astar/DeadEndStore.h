@@ -388,8 +388,10 @@ namespace detail {
  * test of the store alone, and the heuristic of D is computed only where
  * the search asks for it (at the selection, with the lazy A* [see
  * SearchOptions::lazy_heuristic]); otherwise it is not one. The
- * consistency of the heuristic of D [see ConsistencyDomain] and its cheap
- * heuristic [see CheapHeuristicDomain] are forwarded as well. */
+ * consistency of the heuristic of D [see ConsistencyDomain], its cheap
+ * heuristic [see CheapHeuristicDomain] and its heuristic in batches [see
+ * BatchHeuristicDomain] are forwarded as well, the last one infinite on a
+ * dead end of the store. */
 
 template< Domain D >
 class DeadEndPruningDomain
@@ -453,6 +455,18 @@ class DeadEndPruningDomain
    return( CheapEstimate< cost_type >{ infinite_cost< cost_type >() ,
                                        true } );
   return( CheapEstimate< cost_type >( this->domain().cheap_estimate( s ) ) );
+  }
+
+ /// heuristic_batch() of D [see BatchHeuristicDomain], infinite_cost() on
+ /// a dead end of the store
+
+ void heuristic_batch( std::span< const state_type > s ,
+                       std::span< cost_type > h ) const
+  requires BatchHeuristicDomain< D > {
+  this->domain().heuristic_batch( s , h );
+  for( std::size_t i = 0 ; i < s.size() ; ++i )
+   if( this->f_lookup.store->is_dead_end( s[ i ] ) )
+    h[ i ] = infinite_cost< cost_type >();
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

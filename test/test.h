@@ -1415,6 +1415,9 @@ void test_time_limit( const std::string & );
 // [see batchchildren.cpp]
 void test_batch_children( const std::string & );
 
+// [see sizing.cpp]
+void test_closed_sizing( const std::string & );
+
 // [see parallel.cpp]
 template< class Executor >
 void test_hda( const std::string & );

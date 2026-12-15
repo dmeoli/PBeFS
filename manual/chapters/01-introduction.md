@@ -1111,7 +1111,8 @@ returned.
 meaning and the default of each field. In the first three, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, the time limit for the whole search, and `expected_nodes` is
-read by the sequential searches that keep a table of the states.
+read by the searches that keep a table of the states of their own (by each
+worker, in those that distribute the states).
 
 | field | type | meaning | default |
 |---|---|---|---|

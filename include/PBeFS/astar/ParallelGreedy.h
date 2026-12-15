@@ -1204,7 +1204,11 @@ class HDGBFS {
   Dist f_dist;
   OutboxHold< Mailbox > f_hold;
   NodePool< NodeT > f_pool;
-  NodeTable< NodeT > f_table;
+  // its CLOSED list, sized for the expected nodes of a worker, if any
+  NodeTable< NodeT > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< NodeT >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   ADS::DaryHeap< Item , Better > f_open;
   std::uint64_t f_seq = 0;
   SearchStats f_st;

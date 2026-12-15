@@ -937,7 +937,7 @@ only decreases; along the chain, therefore, the $g$ of a parent at the end
 is at most the value with which it generated its child, and the chain is a
 path of cost at most $C^*$ whose nodes were all pushed in the iteration.
 Its cost is recomputed from the `Domain`, each edge being the cheapest
-between two consecutive states ([`TDS.h:447-460`][TDS.h:434-447]), which
+between two consecutive states ([`TDS.h:452-465`][TDS.h:434-447]), which
 can only lower it; hence, it is $C^*$. Finally, if no goal is reachable,
 TDS returns `unsolvable` only when an iteration prunes nothing ($\beta' =
 \infty$), which is right. $\square$
@@ -1018,7 +1018,7 @@ grid of $40 \times 30$ cells.
 
 ### The engineering
 
-A worker of TDS ([`TDS.h:298-441`][TDS.h:288-428]) keeps its part of the table
+A worker of TDS ([`TDS.h:298-446`][TDS.h:288-428]) keeps its part of the table
 (a table of nodes with open addressing), its arena of nodes and its stack, a
 vector of pairs (node, $g$). It polls its inbox, inserting each node received,
 and then pops and expands one entry of its stack, inserting the successors that
@@ -2210,7 +2210,7 @@ BTS and the order of the commits under the three executors.
 [PSDD.h:844]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L895
 [TDS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h
 [TDS.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L206
-[TDS.h:288-428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L298-L441
+[TDS.h:288-428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L298-L446
 [TDS.h:333-342]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L344-L353
 [TDS.h:391-416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L402-L428
-[TDS.h:434-447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L447-L460
+[TDS.h:434-447]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TDS.h#L452-L465

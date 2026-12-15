@@ -562,7 +562,11 @@ class HDAStarMPI {
   unsigned f_p;                                 // the number of processes
   Dist f_dist;                                  // the distribution
   NodePool< MNode > f_pool;                     // its nodes
-  NodeTable< MNode > f_table;                   // its CLOSED list
+  // its CLOSED list, sized for the expected nodes of a process, if any
+  NodeTable< MNode > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< MNode >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   Open_t f_open;                                // its OPEN list
   std::vector< Msg > v_msg;                     // the nodes received
   std::vector< std::uint64_t > v_hash;          // their hashes

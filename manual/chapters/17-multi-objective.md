@@ -123,7 +123,8 @@ more than once. The options are a `MOSearchOptions`
 ```
 
 i.e., the limit on the labels stored (for each worker, in a parallel search),
-the number of states expected (by which the table of the states is sized), the
+the number of states expected (by which the table of the states is sized,
+that of each worker in a parallel search), the
 lazy checks (cf. [§17.2](#sec-17-2)), the order of the objectives in the
 lexicographic order of OPEN, and whether the paths are kept besides their
 costs.
@@ -552,7 +553,7 @@ taken, and it shares the $F_i$ of that objective.
 ## 17.6 Hash-distributed multi-objective search {#sec-17-6}
 
 The second parallel search, `HDMOAStar< D , Executor >`
-([`ParallelMOAStar.h:588`][ParallelMOAStar.h:574]), divides the states
+([`ParallelMOAStar.h:592`][ParallelMOAStar.h:574]), divides the states
 instead of the orders. Each state belongs to the worker to which a function of
 its hash assigns it, as in HDA$^*$ ([§9.2](09-hash-distributed.md#sec-9-2)),
 and this owner keeps the labels of its states in its OPEN, by the
@@ -933,4 +934,4 @@ front by hand; then check it with the example.
 [ParallelMOAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h
 [ParallelMOAStar.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L135
 [ParallelMOAStar.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L199
-[ParallelMOAStar.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L588
+[ParallelMOAStar.h:574]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h#L592

@@ -1909,6 +1909,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- CostPartitionStore stores no table whose entries are all 0 and stores
+  once the tables equal to one already there for the same abstraction,
+  found by a hash of the contents checked by comparison; table( k , i )
+  returns a std::span, empty for a table not stored, and the new bytes()
+  counts each table once, which bounds DiverseOrdersOptions::max_bytes
+  and is DiverseOrdersReport::bytes. The new value_at( r , b ) and
+  value( s , b ) return the value v if v <= b, and otherwise a value in
+  ( b , v ], stopping at the first order whose sum exceeds b and, in an
+  order of nonnegative entries, within its sum; the values without a bound
+  do not change. The test cp-store checks the values, the sharing, the
+  bytes and the bounded values on all the states of the 8-puzzle
+
 - SearchOptions::expected_nodes sizes, besides the closed list of AStar and
   of the searches that already read it, the table of the states of PWAStar,
   PASE, EPASE, MPLP and FarmAStar, and the one of each worker of TDS and

@@ -117,6 +117,8 @@
 
 #include <stdexcept>
 
+#include <unordered_map>
+
 #include <utility>
 
 #include <vector>
@@ -1359,7 +1361,10 @@ template< Domain D , class Gen , class Dead = detail::cp_never_dead >
  * The orders are appended and never moved: add_order() may run while
  * searches read the store on other threads, which see each order once it
  * is complete; the heuristic of a state may then grow during a search,
- * and stays admissible. */
+ * and stays admissible. A table whose entries are all 0 is not stored,
+ * since it adds nothing to a sum, and the tables equal to one already
+ * stored for the same abstraction point to it, found by a hash of the
+ * contents checked by comparison: bytes() counts each table once. */
 
 template< class State >
 class CostPartitionStore {
@@ -1443,11 +1448,21 @@ class CostPartitionStore {
                                  "must be > 0" ) );
   auto o = std::make_unique< Order >();
   o->scale = scale;
-  for( std::size_t i = 0 ; i < tables.size() ; ++i )
-   if( ! tables[ i ].empty() )
-    o->used.push_back( std::uint32_t( i ) );
-  o->tables = std::move( tables );
+  o->tables.assign( tables.size() , nullptr );
   const std::lock_guard< std::mutex > lock( f_mutex );
+  if( v_pool.empty() )
+   v_pool.resize( v_sizes.size() );
+  for( std::size_t i = 0 ; i < tables.size() ; ++i ) {
+   const auto & t = tables[ i ];
+   if( std::all_of( t.begin() , t.end() ,
+                    []( std::int32_t x ) { return( x == 0 ); } ) )
+    continue;                                  // nothing, or all 0
+   o->tables[ i ] = share( i , t );
+   o->used.push_back( std::uint32_t( i ) );
+   if( std::any_of( t.begin() , t.end() ,
+                    []( std::int32_t x ) { return( x < 0 ); } ) )
+    o->nonnegative = false;
+   }
   const std::size_t k = f_count.load( std::memory_order_relaxed );
   if( scale != 1 )
    f_unit.store( false , std::memory_order_relaxed );
@@ -1494,12 +1509,20 @@ class CostPartitionStore {
   return( f_count.load( std::memory_order_acquire ) );
   }
 
- /// the table of the abstraction i in the order k
+ /// the table of the abstraction i in the order k, empty if the order
+ /// does not use the abstraction or if all its entries are 0
 
- [[nodiscard]] const std::vector< std::int32_t > & table( std::size_t k ,
-                                                          std::size_t i )
-  const {
-  return( slot( k )->tables[ i ] );
+ [[nodiscard]] std::span< const std::int32_t > table( std::size_t k ,
+                                                     std::size_t i ) const {
+  const std::int32_t * t = slot( k )->tables[ i ];
+  return( t ? std::span< const std::int32_t >( t , v_sizes[ i ] )
+            : std::span< const std::int32_t >() );
+  }
+
+ /// the bytes of the tables stored, each counted once
+
+ [[nodiscard]] std::size_t bytes( void ) const noexcept {
+  return( f_bytes.load( std::memory_order_acquire ) );
   }
 
 /*-------------------------------- LOOKUPS ---------------------------------*/
@@ -1546,10 +1569,28 @@ class CostPartitionStore {
 
  [[nodiscard]] double value_at( std::span< const std::uint64_t > r ) const
   noexcept {
+  return( value_at( r , std::numeric_limits< double >::infinity() ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the value v of the store at the abstract states r if \f$ v \leq b \f$,
+ /// otherwise a value in \f$ ( b , v ] \f$
+ /** The orders are scanned until the sum of one exceeds b; in an order
+  * whose entries are all \f$ \geq 0 \f$ (e.g., a saturated cost
+  * partitioning under costs \f$ \geq 0 \f$) the sum stops as soon as it
+  * exceeds b, its rest adding nothing negative. Both values are admissible
+  * if v is, but the second depends on b. */
+
+ [[nodiscard]] double value_at( std::span< const std::uint64_t > r ,
+                                double b ) const noexcept {
   const std::size_t n = num_orders();
   double best = 0;
   for( std::size_t k = 0 ; k < n ; ++k ) {
    const Order & o = *slot( k );
+   const std::int64_t cut = ! o.nonnegative ||
+                            ! ( b * o.scale < double( cp_infinity ) )
+                            ? cp_infinity
+                            : std::int64_t( std::floor( b * o.scale ) );
    std::int64_t sum = 0;
    bool minus = false;
    for( std::uint32_t i : o.used ) {
@@ -1558,11 +1599,18 @@ class CostPartitionStore {
      return( std::numeric_limits< double >::infinity() );
     if( v == cp_minus_infinity )
      minus = true;
-    else
+    else {
      sum += v;
+     if( sum > cut )
+      break;
+     }
     }
-   if( ! minus )
-    best = std::max( best , double( sum ) / o.scale );
+   if( minus )
+    continue;
+   const double x = double( sum ) / o.scale;
+   if( x > b )
+    return( x );
+   best = std::max( best , x );
    }
   return( best );
   }
@@ -1573,6 +1621,12 @@ class CostPartitionStore {
   * buffer of the thread beyond: no allocation once the buffer is grown. */
 
  [[nodiscard]] double value( const State & s ) const {
+  return( value( s , std::numeric_limits< double >::infinity() ) );
+  }
+
+ /// the value of the store at s, cut above b [see value_at( r , b )]
+
+ [[nodiscard]] double value( const State & s , double b ) const {
   std::uint64_t at[ 64 ];
   std::span< std::uint64_t > r( at , v_sizes.size() );
   if( v_sizes.size() > 64 ) {
@@ -1582,7 +1636,7 @@ class CostPartitionStore {
    r = std::span< std::uint64_t >( big.data() , v_sizes.size() );
    }
   abstract_states( s , r );
-  return( value_at( r ) );
+  return( value_at( r , b ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1614,10 +1668,32 @@ class CostPartitionStore {
 
  /// an order
  struct Order {
-  std::vector< std::vector< std::int32_t > > tables;  ///< by abstraction
-  std::vector< std::uint32_t > used;       ///< the nonempty tables
+  std::vector< const std::int32_t * > tables;  ///< by abstraction, or null
+  std::vector< std::uint32_t > used;       ///< the nonnull tables
   double scale = 1;                        ///< entries per unit of cost
+  bool nonnegative = true;                 ///< every entry >= 0
   };
+
+ // the copy stored of the table t of the abstraction i, the one already
+ // there if equal; under f_mutex
+ const std::int32_t * share( std::size_t i ,
+                             const std::vector< std::int32_t > & t ) {
+  std::uint64_t h = 0x9E3779B97F4A7C15ull ^ t.size();
+  for( std::int32_t x : t )
+   h = ( h ^ std::uint32_t( x ) ) * 0x100000001B3ull;
+  auto & pool = v_pool[ i ];
+  const auto [ lo , hi ] = pool.equal_range( h );
+  for( auto it = lo ; it != hi ; ++it )
+   if( std::equal( t.begin() , t.end() , it->second.get() ) )
+    return( it->second.get() );
+  auto copy = std::make_unique< std::int32_t[] >( t.size() );
+  std::copy( t.begin() , t.end() , copy.get() );
+  const std::int32_t * p = copy.get();
+  pool.emplace( h , std::move( copy ) );
+  f_bytes.fetch_add( t.size() * sizeof( std::int32_t ) ,
+                     std::memory_order_release );
+  return( p );
+  }
 
  static constexpr unsigned c_segments = 40;     ///< up to 2^40 orders
 
@@ -1638,6 +1714,10 @@ class CostPartitionStore {
  std::atomic< bool > f_unit{ true };            ///< every scale is 1
  std::atomic< std::size_t > f_count{ 0 };       ///< the orders
  std::mutex f_mutex;                            ///< for add_order()
+ std::vector< std::unordered_multimap< std::uint64_t ,
+                                       std::unique_ptr< std::int32_t[] > > >
+  v_pool;                          ///< the tables stored, by abstraction
+ std::atomic< std::size_t > f_bytes{ 0 };       ///< their bytes
  mutable std::array< std::unique_ptr< std::unique_ptr< Order >[] > ,
                      c_segments > a_segments;   ///< the slots
 
@@ -1897,7 +1977,7 @@ struct DiverseOrdersReport {
  std::size_t candidates = 0;        ///< the orders tried, the first too
  std::size_t kept = 0;              ///< the orders added to the store
  std::size_t climb_steps = 0;       ///< the neighbours evaluated
- std::size_t bytes = 0;             ///< the bytes of the tables added
+ std::size_t bytes = 0;             ///< the bytes that the store gained
  double seconds = 0;                ///< the time taken
  };
 
@@ -1918,14 +1998,15 @@ struct DiverseOrdersReport {
  * first one too, if the store was not empty). The search stops after
  * options.max_candidates orders beyond the first, at options.max_orders
  * orders added, after options.max_time seconds, or at the first order
- * that improves a sample and whose tables would take the bytes added
- * beyond options.max_bytes (0 for no limit; the first order kept is added
- * whatever its bytes), and nothing is drawn if init is a dead end. An
- * order whose distances do not fit 32 bits is dropped. The tables enter
- * the store with options.scale, the costs being the real ones times it.
- * With options.max_time and options.climb_time 0 the orders added depend
- * only on the seed and the counts. Throws std::invalid_argument if s has not
- * the abstractions of the store, or cost not the labels of a space. */
+ * that improves a sample and whose tables, not counting their sharing,
+ * would take the bytes that the store gains beyond options.max_bytes (0
+ * for no limit; the first order kept is added whatever its bytes), and
+ * nothing is drawn if init is a dead end. An order whose distances do not
+ * fit 32 bits is dropped. The tables enter the store with options.scale,
+ * the costs being the real ones times it. With options.max_time and
+ * options.climb_time 0 the orders added depend only on the seed and the
+ * counts. Throws std::invalid_argument if s has not the abstractions of
+ * the store, or cost not the labels of a space. */
 
 template< class State , LabelledSpace S , class Sample >
 DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
@@ -1940,6 +2021,7 @@ DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
   throw( std::invalid_argument( "diversify: one space per abstraction" ) );
  const Stopwatch clock;
  DiverseOrdersReport report;
+ const std::size_t bytes0 = store.bytes();
  std::vector< std::vector< std::int64_t > > h( m ) , scf( m );
  for( std::size_t i = 0 ; i < m ; ++i ) {
   h[ i ] = goal_distances( s[ i ] , cost );
@@ -1990,8 +2072,8 @@ DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
                     std::span< const std::uint64_t >( at ) );
  const bool pending = store.num_orders() > 0;
  if( ! pending ) {
-  report.bytes += bytes( first );
   store.add_order( std::move( first ) , options.scale );
+  report.bytes = store.bytes() - bytes0;
   ++report.kept;
   }
  if( ! std::isfinite( h0 ) || spent() || ( options.max_candidates == 0 &&
@@ -2015,7 +2097,7 @@ DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
    return;
    }
   filter.add_if_improves( std::move( t ) , options.scale );
-  report.bytes += b;
+  report.bytes = store.bytes() - bytes0;
   ++report.kept;
   };
  if( pending )

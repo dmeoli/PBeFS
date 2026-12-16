@@ -2567,6 +2567,29 @@ $2^{53}$). This stays admissible: rounding down keeps each term below
 $h_i$, and since $h^*(s)$ is an integer, $v \le h^*(s)$ implies $\lceil
 v \rceil \le h^*(s)$.
 
+Since the next release, a table whose entries are all 0 is not stored,
+since it adds nothing to any sum (a table with a dead end is kept), and a
+table equal to one already stored for the same abstraction points to it,
+found by a hash of its contents and checked by comparison; this is
+frequent among the orders of a saturated cost partitioning, where an
+abstraction early in several orders, or one that receives the whole cost
+of its relevant labels, gets the same table in each. `table( k , i )`
+returns a span, empty for a table not stored, and `bytes()` counts each
+table once, which is what the budget of bytes of `diversify` bounds. The
+values do not change, since a table not stored counts 0 and a shared
+table is the same table. Moreover, `value_at( r , b )` (and `value( s ,
+b )`) returns the value $v$ when $v \le b$, and otherwise stops at the
+first order whose sum exceeds $b$ and returns that sum, a value in $(b,
+v]$; in an order whose entries are all nonnegative, as those of a
+saturated cost partitioning under costs $c \ge 0$, the sum itself stops as
+soon as it exceeds $b$. The value so cut is admissible whenever $v$ is,
+but it depends on $b$ and not on the state alone, so that a search that
+stores it with a node must not rely on its consistency; without a finite
+bound the value is the maximum as before. The case `cp-store` checks on
+the 8-puzzle that the values are those of the tables as given, the
+sharing and the bytes, and the bounded values for every bound up to the
+distance of each state.
+
 The orders are kept in segments that never move, and `add_order`
 publishes an order only once it is complete. Therefore, orders may be
 added while searches on other threads read the store, and the heuristic

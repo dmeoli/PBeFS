@@ -9,7 +9,8 @@
  * small factored task and, against a reference written here, of the SAS+
  * tasks of the data, read as factored domains; diverse-orders, the orders
  * of hill_climb_order() and diversify() on the 8-puzzle, on the 15-puzzle
- * and on small abstractions of Rubik's cube.
+ * and on small abstractions of Rubik's cube; cp-store, the tables shared
+ * by CostPartitionStore and its values cut above a bound.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -208,11 +209,11 @@ bool same_tables( const CostPartitionStore< State > & a ,
  bool same = a.num_orders() == b.num_orders();
  for( std::size_t k = 0 ; same && ( k < a.num_orders() ) ; ++k )
   for( std::size_t i = 0 ; same && ( i < a.num_abstractions() ) ; ++i )
-   same = a.table( k , i ) == b.table( k , i );
+   same = std::ranges::equal( a.table( k , i ) , b.table( k , i ) );
  return( same );
  }
 
-// the bytes of the tables of a store
+// the bytes of the tables of a store, each table of each order counted
 template< class State >
 std::size_t table_bytes( const CostPartitionStore< State > & a )
 {
@@ -591,7 +592,7 @@ void test_diverse_orders( const std::string & data )
  first.max_candidates = 0;
  const auto r1 = diversify( one , s8 , sc8 , init8 , walks8 , first );
  check( ( r1.candidates == 1 ) && ( r1.kept == 1 ) &&
-        ( one.num_orders() == 1 ) && ( r1.bytes == table_bytes( one ) ) ,
+        ( one.num_orders() == 1 ) && ( r1.bytes == one.bytes() ) ,
         "diverse orders: no candidates, the first order only" );
  const auto r = diversify( st , s8 , sc8 , init8 , walks8 , o8 );
  const auto ra = diversify( again , s8 , sc8 , init8 , walks8 , o8 );
@@ -599,7 +600,7 @@ void test_diverse_orders( const std::string & data )
         ( r.climb_steps == ra.climb_steps ) ,
         "diverse orders: the same orders for a seed" );
  check( ( r.candidates == 41 ) && ( r.kept == st.num_orders() ) &&
-        ( r.kept > 1 ) && ( r.bytes == table_bytes( st ) ) ,
+        ( r.kept > 1 ) && ( r.bytes == st.bytes() ) ,
         "diverse orders: 40 candidates after the first, the counts" );
  {
   bool admissible = true , cons = true , above = true , strict = false;
@@ -619,8 +620,10 @@ void test_diverse_orders( const std::string & data )
                               "on all the 9! / 2 states" );
   check( above && strict , "diverse orders: never below the first order, "
                            "above somewhere" );
-  check( table_bytes( one ) * r.kept == r.bytes ,
-         "diverse orders: each order uses all the abstractions" );
+  check( ( table_bytes( one ) * r.kept == table_bytes( st ) ) &&
+         ( st.bytes() <= table_bytes( st ) ) ,
+         "diverse orders: each order uses all the abstractions, the "
+         "bytes stored at most theirs" );
   std::cout << "  diverse orders on the 8-puzzle: " << r.kept << " of "
             << r.candidates << " kept, " << r.climb_steps
             << " neighbours; sum of h over 9!/2 states, first order " << s1
@@ -628,7 +631,7 @@ void test_diverse_orders( const std::string & data )
   }
  // the budgets
  {
-  const std::size_t b1 = table_bytes( one );
+  const std::size_t b1 = one.bytes();
   for( const auto & [ what , field ] : std::vector< std::pair< std::string ,
                                          int > >{ { "max_orders" , 0 } ,
                                                   { "max_bytes" , 1 } ,
@@ -755,6 +758,86 @@ void test_diverse_orders( const std::string & data )
             << " cubes within 4 moves, first order " << s1 << ", all " << sn
             << std::endl;
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the store: on the 8-puzzle 3-3-2 with the blank, 30 random orders, one
+// of them twice, an order whose only table is all 0 and one with negative
+// entries; the value at every state that of the tables as given, each
+// table stored once and the table of 0 not at all, and value_at( r , b )
+// for every b from 0 to the distance: v if v <= b, else in ( b , v ]
+
+void test_cp_store( const std::string & )
+{
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ const std::vector< Tile8 > a{ Tile8( { 1 , 2 , 3 } , true ) ,
+                               Tile8( { 4 , 5 , 6 } , true ) ,
+                               Tile8( { 7 , 8 } , true ) };
+ const std::span< const Tile8 > sa( a );
+ const std::vector< std::int64_t > c( a[ 0 ].num_labels() , 1 );
+ const std::span< const std::int64_t > sc( c );
+ using Tables = std::vector< std::vector< std::int32_t > >;
+ std::vector< Tables > raw;
+ for( std::uint64_t seed = 1 ; seed <= 30 ; ++seed )
+  raw.push_back( saturated_partition( sa , std::span< const std::uint32_t >(
+                                            random_order( 3 , seed ) ) ,
+                                      sc ) );
+ raw.push_back( raw[ 4 ] );
+ Tables zero( 3 );
+ zero[ 1 ].assign( a[ 1 ].size() , 0 );
+ raw.push_back( zero );
+ Tables minus = raw[ 0 ];
+ for( auto & x : minus[ 0 ] )
+  if( x != cp_dead_end )
+   x -= 1;
+ raw.push_back( minus );
+ CostPartitionStore< std::uint64_t > st( sa );
+ std::size_t plain = 0 , before = 0 , after = 0;
+ for( std::size_t k = 0 ; k < raw.size() ; ++k ) {
+  if( k == 30 )
+   before = st.bytes();
+  st.add_order( raw[ k ] );
+  if( k == 31 )
+   after = st.bytes();
+  for( const auto & t : raw[ k ] )
+   plain += t.size() * sizeof( std::int32_t );
+  }
+ bool shared = after == before;
+ for( std::size_t i = 0 ; i < 3 ; ++i )
+  shared = shared && ( st.table( 30 , i ).data() ==
+                       st.table( 4 , i ).data() );
+ check( shared && st.table( 31 , 1 ).empty() && st.table( 31 , 0 ).empty() ,
+        "the store: a table already there shared, one of 0 not stored" );
+ check( ( st.bytes() < plain ) && ( st.bytes() > 0 ) ,
+        "the store: bytes() below the bytes of the tables given" );
+ bool same = true , bounded = true;
+ std::vector< std::uint64_t > r( 3 );
+ for( const auto & [ s , d ] : dist ) {
+  st.abstract_states( s , std::span< std::uint64_t >( r ) );
+  const std::span< const std::uint64_t > sr( r );
+  double ref = 0;
+  for( const auto & t : raw ) {
+   const double x = CostPartitionStore< std::uint64_t >::order_value(
+                     t , 1 , sr );
+   if( x != -std::numeric_limits< double >::infinity() )
+    ref = std::max( ref , x );
+   }
+  const double v = st.value_at( sr );
+  same = same && ( v == ref ) && ( st.value( s ) == v );
+  for( int b = 0 ; b <= d ; ++b ) {
+   const double w = st.value_at( sr , double( b ) );
+   bounded = bounded && ( ( v <= b ) ? ( w == v )
+                                     : ( ( w > b ) && ( w <= v ) ) ) &&
+             ( st.value( s , double( b ) ) == w );
+   }
+  }
+ check( same , "the store: the value of the tables as given, at all the "
+               "9! / 2 states" );
+ check( bounded , "the store: value_at( r , b ) is v if v <= b, else in "
+                  "( b , v ], for every b up to the distance" );
+ std::cout << "  the store: " << st.num_orders() << " orders, "
+           << st.bytes() << " bytes stored of " << plain << " given"
+           << std::endl;
  }
 
 /*--------------------------------------------------------------------------*/

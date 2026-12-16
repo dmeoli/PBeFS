@@ -1403,6 +1403,7 @@ void test_cartesian( const std::string & );
 void test_random_walk( const std::string & );
 void test_interesting_patterns( const std::string & );
 void test_diverse_orders( const std::string & );
+void test_cp_store( const std::string & );
 
 // [see exhaustive.cpp]
 void test_exhaustive( const std::string & );

@@ -7,7 +7,9 @@
  * walks of random_walk_state() on a chain, whose last state is the length,
  * and on the 8-puzzle; patterns, the interesting patterns of a
  * small factored task and, against a reference written here, of the SAS+
- * tasks of the data, read as factored domains.
+ * tasks of the data, read as factored domains; diverse-orders, the orders
+ * of hill_climb_order() and diversify() on the 8-puzzle, on the 15-puzzle
+ * and on small abstractions of Rubik's cube.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -22,6 +24,8 @@
 #include "test.h"
 
 #include "PBeFS/astar/CostPartitioning.h"
+
+#include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/SASTask.h"
 
@@ -175,6 +179,142 @@ std::vector< Values > reference_patterns( const ListTask & d , int k ,
   level = std::move( next );
   }
  return( all );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+using Tile8 = TileAbstraction< 3 , 3 >;
+using Tile15 = TileAbstraction< 4 , 4 >;
+using Cube = RubiksCube::state_type;
+using CubeAbstraction = ExplicitAbstraction< Cube >;
+
+// the value of the saturated cost partitioning of order at the abstract
+// states at, by saturated_partition()
+template< class S >
+double scp_value( std::span< const S > s ,
+                  const std::vector< std::uint32_t > & order ,
+                  std::span< const std::uint64_t > at ,
+                  std::span< const std::int64_t > cost )
+{
+ return( CostPartitionStore< int >::order_value(
+          saturated_partition( s , std::span< const std::uint32_t >( order ) ,
+                               cost ) , 1 , at ) );
+ }
+
+// true if the stores a and b hold the same tables
+template< class State >
+bool same_tables( const CostPartitionStore< State > & a ,
+                  const CostPartitionStore< State > & b )
+{
+ bool same = a.num_orders() == b.num_orders();
+ for( std::size_t k = 0 ; same && ( k < a.num_orders() ) ; ++k )
+  for( std::size_t i = 0 ; same && ( i < a.num_abstractions() ) ; ++i )
+   same = a.table( k , i ) == b.table( k , i );
+ return( same );
+ }
+
+// the bytes of the tables of a store
+template< class State >
+std::size_t table_bytes( const CostPartitionStore< State > & a )
+{
+ std::size_t b = 0;
+ for( std::size_t k = 0 ; k < a.num_orders() ; ++k )
+  for( std::size_t i = 0 ; i < a.num_abstractions() ; ++i )
+   b += a.table( k , i ).size() * sizeof( std::int32_t );
+ return( b );
+ }
+
+// the abstraction of the cube of n abstract states, map the image of a
+// cube and rep a cube of the abstract state a (none if it has none): the
+// moves of the representatives, the image of the solved cube the goal
+template< class Map , class Rep >
+CubeAbstraction cube_abstraction( std::uint32_t n , Map map , Rep rep )
+{
+ std::vector< CubeAbstraction::Transition > tr;
+ for( std::uint32_t a = 0 ; a < n ; ++a ) {
+  const std::optional< Cube > c = rep( a );
+  if( c )
+   for( int m = 0 ; m < RubiksCube::moves ; ++m )
+    tr.push_back( { a , std::uint32_t( m ) ,
+                    std::uint32_t( map( RubiksCube::apply( *c , m ) ) ) } );
+  }
+ const std::uint32_t goal = std::uint32_t( map( RubiksCube::solved() ) );
+ return( CubeAbstraction( n , { goal } , tr , RubiksCube::moves , {} ,
+                          map ) );
+ }
+
+// three abstractions of the cube: the orientations of the corners, those
+// of the edges, and the places and orientations of the corners 0 and 1
+std::vector< CubeAbstraction > cube_abstractions( void )
+{
+ std::vector< CubeAbstraction > v;
+ v.push_back( cube_abstraction( 2187 , []( const Cube & s ) {
+  std::uint64_t a = 0;
+  for( int i = 6 ; i >= 0 ; --i )
+   a = 3 * a + s[ std::size_t( i ) ] % 3;
+  return( a );
+  } , []( std::uint32_t a ) {
+  Cube c = RubiksCube::solved();
+  int sum = 0;
+  for( int i = 0 ; i < 7 ; ++i , a /= 3 ) {
+   c[ std::size_t( i ) ] = std::uint8_t( 3 * i + int( a % 3 ) );
+   sum += int( a % 3 );
+   }
+  c[ 7 ] = std::uint8_t( 21 + ( 3 - sum % 3 ) % 3 );
+  return( std::optional< Cube >( c ) );
+  } ) );
+ v.push_back( cube_abstraction( 2048 , []( const Cube & s ) {
+  std::uint64_t a = 0;
+  for( int i = 10 ; i >= 0 ; --i )
+   a = 2 * a + s[ std::size_t( 8 + i ) ] % 2;
+  return( a );
+  } , []( std::uint32_t a ) {
+  Cube c = RubiksCube::solved();
+  int sum = 0;
+  for( int i = 0 ; i < 11 ; ++i , a /= 2 ) {
+   c[ std::size_t( 8 + i ) ] = std::uint8_t( 2 * i + int( a % 2 ) );
+   sum += int( a % 2 );
+   }
+  c[ 19 ] = std::uint8_t( 22 + sum % 2 );
+  return( std::optional< Cube >( c ) );
+  } ) );
+ v.push_back( cube_abstraction( 576 , []( const Cube & s ) {
+  std::uint64_t p[ 2 ] = { 0 , 0 };
+  for( std::size_t i = 0 ; i < 8 ; ++i )
+   if( s[ i ] / 3 < 2 )
+    p[ s[ i ] / 3 ] = 3 * i + s[ i ] % 3;
+  return( 24 * p[ 0 ] + p[ 1 ] );
+  } , []( std::uint32_t a ) {
+  const std::uint32_t p0 = a / 24 / 3 , p1 = a % 24 / 3;
+  if( p0 == p1 )
+   return( std::optional< Cube >() );
+  Cube c = RubiksCube::solved();
+  std::uint8_t next = 2;
+  for( std::uint32_t i = 0 ; i < 8 ; ++i )
+   c[ i ] = i == p0 ? std::uint8_t( a / 24 % 3 )
+            : i == p1 ? std::uint8_t( 3 + a % 3 )
+            : std::uint8_t( 3 * next++ );
+  return( std::optional< Cube >( c ) );
+  } ) );
+ return( v );
+ }
+
+// the distance from the solved cube of each cube at most depth moves away,
+// by a breadth-first search (the moves are reversible)
+std::map< Cube , int > cube_ball( int depth )
+{
+ std::map< Cube , int > dist{ { RubiksCube::solved() , 0 } };
+ std::vector< Cube > level{ RubiksCube::solved() };
+ for( int d = 1 ; d <= depth ; ++d ) {
+  std::vector< Cube > next;
+  for( const Cube & s : level )
+   for( int m = 0 ; m < RubiksCube::moves ; ++m ) {
+    const Cube t = RubiksCube::apply( s , m );
+    if( dist.emplace( t , d ).second )
+     next.push_back( t );
+    }
+  level = std::move( next );
+  }
+ return( dist );
  }
 
  }  // end( anonymous namespace )
@@ -385,6 +525,236 @@ void test_interesting_patterns( const std::string & data )
         "of 1 to 3 variables, with and without small caps" );
  std::cout << "  interesting patterns: " << patterns << " in all on "
            << tasks << " tasks" << std::endl;
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the diverse orders: on the 8-puzzle 3-3-2 with the blank, the climb
+// never below the greedy order and against the best of the 6 orders; the
+// same orders for a seed; the budgets; the store admissible and consistent
+// on all the states, and never below its first order alone; on the
+// 15-puzzle, 5 patterns of 3 tiles with the blank, admissible on the 100
+// instances of Korf; on the cube, 3 small abstractions, admissible and
+// consistent on the cubes within 4 moves
+
+void test_diverse_orders( const std::string & data )
+{
+ // the 8-puzzle
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ const std::vector< Tile8 > a8{ Tile8( { 1 , 2 , 3 } , true ) ,
+                                Tile8( { 4 , 5 , 6 } , true ) ,
+                                Tile8( { 7 , 8 } , true ) };
+ const std::span< const Tile8 > s8( a8 );
+ const std::vector< std::int64_t > c8( a8[ 0 ].num_labels() , 1 );
+ const std::span< const std::int64_t > sc8( c8 );
+ {
+  bool above = true , counted = true;
+  std::size_t best = 0 , states = 0;
+  for( const auto & [ s , d ] : eight_sample( dist ) ) {
+   std::vector< std::uint64_t > at;
+   for( const Tile8 & x : a8 )
+    at.push_back( x.abstract_state( s ) );
+   const std::span< const std::uint64_t > sa( at );
+   const auto g = greedy_order( s8 , sa , sc8 );
+   std::size_t steps = 0;
+   const auto o = hill_climb_order( s8 , g , sa , sc8 , 0 , 0 , &steps );
+   const double vg = scp_value( s8 , g , sa , sc8 ) ,
+                vo = scp_value( s8 , o , sa , sc8 );
+   std::vector< std::uint32_t > p{ 0 , 1 , 2 };
+   double vb = 0;
+   do
+    vb = std::max( vb , scp_value( s8 , p , sa , sc8 ) );
+   while( std::next_permutation( p.begin() , p.end() ) );
+   above = above && ( vo >= vg ) && ( vo <= vb );
+   counted = counted && ( steps >= 3 );
+   best += vo == vb ? 1 : 0;
+   ++states;
+   }
+  check( above , "hill climbing: never below the greedy order, never above "
+                 "the best of the 6" );
+  check( counted , "hill climbing: at least one scan of the 3 swaps" );
+  std::cout << "  hill climbing on the 8-puzzle 3-3-2: the best of the 6 "
+            << "orders at " << best << " of " << states << " states"
+            << std::endl;
+  }
+ const EightPuzzle p8( walk8( { 1 , 2 , 5 , 4 , 3 , 6 , 7 , 8 , 5 , 2 , 1 ,
+                                0 } ) );
+ const std::uint64_t init8 = p8.initial_state();
+ const auto walks8 = [ & ]( std::mt19937_64 & gen , double h0 ) {
+  return( random_walk_state( p8 , walk_length( h0 , 1 ) , gen ) );
+  };
+ DiverseOrdersOptions o8;
+ o8.samples = 300;
+ o8.max_candidates = 40;
+ o8.seed = 5;
+ CostPartitionStore< std::uint64_t > one( s8 ) , st( s8 ) , again( s8 );
+ DiverseOrdersOptions first = o8;
+ first.max_candidates = 0;
+ const auto r1 = diversify( one , s8 , sc8 , init8 , walks8 , first );
+ check( ( r1.candidates == 1 ) && ( r1.kept == 1 ) &&
+        ( one.num_orders() == 1 ) && ( r1.bytes == table_bytes( one ) ) ,
+        "diverse orders: no candidates, the first order only" );
+ const auto r = diversify( st , s8 , sc8 , init8 , walks8 , o8 );
+ const auto ra = diversify( again , s8 , sc8 , init8 , walks8 , o8 );
+ check( same_tables( st , again ) && ( r.kept == ra.kept ) &&
+        ( r.climb_steps == ra.climb_steps ) ,
+        "diverse orders: the same orders for a seed" );
+ check( ( r.candidates == 41 ) && ( r.kept == st.num_orders() ) &&
+        ( r.kept > 1 ) && ( r.bytes == table_bytes( st ) ) ,
+        "diverse orders: 40 candidates after the first, the counts" );
+ {
+  bool admissible = true , cons = true , above = true , strict = false;
+  std::uint64_t s1 = 0 , sn = 0;
+  for( const auto & [ s , d ] : dist ) {
+   const std::int64_t hs = st( s ) , h1 = one( s );
+   admissible = admissible && ( hs <= d );
+   above = above && ( hs >= h1 );
+   strict = strict || ( hs > h1 );
+   s1 += std::uint64_t( h1 );
+   sn += std::uint64_t( hs );
+   p8.for_each_successor( s , 0 , [ & ]( std::uint64_t t , int , int ) {
+    cons = cons && ( hs <= 1 + st( t ) );
+    } );
+   }
+  check( admissible && cons , "diverse orders: admissible and consistent "
+                              "on all the 9! / 2 states" );
+  check( above && strict , "diverse orders: never below the first order, "
+                           "above somewhere" );
+  check( table_bytes( one ) * r.kept == r.bytes ,
+         "diverse orders: each order uses all the abstractions" );
+  std::cout << "  diverse orders on the 8-puzzle: " << r.kept << " of "
+            << r.candidates << " kept, " << r.climb_steps
+            << " neighbours; sum of h over 9!/2 states, first order " << s1
+            << ", all " << sn << std::endl;
+  }
+ // the budgets
+ {
+  const std::size_t b1 = table_bytes( one );
+  for( const auto & [ what , field ] : std::vector< std::pair< std::string ,
+                                         int > >{ { "max_orders" , 0 } ,
+                                                  { "max_bytes" , 1 } ,
+                                                  { "max_time" , 2 } } ) {
+   DiverseOrdersOptions o = o8;
+   if( field == 0 )
+    o.max_orders = 3;
+   else
+    if( field == 1 )
+     o.max_bytes = 2 * b1;
+    else
+     o.max_time = 1e-9;
+   CostPartitionStore< std::uint64_t > x( s8 );
+   const auto rx = diversify( x , s8 , sc8 , init8 , walks8 , o );
+   const bool ok = field == 0 ? ( x.num_orders() ==
+                                  std::min< std::size_t >( 3 , r.kept ) )
+                   : field == 1 ? ( x.num_orders() ==
+                                    std::min< std::size_t >( 2 , r.kept ) ) &&
+                                  ( rx.bytes <= o.max_bytes )
+                   : ( x.num_orders() == 1 );
+   check( ok && ( rx.kept == x.num_orders() ) ,
+          "diverse orders: the budget " + what );
+   }
+  // a store with an order already: the first order through the filter
+  CostPartitionStore< std::uint64_t > x( s8 );
+  x.add_order( saturated_partition( s8 , std::span< const std::uint32_t >(
+                                          random_order( 3 , 9 ) ) , sc8 ) );
+  const auto rx = diversify( x , s8 , sc8 , init8 , walks8 , o8 );
+  check( rx.kept + 1 == x.num_orders() ,
+         "diverse orders: a store not empty keeps its orders" );
+  bool thrown = false;
+  try {
+   CostPartitionStore< std::uint64_t > y( std::span< const Tile8 >(
+                                           a8.data() , 2 ) );
+   static_cast< void >( diversify( y , s8 , sc8 , init8 , walks8 , o8 ) );
+   }
+  catch( std::invalid_argument & ) {
+   thrown = true;
+   }
+  check( thrown , "diverse orders: one space per abstraction" );
+  }
+
+ // the 15-puzzle
+ {
+  const auto inst = korf( data );
+  const std::vector< Tile15 > a{ Tile15( { 1 , 2 , 3 } , true ) ,
+                                 Tile15( { 4 , 5 , 6 } , true ) ,
+                                 Tile15( { 7 , 8 , 9 } , true ) ,
+                                 Tile15( { 10 , 11 , 12 } , true ) ,
+                                 Tile15( { 13 , 14 , 15 } , true ) };
+  const std::span< const Tile15 > sa( a );
+  const std::vector< std::int64_t > c( a[ 0 ].num_labels() , 1 );
+  const std::span< const std::int64_t > sc( c );
+  const FifteenPuzzle p( inst[ std::size_t( easy_korf[ 0 ] - 1 ) ].board );
+  const auto walks = [ & ]( std::mt19937_64 & gen , double h0 ) {
+   return( random_walk_state( p , walk_length( h0 , 1 ) , gen ) );
+   };
+  DiverseOrdersOptions o;
+  o.samples = 200;
+  o.max_candidates = light_run() ? 2 : 8;
+  o.climb_steps = 20;
+  CostPartitionStore< FifteenPuzzle::state_type > f1( sa ) , fn( sa );
+  DiverseOrdersOptions o1 = o;
+  o1.max_candidates = 0;
+  static_cast< void >( diversify( f1 , sa , sc , p.initial_state() , walks ,
+                                  o1 ) );
+  const auto rn = diversify( fn , sa , sc , p.initial_state() , walks , o );
+  bool admissible = true , above = true;
+  std::int64_t s1 = 0 , sn = 0;
+  for( const auto & k : inst ) {
+   const auto s = FifteenPuzzle( k.board ).initial_state();
+   admissible = admissible && ( fn( s ) <= k.cost );
+   above = above && ( fn( s ) >= f1( s ) );
+   s1 += f1( s );
+   sn += fn( s );
+   }
+  check( admissible && above , "diverse orders on the 15-puzzle: "
+                               "admissible on the 100 instances of Korf, "
+                               "never below the first order" );
+  std::cout << "  diverse orders on the 15-puzzle, 5 patterns of 3 tiles: "
+            << rn.kept << " of " << rn.candidates << " kept; sum of h on "
+            << "the 100 instances, first order " << s1 << ", all " << sn
+            << std::endl;
+  }
+
+ // the cube
+ {
+  const auto a = cube_abstractions();
+  const std::span< const CubeAbstraction > sa( a );
+  const std::vector< std::int64_t > c( RubiksCube::moves , 1 );
+  const std::span< const std::int64_t > sc( c );
+  const auto ball = cube_ball( 4 );
+  const RubiksCube p( RubiksCube::random_walk( 20 , 3 ) );
+  const auto walks = [ & ]( std::mt19937_64 & gen , double h0 ) {
+   return( random_walk_state( p , walk_length( h0 , 1 ) , gen ) );
+   };
+  DiverseOrdersOptions o;
+  o.samples = 300;
+  o.max_candidates = 30;
+  CostPartitionStore< Cube > c1( sa ) , cn( sa );
+  DiverseOrdersOptions o1 = o;
+  o1.max_candidates = 0;
+  static_cast< void >( diversify( c1 , sa , sc , p.initial_state() , walks ,
+                                  o1 ) );
+  const auto rn = diversify( cn , sa , sc , p.initial_state() , walks , o );
+  bool admissible = true , cons = true , above = true;
+  std::int64_t s1 = 0 , sn = 0;
+  for( const auto & [ s , d ] : ball ) {
+   const std::int64_t hs = cn( s );
+   admissible = admissible && ( hs <= d );
+   above = above && ( hs >= c1( s ) );
+   for( int m = 0 ; m < RubiksCube::moves ; ++m )
+    cons = cons && ( hs <= 1 + cn( RubiksCube::apply( s , m ) ) );
+   s1 += c1( s );
+   sn += hs;
+   }
+  check( cn( RubiksCube::solved() ) == 0 , "diverse orders on the cube: "
+                                           "h = 0 at the goal" );
+  check( admissible && cons && above ,
+         "diverse orders on the cube: admissible and consistent within 4 "
+         "moves, never below the first order" );
+  std::cout << "  diverse orders on the cube: " << rn.kept << " of "
+            << rn.candidates << " kept; sum of h on the " << ball.size()
+            << " cubes within 4 moves, first order " << s1 << ", all " << sn
+            << std::endl;
+  }
  }
 
 /*--------------------------------------------------------------------------*/

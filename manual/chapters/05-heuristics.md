@@ -2598,10 +2598,64 @@ With the blank ignored the partitioning is the sum of
 
 ### Diverse orders
 
-The orders that `DiverseOrders` filters are evaluated on sample states,
-which the library draws by random walks from the initial state (since the
-next release), as Haslum et al. [[233]](Z-bibliography.md#ref-233) do to
-choose their patterns. The function `random_walk_state( init ,
+A single order serves well the states near the one for which it is chosen,
+and a store of several orders serves more of them; the library searches
+such orders as Seipp, Keller and Helmert [[223]](Z-bibliography.md#ref-223)
+do (since the next release). The function `diversify( store , spaces ,
+cost , init , sample , options )` takes the abstractions of a store, in its
+order and already built (it builds none), and repeats three moves: it draws
+a state $t$, takes the greedy order of `greedy_order` at the abstract
+states of $t$ under the whole costs, and improves it by hill climbing on
+the value at $t$ of its saturated cost partitioning
+(`hill_climb_order( spaces , order , at , cost , steps , seconds )`). The
+neighbours of an order are those obtained by swapping two positions $i <
+j$, scanned by increasing $i$ and then $j$; the first neighbour of a
+strictly larger value takes the place of the order, and the climb stops
+when a whole scan finds none, or at its own limits. Since a swap of $i$
+and $j$ leaves the positions before $i$ as they are, the costs $r_{i-1}$
+that they leave in Algorithm 5.11 are carried along the scan, and a
+neighbour costs only the searches of the positions from $i$ on; a scan
+still costs $O(n^2)$ neighbours of up to $n$ searches each, hence the
+limits. The first order is that of the initial state, added to the store
+if this is empty, and its value $h_0$ there gives the length of the walks
+below. Then `options.samples` states (1000 by default) are drawn once by
+`sample( gen , h0 )`, and the order of each further state, drawn in the
+same way, enters the store through `DiverseOrders`, i.e., only if it
+raises the value of the store at some sample. By Theorem 5.28 every order
+is admissible and consistent whatever the way in which it is chosen, and
+so is their maximum by [Lemma 2.5](02-best-first.md#lem-2-5): the samples
+and the climb decide only which admissible orders are kept.
+
+The search stops after `max_candidates` orders beyond the first (100 by
+default), at `max_orders` orders added, after `max_time` seconds, or at
+the first order that would improve a sample but take the bytes of the
+tables added beyond `max_bytes`, while `climb_steps` and `climb_time`
+bound each climb (0 stands for no limit in all of them but
+`max_candidates`, where it leaves the first order alone). The defaults
+bound counts only, so that the orders added depend only on the seed and
+the counts and are the same on every machine; a time limit makes them
+depend on the machine, and the report (`DiverseOrdersReport`: the orders
+tried and kept, the neighbours evaluated, the bytes and the seconds) then
+tells what the search did. The tables enter the store with
+`options.scale`, for costs given in units of $2^{-k}$ (cf. `scaled_cost`),
+and an order whose distances do not fit 32 bits is dropped. We remark that
+the neighbourhood of the swaps and the 1000 samples are our reading of
+[[223]](Z-bibliography.md#ref-223), whose public abstract confirms the
+hill climbing and the search of diverse orders but not these two details;
+moving one abstraction to another position is a larger neighbourhood that
+we have not tried. The case `diverse-orders` checks on the 8-puzzle 3-3-2
+with the blank that the climb never falls below the greedy order nor
+above the best of the 6 orders, that a seed gives the same orders, the
+budgets, and that the store is admissible and consistent on all the
+states and never below its first order. It also checks, with 5 patterns
+of 3 tiles and the blank on the 15-puzzle, the admissibility on the 100
+instances of Korf, and with three small abstractions of Rubik's cube (the
+orientations of the corners, those of the edges, the places and
+orientations of two corners) the admissibility and the consistency on the
+cubes within 4 moves of the goal.
+
+The samples are drawn by random walks from the initial state, as Haslum et
+al. [[233]](Z-bibliography.md#ref-233) do to choose their patterns. The function `random_walk_state( init ,
 successors , d , gen , dead )` takes the steps of one walk, each to a
 successor drawn uniformly among those that the callable `successors( s ,
 f )` lists by calls `f( t , c )`, so that it needs neither a heuristic nor

@@ -1468,7 +1468,9 @@ or in reals with a scale), and gives their maximum, which
 values, and outlives their transitions; `DiverseOrders` keeps only the orders
 that raise the value of the store on some sample state, which
 `random_walk_state()` draws by seeded random walks over any Domain
-[[233]](#ref-233); `interesting_patterns()` gives the interesting patterns of a
+[[233]](#ref-233), and `diversify()` searches such orders by hill climbing
+(`hill_climb_order()`) within budgets of orders, candidates, seconds and bytes
+[[223]](#ref-223); `interesting_patterns()` gives the interesting patterns of a
 `FactoredDomain` [[234]](#ref-234) from a causal graph and goal variables
 given by the caller; `scaled_cost()` gives
 the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost

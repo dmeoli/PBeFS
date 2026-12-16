@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- diversify() (CostPartitioning.h), the diverse orders of the saturated
+  cost partitionings of the abstractions of a store, already built, under
+  a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
+  drawn, the greedy order at its abstract states improved by
+  hill_climb_order(), whose neighbours swap two positions, the first
+  better one taken and the costs left by the positions before the swap
+  carried along the scan; the first order is that of the initial state,
+  then the order of each further state is added only if it raises the
+  value of the store at one of the samples (DiverseOrders), drawn once by
+  a callable from the value of the first order (e.g., random_walk_state()).
+  DiverseOrdersOptions bounds the samples (1000), the orders kept, the
+  candidates (100), the seconds, the bytes of the tables and each climb,
+  with no time limit by default, so that a seed gives the same orders;
+  DiverseOrdersReport counts the orders tried and kept, the neighbours,
+  the bytes and the seconds. The test diverse-orders checks the climb
+  against the greedy order and the best of the 6 orders of the 8-puzzle
+  3-3-2, the seeds, the budgets, the admissibility and the consistency on
+  all its states, the 15-puzzle on the 100 instances of Korf and three
+  abstractions of Rubik's cube on the cubes within 4 moves
+
 - interesting_patterns() (CostPartitioning.h), the interesting patterns of
   a FactoredDomain of Pommerening, Röger and Helmert (IJCAI 2013), given
   its causal graph and its goal variables as arguments: the goal variables,

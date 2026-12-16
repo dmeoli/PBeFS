@@ -1450,8 +1450,8 @@ class CostPartitionStore {
   o->scale = scale;
   o->tables.assign( tables.size() , nullptr );
   const std::lock_guard< std::mutex > lock( f_mutex );
-  if( v_pool.empty() )
-   v_pool.resize( v_sizes.size() );
+  if( ! v_pool )
+   v_pool = std::make_unique< Pool[] >( v_sizes.size() );
   for( std::size_t i = 0 ; i < tables.size() ; ++i ) {
    const auto & t = tables[ i ];
    if( std::all_of( t.begin() , t.end() ,
@@ -1714,9 +1714,12 @@ class CostPartitionStore {
  std::atomic< bool > f_unit{ true };            ///< every scale is 1
  std::atomic< std::size_t > f_count{ 0 };       ///< the orders
  std::mutex f_mutex;                            ///< for add_order()
- std::vector< std::unordered_multimap< std::uint64_t ,
-                                       std::unique_ptr< std::int32_t[] > > >
-  v_pool;                          ///< the tables stored, by abstraction
+ /// the tables stored for one abstraction, by the hash of their entries
+ using Pool = std::unordered_multimap< std::uint64_t ,
+                                      std::unique_ptr< std::int32_t[] > >;
+ // an array, not a vector, since a vector of Pool needs Pool copyable
+ // where its move constructor may throw
+ std::unique_ptr< Pool[] > v_pool;              ///< by abstraction
  std::atomic< std::size_t > f_bytes{ 0 };       ///< their bytes
  mutable std::array< std::unique_ptr< std::unique_ptr< Order >[] > ,
                      c_segments > a_segments;   ///< the slots

@@ -2626,8 +2626,8 @@ is admissible and consistent whatever the way in which it is chosen, and
 so is their maximum by [Lemma 2.5](02-best-first.md#lem-2-5): the samples
 and the climb decide only which admissible orders are kept.
 
-The search stops after `max_candidates` orders beyond the first (100 by
-default), at `max_orders` orders added, after `max_time` seconds, or at
+The options are those of `DiverseOrdersOptions`: the search stops after
+`max_candidates` orders beyond the first (100 by default), at `max_orders` orders added, after `max_time` seconds, or at
 the first order that would improve a sample but take the bytes of the
 tables added beyond `max_bytes`, while `climb_steps` and `climb_time`
 bound each climb (0 stands for no limit in all of them but

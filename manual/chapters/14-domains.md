@@ -1095,7 +1095,7 @@ states when needed ([Theorem 2.9](02-best-first.md#thm-2-9)), whereas the
 searches that assume consistency are not. For instance, the search with
 delayed duplicate detection of [Chapter 4](04-memory-bounded.md#ch-4)
 refuses with an exception a successor of a smaller $f$ than its parent
-([`DDDAStar.h:379`][DDDAStar.h:365]); on this domain, it does so at the
+([`DDDAStar.h:388`][DDDAStar.h:365]); on this domain, it does so at the
 first expansion of the start.
 
 ![Figure 14.12. The 11 crossings of an optimal solution with 3
@@ -2303,7 +2303,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [data]: https://github.com/dmeoli/PBeFS/tree/main/data
 [DDDAStar.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L136
-[DDDAStar.h:365]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L379
+[DDDAStar.h:365]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L388
 [dimacs]: https://github.com/dmeoli/PBeFS/tree/main/data/dimacs
 [dimacs_sample.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dimacs_sample.py
 [DimacsGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DimacsGraph.h

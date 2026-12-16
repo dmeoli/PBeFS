@@ -1548,7 +1548,7 @@ node processed, no atomic operation is needed). With the option `pending_batch`
 $k$ of `ParallelParams` (since the next release, 1 by default) a worker keeps
 back up to $k$ decrements of $m$, i.e., its net decrease since its last change
 of $m$, and applies them before it reads $m$ at line 10 (the class
-`PendingShare`, [`SearchUtils.h:151`][SearchUtils.h:151]); an increase is
+`PendingShare`, [`SearchUtils.h:156`][SearchUtils.h:151]); an increase is
 applied at once, net of what the worker keeps back, before the pushes of line
 16. Then $m$ is the true count plus the decrements kept back, never less, and
 the proof of Proposition 13.16 holds unchanged, while a node with one child or
@@ -5905,7 +5905,7 @@ do not compare with it here.
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L213-L215
 [RandomTree.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RandomTree.h
-[SearchUtils.h:151]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L151
+[SearchUtils.h:151]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L156
 [SelfSplitBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h
 [SelfSplitBranchAndBound.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L136
 [SelfSplitBranchAndBound.h:330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L335

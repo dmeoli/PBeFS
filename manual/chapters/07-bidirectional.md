@@ -1170,7 +1170,7 @@ direction of least priority, the forward one on a tie, and PEM-BAE$^*$
 alternates them. Here the workers take the partitions of a bucket from a shared
 counter, and each worker writes the children through a buffer per file of the
 buckets it fills, and the new buckets are added to the open ones when the
-bucket is done ([`PEMSearch.h:530-699`][PEMSearch.h:519-688]). At the end, the
+bucket is done ([`PEMSearch.h:534-709`][PEMSearch.h:519-688]). At the end, the
 path is traced back through the hashes of the parents, as by Algorithm 4.7,
 from each of the two records of the meeting.
 
@@ -1221,7 +1221,7 @@ partition, and line 7 finds $v$ in the closed partition. $\square$
 
 The search throws `std::logic_error` on an edge of a cost that is not positive,
 and on a child whose bucket has a smaller key than its parent
-([`PEMSearch.h:649`][PEMSearch.h:638]). For PEM-A$^*$, the second case is,
+([`PEMSearch.h:657`][PEMSearch.h:638]). For PEM-A$^*$, the second case is,
 e.g., a heuristic that is not consistent, and the test `pem-thread` checks the
 refusal on the graph of [§2.7](02-best-first.md#sec-2-7). For PEMM and
 PEM-BAE$^*$ the check is on their key, $\max\{f, 2g\}$ or $b$, and a heuristic
@@ -1341,7 +1341,7 @@ largest $g$, each a stack of records on the disk with its top in memory. A push
 adds to the top, and when the top holds twice the records of `open_block`, its
 lower half goes to the file of the bucket; a pop takes from the top, and when
 the top is empty the last block of the file is read back
-([`IDDAStar.h:364-412`][IDDAStar.h:350-398]). A record holds the state, its
+([`IDDAStar.h:382-434`][IDDAStar.h:350-398]). A record holds the state, its
 $g$, the state of its parent and, in an `OperatorDomain`, its operator. CLOSED
 has three parts. First, the records are in a file, written only at its end (or
 rewritten in place). Second, there is a table in memory of $S$ places of
@@ -1395,7 +1395,7 @@ is one, reading from the disk only records of the partition of $n$.
 *Proof.* (b) A buffer is written only when it holds exactly $B$ states, all of
 its partition; hence each block is full and of one partition, and its partition
 is appended to the vector at the same time
-([`IDDAStar.h:341-362`][IDDAStar.h:327-348]). (a) A state is put in the buffer
+([`IDDAStar.h:354-380`][IDDAStar.h:327-348]). (a) A state is put in the buffer
 only when it is found neither there nor in the file. It leaves the buffer only
 when the buffer is written, and then each record of the block gets a place
 found by the linear probing from its hash. The places are never cleared; hence
@@ -1461,7 +1461,7 @@ full and at a cap of 4096 bytes on the disk, the removal of the files, and the
 refusal of a table smaller than 8 blocks.
 
 We remark that a duplicate found in the file is read twice, once by the probe
-and once to compare its $g$ ([`IDDAStar.h:445-447`][IDDAStar.h:431-433]), and
+and once to compare its $g$ ([`IDDAStar.h:471-473`][IDDAStar.h:431-433]), and
 `messages` counts two reads for it. Also, the table is never cleared: a state
 closed once keeps its place for the rest of the search, which is why the closed
 states are bounded by $7S/8$ rather than by the disk.
@@ -1658,9 +1658,9 @@ consistent, but not on this graph.
 [GBFHS.h:177-206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GBFHS.h#L188-L217
 [IDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h
 [IDDAStar.h:25-39]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L25-L39
-[IDDAStar.h:327-348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L341-L362
-[IDDAStar.h:350-398]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L364-L412
-[IDDAStar.h:431-433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L445-L447
+[IDDAStar.h:327-348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L354-L380
+[IDDAStar.h:350-398]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L382-L434
+[IDDAStar.h:431-433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDDAStar.h#L471-L473
 [NBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h
 [NBS.h:234-246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L245-L257
 [NBS.h:35-45]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L35-L45
@@ -1675,5 +1675,5 @@ consistent, but not on this graph.
 [PEMSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h
 [PEMSearch.h:23-39]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L23-L39
 [PEMSearch.h:380-406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L392-L418
-[PEMSearch.h:519-688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L530-L699
-[PEMSearch.h:638]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L649
+[PEMSearch.h:519-688]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L534-L709
+[PEMSearch.h:638]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h#L657

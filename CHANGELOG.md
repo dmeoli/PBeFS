@@ -2383,12 +2383,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- DDDAStar wrote to its files the padding of its records as the memory
-  left it (Valgrind reported a write of uninitialised bytes in the case
-  planning of the tester), the results unchanged: the records are zeroed
-  byte by byte before their fields are set, in the buffer of the writer by
-  RecordWriter::emplace() of ADS, so that their padding goes to the files
-  as 0 (a value-initialization sets the fields, but GCC leaves the padding)
+- DDDAStar, PEMSearch and IDDAStar wrote to their files the padding of
+  their records as the memory left it (Valgrind reported a write of
+  uninitialised bytes in the case planning of the tester), the results
+  unchanged: the records are zeroed byte by byte before their fields are
+  set, in the storage from which they are written (in the buffer of the
+  writer by RecordWriter::emplace() of ADS), so that their padding goes to
+  the files as 0 (a value-initialization sets the fields, but GCC leaves
+  the padding, and a copy field by field does not carry it)
 
 - the case planning of the tester failed under UndefinedBehaviorSanitizer
   (job Linux address of the CI), depending on what the stack held: bliss

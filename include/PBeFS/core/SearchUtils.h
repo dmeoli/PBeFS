@@ -6,7 +6,8 @@
  * the placement of the workers on the CPUs and their run on an executor
  * (or in turns on the calling thread),
  * the flow control of the workers on bounded channels and the random
- * numbers of the workers; the mixing of the bits of a word,
+ * numbers of the workers, and the zeroing of all the bytes of a record
+ * that goes to a file; the mixing of the bits of a word,
  * the backoff of the waiting workers, the placement on the CPUs, the
  * allocator of huge pages and the prefetch are those of ADS.
  *
@@ -40,7 +41,11 @@
 
 #include <cstdlib>
 
+#include <cstring>
+
 #include <stdexcept>
+
+#include <type_traits>
 
 #include <utility>
 
@@ -350,6 +355,21 @@ template< class Gen >
 {
  return( std::uint64_t( gen() ) % n );
  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+namespace detail {
+
+ /// all the bytes of x 0, padding included, which a value-initialization
+ /// need not set: a record of a search on the disk is made so before its
+ /// fields are set, in the storage from which it is written, so that its
+ /// padding goes to the file as 0
+ template< class T > requires std::is_trivially_copyable_v< T >
+ void zero_bytes( T & x ) noexcept {
+  std::memset( static_cast< void * >( &x ) , 0 , sizeof( T ) );
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS Stopwatch -----------------------------*/

@@ -210,7 +210,8 @@ class IDDAStar {
 
  private:
 
- /// a record: a state, its g, the state of its parent, its operator
+ /// a record: a state, its g, the state of its parent, its operator; its
+ /// padding goes to the file as 0
  struct Rec {
   State s;
   State parent;
@@ -315,9 +316,21 @@ class IDDAStar {
    return( r );
    }
 
+  // the fields of r in to, whose padding is 0, which a record copied
+  // field by field (by a vector, say) need not keep
+  static void clean( Rec & to , const Rec & r ) {
+   detail::zero_bytes( to );
+   to.s = r.s;
+   to.parent = r.parent;
+   to.g = r.g;
+   to.o = r.o;
+   }
+
   void write( std::uint64_t i , const Rec & r ) {
+   Rec z;
+   clean( z , r );
    closed.seekp( std::streamoff( i * sizeof( Rec ) ) );
-   closed.write( reinterpret_cast< const char * >( &r ) , sizeof( Rec ) );
+   closed.write( reinterpret_cast< const char * >( &z ) , sizeof( Rec ) );
    st.sent += sizeof( Rec );
    }
 
@@ -342,7 +355,12 @@ class IDDAStar {
    std::vector< Rec > v;
    v.reserve( buf[ p ].size() );
    buf[ p ].forEach( [ & ]( const State & s , const Val & x ) {
-    v.push_back( Rec{ s , x.parent , x.g , x.o } );
+    Rec & r = v.emplace_back();
+    detail::zero_bytes( r );
+    r.s = s;
+    r.parent = x.parent;
+    r.g = x.g;
+    r.o = x.o;
     } );
    closed.seekp( std::streamoff( n_closed * sizeof( Rec ) ) );
    closed.write( reinterpret_cast< const char * >( v.data() ) ,
@@ -371,8 +389,12 @@ class IDDAStar {
    Stack & k = it->second;
    k.top.push_back( r );
    if( k.top.size() >= 2 * idd.open_block ) {    // the bottom half out
+    std::vector< Rec > out;                      // the stack copies its
+    out.reserve( idd.open_block );               // records field by field
+    for( std::size_t j = 0 ; j < idd.open_block ; ++j )
+     clean( out.emplace_back() , k.top[ j ] );
     ADS::RecordFile< Rec > f( k.path );
-    f.append( k.top.data() , idd.open_block );
+    f.append( out.data() , out.size() );
     k.top.erase( k.top.begin() ,
                  k.top.begin() + std::ptrdiff_t( idd.open_block ) );
     k.on_disk += idd.open_block;
@@ -415,7 +437,11 @@ class IDDAStar {
   bool lookup( const State & s , Rec & r ) {
    const std::size_t p = partition( s );
    if( const Val * v = buf[ p ].find( s ) ) {
-    r = Rec{ s , v->parent , v->g , v->o };
+    detail::zero_bytes( r );
+    r.s = s;
+    r.parent = v->parent;
+    r.g = v->g;
+    r.o = v->o;
     return( true );
     }
    const std::uint64_t at = find_closed( s , p );

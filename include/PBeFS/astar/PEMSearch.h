@@ -246,7 +246,7 @@ class PEMSearch {
   }
 
  /// a record of a file: a state, the hash of its parent and the operator
- /// that generated it
+ /// that generated it; its padding goes to the file as 0
  struct Rec {
   State s;
   std::uint64_t parent;
@@ -422,7 +422,11 @@ class PEMSearch {
    Cost hf , hb;
    heur( x , hf , hb );
    const Bucket b{ side , Cost( 0 ) , hf , hb };
-   const Rec r{ x , d.hash( x ) , {} };
+   Rec r;
+   detail::zero_bytes( r );
+   r.s = x;
+   r.parent = d.hash( x );
+   r.o = OperatorOf< D >();                     // no_op, not 0
    file( 'o' , b , part( x ) ).append( &r , 1 );
    disk += sizeof( Rec );
    written += sizeof( Rec );
@@ -590,7 +594,11 @@ class PEMSearch {
      std::vector< Rec > fresh;
      fresh.reserve( t.size() );
      t.forEach( [ & ]( const State & x , const Val & v ) {
-      fresh.push_back( Rec{ x , v.parent , v.o } );
+      Rec & y = fresh.emplace_back();
+      detail::zero_bytes( y );
+      y.s = x;
+      y.parent = v.parent;
+      y.o = v.o;
       } );
      file( 'c' , b , p ).append( fresh.data() , fresh.size() );
      wrote += fresh.size() * sizeof( Rec );
@@ -650,19 +658,21 @@ class PEMSearch {
         bad.store( true );
         return;
         }
-       const Rec r{ v , hu , ov };
        if constexpr( ! c_bi )
         if( d.is_goal( v ) ) {                   // detected at generation
          std::lock_guard< std::mutex > guard( lock );
          if( g < U.load() ) {
           U.store( g );
-          goal = r;
+          goal = Rec{ v , hu , ov };
           goal_g = g;
           have_goal = true;
           }
          return;
          }
-       writer( nb , part( v ) ).push( r );
+       Rec & r = writer( nb , part( v ) ).emplace();
+       r.s = v;
+       r.parent = hu;
+       r.o = OperatorOf< D >( ov );
        wrote += sizeof( Rec );
        made[ i ].insert( nb );
        };

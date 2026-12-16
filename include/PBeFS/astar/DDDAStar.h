@@ -87,8 +87,6 @@
 
 #include <cstdint>
 
-#include <cstring>
-
 #include <filesystem>
 
 #include <map>
@@ -231,9 +229,8 @@ class DDDAStar {
  private:
 
  /// a record of a file: a state, the hash of its parent and the operator
- /// that generated it, of no size when D is not an OperatorDomain; made
- /// by zero() or RecordWriter::emplace(), so that its padding goes to the
- /// file as 0
+ /// that generated it, of no size when D is not an OperatorDomain; its
+ /// padding goes to the file as 0
  struct Rec {
   State s;
   std::uint64_t parent;
@@ -305,7 +302,7 @@ class DDDAStar {
    const Cost h0 = d.heuristic( s0 );
    {
     Rec root;
-    zero( root );
+    detail::zero_bytes( root );
     root.s = s0;
     root.parent = d.hash( s0 );
     root.o = OperatorOf< D >();                  // no_op, not 0
@@ -359,7 +356,7 @@ class DDDAStar {
      fresh.reserve( t.size() );
      t.forEach( [ & ]( const State & s , const Val & v ) {
       Rec & x = fresh.emplace_back();
-      zero( x );
+      detail::zero_bytes( x );
       x.s = s;
       x.parent = v.parent;
       x.o = v.o;
@@ -414,12 +411,6 @@ class DDDAStar {
     }
    sol.status = Status::unsolvable;
    return( sol );
-   }
-
-  // all the bytes of r 0, padding included, which a value-initialization
-  // need not set
-  static void zero( Rec & r ) {
-   std::memset( static_cast< void * >( &r ) , 0 , sizeof( Rec ) );
    }
 
   // the bucket ( g , h ) among the closed ones of h, if it has a file

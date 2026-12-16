@@ -2396,6 +2396,36 @@ another tile of the pattern, and it is weaker. With them, it is
 it is `TileAbstraction` with the blank included (the case
 `cost-partition` checks both on the 8-puzzle).
 
+Which patterns to project is left to the caller, and the library gives
+the *interesting patterns* of Pommerening, Röger and Helmert
+[[234]](Z-bibliography.md#ref-234) (since the next release). The *causal
+graph* of a factored domain has a precondition arc $u \to v$ when some
+operator has a precondition on $u$ and an effect on $v \ne u$, and an
+effect arc between $v$ and $w \ne v$ when some operator has an effect on
+both; `causal_graph( d )` gives both kinds of arcs (a `CausalGraph`), but
+`interesting_patterns( d , cg , goals , options )` takes the graph and the
+goal variables as arguments, so that the caller may give its own, and the
+concept `FactoredDomain` does not gain a causal graph. The patterns of one
+variable are the goal variables, and those of $k + 1$ variables extend
+each pattern of $k$ by a variable linked to one of its variables by an
+arc of either kind. A pattern is kept the first time it is generated, and
+only if (i) its abstract states, the product of the ranges of its
+variables, are at most `PatternOptions::max_states` ($2^{20}$ by default),
+(ii) the patterns kept so far and this one have at most `max_total`
+abstract states in all ($2^{24}$), (iii) the arcs among its variables
+form a weakly connected graph, and (iv) each of its variables reaches a
+goal variable of the pattern by precondition arcs. The last two
+conditions drop the patterns whose projection is the sum of the
+projections of its parts, or whose variables outside the goal change no
+precondition of the goal variables in it, and which therefore add nothing
+to the heuristic of the parts [[234]](Z-bibliography.md#ref-234). The
+result lists the patterns by size up to `max_size` variables (2 by
+default), in the order in which they are kept; the overload
+`interesting_patterns( d , options )` takes the causal graph and the goal
+of $d$. The case `patterns` checks the patterns of a small task and, on the
+28 SAS$^+$ tasks of the data, those of a reference written apart, of 1 to
+3 variables, with and without small caps.
+
 ### Saturated costs
 
 Let $h = h^c_\alpha$. The *saturated cost function* of $\alpha$ is

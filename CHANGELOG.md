@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- interesting_patterns() (CostPartitioning.h), the interesting patterns of
+  a FactoredDomain of Pommerening, Röger and Helmert (IJCAI 2013), given
+  its causal graph and its goal variables as arguments: the goal variables,
+  then each pattern extended by a variable that an arc links to it, kept
+  if within PatternOptions::max_states abstract states (2^20 by default)
+  and max_total in all (2^24), weakly connected and with each variable
+  reaching a goal variable of the pattern by precondition arcs, up to
+  max_size variables (2); causal_graph() gives the precondition and effect
+  arcs of the operators (CausalGraph), and an overload takes them and the
+  goal from the domain. The test patterns checks a small task, the caps,
+  and the 28 SAS+ tasks of the data against a reference written apart
+
 - random_walk_state() (CostPartitioning.h), the state at the end of a
   random walk from an initial state over the successors that a callable
   lists, or over those of a Domain, each step to a successor drawn

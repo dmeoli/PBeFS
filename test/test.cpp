@@ -22,7 +22,7 @@
  *     test pem-thread | pem-openmp | pem-fastflow
  *     test sddd-thread | sddd-openmp | sddd-fastflow
  *     test pdb | pdb-search | pdb-failure | cost-partition | cartesian
- *     test random-walk
+ *     test random-walk | patterns
  *     test hda-thread | hda-openmp | hda-fastflow
  *     test farm-thread | farm-openmp | farm-fastflow
  *     test spa-thread | spa-openmp
@@ -259,6 +259,7 @@ static const std::vector< Case > cases = {
  { "cost-partition" , "-" , test_cost_partition } ,
  { "cartesian" , "-" , test_cartesian } ,
  { "random-walk" , "-" , test_random_walk } ,
+ { "patterns" , "-" , test_interesting_patterns } ,
  { "exhaustive" , "-" , test_exhaustive } ,
  { "search-reuse" , "-" , test_search_reuse } ,
  { "astar-scheme" , "-" , test_astar_scheme } ,

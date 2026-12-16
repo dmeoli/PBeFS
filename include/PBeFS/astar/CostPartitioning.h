@@ -9,11 +9,11 @@
  * function with general costs, its saturated cost function, the saturated
  * cost partitioning of an order, the greedy and the random orders, the
  * projections of a FactoredDomain and their maps (ProjectionMap,
- * ProjectionMaps), the store CostPartitionStore of the tables of many
- * orders, the random walks that draw the sample states, DiverseOrders,
- * which adds to a store only the orders that raise its value on some
- * sample state, and the Domain CostPartitionDomain, which searches with
- * their maximum.
+ * ProjectionMaps), the interesting patterns of a FactoredDomain, the
+ * store CostPartitionStore of the tables of many orders, the random walks
+ * that draw the sample states, DiverseOrders, which adds to a store only
+ * the orders that raise its value on some sample state, and the Domain
+ * CostPartitionDomain, which searches with their maximum.
  *
  * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
  * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
@@ -109,6 +109,8 @@
 #include <queue>
 
 #include <random>
+
+#include <set>
 
 #include <span>
 
@@ -735,6 +737,216 @@ template< FactoredDomain D >
                                        std::move( goals ) , tr ,
                                        std::uint32_t( no ) , irrelevant ,
                                        map ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE PATTERNS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the arcs of the causal graph of a FactoredDomain [see causal_graph()]
+
+struct CausalGraph {
+ /// pre[ v ]: the variables u with a precondition arc u -> v, i.e., in
+ /// \f$ pre( o ) \f$ of an operator o with an effect on v, u \f$ \neq \f$ v
+ std::vector< std::vector< std::uint32_t > > pre;
+ /// eff[ v ]: the variables w with an effect arc to v, i.e., in
+ /// \f$ eff( o ) \f$ of an operator o with an effect on v, w \f$ \neq \f$ v
+ std::vector< std::vector< std::uint32_t > > eff;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the options of interesting_patterns()
+
+struct PatternOptions {
+ /// the most variables of a pattern
+ std::size_t max_size = 2;
+ /// the most abstract states of a pattern
+ std::uint64_t max_states = std::uint64_t( 1 ) << 20;
+ /// the most abstract states of all the patterns
+ std::uint64_t max_total = std::uint64_t( 1 ) << 24;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the causal graph of the operators of d, its lists sorted, without
+/// repetitions [see CausalGraph]
+
+template< FactoredDomain D >
+[[nodiscard]] CausalGraph causal_graph( const D & d )
+{
+ const std::size_t nv = d.num_variables();
+ CausalGraph g{ std::vector< std::vector< std::uint32_t > >( nv ) ,
+                std::vector< std::vector< std::uint32_t > >( nv ) };
+ std::vector< std::uint32_t > pre , eff;
+ for( std::uint32_t o = 0 ; o < d.num_operators() ; ++o ) {
+  pre.clear();
+  eff.clear();
+  for_each_pre( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
+   pre.push_back( v );
+   } );
+  for_each_eff( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
+   eff.push_back( v );
+   } );
+  for( std::uint32_t v : eff ) {
+   for( std::uint32_t u : pre )
+    if( u != v )
+     g.pre[ v ].push_back( u );
+   for( std::uint32_t w : eff )
+    if( w != v )
+     g.eff[ v ].push_back( w );
+   }
+  }
+ for( auto * a : { &g.pre , &g.eff } )
+  for( auto & l : *a ) {
+   std::sort( l.begin() , l.end() );
+   l.erase( std::unique( l.begin() , l.end() ) , l.end() );
+   }
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the interesting patterns of d (Pommerening, Röger and Helmert, IJCAI
+/// 2013), given its causal graph cg and its goal variables goals
+/** The patterns of one variable are the goal variables, by increasing
+ * index; those of k + 1 variables extend each pattern of k, in the order
+ * of the level before, by each variable that an arc of cg, in either
+ * direction, links to one of its variables, by increasing index. A
+ * pattern, its variables sorted, is kept the first time it is generated,
+ * if it has at most options.max_states abstract states (the product of
+ * the ranges), if the total of the patterns kept stays within
+ * options.max_total, if the graph of the arcs of cg among its variables is
+ * weakly connected, and if each of its variables reaches a goal variable
+ * of the pattern by precondition arcs within it; the result lists the
+ * patterns by size, up to options.max_size variables, in the order in
+ * which they are kept. Throws std::invalid_argument if cg has not one list
+ * per variable, or if a variable is out of range. */
+
+template< FactoredDomain D >
+[[nodiscard]] std::vector< std::vector< std::uint32_t > >
+interesting_patterns( const D & d , const CausalGraph & cg ,
+                      std::span< const std::uint32_t > goals ,
+                      const PatternOptions & options = {} )
+{
+ const std::size_t nv = d.num_variables();
+ if( ( cg.pre.size() != nv ) || ( cg.eff.size() != nv ) )
+  throw( std::invalid_argument( "interesting_patterns: one list per "
+                                "variable" ) );
+ // the precondition arcs into each variable, and the variables linked
+ // to each by an arc of any kind
+ std::vector< std::vector< std::uint32_t > > pred( nv ) , adj( nv );
+ for( std::uint32_t v = 0 ; v < nv ; ++v ) {
+  for( std::uint32_t u : cg.pre[ v ] ) {
+   if( u >= nv )
+    throw( std::invalid_argument( "interesting_patterns: bad arc" ) );
+   if( u != v ) {
+    pred[ v ].push_back( u );
+    adj[ v ].push_back( u );
+    adj[ u ].push_back( v );
+    }
+   }
+  for( std::uint32_t w : cg.eff[ v ] ) {
+   if( w >= nv )
+    throw( std::invalid_argument( "interesting_patterns: bad arc" ) );
+   if( w != v ) {
+    adj[ v ].push_back( w );
+    adj[ w ].push_back( v );
+    }
+   }
+  }
+ for( auto * g : { &pred , &adj } )
+  for( auto & l : *g ) {
+   std::sort( l.begin() , l.end() );
+   l.erase( std::unique( l.begin() , l.end() ) , l.end() );
+   }
+ std::vector< char > goal( nv , 0 );
+ for( std::uint32_t v : goals ) {
+  if( v >= nv )
+   throw( std::invalid_argument( "interesting_patterns: bad goal" ) );
+  goal[ v ] = 1;
+  }
+
+ using Pattern = std::vector< std::uint32_t >;
+ const auto in = []( const Pattern & p , std::uint32_t v ) {
+  return( std::binary_search( p.begin() , p.end() , v ) );
+  };
+ // weakly connected, and every variable reaches a goal variable
+ const auto interesting = [ & ]( const Pattern & p ) {
+  std::vector< std::uint32_t > seen{ p[ 0 ] };
+  for( std::size_t i = 0 ; i < seen.size() ; ++i )
+   for( std::uint32_t u : adj[ seen[ i ] ] )
+    if( in( p , u ) &&
+        ( std::find( seen.begin() , seen.end() , u ) == seen.end() ) )
+     seen.push_back( u );
+  if( seen.size() < p.size() )
+   return( false );
+  seen.clear();
+  for( std::uint32_t v : p )
+   if( goal[ v ] )
+    seen.push_back( v );
+  for( std::size_t i = 0 ; i < seen.size() ; ++i )
+   for( std::uint32_t u : pred[ seen[ i ] ] )
+    if( in( p , u ) &&
+        ( std::find( seen.begin() , seen.end() , u ) == seen.end() ) )
+     seen.push_back( u );
+  return( seen.size() == p.size() );
+  };
+ // the abstract states, up to the first product beyond the cap
+ const auto states = [ & ]( const Pattern & p ) {
+  std::uint64_t n = 1;
+  for( std::uint32_t v : p ) {
+   n *= std::uint64_t( d.range( v ) );
+   if( n > options.max_states )
+    break;
+   }
+  return( n );
+  };
+
+ std::vector< Pattern > all , level;
+ std::set< Pattern > known;
+ std::uint64_t total = 0;
+ const auto add = [ & ]( Pattern && p , std::vector< Pattern > & to ) {
+  const std::uint64_t n = states( p );
+  if( ( n > options.max_states ) || ( total + n > options.max_total ) ||
+      ( ! known.insert( p ).second ) || ( ! interesting( p ) ) )
+   return;
+  total += n;
+  to.push_back( std::move( p ) );
+  };
+ for( std::uint32_t v = 0 ; v < nv ; ++v )
+  if( goal[ v ] )
+   add( { v } , level );
+ for( std::size_t size = 1 ; ( size <= options.max_size ) &&
+                             ! level.empty() ; ++size ) {
+  all.insert( all.end() , level.begin() , level.end() );
+  if( size == options.max_size )
+   break;
+  std::vector< Pattern > next;
+  for( const Pattern & p : level )
+   for( std::uint32_t u : p )
+    for( std::uint32_t v : adj[ u ] )
+     if( ! in( p , v ) ) {
+      Pattern q = p;
+      q.insert( std::upper_bound( q.begin() , q.end() , v ) , v );
+      add( std::move( q ) , next );
+      }
+  level = std::move( next );
+  }
+ return( all );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the interesting patterns of d, with its causal graph and its goal
+/// variables [see the function above]
+
+template< FactoredDomain D >
+[[nodiscard]] std::vector< std::vector< std::uint32_t > >
+interesting_patterns( const D & d , const PatternOptions & options = {} )
+{
+ std::vector< std::uint32_t > goals;
+ d.for_each_goal_fact( [ & ]( std::uint32_t v , std::uint32_t ) {
+  goals.push_back( v );
+  } );
+ return( interesting_patterns( d , causal_graph( d ) ,
+                               std::span< const std::uint32_t >( goals ) ,
+                               options ) );
  }
 
 /*--------------------------------------------------------------------------*/

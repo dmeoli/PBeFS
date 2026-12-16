@@ -1,8 +1,10 @@
 # UndefinedBehaviorSanitizer suppressions for the tests of PBeFS.
 #
-# bliss 0.77, while it refines the partition of the graph of a planning
-# task, loads now and then a bool of a cell that it has not initialized (a
-# value other than 0 and 1, depending on what the memory held before); the
-# generators it returns are checked by Planning, which refuses a map that
-# is not a symmetry. Only that load of bliss is suppressed.
+# bliss 0.77 does not initialize refine_equal_to_first, a bool of its
+# graphs, before it refines the initial partition, and there the two
+# functions below copy it: the copy decides nothing at that point (valgrind
+# reports no jump on it), but the value loaded is whatever the memory held
+# before, and not always 0 or 1. Only these two loads of bliss are
+# suppressed.
+bool:bliss::Graph::split_neighbourhood_of_cell
 bool:bliss::Graph::split_neighbourhood_of_unit_cell

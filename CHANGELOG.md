@@ -2383,12 +2383,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- the case planning of the tester failed now and then under
-  UndefinedBehaviorSanitizer (job Linux address of the CI): bliss 0.77
-  loads in split_neighbourhood_of_unit_cell() a bool of a cell that it has
-  not initialized (Planning checks the generators it returns, and refuses
-  a map that is not a symmetry); test/ubsan.supp suppresses that load
-  alone, as test/lsan.supp does for FastFlow
+- the case planning of the tester failed under UndefinedBehaviorSanitizer
+  (job Linux address of the CI), depending on what the stack held: bliss
+  0.77 does not initialize the bool refine_equal_to_first of its graphs
+  before it refines the initial partition, where
+  split_neighbourhood_of_cell() and split_neighbourhood_of_unit_cell() copy
+  it, the copy deciding nothing there; test/ubsan.supp suppresses these two
+  loads alone, as test/lsan.supp does for FastFlow
 
 - the case bb-abort of the tester failed now and then with 4 workers
   (affinity on FastFlow, once on the CI): it asked every search to

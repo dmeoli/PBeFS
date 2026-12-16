@@ -620,9 +620,13 @@ void test_diverse_orders( const std::string & data )
                               "on all the 9! / 2 states" );
   check( above && strict , "diverse orders: never below the first order, "
                            "above somewhere" );
-  check( ( table_bytes( one ) * r.kept == table_bytes( st ) ) &&
-         ( st.bytes() <= table_bytes( st ) ) ,
-         "diverse orders: each order uses all the abstractions, the "
+  bool sizes = true;
+  for( std::size_t k = 0 ; k < st.num_orders() ; ++k )
+   for( std::size_t i = 0 ; i < st.num_abstractions() ; ++i )
+    sizes = sizes && ( st.table( k , i ).empty() ||
+                       ( st.table( k , i ).size() == s8[ i ].size() ) );
+  check( sizes && ( st.bytes() <= table_bytes( st ) ) ,
+         "diverse orders: each table of an order whole or not stored, the "
          "bytes stored at most theirs" );
   std::cout << "  diverse orders on the 8-puzzle: " << r.kept << " of "
             << r.candidates << " kept, " << r.climb_steps

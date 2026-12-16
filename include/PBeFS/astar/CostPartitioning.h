@@ -1998,15 +1998,15 @@ struct DiverseOrdersReport {
  * first one too, if the store was not empty). The search stops after
  * options.max_candidates orders beyond the first, at options.max_orders
  * orders added, after options.max_time seconds, or at the first order
- * that improves a sample and whose tables, not counting their sharing,
- * would take the bytes that the store gains beyond options.max_bytes (0
- * for no limit; the first order kept is added whatever its bytes), and
- * nothing is drawn if init is a dead end. An order whose distances do not
- * fit 32 bits is dropped. The tables enter the store with options.scale,
- * the costs being the real ones times it. With options.max_time and
- * options.climb_time 0 the orders added depend only on the seed and the
- * counts. Throws std::invalid_argument if s has not the abstractions of
- * the store, or cost not the labels of a space. */
+ * that improves a sample and whose tables with an entry other than 0,
+ * not counting their sharing, would take the bytes that the store gains
+ * beyond options.max_bytes (0 for no limit; the first order kept is added
+ * whatever its bytes), and nothing is drawn if init is a dead end. An
+ * order whose distances do not fit 32 bits is dropped. The tables enter
+ * the store with options.scale, the costs being the real ones times it.
+ * With options.max_time and options.climb_time 0 the orders added depend
+ * only on the seed and the counts. Throws std::invalid_argument if s has
+ * not the abstractions of the store, or cost not the labels of a space. */
 
 template< class State , LabelledSpace S , class Sample >
 DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
@@ -2047,10 +2047,13 @@ DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
    return( Tables() );
    }
   };
+ // the bytes of the tables that the store keeps, those with an entry
+ // other than 0, their sharing not counted
  const auto bytes = []( const Tables & t ) {
   std::size_t b = 0;
   for( const auto & x : t )
-   b += x.size() * sizeof( std::int32_t );
+   if( std::ranges::any_of( x , []( std::int32_t v ) { return( v != 0 ); } ) )
+    b += x.size() * sizeof( std::int32_t );
   return( b );
   };
  const auto spent = [ & ]( void ) {

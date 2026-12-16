@@ -10,9 +10,10 @@
  * cost partitioning of an order, the greedy and the random orders, the
  * projections of a FactoredDomain and their maps (ProjectionMap,
  * ProjectionMaps), the store CostPartitionStore of the tables of many
- * orders, DiverseOrders, which adds to a store only the orders that raise
- * its value on some sample state, and the Domain CostPartitionDomain,
- * which searches with their maximum.
+ * orders, the random walks that draw the sample states, DiverseOrders,
+ * which adds to a store only the orders that raise its value on some
+ * sample state, and the Domain CostPartitionDomain, which searches with
+ * their maximum.
  *
  * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
  * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
@@ -124,6 +125,8 @@
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/PermutationPDB.h"
+
+#include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -1013,6 +1016,112 @@ template< LabelledSpace S >
  return( greedy_order( std::span< const std::vector< std::int64_t > >( h ) ,
                        std::span< const std::vector< std::int64_t > >( scf ) ,
                        at ) );
+ }
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- THE RANDOM WALKS ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// a predicate that holds for no state
+ struct cp_never_dead {
+  template< class State >
+  [[nodiscard]] bool operator()( const State & ) const noexcept {
+   return( false );
+   }
+  };
+
+ /// the number of successes in n trials of probability 1/2, from the bits
+ /// of the 64-bit words of gen
+ template< class Gen >
+ [[nodiscard]] std::size_t cp_binomial_half( Gen & gen , std::size_t n )
+ {
+  std::size_t k = 0;
+  for( ; n >= 64 ; n -= 64 )
+   k += std::size_t( std::popcount( std::uint64_t( gen() ) ) );
+  if( n > 0 )
+   k += std::size_t( std::popcount( std::uint64_t( gen() ) >> ( 64 - n ) ) );
+  return( k );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the mean length \f$ \hat d = \lceil h_0 / \bar c \rceil \f$ of the
+/// random walks from a state of heuristic h0, \f$ \bar c \f$ being
+/// mean_cost, the mean cost of the moves, or 1 if it is not > 0
+/** 0 if h0 is not finite and > 0. */
+
+[[nodiscard]] inline std::size_t walk_length( double h0 , double mean_cost )
+{
+ if( ! ( h0 > 0 ) || ! std::isfinite( h0 ) )
+  return( 0 );
+ return( std::size_t( std::ceil( h0 / ( mean_cost > 0 ? mean_cost : 1 ) ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the state at the end of a random walk from init
+/** The length is drawn from the binomial distribution of 2 mean_length
+ * trials of probability 1/2, of mean mean_length (Haslum et al., AAAI
+ * 2007). Each step moves to a successor drawn uniformly among those that
+ * successors( s , f ) lists by calls f( t , c ), c being the cost; a state
+ * with no successor, or a successor t with dead( t ) true, sends the walk
+ * back to init, from which it takes the steps left. The draws read the
+ * 64-bit words of gen (e.g., std::mt19937_64), so that a seed gives the
+ * same walks on every platform. */
+
+template< class State , class Successors , class Gen ,
+          class Dead = detail::cp_never_dead >
+[[nodiscard]] State random_walk_state( const State & init ,
+                                       Successors && successors ,
+                                       std::size_t mean_length , Gen & gen ,
+                                       Dead && dead = Dead() )
+{
+ const std::size_t len = detail::cp_binomial_half( gen , 2 * mean_length );
+ State s = init;
+ std::vector< State > next;
+ for( std::size_t i = 0 ; i < len ; ++i ) {
+  next.clear();
+  successors( std::as_const( s ) , [ & ]( const State & t , auto && ) {
+   next.push_back( t );
+   } );
+  if( next.empty() ) {
+   s = init;
+   continue;
+   }
+  State & t = next[ random_below( gen , next.size() ) ];
+  if( dead( std::as_const( t ) ) )
+   s = init;
+  else
+   s = std::move( t );
+  }
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the state at the end of a random walk from the initial state of the
+/// Domain d, over its successors [see the function above]
+/** The heuristic values that for_each_successor() computes are not read,
+ * and the value of the parent passed to it is 0. */
+
+template< Domain D , class Gen , class Dead = detail::cp_never_dead >
+[[nodiscard]] state_t< D > random_walk_state( const D & d ,
+                                              std::size_t mean_length ,
+                                              Gen & gen ,
+                                              Dead && dead = Dead() )
+{
+ using State = state_t< D >;
+ using Cost = cost_t< D >;
+ return( random_walk_state( d.initial_state() ,
+                            [ & ]( const State & s , auto && f ) {
+                             d.for_each_successor( s , Cost( 0 ) ,
+                                                   [ & ]( const State & t ,
+                                                          Cost c , Cost ) {
+                              f( t , c );
+                              } );
+                             } , mean_length , gen ,
+                            std::forward< Dead >( dead ) ) );
  }
 
 /*--------------------------------------------------------------------------*/

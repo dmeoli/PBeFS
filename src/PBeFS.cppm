@@ -179,8 +179,10 @@ using PBeFS_di_unipi_it::goal_distances;
 using PBeFS_di_unipi_it::greedy_order;
 using PBeFS_di_unipi_it::projection;
 using PBeFS_di_unipi_it::random_order;
+using PBeFS_di_unipi_it::random_walk_state;
 using PBeFS_di_unipi_it::saturated_costs;
 using PBeFS_di_unipi_it::saturated_partition;
+using PBeFS_di_unipi_it::walk_length;
 
 // astar/DDDAStar.h
 using PBeFS_di_unipi_it::DDDAStar;

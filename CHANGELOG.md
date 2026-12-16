@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- random_walk_state() (CostPartitioning.h), the state at the end of a
+  random walk from an initial state over the successors that a callable
+  lists, or over those of a Domain, each step to a successor drawn
+  uniformly, the length drawn from the binomial distribution of mean
+  walk_length( h0 , mean_cost ) = ceil( h0 / mean cost ) as in Haslum et
+  al. (AAAI 2007); a state with no successor, or a dead end by a given
+  predicate, sends the walk back to the initial state. The draws read the
+  words of a 64-bit generator, so that a seed gives the same walks on every
+  platform; they are the sample states of the diverse orders. The test
+  random-walk checks the lengths, the seeds and the returns on a chain and
+  the walks on the 8-puzzle
+
 - SearchOptions::batch_heuristic, false by default: AStar and HDAStar on a
   BatchHeuristicDomain compute the heuristic of the new successors of an
   expansion in one call of heuristic_batch(). AStar looks the successors up

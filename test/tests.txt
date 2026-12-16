@@ -52,6 +52,7 @@ pdb-search          -         A*, HDA* and SPA* with the pattern databases
 pdb-failure         -         tables whose allocation fails: std::bad_alloc
 cost-partition      -         saturated and general cost partitionings, stores
 cartesian           -         Cartesian abstractions by CEGAR, dead-end store
+random-walk         -         random walks from a state, for the samples
 permutation         -         the lex, tree and Myrvold-Ruskey rankings
 abstraction         -         the tables of abstract spaces, files and cache
 pancake             -         the pancakes, burned too, gaps and tables

@@ -2566,6 +2566,32 @@ With the blank ignored the partitioning is the sum of
 [§5.6](05-heuristics.md#sec-5-6) by Proposition 5.29, which `--cp none
 --reflect 0` also gives.
 
+### Diverse orders
+
+The orders that `DiverseOrders` filters are evaluated on sample states,
+which the library draws by random walks from the initial state (since the
+next release), as Haslum et al. [[233]](Z-bibliography.md#ref-233) do to
+choose their patterns. The function `random_walk_state( init ,
+successors , d , gen , dead )` takes the steps of one walk, each to a
+successor drawn uniformly among those that the callable `successors( s ,
+f )` lists by calls `f( t , c )`, so that it needs neither a heuristic nor
+any other part of a domain; an overload takes a `Domain` and walks over
+its `for_each_successor`, ignoring the values of the heuristic that this
+computes. The length of a walk is drawn from the binomial distribution of
+$2\hat d$ trials of probability $1/2$, whose mean is $\hat d$, and
+`walk_length( h0 , mean_cost )` gives $\hat d = \lceil h_0 / \bar c
+\rceil$, with $h_0$ a lower bound on the cost from the initial state
+(e.g., the value of a first order there) and $\bar c$ the mean cost of the
+moves (1 if it is 0), i.e., an estimate of the number of moves of a plan.
+A walk that reaches a state with no successor, or a successor for which
+the predicate `dead` holds (e.g., one that a table proves a dead end),
+goes back to the initial state and takes from there the steps left, so
+that its last state is a dead end only if the predicate misses it. The
+draws read the 64-bit words of the generator (e.g., `std::mt19937_64`),
+and a seed therefore gives the same walks on every platform; the case
+`random-walk` checks the lengths on a chain, whose last state is the
+length, and the walks on the 8-puzzle.
+
 ### Cartesian abstractions of a factored domain
 
 A projection fixes its variables in advance, while the Cartesian abstractions

@@ -1466,7 +1466,9 @@ or in reals with a scale), and gives their maximum, which
 `CostPartitionDomain` puts into A*, IDA* or HDA* as any heuristic.
 `ProjectionMaps` maps a state to all the projections with one reading of its
 values, and outlives their transitions; `DiverseOrders` keeps only the orders
-that raise the value of the store on some sample state; `scaled_cost()` gives
+that raise the value of the store on some sample state, which
+`random_walk_state()` draws by seeded random walks over any Domain
+[[233]](#ref-233); `scaled_cost()` gives
 the integral costs of a problem with real ones. `PDBBench --cp max | scp` compares the maximum and the saturated cost
 partitioning of the patterns of `--heur` on the 15-puzzle.
 `CartesianAbstraction.h` refines the Cartesian abstractions of any
@@ -2546,3 +2548,5 @@ at the University of Pisa.
 <a id="ref-231"></a>[231] M. Williams, P. Sanders and R. Dementiev, [*Engineering MultiQueues: fast relaxed concurrent priority queues*](https://doi.org/10.4230/LIPIcs.ESA.2021.81), Proceedings of the 29th Annual European Symposium on Algorithms (ESA), LIPIcs 204, 81:1-81:17, 2021.
 
 <a id="ref-232"></a>[232] A. V. Aho, J. E. Hopcroft and J. D. Ullman, *The Design and Analysis of Computer Algorithms*, Addison-Wesley, 1974.
+
+<a id="ref-233"></a>[233] P. Haslum, A. Botea, M. Helmert, B. Bonet and S. Koenig, [*Domain-independent construction of pattern database heuristics for cost-optimal planning*](https://mlanthology.org/aaai/2007/haslum2007aaai-domain), Proceedings of the AAAI Conference on Artificial Intelligence 22, 1007-1012, 2007.

@@ -87,6 +87,8 @@
 
 #include <cstdint>
 
+#include <cstring>
+
 #include <filesystem>
 
 #include <map>
@@ -229,7 +231,9 @@ class DDDAStar {
  private:
 
  /// a record of a file: a state, the hash of its parent and the operator
- /// that generated it, of no size when D is not an OperatorDomain
+ /// that generated it, of no size when D is not an OperatorDomain; made
+ /// by zero() or RecordWriter::emplace(), so that its padding goes to the
+ /// file as 0
  struct Rec {
   State s;
   std::uint64_t parent;
@@ -300,7 +304,11 @@ class DDDAStar {
    const State s0 = d.initial_state();
    const Cost h0 = d.heuristic( s0 );
    {
-    const Rec root{ s0 , d.hash( s0 ) , {} };
+    Rec root;
+    zero( root );
+    root.s = s0;
+    root.parent = d.hash( s0 );
+    root.o = OperatorOf< D >();                  // no_op, not 0
     file( 'o' , Cost( 0 ) , h0 , part( s0 ) ).append( &root , 1 );
     open.insert( Key{ h0 , Cost( 0 ) } );
     }
@@ -350,7 +358,11 @@ class DDDAStar {
      std::vector< Rec > fresh;                    // the closed file p
      fresh.reserve( t.size() );
      t.forEach( [ & ]( const State & s , const Val & v ) {
-      fresh.push_back( Rec{ s , v.parent , v.o } );
+      Rec & x = fresh.emplace_back();
+      zero( x );
+      x.s = s;
+      x.parent = v.parent;
+      x.o = v.o;
       } );
      file( 'c' , g , h , p ).append( fresh.data() , fresh.size() );
      st.stored += fresh.size();
@@ -379,7 +391,10 @@ class DDDAStar {
        if( g + c + hv < k.f )
         throw( std::logic_error( "DDDAStar: the heuristic is not"
                                  " consistent" ) );
-       writer( g + c , hv , part( v ) ).push( Rec{ v , hu , ov } );
+       Rec & r = writer( g + c , hv , part( v ) ).emplace();
+       r.s = v;
+       r.parent = hu;
+       r.o = OperatorOf< D >( ov );
        } );
       }
 
@@ -399,6 +414,12 @@ class DDDAStar {
     }
    sol.status = Status::unsolvable;
    return( sol );
+   }
+
+  // all the bytes of r 0, padding included, which a value-initialization
+  // need not set
+  static void zero( Rec & r ) {
+   std::memset( static_cast< void * >( &r ) , 0 , sizeof( Rec ) );
    }
 
   // the bucket ( g , h ) among the closed ones of h, if it has a file

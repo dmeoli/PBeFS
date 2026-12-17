@@ -9,10 +9,12 @@
  * function with general costs, its saturated cost function, the saturated
  * cost partitioning of an order, the greedy and the random orders, the
  * projections of a FactoredDomain and their maps (ProjectionMap,
- * ProjectionMaps), the store CostPartitionStore of the tables of many
- * orders, DiverseOrders, which adds to a store only the orders that raise
- * its value on some sample state, and the Domain CostPartitionDomain,
- * which searches with their maximum.
+ * ProjectionMaps), the interesting patterns of a FactoredDomain, the
+ * store CostPartitionStore of the tables of many orders, the random walks
+ * that draw the sample states, DiverseOrders, which adds to a store only
+ * the orders that raise its value on some sample state, the search of
+ * such orders by hill climbing (hill_climb_order(), diversify()), and the
+ * Domain CostPartitionDomain, which searches with their maximum.
  *
  * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
  * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
@@ -109,9 +111,13 @@
 
 #include <random>
 
+#include <set>
+
 #include <span>
 
 #include <stdexcept>
+
+#include <unordered_map>
 
 #include <utility>
 
@@ -124,6 +130,8 @@
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/PermutationPDB.h"
+
+#include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -735,6 +743,216 @@ template< FactoredDomain D >
  }
 
 /*--------------------------------------------------------------------------*/
+/*----------------------------- THE PATTERNS -------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the arcs of the causal graph of a FactoredDomain [see causal_graph()]
+
+struct CausalGraph {
+ /// pre[ v ]: the variables u with a precondition arc u -> v, i.e., in
+ /// \f$ pre( o ) \f$ of an operator o with an effect on v, u \f$ \neq \f$ v
+ std::vector< std::vector< std::uint32_t > > pre;
+ /// eff[ v ]: the variables w with an effect arc to v, i.e., in
+ /// \f$ eff( o ) \f$ of an operator o with an effect on v, w \f$ \neq \f$ v
+ std::vector< std::vector< std::uint32_t > > eff;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the options of interesting_patterns()
+
+struct PatternOptions {
+ /// the most variables of a pattern
+ std::size_t max_size = 2;
+ /// the most abstract states of a pattern
+ std::uint64_t max_states = std::uint64_t( 1 ) << 20;
+ /// the most abstract states of all the patterns
+ std::uint64_t max_total = std::uint64_t( 1 ) << 24;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the causal graph of the operators of d, its lists sorted, without
+/// repetitions [see CausalGraph]
+
+template< FactoredDomain D >
+[[nodiscard]] CausalGraph causal_graph( const D & d )
+{
+ const std::size_t nv = d.num_variables();
+ CausalGraph g{ std::vector< std::vector< std::uint32_t > >( nv ) ,
+                std::vector< std::vector< std::uint32_t > >( nv ) };
+ std::vector< std::uint32_t > pre , eff;
+ for( std::uint32_t o = 0 ; o < d.num_operators() ; ++o ) {
+  pre.clear();
+  eff.clear();
+  for_each_pre( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
+   pre.push_back( v );
+   } );
+  for_each_eff( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
+   eff.push_back( v );
+   } );
+  for( std::uint32_t v : eff ) {
+   for( std::uint32_t u : pre )
+    if( u != v )
+     g.pre[ v ].push_back( u );
+   for( std::uint32_t w : eff )
+    if( w != v )
+     g.eff[ v ].push_back( w );
+   }
+  }
+ for( auto * a : { &g.pre , &g.eff } )
+  for( auto & l : *a ) {
+   std::sort( l.begin() , l.end() );
+   l.erase( std::unique( l.begin() , l.end() ) , l.end() );
+   }
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the interesting patterns of d (Pommerening, Röger and Helmert, IJCAI
+/// 2013), given its causal graph cg and its goal variables goals
+/** The patterns of one variable are the goal variables, by increasing
+ * index; those of k + 1 variables extend each pattern of k, in the order
+ * of the level before, by each variable that an arc of cg, in either
+ * direction, links to one of its variables, by increasing index. A
+ * pattern, its variables sorted, is kept the first time it is generated,
+ * if it has at most options.max_states abstract states (the product of
+ * the ranges), if the total of the patterns kept stays within
+ * options.max_total, if the graph of the arcs of cg among its variables is
+ * weakly connected, and if each of its variables reaches a goal variable
+ * of the pattern by precondition arcs within it; the result lists the
+ * patterns by size, up to options.max_size variables, in the order in
+ * which they are kept. Throws std::invalid_argument if cg has not one list
+ * per variable, or if a variable is out of range. */
+
+template< FactoredDomain D >
+[[nodiscard]] std::vector< std::vector< std::uint32_t > >
+interesting_patterns( const D & d , const CausalGraph & cg ,
+                      std::span< const std::uint32_t > goals ,
+                      const PatternOptions & options = {} )
+{
+ const std::size_t nv = d.num_variables();
+ if( ( cg.pre.size() != nv ) || ( cg.eff.size() != nv ) )
+  throw( std::invalid_argument( "interesting_patterns: one list per "
+                                "variable" ) );
+ // the precondition arcs into each variable, and the variables linked
+ // to each by an arc of any kind
+ std::vector< std::vector< std::uint32_t > > pred( nv ) , adj( nv );
+ for( std::uint32_t v = 0 ; v < nv ; ++v ) {
+  for( std::uint32_t u : cg.pre[ v ] ) {
+   if( u >= nv )
+    throw( std::invalid_argument( "interesting_patterns: bad arc" ) );
+   if( u != v ) {
+    pred[ v ].push_back( u );
+    adj[ v ].push_back( u );
+    adj[ u ].push_back( v );
+    }
+   }
+  for( std::uint32_t w : cg.eff[ v ] ) {
+   if( w >= nv )
+    throw( std::invalid_argument( "interesting_patterns: bad arc" ) );
+   if( w != v ) {
+    adj[ v ].push_back( w );
+    adj[ w ].push_back( v );
+    }
+   }
+  }
+ for( auto * g : { &pred , &adj } )
+  for( auto & l : *g ) {
+   std::sort( l.begin() , l.end() );
+   l.erase( std::unique( l.begin() , l.end() ) , l.end() );
+   }
+ std::vector< char > goal( nv , 0 );
+ for( std::uint32_t v : goals ) {
+  if( v >= nv )
+   throw( std::invalid_argument( "interesting_patterns: bad goal" ) );
+  goal[ v ] = 1;
+  }
+
+ using Pattern = std::vector< std::uint32_t >;
+ const auto in = []( const Pattern & p , std::uint32_t v ) {
+  return( std::binary_search( p.begin() , p.end() , v ) );
+  };
+ // weakly connected, and every variable reaches a goal variable
+ const auto interesting = [ & ]( const Pattern & p ) {
+  std::vector< std::uint32_t > seen{ p[ 0 ] };
+  for( std::size_t i = 0 ; i < seen.size() ; ++i )
+   for( std::uint32_t u : adj[ seen[ i ] ] )
+    if( in( p , u ) &&
+        ( std::find( seen.begin() , seen.end() , u ) == seen.end() ) )
+     seen.push_back( u );
+  if( seen.size() < p.size() )
+   return( false );
+  seen.clear();
+  for( std::uint32_t v : p )
+   if( goal[ v ] )
+    seen.push_back( v );
+  for( std::size_t i = 0 ; i < seen.size() ; ++i )
+   for( std::uint32_t u : pred[ seen[ i ] ] )
+    if( in( p , u ) &&
+        ( std::find( seen.begin() , seen.end() , u ) == seen.end() ) )
+     seen.push_back( u );
+  return( seen.size() == p.size() );
+  };
+ // the abstract states, up to the first product beyond the cap
+ const auto states = [ & ]( const Pattern & p ) {
+  std::uint64_t n = 1;
+  for( std::uint32_t v : p ) {
+   n *= std::uint64_t( d.range( v ) );
+   if( n > options.max_states )
+    break;
+   }
+  return( n );
+  };
+
+ std::vector< Pattern > all , level;
+ std::set< Pattern > known;
+ std::uint64_t total = 0;
+ const auto add = [ & ]( Pattern && p , std::vector< Pattern > & to ) {
+  const std::uint64_t n = states( p );
+  if( ( n > options.max_states ) || ( total + n > options.max_total ) ||
+      ( ! known.insert( p ).second ) || ( ! interesting( p ) ) )
+   return;
+  total += n;
+  to.push_back( std::move( p ) );
+  };
+ for( std::uint32_t v = 0 ; v < nv ; ++v )
+  if( goal[ v ] )
+   add( { v } , level );
+ for( std::size_t size = 1 ; ( size <= options.max_size ) &&
+                             ! level.empty() ; ++size ) {
+  all.insert( all.end() , level.begin() , level.end() );
+  if( size == options.max_size )
+   break;
+  std::vector< Pattern > next;
+  for( const Pattern & p : level )
+   for( std::uint32_t u : p )
+    for( std::uint32_t v : adj[ u ] )
+     if( ! in( p , v ) ) {
+      Pattern q = p;
+      q.insert( std::upper_bound( q.begin() , q.end() , v ) , v );
+      add( std::move( q ) , next );
+      }
+  level = std::move( next );
+  }
+ return( all );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the interesting patterns of d, with its causal graph and its goal
+/// variables [see the function above]
+
+template< FactoredDomain D >
+[[nodiscard]] std::vector< std::vector< std::uint32_t > >
+interesting_patterns( const D & d , const PatternOptions & options = {} )
+{
+ std::vector< std::uint32_t > goals;
+ d.for_each_goal_fact( [ & ]( std::uint32_t v , std::uint32_t ) {
+  goals.push_back( v );
+  } );
+ return( interesting_patterns( d , causal_graph( d ) ,
+                               std::span< const std::uint32_t >( goals ) ,
+                               options ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the goal distances of the states of s under cost, one per label
@@ -1016,6 +1234,112 @@ template< LabelledSpace S >
  }
 
 /*--------------------------------------------------------------------------*/
+/*----------------------------- THE RANDOM WALKS ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// a predicate that holds for no state
+ struct cp_never_dead {
+  template< class State >
+  [[nodiscard]] bool operator()( const State & ) const noexcept {
+   return( false );
+   }
+  };
+
+ /// the number of successes in n trials of probability 1/2, from the bits
+ /// of the 64-bit words of gen
+ template< class Gen >
+ [[nodiscard]] std::size_t cp_binomial_half( Gen & gen , std::size_t n )
+ {
+  std::size_t k = 0;
+  for( ; n >= 64 ; n -= 64 )
+   k += std::size_t( std::popcount( std::uint64_t( gen() ) ) );
+  if( n > 0 )
+   k += std::size_t( std::popcount( std::uint64_t( gen() ) >> ( 64 - n ) ) );
+  return( k );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the mean length \f$ \hat d = \lceil h_0 / \bar c \rceil \f$ of the
+/// random walks from a state of heuristic h0, \f$ \bar c \f$ being
+/// mean_cost, the mean cost of the moves, or 1 if it is not > 0
+/** 0 if h0 is not finite and > 0. */
+
+[[nodiscard]] inline std::size_t walk_length( double h0 , double mean_cost )
+{
+ if( ! ( h0 > 0 ) || ! std::isfinite( h0 ) )
+  return( 0 );
+ return( std::size_t( std::ceil( h0 / ( mean_cost > 0 ? mean_cost : 1 ) ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the state at the end of a random walk from init
+/** The length is drawn from the binomial distribution of 2 mean_length
+ * trials of probability 1/2, of mean mean_length (Haslum et al., AAAI
+ * 2007). Each step moves to a successor drawn uniformly among those that
+ * successors( s , f ) lists by calls f( t , c ), c being the cost; a state
+ * with no successor, or a successor t with dead( t ) true, sends the walk
+ * back to init, from which it takes the steps left. The draws read the
+ * 64-bit words of gen (e.g., std::mt19937_64), so that a seed gives the
+ * same walks on every platform. */
+
+template< class State , class Successors , class Gen ,
+          class Dead = detail::cp_never_dead >
+[[nodiscard]] State random_walk_state( const State & init ,
+                                       Successors && successors ,
+                                       std::size_t mean_length , Gen & gen ,
+                                       Dead && dead = Dead() )
+{
+ const std::size_t len = detail::cp_binomial_half( gen , 2 * mean_length );
+ State s = init;
+ std::vector< State > next;
+ for( std::size_t i = 0 ; i < len ; ++i ) {
+  next.clear();
+  successors( std::as_const( s ) , [ & ]( const State & t , auto && ) {
+   next.push_back( t );
+   } );
+  if( next.empty() ) {
+   s = init;
+   continue;
+   }
+  State & t = next[ random_below( gen , next.size() ) ];
+  if( dead( std::as_const( t ) ) )
+   s = init;
+  else
+   s = std::move( t );
+  }
+ return( s );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the state at the end of a random walk from the initial state of the
+/// Domain d, over its successors [see the function above]
+/** The heuristic values that for_each_successor() computes are not read,
+ * and the value of the parent passed to it is 0. */
+
+template< Domain D , class Gen , class Dead = detail::cp_never_dead >
+[[nodiscard]] state_t< D > random_walk_state( const D & d ,
+                                              std::size_t mean_length ,
+                                              Gen & gen ,
+                                              Dead && dead = Dead() )
+{
+ using State = state_t< D >;
+ using Cost = cost_t< D >;
+ return( random_walk_state( d.initial_state() ,
+                            [ & ]( const State & s , auto && f ) {
+                             d.for_each_successor( s , Cost( 0 ) ,
+                                                   [ & ]( const State & t ,
+                                                          Cost c , Cost ) {
+                              f( t , c );
+                              } );
+                             } , mean_length , gen ,
+                            std::forward< Dead >( dead ) ) );
+ }
+
+/*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CostPartitionStore -----------------------*/
 /*--------------------------------------------------------------------------*/
 /// the tables of the cost partitionings of several orders over the same
@@ -1037,7 +1361,10 @@ template< LabelledSpace S >
  * The orders are appended and never moved: add_order() may run while
  * searches read the store on other threads, which see each order once it
  * is complete; the heuristic of a state may then grow during a search,
- * and stays admissible. */
+ * and stays admissible. A table whose entries are all 0 is not stored,
+ * since it adds nothing to a sum, and the tables equal to one already
+ * stored for the same abstraction point to it, found by a hash of the
+ * contents checked by comparison: bytes() counts each table once. */
 
 template< class State >
 class CostPartitionStore {
@@ -1121,11 +1448,21 @@ class CostPartitionStore {
                                  "must be > 0" ) );
   auto o = std::make_unique< Order >();
   o->scale = scale;
-  for( std::size_t i = 0 ; i < tables.size() ; ++i )
-   if( ! tables[ i ].empty() )
-    o->used.push_back( std::uint32_t( i ) );
-  o->tables = std::move( tables );
+  o->tables.assign( tables.size() , nullptr );
   const std::lock_guard< std::mutex > lock( f_mutex );
+  if( ! v_pool )
+   v_pool = std::make_unique< Pool[] >( v_sizes.size() );
+  for( std::size_t i = 0 ; i < tables.size() ; ++i ) {
+   const auto & t = tables[ i ];
+   if( std::all_of( t.begin() , t.end() ,
+                    []( std::int32_t x ) { return( x == 0 ); } ) )
+    continue;                                  // nothing, or all 0
+   o->tables[ i ] = share( i , t );
+   o->used.push_back( std::uint32_t( i ) );
+   if( std::any_of( t.begin() , t.end() ,
+                    []( std::int32_t x ) { return( x < 0 ); } ) )
+    o->nonnegative = false;
+   }
   const std::size_t k = f_count.load( std::memory_order_relaxed );
   if( scale != 1 )
    f_unit.store( false , std::memory_order_relaxed );
@@ -1172,12 +1509,20 @@ class CostPartitionStore {
   return( f_count.load( std::memory_order_acquire ) );
   }
 
- /// the table of the abstraction i in the order k
+ /// the table of the abstraction i in the order k, empty if the order
+ /// does not use the abstraction or if all its entries are 0
 
- [[nodiscard]] const std::vector< std::int32_t > & table( std::size_t k ,
-                                                          std::size_t i )
-  const {
-  return( slot( k )->tables[ i ] );
+ [[nodiscard]] std::span< const std::int32_t > table( std::size_t k ,
+                                                     std::size_t i ) const {
+  const std::int32_t * t = slot( k )->tables[ i ];
+  return( t ? std::span< const std::int32_t >( t , v_sizes[ i ] )
+            : std::span< const std::int32_t >() );
+  }
+
+ /// the bytes of the tables stored, each counted once
+
+ [[nodiscard]] std::size_t bytes( void ) const noexcept {
+  return( f_bytes.load( std::memory_order_acquire ) );
   }
 
 /*-------------------------------- LOOKUPS ---------------------------------*/
@@ -1224,10 +1569,28 @@ class CostPartitionStore {
 
  [[nodiscard]] double value_at( std::span< const std::uint64_t > r ) const
   noexcept {
+  return( value_at( r , std::numeric_limits< double >::infinity() ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the value v of the store at the abstract states r if \f$ v \leq b \f$,
+ /// otherwise a value in \f$ ( b , v ] \f$
+ /** The orders are scanned until the sum of one exceeds b; in an order
+  * whose entries are all \f$ \geq 0 \f$ (e.g., a saturated cost
+  * partitioning under costs \f$ \geq 0 \f$) the sum stops as soon as it
+  * exceeds b, its rest adding nothing negative. Both values are admissible
+  * if v is, but the second depends on b. */
+
+ [[nodiscard]] double value_at( std::span< const std::uint64_t > r ,
+                                double b ) const noexcept {
   const std::size_t n = num_orders();
   double best = 0;
   for( std::size_t k = 0 ; k < n ; ++k ) {
    const Order & o = *slot( k );
+   const std::int64_t cut = ! o.nonnegative ||
+                            ! ( b * o.scale < double( cp_infinity ) )
+                            ? cp_infinity
+                            : std::int64_t( std::floor( b * o.scale ) );
    std::int64_t sum = 0;
    bool minus = false;
    for( std::uint32_t i : o.used ) {
@@ -1236,11 +1599,18 @@ class CostPartitionStore {
      return( std::numeric_limits< double >::infinity() );
     if( v == cp_minus_infinity )
      minus = true;
-    else
+    else {
      sum += v;
+     if( sum > cut )
+      break;
+     }
     }
-   if( ! minus )
-    best = std::max( best , double( sum ) / o.scale );
+   if( minus )
+    continue;
+   const double x = double( sum ) / o.scale;
+   if( x > b )
+    return( x );
+   best = std::max( best , x );
    }
   return( best );
   }
@@ -1251,6 +1621,12 @@ class CostPartitionStore {
   * buffer of the thread beyond: no allocation once the buffer is grown. */
 
  [[nodiscard]] double value( const State & s ) const {
+  return( value( s , std::numeric_limits< double >::infinity() ) );
+  }
+
+ /// the value of the store at s, cut above b [see value_at( r , b )]
+
+ [[nodiscard]] double value( const State & s , double b ) const {
   std::uint64_t at[ 64 ];
   std::span< std::uint64_t > r( at , v_sizes.size() );
   if( v_sizes.size() > 64 ) {
@@ -1260,7 +1636,7 @@ class CostPartitionStore {
    r = std::span< std::uint64_t >( big.data() , v_sizes.size() );
    }
   abstract_states( s , r );
-  return( value_at( r ) );
+  return( value_at( r , b ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1292,10 +1668,32 @@ class CostPartitionStore {
 
  /// an order
  struct Order {
-  std::vector< std::vector< std::int32_t > > tables;  ///< by abstraction
-  std::vector< std::uint32_t > used;       ///< the nonempty tables
+  std::vector< const std::int32_t * > tables;  ///< by abstraction, or null
+  std::vector< std::uint32_t > used;       ///< the nonnull tables
   double scale = 1;                        ///< entries per unit of cost
+  bool nonnegative = true;                 ///< every entry >= 0
   };
+
+ // the copy stored of the table t of the abstraction i, the one already
+ // there if equal; under f_mutex
+ const std::int32_t * share( std::size_t i ,
+                             const std::vector< std::int32_t > & t ) {
+  std::uint64_t h = 0x9E3779B97F4A7C15ull ^ t.size();
+  for( std::int32_t x : t )
+   h = ( h ^ std::uint32_t( x ) ) * 0x100000001B3ull;
+  auto & pool = v_pool[ i ];
+  const auto [ lo , hi ] = pool.equal_range( h );
+  for( auto it = lo ; it != hi ; ++it )
+   if( std::equal( t.begin() , t.end() , it->second.get() ) )
+    return( it->second.get() );
+  auto copy = std::make_unique< std::int32_t[] >( t.size() );
+  std::copy( t.begin() , t.end() , copy.get() );
+  const std::int32_t * p = copy.get();
+  pool.emplace( h , std::move( copy ) );
+  f_bytes.fetch_add( t.size() * sizeof( std::int32_t ) ,
+                     std::memory_order_release );
+  return( p );
+  }
 
  static constexpr unsigned c_segments = 40;     ///< up to 2^40 orders
 
@@ -1316,6 +1714,13 @@ class CostPartitionStore {
  std::atomic< bool > f_unit{ true };            ///< every scale is 1
  std::atomic< std::size_t > f_count{ 0 };       ///< the orders
  std::mutex f_mutex;                            ///< for add_order()
+ /// the tables stored for one abstraction, by the hash of their entries
+ using Pool = std::unordered_multimap< std::uint64_t ,
+                                      std::unique_ptr< std::int32_t[] > >;
+ // an array, not a vector, since a vector of Pool needs Pool copyable
+ // where its move constructor may throw
+ std::unique_ptr< Pool[] > v_pool;              ///< by abstraction
+ std::atomic< std::size_t > f_bytes{ 0 };       ///< their bytes
  mutable std::array< std::unique_ptr< std::unique_ptr< Order >[] > ,
                      c_segments > a_segments;   ///< the slots
 
@@ -1421,6 +1826,294 @@ class DiverseOrders {
  std::vector< double > v_best;                  ///< by sample
 
  };  // end( class( DiverseOrders ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE SEARCH OF THE ORDERS -----------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the goal distance at a of s under the costs r, which then lose the
+ /// saturated costs of s [see saturated_partition()]
+ template< LabelledSpace S >
+ [[nodiscard]] std::int64_t cp_saturate( const S & s ,
+                                         std::vector< std::int64_t > & r ,
+                                         std::uint64_t a )
+ {
+  const auto h = goal_distances( s , std::span< const std::int64_t >( r ) );
+  const auto scf = saturated_costs( s , std::span< const std::int64_t >(
+                                                                     h ) );
+  for( std::size_t l = 0 ; l < r.size() ; ++l )
+   if( r[ l ] < cp_infinity ) {
+    if( scf[ l ] <= -cp_infinity )
+     r[ l ] = cp_infinity;
+    else
+     r[ l ] -= scf[ l ];
+    }
+  return( h[ a ] );
+  }
+
+ /// the sum x + y of two values of orders, cp_infinity if one is
+ /// \f$ +\infty \f$ (a dead end), otherwise -cp_infinity if one is
+ /// \f$ -\infty \f$
+ [[nodiscard]] inline std::int64_t cp_add( std::int64_t x , std::int64_t y )
+  noexcept {
+  if( ( x >= cp_infinity ) || ( y >= cp_infinity ) )
+   return( cp_infinity );
+  if( ( x <= -cp_infinity ) || ( y <= -cp_infinity ) )
+   return( -cp_infinity );
+  return( x + y );
+  }
+
+ /// the value at the abstract states at of the saturated cost partitioning
+ /// of the positions from, from + 1, ... of order under the costs r, which
+ /// it consumes; it stops at the first dead end
+ template< LabelledSpace S >
+ [[nodiscard]] std::int64_t cp_suffix_value(
+  std::span< const S > s , std::span< const std::uint32_t > order ,
+  std::size_t from , std::vector< std::int64_t > & r ,
+  std::span< const std::uint64_t > at )
+ {
+  std::int64_t v = 0;
+  for( std::size_t k = from ; k < order.size() ; ++k ) {
+   v = cp_add( v , cp_saturate( s[ order[ k ] ] , r , at[ order[ k ] ] ) );
+   if( v >= cp_infinity )
+    break;
+   }
+  return( v );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the order of the spaces s that hill climbing reaches from order, on the
+/// value of its saturated cost partitioning at the abstract states at
+/// under cost
+/** The neighbours of an order are those obtained by swapping two positions
+ * i < j, scanned by increasing i and then j; the first neighbour of a
+ * strictly larger value replaces the order, and the scan goes on from the
+ * same pair, until a whole scan finds none, the value is \f$ +\infty \f$
+ * (a dead end), steps neighbours are evaluated or seconds pass (0 for no
+ * limit). The costs left by the positions before i are carried along the
+ * scan, so that a neighbour costs the searches of the positions from i
+ * on. The neighbours evaluated are added to *evaluated if not null. Throws
+ * std::invalid_argument as saturated_partition() does. */
+
+template< LabelledSpace S >
+[[nodiscard]] std::vector< std::uint32_t > hill_climb_order(
+ std::span< const S > s , std::vector< std::uint32_t > order ,
+ std::span< const std::uint64_t > at , std::span< const std::int64_t > cost ,
+ std::size_t steps = 0 , double seconds = 0 ,
+ std::size_t * evaluated = nullptr )
+{
+ std::vector< char > seen( s.size() , 0 );
+ for( std::uint32_t i : order ) {
+  if( ( i >= s.size() ) || seen[ i ] )
+   throw( std::invalid_argument( "hill_climb_order: bad order" ) );
+  seen[ i ] = 1;
+  }
+ if( at.size() != s.size() )
+  throw( std::invalid_argument( "hill_climb_order: one state per space" ) );
+ const Stopwatch clock;
+ const std::size_t n = order.size();
+ std::size_t tried = 0;
+ std::vector< std::int64_t > r( cost.begin() , cost.end() ) , rr;
+ std::int64_t v = detail::cp_suffix_value( s ,
+                                           std::span< const std::uint32_t >(
+                                            order ) , 0 , r , at );
+ const auto spent = [ & ]( void ) {
+  return( ( ( steps > 0 ) && ( tried >= steps ) ) ||
+          ( ( seconds > 0 ) && ( clock.seconds() >= seconds ) ) );
+  };
+ bool improved = v < cp_infinity;
+ while( improved && ! spent() ) {
+  improved = false;
+  r.assign( cost.begin() , cost.end() );
+  std::int64_t prefix = 0;
+  for( std::size_t i = 0 ; ( i + 1 < n ) && ( v < cp_infinity ) &&
+                           ! spent() ; ++i ) {
+   for( std::size_t j = i + 1 ; ( j < n ) && ( v < cp_infinity ) &&
+                               ! spent() ; ++j ) {
+    std::swap( order[ i ] , order[ j ] );
+    rr = r;
+    const std::int64_t x = detail::cp_add( prefix ,
+                            detail::cp_suffix_value(
+                             s , std::span< const std::uint32_t >( order ) ,
+                             i , rr , at ) );
+    ++tried;
+    if( x > v ) {
+     v = x;
+     improved = true;
+     }
+    else
+     std::swap( order[ i ] , order[ j ] );
+    }
+   prefix = detail::cp_add( prefix , detail::cp_saturate(
+                                      s[ order[ i ] ] , r ,
+                                      at[ order[ i ] ] ) );
+   }
+  }
+ if( evaluated )
+  *evaluated += tried;
+ return( order );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the options of diversify()
+
+struct DiverseOrdersOptions {
+ std::size_t samples = 1000;        ///< the sample states
+ std::size_t max_orders = 0;        ///< the orders kept, 0 for no limit
+ std::size_t max_candidates = 100;  ///< the orders tried after the first
+ double max_time = 0;               ///< the seconds, 0 for no limit
+ std::size_t max_bytes = 0;         ///< the bytes of the tables, 0 none
+ std::size_t climb_steps = 0;       ///< neighbours per climb, 0 none
+ double climb_time = 0;             ///< seconds per climb, 0 for none
+ double scale = 1;                  ///< of the tables [see add_order()]
+ std::uint64_t seed = 1;            ///< of the generator of the samples
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// what diversify() did
+
+struct DiverseOrdersReport {
+ std::size_t candidates = 0;        ///< the orders tried, the first too
+ std::size_t kept = 0;              ///< the orders added to the store
+ std::size_t climb_steps = 0;       ///< the neighbours evaluated
+ std::size_t bytes = 0;             ///< the bytes that the store gained
+ double seconds = 0;                ///< the time taken
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// adds to store diverse orders of the saturated cost partitionings of the
+/// spaces s under cost (Seipp, Keller and Helmert, JAIR 2020)
+/** The spaces are the abstractions of the store, in its order, already
+ * built; diversify() builds none of them. The order of a state t is the
+ * greedy order of the spaces at the abstract states of t, under the whole
+ * costs [see greedy_order()], improved by hill_climb_order() within
+ * options.climb_steps and options.climb_time. The first order is that of
+ * init, added to the store if this is empty; then options.samples states
+ * are drawn by sample( gen , h0 ), gen being a std::mt19937_64 of seed
+ * options.seed and h0 the value of the first order at init (e.g., by
+ * random_walk_state() of mean length walk_length( h0 , mean cost )), and
+ * the order of a further state drawn in the same way is added only if it
+ * raises the value of the store at some sample [see DiverseOrders] (the
+ * first one too, if the store was not empty). The search stops after
+ * options.max_candidates orders beyond the first, at options.max_orders
+ * orders added, after options.max_time seconds, or at the first order
+ * that improves a sample and whose tables with an entry other than 0,
+ * not counting their sharing, would take the bytes that the store gains
+ * beyond options.max_bytes (0 for no limit; the first order kept is added
+ * whatever its bytes), and nothing is drawn if init is a dead end. An
+ * order whose distances do not fit 32 bits is dropped. The tables enter
+ * the store with options.scale, the costs being the real ones times it.
+ * With options.max_time and options.climb_time 0 the orders added depend
+ * only on the seed and the counts. Throws std::invalid_argument if s has
+ * not the abstractions of the store, or cost not the labels of a space. */
+
+template< class State , LabelledSpace S , class Sample >
+DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
+                               std::span< const S > s ,
+                               std::span< const std::int64_t > cost ,
+                               const State & init , Sample && sample ,
+                               const DiverseOrdersOptions & options = {} )
+{
+ using Tables = std::vector< std::vector< std::int32_t > >;
+ const std::size_t m = s.size();
+ if( store.num_abstractions() != m )
+  throw( std::invalid_argument( "diversify: one space per abstraction" ) );
+ const Stopwatch clock;
+ DiverseOrdersReport report;
+ const std::size_t bytes0 = store.bytes();
+ std::vector< std::vector< std::int64_t > > h( m ) , scf( m );
+ for( std::size_t i = 0 ; i < m ; ++i ) {
+  h[ i ] = goal_distances( s[ i ] , cost );
+  scf[ i ] = saturated_costs( s[ i ] ,
+                              std::span< const std::int64_t >( h[ i ] ) );
+  }
+ std::vector< std::uint64_t > at( m );
+ // the tables of the order of t, none if they do not fit
+ const auto candidate = [ & ]( const State & t ) {
+  store.abstract_states( t , std::span< std::uint64_t >( at ) );
+  const std::span< const std::uint64_t > a( at );
+  auto o = greedy_order( std::span< const std::vector< std::int64_t > >( h ) ,
+                         std::span< const std::vector< std::int64_t > >(
+                          scf ) , a );
+  o = hill_climb_order( s , std::move( o ) , a , cost , options.climb_steps ,
+                        options.climb_time , &report.climb_steps );
+  ++report.candidates;
+  try {
+   return( saturated_partition( s , std::span< const std::uint32_t >( o ) ,
+                                cost ) );
+   }
+  catch( const std::overflow_error & ) {
+   return( Tables() );
+   }
+  };
+ // the bytes of the tables that the store keeps, those with an entry
+ // other than 0, their sharing not counted
+ const auto bytes = []( const Tables & t ) {
+  std::size_t b = 0;
+  for( const auto & x : t )
+   if( std::ranges::any_of( x , []( std::int32_t v ) { return( v != 0 ); } ) )
+    b += x.size() * sizeof( std::int32_t );
+  return( b );
+  };
+ const auto spent = [ & ]( void ) {
+  report.seconds = clock.seconds();
+  return( ( ( options.max_orders > 0 ) &&
+            ( report.kept >= options.max_orders ) ) ||
+          ( ( options.max_time > 0 ) &&
+            ( report.seconds >= options.max_time ) ) );
+  };
+
+ Tables first = candidate( init );
+ if( first.empty() ) {
+  report.seconds = clock.seconds();
+  return( report );
+  }
+ store.abstract_states( init , std::span< std::uint64_t >( at ) );
+ const double h0 = CostPartitionStore< State >::order_value(
+                    first , options.scale ,
+                    std::span< const std::uint64_t >( at ) );
+ const bool pending = store.num_orders() > 0;
+ if( ! pending ) {
+  store.add_order( std::move( first ) , options.scale );
+  report.bytes = store.bytes() - bytes0;
+  ++report.kept;
+  }
+ if( ! std::isfinite( h0 ) || spent() || ( options.max_candidates == 0 &&
+                                           ! pending ) )
+  return( report );
+
+ std::mt19937_64 gen( options.seed );
+ std::vector< State > samples;
+ samples.reserve( options.samples );
+ for( std::size_t k = 0 ; k < options.samples ; ++k )
+  samples.push_back( sample( gen , h0 ) );
+ DiverseOrders< State > filter( store , std::span< const State >( samples ) );
+ bool full = false;
+ const auto offer = [ & ]( Tables && t ) {
+  if( t.empty() || ( filter.improves( t , options.scale ) == 0 ) )
+   return;
+  const std::size_t b = bytes( t );
+  if( ( options.max_bytes > 0 ) && ( report.kept > 0 ) &&
+      ( report.bytes + b > options.max_bytes ) ) {
+   full = true;
+   return;
+   }
+  filter.add_if_improves( std::move( t ) , options.scale );
+  report.bytes = store.bytes() - bytes0;
+  ++report.kept;
+  };
+ if( pending )
+  offer( std::move( first ) );
+ for( std::size_t c = 0 ; ( c < options.max_candidates ) && ! full &&
+                          ! spent() ; ++c )
+  offer( candidate( sample( gen , h0 ) ) );
+ report.seconds = clock.seconds();
+ return( report );
+ }
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CostPartitionDomain ----------------------*/

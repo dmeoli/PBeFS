@@ -9,6 +9,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- diversify() (CostPartitioning.h), the diverse orders of the saturated
+  cost partitionings of the abstractions of a store, already built, under
+  a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
+  drawn, the greedy order at its abstract states improved by
+  hill_climb_order(), whose neighbours swap two positions, the first
+  better one taken and the costs left by the positions before the swap
+  carried along the scan; the first order is that of the initial state,
+  then the order of each further state is added only if it raises the
+  value of the store at one of the samples (DiverseOrders), drawn once by
+  a callable from the value of the first order (e.g., random_walk_state()).
+  DiverseOrdersOptions bounds the samples (1000), the orders kept, the
+  candidates (100), the seconds, the bytes of the tables and each climb,
+  with no time limit by default, so that a seed gives the same orders;
+  DiverseOrdersReport counts the orders tried and kept, the neighbours,
+  the bytes and the seconds. The test diverse-orders checks the climb
+  against the greedy order and the best of the 6 orders of the 8-puzzle
+  3-3-2, the seeds, the budgets, the admissibility and the consistency on
+  all its states, the 15-puzzle on the 100 instances of Korf and three
+  abstractions of Rubik's cube on the cubes within 4 moves
+
+- interesting_patterns() (CostPartitioning.h), the interesting patterns of
+  a FactoredDomain of Pommerening, Röger and Helmert (IJCAI 2013), given
+  its causal graph and its goal variables as arguments: the goal variables,
+  then each pattern extended by a variable that an arc links to it, kept
+  if within PatternOptions::max_states abstract states (2^20 by default)
+  and max_total in all (2^24), weakly connected and with each variable
+  reaching a goal variable of the pattern by precondition arcs, up to
+  max_size variables (2); causal_graph() gives the precondition and effect
+  arcs of the operators (CausalGraph), and an overload takes them and the
+  goal from the domain. The test patterns checks a small task, the caps,
+  and the 28 SAS+ tasks of the data against a reference written apart
+
+- random_walk_state() (CostPartitioning.h), the state at the end of a
+  random walk from an initial state over the successors that a callable
+  lists, or over those of a Domain, each step to a successor drawn
+  uniformly, the length drawn from the binomial distribution of mean
+  walk_length( h0 , mean_cost ) = ceil( h0 / mean cost ) as in Haslum et
+  al. (AAAI 2007); a state with no successor, or a dead end by a given
+  predicate, sends the walk back to the initial state. The draws read the
+  words of a 64-bit generator, so that a seed gives the same walks on every
+  platform; they are the sample states of the diverse orders. The test
+  random-walk checks the lengths, the seeds and the returns on a chain and
+  the walks on the 8-puzzle
+
 - SearchOptions::batch_heuristic, false by default: AStar and HDAStar on a
   BatchHeuristicDomain compute the heuristic of the new successors of an
   expansion in one call of heuristic_batch(). AStar looks the successors up
@@ -1864,6 +1908,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual
 
 ### Changed
+
+- CostPartitionStore stores no table whose entries are all 0 and stores
+  once the tables equal to one already there for the same abstraction,
+  found by a hash of the contents checked by comparison; table( k , i )
+  returns a std::span, empty for a table not stored, and the new bytes()
+  counts each table once, which bounds DiverseOrdersOptions::max_bytes
+  and is DiverseOrdersReport::bytes. The new value_at( r , b ) and
+  value( s , b ) return the value v if v <= b, and otherwise a value in
+  ( b , v ], stopping at the first order whose sum exceeds b and, in an
+  order of nonnegative entries, within its sum; the values without a bound
+  do not change. The test cp-store checks the values, the sharing, the
+  bytes and the bounded values on all the states of the 8-puzzle
 
 - SearchOptions::expected_nodes sizes, besides the closed list of AStar and
   of the searches that already read it, the table of the states of PWAStar,

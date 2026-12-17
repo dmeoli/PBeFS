@@ -162,25 +162,35 @@ using PBeFS_di_unipi_it::goal_fact_goals;
 
 // astar/CostPartitioning.h
 using PBeFS_di_unipi_it::Abstraction;
+using PBeFS_di_unipi_it::CausalGraph;
 using PBeFS_di_unipi_it::CostPartitionDomain;
 using PBeFS_di_unipi_it::CostPartitionStore;
 using PBeFS_di_unipi_it::DiverseOrders;
+using PBeFS_di_unipi_it::DiverseOrdersOptions;
+using PBeFS_di_unipi_it::DiverseOrdersReport;
 using PBeFS_di_unipi_it::ExplicitAbstraction;
 using PBeFS_di_unipi_it::LabelledSpace;
 using PBeFS_di_unipi_it::LabelledTransitions;
+using PBeFS_di_unipi_it::PatternOptions;
 using PBeFS_di_unipi_it::ProjectionMap;
 using PBeFS_di_unipi_it::ProjectionMaps;
 using PBeFS_di_unipi_it::ProjectionOptions;
+using PBeFS_di_unipi_it::causal_graph;
 using PBeFS_di_unipi_it::cp_dead_end;
 using PBeFS_di_unipi_it::cp_infinity;
 using PBeFS_di_unipi_it::cp_minus_infinity;
 using PBeFS_di_unipi_it::cp_table;
+using PBeFS_di_unipi_it::diversify;
 using PBeFS_di_unipi_it::goal_distances;
 using PBeFS_di_unipi_it::greedy_order;
+using PBeFS_di_unipi_it::hill_climb_order;
+using PBeFS_di_unipi_it::interesting_patterns;
 using PBeFS_di_unipi_it::projection;
 using PBeFS_di_unipi_it::random_order;
+using PBeFS_di_unipi_it::random_walk_state;
 using PBeFS_di_unipi_it::saturated_costs;
 using PBeFS_di_unipi_it::saturated_partition;
+using PBeFS_di_unipi_it::walk_length;
 
 // astar/DDDAStar.h
 using PBeFS_di_unipi_it::DDDAStar;

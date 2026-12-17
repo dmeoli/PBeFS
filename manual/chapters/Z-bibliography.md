@@ -467,3 +467,7 @@ given with its doi where it has one.
 <a id="ref-231"></a>[231] M. Williams, P. Sanders and R. Dementiev, [*Engineering MultiQueues: fast relaxed concurrent priority queues*](https://doi.org/10.4230/LIPIcs.ESA.2021.81), Proceedings of the 29th Annual European Symposium on Algorithms (ESA), LIPIcs 204, 81:1-81:17, 2021.
 
 <a id="ref-232"></a>[232] A. V. Aho, J. E. Hopcroft and J. D. Ullman, *The Design and Analysis of Computer Algorithms*, Addison-Wesley, 1974.
+
+<a id="ref-233"></a>[233] P. Haslum, A. Botea, M. Helmert, B. Bonet and S. Koenig, [*Domain-independent construction of pattern database heuristics for cost-optimal planning*](https://mlanthology.org/aaai/2007/haslum2007aaai-domain), Proceedings of the AAAI Conference on Artificial Intelligence 22, 1007-1012, 2007.
+
+<a id="ref-234"></a>[234] F. Pommerening, G. Röger and M. Helmert, [*Getting the most out of pattern databases for classical planning*](https://www.ijcai.org/proceedings/2013/347), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 2357-2363, 2013.

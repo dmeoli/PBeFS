@@ -2396,6 +2396,36 @@ another tile of the pattern, and it is weaker. With them, it is
 it is `TileAbstraction` with the blank included (the case
 `cost-partition` checks both on the 8-puzzle).
 
+Which patterns to project is left to the caller, and the library gives
+the *interesting patterns* of Pommerening, Röger and Helmert
+[[234]](Z-bibliography.md#ref-234) (since the next release). The *causal
+graph* of a factored domain has a precondition arc $u \to v$ when some
+operator has a precondition on $u$ and an effect on $v \ne u$, and an
+effect arc between $v$ and $w \ne v$ when some operator has an effect on
+both; `causal_graph( d )` gives both kinds of arcs (a `CausalGraph`), but
+`interesting_patterns( d , cg , goals , options )` takes the graph and the
+goal variables as arguments, so that the caller may give its own, and the
+concept `FactoredDomain` does not gain a causal graph. The patterns of one
+variable are the goal variables, and those of $k + 1$ variables extend
+each pattern of $k$ by a variable linked to one of its variables by an
+arc of either kind. A pattern is kept the first time it is generated, and
+only if (i) its abstract states, the product of the ranges of its
+variables, are at most `PatternOptions::max_states` ($2^{20}$ by default),
+(ii) the patterns kept so far and this one have at most `max_total`
+abstract states in all ($2^{24}$), (iii) the arcs among its variables
+form a weakly connected graph, and (iv) each of its variables reaches a
+goal variable of the pattern by precondition arcs. The last two
+conditions drop the patterns whose projection is the sum of the
+projections of its parts, or whose variables outside the goal change no
+precondition of the goal variables in it, and which therefore add nothing
+to the heuristic of the parts [[234]](Z-bibliography.md#ref-234). The
+result lists the patterns by size up to `max_size` variables (2 by
+default), in the order in which they are kept; the overload
+`interesting_patterns( d , options )` takes the causal graph and the goal
+of $d$. The case `patterns` checks the patterns of a small task and, on the
+28 SAS$^+$ tasks of the data, those of a reference written apart, of 1 to
+3 variables, with and without small caps.
+
 ### Saturated costs
 
 Let $h = h^c_\alpha$. The *saturated cost function* of $\alpha$ is
@@ -2537,6 +2567,29 @@ $2^{53}$). This stays admissible: rounding down keeps each term below
 $h_i$, and since $h^*(s)$ is an integer, $v \le h^*(s)$ implies $\lceil
 v \rceil \le h^*(s)$.
 
+Since the next release, a table whose entries are all 0 is not stored,
+since it adds nothing to any sum (a table with a dead end is kept), and a
+table equal to one already stored for the same abstraction points to it,
+found by a hash of its contents and checked by comparison; this is
+frequent among the orders of a saturated cost partitioning, where an
+abstraction early in several orders, or one that receives the whole cost
+of its relevant labels, gets the same table in each. `table( k , i )`
+returns a span, empty for a table not stored, and `bytes()` counts each
+table once, which is what the budget of bytes of `diversify` bounds. The
+values do not change, since a table not stored counts 0 and a shared
+table is the same table. Moreover, `value_at( r , b )` (and `value( s ,
+b )`) returns the value $v$ when $v \le b$, and otherwise stops at the
+first order whose sum exceeds $b$ and returns that sum, a value in $(b,
+v]$; in an order whose entries are all nonnegative, as those of a
+saturated cost partitioning under costs $c \ge 0$, the sum itself stops as
+soon as it exceeds $b$. The value so cut is admissible whenever $v$ is,
+but it depends on $b$ and not on the state alone, so that a search that
+stores it with a node must not rely on its consistency; without a finite
+bound the value is the maximum as before. The case `cp-store` checks on
+the 8-puzzle that the values are those of the tables as given, the
+sharing and the bytes, and the bounded values for every bound up to the
+distance of each state.
+
 The orders are kept in segments that never move, and `add_order`
 publishes an order only once it is complete. Therefore, orders may be
 added while searches on other threads read the store, and the heuristic
@@ -2565,6 +2618,86 @@ partitionings of a greedy order and of random orders (`--orders` in all).
 With the blank ignored the partitioning is the sum of
 [§5.6](05-heuristics.md#sec-5-6) by Proposition 5.29, which `--cp none
 --reflect 0` also gives.
+
+### Diverse orders
+
+A single order serves well the states near the one for which it is chosen,
+and a store of several orders serves more of them; the library searches
+such orders as Seipp, Keller and Helmert [[223]](Z-bibliography.md#ref-223)
+do (since the next release). The function `diversify( store , spaces ,
+cost , init , sample , options )` takes the abstractions of a store, in its
+order and already built (it builds none), and repeats three moves: it draws
+a state $t$, takes the greedy order of `greedy_order` at the abstract
+states of $t$ under the whole costs, and improves it by hill climbing on
+the value at $t$ of its saturated cost partitioning
+(`hill_climb_order( spaces , order , at , cost , steps , seconds )`). The
+neighbours of an order are those obtained by swapping two positions $i <
+j$, scanned by increasing $i$ and then $j$; the first neighbour of a
+strictly larger value takes the place of the order, and the climb stops
+when a whole scan finds none, or at its own limits. Since a swap of $i$
+and $j$ leaves the positions before $i$ as they are, the costs $r_{i-1}$
+that they leave in Algorithm 5.11 are carried along the scan, and a
+neighbour costs only the searches of the positions from $i$ on; a scan
+still costs $O(n^2)$ neighbours of up to $n$ searches each, hence the
+limits. The first order is that of the initial state, added to the store
+if this is empty, and its value $h_0$ there gives the length of the walks
+below. Then `options.samples` states (1000 by default) are drawn once by
+`sample( gen , h0 )`, and the order of each further state, drawn in the
+same way, enters the store through `DiverseOrders`, i.e., only if it
+raises the value of the store at some sample. By Theorem 5.28 every order
+is admissible and consistent whatever the way in which it is chosen, and
+so is their maximum by [Lemma 2.5](02-best-first.md#lem-2-5): the samples
+and the climb decide only which admissible orders are kept.
+
+The options are those of `DiverseOrdersOptions`: the search stops after
+`max_candidates` orders beyond the first (100 by default), at `max_orders` orders added, after `max_time` seconds, or at
+the first order that would improve a sample but take the bytes of the
+tables added beyond `max_bytes`, while `climb_steps` and `climb_time`
+bound each climb (0 stands for no limit in all of them but
+`max_candidates`, where it leaves the first order alone). The defaults
+bound counts only, so that the orders added depend only on the seed and
+the counts and are the same on every machine; a time limit makes them
+depend on the machine, and the report (`DiverseOrdersReport`: the orders
+tried and kept, the neighbours evaluated, the bytes and the seconds) then
+tells what the search did. The tables enter the store with
+`options.scale`, for costs given in units of $2^{-k}$ (cf. `scaled_cost`),
+and an order whose distances do not fit 32 bits is dropped. We remark that
+the neighbourhood of the swaps and the 1000 samples are our reading of
+[[223]](Z-bibliography.md#ref-223), whose public abstract confirms the
+hill climbing and the search of diverse orders but not these two details;
+moving one abstraction to another position is a larger neighbourhood that
+we have not tried. The case `diverse-orders` checks on the 8-puzzle 3-3-2
+with the blank that the climb never falls below the greedy order nor
+above the best of the 6 orders, that a seed gives the same orders, the
+budgets, and that the store is admissible and consistent on all the
+states and never below its first order. It also checks, with 5 patterns
+of 3 tiles and the blank on the 15-puzzle, the admissibility on the 100
+instances of Korf, and with three small abstractions of Rubik's cube (the
+orientations of the corners, those of the edges, the places and
+orientations of two corners) the admissibility and the consistency on the
+cubes within 4 moves of the goal.
+
+The samples are drawn by random walks from the initial state, as Haslum et
+al. [[233]](Z-bibliography.md#ref-233) do to choose their patterns. The function `random_walk_state( init ,
+successors , d , gen , dead )` takes the steps of one walk, each to a
+successor drawn uniformly among those that the callable `successors( s ,
+f )` lists by calls `f( t , c )`, so that it needs neither a heuristic nor
+any other part of a domain; an overload takes a `Domain` and walks over
+its `for_each_successor`, ignoring the values of the heuristic that this
+computes. The length of a walk is drawn from the binomial distribution of
+$2\hat d$ trials of probability $1/2$, whose mean is $\hat d$, and
+`walk_length( h0 , mean_cost )` gives $\hat d = \lceil h_0 / \bar c
+\rceil$, with $h_0$ a lower bound on the cost from the initial state
+(e.g., the value of a first order there) and $\bar c$ the mean cost of the
+moves (1 if it is 0), i.e., an estimate of the number of moves of a plan.
+A walk that reaches a state with no successor, or a successor for which
+the predicate `dead` holds (e.g., one that a table proves a dead end),
+goes back to the initial state and takes from there the steps left, so
+that its last state is a dead end only if the predicate misses it. The
+draws read the 64-bit words of the generator (e.g., `std::mt19937_64`),
+and a seed therefore gives the same walks on every platform; the case
+`random-walk` checks the lengths on a chain, whose last state is the
+length, and the walks on the 8-puzzle.
 
 ### Cartesian abstractions of a factored domain
 

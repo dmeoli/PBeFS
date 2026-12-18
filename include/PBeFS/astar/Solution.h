@@ -162,6 +162,8 @@ struct SearchStats {
                                   ///< incremental search, i.e., their heads
  double head_place = 0;           ///< mean place of the heads between the
                                   ///< start (0) and the goal (7), 0 if none
+ std::uint64_t inlined = 0;       ///< expansions of the inline start of
+                                  ///< HDLPAStar, not in expanded_by
  std::uint64_t delta = 0;         ///< states whose g differs from the
                                   ///< one before the search
  std::uint64_t waits = 0;         ///< polls of a worker held back by the

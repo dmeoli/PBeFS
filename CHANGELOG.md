@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- HDLPAOptions::inline_work: each episode of HDLPAStar starts on the
+  thread that calls solve(), which applies the changes of all the workers
+  and expands up to inline_work states, the eligible one of least key in U
+  over the workers, with every message applied at once by its receiver; an
+  episode with no state left eligible ends there with no thread, barrier or
+  message, and otherwise the workers go on at the stage that the first
+  barrier would have chosen. 0 (off) by default. The counter inlined of
+  SearchStats gives the expansions of this start, which expanded_by leaves
+  out, and max_raises() and the audit count the raises of phase 1 from the
+  handover; AStarBench --domain lpaworld takes --inline and prints the
+  column inlined, adding it to the critical path. The manual proves that
+  the episode ends as before (Lemma 6.32), and the test hdlpa-thread runs
+  0, 16 and all the expansions inline against A* and hands the count to
+  infinity of Example 6.23 over after its first raise
+
 - LPAStar and DStarLite take, as a third argument of the constructor, the
   IncrementalOptions of HDLPAStar, which move to LPAStar.h with the
   policy (detail::incremental_reopt) and the key in U and the eligibility

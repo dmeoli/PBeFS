@@ -79,7 +79,8 @@
  * each episode \f$ B \f$ is the cost of a shortest path and the parents
  * from the goal of least g give one, whatever the interleaving of the
  * workers, with each state expanded underconsistent at most once per
- * episode.
+ * episode, or per phase 1 after an inline start [see
+ * HDLPAOptions::inline_work].
  *
  * The repair or restart of an episode is chosen from the changes, the
  * prediction of the cost of the repair and the cost of the last restart
@@ -196,7 +197,16 @@ namespace PBeFS_di_unipi_it
  * states that std::hash hashes; lemma 4 of the page of theory). audit checks
  * the invariants of the search at the end of every phase (theorems 1 to 4),
  * and makes solve() throw std::logic_error if one fails; it is on by default
- * in the builds without NDEBUG. */
+ * in the builds without NDEBUG. inline_work, if positive (0 by default),
+ * makes each episode start on the thread that calls solve(): it applies the
+ * changes of all the workers and expands, up to inline_work states, the
+ * eligible state of least key in U over the p workers, every message
+ * applied at once, i.e., LPA* (or A*, if the episode restarts) on the
+ * tables of the workers; if no state is left eligible the episode ends
+ * there, with no thread, no barrier and no message, and otherwise the
+ * workers go on from the tables as the prefix left them, at the stage that
+ * the first barrier would have chosen, with the raises of phase 1 counted
+ * from there [see max_raises()]. */
 
 //! [bounded-suboptimal-sig-hdlpa]
 struct HDLPAOptions : public ParallelOptions , public IncrementalOptions {
@@ -210,6 +220,7 @@ struct HDLPAOptions : public ParallelOptions , public IncrementalOptions {
  Freeze freeze = Freeze::raised_parent;          ///< the rule of phase 1
  double window = 0;                              ///< its first width
  bool coalesce = true;                           ///< merge the Relax
+ double inline_work = 0;                         ///< the inline start
 #ifdef NDEBUG
  bool audit = false;                             ///< check the invariants
 #else
@@ -267,7 +278,9 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * aborted_work the expansions of that repair, beyond the expansions of a
  * first key above \f$ B + k_m \f$ with the B of the end of the episode,
  * heads the changes that matter and head_place the mean of the buckets of
- * their heads [see IncrementalOptions], delta the states whose g changed.
+ * their heads [see IncrementalOptions], inlined the expansions of the
+ * inline start [see HDLPAOptions::inline_work], which expanded_by leaves
+ * out, delta the states whose g changed.
  * As the observer of an observable Domain [see Modifications.h] it takes
  * its typed modifications as edge_changed() and goal_changed() do. The
  * costs of the edges must be positive, and with real costs the keys are
@@ -360,6 +373,7 @@ class HDLPAStar {
    return( sol );
    }
   ++f_episode;
+  ++f_round;
   f_target_rose = f_target_rose || f_km_changed;
   f_km_changed = false;
   f_audit_error.clear();
@@ -377,11 +391,22 @@ class HDLPAStar {
    f_run = & f_obs.get( "HDLPAStar" );
    f_run->on_start( f_p );
    }
-  std::barrier sync( std::ptrdiff_t( f_p ) , Step{ this } );
-  f_sync = & sync;
   f_stage = Stage::events;
-  run_workers( f_ex , f_p , [ & ]( unsigned i ) { v_w[ i ]->episode(); } );
-  f_sync = nullptr;
+  if( f_options.inline_work > 0 ) {
+   f_next = start_inline();
+   f_stage = f_next == Stage::done ? Stage::done : Stage::handover;
+   }
+  if( f_stage == Stage::done ) {                // ended in the inline start
+   f_B_end = f_B.load( std::memory_order_relaxed );
+   if( f_options.audit )
+    audit( false );
+   }
+  else {
+   std::barrier sync( std::ptrdiff_t( f_p ) , Step{ this } );
+   f_sync = & sync;
+   run_workers( f_ex , f_p , [ & ]( unsigned i ) { v_w[ i ]->episode(); } );
+   f_sync = nullptr;
+   }
   if constexpr( observes< Observer > ) {
    f_run->on_finish();
    f_run = nullptr;
@@ -408,7 +433,8 @@ class HDLPAStar {
    st.remote_reads += y.remote_reads;
    st.delta += y.delta;
    st.stored += x->f_pool.size();
-   st.expanded_by.push_back( y.expanded );
+   st.inlined += x->f_inl;
+   st.expanded_by.push_back( y.expanded - x->f_inl );
    st.stored_by.push_back( x->f_pool.size() );
    }
   st.messages = batches() - f_batches;
@@ -542,7 +568,8 @@ class HDLPAStar {
 
 /*-------------------------------- QUERIES ---------------------------------*/
  /// the most underconsistent expansions of one state in the last episode,
- /// at most 1 with Freeze::all [see theorem 3 of the page of theory]
+ /// or in its phase 1 after an inline start, at most 1 with Freeze::all
+ /// [see theorem 3 of the page of theory]
 
  [[nodiscard]] std::uint32_t max_raises( void ) const {
   std::uint32_t m = 0;
@@ -573,7 +600,7 @@ class HDLPAStar {
   std::atomic< std::uint32_t > raised;            // the episode of a raise
   std::uint32_t xep;                              // of the last expansion
   std::uint32_t gep;                              // g0 is of this episode
-  std::uint32_t rep;                              // raises is of it
+  std::uint32_t rep;                              // the round of raises
   std::uint32_t raises;                           // underconsistent ones
   int gid;                                        // the index of a goal
   bool inq;
@@ -644,8 +671,10 @@ class HDLPAStar {
  using Table = ADS::SingleWriterFlatTable< const State * , LNode * , ByState ,
                                            SameState , ADS::EpochClear<> >;
 
- /// what the barrier does next
- enum class Stage { events , phase1 , phase2 , restart , done };
+ /// what the barrier does next: handover after an inline start, which
+ /// goes on at the stage chosen, rest the rest of a restart begun inline
+ enum class Stage { events , phase1 , phase2 , restart , done , handover ,
+                    rest };
 
  /// the step at a barrier, run by one worker while the others wait
  struct Step {
@@ -671,7 +700,7 @@ class HDLPAStar {
    f_st = SearchStats();
    v_ev.clear();
    v_xk.clear();
-   f_up = f_down = f_rexp = 0;
+   f_up = f_down = f_rexp = f_inl = 0;
    f_raises = 0;
    std::fill( std::begin( f_hist ) , std::end( f_hist ) , 0 );
    }
@@ -692,18 +721,19 @@ class HDLPAStar {
 
   // the episode, in the stages that the barriers choose
   void episode( void ) {
-   apply_events();
+   if( f_a.f_stage == Stage::events )
+    apply_events();
    for( ; ; ) {
     f_a.f_sync->arrive_and_wait();
     switch( f_a.f_stage ) {
      case( Stage::restart ):
       f_phase = 2;
-      if( f_id == f_a.f_s0_owner ) {
-       LNode * s = node( f_a.f_s0 , Cost( f_a.f_domain.heuristic( f_a.f_s0 ) )
-                         , distribution_key< D >( f_dist , f_a.f_s0 ) );
-       s->rhs = Cost( 0 );
-       requeue( s );
-       }
+      if( f_id == f_a.f_s0_owner )
+       seed();
+      run_phase( 2 , false );
+      break;
+     case( Stage::rest ):
+      f_phase = 2;
       run_phase( 2 , false );
       break;
      case( Stage::phase1 ):
@@ -720,6 +750,14 @@ class HDLPAStar {
       return;
      }
     }
+   }
+
+  // the start in U with rhs 0, on its owner, after a restart
+  void seed( void ) {
+   LNode * s = node( f_a.f_s0 , Cost( f_a.f_domain.heuristic( f_a.f_s0 ) ) ,
+                     distribution_key< D >( f_dist , f_a.f_s0 ) );
+   s->rhs = Cost( 0 );
+   requeue( s );
    }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -987,8 +1025,30 @@ class HDLPAStar {
 
   // the least eligible state of U, removed; nullptr if none [see line 5]
   LNode * next( Cost b , int phase ) {
-   const Key kt{ add_cost( b , f_a.f_km ) , b };
    f_held = false;
+   Key k{};
+   if( LNode * n = least( b , phase , k ) ) {
+    if( ! within( k.k1 ) )
+     return( nullptr );
+    f_u.pop();
+    take( n );
+    return( n );
+    }
+   if( LNode * n = least_goal( b , phase ) ) {
+    if( ! within( add_cost( f_gu.top().key , f_a.f_km ) ) )
+     return( nullptr );
+    take( n );
+    return( n );
+    }
+   publish( infinite_cost< Cost >() );
+   return( nullptr );
+   }
+
+  // the state of U eligible with B = b of least key in U, at the top of U,
+  // and its key in k; nullptr if none; in phase 1 the states frozen or
+  // held back on the way put aside
+  LNode * least( Cost b , int phase , Key & k ) {
+   const Key kt{ add_cost( b , f_a.f_km ) , b };
    while( ! f_u.empty() ) {
     const auto & e = f_u.top();
     LNode * n = e.x;
@@ -996,7 +1056,7 @@ class HDLPAStar {
      f_u.pop();
      continue;
      }
-    const Key k = key( n );
+    k = key( n );
     const Key q = qkey( n , k );
     if( n->q < q ) {
      f_u.pop();
@@ -1011,24 +1071,23 @@ class HDLPAStar {
      }
     if( ! eligible( n , k , kt ) )
      break;
-    if( ! within( k.k1 ) )
-     return( nullptr );
-    f_u.pop();
-    take( n );
     return( n );
     }
+   return( nullptr );
+   }
+
+  // the inconsistent goal of least min( g , rhs ), if at most b, at the
+  // top of the heap of the goals; nullptr if none; in phase 1 the goals
+  // frozen on the way put aside
+  LNode * least_goal( Cost b , int phase ) {
    while( ! f_gu.empty() && ( f_gu.top().key <= b ) ) {
     LNode * n = v_goals[ std::size_t( f_gu.top().id ) ];
     if( ( phase == 1 ) && frozen( n ) ) {
      put_aside( n );
      continue;
      }
-    if( ! within( add_cost( f_gu.top().key , f_a.f_km ) ) )
-     return( nullptr );
-    take( n );
     return( n );
     }
-   publish( infinite_cost< Cost >() );
    return( nullptr );
    }
 
@@ -1164,10 +1223,15 @@ class HDLPAStar {
 
   // the message m sent, or applied at once if it is for the worker; a
   // Relax merged into the last Relax for its state in the outbox, if
-  // coalesce, by the least value with its parent [see lemma 4]
+  // coalesce, by the least value with its parent [see lemma 4]; applied
+  // at once by the receiver in the inline start
   void send( unsigned to , const Msg & m ) {
    if( to == f_id ) {
     receive( m );
+    return;
+    }
+   if( f_a.f_inline ) {                   // the prefix: no other thread
+    f_a.v_w[ to ]->receive( m );
     return;
     }
    ++f_st.sent;
@@ -1223,8 +1287,8 @@ class HDLPAStar {
     }
    else {                                         // underconsistent
     ++f_st.under;
-    if( u->rep != f_a.f_episode ) {
-     u->rep = f_a.f_episode;
+    if( u->rep != f_a.f_round ) {
+     u->rep = f_a.f_round;
      u->raises = 0;
      }
     f_raises = std::max( f_raises , ++u->raises );
@@ -1357,6 +1421,7 @@ class HDLPAStar {
   std::uint64_t f_up = 0;                       // increases of a parent
   std::uint64_t f_down = 0;                     // decreases that lower
   std::uint64_t f_rexp = 0;                     // expansions of a restart
+  std::uint64_t f_inl = 0;                      // of the inline start
   std::uint32_t f_raises = 0;                   // most of one state
   double f_width = 0;                           // of the window
   double f_unit = 1;                            // least edge cost seen
@@ -1380,45 +1445,17 @@ class HDLPAStar {
   f_stopped = f_stopped || aborted;
   if( aborted )
    f_abort_work = f_spent.load( std::memory_order_relaxed );
-  if( ( f_stage != Stage::events ) && ! aborted && f_options.audit &&
-      f_audit_error.empty() )
+  if( ( f_stage != Stage::events ) && ( f_stage != Stage::handover ) &&
+      ! aborted && f_options.audit && f_audit_error.empty() )
    audit( f_stage == Stage::phase1 );
   Stage next = Stage::done;
   switch( f_stage ) {
-   case( Stage::events ): {
-    for( auto & w : v_w ) {
-     for( const auto & [ n , m ] : w->v_tpend )
-      v_w[ f_t_owner ]->target_set( n , m , false );
-     w->v_tpend.clear();
-     }
-    f_restarted = false;
-    f_stopped = false;
-    f_abort_work = 0;
-    f_phases = 0;
-    f_batches = batches();
-    f_merged = merged();
-    f_spent.store( 0 , std::memory_order_relaxed );
-    f_under.store( 0 , std::memory_order_relaxed );
-    std::uint64_t up = 0 , down = 0;
-    for( auto & w : v_w ) {
-     up += w->f_up;
-     down += w->f_down;
-     }
-    const Cost b = f_B.load( std::memory_order_relaxed );
-    const bool rose = f_target_rose || ( f_B_end < b );
-    f_target_rose = false;
-    f_rstats = detail::reopt_stats( up , down , f_reopt.mean );
-    if( f_fresh || decide_restart() )
-     next = Stage::restart;
-    else
-     if( ( up > 0 ) || rose ) {
-      next = Stage::phase1;
-      f_B_s = b;
-      }
-     else
-      next = Stage::phase2;
+   case( Stage::events ):
+    next = first_stage();
     break;
-    }
+   case( Stage::handover ):
+    next = f_next;
+    break;
    case( Stage::phase1 ):
     next = aborted ? Stage::restart : Stage::phase2;
     break;
@@ -1432,13 +1469,8 @@ class HDLPAStar {
    next = Stage::done;
   if( f_mail->stopped() )
    static_cast< void >( f_mail->leftovers( []( Msg && ) {} ) );
-  if( next == Stage::restart ) {
-   for( auto & w : v_w )
-    w->clear();
-   f_fresh = false;
-   f_restarted = true;
-   f_B.store( infinite_cost< Cost >() , std::memory_order_relaxed );
-   }
+  if( next == Stage::restart )
+   empty_tables();
   if( next != Stage::done ) {
    f_kmin->reset( infinite_cost< Cost >() );
    if( f_new_mail )
@@ -1450,6 +1482,139 @@ class HDLPAStar {
   else
    f_B_end = f_B.load( std::memory_order_relaxed );
   f_stage = next;
+  }
+
+ // the first stage of an episode, after its changes: the changes of the
+ // goals in the mirror, the counters of the episode reset and the stage
+ // chosen, a restart, phase 1 if an increase met a parent edge or B rose,
+ // phase 2 otherwise
+ Stage first_stage( void ) {
+  for( auto & w : v_w ) {
+   for( const auto & [ n , m ] : w->v_tpend )
+    v_w[ f_t_owner ]->target_set( n , m , false );
+   w->v_tpend.clear();
+   }
+  f_restarted = false;
+  f_stopped = false;
+  f_abort_work = 0;
+  f_phases = 0;
+  f_batches = batches();
+  f_merged = merged();
+  f_spent.store( 0 , std::memory_order_relaxed );
+  f_under.store( 0 , std::memory_order_relaxed );
+  std::uint64_t up = 0 , down = 0;
+  for( auto & w : v_w ) {
+   up += w->f_up;
+   down += w->f_down;
+   }
+  const Cost b = f_B.load( std::memory_order_relaxed );
+  const bool rose = f_target_rose || ( f_B_end < b );
+  f_target_rose = false;
+  f_rstats = detail::reopt_stats( up , down , f_reopt.mean );
+  if( f_fresh || decide_restart() )
+   return( Stage::restart );
+  if( ( up > 0 ) || rose ) {
+   f_B_s = b;
+   return( Stage::phase1 );
+   }
+  return( Stage::phase2 );
+  }
+
+ // the tables of the workers emptied for a restart, B infinite
+ void empty_tables( void ) {
+  for( auto & w : v_w )
+   w->clear();
+  f_fresh = false;
+  f_restarted = true;
+  f_B.store( infinite_cost< Cost >() , std::memory_order_relaxed );
+  }
+
+ // the inline start of an episode, on the calling thread: the changes of
+ // all the workers applied, the stage chosen, and up to inline_work
+ // expansions of the eligible state of least key in U over the workers (an
+ // inconsistent goal of least min( g , rhs ) at most B if none), every
+ // message applied at once by its receiver, within the budget of a repair,
+ // which restarts if it goes over; the stage at which the workers go on,
+ // done if no state is left eligible [see HDLPAOptions::inline_work]
+ Stage start_inline( void ) {
+  for( auto & w : v_w )
+   w->apply_events();
+  Stage s = first_stage();
+  f_inline = true;
+  for( auto & w : v_w )
+   w->f_phase = 2;
+  bool fresh = s == Stage::restart;
+  if( fresh ) {
+   empty_tables();
+   v_w[ f_s0_owner ]->seed();
+   }
+  std::uint64_t spent = 0 , under = 0 , n = 0;
+  for( ; ; ) {
+   const Cost b = f_B.load( std::memory_order_relaxed );
+   Worker * best = nullptr;
+   LNode * u = nullptr;
+   for( auto & w : v_w ) {
+    Key k{};
+    if( LNode * x = w->least( b , 2 , k ) )
+     if( ! u || ( x->q < u->q ) ) {
+      best = w.get();
+      u = x;
+      }
+    }
+   const bool top = u != nullptr;         // u at the top of U
+   if( ! u )
+    for( auto & w : v_w )
+     if( LNode * x = w->least_goal( b , 2 ) )
+      if( ! u || ( w->f_gu.top().key < best->f_gu.top().key ) ) {
+       best = w.get();
+       u = x;
+       }
+   if( ! u ) {
+    s = Stage::done;
+    break;
+    }
+   if( double( n ) >= f_options.inline_work )
+    break;
+   if( top )
+    best->f_u.pop();
+   best->take( u );
+   const std::uint64_t u0 = best->f_st.under;
+   best->expand( u );
+   ++n;
+   ++best->f_inl;
+   if( fresh ) {
+    ++best->f_rexp;
+    continue;
+    }
+   ++spent;
+   under += best->f_st.under - u0;
+   if( f_reopt.abandon( f_rstats , double( spent ) ) ||
+       ( ( s == Stage::phase1 ) &&
+         f_reopt.abandon_early( f_rstats , double( spent ) ,
+                                double( under ) ) ) ) {
+    f_stopped = true;
+    f_abort_work = spent;
+    empty_tables();
+    v_w[ f_s0_owner ]->seed();
+    fresh = true;
+    s = Stage::restart;
+    }
+   }
+  f_spent.store( spent , std::memory_order_relaxed );
+  f_under.store( under , std::memory_order_relaxed );
+  f_inline = false;
+  for( auto & w : v_w )
+   w->f_phase = 0;
+  if( s == Stage::done )
+   return( s );
+  if( s == Stage::restart )
+   s = Stage::rest;
+  ++f_round;                        // the raises of phase 1 from here
+  for( auto & w : v_w )
+   w->f_raises = 0;
+  if( s == Stage::phase1 )
+   f_B_s = f_B.load( std::memory_order_relaxed );
+  return( s );
   }
 
  // the batches pushed so far
@@ -1704,6 +1869,9 @@ class HDLPAStar {
  Cost f_km = Cost( 0 );                               ///< k_m
  std::uint32_t f_hv = 0;                              ///< version of h
  std::uint32_t f_episode = 0;                         ///< of the solve()
+ std::uint32_t f_round = 0;            ///< of the raises counted [see rep]
+ Stage f_next = Stage::done;           ///< after the handover
+ bool f_inline = false;                ///< the inline start runs
  bool f_fresh = true;                                 ///< restart next
  bool f_restarted = false;                            ///< in this episode
  bool f_stopped = false;                       ///< a repair over budget

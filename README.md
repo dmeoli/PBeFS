@@ -1870,8 +1870,10 @@ Its domains are the following:
   that walks (`--domain lpaworld`); each line, one per episode, carries the
   counters of the incremental searches and the critical path, and is checked
   against A* from scratch, for A* and HDA* from scratch, LPA*, HD-LPA*, D*
-  Lite and HD-D* Lite, which `tools/bench/dynamic.sh` runs and
-  `dynamic_tables.py` sums up;
+  Lite and HD-D* Lite, and for LPA* and D* Lite with the policy and the ties
+  of HD-LPA* (`--algo lpa-same`, `dstarlite-same`), which
+  `tools/bench/dynamic.sh` runs and `dynamic_tables.py` sums up; `--inline`
+  makes each episode of HD-LPA* start on one thread;
 - any domain with its edges made slow (`--edges`);
 - the permutation puzzles, the Towers of Hanoi and the road graphs (e.g.,
   `--domain hanoi --file data/hanoi/toh20.txt --pdb 8+12 --algo pida --threads

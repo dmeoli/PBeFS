@@ -236,6 +236,8 @@
  *               to the file, for a code of reference to replay them
  *                                                          (none)
  *     --coalesce 0 | 1  the Relax merged in the outboxes of hdlpa (1)
+ *     --inline  <expansions of the inline start of each episode of hdlpa,
+ *               0 for none>                                (0)
  *     --header  print the header line
  *
  * A file of the tiles domains holds one board per line, or a single
@@ -345,11 +347,11 @@
  * changes of an episode as the typed modifications of one batch [see
  * Modifications.h]. A line for each episode, the first being 0, ends with
  * the counters of the incremental searches [see SearchStats], the
- * messages merged in the outboxes, the critical path (the most expansions
- * of a worker), the cost of A* from scratch and 1 if the two costs are
- * equal (with --check 0, -1 and 1), then aborted, aborted_work, beyond,
- * heads and head_place [see SearchStats]; a different cost stops the run
- * with an error.
+ * messages merged in the outboxes, the critical path (the expansions of
+ * the inline start and the most of a worker after it), the cost of A* from
+ * scratch and 1 if the two costs are equal (with --check 0, -1 and 1),
+ * then aborted, aborted_work, beyond, heads, head_place and inlined [see
+ * SearchStats]; a different cost stops the run with an error.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -921,7 +923,8 @@ static void print_episode( const std::string & instance , int episode ,
                            "disk_limit" , "bound_held" , "bound_optimal" };
  std::uint64_t crit = st.expanded;
  if( ! st.expanded_by.empty() )
-  crit = *std::max_element( st.expanded_by.begin() , st.expanded_by.end() );
+  crit = st.inlined + *std::max_element( st.expanded_by.begin() ,
+                                         st.expanded_by.end() );
  const bool ok = ( ref < 0 ) ||
                  ( s.solved() ? double( s.cost ) == ref : ref == HUGE_VAL );
  std::cout.precision( 12 );
@@ -939,7 +942,8 @@ static void print_episode( const std::string & instance , int episode ,
            << st.waits << ',' << st.seconds << ',' << st.merged << ','
            << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << ','
            << st.aborts << ',' << st.aborted_work << ',' << st.beyond << ','
-           << st.heads << ',' << st.head_place << std::endl;
+           << st.heads << ',' << st.head_place << ',' << st.inlined
+           << std::endl;
  if( ! ok )
   throw( std::logic_error( "episode " + std::to_string( episode ) +
                            ": a cost other than that of A*" ) );
@@ -977,6 +981,7 @@ static HDLPAOptions hdlpa_options( void )
  if( opt[ "beta" ] != "default" )
   o.beta = std::stod( opt[ "beta" ] );
  o.coalesce = opt[ "coalesce" ] != "0";
+ o.inline_work = std::stod( opt[ "inline" ] );
  o.audit = false;
  return( o );
  }
@@ -1442,7 +1447,7 @@ int main( int argc , char * argv[] )
                  "under,generated,sent,messages,relaxes,invalidates,wakes,"
                  "rescans,remote_reads,phases,restarts,delta,stored,waits,"
                  "seconds,merged,critical,astar_cost,ok,aborted,"
-                 "aborted_work,beyond,heads,head_place"
+                 "aborted_work,beyond,heads,head_place,inlined"
               << std::endl;
    else
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"

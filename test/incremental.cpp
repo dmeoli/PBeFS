@@ -1385,6 +1385,158 @@ void test_hdlpa( const std::string & )
                  + rt );
   }
 
+ // the inline start: the count to infinity of the design handed over to
+ // the workers after the first raise (one expansion) and after two
+ for( int k = 0 ; k < 40 ; ++k ) {
+  G g( 4 , 0 );
+  const auto e = g.add_edge( 0 , 1 , 1 );
+  g.add_edge( 1 , 2 , 1 );
+  g.add_edge( 2 , 1 , 1 );
+  g.add_edge( 2 , 3 , 1 );
+  g.set_goal( 3 , true );
+  EventLog< G > log( g );
+  const TableDistribution< G > dist{ { 0 , 0 , 1 , unsigned( k % 2 ) } };
+  HDLPAOptions o;
+  o.threads = 2;
+  o.audit = true;
+  o.batch = 1;
+  o.flush_period = 1;
+  o.policy = P::repair;
+  o.freeze = k % 4 < 2 ? F::all : F::raised_parent;
+  o.inline_work = 1 + k % 3 / 2;
+  HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
+  h.set_executor( ex2 );
+  const bool first = h.solve().cost == 3;
+  g.set_cost( e , infinite_cost< int >() );
+  h.take_events( log );
+  const auto x = h.solve();
+  if( ! first || x.solved() || ( x.stats.phases == 0 ) ||
+      ( x.stats.inlined != std::uint64_t( o.inline_work ) ) ) {
+   check( false , "HD-LPA* the count to infinity handed over" + rt );
+   break;
+   }
+  if( k == 39 )
+   check( true , "HD-LPA* the count to infinity handed over after 1 and 2 "
+                 "expansions ends, 40 runs" + rt );
+  }
+
+ // the inline start of 0, 16 and all the expansions of an episode, on
+ // gridworlds whose costs change and on random digraphs whose arcs and
+ // goals change, every episode against A* with the audit: with 0 none,
+ // with all of them no phase, no message and the expansions of one worker
+ // within a tenth of LPA*, with 16 some episodes ended inline and some
+ // handed over, the raises of phase 1 at most 1 with Freeze::all, and a
+ // budget too small for any repair stopping some inline
+ {
+  int bad = 0;
+  std::uint64_t ix = 0 , lx = 0 , ended = 0 , handed = 0 , stopped = 0;
+  for( unsigned p : { 2u , 4u } ) {
+   Executor ex( p );
+   for( const double tau : { 0.0 , 16.0 , HUGE_VAL } )
+    for( int world = 0 ; world < 4 ; ++world ) {
+     std::mt19937_64 rng( 300 + std::uint64_t( world ) );
+     auto g = G::gridworld( world < 2 ? 21 : 31 , world % 2 ? 0.2 : 0 ,
+                            rng );
+     const StateHashDistribution< G > dist( g , 3 );
+     HDLPAOptions o;
+     o.threads = p;
+     o.audit = true;
+     o.inline_work = tau;
+     o.freeze = world % 2 ? F::all : F::raised_parent;
+     o.policy = world == 3 ? P::adaptive : P::repair;
+     o.ties = IncrementalOptions::Ties::lpa;
+     if( world == 3 ) {
+      o.beta = 0.01;
+      o.rho = 1e9;
+      o.gamma = 1e9;
+      }
+     o.window = world == 2 ? 2 : -1;
+     HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
+     h.set_executor( ex );
+     LPAStar< G > l( g );
+     EventLog< G > log( g );
+     for( int e = 0 ; e <= 20 ; ++e ) {
+      if( e > 0 ) {
+       g.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
+       log.drain_events( [ & ]( const auto & y ) {
+        if constexpr( requires { y.from; } ) {
+         h.edge_changed( y.u , y.v , y.from , y.to );
+         l.edge_changed( y.u , y.v , y.from , y.to );
+         }
+        } );
+       }
+      const auto x = h.solve();
+      const auto y = l.solve();
+      const auto & st = x.stats;
+      std::uint64_t by = 0;
+      for( const auto c : st.expanded_by )
+       by += c;
+      bad += ! same_as_astar( g , x ) || ( by + st.inlined != st.expanded ) ||
+             ( ( st.aborts == 0 ) != ( st.aborted_work == 0 ) ) ||
+             ( st.inlined > std::uint64_t( std::min( tau , 1e18 ) ) );
+      if( tau == 0 )
+       bad += st.inlined != 0;
+      if( tau == HUGE_VAL ) {
+       bad += ( st.phases != 0 ) || ( st.sent != 0 ) ||
+              ( st.messages != 0 );
+       if( ( world < 3 ) && ( e > 0 ) ) {
+        ix += st.expanded;
+        lx += y.stats.expanded;
+        }
+       }
+      if( tau == 16 ) {
+       ended += st.phases == 0;
+       handed += ( st.phases > 0 ) && ( st.inlined == 16 );
+       stopped += ( world == 3 ) && ( st.aborts > 0 ) && ( e > 0 ) &&
+                  ( st.aborted_work <= 16 );
+       if( ( st.phases > 0 ) && ( o.freeze == F::all ) )
+        bad += h.max_raises() > 1;
+       }
+      }
+     }
+   }
+  check( bad == 0 , "HD-LPA* the inline start of 0, 16 and all the "
+                    "expansions, 504 episodes against A*, p 2 and 4" + rt );
+  check( 10 * ix <= 11 * lx , "HD-LPA* all inline: " + std::to_string( ix ) +
+         " expansions, LPA* " + std::to_string( lx ) + rt );
+  check( ( ended > 0 ) && ( handed > 0 ) && ( stopped > 0 ) ,
+         "HD-LPA* 16 inline: " + std::to_string( ended ) + " episodes "
+         "ended inline, " + std::to_string( handed ) + " handed over, " +
+         std::to_string( stopped ) + " stopped inline by the budget" + rt );
+  }
+
+ // random digraphs whose arcs and goals change, with the inline start of
+ // 4 expansions, batches of 1
+ {
+  Executor ex( 3 );
+  int bad = 0;
+  std::vector< std::uint32_t > cands;
+  for( std::uint64_t t = 0 ; t < 100 ; ++t ) {
+   std::mt19937_64 r( 11 * 1000003 + t );
+   auto g = random_digraph( r , cands );
+   g.set_heuristic_goals( cands );
+   const StateHashDistribution< G > dist( g , t );
+   HDLPAOptions o;
+   o.threads = 3;
+   o.audit = true;
+   o.batch = 1;
+   o.flush_period = 1;
+   o.inline_work = 4;
+   o.freeze = t % 2 ? F::all : F::raised_parent;
+   HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
+   h.set_executor( ex );
+   EventLog< G > log( g );
+   bad += ! same_as_astar( g , h.solve() );
+   for( int e = 0 ; e < 8 ; ++e ) {
+    digraph_change( g , cands , true , r );
+    h.take_events( log );
+    bad += ! same_as_astar( g , h.solve() );
+    }
+   }
+  check( bad == 0 , "HD-LPA* 100 random digraphs, 9 episodes, 4 inline, "
+                    "p 3" + rt );
+  }
+
  // the table of CZHDA* for 4 workers, built on a sample of a gridworld
  // before its costs change, over 10 episodes
  {

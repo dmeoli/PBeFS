@@ -2023,7 +2023,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:960-975`][HDLPAStar.h:1055-1070]).
+state is then frozen ([`HDLPAStar.h:998-1013`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2050,7 +2050,8 @@ The use is that of `LPAStar`: the first `solve()` searches from scratch, the
 caller changes the domain and reports each change, and the next `solve()`
 repairs the search, or restarts it. Also, `restart()` makes the next `solve()`
 start from scratch, and `max_raises()` returns the largest number of
-underconsistent expansions of one state in the last episode. The distribution
+underconsistent expansions of one state in the last episode (in its phase 1,
+after an inline start). The distribution
 ([Chapter 9](09-hash-distributed.md#ch-9)) must give each state always the same
 owner, which a `static_assert` checks against the distributions that change it.
 The queue `Queue` of each worker is `LPADefaultQueue`, i.e., `LPABuckets` for
@@ -2094,7 +2095,7 @@ loads of a $g$ of another worker that they make, and `phases` the phases run,
 while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
 restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
-changed. Since the next release three more counters split the work of an
+changed. Since the next release five more counters split the work of an
 episode: `aborted_work` gives the expansions of the repair that the budget
 stopped (0 if none), so that the episode costs these and those of its
 restart; `beyond` the expansions whose first key, when expanded, exceeds $B
@@ -2103,7 +2104,9 @@ worker that expands while $B$ is still infinite or above its final value
 (with one worker it is 0, since LPA$^*$ expands its states in nondecreasing
 order of their keys); and `heads` and `head_place` give the changes that
 matter (below) and the mean of the buckets of their heads, from 0 at the
-start to 7 at the goal (see "Repair or restart" below). The table of each
+start to 7 at the goal (see "Repair or restart" below); and `inlined` the
+expansions of the inline start (see "The inline start" below), which
+`expanded_by` leaves out. The table of each
 worker is a concurrent hash table that the others read while its owner
 inserts. A restart empties it in $O(1)$ by epochs, and the nodes of the old
 table are kept in a list of free nodes for the new one.
@@ -2295,7 +2298,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1035-1054`][HDLPAStar.h:1130-1149]). We remark that the window
+([`HDLPAStar.h:1094-1113`][HDLPAStar.h:1130-1149]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2382,7 +2385,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1472-1550`][HDLPAStar.h:1577-1655]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1637-1715`][HDLPAStar.h:1577-1655]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2401,11 +2404,11 @@ exceed $\hat S$, since each underconsistent expansion is usually followed by an
 overconsistent one in phase 2; the counter `aborts` of the statistics counts
 the restarts of a repair stopped in either way, and the column `aborted` of
 `AStarBench --domain lpaworld` gives it per episode, followed by the columns
-`aborted_work`, `beyond`, `heads` and `head_place`. The choice is a recompute
-policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads the
-changes that matter as the events and $\hat S$ as the work of a computation
-from scratch, its `abandon()` is the budget, and its `record()` of a restart
-updates $\hat S$.
+`aborted_work`, `beyond`, `heads`, `head_place` and `inlined`. The choice is a
+recompute policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads
+the changes that matter as the events and $\hat S$ as the work of a
+computation from scratch, its `abandon()` is the budget, and its `record()` of
+a restart updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2459,7 +2462,8 @@ episode that `aborted_work` is 0 exactly when `aborts` is. We also run 150
 random directed graphs whose arcs and goals change, the episode of Example
 6.23, a grid with 8 moves reported by the events of its cells, `HDDStarLite`
 with a robot that walks, a budget too small for any repair ($\beta = 0.01$),
-and a search with no change, which must expand no state.
+and a search with no change, which must expand no state; the inline start
+(below) is tested at the end of the next section.
 
 ### The ties of A$^*$
 
@@ -2592,6 +2596,91 @@ workers the 0.99 quantile of the ratio per episode is between 1.4 and 7.9
 with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
 episodes, those whose change cuts a path of the previous episode, cost
 several times more than with the order of LPA$^*$.
+
+### The inline start
+
+Many episodes of a repair expand a few states, and the cost of such an
+episode is that of its barriers and of waking its threads rather than that of
+its expansions. With
+`HDLPAOptions::inline_work` $= \tau > 0$ (since the next release; 0, i.e.,
+off, by default), each episode starts on the thread that calls `solve()`.
+This thread applies the changes of all the workers (line 21, each worker in
+turn, no other thread running) and chooses the stage as the first barrier
+does; then, up to $\tau$ times, it takes, among the tops of the $p$ queues,
+the state of least key in $U$ eligible with the current $B$ (or, if none, an
+inconsistent goal of least $\min(g, \mathrm{rhs})$ at most $B$), and
+expands it by lines 7 to 13 of its owner, every SEND being applied at once by
+`receive()` of its receiver. Neither the freeze nor the window applies, and
+the budget of a repair is checked at each expansion, as in `LPAStar`; a
+repair over its budget restarts on the same thread, from empty tables. If no
+state is left eligible, the episode ends there, with no thread started, no
+barrier and no message (`phases` is 0); otherwise the workers go on from the
+tables as the prefix left them, at the stage that the first barrier chose
+(the rest of the restart if it restarted), with $B_s$ the value of $B$ at
+the handover. The critical path of an episode is thus at most $\tau$ more
+than that of the parallel repair, which is the ski rental between the
+sequential and the parallel repair; the right $\tau$ is the cost of a
+barrier with $p$ threads measured in expansions, which only times on an
+idle machine can give, and hence the default is off. The counter `inlined`
+gives the expansions of the prefix, and the column `critical` of
+`AStarBench --domain lpaworld` (option `--inline`) adds them to the largest
+of the workers after it.
+
+<a id="lem-6-32"></a>**Lemma 6.32** (The inline start). Under (H1), the
+prefix of an episode ends, either with no eligible state, and then (R) and (Q)
+(or (Q$'$) of [Lemma 6.31](06-bounded-suboptimal.md#lem-6-31) with
+`Ties::deep`) hold and the episode returns a shortest path, or after $\tau$
+expansions, and then the handover is a quiescent point at which (R) holds;
+in both cases the episode ends as in [Corollary
+6.29](06-bounded-suboptimal.md#cor-6-29). With `Freeze::all` each state is
+expanded underconsistent at most once in phase 1, and, with `Ties::lpa`, at
+most twice in the episode.
+
+*Proof.* At the start of the prefix (R) holds, after the changes as in the
+proof of [Corollary 6.29](06-bounded-suboptimal.md#cor-6-29) and on the empty
+tables of a restart. During the prefix one thread runs and every message is
+applied before the next expansion; the prefix is thus one interleaving of the
+workers in which the messages have no delay and every load returns the last
+write, so that (H2) to (H6) hold and each point between two expansions is a
+quiescent one. [Theorem 6.25](06-bounded-suboptimal.md#thm-6-25), applied
+from one such point to the next, gives (R) after each expansion. Each step
+is line 5 of Algorithm 6.10 on the union of the tables, with the key in $U$
+and the eligibility of the ties in use; hence the prefix is LPA$^*$ (A$^*$ on
+$(g, \mathrm{rhs})$ after a restart) with these ties, which ends under (H1)
+([Theorem 6.26](06-bounded-suboptimal.md#thm-6-26) with one worker). If it
+finds no eligible state, (Q) holds, or (Q$'$) with `Ties::deep`, as in the
+proof of [Lemma 6.31](06-bounded-suboptimal.md#lem-6-31) with $p = 1$, and
+[Theorem 6.20](06-bounded-suboptimal.md#thm-6-20) gives the claim. Otherwise,
+at the handover no worker runs, no message exists and (R) holds, which is all
+that Theorems 6.25 to 6.27 and [Lemma 6.28](06-bounded-suboptimal.md#lem-6-28)
+assume at the start of a phase; with $B_s$ taken at the handover the rule of
+the states put aside in phase 1 is unchanged, and a repair stopped by its
+budget in the prefix restarts as in [Corollary
+6.29](06-bounded-suboptimal.md#cor-6-29). If the barrier chose phase 2, no
+change raised a parent edge and $B$ did not rise, so that the prefix only
+lowers $g$, rhs and $B$, and phase 2 still meets no underconsistent state, by
+the proof of Theorem 6.26. As for the raises, the proof of Theorem 6.26 for
+`Freeze::all` uses only the stamp of the raise in the episode, which the
+prefix sets too: a state raised in phase 1 or in the prefix is frozen in
+phase 1 whenever it is overconsistent, and so it is expanded underconsistent
+at most once in phase 1. With `Ties::lpa` the prefix is LPA$^*$ in its own
+order, which expands a state underconsistent at most once ([Proposition
+6.21](06-bounded-suboptimal.md#prop-6-21)), whence at most twice in the
+episode. $\square$
+
+The bound of [Theorem 6.26](06-bounded-suboptimal.md#thm-6-26) for
+`Freeze::all` thus becomes "at most once in phase 1", and the audit and
+`max_raises()` count the raises of phase 1 only, from the handover on. In the
+test `hdlpa-thread` we run the episode of Example 6.23 handed over to the
+workers after its first raise and after two expansions, which must end; on
+gridworlds whose costs change, with 2 and 4 workers and $\tau$ equal to 0,
+16 and $\infty$, every episode against A$^*$ from scratch with the audit, we
+check that with $\tau = 0$ no state is expanded inline, that with $\tau =
+\infty$ no episode runs a phase or sends a message and the expansions are
+within 1.1 times those of `LPAStar`, and that with $\tau = 16$ some episodes
+end inline, some are handed over and some repairs are stopped inline by a
+budget too small for any repair; we also run 100 random directed graphs whose
+arcs and goals change with $\tau = 4$.
 
 ## 6.10 Benchmark {#sec-6-10}
 
@@ -2847,9 +2936,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L839-L879
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L960-L975
-[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1035-L1054
-[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1472-L1550
+[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L998-L1013
+[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1094-L1113
+[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1637-L1715
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:195-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L205-L259
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

@@ -1,0 +1,2 @@
+instance,dist,p,cost,expanded,astar,SO,CO,LB,rounds,estCO,estLB,esteff,rank,expCO,expsigma2,lblow,lbhigh,psimean,psi
+3000x3000:0.25:3,astar-limit

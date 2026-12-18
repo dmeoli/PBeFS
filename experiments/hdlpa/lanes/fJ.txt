@@ -1,0 +1,10 @@
+dm-keller4-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/keller4.clq --algo sequential --threads 1
+dm-brock200_2-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/brock200_2.clq --algo sequential --threads 1
+dm-brock200_3-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/brock200_3.clq --algo sequential --threads 1
+dm-brock200_4-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/brock200_4.clq --algo sequential --threads 1
+dm-brock200_1-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/brock200_1.clq --algo sequential --threads 1
+dm-hamming8-4-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/hamming8-4.clq --algo sequential --threads 1
+dm-p_hat300-1-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/p_hat300-1.clq --algo sequential --threads 1
+dm-p_hat300-2-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/p_hat300-2.clq --algo sequential --threads 1
+dm-MANN_a27-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/MANN_a27.clq --algo sequential --threads 1
+dm-p_hat300-3-seq 12 BranchAndBoundBench --domain clique --file data-dimacs/p_hat300-3.clq --algo sequential --threads 1

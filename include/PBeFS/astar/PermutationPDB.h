@@ -6,9 +6,11 @@
  * concept PermutationDomain, the abstract space PermutationSpace of a
  * pattern, the class template PermutationPDB of its table, built by
  * abstract_distances() [see AbstractionPDB.h], PermutationHeuristic, the
- * maximum or the sum of several of them, PDBDomain, any Domain with such a
- * heuristic in place of (or besides) its own, and RelativePDBDomain, the
- * same with tables that store the distances modulo 3.
+ * maximum or the sum of several of them, each possibly looked up also at
+ * the conjugates of the state by symmetries of the puzzle
+ * [see PermutationLookup], PDBDomain, any Domain with such a heuristic in
+ * place of (or besides) its own, and RelativePDBDomain, the same with
+ * tables that store the distances modulo 3.
  *
  * A permutation puzzle has groups of positions, each holding as many
  * objects as positions; an object of a group with modulus m also has an
@@ -143,6 +145,16 @@ struct PermutationMove {
  unsigned cost = 1;         ///< the cost, 1 to 254
  };
 //! [heuristics-sig-permutation-types]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a lookup of a PermutationHeuristic: the table of index table at the
+/// conjugate \f$ S^{-1} s S \f$ of the state s by a symmetry S, given as a
+/// move whose cost is not used (no group: the identity)
+
+struct PermutationLookup {
+ std::size_t table = 0;     ///< the index of the table
+ PermutationMove symmetry;  ///< the symmetry S
+ };
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- CONCEPTS --------------------------------*/
@@ -610,7 +622,24 @@ class PermutationPDB {
  * file header]; the constructor does not check it. With a relative T the
  * value of a state is found by a descent in each table, and
  * RelativePDBDomain finds that of a successor from the values of its
- * parent, table by table, by values() and next(). */
+ * parent, table by table, by values() and next().
+ *
+ * The lookups may also be given [see PermutationLookup]: each is a table
+ * at the conjugate \f$ S^{-1} s S \f$ of the state s by a symmetry S of
+ * the puzzle, i.e., a permutation and turns of the positions such that
+ * \f$ S^{-1} M S \f$ is a move of the cost of M for every move M, and
+ * \f$ S^{-1} g S \f$ a goal for every goal g, products being taken as
+ * those of the moves (s then M is the successor of s by M). Conjugation by
+ * S is then a bijection of the moves and of the goals, and an automorphism
+ * of the state space: the conjugate of a successor of s by M is the
+ * successor of the conjugate of s by \f$ S^{-1} M S \f$, and the distance
+ * to the goals is the same at s and at its conjugate. Each lookup is thus
+ * the table of a pattern of the puzzle (that of the objects which S maps
+ * onto the pattern of the table), and the maximum of the lookups is
+ * admissible and consistent; with a relative T a lookup changes by at most
+ * one along a move, as a table does, and its residue gives its value
+ * [see relative_step()]. The values, those of values() and next() and
+ * those that combine() takes, are those of the lookups, in their order. */
 
 template< PermutationDomain D , Ranking R = LexRanking , unsigned B = 8 ,
           class T = AbstractionTable< B > >
@@ -628,12 +657,30 @@ class PermutationHeuristic {
 
  PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
                        bool additive = false )
+  : PermutationHeuristic( d , std::move( pdbs ) , {} , additive ) {}
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the heuristic of the lookups of the tables pdbs of the Domain d (each
+ /// table once, at the state itself, if lookups is empty)
+ /** Throws std::invalid_argument if a lookup names no table, if its
+  * symmetry does not fit the groups or is not a symmetry of the puzzle
+  * [see the class], or if the heuristic is additive and a table is looked
+  * up twice or at a conjugate. */
+
+ PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
+                       std::vector< PermutationLookup > lookups ,
+                       bool additive = false )
   : f_d( d ) , v_pdbs( std::move( pdbs ) ) , f_additive( additive ) ,
-    f_groups( unsigned( d.permutation_groups().size() ) ) {}
+    f_groups( unsigned( d.permutation_groups().size() ) ) {
+  if( lookups.empty() )
+   for( std::size_t j = 0 ; j < v_pdbs.size() ; ++j )
+    lookups.push_back( PermutationLookup{ j , {} } );
+  set_lookups( std::move( lookups ) );
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the heuristic of the tables of h, each stored by T [see the
- /// conversion of PermutationPDB]
+ /// conversion of PermutationPDB], with the lookups of h
 
  template< unsigned B2 >
  explicit PermutationHeuristic( const PermutationHeuristic< D , R , B2 > & h )
@@ -642,6 +689,7 @@ class PermutationHeuristic {
   v_pdbs.reserve( h.pdbs().size() );
   for( const auto & p : h.pdbs() )
    v_pdbs.emplace_back( p );
+  set_lookups( h.lookups() );
   }
 
 /*-------------------------------- LOOKUPS ---------------------------------*/
@@ -659,7 +707,7 @@ class PermutationHeuristic {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// writes in v[ j ] the value of the table j for the state s
+ /// writes in v[ j ] the value of the lookup j for the state s
 
  void values( const typename D::state_type & s , std::uint8_t * v ) const {
   each( s , [ & ]( std::size_t j , const PDB & p , const std::uint8_t * loc ,
@@ -669,9 +717,9 @@ class PermutationHeuristic {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// writes in w[ j ] the value of the table j for the state t, a successor
- /// of a state whose values are v, from v[ j ] and the residue of t
- /// [see relative_step()]
+ /// writes in w[ j ] the value of the lookup j for the state t, a
+ /// successor of a state whose values are v, from v[ j ] and the residue
+ /// of t [see relative_step()]
 
  void next( const std::uint8_t * v , const typename D::state_type & t ,
             std::uint8_t * w ) const requires( T::relative ) {
@@ -684,11 +732,11 @@ class PermutationHeuristic {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the maximum, or the sum, of the values v of the tables
+ /// the maximum, or the sum, of the values v of the lookups
 
  [[nodiscard]] unsigned combine( const std::uint8_t * v ) const noexcept {
   unsigned x = 0;
-  for( std::size_t j = 0 ; j < v_pdbs.size() ; ++j )
+  for( std::size_t j = 0 ; j < v_lookups.size() ; ++j )
    x = f_additive ? x + v[ j ] : std::max< unsigned >( x , v[ j ] );
   return( x );
   }
@@ -698,6 +746,13 @@ class PermutationHeuristic {
 
  [[nodiscard]] const std::vector< PDB > & pdbs( void ) const noexcept {
   return( v_pdbs );
+  }
+
+ /// the lookups, as many as the values
+
+ [[nodiscard]] const std::vector< PermutationLookup > & lookups( void )
+  const noexcept {
+  return( v_lookups );
   }
 
  /// the Domain
@@ -721,32 +776,182 @@ class PermutationHeuristic {
 
  private:
 
- // calls f( j , p , loc , o ) for each table p, the j-th, with the place
- // loc[ x ] and the orientation o[ x ] of each object x of its group in s
+ /// a symmetry on one group: S and its inverse
+ struct Conjugation {
+  std::vector< std::uint8_t > from , turn;      ///< S
+  std::vector< std::uint8_t > ifrom , iturn;    ///< its inverse
+  };
+
+ // the lookups l, checked, with the conjugation of each on the group of
+ // its table (empty for the identity)
+ void set_lookups( std::vector< PermutationLookup > l ) {
+  const auto groups = f_d.permutation_groups();
+  const auto moves = f_d.permutation_moves();
+  std::vector< bool > used( v_pdbs.size() , false );
+  for( const PermutationLookup & x : l ) {
+   if( x.table >= v_pdbs.size() )
+    throw( std::invalid_argument( "PermutationHeuristic: a lookup names no "
+                                  "table" ) );
+   if( f_additive && ( used[ x.table ] || ! x.symmetry.from.empty() ) )
+    throw( std::invalid_argument( "PermutationHeuristic: the sum of a "
+                                  "table looked up twice or at a conjugate"
+                                  ) );
+   used[ x.table ] = true;
+   Conjugation c;
+   if( ! x.symmetry.from.empty() ) {
+    const auto full = conjugations( groups , x.symmetry );
+    check_symmetry( groups , moves , full );
+    c = full[ v_pdbs[ x.table ].group() ];
+    }
+   v_conj.push_back( std::move( c ) );
+   }
+  v_lookups = std::move( l );
+  }
+
+ // the conjugation of the symmetry s on each group; throws
+ // std::invalid_argument if it does not fit the groups
+ [[nodiscard]] static std::vector< Conjugation > conjugations(
+  const std::vector< PermutationGroup > & groups ,
+  const PermutationMove & s ) {
+  if( ( s.from.size() != groups.size() ) ||
+      ( ! s.turn.empty() && ( s.turn.size() != groups.size() ) ) )
+   throw( std::invalid_argument( "PermutationHeuristic: a symmetry does not "
+                                 "fit the groups" ) );
+  std::vector< Conjugation > v( groups.size() );
+  for( std::size_t g = 0 ; g < groups.size() ; ++g ) {
+   const unsigned n = groups[ g ].size , m = groups[ g ].modulus;
+   Conjugation & c = v[ g ];
+   c.from = s.from[ g ];
+   c.turn = ( s.turn.size() > g ) && ! s.turn[ g ].empty()
+            ? s.turn[ g ] : std::vector< std::uint8_t >( n , 0 );
+   std::vector< bool > seen( n , false );
+   bool ok = ( c.from.size() == n ) && ( c.turn.size() == n );
+   for( unsigned i = 0 ; ok && ( i < n ) ; ++i ) {
+    ok = ( c.from[ i ] < n ) && ! seen[ c.from[ i ] ] && ( c.turn[ i ] < m );
+    if( ok )
+     seen[ c.from[ i ] ] = true;
+    }
+   if( ! ok )
+    throw( std::invalid_argument( "PermutationHeuristic: a symmetry does "
+                                  "not fit the groups" ) );
+   c.ifrom.assign( n , 0 );
+   c.iturn.assign( n , 0 );
+   for( unsigned i = 0 ; i < n ; ++i ) {
+    c.ifrom[ c.from[ i ] ] = std::uint8_t( i );
+    c.iturn[ c.from[ i ] ] = std::uint8_t( ( m - c.turn[ i ] ) % m );
+    }
+   }
+  return( v );
+  }
+
+ // writes in f and t the conjugate \f$ S^{-1} x S \f$ of the element of
+ // positions xf and turns xt on a group of n positions and modulus m
+ static void conjugate( const Conjugation & c , unsigned n , unsigned m ,
+                        const std::uint8_t * xf , const std::uint8_t * xt ,
+                        std::uint8_t * f , std::uint8_t * t ) noexcept {
+  for( unsigned i = 0 ; i < n ; ++i ) {
+   const unsigned q = c.from[ i ] , y = xf[ q ];
+   f[ i ] = c.ifrom[ y ];
+   t[ i ] = std::uint8_t( ( c.iturn[ y ] + xt[ q ] + c.turn[ i ] ) % m );
+   }
+  }
+
+ // throws std::invalid_argument unless conjugation by c maps every move to
+ // a move of the same cost and every goal to a goal
+ void check_symmetry( const std::vector< PermutationGroup > & groups ,
+                      const std::vector< PermutationMove > & moves ,
+                      const std::vector< Conjugation > & c ) const {
+  const std::size_t ng = groups.size();
+  const auto turns = [ & ]( const PermutationMove & x , std::size_t g ) {
+   return( ( x.turn.size() > g ) && ! x.turn[ g ].empty()
+           ? x.turn[ g ] : std::vector< std::uint8_t >( groups[ g ].size ,
+                                                        0 ) );
+   };
+  for( const PermutationMove & a : moves ) {
+   std::vector< std::vector< std::uint8_t > > f( ng ) , t( ng );
+   for( std::size_t g = 0 ; g < ng ; ++g ) {
+    const unsigned n = groups[ g ].size;
+    const auto at = turns( a , g );
+    f[ g ].assign( n , 0 );
+    t[ g ].assign( n , 0 );
+    conjugate( c[ g ] , n , groups[ g ].modulus , a.from[ g ].data() ,
+               at.data() , f[ g ].data() , t[ g ].data() );
+    }
+   bool found = false;
+   for( const PermutationMove & b : moves ) {
+    bool same = b.cost == a.cost;
+    for( std::size_t g = 0 ; same && ( g < ng ) ; ++g )
+     same = ( b.from[ g ] == f[ g ] ) && ( turns( b , g ) == t[ g ] );
+    if( same ) {
+     found = true;
+     break;
+     }
+    }
+   if( ! found )
+    throw( std::invalid_argument( "PermutationHeuristic: a symmetry maps a "
+                                  "move to no move" ) );
+   }
+  for( std::size_t g = 0 ; g < ng ; ++g ) {
+   const unsigned n = groups[ g ].size;
+   std::vector< std::vector< std::uint8_t > > goals;
+   f_d.for_each_goal_permutation( unsigned( g ) , [ & ](
+    const std::uint8_t * o , const std::uint8_t * r ) {
+    std::vector< std::uint8_t > x( o , o + n );
+    x.insert( x.end() , r , r + n );
+    goals.push_back( std::move( x ) );
+    } );
+   for( const auto & x : goals ) {
+    std::vector< std::uint8_t > y( 2 * n );
+    conjugate( c[ g ] , n , groups[ g ].modulus , x.data() , x.data() + n ,
+               y.data() , y.data() + n );
+    if( std::find( goals.begin() , goals.end() , y ) == goals.end() )
+     throw( std::invalid_argument( "PermutationHeuristic: a symmetry maps "
+                                   "a goal to no goal" ) );
+    }
+   }
+  }
+
+ // calls f( j , p , loc , o ) for each lookup j, of the table p, with the
+ // place loc[ x ] and the orientation o[ x ] of each object x of its group
+ // in s, or in the conjugate of s
  template< class F >
  void each( const typename D::state_type & s , F && f ) const {
   std::uint8_t obj[ 256 ] , ori[ 256 ] , loc[ 256 ] , o[ 256 ];
+  std::uint8_t cf[ 256 ] , ct[ 256 ] , cl[ 256 ] , co[ 256 ];
   for( unsigned g = 0 ; g < f_groups ; ++g ) {
    bool read = false;
-   for( std::size_t j = 0 ; j < v_pdbs.size() ; ++j ) {
-    const PDB & p = v_pdbs[ j ];
+   for( std::size_t j = 0 ; j < v_lookups.size() ; ++j ) {
+    const PDB & p = v_pdbs[ v_lookups[ j ].table ];
     if( p.group() != g )
      continue;
+    const unsigned n = p.space().group().size;
     if( ! read ) {
      f_d.permutation_of( s , g , obj , ori );
-     for( unsigned i = 0 ; i < p.space().group().size ; ++i ) {
+     for( unsigned i = 0 ; i < n ; ++i ) {
       loc[ obj[ i ] ] = std::uint8_t( i );
       o[ obj[ i ] ] = ori[ i ];
       }
      read = true;
      }
-    f( j , p , loc , o );
+    const Conjugation & c = v_conj[ j ];
+    if( c.from.empty() ) {
+     f( j , p , loc , o );
+     continue;
+     }
+    conjugate( c , n , p.space().group().modulus , obj , ori , cf , ct );
+    for( unsigned i = 0 ; i < n ; ++i ) {
+     cl[ cf[ i ] ] = std::uint8_t( i );
+     co[ cf[ i ] ] = ct[ i ];
+     }
+    f( j , p , cl , co );
     }
    }
   }
 
  const D & f_d;                                 ///< the Domain
  std::vector< PDB > v_pdbs;                     ///< the tables
+ std::vector< PermutationLookup > v_lookups;    ///< the lookups
+ std::vector< Conjugation > v_conj;             ///< their conjugations
  bool f_additive;                               ///< sum, not maximum
  unsigned f_groups;                             ///< the groups
 
@@ -913,21 +1118,22 @@ struct RelativeState {
 /// a Domain whose heuristic is the maximum of its own and of H, H a
 /// heuristic of relative tables
 /** Everything is that of D, but the states, which are the RelativeState of
- * those of D with the value of each table of H, and the heuristic,
+ * those of D with the value of each lookup of H, and the heuristic,
  * \f$ \max( h_D( s ) , H( s ) ) \f$. H, such as a PermutationHeuristic with
- * the tables of Mod3Table, has values( s , v ), which writes in v[ j ] the
- * value of its table j for the state s, next( v , t , w ), which writes in
- * w[ j ] the value of the table j for t, a successor of a state whose
- * values are v, and combine( v ), the value of H from those of the tables.
- * The initial state is the only one whose values are found by values(),
- * i.e., by a descent in each table [see relative_value()], and those of a
- * successor follow from its parent by next(), at the cost of a lookup in
- * each table as with the tables of the distances themselves; thus, the
- * heuristic is that of H with the tables of the distances, and a search
- * expands the same nodes on both. The state is larger by K bytes, and the
- * constructor throws std::invalid_argument if H has more than K tables;
- * the values are a function of the state, and two states are equal if
- * those of D are. */
+ * the tables of Mod3Table, has lookups(), whose size is that of the
+ * values, values( s , v ), which writes in v[ j ] the value of its lookup
+ * j for the state s, next( v , t , w ), which writes in w[ j ] the value
+ * of the lookup j for t, a successor of a state whose values are v, and
+ * combine( v ), the value of H from those of the lookups. The initial
+ * state is the only one whose values are found by values(), i.e., by a
+ * descent in each table [see relative_value()], and those of a successor
+ * follow from its parent by next(), at the cost of one access per lookup
+ * as with the tables of the distances themselves; thus, the heuristic is
+ * that of H with the tables of the distances, and a search expands the
+ * same nodes on both. The state is larger by K bytes, and the constructor
+ * throws std::invalid_argument if H has more than K lookups; the values
+ * are a function of the state, and two states are equal if those of D
+ * are. */
 
 template< Domain D , class H , unsigned K = 4 >
 class RelativePDBDomain {
@@ -947,8 +1153,9 @@ class RelativePDBDomain {
  /// the RelativePDBDomain)
 
  RelativePDBDomain( const D & d , const H & h ) : f_d( d ) , f_h( h ) {
-  if( h.pdbs().size() > K )
-   throw( std::invalid_argument( "RelativePDBDomain: more than K tables" ) );
+  if( h.lookups().size() > K )
+   throw( std::invalid_argument( "RelativePDBDomain: more than K lookups" )
+          );
   }
 
 /*------------------------- METHODS OF THE DOMAIN --------------------------*/

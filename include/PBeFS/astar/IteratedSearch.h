@@ -46,6 +46,10 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
+#include <atomic>
+
 #include <cstddef>
 
 #include <cstdint>
@@ -96,6 +100,15 @@ struct IteratedOptions {
  /// the most phases run, the repetitions included (0: no limit)
  std::size_t max_phases = 0;
 
+ /// the seconds of all the phases together (0: no limit): each phase runs
+ /// with at most the time left, and none starts once it is out [see
+ /// SearchOptions::time_limit]
+ double time_limit = 0;
+
+ /// the cost of a path known before the first phase, which bounds the
+ /// phases with pass_bound as the incumbent does (infinite: none)
+ double bound = std::numeric_limits< double >::infinity();
+
  };  // end( struct( IteratedOptions ) )
  //! [best-first-sig-iterated-options]
 
@@ -105,9 +118,11 @@ struct IteratedOptions {
 /// a sequence of greedy or weighted searches, each bounded by the best path
 /// found before it
 /** solve() returns the best path, with the counters summed over the
- * phases, and the status of a phase that hits its node limit if no path
- * was found; phases() gives the cost and the counters of each phase run
- * (a cost of infinite_cost() for a phase that found no path). */
+ * phases, and the status of the last phase that hits its node limit or
+ * its time limit if no path was found; the time limit of all the phases,
+ * or the flag of set_stop(), ends the sequence. phases() gives the cost
+ * and the counters of each phase run (a cost of infinite_cost() for a
+ * phase that found no path). */
 
 template< Domain D >
 class IteratedSearch {
@@ -138,6 +153,16 @@ class IteratedSearch {
    throw( std::invalid_argument( "IteratedSearch: no phase" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the phase that runs ends with
+ /// Status::time_limit and no other starts [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// runs the phases, returning the best Solution
 
@@ -147,9 +172,11 @@ class IteratedSearch {
   SolutionT best;
   SearchStats total;
   HeuristicCache< D > cache( f_domain );
-  double bound = std::numeric_limits< double >::infinity();
+  double bound = f_options.bound;
   const std::size_t np = f_options.phases.size();
   bool limit = false;
+  Status lim = Status::node_limit;        // the last limit reached
+  const double tl = f_options.time_limit;
   for( std::size_t i = 0 ; ; ) {
    if( f_options.max_phases && ( v_phases.size() >= f_options.max_phases ) )
     break;
@@ -158,21 +185,41 @@ class IteratedSearch {
     o.bound = bound;
     o.prune_by_f = f_options.prune_by_f;
     }
+   if( tl > 0 ) {                        // the time left, if any
+    const double left = tl - clock.seconds();
+    if( left <= 0 ) {
+     limit = true;
+     lim = Status::time_limit;
+     break;
+     }
+    o.time_limit = o.time_limit > 0 ? std::min( o.time_limit , left )
+                                     : left;
+    }
    GreedySearch< D > s( f_domain , o );
    if( f_options.share_cache )
     s.set_cache( &cache );
+   s.set_stop( f_stop );
    SolutionT x = s.solve();
-   add( total , x.stats );
+   add_counters( total , x.stats );
    v_phases.push_back( Phase{ x.solved() ? x.cost : infinite_cost< Cost >() ,
                               x.stats } );
-   limit = limit || ( x.status == Status::node_limit );
+   if( detail::at_limit( x.status ) ) {
+    limit = true;
+    lim = x.status;
+    }
+   const bool stopped = f_stop && f_stop->load( std::memory_order_relaxed );
    const bool better = x.solved() &&
                        ( ( ! best.solved() ) || ( x.cost < best.cost ) );
    if( better ) {
     bound = double( x.cost );
     best = std::move( x );
     }
-   else
+   if( stopped ) {
+    limit = true;
+    lim = Status::time_limit;
+    break;
+    }
+   if( ! better )
     if( best.solved() && ! f_options.continue_on_fail )
      break;
    if( i + 1 < np )
@@ -182,7 +229,7 @@ class IteratedSearch {
      break;
    }
   if( ( ! best.solved() ) && limit )
-   best.status = Status::node_limit;
+   best.status = lim;
   best.stats = total;
   if( f_options.share_cache )
    best.stats.evaluated = cache.misses();
@@ -203,19 +250,10 @@ class IteratedSearch {
 
  private:
 
- /// adds the counters of s to t
- static void add( SearchStats & t , const SearchStats & s ) {
-  t.expanded += s.expanded;
-  t.reexpanded += s.reexpanded;
-  t.generated += s.generated;
-  t.duplicates += s.duplicates;
-  t.stored += s.stored;
-  t.evaluated += s.evaluated;
-  }
-
  const D & f_domain;                                 ///< the Domain
  IteratedOptions f_options;                          ///< the options
  std::vector< Phase > v_phases;                      ///< the phases run
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IteratedSearch ) )
 

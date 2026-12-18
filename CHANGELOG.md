@@ -14,13 +14,741 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mode: the concepts with their refinements, the searches by family with
   the concepts they require (and the policies and the engine they
   instantiate, where there is one), and the events of the models with
-  their effects and the incremental searches that observe them; pages.py
-  calls it, the page Class taxonomy of the documentation shows the three
-  graphs, the README their overview (docs/images/taxonomy.svg), and the
-  workflow Docs fails if the overview committed differs from the one drawn
-  again; the API reference puts IncrementalBranchAndBound.h and
+  their effects and the incremental searches that observe them (a search
+  of one type of model from that type, a search of steps, such as
+  PortfolioSearch, from the concepts of the templates that build them);
+  pages.py calls it, the page Class taxonomy of the documentation shows
+  the three graphs, the README their overview (docs/images/taxonomy.svg),
+  and the workflow Docs fails if the overview committed differs from the
+  one drawn again; the API reference puts IncrementalBranchAndBound.h and
   BBModifications.h in the group of the incremental searches of bnb, and
   section 1.5 of the manual links the page
+- diversify() (CostPartitioning.h), the diverse orders of the saturated
+  cost partitionings of the abstractions of a store, already built, under
+  a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
+  drawn, the greedy order at its abstract states improved by
+  hill_climb_order(), whose neighbours swap two positions, the first
+  better one taken and the costs left by the positions before the swap
+  carried along the scan; the first order is that of the initial state,
+  then the order of each further state is added only if it raises the
+  value of the store at one of the samples (DiverseOrders), drawn once by
+  a callable from the value of the first order (e.g., random_walk_state()).
+  DiverseOrdersOptions bounds the samples (1000), the orders kept, the
+  candidates (100), the seconds, the bytes of the tables and each climb,
+  with no time limit by default, so that a seed gives the same orders;
+  DiverseOrdersReport counts the orders tried and kept, the neighbours,
+  the bytes and the seconds. The test diverse-orders checks the climb
+  against the greedy order and the best of the 6 orders of the 8-puzzle
+  3-3-2, the seeds, the budgets, the admissibility and the consistency on
+  all its states, the 15-puzzle on the 100 instances of Korf and three
+  abstractions of Rubik's cube on the cubes within 4 moves
+
+- interesting_patterns() (CostPartitioning.h), the interesting patterns of
+  a FactoredDomain of Pommerening, Röger and Helmert (IJCAI 2013), given
+  its causal graph and its goal variables as arguments: the goal variables,
+  then each pattern extended by a variable that an arc links to it, kept
+  if within PatternOptions::max_states abstract states (2^20 by default)
+  and max_total in all (2^24), weakly connected and with each variable
+  reaching a goal variable of the pattern by precondition arcs, up to
+  max_size variables (2); causal_graph() gives the precondition and effect
+  arcs of the operators (CausalGraph), and an overload takes them and the
+  goal from the domain. The test patterns checks a small task, the caps,
+  and the 28 SAS+ tasks of the data against a reference written apart
+
+- random_walk_state() (CostPartitioning.h), the state at the end of a
+  random walk from an initial state over the successors that a callable
+  lists, or over those of a Domain, each step to a successor drawn
+  uniformly, the length drawn from the binomial distribution of mean
+  walk_length( h0 , mean_cost ) = ceil( h0 / mean cost ) as in Haslum et
+  al. (AAAI 2007); a state with no successor, or a dead end by a given
+  predicate, sends the walk back to the initial state. The draws read the
+  words of a 64-bit generator, so that a seed gives the same walks on every
+  platform; they are the sample states of the diverse orders. The test
+  random-walk checks the lengths, the seeds and the returns on a chain and
+  the walks on the 8-puzzle
+
+- SearchOptions::batch_heuristic, false by default: AStar and HDAStar on a
+  BatchHeuristicDomain compute the heuristic of the new successors of an
+  expansion in one call of heuristic_batch(). AStar looks the successors up
+  in CLOSED first and evaluates the states not found, each once and
+  without those cut by their g alone in BoundMode::prove; HDAStar does so
+  on a DeferredDomain for each inbox and for the successors that a worker
+  keeps, and on another Domain for the successors of an expansion before
+  it sends them. With the same values of the heuristic, the expansions,
+  the path and the counters are those without the option (for HDAStar,
+  with one worker); the lazy A* ignores it. On a DeadEndDomain,
+  heuristic_batch() gives infinite_cost() for a dead end, and
+  DeadEndPruningDomain forwards heuristic_batch(), infinite on a dead end
+  of its store, so that BatchAStar now uses it on such a wrapper of a
+  BatchHeuristicDomain. The test batch-children checks one call per
+  expansion with its new successors, and the counters against the
+  per-child evaluation for AStar (also in the proving mode, with the
+  exhaustive termination and with dead ends) and HDAStar on 1 and 4
+  threads
+
+- ObjectBlocks (ObjectBlocks.h), the exact canonical state of a state under
+  the exchanges of interchangeable objects: an ObjectBlock holds the rows of
+  variables of its objects and the reference variables whose values name
+  them, and when the blocks form a forest (one reference variable per row
+  at most, no cycle among the blocks) canonical() sorts the objects by the
+  canonical form of trees of Aho, Hopcroft and Ullman, bottom-up, and
+  gives the permutation of each block. PlanningOptions::blocks makes the
+  states of Planning canonical under them, with or without the generators,
+  which then descend from the canonical state of the blocks and are dropped
+  if they lie in their group; the constructor checks each exchange of two
+  adjacent objects by is_symmetry(), and plan() composes the permutations.
+  find_object_blocks() finds the blocks of a task from the names of its
+  values. AStarBench takes --sym blocks and --sym all; with --sym off and
+  on the counters do not change. The test planning-blocks checks the
+  exactness on all the states of gripper-01, the orbit space search on
+  gripper-01 to gripper-04 and on a task like childsnack, and the
+  refusals, and planning-thread HDA* on the orbits of the blocks
+
+- SearchOptions::time_limit, the seconds after which a search stops with
+  the new Status::time_limit (0, the default, for no limit), and
+  set_stop( const std::atomic< bool > * ) on every search, a flag by which
+  another thread stops it with the same status, as BBOptions::time_limit
+  and BranchAndBoundSearch::set_stop() for the branch-and-bound. The
+  searches test their limits through detail::SearchBudget, which takes the
+  place of the tests of the node limit written in each search, reads the
+  clock and the flag once every 256 tests (in each worker of a parallel
+  search) and with no time limit and no flag is the test of the node limit
+  alone, so that the counters do not change. MOSearchOptions takes
+  time_limit as well. PortfolioStep::seconds bounds the time of a step,
+  the new last argument of the constructor of PortfolioSearch that of all
+  the steps, and a step that ends at its time limit is followed by the next
+  one as one that ends at its node limit; IteratedOptions::time_limit bounds
+  the phases of an IteratedSearch together. The test time-limit checks
+  every scheme of AStarScheme, the greedy, IDA* and bidirectional searches,
+  the iterated search and the portfolio on a grid that none can finish in
+  0.05 s, the stop flag set by another thread, and the counters with no
+  limit reached
+
+- PortfolioSearch (PortfolioSearch.h), a list of PortfolioStep, each a
+  search of a view of the same graph given the cost U of the best path
+  found by the steps before it: greedy_step() of a GreedySearch, whose
+  bound is lowered to U, iterated_step() of an IteratedSearch, and
+  scheme_step() of a scheme of AStarScheme in BoundMode::prove with
+  upper_bound lowered to U, optimal with the weight 1. solve() keeps the
+  cheapest path and stops at the first step that proves it optimal (by
+  Status::bound_optimal, or an optimal step that returns a path or
+  unsolvable), summing the counters, and outcomes() gives the status, the
+  cost and the counters of each step. IteratedOptions::bound gives an
+  IteratedSearch the cost of a path known before its first phase
+  (infinite by default), and add_counters() sums the counters of the
+  searches of IteratedSearch and PortfolioSearch. The test portfolio
+  checks GBFS and weighted A* followed by astar, batch, hda and farm, a
+  deferred view, an iterated step, a known U, the node limit and the
+  refusals
+
+- ExactCheapHeuristicDomain, a Domain whose cheap_estimate( s ) gives the
+  cheap heuristic in a CheapEstimate with a flag exact, true when the value
+  is heuristic_or_dead( s ) itself; the lazy A* of AStar and HDAStar
+  (SearchOptions::lazy_heuristic) then stores the state with that value
+  and does not compute its heuristic at the selection. The free function
+  cheap_estimate() gives cheap_heuristic() not exact for the other Domains,
+  which are unchanged, and DeadEndPruningDomain forwards the member, exact
+  and infinite on a dead end of its store. The test exact-cheap checks
+  that no exact state is evaluated, the expansions of A* and HDA* and the
+  forwarding
+
+- SearchOptions::bound_mode, BoundMode::enumerate by default (the
+  exhaustive termination of upper_bound, as before) or BoundMode::prove,
+  in which upper_bound U is the cost of a path that the caller holds:
+  AStar, BatchAStar, HDAStar and FarmAStar prune every node of
+  g + h >= U (with real costs, of g + h >= U less the slack of
+  cost_tolerance), the successors of g >= U before they are looked up in
+  CLOSED and, on a DeferredDomain, before their heuristic is computed, and
+  return either an optimal path cheaper than U or the new status
+  Status::bound_optimal, with no path and the cost U; if h( s0 ) >= U
+  nothing is expanded. The tie gaps are refused in this mode, AStar takes
+  a weight above 1 but not the duplicate dropping, and the other three
+  take the weight 1 only. AStarFeature::prove marks the schemes astar,
+  batch, hda, farm and kbfs, and the others refuse the mode. The test
+  bound-prove checks every scheme on grids of integer and real costs
+  against Dijkstra's algorithm, and astar-scheme the new feature
+
+- BasicParallelBBOptions::adaptive_granularity (false by default) and
+  adaptive_task_ms (10 by default, taken in [0.01 , 10^4]): each worker of
+  the budget skeleton sets its budget, and each worker of the
+  depth-bounded one its spawn depth, from the time of an evaluation that
+  it measures by BBGrain, with a clock read after its first evaluation,
+  after 8 more and then every 64, so that a task takes about
+  adaptive_task_ms; the counts then depend on the timing, and the other
+  searches, the deterministic one included, ignore the option.
+  BBStats::grain holds the largest last budget, or spawn depth. The test
+  bb-grain checks that without the option nothing changes and that with
+  it the grain moves toward the target on trees of slow and of fast nodes
+
+- BasicParallelBBOptions::share_deterministic (false by default), with
+  which the deterministic search calls share( n ) at its hand-offs: before
+  each round, each worker shares the nodes that it produced and that go to
+  another worker, and the evaluations wait at a second barrier; the
+  outcome is then the same at each run with the same workers and round,
+  but it may depend on them, while the default keeps it independent of the
+  workers. BBQueue keeps, if given, the worker that pushed each node, which
+  pop() gives back. The test bb-share checks that the calls are made only
+  by the producers of the nodes that go to other workers, and that 10 runs
+  are the same
+
+- the Executor of parallel_branch_and_bound() runs also the racers of a
+  race, which racing_branch_and_bound() takes as its last argument, and
+  IncrementalBranchAndBound passes the Executor of set_executor() to its
+  searches, so that its repairs, races and searches share one set of
+  threads; an Executor with fewer threads than the workers of the scheme
+  or than the settings of the race is refused with std::invalid_argument
+  before any search starts, and without one nothing changes.
+  BranchAndBoundBench with --executor once builds its Executor with as
+  many threads as the settings of --race, if more. The test bb-executor
+  lends one Executor to 100 searches and races and to 100 incremental
+  solves, and checks them against searches on threads of their own
+
+- the flag error and the code error_code of BasicEvaluation, by which an
+  evaluation fails without an exception: every B&B search (the sequential
+  one, the named schemes, the farm, the race, the checkpoints, the
+  incremental search, MPI and the MPI hubs) stops as for an exception,
+  each worker reading the stop before its next node, and returns the
+  incumbent with the new status aborted of BBStatus, the first failure in
+  BBSolution::error (a BBError with the node, its depth, the code and the
+  worker or rank) and bound_proven() false; the first failure is that of
+  the first node of the round in the deterministic search and that of the
+  least rank over MPI, sent to every process. The tests bb-abort and
+  bb-abort-mpi check the status, the failure, the end and that the search
+  stops early, with 1 and 4 workers
+
+- share( n ) of the evaluator of a B&B, optional, which the parallel
+  searches call just before they put an open node where another worker
+  may take it, so that an evaluator whose state is expensive to rebuild
+  attaches to the node what the receiver needs: the shared queue, the
+  distributed queues, the MultiQueue and the farm on each child that may
+  go to another worker, the affinity on each node moved to the pool (with
+  lazy children the parent that goes with it), the depth-bounded and the
+  ordered skeletons on each task, the SelfSplit on each node of the split
+  that goes to a worker other than 0; never with one worker, nor in the
+  sequential, the deterministic and the MPI searches. The option
+  share_depth of BasicParallelBBOptions (0, i.e., no call, by default)
+  shares the frames above that depth in the stack stealing and the budget
+  skeletons, and the nodes above it pushed by the work stealing, whose
+  steals come later. The tests bb-share and bb-share-mpi check the calls
+  and that every node evaluated by a worker other than its producer finds
+  an attachment
+
+- OrderedOpenList, a heap of the entries ordered by f, then by the larger
+  g, then by the smaller key of an order of the states, given at each push,
+  and order_t< D > for the keys of an OrderedDomain: on an OrderedDomain
+  the OPEN lists by default of AStar (astar_open_t, rounded by
+  QuantizedOpenList for real costs) and of BatchAStar (batch_open_t), and
+  the automatic one of astar(), break the ties of f and g by order(), so
+  that the expansions no longer follow the order of the successors; a
+  Domain without order() keeps its lists, nodes and counts. The test
+  exhaustive checks it on a fan of successors of the same f and g
+
+- set_options() of AStar, BatchAStar and AStarSchemeSearch, which change
+  the options of the next searches (e.g., the upper bound and the tie gaps
+  of the exhaustive termination) on the structures kept by search(),
+  checked as the constructors check them, with the same
+  std::invalid_argument and the object left as it was if they fail;
+  AStarSchemeSearch builds the Executor of batch again when the threads
+  change. The test search-reuse checks that a reused object with changing
+  options gives the searches of new objects
+
+- SearchOptions::cost_tolerance, the relative tolerance of the
+  comparisons of real costs, which was the constant real_cost_tolerance
+  (10^-9, still its default, so that the searches are the same): the
+  searches pass it to cheaper(), which takes it as a third argument, and to
+  cost_slack(), through Weight, UnitWeight and TieGapLimit, which keep it,
+  so that a caller who needs a path cheaper by less than 10^-9 to win gives
+  0; Weight and TieGapLimit refuse a negative or NaN tolerance with
+  std::invalid_argument. The test exhaustive checks that with 0 a path
+  cheaper by 10^-10 wins in AStar, BatchAStar, HDAStar and the farm
+
+- SearchOptions::goal_at_generation in the exhaustive termination of
+  BatchAStar, HDAStar and FarmAStar, which lower z, and hence L and the
+  budgets, when they generate a goal within L instead of when they select
+  one: BatchAStar in the order of the batch, so that its search stays the
+  same for every number of threads; HDAStar by a compare and swap of the
+  shared incumbent that never raises it, in the worker that generates the
+  goal (in its owner on a DeferredDomain); the asynchronous farm by an
+  atomic z shared with the workers, which also take the budgets of their
+  task down to the L they read, and the rounds of KBFS on the master, in
+  the order of the tasks, so that each round stays the same search at
+  every run. The goal is still recorded when it is selected, compared with
+  the g of the goal recorded before. The feature generation of
+  AStarFeature marks the schemes that take it (astar, batch, hda, farm,
+  kbfs); Proposition 2.39 of the manual covers the goals generated, and
+  the test exhaustive checks the budgets on a DAG whose goal is reached
+  first by an expensive path
+
+- AStarScheme.h, the choice of an optimal best-first search of a Domain by
+  its name, the twin of BranchAndBoundScheme.h: the enumeration AStarScheme
+  (astar, batch, hda, farm, kbfs, spastar, mqastar, multiastar, safepbnf,
+  psdd, bfpsdd, pase, epase), astar_scheme_names, astar_scheme_name() and
+  astar_scheme(), which throws std::invalid_argument with the list of the
+  names for an unknown one; the enumeration AStarFeature (ordered,
+  exhaustive, budget, dominance, worker, executor, reusable) and the
+  constexpr astar_scheme_supports( s , f ), whose table the new test case
+  astar-scheme checks against what the searches do, and
+  astar_scheme_runs_on< D >( s ) for the schemes that need an NBlockDomain,
+  a PairwiseDomain or an EdgeDomain; run_astar_scheme( s , domain , options
+  , ex ), whose threads count the caller, and AStarSchemeSearch, which keeps
+  one AStar or BatchAStar for the reusable schemes and calls their
+  search(). Both throw std::invalid_argument, naming the scheme and the
+  feature, when the options ask for the exhaustive termination, or an
+  Executor is given, to a scheme that does not take it. Section 2.16 of the
+  manual lists the schemes, the table and the searches left out, with the
+  reason.
+
+- The exhaustive termination (SearchOptions::tie_gap_abs, tie_gap_rel and
+  upper_bound, Status::bound_held), the budget of a BudgetDomain and the
+  goal of the smaller order among those of the same g on an OrderedDomain
+  in HDAStar, each worker computing L again from the incumbent it reads;
+  and in FarmAStar, asynchronous and by the rounds of KBFS, together with
+  the canonical parent on the master, the index of the worker and the
+  budget sent with each node. The defaults give the searches as they were.
+  Proposition 2.39 of the manual proves the termination of both on any
+  number of workers, and Corollary 2.40 that their exhaustive search
+  returns the canonical path whatever the schedule; the rounds of KBFS stay
+  the same search at each run.
+
+- MQAStar, PSDD and BFPSDD pass the index of their worker to a
+  WorkerDomain.
+
+- AStar::search() and BatchAStar::search(): the search of solve(), with the
+  same Solution and counters, on structures that the object keeps from one
+  call to the next (CLOSED, the arena of the nodes, OPEN and the buffers of
+  the successors), emptied with their memory by reset(), and set_domain(),
+  the Domain of the next searches, of the same type; BatchAStar keeps the
+  Executor set. A search of a few expansions repeated many times no longer
+  allocates its structures, nor zeroes the 1024 slots of CLOSED: on a chain
+  of k expansions, callgrind counts about 3.1k instructions per search
+  instead of 13.9k for astar() with k = 1, and 7.7k instead of 18.8k with
+  k = 4, most of the rest being the Solution. The test case search-reuse
+  checks it against new objects; sections 2.3, 3.6, 3.7 and 6.7 of the
+  manual describe it.
+
+- The clear() of the OPEN lists, which keeps the memory of the queue, and of
+  NodePool, which keeps its chunks, and the reset() of NodeTable and
+  IndexNodeTable: from their first reset() on, the tables of ADS record the
+  hashes of the nodes they insert while they are at most a sixteenth of
+  their slots, and empty only those slots by the PointerTable::clear(
+  hashes ) of ADS, which PBEFS_ADS_COMMIT now pins; a table that has grown is
+  built again with its first slots, so that bytes_closed is that of a new
+  table.
+
+- The exhaustive termination of AStar and BatchAStar, for the graphs whose
+  expansions are expensive: SearchOptions::tie_gap_abs, tie_gap_rel and
+  upper_bound (0, 0 and infinity, the search as it was), with B the least of
+  the upper bound U and of the best goal found so far and the tolerance
+  tie_gap_abs + tie_gap_rel |B|, expand every node of f within B plus the
+  tolerance, drop only the nodes beyond it (TieGapLimit), and return a path
+  only if it is cheaper than U, ending otherwise with the new
+  Status::bound_held and the lower bound proven. Proposition 2.36 of the
+  manual proves the answers, in the new section 2.16 (the benchmark, the
+  notes and the exercises of chapter 2 are now 2.17 to 2.19).
+
+- The concepts OrderedDomain (order( s ), the parent of the smaller order
+  among those of the same g, also on the owner in HDAStar, so that the
+  exhaustive search returns the canonical path whatever the order of the
+  expansions, Corollary 2.37), DominatingDomain (dominators( s , out ), a
+  state dropped at its selection when a candidate is stored with g not
+  larger, counted in SearchStats::dominated, Proposition 2.38), BudgetDomain,
+  WorkerDomain and WorkerBudgetDomain (the variants of for_each_successor()
+  that take a SuccessorBudget on c + h, i.e., on f - g( s ), and the
+  WorkerIndex of the worker), and the overloads of for_each_child() that call
+  them. AStar passes the worker 0 and the budget, BatchAStar and HDAStar the
+  index of their worker, and SafePBNF, SPAStar, TDS, PASE and the parallel
+  GBFS pass theirs.
+
+- BatchAStar runs the expansions of a batch on an ADS Executor of the caller
+  (set_executor(), or the last argument of batch_astar()), the caller among
+  the p threads, and merges the successors in the order of the batch, a node
+  changed by an earlier one of the same batch being generated again: the path,
+  z and the counters are those of the sequential search for every p, and one
+  executor serves any number of searches. The new case exhaustive of the
+  tester checks the five additions on a layered graph of many optimal paths.
+
+- DeadEndPruningDomain< D > forwards operator_type, pruning(),
+  applicable_operators(), for_each_successor_of() and stored_cost_type of D,
+  and consistent_heuristic(): on a PruningDomain such as the planning domain
+  with the stubborn sets, the searches apply the pruning of D (asked on D,
+  its switch-off counting each state once) and drop the dead ends of the store
+  among the successors kept, on the path of the operators as on the plain
+  one, and the nodes of the wrapper are those of D; heuristic_or_dead() is
+  also infinite on a dead end that D proves. If D is a DeferredDomain, so is
+  the wrapper (and only then), with for_each_successor_state() in both forms
+  and cheap_heuristic(): the successors come without their h, those that the
+  store proves dead ends dropped at the generation by its bits alone (also
+  among those of the operators kept by the pruning), so that the h of D is
+  computed only where the search asks for it, at the selection with the lazy
+  A*. Proposition 5.32 of the manual
+  proves that a strongly safe pruning stays exact with the dead ends dropped.
+  The cases planning (stubborn sets and dead ends on a task with traps: the
+  optimal cost, the expansions with both not above those with either, also
+  with the lazy A* and a heuristic that counts its calls, called only at the
+  selection) and
+  cartesian (the node of the wrapper is that of D) check it, and AStarBench
+  --deadends 1 runs A* of planning on it, with the dead ends of a Cartesian
+  abstraction.
+
+- The successor pruning, generic over the Domain: the concepts PruningDomain
+  (operator_type, the operators of the domain's own type; pruning(), a pointer
+  to the pruning object or nullptr; applicable_operators( s , v ), the
+  operators applicable in s; and the successors by the operators ops alone, by
+  for_each_successor_of( s , op , ops , f ) or, without the codes of the
+  operators, for_each_successor_of( s , ops , f )) and SuccessorPruning
+  (select( d , s , app , out ), which fills out with the operators to expand or
+  returns false for all, and stats()), the view ApplicableOperators, which
+  generates the applicable operators at the first get() only, so that a pruning
+  that needs them and the search share one generation per expansion, the
+  counters PruningStats and the switch-off PruningSwitchOff, held by the
+  pruning object, with a strict mode (given up when the share pruned is below
+  min_pruned, not when equal) and the states with no applicable operator left
+  out of its count; for_each_child(), for_each_deferred_child() and the new
+  for_each_expanded_successor() ask the pruning at each expansion, at no cost
+  on another domain, so that every search that expands through them uses it,
+  and the new for_each_unpruned_child() gives the forward side of the
+  bidirectional searches all the edges; the wrappers of PSDD and of the
+  randomized MultiAStar, the sampling of the automatic distributions, the
+  lookahead of the real-time searches and IDA* on a domain without operators
+  expand through them as well. Section 1.5 of the manual states the contract (a
+  strongly safe pruning, which depends on the state alone) and the searches it
+  is sound with, the orbit space search included (Theorem 1 of Wehrle et al.,
+  IJCAI 2015); the case pruning-search checks it on a toy domain of independent
+  flags, with 16-bit operators and no codes (n expansions instead of 2^n - 1,
+  one generation of the applicable operators per expansion, A*, IDA* and HDA*,
+  the switch-off, strict or not, and a state with no applicable operator).
+- CartesianAbstraction.h: CartesianAbstraction< D >, the Cartesian
+  abstraction of any FactoredDomain refined by counterexamples towards a
+  CartesianGoal (a partial assignment, or a Cartesian set with disjunctions
+  of values of one variable) under given costs, cp_infinity for an operator
+  not used, from the initial state of D or from a CartesianSet of initial
+  states (a single state by CartesianSet::of_state), with init_distance(),
+  the trace following the Cartesian set of the states reached and no
+  abstract state pruned; within CartesianLimits on the abstract states,
+  the transitions, the bytes and the seconds; its distances, dead ends, saturated costs and
+  map (CartesianMap over a shared CartesianHierarchy), and its export as an
+  ExplicitAbstraction or a LabelledTransitions for CostPartitionStore and
+  saturated_partition(); additive_cartesian() and goal_fact_goals(), the
+  abstractions of several goals, or of several CartesianSubtask (a goal
+  and its initial states), under saturated cost partitioning; the case
+  cartesian of the tester, on a toy domain against the distances of all its
+  states and on the whole 8-puzzle through TileFactoredView; section 5.17
+  of the manual.
+- DeadEndStore.h: DeadEndStore< State >, the dead ends that any heuristic
+  publishes as a map and the abstract states that reach no goal, appended
+  while searches read it; dead_ends() of a LabelledSpace and of a table of
+  a cost partitioning; DeadEndPruningDomain< D >, which does not generate
+  the states the store proves dead ends; section 5.17 of the manual.
+- SearchStats::by_bound, one BoundStats per iteration (its bound, its
+  expansions and generations, and in a parallel search the expansions and
+  the units of each worker), filled by IDAStar at each bound and by
+  ParallelIDAStar at each barrier; with the rule depth and no unit bounds
+  the barrier replays the tree of the frontier, so that every iteration
+  ended without a goal has the counts of IDA*, and PIDAOptions::exact_counts
+  (with deterministic) makes the last one those of IDA* up to its goal.
+  PIDAOptions::order (UnitOrder: lpt, or index, the default with
+  deterministic), PIDAOptions::max_bound and PIDAOptions::bpmx;
+  IDAOptions::bpmx, the bidirectional pathmax of Felner et al.
+- PDBBench --algo pida on the tiles and on the cube, with --frontier, --rule,
+  --schedule, --unit-order, --unit-bounds, --det, --exact and --bpmx; the
+  mode iter on the tiles, and with pida on the cube one run up to --bound
+  with a line per iteration giving its units and the load balance.
+- ParallelParams::stickiness, the operations for which a worker of the
+  searches on the MultiQueue of ADS (MQAStar, MultiQueueBranchAndBound and
+  the pool of AffinityBranchAndBound) keeps the two queues it drew, 1 by
+  default as before, and ParallelParams::pending_batch, the decrements of
+  their shared counter of the pending nodes that a worker gathers before it
+  applies them (PendingShare: an increase is applied at once, net of what
+  the worker keeps back, and the worker applies its decrements before it
+  reads the counter, which is thus never below the true count), 1 by default
+  as before; the options --stickiness and --pending of AStarBench and of
+  BranchAndBoundBench; the checks of mqa-*, bb-affinity-*; sections 8.6 and
+  13.8 of the manual; the reference [231] (Williams, Sanders and Dementiev,
+  ESA 2021).
+- BasicParallelBBOptions::steal_group: the thieves of StealingBranchAndBound
+  try first the other workers of their group of steal_group consecutive
+  indices (a socket, with PBEFS_PIN), g - 1 attempts in the group for one
+  among all, through the hook choose( i ) of the frontier; 0 by default,
+  i.e., the victims drawn among all as before; the option --steal-group of
+  BranchAndBoundBench; the checks of bb-affinity-*; section 13.9 of the
+  manual.
+- The executor of parallel_branch_and_bound() (its last argument, nullptr
+  by default), lent to the search of the scheme; the option --executor once
+  of AStarBench and BranchAndBoundBench, which start the threads of
+  --threads once, before the first run, lend them to every parallel search
+  of shared memory by set_executor(), and print the seconds of that start on
+  stderr (start,<runtime>,<threads>,<seconds>), so that the column seconds
+  no longer holds it (--executor search, the default, keeps a pool per
+  search); the checks of bb-affinity-* and mqa-*; sections 13.10 and 13.21
+  of the manual, the README.
+- The blocks of runs of the campaign of tools/bench/sota, selected by
+  campaign.py --blocks (all by default, none in the dry run unless named,
+  none giving the plan of before): Safe PBNF of PBeFS with the nblocks of
+  pbnf on the grids (nblocks); Safe PBNF of both codes and the B&B work
+  stealing on 1 core (single); the strong scaling on instances of 30 s or
+  more on one core, slowed knapsacks and the flowshops ta008, ta010, ta020
+  for the B&B, the 24-puzzle 3 for HDA* (hard); SPA*, MQA*, PSDD, the farm,
+  the OpenMP and FastFlow runtimes, HDA* with batches of 16 and 256, PA*SE
+  on slowed expansions, ePA*SE and GePA*SE on nav2d, the MultiQueue B&B
+  (algos); the parallel IDA* on 1 to 32 cores of the cube and A*+IDA* of
+  Bu and Korf (pida); IDA* on the cubes 1 and 2 with the 8-edge tables
+  stored mod 3 by PDBBench (rubik8); A* with LM-cut against Fast Downward
+  on data/planning (lmcut); the placements split, interleave, nopin and
+  smt at fixed cores and perf stat at the most cores (placement); the peak
+  memory of A* against search on Korf 100, of kind rss (rss); the estimate
+  of the hours of each block; Fast Downward in refs.txt, fetched and built
+  by fetch.sh only when named and run as an external binary; campaign.py
+  run --skip-counts, which leaves the runs of counts and of memory to
+  campaign.py counts on another machine.
+- experiments/hdlpa, the runs of the paper on HD-LPA*: the plans as
+  launched, the runners, the outputs (counts only) and the scripts of its
+  tables, with a README giving, table by table, the build and how the table
+  is made; the section on the benchmarks of the README points to it.
+- QuantizedOpenList< Base , Bits >, an OPEN list whose real keys are rounded
+  to the multiples of 2^-Bits (24 by default) with g kept exact, so that the
+  values of f equal but for the rounding of their sums are ties broken by the
+  larger g; open_key(), the incumbent on the scale of the keys;
+  astar_open_t; OpenKind::heap_qkey and the option --open qkey of
+  AStarBench; the checks of the cases open and grid; section 3.5 of the
+  manual. The rows astar-exact and astar-gengoal of the Moving AI maps in
+  tools/bench/sota/campaign.py
+- CodedKernelOptions, the variants of phase 1 of coded_kernel(), all off
+  by default: the projections of the change vectors on the components of
+  the features as candidates (groups), the boxes of the paths of
+  consecutive features extended beyond the sample, of the side chosen on
+  its frontier (ordinal), the collision probability of the frontier in the
+  value (frontier), the steps past a local minimum with the best subspace
+  kept (beyond) and a local search that removes or swaps the vectors added
+  (local); FeatureGraph::component() and num_components(); the names CZG,
+  CZO and CZT of make_distribution() and of --dist of AStarBench (not
+  among those of auto_distribution()); CodedKernel::paths, block,
+  start_value and value; the checks of the case distributions on an
+  alignment and on a grid; the end of section 10.8 of the manual.
+- BasicBBOptions::lazy_children (off by default, ignored with
+  BasicBBOptions::dominance): the sequential search takes the children of a
+  LazyBBEvaluator one at a time, keeping in its queue only the next child of
+  each node branched, with the node and its cursor, pushed in the place
+  among the ties that the eager search gives it (BBQueue::reserve() and the
+  argument seq of BBQueue::push()), so that it evaluates the same nodes;
+  with prune_level the children after one pruned when generated are never
+  built. On the ten graphs of the DIMACS challenge of the benchmark, the
+  best-first search with prune_level then builds 7 to 96 times fewer
+  children and keeps 17 to 280 times fewer open nodes (on brock200_1, 1174297
+  and 391377 instead of 14814784 and 9608542, for the same 391545 nodes
+  evaluated); detail::bb_offer(), the test of a child shared by PROCESS and
+  the lazy search; the option --lazy of BranchAndBoundBench; the checks of
+  bb-domains; section 13.14 of the manual
+- BasicBBOptions::lazy_children in SharedBranchAndBound,
+  StealingBranchAndBound and AffinityBranchAndBound (with the exceptions of
+  the sequential search, and the selection by locality in the shared queue):
+  a queue holds, for each node branched, only its next child that survives,
+  with the node and its cursor, and the worker that extracts the child
+  takes the next one from the cursor; a steal moves about half of the
+  children of the victim, each with the cursor on its siblings, and the
+  affinity hands a child to the pool with its cursor, so that the frontier,
+  the steal and the termination do not change. A node also takes from its
+  cursor, ahead of time, the next child that survives, and it is kept only
+  if there is one; otherwise the child is pushed alone and the node and its
+  cursor are dropped. With 1 worker the three searches evaluate the nodes
+  of the sequential search (the affinity up to its ties). On brock200_1 the
+  peak resident memory falls from 3.2-3.7 GB to 0.47-0.59 GB with 1 to 16
+  workers, and to 0.16-0.22 GB in the work stealing with 4 and 16, the
+  nodes evaluated staying in the same range; on p_hat500-3, where about one
+  child of a node survives, it falls from 0.26-0.84 GB to 0.17-0.25 GB.
+  detail::bb_lazy(), bb_lazy_scan(), bb_lazy_next(), bb_lazy_emit(),
+  bb_lazy_drop() and bb_lazy_process(), shared by the four searches; the
+  option --time of BranchAndBoundBench (the time limit); the checks of
+  bb-domains; section 13.14 of the manual
+- DominatingBranchAndBound, the optional dominance of a problem of the
+  branch-and-bound (dominance_key( n ), dominates( a , b ) and optionally
+  dominance_state( n )), and BasicBBOptions::dominance (off by default), by
+  which the sequential search keeps the states of the nodes it pushes and
+  discards a child dominated by one of them and an open node strictly
+  dominated by one of them, counted in BBStats::dominated, with the proof
+  that it stays exact; the dominance of BasicKnapsack (the same items
+  fixed, a weight not larger and a profit not smaller, compared among the
+  nodes of equal weight), as in the algorithm of Pisinger (1997); the
+  option --dominance of BranchAndBoundBench, whose column duplicates counts
+  the nodes discarded; the case bb-dominance of the tester; section 13.25
+  of the manual and the references [221] and [222].
+- OffsetOpenList< Base >, an OPEN list of integer keys stored less an
+  offset, lowered with the order of the pops kept, and nblock_open_t< D >,
+  the default OPEN list of the nblocks of SafePBNF, PSDD, BFPSDD, IDPSDD
+  and DynamicBoundedPSDD: a bucket queue of an nblock holds the layers of
+  the band of f of its entries instead of all those from 0, which made the
+  memory of SafePBNF grow with the product of the nblocks and of the
+  largest f; sections 3.12, 11.7 and 12.1 of the manual
+- HDAOptions::idle_sleep (false by default): an idle worker of HDAStar,
+  passive in the mailbox, sleeps on its own ADS::EventCount once its
+  backoff has stopped spinning, woken by the next batch pushed to it or by
+  the end of the search, instead of yielding the processor at each turn;
+  the option --idle sleep | yield of AStarBench; section 9.7 of the manual
+- SearchStats::locks, the acquisitions of the lock of the nblock graph of
+  SafePBNF, and SearchStats::sleeps, the sleeps of the idle workers of
+  SafePBNF and HDAStar; the option --syncstats of AStarBench, which prints
+  them on stderr
+
+- PermutationLookup, a table of a PermutationHeuristic looked up at the
+  conjugate of the state by a symmetry S of the puzzle: the constructor of
+  PermutationHeuristic that takes the lookups checks that S
+  conjugates every move into a move of the same cost and every goal into a
+  goal (an automorphism of the state space, so that each lookup is the
+  table of another pattern, admissible, consistent and valid with the
+  residues modulo 3), lookups(), and RelativePDBDomain bounding the lookups
+  by K; RubiksCube::symmetries(), the six rotations that take each face to
+  the place of D, by which one table of the 8 edges off D gives those off
+  each face; the parameter lookups (2 or 6) of BasicRubikPDBHeuristic; the
+  options --lookups 2 | 6 and --lazy 0 | 1 of PDBBench --puzzle rubik, the
+  latter counting the lookups that a maximum evaluated lazily, up to the
+  first value above the bound less g, would make, and the columns lookups
+  and lazy of its lines; the case rubik-symmetry of the tester; sections
+  5.15, 5.16 and 5.19 of the manual
+- The options ties, predictor and kappa of IncrementalOptions (HDLPAStar,
+  HDDStarLite), predictor and kappa off by default and ties as said under
+  Changed: Ties::deep breaks the ties of the overconsistent states toward
+  the larger g and makes them eligible only below the first key of t*, so
+  that phase 2 and a restart expand as A* with those ties (integer costs
+  only; lemma 6.31 of the manual);
+  Predictor::bucket predicts a repair with one estimate per bucket and per
+  direction of the change, fitted by a normalized least-mean-squares step;
+  kappa stops a repair in phase 1 when its underconsistent expansions
+  exceed kappa times the prediction. SearchStats::aborts counts the
+  restarts of a stopped repair, AStarBench takes --ties, --predictor and
+  --kappa, and its lpaworld CSV ends with the column aborted.
+- The cost partitionings over abstractions (CostPartitioning.h), for any
+  Domain whose abstractions are explicit transition systems with labelled
+  transitions: the concepts LabelledSpace and Abstraction,
+  ExplicitAbstraction (the transitions by target, built from a list or from
+  LabelledTransitions), goal_distances() under a cost function with
+  general costs (Dijkstra when they are nonnegative, a label-correcting
+  search with -infinity behind negative cycles otherwise),
+  saturated_costs(), saturated_partition() (the saturated cost partitioning
+  of an order of Seipp, Keller and Helmert, JAIR 2020), greedy_order() (the
+  score h/stolen) and random_order(), CostPartitionStore (the 32-bit tables
+  of many orders, append-only and readable while orders are added, with
+  add_order() for orders computed elsewhere, also in reals with a scale,
+  and the maximum over the orders rounded up when the costs are integral)
+  and CostPartitionDomain (a PDBDomain with the store, which proves dead
+  ends); a batch map for the store, which maps a state to all the
+  abstractions at once, and a lookup that allocates nothing; DiverseOrders,
+  which adds to a store only the orders that raise its value on some
+  sample state; projection() of a FactoredDomain on a pattern, with
+  optional pruning of the mutexes and of the states unreachable from the
+  initial one, and its map alone (ProjectionMap, ProjectionMaps for many
+  patterns with one reading of the values), which outlives the
+  transitions; the concept FactoredDomain (FactoredDomain.h), with the
+  optional BulkFactoredDomain, ContiguousFactoredDomain,
+  MutexFactoredDomain, NamedFactoredDomain and ConditionalFactoredDomain,
+  and scaled_cost() for the problems with real costs; TileAbstraction and
+  TileFactoredView (PatternDatabase.h), the patterns of the sliding-tile
+  puzzles with labelled moves and the puzzle as a FactoredDomain; the
+  options --cp none | scp | max, --order and --orders of PDBBench and
+  --blank included; the case cost-partition; section 5.17 of the manual
+  (Proposition 5.27, Theorems 5.28 and 5.30, Proposition 5.29) and the
+  references [223]-[225].
+
+- The orbit space search of Planning (PlanningOptions::symmetries and
+  generators, off by default): the states are the canonical ones of their
+  orbits under the structural symmetries of the task given by the
+  generators, each a PlanningSymmetry checked by
+  PlanningBase::is_symmetry(), the canonical state being that of the greedy
+  search of Pochter et al. (canonical()); the successors are canonical, the
+  code of an operator is kept only when its successor is, plan() rebuilds
+  the plan of the real task by the trace-forward of Domshlak et al., the
+  graph of the nblocks throws, and the stubborn sets combine with it; the
+  heuristic is computed on the canonical states, which need not be reachable
+  from the initial state, hence merge-and-shrink then keeps the abstract
+  states not reachable from the abstract initial state (the argument
+  prune_unreachable of SASMergeAndShrink, true by default), which would
+  otherwise be dead ends and make the search miss the optimal plans (cost 5
+  instead of 4 on mystery prob03 with 50000 abstract states), and
+  Proposition 16.8 of the manual gives the condition on the heuristic; the
+  concept ConsistencyDomain, by which a domain says whether its heuristic is
+  consistent, and the constructor Weight( domain , options ), with which
+  AStar, SPAStar, MQAStar, FarmAStar, HDAStar, HDAStarMPI and SafePBNF
+  reopen the duplicates instead of dropping them (drop_duplicates) when it
+  is not, since the bound w C* may then fail; Planning is one, false only
+  with the symmetries and a heuristic not invariant under them (all but
+  blind and h^max), so that without the symmetries the duplicate dropping is
+  unchanged (with LM-cut, which is not consistent, it does not keep the
+  bound w C*, as the manual and Weight now say); find_symmetries(), the
+  generators of the automorphisms of the problem description graph of
+  Shleyfman et al. found by bliss 0.77, compiled into the library from
+  BLISS_ROOT or downloaded and checked by its SHA-256 (CMake option
+  PBEFS_WITH_BLISS, on by default and off in the packages built offline),
+  which throws without it; the option --sym of AStarBench; the checks of the
+  case planning on gripper-01 (16 expansions instead of 103 with LM-cut,
+  with the generators given and with the 4 of bliss, and that
+  merge-and-shrink with the symmetries finds the optimal plan of a task
+  whose canonical initial state is not reachable from the initial one, and
+  which heuristics are consistent on the orbits, with the duplicates
+  reopened by a weighted A* with merge-and-shrink on them); the end of
+  section 16.3 of the manual, the build options of the README and the
+  references [226]-[230].
+- SearchStats::bytes_nodes, bytes_closed and bytes_open, the bytes of the
+  nodes, of the places of CLOSED and of OPEN at its largest, whose sum is
+  bytes, written by AStar and HDAStar and printed by AStarBench as its last
+  three columns (and in the headers of tools/bench/structures.sh and of the
+  campaign of tools/bench/sota); HDAStar builds the CLOSED of each worker
+  for SearchOptions::expected_nodes nodes, as AStar does; the cases
+  headroom (the three counters, the growth of CLOSED and its size for
+  expected_nodes, on Korf's instances and grids) and headroom-limit of the
+  tester, the latter also under ulimit -v 1600000 on Linux as the test
+  PBeFS.headroom-ulimit; sections 2.3 and 3.6 of the manual
+- The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
+  by default): the successors of a state that is not a goal are only those
+  of the applicable operators of a strong stubborn set of it, computed from
+  the achievers and the dependers of the facts as Röger et al. (SoCS 2020)
+  do, with the quick skip and the static order of the variables, which
+  keeps every optimal search optimal and, being a function of the state,
+  serves the parallel searches as well; the switch-off of the planners that
+  use them (stubborn_switch_off, on by default), which gives up the pruning
+  if after stubborn_after = 1000 states it has removed at most
+  stubborn_min_pruned = 20% of the applicable operators, with counters
+  shared by the workers; PlanningBase::stubborn() and stubborn_stats();
+  the option --stubborn off | on | always of AStarBench; the checks of the
+  cases planning and planning-thread; the end of section 16.3 of the manual
+  and the references [218]-[220].
+- EventLog< D >, the changes of the edges and of the goals of an observable
+  Domain kept by one consumer: an observer attached to the subject of D,
+  which consolidates them as a batch does and hands them in their order to
+  the take_events() of LPAStar, DStarLite, HDLPAStar and HDDStarLite (the
+  concept EventSource); domain_commutes< X , Y >, the trait of the events
+  of a Domain that commute, and CommutingRuns, the key of ADS::mod::Pending
+  by which the events of one key are merged only within a maximal run of
+  events that commute, at the cost of a test of a mask per event; the
+  checks of incremental.cpp that a batch and a log keep a change of an arc
+  after the change of a goal or the move of the robot told before it, on
+  random batches against a plain FIFO consolidation, with the four
+  searches against A*; sections 6.8 and 6.9 of the manual
+- BBObjectiveChanged::shift, a constant correction of every node
+  concerned, which two changes of the whole objective merge by a sum with
+  no allocation; section 13.12 of the manual
+- the lazy A* of Tolpin et al. (IJCAI 2013), SearchOptions::lazy_heuristic:
+  on a DeferredDomain, A* stores a new state with the larger of its cheap
+  heuristic (the concept CheapHeuristicDomain, cheap_heuristic()) and of
+  f of the parent less its g, marked by the field cheap of the nodes (in
+  their padding), and computes the heuristic when it selects the state,
+  putting it back in OPEN if its key grows, and HDA* likewise at the owner
+  of each state, the successors traveling with f of the parent less their
+  g; the test planning compares it with A* on four tasks and checks HDA*,
+  and sections 1.5, 2.3 and 9.2 of the manual say so
+- the concepts DeferredOperatorDomain (the successors without their
+  heuristic, with their operators and without the move back) and
+  DeadEndDomain (heuristic_or_dead()), with for_each_deferred_child() and
+  heuristic_or_dead() for any Domain; Planning is both, and A* on a
+  DeferredDomain computes the heuristic only for the states not yet in
+  CLOSED (the counter evaluated), storing a dead end closed, with the same
+  expansions, as HDA* does at the owner of each state; lazy GBFS keeps the
+  operators and drops the dead ends on such a domain, and path_cost() of
+  Planning no longer evaluates the states of the path; the test planning
+  checks the evaluations of A* with LM-cut and of HDA*, and sections 1.5,
+  2.3, 9.2 and 16.3 of the manual say so
+- the heuristic `external` of a Planning domain, given by the function
+  PlanningOptions::external of the values of the variables of a state, so
+  that a program gives the search a heuristic of its own; the test planning
+  checks that LM-cut given that way has the plan and the expansions of
+  LM-cut, and section 16.3 of the manual says so
 - TowersOfHanoi::predecessor(), which undoes a move, so that the Towers of
   Hanoi are a ReversibleDomain and their A* keeps compact nodes; PDBDomain
   forwards ReversibleDomain, unit_undirected, bipartite and perfect_unhash
@@ -109,6 +837,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the random graphs with each bound, from the initial clique too, and the
   nodes of brock200_1; section 13.20 of the manual, with Lemma 13.42 (the
   later statements of chapter 13 renumbered)
+- core/ModelEvents.h, the events of a model for the searches attached to it:
+  the events of an observable Domain (EdgeCostRaised, EdgeCostLowered,
+  StateBlocked, StateFreed, GoalAdded, GoalRemoved, TargetMoved, with
+  EdgeCostChanged and GoalChanged, before in astar/Modifications.h and
+  astar/Domain.h, which include it), ending with ADS::mod::Rebuilt (the
+  change of anything, which Grid::refresh() tells and after which each
+  search starts from scratch, LPAStar and DStarLite by a restart() in O(1)),
+  and their class for a search in the sense S, search_effects_v< E , S > of
+  the bits of SearchEffect (bounds kept, bounds that may drop, incumbent
+  dropped, data only, forget), declared by an event or following from its
+  four effects of ADS and from the sense (Sense, before in
+  bnb/BranchAndBound.h), and search_effects_of( e , s ), which reads the
+  direction of an event that carries one; the events of a B&B problem
+  declare their effects, role and class, and BBBatch::restricting() reads
+  it; the rule by which the events are consolidated by key only where those
+  of different keys commute; sections 6.8 and 13.12 of the manual
+- BBModifications< Node , V >, the list of ADS of the events of a B&B
+  problem, of which BBModification is the variant; BasicKnapsack< V , Obs >,
+  BasicMaxClique< Obs > and BasicFlowshop< Obs > (Knapsack, MaxClique and
+  Flowshop their instances with ADS::NoObservers, at no cost) hold a
+  subject of ADS whose observers their setters tell, and
+  IncrementalBranchAndBound is such an observer, with an on() for each
+  event that never throws and restart(), the shorthand for on( Rebuilt );
+  BBObjectiveChanged carries the direction of the change, which the
+  knapsack and the flowshop give, so that a batch of rises of a
+  minimization keeps the bounds (BBBatch::restricting()); the setters take
+  a last argument returned, true by default, and build their events only
+  if they return them or an observer wants them; BBRestartPolicy, the recompute policy of ADS of
+  its restart from the root, which set_policy() replaces, and the choice of
+  an episode of HDLPAStar as a recompute policy of ADS, with the same
+  decisions as before; section 13.12 of the manual
+
 - InterleavedExecutor and run_turns(): the workers of a search written as
   turns take turns on the calling thread, slice turns each, the same at
   every run and where no thread can be started (WebAssembly); the worker of
@@ -1137,8 +1897,270 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   map of Romania that both layouts give the same expansions, successors,
   duplicates and nodes, and the compact one fewer bytes
 
+- the type in which the nodes store g and h, stored_cost_t< D >: the
+  member type stored_cost_type of the Domain if it declares one, its
+  cost_type otherwise; std::uint16_t on SlidingTile, PancakePuzzle,
+  BurnedPancakePuzzle, TopSpin, TowersOfHanoi and RubiksCube. Node and
+  CompactNode take the type of the stored costs and whether they keep the
+  key as two more template parameters (by default the cost type and the
+  key, as before), and declare their cost type as cost_type, in which
+  their costs are read (node_cost_t), OPEN keeps its keys and the search
+  does its arithmetic; store_cost(), store_g() and store_h() write a cost
+  in a node and throw std::overflow_error if it does not fit. NodeKey,
+  KeyedNode, KeyOf and layout_node_t; NodeLayout::compact_full and the
+  option --layout full of AStarBench and PDBBench, the layout before (the
+  costs in the cost type, the key in the nodes and in the messages of
+  HDA*); the case node-memory; sections 3.7, 9.1, 9.2 and 9.7 of the
+  manual
+
+- IndexBucketOpenList, the bucket queue of OPEN whose cells hold the
+  index of the node in its NodePool, 8 bytes, instead of the pointer, 16
+  (BucketOpenList with the sets std and boost); NodePool::index_of(), the
+  index of any node of the pool, O(1) for the last one allocated and by a
+  binary search among the chunks otherwise; make_open(), which builds an
+  OPEN list on the pool of the nodes if it takes one; section 3.3 of the
+  manual
+
 ### Changed
 
+- CostPartitionStore stores no table whose entries are all 0 and stores
+  once the tables equal to one already there for the same abstraction,
+  found by a hash of the contents checked by comparison; table( k , i )
+  returns a std::span, empty for a table not stored, and the new bytes()
+  counts each table once, which bounds DiverseOrdersOptions::max_bytes
+  and is DiverseOrdersReport::bytes. The new value_at( r , b ) and
+  value( s , b ) return the value v if v <= b, and otherwise a value in
+  ( b , v ], stopping at the first order whose sum exceeds b and, in an
+  order of nonnegative entries, within its sum; the values without a bound
+  do not change. The test cp-store checks the values, the sharing, the
+  bytes and the bounded values on all the states of the 8-puzzle
+
+- SearchOptions::expected_nodes sizes, besides the closed list of AStar and
+  of the searches that already read it, the table of the states of PWAStar,
+  PASE, EPASE, MPLP and FarmAStar, and the one of each worker of TDS and
+  HDGBFS and of each process of HDAStarMPI, as HDAStar does;
+  MOSearchOptions::expected_states that of each worker of MOAStarPar and
+  HDMOAStar. With 0, the default, the tables start at 1024 slots as
+  before, and the counters do not change either way. SafePBNF and PSDD (a
+  table per nblock), ParallelGreedy (64 shards) and the searches on a
+  concurrent table (SPAStar, MQAStar, HDLPAStar, ParallelBidirectional) do
+  not read it. The test closed-sizing checks the tables built for n nodes
+  (n insertions with no growth, twice with a reset() in between) and the
+  same Solution and counters with 1 worker for the nodes stored, half of
+  them and none expected; section 3.6 and chapters 1, 8 and 17 of the
+  manual say which searches read the option.
+
+- EPASEOptions::time_limit is SearchOptions::time_limit, inherited: in the
+  anytime mode it ends the search at the end of an iteration with the best
+  path, as before, and otherwise it stops the search with
+  Status::time_limit (the option time of AStarBench for epase as well).
+  PortfolioStep::run takes the time limit of the step and the stop flag
+  after U. IDPSDD builds a PSDD for each iteration and DynamicBoundedPSDD
+  one for each search, so that the time limit holds for all the iterations;
+  HDLPAStar reads the stop flag at the start of solve() only, a repair
+  stopped halfway leaving its structures broken; RealTimeSearch reads the
+  time limit and the flag at each move, and not the node limit. The
+  counters are unchanged
+
+- A Domain whose stored_cost_type is narrower than its cost type may have an
+  infinite h: AStar and HDAStar drop a successor of infinite h before building
+  its node (still counted as generated), and keep closed, with h 0, the node
+  of a dead end proved at its construction under deferred evaluation, which
+  the new dead_end_node() tells by its flags (closed, never expanded). A dead
+  initial state (infinite h) is kept closed and the search ends at once
+  without a solution, with any node (with the costs in their own type it was
+  expanded, or its infinite key broke the bucket queues); otherwise, with the
+  costs in their own type the behavior and the counts are unchanged. The
+  unused table_sum() of the case cost-partition is gone, and the parameter
+  seed of run() of BranchAndBoundBench is marked used over MPI (two warnings
+  of -Wextra). The case node-memory
+  checks it on a line with a trap, deferred or not, A* and HDA*, against the
+  costs in int.
+
+- The strong stubborn sets of Planning are the pruning object of the domain
+  (PlanningBase::StubbornSets, a SuccessorPruning, with
+  PlanningBase::StubbornStats an alias of PruningStats): the searches apply
+  them through the generic interface, while for_each_successor() and
+  for_each_successor_state() of the domain give all the successors, read by
+  path_cost() and plan(), so that the counters of stubborn_stats() are those of
+  the search alone; their select() computes the set from the facts and asks the
+  view of the applicable operators only to count them until the switch-off
+  decides; PlanningOptions::stubborn_strict; the expansions of A* are unchanged
+  (section 16.3 of the manual). Section 16.3 proves that the skip of the
+  inverses keeps the pruned searches optimal also with operators of cost 0,
+  which the case planning checks with A* and IDA* on a task whose plan flips a
+  variable twice by inverses of cost 0.
+- SASCartesianAbstraction and SASAdditiveCartesian are the instances of
+  CartesianAbstraction and additive_cartesian() on the task seen as a
+  FactoredDomain, with the same abstractions and the same counts of A*.
+- The threshold of a unit of ParallelIDAStar starts at the largest f on the
+  path from the root to it (pathmax), so that with an inconsistent heuristic
+  no unit is searched below a node that IDA* cuts; with a consistent one
+  nothing changes. With the rule depth and no unit bounds every unit is
+  searched at every bound, those with an infinite threshold included, and
+  the least f that IDA* cuts in the frontier is a candidate bound.
+  ParallelIDAStarMPI starts from the same thresholds.
+  With deterministic the units of an iteration are given in the order of
+  the frontier (UnitOrder::index) instead of by the work of their last
+  search; the path is the same, the work after the goal unit smaller.
+- The pool of AffinityBranchAndBound is by default the MultiQueue of ADS,
+  with 2p queues each under its own lock (one exact queue for one worker),
+  instead of a queue under one lock that every worker took at each
+  hand-over and at each extraction from the pool: the least bound of the
+  pool is the least of the minima of its queues, read once in stickiness
+  evaluations; a node popped is put back if the best local node is as good;
+  the end is told by an atomic counter of the nodes in the pool or held by a
+  worker, as in the MultiQueue search; lazy_children works as before. The
+  pool under the lock is kept for BasicParallelBBOptions::locked_pool (the
+  option --locked-pool 1 of BranchAndBoundBench), for a feed, for on_bound,
+  and for values or nodes that the MultiQueue does not take. The shared
+  queue is documented as the baseline of the schemes (sections 13.8 and
+  13.24 of the manual, the README).
+- An evaluated node of MaxClique keeps only the vertices that give its
+  children (the branching set), with skip 0, and not the pruned set, which
+  makes most of its coloring with the bounds of a pruned set; a node kept
+  with lazy_children is thus smaller, and the counts do not change.
+- campaign.py run moves to stale.csv, and so makes again, the runs of hda
+  on the 24-puzzle older than the tables with the blank ignored that
+  fetch.sh writes (those of before 04/12/2026 used the tables with the
+  blank minimized, on which its A* finds longer paths).
+- AStar and astar() with real costs order OPEN by the rounded keys of
+  QuantizedOpenList by default (OpenKind::heap keeps the exact comparison),
+  which changes their counts: on the 500 Moving AI problems of the campaign
+  A* expands 5724728 nodes instead of 5841187, as many as HOG2 on each
+  problem, with the same costs; with the goal test at the generation the
+  incumbent is compared with the rounded keys
+- The node of BasicKnapsack holds the items it takes as a chain of cells
+  shared with its ancestors (node_type::taken, with takes( i ) and items( m
+  )) in place of a vector of n bytes, so that a node costs 24 bytes and a
+  pointer whatever n; serialize() writes the items taken rather than a byte
+  per item, which changes the checkpoints of the knapsack.
+- SafePBNF checks whether to switch nblock first without the lock of the
+  graph, on the published best f of the free list, the published f of the
+  interference scope and sigma_h, and takes the lock only when the worker
+  may switch or has a hot nblock to set cold; a FREE wakes one sleeper,
+  only when the free list was empty, and a worker that acquires an nblock
+  with others left in the free list wakes the next one, instead of every
+  FREE waking all the sleepers; sections 11.5 to 11.7 of the manual and
+  the pseudocode of SafePBNF.h, with Propositions 11.10 and 11.17 (iii)
+  proved again for the chain of wake-ups
+- RubikPDBHeuristic and BasicRubikPDBHeuristic, PDBBench --puzzle rubik
+  with nibble, byte and mod3, and the cube of the Python package do not
+  build the table of the second set of edges when it is the image of the
+  first by the half turn about the axis of L and R: the first is looked up
+  at the conjugate by the half turn, with the same values and counts in
+  half the memory of the edges (65378880 bytes for the tables of Korf
+  instead of 86667840, 2.6 GB less with two sets of 8 edges in 4 bits);
+  PDBBench with min still builds both tables, whose compressed entries
+  differ
+- The default of IncrementalOptions::ties (HDLPAStar, HDDStarLite) is
+  Ties::automatic, i.e., Ties::deep with integer costs and 4 workers or
+  more and Ties::lpa otherwise, so that the counts of those searches change
+  with integer costs and 4 workers or more; AStarBench --ties takes
+  automatic too
+- The transition systems of SASMergeAndShrink and their goal distances are
+  LabelledTransitions and goal_distances() of CostPartitioning.h, with the
+  same results.
+- the memory of the searches, with the same counts: with the structures
+  of ADS, CLOSED (NodeTable and IndexNodeTable) built for
+  SearchOptions::expected_nodes nodes has as many places as they need
+  (ADS::ExactSize), slots_for( n ) = max(16, ceil(10 n / 7)) instead of the
+  least power of 2 above 10 n / 7, i.e., the load 7 / 10 instead of
+  anywhere from 7 / 20 to 7 / 10, and past it grows to the least power of
+  2 at least 3 / 2 of its places; a table built with 1024 places, i.e.,
+  with no expected_nodes, is the same as before; the cells of the bucket
+  queue of OPEN lie in blocks of 2^16 that never move (ADS::BucketQueue),
+  and the chunks of NodePool whose 2^16 nodes would take 2 MB or more take
+  16 MB at least (a power of 2 of nodes), since the allocator of huge pages
+  adds up to a huge page of address space to each such chunk, which doubled
+  that of the nodes of 32 bytes and more under ulimit -v, while smaller
+  nodes keep chunks of 2^16; NodePool::bytes() counts the nodes allocated,
+  not their chunks, and the pool of Boost takes chunks of a fixed size. ADS
+  pinned at its feature/memory-headroom e9510df8; sections 3.3, 3.6 and 3.7
+  of the manual
+- section 8.1 of the manual says that a parallel search started inside a
+  worker of another one needs an executor of its own, and that two searches
+  run at the same time in one process are better run without PBEFS_PIN
+- EdgeCostRaised and EdgeCostLowered are the changes of ADS of the cost
+  of an arc, ADS::mod::Raised and Lowered< ADS::mod::Cost ,
+  ADS::mod::Arc< State > , Cost >, with the edge in the field h, and
+  edge_change( e ) gives the EdgeCostChanged of either; BBBatch keeps the
+  effects of its events, their classes for a search and their number in an
+  ADS::mod::ClassSummary instead of counters of its own; sections 6.8 and
+  13.12 of the manual
+- Grid and DynamicGraph keep no record of their changes: the pull
+  interface of the events is the EventLog of the search that takes them,
+  attached to the subject of an observable Domain, so that a Domain with no
+  observer pays nothing; drain_events() of Grid and DynamicGraph and the
+  concept EventDomain are removed, take_events() of LPAStar and HDLPAStar
+  take an EventSource, and DStarLite::take_events() and
+  HDDStarLite::take_events() take the log of the Domain; the tests, the
+  GraphReplanner of pbefs and AStarBench follow; sections 6.8 and 14.15 of
+  the manual
+- BBBatch merges the changes of the whole objective only when they carry a
+  shift (or no correction), summing the shifts, and keeps apart those with
+  a correction of each node, whose closures it no longer nests;
+  BasicFlowshop::set_time() tells its constant correction as a shift
+- LMCut runs the whole h^max search only in its first round: after a cut
+  it settles again only the facts whose value decreases, from the effects
+  of the cut, and chooses again the precondition of an operator only when
+  the value of the operator changes; among the preconditions of largest
+  h^max it chooses one in the goal zone, else one that no operator of cost
+  zero adds, else the last in the sorted order (Lauer and Fickert, HSDIP
+  2020) instead of the first, which takes A* from 61706 to 9025 expansions
+  on depot p03 and from 500830 to 193846 on logistics-10 (those of Fast
+  Downward); DDD A* in the test planning takes the pattern database, since
+  LM-cut is not consistent; the queue
+  is a bucket queue when the costs are small integers, and the operators
+  are stored in compressed arrays; section 16.5 of the manual says so
+- PDBBench takes --dist (Z or a distribution built on a sample of the
+  instance, the code of GF(2) CZ among them), --sample, --cost and
+  --layout for its A* and HDA*, and its line of the mode search ends with
+  the distribution, the layout, the nodes sent, LB and CO (read by
+  campaign.py and pdb.sh, the lines of before too); AStarBench and PDBBench
+  choose the layout, HDA* in the wide layout and the distributions built
+  on a sample through tools/BenchSearch.h; AStarBench --dump writes the
+  worlds of lpaworld with blocked cells and their episodes, which the LPA*
+  and the D* Lite of vss2sn/path_planning replay in the campaign of
+  tools/bench/sota (drivers/pathplanning.cpp, against which the
+  incremental searches are compared on the worlds of figure 9), whose
+  worlds now check every episode against A* from scratch; the campaign has
+  the code of GF(2) and the wide layout on the 24-puzzle too, and estimate
+  counts the alignments and the maps of Moving AI where their instances
+  are not there; sections 3.7 and 10.9 of the manual
+- the campaign of tools/bench/sota measures the variants of PBeFS against
+  the state of the art: the distribution of HDA* by a code of GF(2)
+  (hda-CZ) on the 15-puzzle and the grids, the compact and the wide layout
+  of A* and HDA*, DDD-A*, PEM-A* and the sorted DDD-A* (largest and least g)
+  on the 15-puzzle, LPA*, D* Lite, HD-LPA* and HD-D* Lite against the
+  searches from scratch on the worlds of Koenig et al. (the benchmarks
+  lpa-fig8, lpa-fig9, lpa-robot), the bounds of MaxClique with and without
+  the initial clique on 25 DIMACS graphs against CliSAT (its binary release
+  only with --clisat), the B&B schemes with the selection by locality, and
+  the incremental B&B against the search from the root (counts); the
+  parsers of the episodes of lpaworld, of the lines of BranchAndBoundBench
+  and of its batches of --changes, and of CliSAT; check compares the
+  repair of the incremental B&B with the root; tables.py gives the time of
+  the best reference over that of each variant, the bytes per node of the
+  two layouts, the replanning against the search from scratch and the
+  evaluations of the repairs over those from the root, and takes the
+  largest cost of reference where a benchmark maximizes; fetch.sh builds
+  BranchAndBoundBench, fetches the DIMACS graphs of the maximum clique and,
+  when named, CliSAT, a file of a repository checked by its git hash
+- the players of pbefs share one layout: a panel per search with its name
+  above it, two lines under each panel, the bars of the comparison, the
+  legend and the step, and a last frame that sums up the run in the same
+  rows (gridviews._footer(), and _bar_rows() for bars split by worker),
+  the bar of a search in the color of its marks in the panel;
+  path_player() is drawn so too, race_player() and grid_race_player() end
+  on a summary, and the labels say in words what they counted ("updated,
+  not expanded" instead of "rhs set", the share sent and the load instead
+  of CO and LB, the best value so far instead of the incumbent); the
+  notebooks search-fog and search-traffic explain the cells updated and not
+  expanded, test_players_keep_their_size checks that every frame of a
+  player has the size of the first, and verify_browser.py records each GIF
+  at the width of its view, so that the GIFs of the README are all recorded
+  in Chromium at the scale of the views; section 1.6 of the manual
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs
@@ -1151,6 +2173,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default; 0, the bucket of least g), and the workflow Counts runs the
   sorted DDD-A* both ways on one worker and, on request, only the jobs that
   its input only names (algo-threads-dive)
+- DomainSubject is ADS::mod::SubjectMember, and the coalescing of the
+  events of an observable Domain within a batch of ADS is written on
+  ADS::mod::coalesceByKey; BBBatch consolidates the events as they arrive
+  in an ADS::mod::Pending (each run of ObjectiveChanged of every node
+  merged, the events that a BoundsInvalidated of every node makes useless
+  dropped when it arrives) and restricting() reads the union of their
+  classes for a search in O(1); the changes of the moves of
+  Grid::cell_changed() are kept in an ADS::mod::Pending too, one per move;
+  the statistics of the recompute policies carry the union of the effects
+  of ADS of a batch and their counts by effect (BBBatch::effects() and
+  by_effect(), and those of an episode of HDLPAStar), and the policy of
+  IncrementalBranchAndBound is ADS::EffectsPolicy< BBRestartPolicy > by
+  default, with the same decisions; the changes told to HDLPAStar between
+  two searches stay in their order, interleaved with those of the goals;
+  ADS pinned at its main 3e687e1e, whose bounds of 16 bytes are published by
+  a seqlock and need no libatomic; sections 6.9, 13.12 and 14.15 of the
+  manual
+
 - tools/bench/structures.sh ends each line with the peak resident memory of
   the run, takes the 100 instances of Korf (band all, or KORFIDS), Moving AI
   maps (MAPS), the repetitions (REPS), a limit per run (TLIM) and the NUMA
@@ -1366,7 +2406,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   packaging/test against the installed package on Linux, macOS and
   Windows, and runs the tests of each of the other sets of data structures
   once more under AddressSanitizer and UndefinedBehaviorSanitizer, with the
-  preconditions of ADS checked
+  preconditions of ADS checked, on main and every night, since each set
+  takes hours under the sanitizers; a night whose commit has already
+  passed the CI on main runs no job but that check
 - the tests cover the limit cases of every search, on every runtime and
   over MPI: an initial state that is the goal, one move, a node limit of 5,
   an unsolvable instance, more workers than states, and the parameters at
@@ -1392,7 +2434,200 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the tester to its own object, in obj-test (obj-test-mpi with MPI), so
   that make -j compiles them in parallel
 
+- the node of search_node_t< D >, i.e., of AStar and HDAStar by default,
+  stores g and h in stored_cost_t< D > and has no key, which A* never
+  read: 16 bytes instead of 24 on the 15-puzzle and 24 instead of 32 on
+  the 24-puzzle, with the same expansions and counts; HDAStar computes
+  the key of the state of a node from the state when it expands it, the
+  keys of the successors following from it as before, and its messages
+  carry g and h in the stored type and no key (16 bytes instead of 24 on
+  the 15-puzzle), with the same owners, counts and messages;
+  search_node_t< D , NodeKey::stored > keeps the key
+
+- the default OPEN of AStar and HDAStar for integer costs (astar_open_t,
+  search_open_t, and astar() with the default layout) is
+  IndexBucketOpenList, the same queue with the index of the node in a cell
+  of 8 bytes instead of the pointer in 16, with the same order of the
+  entries and the same counts; NodePool::at() reads a node by the shift
+  and the mask of the Arena of ADS instead of a division
+
 ### Fixed
+
+- the case closed-sizing of the tester failed with the std structures
+  under the sanitizers (job Linux structures std sanitizers of the CI):
+  PA*SE broke the ties of f' and g in OPEN and BE by the address of the
+  node, and the blocks of the std::deque of NodePool lie wherever the heap
+  puts them, so that even with one worker the counters depended on the
+  initial size of CLOSED; the ties now go by the order of creation of the
+  node, which PA*SE numbers in its key, so that the search with one worker
+  is the same on every layout (with the ADS structures, whose pool hands
+  out the nodes of a chunk of 2^16 by increasing address, the order is
+  unchanged within the first chunk)
+
+- DDDAStar, PEMSearch and IDDAStar wrote to their files the padding of
+  their records as the memory left it (Valgrind reported a write of
+  uninitialised bytes in the case planning of the tester), the results
+  unchanged: the records are zeroed byte by byte before their fields are
+  set, in the storage from which they are written (in the buffer of the
+  writer by RecordWriter::emplace() of ADS, which PBEFS_ADS_COMMIT now
+  pins), so that their padding goes to the files as 0 (a
+  value-initialization sets the fields, but GCC leaves the padding, and a
+  copy field by field does not carry it)
+
+- the case planning of the tester failed under UndefinedBehaviorSanitizer
+  (job Linux address of the CI), depending on what the stack held: bliss
+  0.77 does not initialize the bool refine_equal_to_first of its graphs
+  before it refines the initial partition, where
+  split_neighbourhood_of_cell() and split_neighbourhood_of_unit_cell() copy
+  it, the copy deciding nothing there; test/ubsan.supp suppresses these two
+  loads alone, as test/lsan.supp does for FastFlow
+
+- the case bb-abort of the tester failed now and then with 4 workers
+  (affinity on FastFlow, once on the CI): it asked every search to
+  evaluate fewer nodes than the sequential search without failures, but
+  the other workers go on until the failing one has returned from
+  evaluate( n ) and set the stop, and a stall of that worker lets them
+  evaluate the rest of the tree (a stall of 50 ms in the failing
+  evaluation takes stealing, depthbounded, stackstealing, ordered and
+  affinity past that count); the count is checked with 1 worker only
+
+- the job Linux g++ makefiles of the CI lost its runner in the build: g++
+  takes 8.5 GB for BranchAndBoundBench, 7.4 for MOABench and 6.3 for
+  PDBBench, 24 GB at once with -j 4 on a runner of 16; the job builds them
+  one at a time (and BranchAndBoundBenchMPI before the MPI tools), then
+  the rest with -j 3 as the jobs of CMake
+- the jobs macOS g++ and macOS g++ makefiles of the CI ran out of their 6
+  hours: the g++ of Homebrew takes more than 5 hours to build every target;
+  they build the library, the tests and the examples (and no MPI test),
+  the tools being built by the other compilers
+- the jobs Linux structures of the CI ran out of their 6 hours: the build
+  and the tests, then the build under ASan and UBSan with -j 1 and its
+  tests, together took from 4.7 to 5.7 hours and now more; the sanitizers
+  run in a job of their own for each set of structures
+- the job Linux address of the CI ran out of its 6 hours, 5.3 of them in
+  the build of the tester one unit at a time under ASan and UBSan; the
+  sanitizers build with the line tables alone (-g1), which take about 30%
+  less time and memory than the full debug information and are enough for
+  their reports, and so do the jobs Linux structures
+- HDLPAStar checked the budget of a repair (beta times the mean of the
+  restarts) only when a worker flushed its outboxes, every flush_period
+  expansions, so that a repair whose workers each expanded fewer states
+  was never stopped: with 4 workers and the ties deep, the repairs of the
+  test hdlpa went over a budget of beta = 0.01 and none restarted (0 of 20
+  on clang++). The workers now check it also every beta Ŝ / p expansions
+  when that is fewer, the flushes unchanged; section 6.9 of the manual
+  says so
+- the test planning asked a Cartesian abstraction with a time limit of
+  1 ns to stay at 1 state, which fails where the steady clock ticks every
+  microsecond (macOS) and the first check reads no time elapsed; it now
+  asks fewer states than without the limit, and no larger h on the initial
+  state
+- the module pbefs did not load with g++ 15 (recursive lazy load of
+  std::__tree_barrier) since share_deterministic: the deterministic search
+  named std::barrier<>, a specialization that g++ instantiates in the
+  module; its second barrier now has a completion of its own
+- with the structures std and boost, the tests open, exhaustive and
+  search-reuse asserted what only the structures of ADS give: the ties of
+  f and g of OffsetOpenList across a move of its offset and those of a
+  Domain without order() (the bucket queue of ADS is LIFO among them, the
+  heaps of std and boost break them in their own order), and the bytes of
+  CLOSED; with the other sets they check the order of f and g, the path
+  and the slots. Section 3.12 of the manual says which guarantees are of
+  the set
+- BasicKnapsack::set_capacity() raised, by the extra capacity times the
+  ratio of the first free item, also the bound of a node that did not fit
+  in the old capacity, which is the bound of an ancestor (e.g., of a child
+  pruned before its evaluation) and may be below the profit of the node:
+  after such an enlargement the incremental B&B could keep the leaf closed
+  and end below the optimum with a proven bound, in every scheme. The
+  bound of such a node is now unknown, and its leaf is searched again; the
+  test bb-inc checks a sequence of batches that ended below the
+  optimum, and bb-executor the optimum of the deterministic incremental
+  B&B again
+- the test astar-scheme compared the subproblems per expansion with and
+  without the budget also on 4 threads, where the states expanded, whose
+  successors are not as many, depend on the schedule (it failed under
+  the coverage flags on hda): there it checks that the budget leaves
+  successors unsolved, and the ratio on 1 thread only
+- clang++ with OpenMP rejected the lambdas that capture a structured
+  binding, in the goal distances of CostPartitioning.h, in the frontier
+  of ParallelIDAStar, in the tie of the parents of HDAStar and in the test
+  exhaustive: the loops name the members of the pair, and the lambdas
+  capture a reference to the node or to the member; the searches are
+  unchanged
+- the test search did not compile with the structures std and boost,
+  whose NodePool has no index_of(), nor on macOS, where std::uint64_t is
+  not std::size_t: the check of index_of() is in a template, discarded
+  for the pools without it, and std::max takes std::size_t
+- the asynchronous FarmAStar could send a worker a node whose expansion
+  was still out at another one, when a cheaper path reopened it meanwhile,
+  so that a Domain with data per state needed a lock of its own: the
+  master now puts such a node aside until its task comes back. The
+  contract of WorkerDomain states which searches never expand a state in
+  two workers at once (AStar, BatchAStar, FarmAStar, and HDAStar without
+  outsource and with one owner per state), and the test exhaustive checks
+  it on a domain that counts the overlapping expansions
+- the exhaustive AStar with goal_at_generation compared a goal with the
+  g of the node of the best goal after writing the cheaper g into that
+  node, so that a cheaper path to the goal already recorded (e.g., to a
+  single goal state) never lowered z, and L stayed at the cost of the first
+  goal generated (1.5 to 15 times the expansions on graphs whose goal is
+  reached first by an expensive path); z is now kept apart from the node,
+  in AStar and in BatchAStar, whose z a goal reopened by a cheaper path did
+  not lower either
+- GCC 13 warned on BranchAndBoundCounts at -O3 (-Wstringop-overflow in the
+  children of BBEagerCursor, -Wuninitialized in the move of a task out of
+  the pool of SkeletonBranchAndBound): bb_children reserves the children at
+  the first one, and the pool emplaces the task in the optional it returns;
+  the searches are unchanged
+- Section 13.20 of the manual gave 21 vertices (the optimum) to the
+  initial clique of MaxClique::start on brock200_1, which has 19; the
+  counts from it were right
+- the bound MaxClique::Bound::clisat, whose SATCOL stopped at the first
+  independent set of the branching set with a literal that does not fail,
+  was above the bound maxsat at the same node and incumbent on 11% to 22%
+  of the nodes of the trees of ten DIMACS graphs, and its searches
+  evaluated up to 7 times more nodes; on a node that is not partite the
+  SATCOL and the failed literals of single vertices are now both applied,
+  and the one that leaves the fewer colors in the branching set is kept,
+  so that the bound is never above that of maxsat; the check of
+  bb-domains on the trees of random graphs and the counts of brock200_1;
+  section 13.20 of the manual
+- HDLPAStar and HDDStarLite with more than one worker: when a change
+  raised a goal whose parents of finite g were all frozen, B stayed
+  infinite through phase 1, which expanded every overconsistent state of U
+  beyond the cost of the episode (up to twice a restart on Berlin_0_512
+  with the ties of A*); phase 1 now puts aside, until phase 2, the
+  overconsistent states not eligible with the B of its start
+- Grid::cell_changed() told the changes of the moves around the cell
+  before it patched the adjacency that the searches read, so that an LPA*
+  or a D* Lite attached to a Grid< M , ADS::Dynamic<> > and told a change
+  outside a batch repaired on the old costs and gave a wrong path; the
+  moves are now patched first, and DynamicGraph::set_goal() and
+  set_start() update the goals and the start before they tell the change,
+  every event of the models being told after its change; the checks of
+  incremental.cpp with LPA*, D* Lite, HD-LPA* and HD-D* Lite attached to
+  grids of 4 and 8 moves changed cell by cell against A*; section 6.8 of
+  the manual
+- the coalescing of a batch of an observable Domain (Modifications.h) and
+  the events of DynamicGraph::drain_events() moved a change of an edge told
+  after a change of a goal or a move of the target before it (by merging it
+  into the first change of the edge, or by handing all the edges before
+  all the goals), against the order that HDLPAStar needs; the events of
+  one edge are now merged only within a run of events that commute, the
+  runs kept in their order; section 6.8 of the manual
+- DynamicGraph told the change of each arc as the change of its edge, so
+  that a batch merged the changes of two parallel arcs (from one tail to
+  one head) into one, losing the rise of the cheaper one and giving LPA*
+  a wrong path; the arcs of one edge are now told as one, of the least of
+  their costs; the check of incremental.cpp on random digraphs changed in
+  batches
+- section 13.12 of the manual said that a restriction and an enlargement
+  of the region do not commute: under the rules of BBBatch they do, and
+  the pairs that do not are a change of the objective with an enlargement,
+  two enlargements, a revaluation of the incumbent with a restriction, a
+  change of the objective, an invalidation or another revaluation, and an
+  update of the nodes with any event that reads them
 
 - tools/bench/sota: the tables of the 24-puzzle that drivers/korf24pdb
   writes for hda are built with the blank ignored, as those of Korf and

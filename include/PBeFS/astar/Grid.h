@@ -52,8 +52,6 @@
 
 #include <type_traits>
 
-#include <unordered_map>
-
 #include <vector>
 
 #include "PBeFS/astar/Domain.h"
@@ -630,12 +628,16 @@ class Grid {
  /// reads again the costs of the cells of the map, after some of them
  /// have been changed by GridMap::set_cost(); the heuristic stays the one
  /// of the smallest cost of the map when the Grid was built, which the new
- /// costs of the free cells must not go below for it to stay admissible.
- /// Throws std::invalid_argument if the start or the goal is blocked
+ /// costs of the free cells must not go below for it to stay admissible;
+ /// the observers of the subject that want it are told ADS::mod::Rebuilt,
+ /// since any cost may have changed. Throws std::invalid_argument if the
+ /// start or the goal is blocked
 
  void refresh( void ) {
   check_ends( "Grid::refresh" );
   f_adj.emplace( f_map , f_cut );
+  if( f_sub.template wants< ADS::mod::Rebuilt >() )
+   f_sub.tell( ADS::mod::Rebuilt{} );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -649,15 +651,17 @@ class Grid {
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// tells that the cell ( x , y ) has just been changed by
  /// GridMap::set_cost() from the cost old (0 if it was blocked): patches
- /// the moves around it and records the change of each move between two
- /// of the 3 x 3 cells around it, the only ones that the cell can change
- /// (its own, those into it and the diagonals that cut it), for
- /// drain_events() [see EventDomain]; the heuristic must stay admissible as
- /// for refresh(). Throws std::invalid_argument if the start or the goal
- /// is blocked
+ /// the moves around it and tells the observers that want it the change
+ /// of each move between two of the 3 x 3 cells around it, the only ones
+ /// that the cell can change (its own, those into it and the diagonals
+ /// that cut it), with no record of them kept by the Grid [see EventLog],
+ /// all told once the moves are patched; the heuristic must stay
+ /// admissible as for refresh(). Throws std::invalid_argument if the start
+ /// or the goal is blocked
 
  void cell_changed( int x , int y , int old ) {
   check_ends( "Grid::cell_changed" );
+  f_adj->cell_changed( x , y );
   const auto before = [ & ]( int a , int b ) {
    return( ( a == x ) && ( b == y ) ? old : f_map.cost( a , b ) );
    };
@@ -676,19 +680,11 @@ class Grid {
      const cost_type to = move_cost( after , ax , ay , k );
      if( from == to )
       continue;
-     const std::uint64_t e = std::uint64_t( index( ax , ay ) ) * 8 +
-                             std::uint64_t( k );
      if( f_sub.template wants< EdgeCostRaised< state_type , cost_type > >()
          || f_sub.template wants< EdgeCostLowered< state_type ,
                                                    cost_type > >() )
       tell_edge( index( ax , ay ) , index( bx , by ) , from , to ,
                  [ & ]( const auto & x ) { f_sub.tell( x ); } );
-     const auto [ it , fresh ] = f_pending.emplace( e , v_events.size() );
-     if( fresh )
-      v_events.push_back( { index( ax , ay ) , index( bx , by ) , from ,
-                            to } );
-     else
-      v_events[ it->second ].to = to;
      }
     }
   if( ( old == 0 ) != ( f_map.cost( x , y ) == 0 ) ) {
@@ -700,7 +696,6 @@ class Grid {
     if( f_sub.template wants< StateFreed< state_type > >() )
      f_sub.tell( StateFreed< state_type >{ index( x , y ) } );
    }
-  f_adj->cell_changed( x , y );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -709,20 +704,6 @@ class Grid {
 
  [[nodiscard]] Subject & subject( void ) noexcept {
   return( f_sub.subject() );
-  }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// calls f( EdgeCostChanged ) for each move whose cost differs from the
- /// one at the last call [see cell_changed()], \f$ \infty \f$ standing
- /// for a move not allowed, and forgets the changes
-
- template< class F >
- void drain_events( F && f ) {
-  for( const auto & e : v_events )
-   if( e.from != e.to )
-    f( e );
-  v_events.clear();
-  f_pending.clear();
   }
 
 /*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
@@ -966,10 +947,6 @@ class Grid {
  int f_nh;                             ///< the number of nblock rows
  bool f_life;                          ///< the life costs
  bool f_cut;                           ///< corners may be cut
- std::vector< EdgeCostChanged< state_type , cost_type > > v_events;
-                                       ///< the changes since the last drain
- std::unordered_map< std::uint64_t , std::size_t > f_pending;
-                                       ///< the place of a move in v_events
  ADS_NO_UNIQUE_ADDRESS DomainSubject< Obs , modifications > f_sub;
                                        ///< of the observers
 

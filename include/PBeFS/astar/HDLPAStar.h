@@ -172,38 +172,65 @@ namespace PBeFS_di_unipi_it
  * matter (the decreases that lower an rhs and the increases of a parent edge)
  * are more than rho times \f$ \hat S \f$, the mean of the expansions of the
  * restarts, or when the expansions that the repair is predicted to cost exceed
- * gamma times \f$ \hat S \f$, the prediction summing over the heads of the
- * changes an estimate learned from the past repairs, by the place of the head
- * between the start and the goal (by default gamma is \f$ \infty \f$, and the
- * prediction is not used); a repair that expands more than beta times
- * \f$ \hat S \f$ (2 by default) is stopped and restarted, so that with
- * \f$ \hat S \f$ exact an episode costs \f$ R \f$ expansions if
- * \f$ R \leq \beta S \f$ and \f$ ( 1 + \beta ) S \f$ otherwise, \f$ R \f$ the
- * repair and \f$ S \f$ the restart, i.e., at most
- * \f$ ( 1 + \beta ) \max( 1 , 1 / \beta ) \min( R , S ) \f$ (with beta = 1,
- * the deterministic bound 2 of ski rental). The means weigh the last value by
- * mean_weight. The policies repair and restart always do that. freeze is the
- * rule of phase 1: Freeze::all holds back every state expanded underconsistent
- * in the episode until phase 2, so that none is expanded underconsistent
- * twice; Freeze::raised_parent only those whose parent has been expanded
- * underconsistent too, which ends as well, since a state is lowered in phase 1
- * only through a parent not yet raised, and expands fewer states. window, if
- * not negative (0 by default), is the first width \f$ \Delta \f$ of a window
- * on the least key: each worker publishes the least first key of its eligible
- * states, and expands a state only if its first key is at most
- * \f$ k_{\min} + \Delta \f$, \f$ k_{\min} \f$ the least of those published; a
- * worker held back stays active, \f$ \Delta \f$ doubles (from the least of 1
- * and the costs of the edges seen, if 0) after 65 polls held back in a row and
- * shrinks by a quarter, down to window, at each expansion of a state already
- * expanded in the episode, so that the workers stay near the order of LPA* and
- * expand fewer states again (with one worker there is no window). coalesce
- * merges in the outbox of a worker the Relax messages for one state by the
- * least value, as long as no Invalidate for it lies between them (the
- * policy CoalesceBy of the mailbox of ADS, for the states that
- * std::hash hashes; lemma 4 of the page of theory). audit checks the
- * invariants of the search at the end of every phase (theorems 1 to 4),
- * and makes solve() throw std::logic_error if one fails; it is on by
- * default in the builds without NDEBUG. */
+ * gamma times \f$ \hat S \f$ (\f$ \infty \f$, the default, turns the
+ * prediction off); a repair that expands more than beta times \f$ \hat S \f$
+ * is stopped and restarted, so that with \f$ \hat S \f$ exact an episode
+ * costs \f$ R \f$ expansions if \f$ R \leq \beta S \f$ and
+ * \f$ ( 1 + \beta ) S \f$ otherwise, \f$ R \f$ the repair and \f$ S \f$
+ * the restart, i.e., at most
+ * \f$ ( 1 + \beta ) \max( 1 , 1 / \beta ) \min( R , S ) \f$ (3 with
+ * beta = 2, the default, and with beta = 1 the deterministic bound 2 of ski
+ * rental). The prediction sums over the heads of the changes an estimate
+ * learned from the past repairs, by the place of the head between the start
+ * and the goal in 8 buckets: with Predictor::bucket one estimate per bucket
+ * and per direction of the change, fitted to the expansions of each repair by
+ * a normalized least-mean-squares step (and, after a repair stopped by the
+ * budget, raised toward its expansions if below them); with
+ * Predictor::uniform, the default, the same mean per head to all the buckets
+ * touched. A repair is also stopped in phase 1 when its underconsistent
+ * expansions exceed kappa times the prediction and its expansions so far,
+ * counted with them, exceed \f$ \hat S \f$, since each underconsistent
+ * expansion is usually followed by an overconsistent one in phase 2
+ * (\f$ \infty \f$ by default, never). The means weigh the last value by
+ * mean_weight. The policies repair and restart
+ * always do that. The choice is made by a recompute policy of ADS [see
+ * ADS::ReoptPolicy], whose events are the changes that matter, whose work of
+ * a computation from scratch is \f$ \hat S \f$ and which records the
+ * expansions of each restart. freeze is the rule of phase 1: Freeze::all
+ * holds back every state expanded underconsistent in the episode until phase
+ * 2, so that none is expanded underconsistent twice; Freeze::raised_parent
+ * only those whose parent has been expanded underconsistent too, which ends as
+ * well, since a state is lowered in phase 1 only through a parent not yet
+ * raised, and expands fewer states. With more than one worker, phase 1 also
+ * puts aside until phase 2 the overconsistent states not eligible with the
+ * \f$ B \f$ of its start, which a goal raised while the parents that would
+ * lower it are frozen would otherwise all make eligible, \f$ B \f$ being
+ * infinite until phase 2. ties is the order of the overconsistent
+ * states with integer costs: with Ties::deep, among those of
+ * equal first key the one of largest g comes first, after the
+ * underconsistent ones, and an overconsistent state is eligible only if its
+ * first key is below that of \f$ t^* \f$, so that phase 2 and a restart
+ * expand as A* with its ties broken toward the larger g, leaving in U the
+ * states of first key equal to the cost found (the underconsistent ones keep
+ * the order and the rule of LPA*); Ties::lpa is the order of LPA* for
+ * all; Ties::automatic, the default, is Ties::deep with 4 workers or more
+ * and Ties::lpa with fewer, chosen when the search is built.
+ * window, if not negative (0 by default), is the first
+ * width \f$ \Delta \f$ of a window on the least key: each worker publishes the
+ * least first key of its eligible states, and expands a state only if its
+ * first key is at most \f$ k_{\min} + \Delta \f$, \f$ k_{\min} \f$ the least
+ * of those published; a worker held back stays active, \f$ \Delta \f$ doubles
+ * (from the least of 1 and the costs of the edges seen, if 0) after 65 polls
+ * held back in a row and shrinks by a quarter, down to window, at each
+ * expansion of a state already expanded in the episode, so that the workers
+ * stay near the order of LPA* and expand fewer states again (with one worker
+ * there is no window). coalesce merges in the outbox of a worker the Relax
+ * messages for one state by the least value, as long as no Invalidate for it
+ * lies between them (the policy CoalesceBy of the mailbox of ADS, for the
+ * states that std::hash hashes; lemma 4 of the page of theory). audit checks
+ * the invariants of the search at the end of every phase (theorems 1 to 4),
+ * and makes solve() throw std::logic_error if one fails; it is on by default
+ * in the builds without NDEBUG. */
 
 //! [bounded-suboptimal-sig-incremental]
 struct IncrementalOptions {
@@ -215,6 +242,19 @@ struct IncrementalOptions {
   restart                                        ///< always restart
   };
 
+ /// the order of the overconsistent states among those of equal first key
+ enum class Ties {
+  lpa ,                                          ///< least g first, as LPA*
+  deep ,                                         ///< largest g first, as A*
+  automatic                                      ///< deep from 4 workers
+  };
+
+ /// the estimate of the expansions per head of a change
+ enum class Predictor {
+  uniform ,                                      ///< one mean for all
+  bucket                                         ///< one per bucket
+  };
+
  /// the states that phase 1 does not lower
  enum class Freeze {
   all ,                                          ///< every one raised
@@ -223,9 +263,12 @@ struct IncrementalOptions {
 
  Policy policy = Policy::adaptive;               ///< the choice
  Freeze freeze = Freeze::raised_parent;          ///< the rule of phase 1
+ Ties ties = Ties::automatic;                    ///< of equal first key
+ Predictor predictor = Predictor::uniform;       ///< of the repair
  double rho = 0.5;                               ///< the bound on changes
  double gamma = HUGE_VAL;                        ///< on the predicted work
  double beta = 2;                                ///< on the repair
+ double kappa = HUGE_VAL;                        ///< on its phase 1
  double mean_weight = 0.5;                       ///< of the last value
  double window = 0;                              ///< its first width
  bool coalesce = true;                           ///< merge the Relax
@@ -261,6 +304,64 @@ namespace detail {
   using type = LPABuckets< T , Cost >;
   };
 
+ /// the choice of an episode of HDLPAStar as a recompute policy of ADS
+ /// [see ADS::ReoptPolicy and IncrementalOptions]: the events are the
+ /// changes that matter, the work of a scratch is the mean of the
+ /// expansions of the restarts, predicted the expansions that the repair is
+ /// predicted to cost, and record() of a restart updates that mean
+ struct incremental_reopt {
+  using P = IncrementalOptions::Policy;
+  P policy;                                     ///< the choice
+  double rho , gamma , beta , kappa , weight;   ///< of the options
+  double mean = 0;                              ///< of the restarts
+  double predicted = 0;                         ///< of the repair
+
+  explicit incremental_reopt( const IncrementalOptions & o )
+   : policy( o.policy ) , rho( o.rho ) , gamma( o.gamma ) , beta( o.beta ) ,
+     kappa( o.kappa ) , weight( o.mean_weight ) {}
+
+  /// whether to restart
+  [[nodiscard]] bool scratch( const ADS::ReoptStats & s ) const {
+   if( policy == P::restart )
+    return( true );
+   if( ( policy == P::repair ) || ( s.lastScratch <= 0 ) )
+    return( false );
+   if( double( s.events ) > rho * s.lastScratch )
+    return( true );
+   return( predicted > gamma * s.lastScratch );
+   }
+
+  /// whether to stop a repair that expanded w states
+  [[nodiscard]] bool abandon( const ADS::ReoptStats & s , double w ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) &&
+           ( w > beta * s.lastScratch ) );
+   }
+
+  /// the expansions of a repair before abandon() stops it, \f$ \infty \f$
+  /// if none stops it
+  [[nodiscard]] double allowance( const ADS::ReoptStats & s ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) ?
+           beta * s.lastScratch : HUGE_VAL );
+   }
+
+  /// whether to stop in phase 1 a repair that expanded w states, u of them
+  /// underconsistent
+  [[nodiscard]] bool abandon_early( const ADS::ReoptStats & s , double w ,
+                                    double u ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) &&
+           ( predicted > 0 ) && ( u > kappa * predicted ) &&
+           ( w + u > s.lastScratch ) );
+   }
+
+  /// the mean of the restarts, after one of w expansions
+  void record( int outcome , double w ) {
+   if( outcome == ADS::Reopt::SCRATCH )
+    mean = mean > 0 ? ( 1 - weight ) * mean + weight * w : w;
+   }
+  };
+
+ static_assert( ADS::ReoptPolicy< incremental_reopt > );
+
  }  // end( namespace detail )
 
 /// LPABuckets for integer costs, LPAHeap otherwise
@@ -275,7 +376,7 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
 /// parallel by the owners of the states
 /** The use is that of LPAStar: the first solve() searches from scratch, the
  * caller changes the Domain and tells each change by edge_changed() and
- * goal_changed() (or take_events() for an EventDomain), and the next
+ * goal_changed() (or take_events() on an EventLog), and the next
  * solve() repairs the search, or restarts it [see IncrementalOptions]; the
  * changes of one edge are told once, from the cost before the first to the
  * cost after the last. shift_keys() adds to \f$ k_m \f$ and tells that the
@@ -326,7 +427,8 @@ class HDLPAStar {
 
  HDLPAStar( const D & domain , const Dist & dist ,
             const HDLPAOptions & options = {} )
-  : f_domain( domain ) , f_dist( dist ) , f_options( options ) {
+  : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
+    f_reopt( options ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "HDLPAStar: no weight" ) );
   f_options.normalize();
@@ -340,6 +442,11 @@ class HDLPAStar {
   f_kmin = std::make_unique< ADS::MinBoard< Cost > >(
                                             f_p , infinite_cost< Cost >() );
   f_window = ( f_p > 1 ) && ( f_options.window >= 0 );
+  f_deep = std::is_integral_v< Cost > &&
+           ( ( f_options.ties == IncrementalOptions::Ties::deep ) ||
+             ( ( f_options.ties == IncrementalOptions::Ties::automatic ) &&
+               ( f_p >= 4 ) ) );
+  f_by_bucket = f_options.predictor == IncrementalOptions::Predictor::bucket;
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -354,12 +461,30 @@ class HDLPAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read at the start of solve(): if
+ /// another thread has set it, solve() returns Status::time_limit with no
+ /// work and keeps the changes told for the next one; an episode, once
+ /// started, runs to its end, which keeps the structures of the repairs,
+ /// and SearchOptions::node_limit and time_limit are not used; the flag
+ /// must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing or
  /// restarting the last search after the changes told
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
+  if( f_stop && f_stop->load( std::memory_order_relaxed ) ) {
+   SolutionT sol;
+   sol.status = Status::time_limit;
+   sol.stats.seconds = clock.seconds();
+   return( sol );
+   }
   ++f_episode;
   f_target_rose = f_target_rose || f_km_changed;
   f_km_changed = false;
@@ -416,6 +541,7 @@ class HDLPAStar {
   st.merged = merged() - f_merged;
   st.phases = f_phases;
   st.restarts = f_restarted ? 1 : 0;
+  st.aborts = f_stopped ? 1 : 0;
   std::uint64_t rexp = 0;
   for( auto & x : v_w )
    rexp += x->f_rexp;
@@ -468,10 +594,11 @@ class HDLPAStar {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// edge_changed() and goal_changed() for each event of the EventDomain d
+ /// edge_changed() and goal_changed() for each event of the EventSource d
+ /// (an EventLog of the Domain), in the order of d
 
  template< class E >
- void take_events( E & d ) requires EventDomain< E > {
+ void take_events( E & d ) requires EventSource< E > {
   d.drain_events( [ & ]( const auto & e ) {
    if constexpr( requires { e.from; } )
     edge_changed( e.u , e.v , e.from , e.to );
@@ -488,14 +615,14 @@ class HDLPAStar {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a fall of the cost of an edge [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a goal added [see on( EdgeCostRaised )]
@@ -505,6 +632,14 @@ class HDLPAStar {
  /// a goal removed [see on( EdgeCostRaised )]
 
  void on( const GoalRemoved< State > & e ) { goal_changed( e.t , false ); }
+
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & ) noexcept {
+  v_events.clear();
+  restart();
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds delta to \f$ k_m \f$ and computes h again at the next use of each
@@ -722,7 +857,7 @@ class HDLPAStar {
        vn->par = un;
        requeue( vn );
        ++f_down;
-       count_head( vn );
+       count_head( vn , false );
        }
       }
      }
@@ -735,18 +870,20 @@ class HDLPAStar {
      if( un && ( vn->par == un ) ) {
       rescan( vn );
       ++f_up;
-      count_head( vn );
+      count_head( vn , true );
       }
      }
     }
    }
 
-  // the head n of a change that matters, in the histogram by its place
-  // between the start and the goal [see learn()]
-  void count_head( const LNode * n ) {
+  // the head n of a change that matters, an increase if up, in the
+  // histogram by its place between the start and the goal and, with
+  // Predictor::bucket, by the direction of the change [see learn()]
+  void count_head( const LNode * n , bool up ) {
    ++f_hist[ HDLPAStar::bucket( std::min( n->g.load(
                                 std::memory_order_relaxed ) , n->rhs ) ,
-                                f_a.f_B.load( std::memory_order_relaxed ) ) ];
+                                f_a.f_B.load( std::memory_order_relaxed ) ) +
+             ( up && f_a.f_by_bucket ? 8 : 0 ) ];
    }
 
   // the goal t added or removed, on the owner of t
@@ -863,6 +1000,26 @@ class HDLPAStar {
    return( Key{ add_cost( Cost( m + heur( n ) ) , f_a.f_km ) , m } );
    }
 
+  // the key of n in U: that of LPA*, or with Ties::deep the second key of
+  // an overconsistent state made \f$ m + 2 h + 1 \f$, above the second
+  // keys \f$ m \leq k_1 - k_m \f$ of the underconsistent states of equal
+  // first key and decreasing with g among the overconsistent ones
+  Key qkey( LNode * n , const Key & k ) {
+   if( ! f_a.f_deep || ( k.k2 == infinite_cost< Cost >() ) ||
+       ! ( n->g.load( std::memory_order_relaxed ) > n->rhs ) )
+    return( k );
+   return( Key{ k.k1 , Cost( k.k2 + 2 * heur( n ) + 1 ) } );
+   }
+
+  // whether n, of key k, is eligible below the key kt of t*: an
+  // overconsistent state with Ties::deep if its first key is below, the
+  // others by lpa_below() [see IncrementalOptions]
+  bool eligible( const LNode * n , const Key & k , const Key & kt ) const {
+   if( f_a.f_deep && ( n->g.load( std::memory_order_relaxed ) > n->rhs ) )
+    return( k.k1 < kt.k1 );
+   return( lpa_below( k , kt , f_a.f_options.cost_tolerance ) );
+   }
+
   // g( n ) ← x, by an atomic store
   void set_g( LNode * n , Cost x ) {
    if( n->gep != f_a.f_episode ) {
@@ -879,7 +1036,7 @@ class HDLPAStar {
    const Cost g = n->g.load( std::memory_order_relaxed );
    const bool inc = g != n->rhs;
    if( inc ) {
-    const Key k = key( n );
+    const Key k = qkey( n , key( n ) );
     if( ! n->inq || ! ( k == n->q ) ) {
      f_u.push( n , k );
      n->q = k;
@@ -930,6 +1087,17 @@ class HDLPAStar {
            ( n->par->raised.load( std::memory_order_relaxed ) == e ) );
    }
 
+  // whether n, of key k, is held back in phase 1: with more than one
+  // worker, an overconsistent state eligible below the key kt of t* but not
+  // below that of the B of the start of the phase, which a rise of B (a
+  // goal raised while the parents that would lower it are frozen) does not
+  // make eligible before phase 2
+  bool deferred( const LNode * n , const Key & k , const Key & kt ) const {
+   return( ( f_a.f_p > 1 ) &&
+           ( n->g.load( std::memory_order_relaxed ) > n->rhs ) &&
+           eligible( n , k , kt ) && ! eligible( n , k , f_a.start_key() ) );
+   }
+
   // the least eligible state of U, removed; nullptr if none [see line 5]
   LNode * next( Cost b , int phase ) {
    const Key kt{ add_cost( b , f_a.f_km ) , b };
@@ -942,18 +1110,19 @@ class HDLPAStar {
      continue;
      }
     const Key k = key( n );
-    if( n->q < k ) {
+    const Key q = qkey( n , k );
+    if( n->q < q ) {
      f_u.pop();
-     f_u.push( n , k );
-     n->q = k;
+     f_u.push( n , q );
+     n->q = q;
      continue;
      }
-    if( ( phase == 1 ) && frozen( n ) ) {
+    if( ( phase == 1 ) && ( frozen( n ) || deferred( n , k , kt ) ) ) {
      f_u.pop();
      put_aside( n );
      continue;
      }
-    if( ! lpa_below( k , kt ) )
+    if( ! eligible( n , k , kt ) )
      break;
     if( ! within( k.k1 ) )
      return( nullptr );
@@ -1196,8 +1365,14 @@ class HDLPAStar {
    f_stall = 0;
    Mailbox & mail = *f_a.f_mail;
    bool active = true;
-   unsigned since = 0;
-   std::uint64_t spent = 0;
+   unsigned since = 0 , checked = 0;
+   std::uint64_t spent = 0 , under = 0;
+   // the budget checked at each flush, or more often if the allowance of
+   // the p workers is below p flushes, so that no repair goes over it
+   // only because each worker expands less than flush_period states
+   const unsigned stride = unsigned( std::clamp(
+    f_a.f_reopt.allowance( f_a.f_rstats ) / double( f_a.f_p ) , 1.0 ,
+    double( std::max( 1u , unsigned( f_a.f_options.flush_period ) ) ) ) );
    ADS::Backoff backoff;
    f_hold.restart();
    for( ; ; ) {
@@ -1218,21 +1393,29 @@ class HDLPAStar {
       f_stall = 0;
       if( u->xep == f_a.f_episode )
        f_width = std::max( f_a.f_options.window , f_width * 0.75 );
+      const std::uint64_t u0 = f_st.under;
       expand( u );
       ++spent;
+      under += f_st.under - u0;
       if( ! budget )
        ++f_rexp;
       if( ++since >= f_a.f_options.flush_period ) {
        since = 0;
        mail.flush( f_id );
-       if( budget ) {
-        const std::uint64_t all = f_a.f_spent.fetch_add(
-         spent , std::memory_order_relaxed ) + spent;
-        spent = 0;
-        if( double( all ) > f_a.f_budget ) {
-         f_a.f_aborted.store( true , std::memory_order_relaxed );
-         mail.stop();
-         }
+       }
+      if( budget && ( ++checked >= stride ) ) {
+       checked = 0;
+       const std::uint64_t all = f_a.f_spent.fetch_add(
+        spent , std::memory_order_relaxed ) + spent;
+       const std::uint64_t und = f_a.f_under.fetch_add(
+        under , std::memory_order_relaxed ) + under;
+       spent = under = 0;
+       if( f_a.f_reopt.abandon( f_a.f_rstats , double( all ) ) ||
+           ( ( phase == 1 ) &&
+             f_a.f_reopt.abandon_early( f_a.f_rstats , double( all ) ,
+                                        double( und ) ) ) ) {
+        f_a.f_aborted.store( true , std::memory_order_relaxed );
+        mail.stop();
         }
        }
       continue;
@@ -1253,8 +1436,10 @@ class HDLPAStar {
     active = false;
     backoff.pause();
     }
-   if( budget )
+   if( budget ) {
     f_a.f_spent.fetch_add( spent , std::memory_order_relaxed );
+    f_a.f_under.fetch_add( under , std::memory_order_relaxed );
+    }
    f_phase = 0;
    }
 
@@ -1289,11 +1474,16 @@ class HDLPAStar {
   unsigned f_stall = 0;                         // held back in a row
   bool f_held = false;                          // by the window
   OutboxHold< Mailbox > f_hold;                 // its flow control
-  std::uint64_t f_hist[ 8 ] = {};               // heads by place
+  std::uint64_t f_hist[ 16 ] = {};              // heads by place
   int f_phase = 0;                              // the phase running
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // the key of t* with the B of the start of phase 1
+ [[nodiscard]] Key start_key( void ) const {
+  return( Key{ add_cost( f_B_s , f_km ) , f_B_s } );
+  }
+
  // the bucket of a head of value m (its least of g and rhs) between the
  // start and B, in 8 parts
  static std::size_t bucket( Cost m , Cost b ) {
@@ -1308,6 +1498,7 @@ class HDLPAStar {
  void at_barrier( void ) noexcept {
   const bool aborted = f_aborted.exchange( false ,
                                            std::memory_order_relaxed );
+  f_stopped = f_stopped || aborted;
   if( ( f_stage != Stage::events ) && ! aborted && f_options.audit &&
       f_audit_error.empty() )
    audit( f_stage == Stage::phase1 );
@@ -1320,10 +1511,12 @@ class HDLPAStar {
      w->v_tpend.clear();
      }
     f_restarted = false;
+    f_stopped = false;
     f_phases = 0;
     f_batches = batches();
     f_merged = merged();
     f_spent.store( 0 , std::memory_order_relaxed );
+    f_under.store( 0 , std::memory_order_relaxed );
     std::uint64_t up = 0 , down = 0;
     for( auto & w : v_w ) {
      up += w->f_up;
@@ -1332,16 +1525,21 @@ class HDLPAStar {
     const Cost b = f_B.load( std::memory_order_relaxed );
     const bool rose = f_target_rose || ( f_B_end < b );
     f_target_rose = false;
-    if( f_fresh || decide_restart( up + down ) )
+    f_rstats = ADS::ReoptStats{};
+    f_rstats.events = std::size_t( up + down );
+    f_rstats.effects = ( up > 0 ? ADS::mod::effect::up : 0u ) |
+                       ( down > 0 ? ADS::mod::effect::down : 0u );
+    f_rstats.byEffect = { 0 , 0 , std::size_t( up ) , std::size_t( down ) };
+    f_rstats.lastScratch = f_reopt.mean;
+    if( f_fresh || decide_restart() )
      next = Stage::restart;
     else
-     if( ( up > 0 ) || rose )
+     if( ( up > 0 ) || rose ) {
       next = Stage::phase1;
+      f_B_s = b;
+      }
      else
       next = Stage::phase2;
-    f_budget = ( f_S > 0 ) && ( f_options.policy ==
-                                IncrementalOptions::Policy::adaptive )
-               ? f_options.beta * f_S : HUGE_VAL;
     break;
     }
    case( Stage::phase1 ):
@@ -1394,25 +1592,25 @@ class HDLPAStar {
   return( n );
   }
 
- // whether the changes that matter, n of them, and the prediction of the
- // repair ask for a restart [see IncrementalOptions]
- bool decide_restart( std::uint64_t n ) {
-  using P = IncrementalOptions::Policy;
-  if( f_options.policy == P::restart )
-   return( true );
-  if( ( f_options.policy == P::repair ) || ( f_S <= 0 ) )
-   return( false );
-  if( double( n ) > f_options.rho * f_S )
-   return( true );
+ // whether the changes that matter and the prediction of the repair ask
+ // for a restart [see IncrementalOptions and detail::incremental_reopt]
+ bool decide_restart( void ) {
+  f_reopt.predicted = heads();
+  return( f_reopt.scratch( f_rstats ) );
+  }
+
+ // the heads of the episode by bucket in v_heads, from the histograms of
+ // the workers; returns the expansions that they predict
+ double heads( void ) {
   double r = 0;
-  for( std::size_t b = 0 ; b < 8 ; ++b ) {
+  for( std::size_t b = 0 ; b < c_buckets ; ++b ) {
    std::uint64_t c = 0;
    for( auto & w : v_w )
     c += w->f_hist[ b ];
    v_heads[ b ] = c;
    r += double( c ) * f_r[ b ];
    }
-  return( r > f_options.gamma * f_S );
+  return( r );
   }
 
  // the means of the restarts and of the repairs, after an episode of e
@@ -1420,23 +1618,58 @@ class HDLPAStar {
  void learn( std::uint64_t e , std::uint64_t r ) {
   const double w = f_options.mean_weight;
   if( f_restarted ) {
-   f_S = f_S > 0 ? ( 1 - w ) * f_S + w * double( r ) : double( r );
+   f_reopt.record( ADS::Reopt::SCRATCH , double( r ) );
+   if( f_stopped && f_by_bucket )        // the repair cost more than this
+    fit( double( e - r ) , true );
    return;
    }
-  std::uint64_t h = 0;
-  for( std::size_t b = 0 ; b < 8 ; ++b ) {
-   std::uint64_t c = 0;
-   for( auto & x : v_w )
-    c += x->f_hist[ b ];
-   v_heads[ b ] = c;
-   h += c;
-   }
-  if( h == 0 )
+  if( ! f_by_bucket ) {
+   std::uint64_t h = 0;
+   static_cast< void >( heads() );
+   for( std::size_t b = 0 ; b < c_buckets ; ++b )
+    h += v_heads[ b ];
+   if( h == 0 )
+    return;
+   const double per = double( e ) / double( h );
+   for( std::size_t b = 0 ; b < c_buckets ; ++b )
+    if( v_heads[ b ] > 0 )
+     f_r[ b ] = f_r[ b ] > 0 ? ( 1 - w ) * f_r[ b ] + w * per : per;
    return;
-  const double per = double( e ) / double( h );
-  for( std::size_t b = 0 ; b < 8 ; ++b )
+   }
+  fit( double( e ) , false );
+  }
+
+ // the estimates per head of Predictor::bucket fitted to a repair of y
+ // expansions (at least y if below): the buckets met for the first time
+ // share the expansions that the others do not predict, and otherwise a
+ // normalized least-mean-squares step of mean_weight moves the prediction
+ // \f$ \sum_b c_b r_b \f$ toward y, the estimates kept nonnegative
+ void fit( double y , bool below ) {
+  const double r = heads();
+  if( below && ( r >= y ) )
+   return;
+  double fresh = 0 , sq = 0;
+  for( std::size_t b = 0 ; b < c_buckets ; ++b )
+   if( v_heads[ b ] > 0 ) {
+    if( ! v_seen[ b ] )
+     fresh += double( v_heads[ b ] );
+    sq += double( v_heads[ b ] ) * double( v_heads[ b ] );
+    }
+  if( sq == 0 )
+   return;
+  if( fresh > 0 ) {
+   const double per = std::max( 0.0 , y - r ) / fresh;
+   for( std::size_t b = 0 ; b < c_buckets ; ++b )
+    if( ( v_heads[ b ] > 0 ) && ! v_seen[ b ] ) {
+     f_r[ b ] = per;
+     v_seen[ b ] = true;
+     }
+   return;
+   }
+  const double step = f_options.mean_weight * ( y - r ) / sq;
+  for( std::size_t b = 0 ; b < c_buckets ; ++b )
    if( v_heads[ b ] > 0 )
-    f_r[ b ] = f_r[ b ] > 0 ? ( 1 - w ) * f_r[ b ] + w * per : per;
+    f_r[ b ] = std::max( 0.0 , f_r[ b ] + step * double( v_heads[ b ] ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1498,13 +1731,18 @@ class HDLPAStar {
      }
     if( g == v->rhs )
      continue;
-    const bool fz = after_phase1 && w->frozen( v );
+    const Key k = w->key( v );
+    const bool fz = after_phase1 &&
+                    ( w->frozen( v ) ||
+                      ( ( f_p > 1 ) && ( g > v->rhs ) &&
+                        ! w->eligible( v , k , start_key() ) ) );
     if( ! v->inq && ! fz )
      fail( "an inconsistent state not in U" );
     if( fz )
      continue;
-    const Key k = w->key( v );
-    if( ( k < kt ) || ( v->goal && ! ( kt < k ) ) )
+    const bool low = ( f_deep && ( g > v->rhs ) ) ? ( k.k1 < kt.k1 )
+                                                : ( k < kt );
+    if( low || ( v->goal && ! ( kt < k ) ) )
      fail( "an inconsistent state below the key of t*" );
     }
   if( least_m != b )
@@ -1561,6 +1799,7 @@ class HDLPAStar {
  HDLPAOptions f_options;                               ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
  Observer * f_run = nullptr;               ///< the observer of a solve()
  unsigned f_p = 1;                                     ///< the workers
  State f_s0{};                                         ///< the start
@@ -1580,22 +1819,29 @@ class HDLPAStar {
                                     infinite_cost< Cost >() }; ///< g( t* )
  alignas( cache_line ) std::atomic< std::uint64_t > f_spent{ 0 };
                                               ///< expansions of the repair
+ std::atomic< std::uint64_t > f_under{ 0 };   ///< those underconsistent
  std::atomic< bool > f_aborted{ false };              ///< repair stopped
- double f_budget = HUGE_VAL;                          ///< of the repair
+ ADS::ReoptStats f_rstats;                             ///< of the episode
  Cost f_B_end = infinite_cost< Cost >();              ///< B at the last end
+ Cost f_B_s = infinite_cost< Cost >();                ///< B at phase 1
  Cost f_km = Cost( 0 );                               ///< k_m
  std::uint32_t f_hv = 0;                              ///< version of h
  std::uint32_t f_episode = 0;                         ///< of the solve()
  bool f_fresh = true;                                 ///< restart next
  bool f_restarted = false;                            ///< in this episode
+ bool f_stopped = false;                       ///< a repair over budget
+ bool f_deep = false;                          ///< Ties::deep in use
+ bool f_by_bucket = false;                     ///< Predictor::bucket
  bool f_target_rose = false;                          ///< a goal removed
  bool f_km_changed = false;                           ///< k_m shifted
  std::uint64_t f_batches = 0;                         ///< of the episode
  std::uint64_t f_merged = 0;                          ///< of the episode
  std::uint64_t f_phases = 0;                          ///< of the episode
- double f_S = 0;                              ///< mean of the restarts
- double f_r[ 8 ] = {};                        ///< expansions per head
- std::uint64_t v_heads[ 8 ] = {};             ///< heads by bucket
+ detail::incremental_reopt f_reopt;           ///< repair or restart
+ static constexpr std::size_t c_buckets = 16;  ///< of the heads
+ double f_r[ c_buckets ] = {};                ///< expansions per head
+ std::uint64_t v_heads[ c_buckets ] = {};     ///< heads by bucket
+ bool v_seen[ c_buckets ] = {};               ///< buckets fitted
  std::string f_audit_error;                   ///< the first failure
 
  };  // end( class( HDLPAStar ) )
@@ -1641,6 +1887,12 @@ class HDDStarLite {
 
  void set_observer( Observer & o ) noexcept { f_s.set_observer( o ); }
 
+ /// sets the flag that stops the searches [see HDLPAStar::set_stop()]
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_s.set_stop( stop );
+  }
+
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot
 
@@ -1657,10 +1909,15 @@ class HDDStarLite {
   f_s.edge_changed( v , u , from , to );
   }
 
- /// edge_changed() for each event of D
+ /// edge_changed() for each change of an edge of the EventSource d (an
+ /// EventLog of D), whose goals are not those of the robot
 
- void take_events( void ) requires EventDomain< D > {
-  f_s.take_events( f_r );
+ template< class E >
+ void take_events( E & d ) requires EventSource< E > {
+  d.drain_events( [ & ]( const auto & e ) {
+   if constexpr( requires { e.from; } )
+    edge_changed( e.u , e.v , e.from , e.to );
+   } );
   }
 
  /// the observer of the observable D [see Modifications.h]: the changes
@@ -1669,19 +1926,24 @@ class HDDStarLite {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the robot moved [see on( EdgeCostRaised )]
 
  void on( const TargetMoved< State > & e ) { move_to( e.to ); }
+
+ /// anything of the Domain may have changed: the changes told are dropped
+ /// and the next solve() starts from scratch [see restart()]
+
+ void on( const ADS::mod::Rebuilt & e ) noexcept { f_s.on( e ); }
 
  /// the most underconsistent expansions of one state in the last episode
  /// [see HDLPAStar::max_raises()]

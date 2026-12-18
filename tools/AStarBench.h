@@ -86,6 +86,8 @@
 
 #include "PBeFS/astar/Planning.h"
 
+#include "PBeFS/astar/DeadEndStore.h"
+
 #include "PBeFS/astar/RubiksCube.h"
 
 #include "PBeFS/astar/TopSpin.h"
@@ -111,6 +113,8 @@
 #include "PBeFS/astar/VacuumWorld.h"
 
 #include "PBeFS/astar/WaterJugs.h"
+
+#include "BenchSearch.h"
 
 #ifdef PBEFS_BENCH_MPI
  #include "PBeFS/astar/HDAStarMPI.h"
@@ -214,17 +218,22 @@ inline std::map< std::string , std::string > opt = {
  { "optimal" , "1" } , { "heur" , "lmcut" } , { "pdbsize" , "65536" } ,
  { "massize" , "1000" } , { "cegarsize" , "1000" } , { "cegartime" , "0" } ,
  { "ignored" , "0.3" } , { "nblocks" , "10000" } ,
- { "nbfacts" , "0" } , { "gengoal" , "" } , { "sample" , "32768" } ,
+ { "nbfacts" , "0" } , { "stubborn" , "off" } , { "sym" , "off" } ,
+ { "deadends" , "0" } ,
+ { "gengoal" , "" } ,
+ { "sample" , "32768" } ,
  { "cost" , "1" } , { "so" , "0" } , { "estimate" , "0" } ,
  { "episodes" , "100" } , { "change" , "0.006" } , { "flips" , "0" } ,
  { "robot" , "0" } , { "policy" , "adaptive" } , { "freeze" , "parent" } ,
  { "window" , "default" } , { "square" , "0" } , { "rho" , "default" } ,
- { "gamma" , "default" } , { "beta" , "default" } ,
+ { "gamma" , "default" } , { "beta" , "default" } , { "kappa" , "default" } ,
+ { "ties" , "default" } , { "predictor" , "default" } ,
  { "changes" , "0" } , { "where" , "any" } , { "rgraph" , "" } ,
- { "check" , "1" } , { "coalesce" , "1" } ,
+ { "check" , "1" } , { "coalesce" , "1" } , { "dump" , "" } ,
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
- { "symstats" , "0" } };
+ { "symstats" , "0" } , { "idle" , "yield" } , { "syncstats" , "0" } ,
+ { "stickiness" , "1" } , { "pending" , "1" } , { "executor" , "search" } };
 
 inline int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -313,17 +322,66 @@ inline ParallelOptions parallel_options( void )
  o.weight = std::stod( weight_option() );
  o.drop_duplicates = opt[ "dd" ] == "1";
  o.anytime = opt[ "anytime" ] == "1";
+ o.stickiness = unsigned( std::stoul( opt[ "stickiness" ] ) );
+ o.pending_batch = unsigned( std::stoul( opt[ "pending" ] ) );
  return( o );
  }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with --executor once, the Executor E of --threads threads lent to the
+// searches, built at the first call and its threads started by an empty
+// run, the seconds of both printed on stderr as "start,<runtime>,<p>,<s>";
+// nullptr with --executor search, each search then building its own
+
+#ifndef PBEFS_BENCH_MPI
+template< class E >
+inline E * lent_executor( void )
+{
+ if( opt[ "executor" ] == "search" )
+  return( nullptr );
+ if( opt[ "executor" ] != "once" )
+  throw( std::invalid_argument( "--executor wants search or once" ) );
+ static const std::unique_ptr< E > ex = [] {
+  const unsigned p = std::max( 1u , unsigned( std::stoul(
+                                               opt[ "threads" ] ) ) );
+  Stopwatch c;
+  auto e = std::make_unique< E >( p );
+  e->run( p , []( std::size_t ) {} );
+  std::cerr << "start," << opt[ "runtime" ] << ',' << p << ','
+            << c.seconds() << std::endl;
+  return( e );
+  }();
+ return( ex.get() );
+ }
+#endif
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the search s, with the executor of --executor once on E if s takes one
+
+template< class E , class S >
+inline S && lend( S && s )
+{
+ #ifndef PBEFS_BENCH_MPI
+  if constexpr( requires( E & e ) { s.set_executor( e ); } )
+   if( E * e = lent_executor< E >() )
+    s.set_executor( *e );
+ #endif
+ return( std::forward< S >( s ) );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the OPEN list of astar of --open
+
+inline OpenKind open_option( void )
+{
+ const std::string & o = opt[ "open" ];
+ return( o == "heap" ? OpenKind::heap : o == "lowg" ? OpenKind::heap_low_g
+         : o == "qkey" ? OpenKind::heap_qkey : OpenKind::buckets );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the layout of the nodes and of CLOSED of --layout
 
 inline NodeLayout layout_option( void )
 {
- const std::string & l = opt[ "layout" ];
- if( ( l != "compact" ) && ( l != "wide" ) )
-  throw( std::invalid_argument( "--layout wants compact or wide" ) );
- return( l == "wide" ? NodeLayout::wide : NodeLayout::compact );
+ return( bench::layout_of( opt[ "layout" ] ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -336,7 +394,7 @@ inline void print( const std::string & instance , const S & s )
   return;
  const auto & st = s.stats;
  const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "disk_limit" };
+                           "disk_limit" , "bound_held" , "bound_optimal" };
  std::cout.precision( 12 );
  std::cout << opt[ "domain" ] << ',' << instance << ',' << opt[ "algo" ]
            << ',' << opt[ "runtime" ] << ',' << opt[ "dist" ] << ','
@@ -359,7 +417,11 @@ inline void print( const std::string & instance , const S & s )
  else
   std::cout << ",,,";
  std::cout << ',' << extra.chosen << ',' << opt[ "layout" ] << ','
-           << st.bytes << ',' << st.sent_bytes << std::endl;
+           << st.bytes << ',' << st.sent_bytes << ',' << st.bytes_nodes
+           << ',' << st.bytes_closed << ',' << st.bytes_open << std::endl;
+ if( opt[ "syncstats" ] == "1" )
+  std::cerr << "sync," << instance << ',' << st.locks << ',' << st.sleeps
+            << std::endl;
  if( opt[ "paths" ] == "1" )
   for( const auto & x : s.improvements )
    std::cerr << "path," << instance << ',' << x.cost << ',' << x.bound

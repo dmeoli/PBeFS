@@ -228,6 +228,15 @@ class MOAStarPar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Pareto front
 
@@ -243,7 +252,7 @@ class MOAStarPar {
   Shared sh;
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned j = 0 ; j < p ; ++j )
-   w[ j ] = std::make_unique< Worker >( *this , sh , orders[ j ] );
+   w[ j ] = std::make_unique< Worker >( *this , sh , orders[ j ] , clock );
   run_workers( f_ex , p , [ & ]( unsigned j ) { w[ j ]->run(); } );
 
   SolutionT sol;
@@ -263,7 +272,7 @@ class MOAStarPar {
    }
 
   // the union of the solutions, each cost once
-  sol.status = sh.limit.load() ? Status::node_limit
+  sol.status = sh.limit.load() ? sh.limit_status.load()
                                : ( goals.empty() ? Status::unsolvable
                                                  : Status::solved );
   for( const Label * x : goals ) {
@@ -342,6 +351,7 @@ class MOAStarPar {
   std::array< Bound , K > ub;              // the upper bounds
   alignas( cache_line ) std::atomic< bool > done{ false };
   std::atomic< bool > limit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -350,8 +360,10 @@ class MOAStarPar {
  struct alignas( cache_line ) Worker {
 
   Worker( const MOAStarPar & a , Shared & s ,
-          const std::array< unsigned , K > & o )
-   : f_a( a ) , f_sh( s ) , f_order( o ) , v_level( K ) {}
+          const std::array< unsigned , K > & o , const Stopwatch & c )
+   : f_a( a ) , f_sh( s ) , f_order( o ) , v_level( K ) ,
+     f_budget( a.f_options.node_limit , a.f_options.time_limit , a.f_stop ,
+               c ) {}
 
   // the search of the worker
   void run( void ) {
@@ -409,8 +421,8 @@ class MOAStarPar {
      f_open.push( Item{ f , label( q , g , x ) , f_seq++ } );
      ++f_st.inserted;
      } );
-    if( f_a.f_options.node_limit &&
-        ( f_labels.size() >= f_a.f_options.node_limit ) ) {
+    if( f_budget.exhausted( f_labels.size() ) ) {
+     f_sh.limit_status.store( f_budget.status() );
      f_sh.limit.store( true );
      break;
      }
@@ -539,7 +551,11 @@ class MOAStarPar {
   Shared & f_sh;                                // the shared data
   std::array< unsigned , K > f_order;           // the order
   NodePool< Rec > f_recs;                       // the records
-  NodeTable< Rec > f_table{ 1024 };             // the states
+  // the states, sized for the expected ones, if any
+  NodeTable< Rec > f_table{
+   f_a.f_options.expected_states
+   ? NodeTable< Rec >::slots_for( f_a.f_options.expected_states )
+   : 1024 };
   NodePool< Label > f_labels;                   // the labels
   std::vector< Label * > v_spare;               // the labels to recycle
   Q< Item , Better > f_open;                    // OPEN
@@ -547,11 +563,13 @@ class MOAStarPar {
   std::vector< std::vector< Vec > > v_level;    // V_1 , ... , V_{K-1}
   std::vector< Label * > v_goals;               // the solutions
   MOSearchStats f_st;                           // the counters
+  detail::SearchBudget f_budget;                // the limits
   };
 
  const D & f_domain;                                   ///< the Domain
  ParallelMOOptions f_options;                          ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( MOAStarPar ) )
 
@@ -604,6 +622,15 @@ class HDMOAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Pareto front
 
@@ -614,7 +641,7 @@ class HDMOAStar {
   Shared sh( p , f_options.batch );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
 
   SolutionT sol;
@@ -649,7 +676,7 @@ class HDMOAStar {
                       return( weakly_dominates( y->g , x->g ) );
                       } ) )
     front.push_back( x );
-  sol.status = sh.limit.load() ? Status::node_limit
+  sol.status = sh.limit.load() ? sh.limit_status.load()
                                : ( front.empty() ? Status::unsolvable
                                                  : Status::solved );
   for( const Label * x : front ) {
@@ -786,6 +813,7 @@ class HDMOAStar {
                                                 // labels of s that r has
                                                 // received, written by r
   std::atomic< bool > limit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -793,9 +821,12 @@ class HDMOAStar {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const HDMOAStar & a , Shared & s , unsigned i )
+  Worker( const HDMOAStar & a , Shared & s , unsigned i ,
+          const Stopwatch & c )
    : f_a( a ) , f_sh( s ) , f_id( i ) ,
-     f_hold( s.mail , i , a.f_options.batch ) , v_got( s.p , 0 ) {}
+     f_hold( s.mail , i , a.f_options.batch ) , v_got( s.p , 0 ) ,
+     f_budget( a.f_options.node_limit , a.f_options.time_limit , a.f_stop ,
+               c ) {}
 
   // the main loop
   void run( void ) {
@@ -847,8 +878,8 @@ class HDMOAStar {
       since = 0;
       flush();
       }
-     if( f_a.f_options.node_limit &&
-         ( f_labels.size() >= f_a.f_options.node_limit ) ) {
+     if( f_budget.exhausted( f_labels.size() ) ) {
+      f_sh.limit_status.store( f_budget.status() );
       f_sh.limit.store( true );
       f_sh.mail.stop();
       }
@@ -1002,7 +1033,11 @@ class HDMOAStar {
   unsigned f_id;                                // the index of the worker
   OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< Rec > f_recs;                       // the records
-  NodeTable< Rec > f_table{ 1024 };             // its states
+  // its states, sized for the expected ones of a worker, if any
+  NodeTable< Rec > f_table{
+   f_a.f_options.expected_states
+   ? NodeTable< Rec >::slots_for( f_a.f_options.expected_states )
+   : 1024 };
   NodePool< Label > f_labels;                   // its labels
   std::vector< Label * > v_spare;               // the labels to recycle
   MOHeap< Item , Better > f_open;               // its OPEN
@@ -1016,6 +1051,7 @@ class HDMOAStar {
   std::vector< Label * > v_goals;               // its solutions
   std::vector< Msg > v_in;                      // the last inbox
   MOSearchStats f_st;                           // its counters
+  detail::SearchBudget f_budget;                // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1024,6 +1060,7 @@ class HDMOAStar {
  ParallelMOOptions f_options;                          ///< the options
  std::array< unsigned , K > f_order;                   ///< the order
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDMOAStar ) )
 

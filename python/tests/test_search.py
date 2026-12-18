@@ -409,3 +409,45 @@ def test_cube_trace():
         assert all(h <= r.cost - i for i, h in enumerate(r.path_h))
     for j in (0, 3, len(rubik._frames(day)) - 1):
         assert "<polygon" in rubik.solve_svg(day, j)
+
+
+def _sizes(box):
+    import re
+
+    return {re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"',
+                      box.render(box, i)).groups()
+            for i in range(len(box.frames))}
+
+
+def test_players_keep_their_size():
+    # every frame of a player, the summary too, has the size of the first,
+    # since a GIF takes the size of its first frame
+    pytest.importorskip("ipywidgets")
+    from pbefs import fog, gridviews, knapsack, traffic, widgets
+
+    d = pbefs.EightPuzzle()
+    runs = [pbefs.astar(d), pbefs.idastar(d), pbefs.hda(d, 4)]
+    wall = [(x, 6) for x in range(6, 26)] + [(25, y) for y in range(6, 26)]
+    grid = pbefs.Grid.open(32, moves=8, walls=wall)
+    ev = ["expand", "generate", "message"]
+    kp = pbefs.Knapsack.random(12, seed=2, correlation=1)
+    city = traffic.City.generate(12, 8, seed=2)
+    maze = pbefs.Grid.maze(21, seed=3, moves=8, loops=0.15)
+    players = [
+        widgets.path_player(runs[0]),
+        widgets.race_player(runs, frames=30),
+        gridviews.grid_race_player(
+            [pbefs.dijkstra(grid, events=ev[:2]),
+             pbefs.astar(grid, events=ev[:2])], frames=30),
+        gridviews.hda_race_player(
+            [pbefs.hda(grid, 4, dist=x, events=ev) for x in "ZA"],
+            frames=30),
+        fog.fog_player(fog.fog_walk(maze, ["dstarlite", "astar"])),
+        traffic.traffic_player(
+            traffic.traffic_day(city, ["lpa", "astar"], ticks=12, seed=3)),
+        knapsack.bnb_player(
+            [pbefs.branch_and_bound(kp, "sequential", s)
+             for s in ("best_first", "depth_first")], frames=20),
+    ]
+    for box in players:
+        assert len(_sizes(box)) == 1

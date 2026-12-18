@@ -164,15 +164,15 @@ template< class Label >
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the front of sol from the labels of the solutions found, in the order p,
-/// with their paths if paths, and its status: limit if the search stopped
-/// at its limit
+/// with their paths if paths, and its status: reached if limit, i.e., if
+/// the search stopped at a limit
 
 template< class S , class Label , std::size_t K >
 void finish_front( S & sol , const std::vector< Label * > & goals ,
                    bool limit , const std::array< unsigned , K > & p ,
-                   bool paths )
+                   bool paths , Status reached = Status::node_limit )
 {
- sol.status = limit ? Status::node_limit
+ sol.status = limit ? reached
                     : ( goals.empty() ? Status::unsolvable
                                       : Status::solved );
  for( const Label * x : goals ) {
@@ -227,12 +227,23 @@ class MOAStar {
   : f_domain( domain ) , f_options( options ) ,
     f_order( objective_order< K >( options.order ) ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Pareto front
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options.node_limit , f_options.time_limit ,
+                               f_stop , clock );
   SolutionT sol;
   MOSearchStats & st = sol.stats;
   NodePool< Rec > recs;
@@ -312,13 +323,14 @@ class MOAStar {
     ++st.inserted;
     } );
 
-   if( f_options.node_limit && ( labels.size() >= f_options.node_limit ) ) {
+   if( budget.exhausted( labels.size() ) ) {
     limit = true;
     break;
     }
    }
 
-  finish_front( sol , goals , limit , f_order , f_options.paths );
+  finish_front( sol , goals , limit , f_order , f_options.paths ,
+                budget.status() );
   st.stored = labels.size();
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
@@ -365,6 +377,7 @@ class MOAStar {
  const D & f_domain;                                 ///< the Domain
  MOSearchOptions f_options;                          ///< the options
  std::array< unsigned , K > f_order;                 ///< the order
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( MOAStar ) )
 
@@ -407,12 +420,23 @@ class NAMOAStarDR {
   : f_domain( domain ) , f_options( options ) ,
     f_order( objective_order< K >( options.order ) ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Pareto front
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options.node_limit , f_options.time_limit ,
+                               f_stop , clock );
   SolutionT sol;
   MOSearchStats & st = sol.stats;
   NodePool< Rec > recs;
@@ -507,13 +531,14 @@ class NAMOAStarDR {
     ++st.inserted;
     } );
 
-   if( f_options.node_limit && ( labels.size() >= f_options.node_limit ) ) {
+   if( budget.exhausted( labels.size() ) ) {
     limit = true;
     break;
     }
    }
 
-  finish_front( sol , goals , limit , f_order , f_options.paths );
+  finish_front( sol , goals , limit , f_order , f_options.paths ,
+                budget.status() );
   st.stored = labels.size();
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
@@ -563,6 +588,7 @@ class NAMOAStarDR {
  const D & f_domain;                                 ///< the Domain
  MOSearchOptions f_options;                          ///< the options
  std::array< unsigned , K > f_order;                 ///< the order
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( NAMOAStarDR ) )
 

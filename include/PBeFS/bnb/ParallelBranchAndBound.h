@@ -96,9 +96,13 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <atomic>
 
 #include <chrono>
+
+#include <cmath>
 
 #include <exception>
 
@@ -107,6 +111,10 @@
 #include <mutex>
 
 #include <random>
+
+#include <stdexcept>
+
+#include <string>
 
 #include <type_traits>
 
@@ -139,9 +147,9 @@ namespace PBeFS_di_unipi_it
  * owners of the nodes when the problem gives no hash( n ) and the victims
  * of the steals, while round is used by the deterministic search only,
  * split by the SelfSplit one, spawn_depth, budget, steal_all, discrepancy
- * and indexed by the skeletons [see SkeletonBranchAndBound], and the
- * parameters of the race by the racing ramp-up [see
- * RacingBranchAndBound.h]. */
+ * and indexed by the skeletons [see SkeletonBranchAndBound], share_depth
+ * by two of them and by the work stealing, and the parameters of the race
+ * by the racing ramp-up [see RacingBranchAndBound.h]. */
 
 template< class V = double >
 struct BasicParallelBBOptions : public BasicBBOptions< V > ,
@@ -155,6 +163,15 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  /// the nodes evaluated at each round of the deterministic search, 0 for
  /// one per worker [see DeterministicBranchAndBound]
  std::size_t round = 0;
+
+ /// true if the deterministic search calls share( n ) of the evaluator at
+ /// its hand-offs, i.e., on each node of a round given to a worker other
+ /// than the one that produced it, by the producer before the round; the
+ /// outcome is then the same at each run with the same workers and round,
+ /// but it may depend on them, while with false (the default) the workers
+ /// never share and the outcome does not depend on their number [see
+ /// BBEvaluator and DeterministicBranchAndBound]
+ bool share_deterministic = false;
 
  /// the open nodes per worker at which the sampling of the SelfSplit search
  /// stops, 0 for 4 [see SelfSplitBranchAndBound]
@@ -190,7 +207,40 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
  /// true if a task of the skeletons is the path of the choices that lead
  /// to its node, which the worker that takes it rebuilds
  bool indexed = false;
+
+ /// the depth above which the frames of the stack stealing and of the
+ /// budget skeletons, and the nodes pushed by the work stealing, are given
+ /// to share( n ) of the evaluator, 0 for none [see BBEvaluator]
+ unsigned share_depth = 0;
+
+ /// true if the budget skeleton sets its budget, and the depth-bounded one
+ /// its spawn depth, from the time of an evaluation that each worker
+ /// measures as it goes, so that a task takes about adaptive_task_ms;
+ /// false (the default) for budget and spawn_depth as given. The other
+ /// searches, the deterministic one included, ignore it; with it, the
+ /// tasks, and hence the counts, depend on the timing [see BBGrain]
+ bool adaptive_granularity = false;
+
+ /// the milliseconds of a task aimed at by adaptive_granularity, taken in
+ /// [0.01 , 10000] (10 if not finite)
+ double adaptive_task_ms = 10;
 //! [branch-and-bound-sig-skeleton-options]
+
+ /// true for the pool of the affinity search under one lock, false for the
+ /// MultiQueue of ADS, which the search uses when the values are atomic
+ /// with no lock [see MultiQueueValue], the nodes default constructible, no
+ /// feed is set and on_bound is empty, and the lock otherwise [see
+ /// AffinityBranchAndBound]
+ bool locked_pool = false;
+
+ /// the workers of a group of the work stealing, \f$ g \f$: the worker
+ /// \f$ i \f$ is in the group of the workers \f$ j \f$ with
+ /// \f$ \lfloor j / g \rfloor = \lfloor i / g \rfloor \f$ (e.g., those of
+ /// a socket when PBEFS_PIN places the workers in the order of the CPUs),
+ /// whose queues a thief tries first, \f$ g - 1 \f$ attempts in its group
+ /// for one at random among all; 0 or 1 for victims drawn at random among
+ /// all [see StealingBranchAndBound]
+ unsigned steal_group = 0;
 
 //! [branch-and-bound-sig-race-options]
  /// the settings that race on the root (the selection, the dive and the
@@ -218,7 +268,108 @@ template< class V >
 struct bb_lock_free< V , true >
  : std::bool_constant< std::atomic< V >::is_always_lock_free > {};
 
+/// throws std::invalid_argument, naming who, if the Executor ex is given
+/// and has fewer threads than the p workers that a search runs on it at
+/// once (with no Executor, the search builds one of p threads)
+template< ADS::WorkerExecutor Executor >
+void bb_check_executor( const Executor * ex , std::size_t p ,
+                        const char * who ) {
+ if( ex && ( ex->concurrency() < p ) )
+  throw( std::invalid_argument( std::string( who ) + ": the Executor has " +
+                                std::to_string( ex->concurrency() ) +
+                                " threads, fewer than the " +
+                                std::to_string( p ) + " workers of the "
+                                "search" ) );
+ }
+
 }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
+/*----------------------------- CLASS BBGrain ------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the grain of the tasks of a worker [see
+/// BasicParallelBBOptions::adaptive_granularity]
+/** The worker tells tick( n ) the evaluations that it has made so far
+ * after each one; the clock is read at the first, after c_first more
+ * (i.e., the first node of the worker and its first children), and then
+ * every c_period evaluations, and the time \f$ \tau \f$ of an evaluation
+ * is that of the last window, averaged with the previous one. A task of
+ * \f$ T \f$ milliseconds is then evaluations( lo , hi ) =
+ * \f$ \min\{ hi , \max\{ lo , \lfloor T / \tau \rfloor \} \} \f$
+ * evaluations (hi while \f$ \tau \f$ is not measured or is 0). Reading
+ * the clock once every c_period evaluations costs nothing next to them. */
+
+class BBGrain {
+
+ public:
+
+ /// the first window, after the first evaluation, and the next ones
+ static constexpr std::uint64_t c_first = 8;
+ static constexpr std::uint64_t c_period = 64;
+
+ /// the bounds of the milliseconds of a task
+ static constexpr double c_min_ms = 0.01;
+ static constexpr double c_max_ms = 10000;
+
+ /// constructor, taking the milliseconds of a task
+ explicit BBGrain( double task_ms ) noexcept
+  : f_task( 1e-3 * std::clamp( std::isfinite( task_ms ) ? task_ms : 10.0 ,
+                               c_min_ms , c_max_ms ) ) {}
+
+ /// notes that the worker has made n evaluations so far; true if the time
+ /// of an evaluation has just been measured again
+ bool tick( std::uint64_t n ) {
+  if( n < f_next )
+   return( false );
+  const auto t = std::chrono::steady_clock::now();
+  if( ! f_started ) {
+   f_started = true;
+   f_t0 = t;
+   f_n0 = n;
+   f_next = n + c_first;
+   return( false );
+   }
+  const double e = std::chrono::duration< double >( t - f_t0 ).count() /
+                   double( n - f_n0 );
+  f_each = f_measured ? ( f_each + e ) / 2 : e;
+  f_measured = true;
+  f_t0 = t;
+  f_n0 = n;
+  f_next = n + c_period;
+  return( true );
+  }
+
+ /// true once the time of an evaluation has been measured
+ [[nodiscard]] bool measured( void ) const noexcept { return( f_measured ); }
+
+ /// the seconds of an evaluation, 0 if not measured
+ [[nodiscard]] double each( void ) const noexcept { return( f_each ); }
+
+ /// the seconds of a task
+ [[nodiscard]] double task( void ) const noexcept { return( f_task ); }
+
+ /// the evaluations of a task, in [ lo , hi ]
+ [[nodiscard]] std::uint64_t evaluations( std::uint64_t lo ,
+                                          std::uint64_t hi ) const noexcept {
+  if( ! ( f_each > 0 ) )
+   return( hi );
+  const double k = f_task / f_each;
+  if( k >= double( hi ) )
+   return( hi );
+  return( std::max( lo , std::uint64_t( k ) ) );
+  }
+
+ private:
+
+ double f_task;                                 ///< the seconds of a task
+ double f_each = 0;                             ///< of an evaluation
+ bool f_started = false;                        ///< the clock is read
+ bool f_measured = false;                       ///< f_each is measured
+ std::chrono::steady_clock::time_point f_t0;    ///< the last reading
+ std::uint64_t f_n0 = 0;                        ///< the evaluations then
+ std::uint64_t f_next = 1;                      ///< those of the next one
+
+ };  // end( class( BBGrain ) )
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS BBIncumbent ----------------------------*/
@@ -305,14 +456,17 @@ class BBIncumbent {
 namespace detail {
 
 /// fills the Solution of a parallel B&B from the incumbent and the leaves
-/// of all the workers, merged in fr
+/// of all the workers, merged in fr, and from the first failure abort of
+/// an evaluation, if any [see BasicEvaluation::error]
 
 template< BranchAndBound P >
 void bb_finish( BBSolution< typename P::node_type , bb_value_t< P > > & sol ,
                 BBIncumbent< typename P::node_type , bb_value_t< P > > & inc ,
                 BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
                 bool limit , bool time ,
-                const BasicBBOptions< bb_value_t< P > > & o )
+                const BasicBBOptions< bb_value_t< P > > & o ,
+                std::optional< BBError< typename P::node_type > > abort =
+                 std::nullopt )
 {
  using V = bb_value_t< P >;
  using Tr = BBValueTraits< V >;
@@ -330,6 +484,7 @@ void bb_finish( BBSolution< typename P::node_type , bb_value_t< P > > & sol ,
                                                : Tr::infinity();
  sol.closed_bound = bb_signed< P >( fr.closed );
  fr.template take< P >( sol.frontier );
+ bb_set_abort( sol , std::move( abort ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -506,7 +661,13 @@ class BBBoundBoard {
  * while it runs. Observer is called at the events of the search [see
  * SearchObserver.h], those of the queue under its lock, the starting
  * nodes being pushed by the worker 0; the nodes dropped at once from the
- * queue are not reported as pruned. */
+ * queue are not reported as pruned. With BasicBBOptions::lazy_children
+ * and a lazy evaluator, the queue holds, for each node branched, only its
+ * next child that survives, with the node and its cursor, as in the
+ * sequential search [see BranchAndBoundSearch], whose nodes the search
+ * evaluates with 1 worker; the worker that extracts the child takes the
+ * next one from the cursor, outside of the lock, and the dive is not
+ * used. The option is ignored with the selection by locality. */
 
 template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
@@ -586,16 +747,18 @@ class SharedBranchAndBound {
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
   const bool track = f_options.locality.select || f_options.locality.count;
-  Shared sh( start , sel , f_options.ties_by_depth , p , f_feed );
+  const bool local = f_options.locality.select &&
+                     ( ( sel == Selection::best_first ) ||
+                       ( sel == Selection::plunging ) );
+  Shared sh( start , sel , f_options.ties_by_depth , p , f_feed ,
+             detail::bb_lazy< P , W >( f_options ) && ! local );
   for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) ) {
-   const Value key = detail::bb_key( f_p , l.node , l.bound , l.depth ,
-                                      sel );
-   sh.q.push( std::move( l.node ) , l.bound , l.depth , key ,
-              track ? bb_trail( nullptr , l.depth ) : nullptr );
-   obs.on_open_push( 0 , sh.q.size() );
+   sh.push( f_p , std::move( l.node ) , l.bound , l.depth ,
+            track ? bb_trail( nullptr , l.depth ) : nullptr );
+   obs.on_open_push( 0 , sh.size() );
    }
-  sh.open.store( sh.q.size() );
-  sh.max_open = sh.q.size();
+  sh.open.store( sh.size() );
+  sh.max_open = sh.size();
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
@@ -613,12 +776,15 @@ class SharedBranchAndBound {
     sh.done.store( true , std::memory_order_release );
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( f_options );
   fr.add( sh.q , BBLeafKind::open );          // left open by a limit
+  detail::bb_lazy_drop< P >( sh.lq , BBLeafKind::open ,
+                             [ & ] { return( sh.inc.value() ); } ,
+                             []( Value , const Node & ) { return( false ); } ,
+                             f_options , sol.stats , fr , obs , 0 );
   for( auto & x : w ) {
    sol.stats.add( x->f_st );
    fr.merge( std::move( x->f_fr ) );
@@ -637,9 +803,10 @@ class SharedBranchAndBound {
   sol.stats.max_open = sh.max_open;
   fr.low = std::max( fr.low , sh.sb );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options , std::move( abort ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -650,19 +817,57 @@ class SharedBranchAndBound {
  using Lock = typename Executor::lock_type;
  using Item = typename BBQueue< Node , Value >::Item;
 
+ // the evaluator of a worker, the cursor on the children it makes, a node
+ // branched with lazy_children and an open node of the queue of the lazy
+ // children [see detail::BBLazyParent and detail::BBLazyItem]
+ using W = decltype( detail::bb_worker( std::declval< const P & >() ,
+                                        0u ) );
+ using Cursor = decltype( detail::bb_children< P >(
+                           std::declval< W & >() ,
+                           std::declval< const Node & >() ) );
+ using Parent = detail::BBLazyParent< Node , Value , Cursor >;
+ using Lazy = detail::BBLazyItem< Node , Value , Cursor >;
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // the data shared by the workers
 
  struct Shared {
 
-  Shared( Value z , Selection s , bool deep , unsigned p , Feed * f )
-   : inc( z ) , q( s , deep ) ,
+  Shared( Value z , Selection s , bool deep , unsigned p , Feed * f ,
+          bool l )
+   : inc( z ) , lazy( l ) , sel( s ) , q( s , deep ) , lq( s , deep ) ,
      held( p , BBValueTraits< Value >::infinity() ) ,
      feed( f ) , open_feed( f != nullptr ) {}
 
+  // under the lock: pushes a starting node, in lq with lazy_children
+  void push( const P & p , Node && n , Value b , unsigned d ,
+             BBTrailPtr t ) {
+   const Value key = detail::bb_key( p , n , b , d , sel );
+   if( lazy )
+    lq.push( Lazy{ std::move( n ) , b , nullptr } , b , d , key ,
+             std::move( t ) );
+   else
+    q.push( std::move( n ) , b , d , key , std::move( t ) );
+   }
+
+  // under the lock: the open nodes, their number and their least bound
+  [[nodiscard]] bool empty( void ) const { return( q.empty() &&
+                                                   lq.empty() ); }
+  [[nodiscard]] std::size_t size( void ) const {
+   return( q.size() + lq.size() );
+   }
+  [[nodiscard]] Value best_bound( void ) const {
+   return( std::min( q.best_bound() , lq.best_bound() ) );
+   }
+
   BBIncumbent< Node , Value > inc;             // the incumbent
+  const bool lazy;                             // with lazy_children
+  const Selection sel;                         // the selection
   alignas( cache_line ) Lock lock;              // protects q to sb
   BBQueue< Node , Value > q;                   // the open nodes
+  // with lazy_children, the open nodes instead, pushed with a bound that
+  // covers the children after them [see detail::BBLazyItem]
+  BBQueue< Lazy , Value > lq;
   std::size_t max_open = 0;                    // the most open nodes
   // for on_bound, by worker, the least bound of the node it holds and of
   // its leaves (+infinity if none)
@@ -709,6 +914,36 @@ class SharedBranchAndBound {
    const auto improve = [ & ]( Value v , const Node & n ) {
     return( f_sh.inc.template improve< P >( v , n , o ) );
     };
+   const bool hand = o.threads > 1;          // the pushes are hand-offs
+   // with lazy_children, the children to push, each with its parent, the
+   // bound it stands with in the queue, its depth, its trail and its place
+   // among the ties [see BranchAndBoundSearch]
+   struct Next {
+    Lazy x;
+    Value b;
+    unsigned d;
+    BBTrailPtr t;
+    std::uint64_t seq;
+    };
+   std::vector< Next > lkids;
+   const auto push_next = [ & ]( std::unique_ptr< Parent > & pa ,
+                                 Node && c ,
+                                 Value cb ) {
+    const unsigned d = pa->depth + 1;
+    const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
+    BBTrailPtr kt = f_track ? bb_trail( pa->trail , d ,
+                                        detail::bb_edge_cost( f_a.f_p , c ) )
+                            : nullptr;
+    const std::uint64_t seq = detail::bb_lazy_seq( *pa );
+    detail::bb_share_lazy( w , pa , std::as_const( c ) , hand );
+    auto kept = detail::bb_lazy_kept( pa );
+    lkids.push_back( Next{ Lazy{ std::move( c ) , cb , std::move( kept ) } ,
+                           b , d , std::move( kt ) , seq } );
+    };
+   const auto reserve = [ & ] {
+    std::lock_guard< Lock > guard( f_sh.lock );
+    return( f_sh.lq.reserve( detail::bb_lazy_places ) );
+    };
 
    for( ;; ) {
     std::optional< Item > it;
@@ -726,19 +961,35 @@ class SharedBranchAndBound {
       return;
 
     if( stop() ) {                     // the node stays open
-     f_fr.add( std::move( it->node ) , it->bound , it->depth ,
-               BBLeafKind::open );
+     if( f_up )
+      detail::bb_lazy_drop< P >( std::move( it->node ) , f_own , it->bound ,
+                                 it->depth , f_up.get() , BBLeafKind::open ,
+                                 inc , improve , o , f_st , f_fr , f_obs ,
+                                 f_id );
+     else
+      f_fr.add( std::move( it->node ) , it->bound , it->depth ,
+                BBLeafKind::open );
      f_sh.busy.fetch_sub( 1 );
      return;
      }
 
     kids.clear();
+    lkids.clear();
     const auto before = f_st.evaluated;
-    detail::bb_process< P >( it->node , it->bound , it->depth , w , inc ,
-                             improve , [ & ]( Node && c , Value b ,
-                                              unsigned d ) {
-                              kids.push_back( Item{ std::move( c ) , b , d } );
-                              } , o , f_st , f_fr , f_obs , f_id );
+    if( f_sh.lazy ) {   // the next child, then the next of its parent
+     detail::bb_lazy_process< P >( it->node , std::max( f_own , it->bound ) ,
+                                   it->depth , t , std::move( f_up ) , w ,
+                                   inc , improve , reserve , push_next , o ,
+                                   f_st , f_fr , f_obs , f_id );
+     f_up.reset();
+     }
+    else
+     detail::bb_process< P >( it->node , it->bound , it->depth , w , inc ,
+                              improve , [ & ]( Node && c , Value b ,
+                                               unsigned d ) {
+                               kids.push_back( Item{ std::move( c ) , b ,
+                                                     d } );
+                               } , o , f_st , f_fr , f_obs , f_id );
     if( f_st.evaluated != before ) {   // not a node pruned when extracted
      f_sh.evaluated.fetch_add( 1 );
      if( f_track ) {
@@ -752,11 +1003,29 @@ class SharedBranchAndBound {
       kids_t.push_back( bb_trail( t , k.depth ,
                                   detail::bb_edge_cost( f_a.f_p ,
                                                         k.node ) ) );
+    // the children shared out of the lock, but the one the worker dives
+    // into for sure (the last with depth_first); with plunging, the dive is
+    // decided under the lock, and its candidate is shared too
+    if constexpr( detail::bb_shares< W , Node > )
+     if( hand && ! kids.empty() ) {
+      const std::size_t last = sel == Selection::depth_first ?
+                               kids.size() - 1 : kids.size();
+      for( std::size_t j = 0 ; j < kids.size() ; ++j )
+       if( j != last )
+        detail::bb_share( w , std::as_const( kids[ j ].node ) );
+      }
 
     std::optional< Value > bound;     // read for on_bound
     {
      std::lock_guard< Lock > guard( f_sh.lock );
-     const std::size_t k = detail::bb_dive( kids , f_sh.q.best_bound() ,
+     for( Next & x : lkids ) {
+      const Value key = detail::bb_key( f_a.f_p , x.x.node , x.x.bound , x.d ,
+                                         sel );
+      f_sh.lq.push( std::move( x.x ) , x.b , x.d , key , std::move( x.t ) ,
+                    x.seq );
+      f_obs.on_open_push( f_id , f_sh.size() );
+      }
+     const std::size_t k = detail::bb_dive( kids , f_sh.best_bound() ,
                                             inc() , o );
      for( std::size_t j = 0 ; j < kids.size() ; ++j ) {
       BBTrailPtr kt = f_track ? std::move( kids_t[ j ] ) : nullptr;
@@ -770,18 +1039,18 @@ class SharedBranchAndBound {
                                           sel );
        f_sh.q.push( std::move( kids[ j ].node ) , kids[ j ].bound ,
                     kids[ j ].depth , key , std::move( kt ) );
-       f_obs.on_open_push( f_id , f_sh.q.size() );
+       f_obs.on_open_push( f_id , f_sh.size() );
        }
       }
-     f_sh.open.store( f_sh.q.size() );
-     f_sh.max_open = std::max( f_sh.max_open , f_sh.q.size() );
+     f_sh.open.store( f_sh.size() );
+     f_sh.max_open = std::max( f_sh.max_open , f_sh.size() );
      if( ! dive )
       f_sh.busy.fetch_sub( 1 );
      if( o.on_bound ) {
       f_sh.held[ i ] = std::min( f_fr.low , dive ? dive->bound : inf );
       if( f_st.evaluated >= read ) {
        read = f_st.evaluated + period;
-       Value b = f_sh.q.best_bound();
+       Value b = f_sh.best_bound();
        for( const Value & h : f_sh.held )
         b = std::min( b , h );
        if( f_sh.open_feed )
@@ -797,19 +1066,17 @@ class SharedBranchAndBound {
 
   // under the lock: the nodes of the feed moved to the queue
   void absorb( void ) {
-   const Selection sel = f_a.f_options.selection;
    const auto r = f_sh.feed->take( [ & ]( auto && x ) {
-    const Value b = detail::bb_signed< P >( x.bound );
-    const Value key = detail::bb_key( f_a.f_p , x.node , b , x.depth , sel );
-    f_sh.q.push( std::move( x.node ) , b , x.depth , key ,
-                 f_track ? bb_trail( nullptr , x.depth ) : nullptr );
-    f_obs.on_open_push( f_id , f_sh.q.size() );
+    f_sh.push( f_a.f_p , std::move( x.node ) ,
+               detail::bb_signed< P >( x.bound ) , x.depth ,
+               f_track ? bb_trail( nullptr , x.depth ) : nullptr );
+    f_obs.on_open_push( f_id , f_sh.size() );
     } );
    f_sh.open_feed = f_sh.open_feed && ! r.first;
    f_sh.pend = r.second ? detail::bb_signed< P >( *r.second )
                         : - BBValueTraits< Value >::infinity();
-   f_sh.open.store( f_sh.q.size() );
-   f_sh.max_open = std::max( f_sh.max_open , f_sh.q.size() );
+   f_sh.open.store( f_sh.size() );
+   f_sh.max_open = std::max( f_sh.max_open , f_sh.size() );
    }
 
   // the next node of the queue, counting the worker as busy, with its
@@ -832,7 +1099,7 @@ class SharedBranchAndBound {
       bool feed = false;
       {
        std::lock_guard< Lock > guard( f_sh.lock );
-       if( f_sh.q.empty() && ( f_sh.busy.load() == 0 ) ) {
+       if( f_sh.empty() && ( f_sh.busy.load() == 0 ) ) {
         if( f_sh.open_feed )
          feed = true;
         else
@@ -853,15 +1120,19 @@ class SharedBranchAndBound {
     const bool free = guard.owns_lock();
     if( ! free )
      guard.lock();
-    if( f_sh.q.empty() )
+    if( f_sh.empty() )
      continue;
     f_sh.sb = std::max( f_sh.sb , sb );
-    Value best = f_sh.q.best_bound();
+    Value best = f_sh.best_bound();
     if( f_sh.open_feed )
      best = std::min( best , f_sh.pend );
     if( detail::bb_prunable< P >( std::max( best , f_sh.sb ) ,
                                   f_sh.inc.value() , o ) ) {
      f_st.pruned_extracted += f_fr.add( f_sh.q , BBLeafKind::pruned );
+     f_st.pruned_extracted += detail::bb_lazy_drop< P >( f_sh.lq ,
+       BBLeafKind::pruned , [ & ] { return( f_sh.inc.value() ); } ,
+       []( Value , const Node & ) { return( false ); } , o , f_st , f_fr ,
+       f_obs , f_id );
      f_sh.open.store( 0 );                       // nothing can improve,
      f_sh.open_feed = false;                     // ... nor what may come
      if( o.on_bound )
@@ -869,6 +1140,17 @@ class SharedBranchAndBound {
      continue;
      }
     f_sh.busy.fetch_add( 1 );
+    if( f_sh.lazy ) {   // its own bound and its parent kept apart
+     auto x = f_sh.lq.pop( & t );
+     f_obs.on_open_pop( f_id , f_sh.size() );
+     f_sh.open.store( f_sh.size() );
+     f_own = x.node.bound;
+     f_up = std::move( x.node.parent );
+     const Value b = std::max( x.bound , f_sh.sb );
+     if( o.on_bound )
+      f_sh.held[ f_id ] = std::min( f_fr.low , b );
+     return( Item{ std::move( x.node.node ) , b , x.depth } );
+     }
     const Value base = f_sh.q.best_bound();
     Item it = local && free && ( o.locality.locked_scan > 1 ) ?
      f_sh.q.pop_near( [ & ]( const Value & b ) {
@@ -906,6 +1188,8 @@ class SharedBranchAndBound {
   detail::BBFrontier< Node , Value > f_fr;      // its leaves
   bool f_track;                                 // with the trails
   BBTrailPtr f_last;                            // its last node
+  Value f_own{};                                // the own bound of its node
+  std::unique_ptr< Parent > f_up;               // ... its parent, if any
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
@@ -1042,8 +1326,7 @@ class DistributedBranchAndBound {
     sh.mail.stop();
     }
    } );
-  if( error )
-   std::rethrow_exception( error );
+  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;
@@ -1063,9 +1346,10 @@ class DistributedBranchAndBound {
    }
   sh.mail.leftovers( open );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
-  sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
-                              f_options.on_bound );
+                          sh.time.load() , f_options , std::move( abort ) );
+  if( sol.bound_proven() )
+   sh.rep.template offer< P >( detail::bb_signed< P >( sol.bound ) ,
+                               f_options.on_bound );
   sol.stats.seconds = clock.seconds();
   return( sol );
   }
@@ -1111,8 +1395,8 @@ class DistributedBranchAndBound {
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_q( a.f_options.selection , a.f_options.ties_by_depth ) ,
      f_gen( a.f_options.seed + i ) ,
-     f_fr( a.f_options ) , f_obs( obs ) ,
-     f_on( bool( a.f_options.on_bound ) ) {
+     f_fr( a.f_options ) , f_on( bool( a.f_options.on_bound ) ) ,
+     f_obs( obs ) {
    if( f_on )
     v_got.assign( 2 * std::size_t( s.p ) , 0 );
    }
@@ -1168,7 +1452,7 @@ class DistributedBranchAndBound {
       if( j == k )
        f_dive.emplace( std::move( v_kids[ j ] ) );
       else
-       send( std::move( v_kids[ j ] ) );
+       send( std::move( v_kids[ j ] ) , w );
      if( ++since_flush >= f_a.f_options.flush_period ) {
       since_flush = 0;
       f_sh.mail.flush( f_id );
@@ -1251,8 +1535,10 @@ class DistributedBranchAndBound {
    return( it );
    }
 
-  // sends a child to its owner, or keeps it if the worker owns it
-  void send( Item && it ) {
+  // sends a child to its owner, shared by the evaluator w first [see
+  // BBEvaluator], or keeps it if the worker owns it
+  template< class E >
+  void send( Item && it , E & w ) {
    const unsigned p = f_sh.p;
    unsigned dst;
    if constexpr( HashedBranchAndBound< P > )
@@ -1263,6 +1549,7 @@ class DistributedBranchAndBound {
     push( std::move( it ) );
     return;
     }
+   detail::bb_share( w , std::as_const( it.node ) );
    unsigned tag = 0;
    if( f_on ) {                       // covered until received
     tag = 2 * f_id + f_epoch;

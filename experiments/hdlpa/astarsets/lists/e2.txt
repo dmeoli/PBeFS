@@ -1,0 +1,300 @@
+pb-ida-1	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 1 --algo ida
+search-ida-1	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/1
+hog2-ida-1	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 1 ida
+pb-ida-2	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 2 --algo ida
+search-ida-2	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/2
+hog2-ida-2	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 2 ida
+pb-ida-3	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 3 --algo ida
+search-ida-3	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/3
+hog2-ida-3	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 3 ida
+pb-ida-4	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 4 --algo ida
+search-ida-4	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/4
+hog2-ida-4	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 4 ida
+pb-ida-5	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 5 --algo ida
+search-ida-5	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/5
+hog2-ida-5	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 5 ida
+pb-ida-6	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 6 --algo ida
+search-ida-6	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/6
+hog2-ida-6	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 6 ida
+pb-ida-7	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 7 --algo ida
+search-ida-7	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/7
+hog2-ida-7	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 7 ida
+pb-ida-8	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 8 --algo ida
+search-ida-8	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/8
+hog2-ida-8	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 8 ida
+pb-ida-9	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 9 --algo ida
+search-ida-9	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/9
+hog2-ida-9	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 9 ida
+pb-ida-10	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 10 --algo ida
+search-ida-10	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/10
+hog2-ida-10	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 10 ida
+pb-ida-11	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 11 --algo ida
+search-ida-11	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/11
+hog2-ida-11	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 11 ida
+pb-ida-12	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 12 --algo ida
+search-ida-12	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/12
+hog2-ida-12	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 12 ida
+pb-ida-13	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 13 --algo ida
+search-ida-13	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/13
+hog2-ida-13	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 13 ida
+pb-ida-14	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 14 --algo ida
+search-ida-14	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/14
+hog2-ida-14	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 14 ida
+pb-ida-15	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 15 --algo ida
+search-ida-15	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/15
+hog2-ida-15	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 15 ida
+pb-ida-16	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 16 --algo ida
+search-ida-16	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/16
+hog2-ida-16	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 16 ida
+pb-ida-17	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 17 --algo ida
+search-ida-17	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/17
+hog2-ida-17	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 17 ida
+pb-ida-18	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 18 --algo ida
+search-ida-18	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/18
+hog2-ida-18	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 18 ida
+pb-ida-19	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 19 --algo ida
+search-ida-19	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/19
+hog2-ida-19	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 19 ida
+pb-ida-20	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 20 --algo ida
+search-ida-20	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/20
+hog2-ida-20	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 20 ida
+pb-ida-21	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 21 --algo ida
+search-ida-21	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/21
+hog2-ida-21	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 21 ida
+pb-ida-22	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 22 --algo ida
+search-ida-22	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/22
+hog2-ida-22	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 22 ida
+pb-ida-23	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 23 --algo ida
+search-ida-23	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/23
+hog2-ida-23	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 23 ida
+pb-ida-24	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 24 --algo ida
+search-ida-24	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/24
+hog2-ida-24	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 24 ida
+pb-ida-25	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 25 --algo ida
+search-ida-25	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/25
+hog2-ida-25	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 25 ida
+pb-ida-26	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 26 --algo ida
+search-ida-26	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/26
+hog2-ida-26	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 26 ida
+pb-ida-27	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 27 --algo ida
+search-ida-27	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/27
+hog2-ida-27	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 27 ida
+pb-ida-28	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 28 --algo ida
+search-ida-28	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/28
+hog2-ida-28	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 28 ida
+pb-ida-29	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 29 --algo ida
+search-ida-29	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/29
+hog2-ida-29	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 29 ida
+pb-ida-30	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 30 --algo ida
+search-ida-30	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/30
+hog2-ida-30	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 30 ida
+pb-ida-31	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 31 --algo ida
+search-ida-31	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/31
+hog2-ida-31	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 31 ida
+pb-ida-32	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 32 --algo ida
+search-ida-32	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/32
+hog2-ida-32	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 32 ida
+pb-ida-33	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 33 --algo ida
+search-ida-33	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/33
+hog2-ida-33	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 33 ida
+pb-ida-34	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 34 --algo ida
+search-ida-34	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/34
+hog2-ida-34	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 34 ida
+pb-ida-35	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 35 --algo ida
+search-ida-35	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/35
+hog2-ida-35	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 35 ida
+pb-ida-36	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 36 --algo ida
+search-ida-36	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/36
+hog2-ida-36	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 36 ida
+pb-ida-37	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 37 --algo ida
+search-ida-37	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/37
+hog2-ida-37	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 37 ida
+pb-ida-38	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 38 --algo ida
+search-ida-38	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/38
+hog2-ida-38	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 38 ida
+pb-ida-39	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 39 --algo ida
+search-ida-39	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/39
+hog2-ida-39	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 39 ida
+pb-ida-40	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 40 --algo ida
+search-ida-40	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/40
+hog2-ida-40	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 40 ida
+pb-ida-41	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 41 --algo ida
+search-ida-41	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/41
+hog2-ida-41	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 41 ida
+pb-ida-42	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 42 --algo ida
+search-ida-42	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/42
+hog2-ida-42	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 42 ida
+pb-ida-43	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 43 --algo ida
+search-ida-43	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/43
+hog2-ida-43	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 43 ida
+pb-ida-44	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 44 --algo ida
+search-ida-44	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/44
+hog2-ida-44	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 44 ida
+pb-ida-45	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 45 --algo ida
+search-ida-45	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/45
+hog2-ida-45	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 45 ida
+pb-ida-46	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 46 --algo ida
+search-ida-46	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/46
+hog2-ida-46	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 46 ida
+pb-ida-47	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 47 --algo ida
+search-ida-47	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/47
+hog2-ida-47	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 47 ida
+pb-ida-48	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 48 --algo ida
+search-ida-48	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/48
+hog2-ida-48	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 48 ida
+pb-ida-49	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 49 --algo ida
+search-ida-49	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/49
+hog2-ida-49	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 49 ida
+pb-ida-50	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 50 --algo ida
+search-ida-50	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/50
+hog2-ida-50	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 50 ida
+pb-ida-51	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 51 --algo ida
+search-ida-51	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/51
+hog2-ida-51	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 51 ida
+pb-ida-52	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 52 --algo ida
+search-ida-52	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/52
+hog2-ida-52	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 52 ida
+pb-ida-53	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 53 --algo ida
+search-ida-53	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/53
+hog2-ida-53	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 53 ida
+pb-ida-54	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 54 --algo ida
+search-ida-54	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/54
+hog2-ida-54	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 54 ida
+pb-ida-55	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 55 --algo ida
+search-ida-55	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/55
+hog2-ida-55	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 55 ida
+pb-ida-56	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 56 --algo ida
+search-ida-56	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/56
+hog2-ida-56	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 56 ida
+pb-ida-57	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 57 --algo ida
+search-ida-57	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/57
+hog2-ida-57	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 57 ida
+pb-ida-58	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 58 --algo ida
+search-ida-58	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/58
+hog2-ida-58	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 58 ida
+pb-ida-59	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 59 --algo ida
+search-ida-59	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/59
+hog2-ida-59	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 59 ida
+pb-ida-60	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 60 --algo ida
+search-ida-60	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/60
+hog2-ida-60	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 60 ida
+pb-ida-61	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 61 --algo ida
+search-ida-61	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/61
+hog2-ida-61	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 61 ida
+pb-ida-62	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 62 --algo ida
+search-ida-62	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/62
+hog2-ida-62	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 62 ida
+pb-ida-63	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 63 --algo ida
+search-ida-63	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/63
+hog2-ida-63	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 63 ida
+pb-ida-64	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 64 --algo ida
+search-ida-64	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/64
+hog2-ida-64	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 64 ida
+pb-ida-65	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 65 --algo ida
+search-ida-65	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/65
+hog2-ida-65	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 65 ida
+pb-ida-66	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 66 --algo ida
+search-ida-66	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/66
+hog2-ida-66	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 66 ida
+pb-ida-67	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 67 --algo ida
+search-ida-67	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/67
+hog2-ida-67	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 67 ida
+pb-ida-68	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 68 --algo ida
+search-ida-68	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/68
+hog2-ida-68	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 68 ida
+pb-ida-69	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 69 --algo ida
+search-ida-69	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/69
+hog2-ida-69	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 69 ida
+pb-ida-70	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 70 --algo ida
+search-ida-70	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/70
+hog2-ida-70	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 70 ida
+pb-ida-71	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 71 --algo ida
+search-ida-71	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/71
+hog2-ida-71	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 71 ida
+pb-ida-72	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 72 --algo ida
+search-ida-72	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/72
+hog2-ida-72	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 72 ida
+pb-ida-73	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 73 --algo ida
+search-ida-73	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/73
+hog2-ida-73	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 73 ida
+pb-ida-74	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 74 --algo ida
+search-ida-74	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/74
+hog2-ida-74	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 74 ida
+pb-ida-75	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 75 --algo ida
+search-ida-75	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/75
+hog2-ida-75	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 75 ida
+pb-ida-76	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 76 --algo ida
+search-ida-76	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/76
+hog2-ida-76	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 76 ida
+pb-ida-77	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 77 --algo ida
+search-ida-77	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/77
+hog2-ida-77	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 77 ida
+pb-ida-78	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 78 --algo ida
+search-ida-78	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/78
+hog2-ida-78	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 78 ida
+pb-ida-79	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 79 --algo ida
+search-ida-79	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/79
+hog2-ida-79	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 79 ida
+pb-ida-80	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 80 --algo ida
+search-ida-80	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/80
+hog2-ida-80	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 80 ida
+pb-ida-81	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 81 --algo ida
+search-ida-81	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/81
+hog2-ida-81	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 81 ida
+pb-ida-82	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 82 --algo ida
+search-ida-82	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/82
+hog2-ida-82	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 82 ida
+pb-ida-83	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 83 --algo ida
+search-ida-83	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/83
+hog2-ida-83	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 83 ida
+pb-ida-84	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 84 --algo ida
+search-ida-84	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/84
+hog2-ida-84	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 84 ida
+pb-ida-85	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 85 --algo ida
+search-ida-85	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/85
+hog2-ida-85	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 85 ida
+pb-ida-86	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 86 --algo ida
+search-ida-86	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/86
+hog2-ida-86	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 86 ida
+pb-ida-87	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 87 --algo ida
+search-ida-87	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/87
+hog2-ida-87	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 87 ida
+pb-ida-88	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 88 --algo ida
+search-ida-88	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/88
+hog2-ida-88	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 88 ida
+pb-ida-89	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 89 --algo ida
+search-ida-89	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/89
+hog2-ida-89	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 89 ida
+pb-ida-90	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 90 --algo ida
+search-ida-90	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/90
+hog2-ida-90	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 90 ida
+pb-ida-91	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 91 --algo ida
+search-ida-91	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/91
+hog2-ida-91	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 91 ida
+pb-ida-92	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 92 --algo ida
+search-ida-92	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/92
+hog2-ida-92	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 92 ida
+pb-ida-93	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 93 --algo ida
+search-ida-93	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/93
+hog2-ida-93	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 93 ida
+pb-ida-94	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 94 --algo ida
+search-ida-94	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/94
+hog2-ida-94	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 94 ida
+pb-ida-95	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 95 --algo ida
+search-ida-95	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/95
+hog2-ida-95	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 95 ida
+pb-ida-96	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 96 --algo ida
+search-ida-96	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/96
+hog2-ida-96	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 96 ida
+pb-ida-97	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 97 --algo ida
+search-ida-97	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/97
+hog2-ida-97	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 97 ida
+pb-ida-98	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 98 --algo ida
+search-ida-98	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/98
+hog2-ida-98	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 98 ida
+pb-ida-99	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 99 --algo ida
+search-ida-99	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/99
+hog2-ida-99	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 99 ida
+pb-ida-100	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 100 --algo ida
+search-ida-100	7200	sota-run/work/bin/search-15md idastar < sota-run/work/inst/tiles15/burns/100
+hog2-ida-100	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 100 ida

@@ -67,10 +67,11 @@
  * the donor of another cluster that serves it or by the master if no hub
  * has a worker above need_work, a hub that has none telling the master,
  * which counts that hub as empty until its next report and tries the next
- * one. The incumbent, the end and an exception of an evaluation are those
- * of MPIBranchAndBoundSearch, and so are the Solution and the requirements
- * on the problem [see MPIBranchAndBound]; the counter sent of the
- * statistics holds the nodes donated, and messages the donations.
+ * one. The incumbent, the end, an exception and a failure of an
+ * evaluation are those of MPIBranchAndBoundSearch, and so are the
+ * Solution and the requirements on the problem [see MPIBranchAndBound];
+ * the counter sent of the statistics holds the nodes donated, and
+ * messages the donations.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -305,7 +306,14 @@ class MPIHubBranchAndBoundSearch {
                                                 unsigned d ) {
                                 v_kids.push_back( Item{ std::move( c ) , b ,
                                                         d } );
-                                } , o , f_st , f_fr );
+                                } , o , f_st , f_fr , NullObserver() ,
+                               unsigned( f_rank ) );
+      }
+     catch( detail::BBAbortSignal< Node > & a ) {   // all stopped
+      if( ! f_abort )
+       f_abort.emplace( std::move( a.error ) );
+      f_mail.stop();
+      break;
       }
      catch( ... ) {             // kept, and all the processes stopped
       f_error = std::current_exception();
@@ -643,6 +651,7 @@ class MPIHubBranchAndBoundSearch {
                       f_error ? 1 : 0 } , any[ 3 ];
    MPI_Allreduce( flags , any , 3 , MPI_INT , MPI_MAX , f_comm );
    f_failed = ( any[ 2 ] != 0 );
+   auto abort = detail::bb_all_error( f_a.f_p , f_abort , f_comm );
    f_fr.add( f_q , BBLeafKind::open );
    const Value glow = detail::bb_all_min( f_fr.low , f_comm ).first;
    const Value gclosed = detail::bb_all_min( f_fr.closed , f_comm ).first;
@@ -671,6 +680,7 @@ class MPIHubBranchAndBoundSearch {
    sol.gap = Tr::finite( z ) && Tr::finite( lb ) ? Value( z - lb ) : inf;
    sol.closed_bound = detail::bb_signed< P >( gclosed );
    f_fr.template take< P >( sol.frontier );
+   detail::bb_set_abort( sol , std::move( abort ) );
    }
 
   const MPIHubBranchAndBoundSearch & f_a;       // the search
@@ -691,6 +701,7 @@ class MPIHubBranchAndBoundSearch {
   bool f_time_hit = false;                      // ... the time limit
   std::exception_ptr f_error;                    // thrown by an evaluation
   bool f_failed = false;                         // ... on some process
+  std::optional< BBError< Node > > f_abort;      // a failed evaluation
   std::vector< std::uint64_t > v_qty;           // hub: the quantities
   std::vector< Value > v_qual;                  // hub: the qualities
   std::vector< int > v_served;                  // hub: the donor of each

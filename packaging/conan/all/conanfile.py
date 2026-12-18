@@ -50,6 +50,7 @@ class PbefsConan(ConanFile):
         tc.cache_variables["PBEFS_WITH_MPI"] = False
         tc.cache_variables["PBEFS_WITH_FASTFLOW"] = False
         tc.cache_variables["PBEFS_WITH_SYLVAN"] = False
+        tc.cache_variables["PBEFS_WITH_BLISS"] = False
         tc.cache_variables["PBEFS_BUILD_TESTS"] = False
         tc.cache_variables["PBEFS_BUILD_EXAMPLES"] = False
         tc.cache_variables["PBEFS_BUILD_TOOLS"] = False

@@ -45,8 +45,9 @@
  * triplets of San Segundo et al. (2015, 2016), by the conflicts of the unit
  * propagation of the partial maximum satisfiability problem of the classes
  * (IncMaxCLQ of Li et al. (2013), MoMC of Li et al. (2017)), or by the
- * conflicts of the failed literals of whole independent sets of B and the
- * filtering of the partite nodes of CliSAT, by San Segundo et al. (2023);
+ * conflicts of the failed literals of whole independent sets of B (or of
+ * single vertices, whichever leaves fewer colors in B) and the filtering of
+ * the partite nodes of CliSAT, by San Segundo et al. (2023);
  * the children are then those of B, in the order of the numbering. The
  * numbering Order::color_sort is the COLOR-SORT of CliSAT. With start, the
  * searches start from a clique found by a local search at the evaluation of
@@ -590,13 +591,17 @@ inline BitGraph BitGraph::by_color_sort( std::vector< std::size_t > & order ,
  }
 
 /*--------------------------------------------------------------------------*/
-/*---------------------------- CLASS MaxClique -----------------------------*/
+/*-------------------------- CLASS BasicMaxClique --------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the maximum clique of a graph, by the bound of a greedy coloring, or of
 /// a partial coloring enlarged by the infra-chromatic or the partial
-/// maximum satisfiability reasoning [see Bound]
+/// maximum satisfiability reasoning [see Bound]; the events of
+/// remove_edge() are also told to the observers of subject(), a subject of
+/// the policy Obs of ADS (none with ADS::NoObservers, the default, at no
+/// cost)
 
-struct MaxClique {
+template< class Obs = ADS::NoObservers >
+struct BasicMaxClique {
 
  using value_type = int;          ///< the type of the values
 
@@ -611,11 +616,13 @@ struct MaxClique {
  /// cannot improve the incumbent, enlarged with candidates by the
  /// recoloring and the infra-chromatic triplets, by the conflicts of the
  /// unit propagation, or by the conflicts of the failed literals of whole
- /// independent sets and the filtering of the partite nodes
+ /// independent sets or of single vertices and the filtering of the partite
+ /// nodes
  enum class Bound { coloring , infra_chromatic , maxsat , clisat };
 
  /// a clique, the vertices that extend it, and their coloring once the
- /// node is evaluated
+ /// node is evaluated, of which only the vertices that give the children
+ /// are kept (skip is then 0)
  struct node_type {
   std::vector< std::uint32_t > clique;   ///< the vertices of C
   BitSet p;                              ///< the candidates P
@@ -636,10 +643,10 @@ struct MaxClique {
  std::size_t start_moves = 1000;   ///< ... the moves of its local search
  std::uint64_t start_seed = 1;     ///< ... and its seed
 
- MaxClique( void ) = default;
+ BasicMaxClique( void ) = default;
 
  /// the problem of the graph h, renumbered in the order o
- explicit MaxClique( const BitGraph & h , Order o = Order::degree )
+ explicit BasicMaxClique( const BitGraph & h , Order o = Order::degree )
   : g( o == Order::min_width ? h.by_min_width( label ) :
        o == Order::degree_sum ? h.by_degree_sum( label ) :
        o == Order::color_sort ? h.by_color_sort( label ) :
@@ -688,6 +695,13 @@ struct MaxClique {
   n.color.clear();
   n.skip = 0;
   auto e = evaluated( n , z );
+  // the first ones are not children: dropped, as the capacity left, since
+  // a node may be kept while its children are taken one at a time
+  n.order.erase( n.order.begin() , n.order.begin() + n.skip );
+  n.color.erase( n.color.begin() , n.color.begin() + n.skip );
+  n.order.shrink_to_fit();
+  n.color.shrink_to_fit();
+  n.skip = 0;
   if( start && ! strict_children && n.clique.empty() && ! n.p.empty() ) {
    n.found = detail::local_clique( g , start_moves , start_seed );
    e.feasible = std::max( *e.feasible , int( n.found.size() ) );
@@ -761,7 +775,7 @@ struct MaxClique {
  /// the children of an evaluated node, the last colored first; the cursor
  /// refers to the node, which must outlive it
  struct Cursor {
-  const MaxClique * mc;
+  const BasicMaxClique * mc;
   const node_type * n;
   BitSet p;
   std::size_t k;
@@ -799,7 +813,7 @@ struct MaxClique {
  /// the evaluator of a worker, which colors with the incumbent of
  /// cutoff( z ) [see evaluate( n , z )]
  struct Worker {
-  const MaxClique * mc;
+  const BasicMaxClique * mc;
   int z = 0;
   void cutoff( int v ) { z = v; }
   BasicEvaluation< int > evaluate( node_type & n ) const {
@@ -837,13 +851,19 @@ struct MaxClique {
  /// that tells the change to an incremental search [see
  /// IncrementalBranchAndBound], which needs strict_children: a
  /// restriction of the nodes whose clique and candidates hold both u and
- /// v, none if there is no such edge
- std::vector< Modification > remove_edge( std::size_t u , std::size_t v ) {
+ /// v, none if there is no such edge; it is built only if returned or
+ /// wanted by an observer of subject(), and the vector is empty unless
+ /// returned
+ std::vector< Modification > remove_edge( std::size_t u , std::size_t v ,
+                                          bool returned = true ) {
   std::vector< Modification > ev;
   if( ( u == v ) || ! g.edge( u , v ) )
    return( ev );
   g.adj[ u ].reset( v );
   g.adj[ v ].reset( u );
+  if( ! ( returned ||
+          f_sub.template wants< BBRegionRestricted< node_type , int > >() ) )
+   return( ev );
   ev.push_back( BBRegionRestricted< node_type , int >{
                  [ u , v ]( const node_type & n ) {
                   const auto in = [ & ]( std::size_t x ) {
@@ -854,6 +874,9 @@ struct MaxClique {
                    };
                   return( in( u ) && in( v ) );
                   } } );
+  detail::bb_tell( f_sub , ev );
+  if( ! returned )
+   ev.clear();
   return( ev );
   }
 
@@ -1026,10 +1049,13 @@ struct MaxClique {
  // fails (the unit propagation from it meets a conflict on the kappa + 1
  // classes) is in no clique of kappa + 1 vertices, so it leaves P (those of
  // b first, then those of the classes, each in its order), and the node is
- // fathomed when a class is left empty (FiltSAT); otherwise the
- // independent sets of b built greedily in its order are moved into new
- // clauses one at a time while all their literals fail, their conflicts
- // relaxed (SATCOL); the bound of the colors of P, kappa + 1 if partite
+ // fathomed when a class is left empty (FiltSAT); otherwise, SATCOL [see
+ // satcol()] and the failed literals of single vertices [see
+ // unit_conflicts()] are both applied, each to its own copy of cc and b,
+ // and the one whose b has fewer colors in the first-fit coloring (then
+ // fewer vertices; the failed literals on ties) is kept, so that the bound
+ // is never above that of Bound::maxsat; the bound of the colors of P,
+ // kappa + 1 if partite
  std::size_t clisat( node_type & n , detail::CliqueClauses & cc ,
                      BitSet & b ) const {
   const std::size_t kappa = cc.cl.size();
@@ -1037,8 +1063,8 @@ struct MaxClique {
   b.for_each( [ & ]( std::size_t v ) {
    partite = partite && ! b.intersects( g.adj[ v ] );
    } );
-  std::vector< std::size_t > why , all;
   if( partite ) {
+   std::vector< std::size_t > why;
    const std::size_t last = cc.add( b );
    std::vector< std::pair< std::size_t , std::size_t > > seq;
    for( std::size_t i = 0 ; i <= kappa ; ++i ) {
@@ -1059,6 +1085,23 @@ struct MaxClique {
    b = cc.cl[ last ];
    return( kappa + 1 );
    }
+  detail::CliqueClauses sc = cc;
+  BitSet sb = b;
+  satcol( sc , sb );
+  unit_conflicts( cc , b );
+  const std::size_t cs = first_fit_colors( sb ) , cu = first_fit_colors( b );
+  if( ( cs < cu ) || ( ( cs == cu ) && ( sb.count() < b.count() ) ) ) {
+   cc = std::move( sc );
+   b = std::move( sb );
+   }
+  return( std::size_t( -1 ) );
+  }
+
+ // the independent sets of b built greedily in its order moved into new
+ // clauses of cc one at a time while all their literals fail, the union of
+ // their conflicts and the new clause relaxed as one conflict (SATCOL)
+ void satcol( detail::CliqueClauses & cc , BitSet & b ) const {
+  std::vector< std::size_t > why , all;
   while( ! b.empty() ) {
    BitSet q = b , is( g.n );
    while( ! q.empty() ) {
@@ -1084,7 +1127,20 @@ struct MaxClique {
    cc.relax( all );
    b.remove( is );
    }
-  return( std::size_t( -1 ) );
+  }
+
+ // the colors of the first-fit coloring of b, its vertices in their order
+ std::size_t first_fit_colors( const BitSet & b ) const {
+  std::vector< BitSet > seq;
+  b.for_each( [ & ]( std::size_t v ) {
+   std::size_t i = 0;
+   while( ( i < seq.size() ) && seq[ i ].intersects( g.adj[ v ] ) )
+    ++i;
+   if( i == seq.size() )
+    seq.emplace_back( g.n );
+   seq[ i ].set( v );
+   } );
+  return( seq.size() );
   }
 
  // moves v, alone in the class k, and its single neighbor w of a class
@@ -1116,7 +1172,30 @@ struct MaxClique {
   return( false );
   }
 
- };  // end( struct( MaxClique ) )
+ public:
+
+ /// the events of the problem, which remove_edge() also tells to the
+ /// observers of subject()
+ using modifications = BBModifications< node_type , int >;
+
+ /// the subject of the policy Obs of ADS [see ADS::mod::SubjectMember]
+ using Subject = typename ADS::mod::SubjectMember< Obs ,
+                                                   modifications >::Subject;
+
+ /// the subject, to attach the observers (e.g., an incremental search)
+ [[nodiscard]] Subject & subject( void ) noexcept {
+  return( f_sub.subject() );
+  }
+
+ private:
+
+ ADS_NO_UNIQUE_ADDRESS ADS::mod::SubjectMember< Obs , modifications > f_sub;
+
+ };  // end( struct( BasicMaxClique ) )
+
+/// the problem with no subject, as most callers use it
+
+using MaxClique = BasicMaxClique<>;
 
 /*--------------------------------------------------------------------------*/
 

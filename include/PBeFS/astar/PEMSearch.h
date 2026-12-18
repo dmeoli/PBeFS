@@ -175,8 +175,9 @@ struct PEMOptions {
  * expanded_by by direction, generated the children, duplicates the copies
  * dropped, stored the states written to the closed files, sent the bytes
  * written to the disk, and messages the most bytes held on the disk at
- * once. The node_limit of the SearchOptions bounds stored, and the
- * argument threads of the constructor is the number of workers. */
+ * once. The node_limit of the SearchOptions bounds stored, the time limit
+ * is read with it after each bucket, and the argument threads of the
+ * constructor is the number of workers. */
 
 template< DiskDomain D , PEMKind K ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool >
@@ -213,12 +214,21 @@ class PEMSearch {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
-  Run r( *this );
+  Run r( *this , clock );
   SolutionT sol = r.search();
   sol.stats = r.stats();
   sol.stats.seconds = clock.seconds();
@@ -236,7 +246,7 @@ class PEMSearch {
   }
 
  /// a record of a file: a state, the hash of its parent and the operator
- /// that generated it
+ /// that generated it; its padding goes to the file as 0
  struct Rec {
   State s;
   std::uint64_t parent;
@@ -278,6 +288,7 @@ class PEMSearch {
 
   const PEMSearch & s;
   const D & d;
+  detail::SearchBudget budget;                  ///< the limits
   ADS::TempDirectory dir;
   std::size_t buffer;
   std::set< Bucket > open;                      ///< the open buckets
@@ -300,8 +311,9 @@ class PEMSearch {
   std::unique_ptr< Executor > own;              ///< if none was given
   Executor * ex;                                ///< runs the workers
 
-  explicit Run( const PEMSearch & search )
+  Run( const PEMSearch & search , const Stopwatch & clock )
    : s( search ) , d( search.f_domain ) ,
+     budget( search.f_options , search.f_stop , clock ) ,
      dir( search.f_pem.directory , "pbefs-pem-" ) ,
      buffer( std::max< std::size_t >( 1 , search.f_pem.buffer_bytes /
                                            sizeof( Rec ) ) ) ,
@@ -410,7 +422,11 @@ class PEMSearch {
    Cost hf , hb;
    heur( x , hf , hb );
    const Bucket b{ side , Cost( 0 ) , hf , hb };
-   const Rec r{ x , d.hash( x ) , {} };
+   Rec r;
+   detail::zero_bytes( r );
+   r.s = x;
+   r.parent = d.hash( x );
+   r.o = OperatorOf< D >();                     // no_op, not 0
    file( 'o' , b , part( x ) ).append( &r , 1 );
    disk += sizeof( Rec );
    written += sizeof( Rec );
@@ -476,9 +492,8 @@ class PEMSearch {
      sol.status = Status::disk_limit;
      return( sol );
      }
-    if( s.f_options.node_limit && ( n_stored.load() >=
-                                    s.f_options.node_limit ) ) {
-     sol.status = Status::node_limit;
+    if( budget.exhausted( n_stored.load() ) ) {
+     sol.status = budget.status();
      return( sol );
      }
     }
@@ -579,7 +594,11 @@ class PEMSearch {
      std::vector< Rec > fresh;
      fresh.reserve( t.size() );
      t.forEach( [ & ]( const State & x , const Val & v ) {
-      fresh.push_back( Rec{ x , v.parent , v.o } );
+      Rec & y = fresh.emplace_back();
+      detail::zero_bytes( y );
+      y.s = x;
+      y.parent = v.parent;
+      y.o = v.o;
       } );
      file( 'c' , b , p ).append( fresh.data() , fresh.size() );
      wrote += fresh.size() * sizeof( Rec );
@@ -639,24 +658,30 @@ class PEMSearch {
         bad.store( true );
         return;
         }
-       const Rec r{ v , hu , ov };
        if constexpr( ! c_bi )
         if( d.is_goal( v ) ) {                   // detected at generation
          std::lock_guard< std::mutex > guard( lock );
          if( g < U.load() ) {
           U.store( g );
-          goal = r;
+          goal = Rec{ v , hu , ov };
           goal_g = g;
           have_goal = true;
           }
          return;
          }
-       writer( nb , part( v ) ).push( r );
+       Rec & r = writer( nb , part( v ) ).emplace();
+       r.s = v;
+       r.parent = hu;
+       r.o = OperatorOf< D >( ov );
        wrote += sizeof( Rec );
        made[ i ].insert( nb );
        };
-      if( b.d == forward_side )
-       for_each_child( d , x.s , hd , x.o.op , child );
+      if( b.d == forward_side ) {
+       if constexpr( c_bi )
+        for_each_unpruned_child( d , x.s , hd , x.o.op , child );
+       else
+        for_each_child( d , x.s , hd , x.o.op , child );
+       }
       else
        if constexpr( c_bi )
         for_each_parent( d , x.s , hd , x.o.op , child );
@@ -751,6 +776,7 @@ class PEMSearch {
  SearchOptions f_options;                            ///< the options
  PEMOptions f_pem;                                   ///< the options of PEM
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( PEMSearch ) )
 

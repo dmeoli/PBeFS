@@ -106,7 +106,7 @@ MLIB = $(PBeFSSYMLIB) $(PBeFSLIB)
 # takes one at a time, with those of the symbolic searches if Sylvan is
 # there
 TESTSRC = $(DIR)/test.cpp $(DIR)/search.cpp $(DIR)/files.cpp \
-          $(DIR)/bnbloc.cpp \
+          $(DIR)/bnbloc.cpp $(DIR)/bnbctl.cpp \
           $(DIR)/pdb.cpp $(DIR)/parallel.cpp $(DIR)/edge.cpp \
           $(DIR)/bounded.cpp $(DIR)/bb.cpp $(DIR)/permutation.cpp \
           $(DIR)/bidirectional.cpp $(DIR)/pbidirectional.cpp \
@@ -114,7 +114,10 @@ TESTSRC = $(DIR)/test.cpp $(DIR)/search.cpp $(DIR)/files.cpp \
           $(DIR)/schemes.cpp $(DIR)/planning.cpp $(DIR)/incremental.cpp \
           $(DIR)/distributions.cpp $(DIR)/manual.cpp $(DIR)/moa.cpp \
           $(DIR)/oversubscribed.cpp \
-          $(DIR)/incbnb.cpp $(DIR)/observer.cpp \
+          $(DIR)/incbnb.cpp $(DIR)/observer.cpp $(DIR)/costpartition.cpp \
+          $(DIR)/cartesian.cpp $(DIR)/exhaustive.cpp $(DIR)/prove.cpp \
+          $(DIR)/timelimit.cpp $(DIR)/batchchildren.cpp \
+          $(DIR)/sizing.cpp $(DIR)/diverse.cpp \
           $(if $(PBeFSSYLDEF),$(DIR)/symbolic.cpp)
 
 # one object per source, in obj-test (obj-test-mpi for the tester with

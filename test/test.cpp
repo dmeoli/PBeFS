@@ -16,11 +16,13 @@
  * explicit ones [see symbolic.cpp].
  *
  *     test astar | grid | graph | limits | reopen | ddd | idd
+ *     test pruning-search
  *     test msa | board | files
  *     test bidir | bidir-thread | bidir-openmp | bidir-fastflow
  *     test pem-thread | pem-openmp | pem-fastflow
  *     test sddd-thread | sddd-openmp | sddd-fastflow
- *     test pdb | pdb-search | pdb-failure
+ *     test pdb | pdb-search | pdb-failure | cost-partition | cartesian
+ *     test random-walk | patterns | diverse-orders | cp-store
  *     test hda-thread | hda-openmp | hda-fastflow
  *     test farm-thread | farm-openmp | farm-fastflow
  *     test spa-thread | spa-openmp
@@ -28,15 +30,22 @@
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
  *     test pida-thread | pida-openmp | pida-fastflow
- *     test bfs | batch | psdd-thread | psdd-openmp | psdd-fastflow
+ *     test bfs | batch | exhaustive | search-reuse | astar-scheme
+ *     test bound-prove
+ *     test exact-cheap
+ *     test portfolio
+ *     test time-limit
+ *     test batch-children
+ *     test psdd-thread | psdd-openmp | psdd-fastflow
  *     test tds-thread | tds-openmp | tds-fastflow
  *     test multi-thread | multi-openmp | multi-fastflow
- *     test planning | planning-thread | planning-openmp | planning-fastflow
+ *     test planning | planning-blocks | planning-thread | planning-openmp
+ *     test planning-fastflow
  *     test distributions | hda-owners
  *     test lpa | hdlpa-thread | hdlpa-openmp | hdlpa-fastflow
  *     test shift | weighted-wrapper | domains | manual
  *     test permutation | abstraction | pancake | topspin | hanoi | dimacs
- *     test rubik | rubik-pdb | compressed-pdb
+ *     test rubik | rubik-pdb | compressed-pdb | rubik-symmetry
  *     test gbfs | gbfs-queues | ehc | iterated | width | classic
  *     test realtime | hpa | pgbfs-rounds
  *     test pgbfs-thread | pgbfs-openmp | pgbfs-fastflow
@@ -47,19 +56,23 @@
  *     test bb-farm-thread | bb-farm-openmp | bb-farm-fastflow
  *     test bb-det-thread | bb-det-openmp | bb-det-fastflow
  *     test bb-split-thread | bb-split-openmp | bb-split-fastflow
- *     test bb-scheme | bb-cutoff | bb-values
+ *     test bb-scheme | bb-cutoff | bb-values | bb-dominance
  *     test bb-skel-thread | bb-skel-openmp | bb-skel-fastflow
  *     test bb-ivm-thread | bb-ivm-openmp | bb-ivm-fastflow
  *     test bb-throw-thread | bb-throw-openmp | bb-throw-fastflow
+ *     test bb-abort-thread | bb-abort-openmp | bb-abort-fastflow
+ *     test bb-executor-thread | bb-executor-openmp | bb-executor-fastflow
+ *     test bb-grain-thread | bb-grain-openmp | bb-grain-fastflow
  *     test bb-modes | bb-race | bb-checkpoint | bb-domains
- *     test bb-local | bb-affinity-thread | bb-affinity-openmp
- *     test bb-affinity-fastflow
+ *     test bb-local | bb-share | bb-affinity-thread
+ *     test bb-affinity-openmp | bb-affinity-fastflow
  *     test moa | moa-thread | moa-openmp | moa-fastflow
  *     test oversub-thread | oversub-openmp | oversub-fastflow
  *     test sym-bfs | sym-dijkstra | sym-astar | sym-sas | sym-pdb
  *     test sym-variants | sym-topk
  *     test sym-par-thread | sym-par-openmp | sym-par-fastflow (Sylvan)
- *     test mpi | bb-mpi | pida-mpi | bb-hub-mpi | bb-throw-mpi (under mpiexec)
+ *     test mpi | bb-mpi | pida-mpi | bb-hub-mpi | bb-throw-mpi
+ *     test bb-share-mpi | bb-abort-mpi (under mpiexec)
  *     test registry <tests.txt>
  *
  * The cases are listed in test/tests.txt, which CMake and the makefile
@@ -136,12 +149,32 @@ void test_bb_incremental_thread( const std::string & );
 #ifdef PBEFS_HAS_MPI
  void test_bb_hub_mpi( const std::string & );
  void test_bb_throw_mpi( const std::string & );
+ void test_bb_share_mpi( const std::string & );
 #endif
 
 // the values of the children, the locality, the shared bound, the feeds
 // and the affinity of the B&B [see bnbloc.cpp]
 void test_bb_local( const std::string & );
+void test_bb_share( const std::string & );
 void test_bb_affinity_thread( const std::string & );
+
+// the control of the B&B while it runs [see bnbctl.cpp]
+void test_bb_abort_thread( const std::string & );
+void test_bb_executor_thread( const std::string & );
+void test_bb_grain_thread( const std::string & );
+#ifdef PBEFS_HAS_OPENMP
+ void test_bb_abort_openmp( const std::string & );
+ void test_bb_executor_openmp( const std::string & );
+ void test_bb_grain_openmp( const std::string & );
+#endif
+#ifdef PBEFS_HAS_FASTFLOW
+ void test_bb_abort_fastflow( const std::string & );
+ void test_bb_executor_fastflow( const std::string & );
+ void test_bb_grain_fastflow( const std::string & );
+#endif
+#ifdef PBEFS_HAS_MPI
+ void test_bb_abort_mpi( const std::string & );
+#endif
 #ifdef PBEFS_HAS_OPENMP
  void test_bb_affinity_openmp( const std::string & );
 #endif
@@ -192,6 +225,10 @@ struct Case {
 static const std::vector< Case > cases = {
  { "astar" , "-" , test_astar } ,
  { "layout" , "-" , test_layout } ,
+ { "headroom" , "-" , test_headroom } ,
+ { "headroom-limit" , "-" , test_headroom_limit } ,
+ { "closed-sizing" , "-" , test_closed_sizing } ,
+ { "node-memory" , "-" , test_node_memory } ,
  { "open" , "-" , []( const std::string & ) { test_open(); } } ,
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,
  { "idastar" , "-" , test_idastar } ,
@@ -199,6 +236,8 @@ static const std::vector< Case > cases = {
  { "batch" , "-" , test_batch } ,
  { "ddd" , "-" , test_ddd } ,
  { "idd" , "-" , test_idd } ,
+ { "pruning-search" , "-" ,
+   []( const std::string & ) { test_pruning_search(); } } ,
  { "bidir" , "-" , test_bidirectional } ,
  { "bidir-thread" , "-" , test_bidirectional_parallel< ADS::ThreadPool > } ,
  { "pem-thread" , "-" , test_pem< ADS::ThreadPool > } ,
@@ -217,6 +256,20 @@ static const std::vector< Case > cases = {
  { "pdb" , "-" , test_pdb } ,
  { "pdb-search" , "-" , test_pdb_search } ,
  { "pdb-failure" , "-" , test_pdb_failure } ,
+ { "cost-partition" , "-" , test_cost_partition } ,
+ { "cartesian" , "-" , test_cartesian } ,
+ { "random-walk" , "-" , test_random_walk } ,
+ { "patterns" , "-" , test_interesting_patterns } ,
+ { "diverse-orders" , "-" , test_diverse_orders } ,
+ { "cp-store" , "-" , test_cp_store } ,
+ { "exhaustive" , "-" , test_exhaustive } ,
+ { "search-reuse" , "-" , test_search_reuse } ,
+ { "astar-scheme" , "-" , test_astar_scheme } ,
+ { "bound-prove" , "-" , test_bound_prove } ,
+ { "exact-cheap" , "-" , test_exact_cheap } ,
+ { "portfolio" , "-" , test_portfolio } ,
+ { "time-limit" , "-" , test_time_limit } ,
+ { "batch-children" , "-" , test_batch_children } ,
  { "weighted" , "-" , test_weighted } ,
  { "anytime" , "-" , test_anytime } ,
  { "focal" , "-" , test_focal } ,
@@ -243,11 +296,13 @@ static const std::vector< Case > cases = {
  { "rubik" , "-" , test_rubik } ,
  { "rubik-pdb" , "-" , test_rubik_pdb } ,
  { "compressed-pdb" , "-" , test_compressed_pdb } ,
+ { "rubik-symmetry" , "-" , test_rubik_symmetry } ,
  { "hanoi" , "-" , test_hanoi } ,
  { "dimacs" , "-" , test_dimacs } ,
  { "edge" , "-" , test_edge } ,
  { "edge-thread" , "-" , test_edge_parallel< ADS::ThreadPool > } ,
  { "planning" , "-" , test_planning } ,
+ { "planning-blocks" , "-" , test_planning_blocks } ,
  { "planning-thread" , "-" , test_planning_parallel< ADS::ThreadPool > } ,
  { "bb" , "-" , test_bb } ,
  { "bb-shared-thread" , "-" , test_bb_parallel< 0 , ADS::ThreadPool > } ,
@@ -271,12 +326,17 @@ static const std::vector< Case > cases = {
  { "bb-scheme" , "-" , test_bb_scheme } ,
  { "bb-cutoff" , "-" , test_bb_cutoff } ,
  { "bb-values" , "-" , test_bb_values } ,
+ { "bb-dominance" , "-" , test_bb_dominance } ,
  { "bb-skel-thread" , "-" , test_bb_skeleton_thread } ,
  { "bb-ivm-thread" , "-" , test_bb_interval_thread } ,
  { "bb-throw-thread" , "-" , test_bb_throw_thread } ,
+ { "bb-abort-thread" , "-" , test_bb_abort_thread } ,
+ { "bb-executor-thread" , "-" , test_bb_executor_thread } ,
+ { "bb-grain-thread" , "-" , test_bb_grain_thread } ,
  { "bb-modes" , "-" , test_bb_modes } ,
  { "bb-race" , "-" , test_bb_race } ,
  { "bb-local" , "-" , test_bb_local } ,
+ { "bb-share" , "-" , test_bb_share } ,
  { "bb-affinity-thread" , "-" , test_bb_affinity_thread } ,
  { "bb-checkpoint" , "-" , test_bb_checkpoint } ,
  { "bb-domains" , "-" , test_bb_domains } ,
@@ -310,6 +370,9 @@ static const std::vector< Case > cases = {
   { "bb-skel-openmp" , "openmp" , test_bb_skeleton_openmp } ,
   { "bb-ivm-openmp" , "openmp" , test_bb_interval_openmp } ,
   { "bb-throw-openmp" , "openmp" , test_bb_throw_openmp } ,
+  { "bb-abort-openmp" , "openmp" , test_bb_abort_openmp } ,
+  { "bb-executor-openmp" , "openmp" , test_bb_executor_openmp } ,
+  { "bb-grain-openmp" , "openmp" , test_bb_grain_openmp } ,
   { "bb-affinity-openmp" , "openmp" , test_bb_affinity_openmp } ,
   { "bb-farm-openmp" , "openmp" ,
     test_bb_parallel< 2 , ADS::OpenMPExecutor > } ,
@@ -369,6 +432,9 @@ static const std::vector< Case > cases = {
   { "bb-skel-fastflow" , "fastflow" , test_bb_skeleton_fastflow } ,
   { "bb-ivm-fastflow" , "fastflow" , test_bb_interval_fastflow } ,
   { "bb-throw-fastflow" , "fastflow" , test_bb_throw_fastflow } ,
+  { "bb-abort-fastflow" , "fastflow" , test_bb_abort_fastflow } ,
+  { "bb-executor-fastflow" , "fastflow" , test_bb_executor_fastflow } ,
+  { "bb-grain-fastflow" , "fastflow" , test_bb_grain_fastflow } ,
   { "bb-affinity-fastflow" , "fastflow" , test_bb_affinity_fastflow } ,
   { "bb-inc-fastflow" , "fastflow" , test_bb_incremental_fastflow } ,
   { "moa-fastflow" , "fastflow" , test_moa_fastflow } ,
@@ -399,6 +465,8 @@ static const std::vector< Case > cases = {
   { "pida-mpi" , "mpi" , test_pida_mpi } ,
   { "bb-hub-mpi" , "mpi" , test_bb_hub_mpi } ,
   { "bb-throw-mpi" , "mpi" , test_bb_throw_mpi } ,
+  { "bb-share-mpi" , "mpi" , test_bb_share_mpi } ,
+  { "bb-abort-mpi" , "mpi" , test_bb_abort_mpi } ,
  #endif
  };
 

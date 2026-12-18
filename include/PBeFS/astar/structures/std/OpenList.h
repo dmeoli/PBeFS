@@ -49,7 +49,7 @@ namespace PBeFS_di_unipi_it
 template< class NodeT , unsigned Arity = 4 >
 class HeapOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -104,6 +104,10 @@ class HeapOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) noexcept { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -121,7 +125,12 @@ class HeapOpenList {
    }
   };
 
- std::priority_queue< Item , std::vector< Item > , Below > f_heap;
+ /// std::priority_queue, with its vector emptied by clear() and not freed
+ struct Heap : std::priority_queue< Item , std::vector< Item > , Below > {
+  void clear( void ) noexcept { this->c.clear(); }
+  };
+
+ Heap f_heap;                                          ///< the heap
 
  };  // end( class( HeapOpenList ) )
 
@@ -134,7 +143,7 @@ class HeapOpenList {
 template< class NodeT >
 class BucketOpenList {
 
- using Cost = decltype( NodeT::g );
+ using Cost = node_cost_t< NodeT >;
 
  public:
 
@@ -189,6 +198,10 @@ class BucketOpenList {
   return( sizeof( Item ) );
   }
 
+ /// no entry, the memory of the heap kept
+
+ void clear( void ) noexcept { f_heap.clear(); }
+
  private:
 
  /// an item of the heap
@@ -206,9 +219,21 @@ class BucketOpenList {
    }
   };
 
- std::priority_queue< Item , std::vector< Item > , Below > f_heap;
+ /// std::priority_queue, with its vector emptied by clear() and not freed
+ struct Heap : std::priority_queue< Item , std::vector< Item > , Below > {
+  void clear( void ) noexcept { this->c.clear(); }
+  };
+
+ Heap f_heap;                                          ///< the heap
 
  };  // end( class( BucketOpenList ) )
+
+/*--------------------------------------------------------------------------*/
+/// the OPEN list of the indices of the nodes of the set of ADS [see
+/// OpenList.h]: here BucketOpenList, of the pointers
+
+template< class NodeT >
+using IndexBucketOpenList = BucketOpenList< NodeT >;
 
 /*--------------------------------------------------------------------------*/
 

@@ -1,0 +1,12 @@
+toh16-3+13	7200	build/tools/AStarBench --domain hanoi --size 16 --file run/toh16.txt --pdb 3+13 --cache run/cache --header
+toh16-2+14	7200	build/tools/AStarBench --domain hanoi --size 16 --file run/toh16.txt --pdb 2+14 --cache run/cache --header
+rubik1-ida	28000	build/tools/AStarBench --domain rubik --pdb korf --file data/rubik/korf10.txt --ids 1 --algo ida --cache run/cache --pdbinfo 1 --header
+grid-Z	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist Z --threads 8 --header
+grid-P	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist P --threads 8 --header
+grid-AZ1	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 1 --threads 8 --header
+grid-AZ5	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 5 --threads 8 --header
+grid-AZ10	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 10 --threads 8 --header
+grid-AZ50	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 50 --threads 8 --header
+grid-AZ100	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 100 --threads 8 --header
+grid-AZ500	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo hda --dist AZ --block 500 --threads 8 --header
+grid-astar	7200	build/tools/AStarBench --domain grid4 --random 5000x5000:0.35:1 --algo astar --header

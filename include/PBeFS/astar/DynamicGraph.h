@@ -2,12 +2,12 @@
 /*--------------------------- File DynamicGraph.h --------------------------*/
 /*--------------------------------------------------------------------------*/
 /** @file
- * Header file for the class template DynamicGraph, which implements the
- * EventDomain concept [see Domain.h] for a directed graph whose arcs change
- * their costs, whose nodes are blocked and freed and whose goals change,
- * as the gridworlds of the experiments of Koenig, Likhachev and Furcy (AIJ
- * 2004, section 7), and tells each change as an event to the incremental
- * searches.
+ * Header file for the class template DynamicGraph, a PredecessorDomain
+ * [see Domain.h] for a directed graph whose arcs change their costs, whose
+ * nodes are blocked and freed and whose goals change, as the gridworlds of
+ * the experiments of Koenig, Likhachev and Furcy (AIJ 2004, section 7),
+ * which tells each change as an event to the incremental searches attached
+ * to it.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -75,12 +75,13 @@ namespace PBeFS_di_unipi_it
  * union of the goals of every search, so that h stays consistent and 0 on
  * the goals of each of them. pairwise_heuristic() is
  * the distance between two nodes times scale(). Every change of
- * set_cost(), set_blocked() and set_goal() is recorded, coalesced per arc
- * and per goal, and drain_events() hands the net changes to an incremental
- * search [see EventDomain]. The same changes, and set_start(), are told
- * at once to the observers of the subject of the policy Obs of ADS as
- * typed modifications [see Modifications.h], coalesced within a batch
- * (ADS::batch( g )); with ADS::NoObservers, the default, the graph has no
+ * set_cost(), set_blocked(), set_goal() and set_start() is told at once
+ * to the observers of the subject of the policy Obs of ADS as typed
+ * modifications [see Modifications.h], the arcs from one tail to one head
+ * making one edge, of the least of their costs, coalesced within a batch
+ * (ADS::batch( g )), and the graph keeps no record of them: a search
+ * attached to the subject, or the EventLog of one that takes them later,
+ * keeps its own; with ADS::NoObservers, the default, the graph has no
  * subject and no code for them. grid() builds the four-connected
  * gridworlds with arcs both ways between adjacent cells, or the gridworld
  * of the cells of a map with 4 or 8 moves, whose changed cells set_cell()
@@ -109,7 +110,7 @@ class DynamicGraph {
 
  DynamicGraph( std::size_t n , state_type s )
   : f_start( s ) , v_out( n ) , v_in( n ) , v_blocked( n , 0 ) ,
-    v_goal( n , 0 ) , v_gpend( n , -1 ) , v_h( n , Cost( 0 ) ) {
+    v_goal( n , 0 ) , v_h( n , Cost( 0 ) ) {
   if( s >= n )
    throw( std::invalid_argument( "DynamicGraph: no such start" ) );
   }
@@ -172,7 +173,8 @@ class DynamicGraph {
  /// uniformly from the cells by gen, the arcs of cost 1 or 2 drawn
  /// uniformly if block is 0, and of cost 1 with each cell but those two
  /// blocked with probability block otherwise [see random_below() and
- /// random_unit()]; the changes of the construction are not recorded
+ /// random_unit()]; the graph has no observer yet, so that the changes
+ /// of the construction are told to none
 
  template< class Gen >
  [[nodiscard]] static DynamicGraph gridworld( int w , double block ,
@@ -188,7 +190,6 @@ class DynamicGraph {
   for( state_type v = 0 ; v < n ; ++v )
    if( ( v != s ) && ( v != t ) && ( random_unit( gen ) < block ) )
     g.set_blocked( v , true );
-  g.drain_events( []( const auto & ) {} );
   return( g );
   }
 
@@ -218,8 +219,8 @@ class DynamicGraph {
   }
 
 /*------------------------------ THE CHANGES -------------------------------*/
- /// adds the arc ( u , v ) of cost c, returning its index; not recorded as
- /// a change
+ /// adds the arc ( u , v ) of cost c, returning its index; not told as a
+ /// change
 
  std::size_t add_edge( state_type u , state_type v , Cost c ) {
   if( ( u >= size() ) || ( v >= size() ) || ( c < 0 ) )
@@ -228,7 +229,6 @@ class DynamicGraph {
   v_tail.push_back( u );
   v_head.push_back( v );
   v_cost.push_back( c );
-  v_epend.push_back( -1 );
   v_out[ u ].push_back( e );
   v_in[ v ].push_back( e );
   return( e );
@@ -248,7 +248,7 @@ class DynamicGraph {
  /** Sets, with set_cost(), the costs of the arcs out of the cell, into it
   * and, with 8 moves and no corner cutting, of the moves to a corner that
   * cut it, as they are with the map as it is now; only those whose cost
-  * changes are recorded. The cost of a free cell must not be below the
+  * changes are told. The cost of a free cell must not be below the
   * min_cost() of the map grid() was built from, for which the heuristic
   * was made. */
 
@@ -310,10 +310,12 @@ class DynamicGraph {
   if( bool( v_blocked[ s ] ) == b )
    return;
   std::vector< std::pair< std::size_t , Cost > > before;
-  for( const std::size_t e : v_out[ s ] )
-   before.emplace_back( e , cost( e ) );
-  for( const std::size_t e : v_in[ s ] )
-   before.emplace_back( e , cost( e ) );
+  if( edges_wanted() ) {
+   for( const std::size_t e : v_out[ s ] )
+    before.emplace_back( e , cost( e ) );
+   for( const std::size_t e : v_in[ s ] )
+    before.emplace_back( e , cost( e ) );
+   }
   v_blocked[ s ] = b;
   if( b ) {
    if( f_sub.template wants< StateBlocked< state_type > >() )
@@ -322,8 +324,21 @@ class DynamicGraph {
   else
    if( f_sub.template wants< StateFreed< state_type > >() )
     f_sub.tell( StateFreed< state_type >{ s } );
-  for( const auto & [ e , from ] : before )
-   changed( e , from );
+  for( std::size_t i = 0 ; i < before.size() ; ++i ) {
+   // one event for the arcs from the same tail to the same head, from the
+   // least of their costs before
+   Cost from = before[ i ].second;
+   bool first = true;
+   for( std::size_t j = 0 ; first && ( j < before.size() ) ; ++j )
+    if( ( j != i ) && parallel( before[ i ].first , before[ j ].first ) ) {
+     if( j < i )
+      first = false;
+     else
+      from = std::min( from , before[ j ].second );
+     }
+   if( first )
+    tell_pair( before[ i ].first , from );
+   }
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -332,45 +347,17 @@ class DynamicGraph {
  void set_goal( state_type t , bool b ) {
   if( bool( v_goal[ t ] ) == b )
    return;
-  if( v_gpend[ t ] < 0 ) {
-   v_gpend[ t ] = int( v_gev.size() );
-   v_gev.push_back( { t , ! b } );
-   }
   v_goal[ t ] = b;
   if( b ) {
+   v_goals.push_back( t );
    if( f_sub.template wants< GoalAdded< state_type > >() )
     f_sub.tell( GoalAdded< state_type >{ { t , true } } );
    }
-  else
+  else {
+   v_goals.erase( std::find( v_goals.begin() , v_goals.end() , t ) );
    if( f_sub.template wants< GoalRemoved< state_type > >() )
     f_sub.tell( GoalRemoved< state_type >{ { t , false } } );
-  if( b )
-   v_goals.push_back( t );
-  else
-   v_goals.erase( std::find( v_goals.begin() , v_goals.end() , t ) );
-  }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// calls f( EdgeCostChanged ) for each arc whose cost differs from the
- /// one at the last call, and f( GoalChanged ) for each node that became
- /// or stopped being a goal since then, and forgets the changes
-
- template< class F >
- void drain_events( F && f ) {
-  for( const auto & [ e , from ] : v_eev ) {
-   v_epend[ e ] = -1;
-   const Cost to = cost( e );
-   if( to != from )
-    f( EdgeCostChanged< state_type , Cost >{ v_tail[ e ] , v_head[ e ] ,
-                                             from , to } );
    }
-  v_eev.clear();
-  for( const auto & [ t , was ] : v_gev ) {
-   v_gpend[ t ] = -1;
-   if( bool( v_goal[ t ] ) != was )
-    f( GoalChanged< state_type >{ t , bool( v_goal[ t ] ) } );
-   }
-  v_gev.clear();
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -402,10 +389,10 @@ class DynamicGraph {
  void set_start( state_type s ) {
   if( s >= size() )
    throw( std::invalid_argument( "DynamicGraph: no such start" ) );
-  if( ( s != f_start ) &&
-      f_sub.template wants< TargetMoved< state_type > >() )
-   f_sub.tell( TargetMoved< state_type >{ f_start , s } );
+  const state_type old = f_start;
   f_start = s;
+  if( ( s != old ) && f_sub.template wants< TargetMoved< state_type > >() )
+   f_sub.tell( TargetMoved< state_type >{ old , s } );
   }
 
  /// the distances to the nodes t instead of the goals
@@ -556,21 +543,43 @@ class DynamicGraph {
 
  private:
 
- // the arc e changed, its cost having been from before: recorded for
- // drain_events(), and told to the observers
- void changed( std::size_t e , Cost from ) {
+ // whether an observer wants the changes of the edges
+ [[nodiscard]] bool edges_wanted( void ) {
   using R = EdgeCostRaised< state_type , Cost >;
   using W = EdgeCostLowered< state_type , Cost >;
   if constexpr( DomainSubject< Obs , modifications >::template listened< R >
                 || DomainSubject< Obs , modifications >::template
                    listened< W > )
-   if( f_sub.template wants< R >() || f_sub.template wants< W >() )
-    tell_edge( v_tail[ e ] , v_head[ e ] , from , cost( e ) ,
-               [ & ]( const auto & x ) { f_sub.tell( x ); } );
-  if( v_epend[ e ] < 0 ) {
-   v_epend[ e ] = int( v_eev.size() );
-   v_eev.emplace_back( e , from );
-   }
+   return( f_sub.template wants< R >() || f_sub.template wants< W >() );
+  else
+   return( false );
+  }
+
+ // whether the arcs e and f go from the same tail to the same head
+ [[nodiscard]] bool parallel( std::size_t e , std::size_t f ) const {
+  return( ( v_tail[ e ] == v_tail[ f ] ) && ( v_head[ e ] == v_head[ f ] ) );
+  }
+
+ // the edge of the arc e, i.e., the least cost of the arcs parallel to e,
+ // changed from from: told to the observers
+ void tell_pair( std::size_t e , Cost from ) {
+  Cost to = cost( e );
+  for( const std::size_t f : v_out[ v_tail[ e ] ] )
+   if( ( f != e ) && parallel( e , f ) )
+    to = std::min( to , cost( f ) );
+  tell_edge( v_tail[ e ] , v_head[ e ] , from , to ,
+             [ & ]( const auto & x ) { f_sub.tell( x ); } );
+  }
+
+ // the arc e changed, its cost having been from before: the change of its
+ // edge told to the observers that want it
+ void changed( std::size_t e , Cost from ) {
+  if( ! edges_wanted() )
+   return;
+  for( const std::size_t f : v_out[ v_tail[ e ] ] )
+   if( ( f != e ) && parallel( e , f ) )
+    from = std::min( from , cost( f ) );
+  tell_pair( e , from );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -624,10 +633,6 @@ class DynamicGraph {
  std::vector< char > v_blocked;                        ///< blocked nodes
  std::vector< char > v_goal;                           ///< goal nodes
  std::vector< state_type > v_goals;                    ///< the goals
- std::vector< int > v_epend;                   ///< place in v_eev, or -1
- std::vector< int > v_gpend;                   ///< place in v_gev, or -1
- std::vector< std::pair< std::size_t , Cost > > v_eev; ///< arcs changed
- std::vector< std::pair< state_type , bool > > v_gev;  ///< goals changed
  std::vector< int > v_x;                               ///< the columns
  std::vector< int > v_y;                               ///< the rows
  std::vector< Cost > v_h;                      ///< the heuristic, by node

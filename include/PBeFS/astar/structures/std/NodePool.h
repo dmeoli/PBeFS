@@ -62,6 +62,10 @@ class NodePool {
   return( v_nodes.size() );
   }
 
+ /// all the nodes dropped, the deque emptied
+
+ void clear( void ) noexcept { v_nodes.clear(); }
+
  /// the memory taken by the nodes, in bytes (the blocks of the deque apart)
 
  [[nodiscard]] std::size_t bytes( void ) const noexcept {

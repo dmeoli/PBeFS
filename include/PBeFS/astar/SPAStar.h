@@ -148,7 +148,7 @@ class SPAStar {
  /// constructor, taking the Domain (which must outlive the SPAStar)
 
  explicit SPAStar( const D & domain , const ParallelOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   f_options.normalize();
   }
 
@@ -163,6 +163,15 @@ class SPAStar {
  /// sets the observer of the searches, which must outlive them
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -188,7 +197,7 @@ class SPAStar {
 
   if( f_w.unit() )               // the weight 1 known at compile time
    run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() );
+    w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) );
     } );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } );
@@ -207,6 +216,8 @@ class SPAStar {
   sol.improvements = std::move( sh.improvements );
   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = sh.limit_status.load();
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -233,6 +244,7 @@ class SPAStar {
                                                    infinite_cost< Cost >() };
   std::atomic< bool > done{ false };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
   // the incumbents of an anytime search, under goal_mutex
@@ -331,9 +343,9 @@ class SPAStar {
    f_succ.clear();
    if constexpr( observes< Observer > )    // the parent, which the lambda
     v_parent = n;                          // reads so as not to capture n
-   for_each_child( f_a.f_domain , s , h , op , [ & ]( const State & t ,
-                                                      Cost c , Cost ht ,
-                                                      std::uint8_t ot ) {
+   for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     ++f_st.generated;
     const Cost gt = g + c;
     if constexpr( observes< Observer > )
@@ -353,8 +365,8 @@ class SPAStar {
     else
      f_obs.on_duplicate( f_id , v.state , v.g );
 
-   if( f_a.f_options.node_limit &&
-       ( f_local.stored() >= f_a.f_options.node_limit ) ) {
+   if( f_budget.exhausted( f_local.stored() ) ) {
+    f_sh.limit_status.store( f_budget.status() );
     f_sh.limit_hit.store( true );
     f_sh.done.store( true , std::memory_order_release );
     }
@@ -377,6 +389,8 @@ class SPAStar {
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
   const NodeT * v_parent = nullptr;             // the node expanded
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_sh.clock };  // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -386,6 +400,7 @@ class SPAStar {
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( SPAStar ) )
 

@@ -1,0 +1,1000 @@
+ma-pb-brc203d-1	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 265,47,139,344 --algo astar
+ma-h2-brc203d-1	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 265 47 139 344 astar
+ma-pb-brc203d-2	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 124,338,264,41 --algo astar
+ma-h2-brc203d-2	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 124 338 264 41 astar
+ma-pb-brc203d-3	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 262,47,144,346 --algo astar
+ma-h2-brc203d-3	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 262 47 144 346 astar
+ma-pb-brc203d-4	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 260,56,134,345 --algo astar
+ma-h2-brc203d-4	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 260 56 134 345 astar
+ma-pb-brc203d-5	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 122,346,253,48 --algo astar
+ma-h2-brc203d-5	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 122 346 253 48 astar
+ma-pb-brc203d-6	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 255,51,102,320 --algo astar
+ma-h2-brc203d-6	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 255 51 102 320 astar
+ma-pb-brc203d-7	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 143,352,257,41 --algo astar
+ma-h2-brc203d-7	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 143 352 257 41 astar
+ma-pb-brc203d-8	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 258,41,143,346 --algo astar
+ma-h2-brc203d-8	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 258 41 143 346 astar
+ma-pb-brc203d-9	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 113,314,266,50 --algo astar
+ma-h2-brc203d-9	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 113 314 266 50 astar
+ma-pb-brc203d-10	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 226,40,78,323 --algo astar
+ma-h2-brc203d-10	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 226 40 78 323 astar
+ma-pb-brc203d-11	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 142,364,249,47 --algo astar
+ma-h2-brc203d-11	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 142 364 249 47 astar
+ma-pb-brc203d-12	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 69,319,223,40 --algo astar
+ma-h2-brc203d-12	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 69 319 223 40 astar
+ma-pb-brc203d-13	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 128,345,260,54 --algo astar
+ma-h2-brc203d-13	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 128 345 260 54 astar
+ma-pb-brc203d-14	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 272,45,183,316 --algo astar
+ma-h2-brc203d-14	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 272 45 183 316 astar
+ma-pb-brc203d-15	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 230,40,157,372 --algo astar
+ma-h2-brc203d-15	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 230 40 157 372 astar
+ma-pb-brc203d-16	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 234,47,144,380 --algo astar
+ma-h2-brc203d-16	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 234 47 144 380 astar
+ma-pb-brc203d-17	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 197,313,259,46 --algo astar
+ma-h2-brc203d-17	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 197 313 259 46 astar
+ma-pb-brc203d-18	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 265,51,108,315 --algo astar
+ma-h2-brc203d-18	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 265 51 108 315 astar
+ma-pb-brc203d-19	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 248,49,87,314 --algo astar
+ma-h2-brc203d-19	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 248 49 87 314 astar
+ma-pb-brc203d-20	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 240,49,158,364 --algo astar
+ma-h2-brc203d-20	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 240 49 158 364 astar
+ma-pb-brc203d-21	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 120,345,259,47 --algo astar
+ma-h2-brc203d-21	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 120 345 259 47 astar
+ma-pb-brc203d-22	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 90,315,252,49 --algo astar
+ma-h2-brc203d-22	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 90 315 252 49 astar
+ma-pb-brc203d-23	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 232,44,159,378 --algo astar
+ma-h2-brc203d-23	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 232 44 159 378 astar
+ma-pb-brc203d-24	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 183,316,257,66 --algo astar
+ma-h2-brc203d-24	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 183 316 257 66 astar
+ma-pb-brc203d-25	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 118,362,248,47 --algo astar
+ma-h2-brc203d-25	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 118 362 248 47 astar
+ma-pb-brc203d-26	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 138,370,249,43 --algo astar
+ma-h2-brc203d-26	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 138 370 249 43 astar
+ma-pb-brc203d-27	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 147,362,253,51 --algo astar
+ma-h2-brc203d-27	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 147 362 253 51 astar
+ma-pb-brc203d-28	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 239,40,124,371 --algo astar
+ma-h2-brc203d-28	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 239 40 124 371 astar
+ma-pb-brc203d-29	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 91,320,252,50 --algo astar
+ma-h2-brc203d-29	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 91 320 252 50 astar
+ma-pb-brc203d-30	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 119,354,253,41 --algo astar
+ma-h2-brc203d-30	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 119 354 253 41 astar
+ma-pb-brc203d-31	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 249,51,82,316 --algo astar
+ma-h2-brc203d-31	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 249 51 82 316 astar
+ma-pb-brc203d-32	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 151,353,261,49 --algo astar
+ma-h2-brc203d-32	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 151 353 261 49 astar
+ma-pb-brc203d-33	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 140,378,242,40 --algo astar
+ma-h2-brc203d-33	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 140 378 242 40 astar
+ma-pb-brc203d-34	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 142,388,232,45 --algo astar
+ma-h2-brc203d-34	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 142 388 232 45 astar
+ma-pb-brc203d-35	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 260,41,149,355 --algo astar
+ma-h2-brc203d-35	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 260 41 149 355 astar
+ma-pb-brc203d-36	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 68,323,231,44 --algo astar
+ma-h2-brc203d-36	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 68 323 231 44 astar
+ma-pb-brc203d-37	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 239,44,158,375 --algo astar
+ma-h2-brc203d-37	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 239 44 158 375 astar
+ma-pb-brc203d-38	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 77,323,238,41 --algo astar
+ma-h2-brc203d-38	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 77 323 238 41 astar
+ma-pb-brc203d-39	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 107,314,272,44 --algo astar
+ma-h2-brc203d-39	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 107 314 272 44 astar
+ma-pb-brc203d-40	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 147,361,258,45 --algo astar
+ma-h2-brc203d-40	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 147 361 258 45 astar
+ma-pb-brc203d-41	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 252,39,129,369 --algo astar
+ma-h2-brc203d-41	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 252 39 129 369 astar
+ma-pb-brc203d-42	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 113,337,267,57 --algo astar
+ma-h2-brc203d-42	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 113 337 267 57 astar
+ma-pb-brc203d-43	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 252,52,117,364 --algo astar
+ma-h2-brc203d-43	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 252 52 117 364 astar
+ma-pb-brc203d-44	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 159,377,240,48 --algo astar
+ma-h2-brc203d-44	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 159 377 240 48 astar
+ma-pb-brc203d-45	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 155,357,260,52 --algo astar
+ma-h2-brc203d-45	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 155 357 260 52 astar
+ma-pb-brc203d-46	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 152,347,266,40 --algo astar
+ma-h2-brc203d-46	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 152 347 266 40 astar
+ma-pb-brc203d-47	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 70,323,237,43 --algo astar
+ma-h2-brc203d-47	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 70 323 237 43 astar
+ma-pb-brc203d-48	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 267,40,148,350 --algo astar
+ma-h2-brc203d-48	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 267 40 148 350 astar
+ma-pb-brc203d-49	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 256,47,159,362 --algo astar
+ma-h2-brc203d-49	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 256 47 159 362 astar
+ma-pb-brc203d-50	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 191,320,273,44 --algo astar
+ma-h2-brc203d-50	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 191 320 273 44 astar
+ma-pb-brc203d-51	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 247,41,131,378 --algo astar
+ma-h2-brc203d-51	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 247 41 131 378 astar
+ma-pb-brc203d-52	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 264,46,156,357 --algo astar
+ma-h2-brc203d-52	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 264 46 156 357 astar
+ma-pb-brc203d-53	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 100,318,273,46 --algo astar
+ma-h2-brc203d-53	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 100 318 273 46 astar
+ma-pb-brc203d-54	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 259,59,137,365 --algo astar
+ma-h2-brc203d-54	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 259 59 137 365 astar
+ma-pb-brc203d-55	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 241,44,72,321 --algo astar
+ma-h2-brc203d-55	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 241 44 72 321 astar
+ma-pb-brc203d-56	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 116,340,270,45 --algo astar
+ma-h2-brc203d-56	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 116 340 270 45 astar
+ma-pb-brc203d-57	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 151,345,273,45 --algo astar
+ma-h2-brc203d-57	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 151 345 273 45 astar
+ma-pb-brc203d-58	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 268,42,150,354 --algo astar
+ma-h2-brc203d-58	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 268 42 150 354 astar
+ma-pb-brc203d-59	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 257,45,159,365 --algo astar
+ma-h2-brc203d-59	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 257 45 159 365 astar
+ma-pb-brc203d-60	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 248,47,148,380 --algo astar
+ma-h2-brc203d-60	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 248 47 148 380 astar
+ma-pb-brc203d-61	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 157,372,251,43 --algo astar
+ma-h2-brc203d-61	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 157 372 251 43 astar
+ma-pb-brc203d-62	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 266,47,137,369 --algo astar
+ma-h2-brc203d-62	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 266 47 137 369 astar
+ma-pb-brc203d-63	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 159,382,241,45 --algo astar
+ma-h2-brc203d-63	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 159 382 241 45 astar
+ma-pb-brc203d-64	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 158,374,250,51 --algo astar
+ma-h2-brc203d-64	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 158 374 250 51 astar
+ma-pb-brc203d-65	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 203,318,270,50 --algo astar
+ma-h2-brc203d-65	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 203 318 270 50 astar
+ma-pb-brc203d-66	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 132,372,258,41 --algo astar
+ma-h2-brc203d-66	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 132 372 258 41 astar
+ma-pb-brc203d-67	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 269,39,156,348 --algo astar
+ma-h2-brc203d-67	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 269 39 156 348 astar
+ma-pb-brc203d-68	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 246,39,132,384 --algo astar
+ma-h2-brc203d-68	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 246 39 132 384 astar
+ma-pb-brc203d-69	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 157,358,266,48 --algo astar
+ma-h2-brc203d-69	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 157 358 266 48 astar
+ma-pb-brc203d-70	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 259,43,81,315 --algo astar
+ma-h2-brc203d-70	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 259 43 81 315 astar
+ma-pb-brc203d-71	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 261,44,158,368 --algo astar
+ma-h2-brc203d-71	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 261 44 158 368 astar
+ma-pb-brc203d-72	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 138,372,268,47 --algo astar
+ma-h2-brc203d-72	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 138 372 268 47 astar
+ma-pb-brc203d-73	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 155,372,252,42 --algo astar
+ma-h2-brc203d-73	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 155 372 252 42 astar
+ma-pb-brc203d-74	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 272,48,142,365 --algo astar
+ma-h2-brc203d-74	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 272 48 142 365 astar
+ma-pb-brc203d-75	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 258,61,137,370 --algo astar
+ma-h2-brc203d-75	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 258 61 137 370 astar
+ma-pb-brc203d-76	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 256,46,138,382 --algo astar
+ma-h2-brc203d-76	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 256 46 138 382 astar
+ma-pb-brc203d-77	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 153,381,249,50 --algo astar
+ma-h2-brc203d-77	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 153 381 249 50 astar
+ma-pb-brc203d-78	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 258,45,157,369 --algo astar
+ma-h2-brc203d-78	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 258 45 157 369 astar
+ma-pb-brc203d-79	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 149,379,254,40 --algo astar
+ma-h2-brc203d-79	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 149 379 254 40 astar
+ma-pb-brc203d-80	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 253,52,140,384 --algo astar
+ma-h2-brc203d-80	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 253 52 140 384 astar
+ma-pb-brc203d-81	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 254,40,153,379 --algo astar
+ma-h2-brc203d-81	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 254 40 153 379 astar
+ma-pb-brc203d-82	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 156,369,259,56 --algo astar
+ma-h2-brc203d-82	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 156 369 259 56 astar
+ma-pb-brc203d-83	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 156,378,251,39 --algo astar
+ma-h2-brc203d-83	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 156 378 251 39 astar
+ma-pb-brc203d-84	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 158,363,269,47 --algo astar
+ma-h2-brc203d-84	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 158 363 269 47 astar
+ma-pb-brc203d-85	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 159,360,268,41 --algo astar
+ma-h2-brc203d-85	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 159 360 268 41 astar
+ma-pb-brc203d-86	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 69,320,253,39 --algo astar
+ma-h2-brc203d-86	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 69 320 253 39 astar
+ma-pb-brc203d-87	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 250,41,141,388 --algo astar
+ma-h2-brc203d-87	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 250 41 141 388 astar
+ma-pb-brc203d-88	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 268,40,158,361 --algo astar
+ma-h2-brc203d-88	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 268 40 158 361 astar
+ma-pb-brc203d-89	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 257,64,88,316 --algo astar
+ma-h2-brc203d-89	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 257 64 88 316 astar
+ma-pb-brc203d-90	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 147,373,261,57 --algo astar
+ma-h2-brc203d-90	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 147 373 261 57 astar
+ma-pb-brc203d-91	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 118,381,258,46 --algo astar
+ma-h2-brc203d-91	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 118 381 258 46 astar
+ma-pb-brc203d-92	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 114,383,252,45 --algo astar
+ma-h2-brc203d-92	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 114 383 252 45 astar
+ma-pb-brc203d-93	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 273,46,138,373 --algo astar
+ma-h2-brc203d-93	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 273 46 138 373 astar
+ma-pb-brc203d-94	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 258,43,113,378 --algo astar
+ma-h2-brc203d-94	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 258 43 113 378 astar
+ma-pb-brc203d-95	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 259,49,127,381 --algo astar
+ma-h2-brc203d-95	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 259 49 127 381 astar
+ma-pb-brc203d-96	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 267,58,140,372 --algo astar
+ma-h2-brc203d-96	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 267 58 140 372 astar
+ma-pb-brc203d-97	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 148,381,261,48 --algo astar
+ma-h2-brc203d-97	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 148 381 261 48 astar
+ma-pb-brc203d-98	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 78,322,265,46 --algo astar
+ma-h2-brc203d-98	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 78 322 265 46 astar
+ma-pb-brc203d-99	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 259,53,117,378 --algo astar
+ma-h2-brc203d-99	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 259 53 117 378 astar
+ma-pb-brc203d-100	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/brc203d.map --points 268,58,85,317 --algo astar
+ma-h2-brc203d-100	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/brc203d.map 268 58 85 317 astar
+ma-pb-den520d-1	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 134,227,70,39 --algo astar
+ma-h2-den520d-1	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 134 227 70 39 astar
+ma-pb-den520d-2	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 55,81,9,193 --algo astar
+ma-h2-den520d-2	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 55 81 9 193 astar
+ma-pb-den520d-3	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 149,214,43,82 --algo astar
+ma-h2-den520d-3	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 149 214 43 82 astar
+ma-pb-den520d-4	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 137,28,142,206 --algo astar
+ma-h2-den520d-4	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 137 28 142 206 astar
+ma-pb-den520d-5	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 135,213,97,34 --algo astar
+ma-h2-den520d-5	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 135 213 97 34 astar
+ma-pb-den520d-6	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 149,219,124,16 --algo astar
+ma-h2-den520d-6	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 149 219 124 16 astar
+ma-pb-den520d-7	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 126,229,233,12 --algo astar
+ma-h2-den520d-7	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 126 229 233 12 astar
+ma-pb-den520d-8	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 232,123,9,201 --algo astar
+ma-h2-den520d-8	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 232 123 9 201 astar
+ma-pb-den520d-9	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 132,232,59,44 --algo astar
+ma-h2-den520d-9	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 132 232 59 44 astar
+ma-pb-den520d-10	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 89,46,16,147 --algo astar
+ma-h2-den520d-10	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 89 46 16 147 astar
+ma-pb-den520d-11	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 150,216,43,78 --algo astar
+ma-h2-den520d-11	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 150 216 43 78 astar
+ma-pb-den520d-12	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 17,211,169,24 --algo astar
+ma-h2-den520d-12	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 17 211 169 24 astar
+ma-pb-den520d-13	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 138,208,239,21 --algo astar
+ma-h2-den520d-13	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 138 208 239 21 astar
+ma-pb-den520d-14	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 47,79,156,216 --algo astar
+ma-h2-den520d-14	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 47 79 156 216 astar
+ma-pb-den520d-15	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 145,221,248,139 --algo astar
+ma-h2-den520d-15	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 145 221 248 139 astar
+ma-pb-den520d-16	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 28,181,74,31 --algo astar
+ma-h2-den520d-16	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 28 181 74 31 astar
+ma-pb-den520d-17	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 49,49,141,225 --algo astar
+ma-h2-den520d-17	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 49 49 141 225 astar
+ma-pb-den520d-18	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 64,35,130,226 --algo astar
+ma-h2-den520d-18	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 64 35 130 226 astar
+ma-pb-den520d-19	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 210,34,16,206 --algo astar
+ma-h2-den520d-19	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 210 34 16 206 astar
+ma-pb-den520d-20	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 23,182,234,13 --algo astar
+ma-h2-den520d-20	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 23 182 234 13 astar
+ma-pb-den520d-21	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 146,228,76,47 --algo astar
+ma-h2-den520d-21	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 146 228 76 47 astar
+ma-pb-den520d-22	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 136,27,151,215 --algo astar
+ma-h2-den520d-22	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 136 27 151 215 astar
+ma-pb-den520d-23	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 10,171,137,19 --algo astar
+ma-h2-den520d-23	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 10 171 137 19 astar
+ma-pb-den520d-24	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 139,22,11,188 --algo astar
+ma-h2-den520d-24	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 139 22 11 188 astar
+ma-pb-den520d-25	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 54,45,8,145 --algo astar
+ma-h2-den520d-25	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 54 45 8 145 astar
+ma-pb-den520d-26	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 12,194,45,75 --algo astar
+ma-h2-den520d-26	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 12 194 45 75 astar
+ma-pb-den520d-27	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 13,209,59,81 --algo astar
+ma-h2-den520d-27	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 13 209 59 81 astar
+ma-pb-den520d-28	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 29,175,19,76 --algo astar
+ma-h2-den520d-28	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 29 175 19 76 astar
+ma-pb-den520d-29	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 12,138,73,39 --algo astar
+ma-h2-den520d-29	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 12 138 73 39 astar
+ma-pb-den520d-30	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 239,1,66,230 --algo astar
+ma-h2-den520d-30	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 239 1 66 230 astar
+ma-pb-den520d-31	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 145,206,248,20 --algo astar
+ma-h2-den520d-31	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 145 206 248 20 astar
+ma-pb-den520d-32	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 149,216,36,74 --algo astar
+ma-h2-den520d-32	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 149 216 36 74 astar
+ma-pb-den520d-33	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 13,163,245,14 --algo astar
+ma-h2-den520d-33	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 13 163 245 14 astar
+ma-pb-den520d-34	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 151,222,91,55 --algo astar
+ma-h2-den520d-34	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 151 222 91 55 astar
+ma-pb-den520d-35	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 6,137,94,47 --algo astar
+ma-h2-den520d-35	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 6 137 94 47 astar
+ma-pb-den520d-36	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 240,1,131,216 --algo astar
+ma-h2-den520d-36	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 240 1 131 216 astar
+ma-pb-den520d-37	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 124,32,20,213 --algo astar
+ma-h2-den520d-37	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 124 32 20 213 astar
+ma-pb-den520d-38	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 84,229,10,73 --algo astar
+ma-h2-den520d-38	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 84 229 10 73 astar
+ma-pb-den520d-39	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 12,75,73,230 --algo astar
+ma-h2-den520d-39	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 12 75 73 230 astar
+ma-pb-den520d-40	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 94,36,144,220 --algo astar
+ma-h2-den520d-40	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 94 36 144 220 astar
+ma-pb-den520d-41	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 148,208,62,39 --algo astar
+ma-h2-den520d-41	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 148 208 62 39 astar
+ma-pb-den520d-42	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 156,211,246,24 --algo astar
+ma-h2-den520d-42	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 156 211 246 24 astar
+ma-pb-den520d-43	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 148,203,244,20 --algo astar
+ma-h2-den520d-43	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 148 203 244 20 astar
+ma-pb-den520d-44	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 8,209,154,20 --algo astar
+ma-h2-den520d-44	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 8 209 154 20 astar
+ma-pb-den520d-45	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 240,11,19,184 --algo astar
+ma-h2-den520d-45	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 240 11 19 184 astar
+ma-pb-den520d-46	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 16,73,18,148 --algo astar
+ma-h2-den520d-46	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 16 73 18 148 astar
+ma-pb-den520d-47	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 238,12,8,140 --algo astar
+ma-h2-den520d-47	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 238 12 8 140 astar
+ma-pb-den520d-48	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 246,19,10,180 --algo astar
+ma-h2-den520d-48	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 246 19 10 180 astar
+ma-pb-den520d-49	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 17,74,17,152 --algo astar
+ma-h2-den520d-49	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 17 74 17 152 astar
+ma-pb-den520d-50	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 115,44,11,208 --algo astar
+ma-h2-den520d-50	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 115 44 11 208 astar
+ma-pb-den520d-51	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 152,212,64,37 --algo astar
+ma-h2-den520d-51	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 152 212 64 37 astar
+ma-pb-den520d-52	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 152,222,32,73 --algo astar
+ma-h2-den520d-52	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 152 222 32 73 astar
+ma-pb-den520d-53	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 60,49,156,231 --algo astar
+ma-h2-den520d-53	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 60 49 156 231 astar
+ma-pb-den520d-54	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 80,40,155,211 --algo astar
+ma-h2-den520d-54	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 80 40 155 211 astar
+ma-pb-den520d-55	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 14,72,126,232 --algo astar
+ma-h2-den520d-55	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 14 72 126 232 astar
+ma-pb-den520d-56	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 243,34,9,206 --algo astar
+ma-h2-den520d-56	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 243 34 9 206 astar
+ma-pb-den520d-57	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 153,232,47,54 --algo astar
+ma-h2-den520d-57	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 153 232 47 54 astar
+ma-pb-den520d-58	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 14,203,105,39 --algo astar
+ma-h2-den520d-58	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 14 203 105 39 astar
+ma-pb-den520d-59	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 18,207,244,31 --algo astar
+ma-h2-den520d-59	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 18 207 244 31 astar
+ma-pb-den520d-60	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 13,202,137,30 --algo astar
+ma-h2-den520d-60	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 13 202 137 30 astar
+ma-pb-den520d-61	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 11,210,128,64 --algo astar
+ma-h2-den520d-61	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 11 210 128 64 astar
+ma-pb-den520d-62	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 55,46,7,196 --algo astar
+ma-h2-den520d-62	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 55 46 7 196 astar
+ma-pb-den520d-63	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 17,212,41,85 --algo astar
+ma-h2-den520d-63	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 17 212 41 85 astar
+ma-pb-den520d-64	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 42,68,16,204 --algo astar
+ma-h2-den520d-64	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 42 68 16 204 astar
+ma-pb-den520d-65	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 148,27,8,213 --algo astar
+ma-h2-den520d-65	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 148 27 8 213 astar
+ma-pb-den520d-66	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 21,179,14,74 --algo astar
+ma-h2-den520d-66	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 21 179 14 74 astar
+ma-pb-den520d-67	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 88,33,12,177 --algo astar
+ma-h2-den520d-67	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 88 33 12 177 astar
+ma-pb-den520d-68	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 254,147,150,228 --algo astar
+ma-h2-den520d-68	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 254 147 150 228 astar
+ma-pb-den520d-69	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 152,219,81,33 --algo astar
+ma-h2-den520d-69	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 152 219 81 33 astar
+ma-pb-den520d-70	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 240,10,11,183 --algo astar
+ma-h2-den520d-70	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 240 10 11 183 astar
+ma-pb-den520d-71	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 103,40,9,208 --algo astar
+ma-h2-den520d-71	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 103 40 9 208 astar
+ma-pb-den520d-72	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 140,226,13,74 --algo astar
+ma-h2-den520d-72	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 140 226 13 74 astar
+ma-pb-den520d-73	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 144,24,7,211 --algo astar
+ma-h2-den520d-73	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 144 24 7 211 astar
+ma-pb-den520d-74	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 12,152,10,72 --algo astar
+ma-h2-den520d-74	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 12 152 10 72 astar
+ma-pb-den520d-75	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 16,75,15,178 --algo astar
+ma-h2-den520d-75	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 16 75 15 178 astar
+ma-pb-den520d-76	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 6,214,125,60 --algo astar
+ma-h2-den520d-76	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 6 214 125 60 astar
+ma-pb-den520d-77	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 67,27,147,202 --algo astar
+ma-h2-den520d-77	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 67 27 147 202 astar
+ma-pb-den520d-78	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 28,185,10,74 --algo astar
+ma-h2-den520d-78	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 28 185 10 74 astar
+ma-pb-den520d-79	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 15,200,49,45 --algo astar
+ma-h2-den520d-79	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 15 200 49 45 astar
+ma-pb-den520d-80	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 53,59,11,214 --algo astar
+ma-h2-den520d-80	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 53 59 11 214 astar
+ma-pb-den520d-81	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 92,39,19,202 --algo astar
+ma-h2-den520d-81	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 92 39 19 202 astar
+ma-pb-den520d-82	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 7,214,47,74 --algo astar
+ma-h2-den520d-82	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 7 214 47 74 astar
+ma-pb-den520d-83	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 16,170,9,73 --algo astar
+ma-h2-den520d-83	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 16 170 9 73 astar
+ma-pb-den520d-84	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 8,214,121,59 --algo astar
+ma-h2-den520d-84	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 8 214 121 59 astar
+ma-pb-den520d-85	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 14,212,130,71 --algo astar
+ma-h2-den520d-85	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 14 212 130 71 astar
+ma-pb-den520d-86	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 81,38,17,205 --algo astar
+ma-h2-den520d-86	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 81 38 17 205 astar
+ma-pb-den520d-87	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 92,57,20,211 --algo astar
+ma-h2-den520d-87	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 92 57 20 211 astar
+ma-pb-den520d-88	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 9,213,107,38 --algo astar
+ma-h2-den520d-88	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 9 213 107 38 astar
+ma-pb-den520d-89	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 18,203,87,40 --algo astar
+ma-h2-den520d-89	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 18 203 87 40 astar
+ma-pb-den520d-90	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 9,187,23,73 --algo astar
+ma-h2-den520d-90	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 9 187 23 73 astar
+ma-pb-den520d-91	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 157,211,238,1 --algo astar
+ma-h2-den520d-91	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 157 211 238 1 astar
+ma-pb-den520d-92	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 16,76,10,182 --algo astar
+ma-h2-den520d-92	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 16 76 10 182 astar
+ma-pb-den520d-93	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 9,73,141,206 --algo astar
+ma-h2-den520d-93	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 9 73 141 206 astar
+ma-pb-den520d-94	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 144,208,9,72 --algo astar
+ma-h2-den520d-94	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 144 208 9 72 astar
+ma-pb-den520d-95	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 8,213,84,49 --algo astar
+ma-h2-den520d-95	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 8 213 84 49 astar
+ma-pb-den520d-96	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 242,5,17,199 --algo astar
+ma-h2-den520d-96	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 242 5 17 199 astar
+ma-pb-den520d-97	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 10,204,78,36 --algo astar
+ma-h2-den520d-97	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 10 204 78 36 astar
+ma-pb-den520d-98	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 19,72,155,218 --algo astar
+ma-h2-den520d-98	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 19 72 155 218 astar
+ma-pb-den520d-99	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 66,38,20,210 --algo astar
+ma-h2-den520d-99	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 66 38 20 210 astar
+ma-pb-den520d-100	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/den520d.map --points 137,27,8,214 --algo astar
+ma-h2-den520d-100	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/den520d.map 137 27 8 214 astar
+ma-pb-hrt201n-1	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 45,6,181,263 --algo astar
+ma-h2-hrt201n-1	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 45 6 181 263 astar
+ma-pb-hrt201n-2	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 68,56,128,264 --algo astar
+ma-h2-hrt201n-2	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 68 56 128 264 astar
+ma-pb-hrt201n-3	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 12,64,212,213 --algo astar
+ma-h2-hrt201n-3	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 12 64 212 213 astar
+ma-pb-hrt201n-4	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 52,19,177,269 --algo astar
+ma-h2-hrt201n-4	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 52 19 177 269 astar
+ma-pb-hrt201n-5	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 48,22,129,245 --algo astar
+ma-h2-hrt201n-5	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 48 22 129 245 astar
+ma-pb-hrt201n-6	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 42,23,138,249 --algo astar
+ma-h2-hrt201n-6	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 42 23 138 249 astar
+ma-pb-hrt201n-7	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 147,289,31,58 --algo astar
+ma-h2-hrt201n-7	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 147 289 31 58 astar
+ma-pb-hrt201n-8	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 134,269,63,70 --algo astar
+ma-h2-hrt201n-8	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 134 269 63 70 astar
+ma-pb-hrt201n-9	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 145,294,31,65 --algo astar
+ma-h2-hrt201n-9	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 145 294 31 65 astar
+ma-pb-hrt201n-10	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 205,226,6,58 --algo astar
+ma-h2-hrt201n-10	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 205 226 6 58 astar
+ma-pb-hrt201n-11	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 114,267,66,65 --algo astar
+ma-h2-hrt201n-11	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 114 267 66 65 astar
+ma-pb-hrt201n-12	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 194,282,43,25 --algo astar
+ma-h2-hrt201n-12	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 194 282 43 25 astar
+ma-pb-hrt201n-13	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 45,18,244,231 --algo astar
+ma-h2-hrt201n-13	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 45 18 244 231 astar
+ma-pb-hrt201n-14	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 44,62,152,299 --algo astar
+ma-h2-hrt201n-14	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 44 62 152 299 astar
+ma-pb-hrt201n-15	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 255,70,34,5 --algo astar
+ma-h2-hrt201n-15	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 255 70 34 5 astar
+ma-pb-hrt201n-16	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 133,231,47,8 --algo astar
+ma-h2-hrt201n-16	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 133 231 47 8 astar
+ma-pb-hrt201n-17	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 242,223,45,11 --algo astar
+ma-h2-hrt201n-17	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 242 223 45 11 astar
+ma-pb-hrt201n-18	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 218,217,71,77 --algo astar
+ma-h2-hrt201n-18	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 218 217 71 77 astar
+ma-pb-hrt201n-19	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 228,218,15,53 --algo astar
+ma-h2-hrt201n-19	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 228 218 15 53 astar
+ma-pb-hrt201n-20	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 50,16,243,226 --algo astar
+ma-h2-hrt201n-20	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 50 16 243 226 astar
+ma-pb-hrt201n-21	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 8,65,160,281 --algo astar
+ma-h2-hrt201n-21	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 8 65 160 281 astar
+ma-pb-hrt201n-22	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 210,213,7,56 --algo astar
+ma-h2-hrt201n-22	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 210 213 7 56 astar
+ma-pb-hrt201n-23	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 164,280,46,48 --algo astar
+ma-h2-hrt201n-23	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 164 280 46 48 astar
+ma-pb-hrt201n-24	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 45,46,111,264 --algo astar
+ma-h2-hrt201n-24	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 45 46 111 264 astar
+ma-pb-hrt201n-25	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 164,285,37,51 --algo astar
+ma-h2-hrt201n-25	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 164 285 37 51 astar
+ma-pb-hrt201n-26	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 119,245,46,25 --algo astar
+ma-h2-hrt201n-26	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 119 245 46 25 astar
+ma-pb-hrt201n-27	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 34,5,233,71 --algo astar
+ma-h2-hrt201n-27	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 34 5 233 71 astar
+ma-pb-hrt201n-28	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 33,26,206,229 --algo astar
+ma-h2-hrt201n-28	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 33 26 206 229 astar
+ma-pb-hrt201n-29	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 50,12,138,244 --algo astar
+ma-h2-hrt201n-29	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 50 12 138 244 astar
+ma-pb-hrt201n-30	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 221,215,75,69 --algo astar
+ma-h2-hrt201n-30	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 221 215 75 69 astar
+ma-pb-hrt201n-31	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 38,34,152,281 --algo astar
+ma-h2-hrt201n-31	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 38 34 152 281 astar
+ma-pb-hrt201n-32	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 148,287,19,76 --algo astar
+ma-h2-hrt201n-32	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 148 287 19 76 astar
+ma-pb-hrt201n-33	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 121,225,50,20 --algo astar
+ma-h2-hrt201n-33	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 121 225 50 20 astar
+ma-pb-hrt201n-34	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 30,8,248,226 --algo astar
+ma-h2-hrt201n-34	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 30 8 248 226 astar
+ma-pb-hrt201n-35	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 30,22,243,237 --algo astar
+ma-h2-hrt201n-35	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 30 22 243 237 astar
+ma-pb-hrt201n-36	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 229,243,33,20 --algo astar
+ma-h2-hrt201n-36	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 229 243 33 20 astar
+ma-pb-hrt201n-37	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 120,226,52,20 --algo astar
+ma-h2-hrt201n-37	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 120 226 52 20 astar
+ma-pb-hrt201n-38	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 140,289,63,57 --algo astar
+ma-h2-hrt201n-38	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 140 289 63 57 astar
+ma-pb-hrt201n-39	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 130,273,76,65 --algo astar
+ma-h2-hrt201n-39	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 130 273 76 65 astar
+ma-pb-hrt201n-40	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 41,27,239,252 --algo astar
+ma-h2-hrt201n-40	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 41 27 239 252 astar
+ma-pb-hrt201n-41	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 149,286,33,38 --algo astar
+ma-h2-hrt201n-41	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 149 286 33 38 astar
+ma-pb-hrt201n-42	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 62,70,142,297 --algo astar
+ma-h2-hrt201n-42	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 62 70 142 297 astar
+ma-pb-hrt201n-43	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 73,76,139,269 --algo astar
+ma-h2-hrt201n-43	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 73 76 139 269 astar
+ma-pb-hrt201n-44	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 245,231,30,9 --algo astar
+ma-h2-hrt201n-44	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 245 231 30 9 astar
+ma-pb-hrt201n-45	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 161,295,42,47 --algo astar
+ma-h2-hrt201n-45	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 161 295 42 47 astar
+ma-pb-hrt201n-46	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 4,76,126,270 --algo astar
+ma-h2-hrt201n-46	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 4 76 126 270 astar
+ma-pb-hrt201n-47	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 29,48,146,293 --algo astar
+ma-h2-hrt201n-47	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 29 48 146 293 astar
+ma-pb-hrt201n-48	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 214,213,40,31 --algo astar
+ma-h2-hrt201n-48	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 214 213 40 31 astar
+ma-pb-hrt201n-49	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 31,8,131,244 --algo astar
+ma-h2-hrt201n-49	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 31 8 131 244 astar
+ma-pb-hrt201n-50	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 10,70,110,271 --algo astar
+ma-h2-hrt201n-50	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 10 70 110 271 astar
+ma-pb-hrt201n-51	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 32,13,119,245 --algo astar
+ma-h2-hrt201n-51	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 32 13 119 245 astar
+ma-pb-hrt201n-52	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 199,279,31,10 --algo astar
+ma-h2-hrt201n-52	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 199 279 31 10 astar
+ma-pb-hrt201n-53	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 51,14,210,227 --algo astar
+ma-h2-hrt201n-53	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 51 14 210 227 astar
+ma-pb-hrt201n-54	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 39,23,122,261 --algo astar
+ma-h2-hrt201n-54	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 39 23 122 261 astar
+ma-pb-hrt201n-55	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 26,12,126,246 --algo astar
+ma-h2-hrt201n-55	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 26 12 126 246 astar
+ma-pb-hrt201n-56	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 67,74,142,294 --algo astar
+ma-h2-hrt201n-56	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 67 74 142 294 astar
+ma-pb-hrt201n-57	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 143,281,38,30 --algo astar
+ma-h2-hrt201n-57	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 143 281 38 30 astar
+ma-pb-hrt201n-58	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 141,290,68,76 --algo astar
+ma-h2-hrt201n-58	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 141 290 68 76 astar
+ma-pb-hrt201n-59	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 45,4,128,246 --algo astar
+ma-h2-hrt201n-59	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 45 4 128 246 astar
+ma-pb-hrt201n-60	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 252,231,33,6 --algo astar
+ma-h2-hrt201n-60	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 252 231 33 6 astar
+ma-pb-hrt201n-61	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 43,42,153,299 --algo astar
+ma-h2-hrt201n-61	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 43 42 153 299 astar
+ma-pb-hrt201n-62	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 227,222,41,13 --algo astar
+ma-h2-hrt201n-62	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 227 222 41 13 astar
+ma-pb-hrt201n-63	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 140,268,40,28 --algo astar
+ma-h2-hrt201n-63	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 140 268 40 28 astar
+ma-pb-hrt201n-64	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 4,64,141,289 --algo astar
+ma-h2-hrt201n-64	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 4 64 141 289 astar
+ma-pb-hrt201n-65	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 33,6,157,259 --algo astar
+ma-h2-hrt201n-65	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 33 6 157 259 astar
+ma-pb-hrt201n-66	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 205,229,51,12 --algo astar
+ma-h2-hrt201n-66	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 205 229 51 12 astar
+ma-pb-hrt201n-67	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 141,291,8,70 --algo astar
+ma-h2-hrt201n-67	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 141 291 8 70 astar
+ma-pb-hrt201n-68	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 48,43,151,298 --algo astar
+ma-h2-hrt201n-68	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 48 43 151 298 astar
+ma-pb-hrt201n-69	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 47,47,162,300 --algo astar
+ma-h2-hrt201n-69	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 47 47 162 300 astar
+ma-pb-hrt201n-70	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 44,12,234,245 --algo astar
+ma-h2-hrt201n-70	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 44 12 234 245 astar
+ma-pb-hrt201n-71	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 7,75,158,294 --algo astar
+ma-h2-hrt201n-71	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 7 75 158 294 astar
+ma-pb-hrt201n-72	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 155,281,38,21 --algo astar
+ma-h2-hrt201n-72	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 155 281 38 21 astar
+ma-pb-hrt201n-73	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 49,38,165,293 --algo astar
+ma-h2-hrt201n-73	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 49 38 165 293 astar
+ma-pb-hrt201n-74	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 35,6,230,248 --algo astar
+ma-h2-hrt201n-74	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 35 6 230 248 astar
+ma-pb-hrt201n-75	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 115,272,46,28 --algo astar
+ma-h2-hrt201n-75	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 115 272 46 28 astar
+ma-pb-hrt201n-76	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 161,298,18,51 --algo astar
+ma-h2-hrt201n-76	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 161 298 18 51 astar
+ma-pb-hrt201n-77	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 45,23,124,270 --algo astar
+ma-h2-hrt201n-77	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 45 23 124 270 astar
+ma-pb-hrt201n-78	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 35,7,118,243 --algo astar
+ma-h2-hrt201n-78	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 35 7 118 243 astar
+ma-pb-hrt201n-79	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 148,276,43,16 --algo astar
+ma-h2-hrt201n-79	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 148 276 43 16 astar
+ma-pb-hrt201n-80	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 43,40,151,299 --algo astar
+ma-h2-hrt201n-80	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 43 40 151 299 astar
+ma-pb-hrt201n-81	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 211,215,40,12 --algo astar
+ma-h2-hrt201n-81	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 211 215 40 12 astar
+ma-pb-hrt201n-82	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 156,288,35,25 --algo astar
+ma-h2-hrt201n-82	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 156 288 35 25 astar
+ma-pb-hrt201n-83	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 220,219,44,10 --algo astar
+ma-h2-hrt201n-83	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 220 219 44 10 astar
+ma-pb-hrt201n-84	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 152,299,39,34 --algo astar
+ma-h2-hrt201n-84	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 152 299 39 34 astar
+ma-pb-hrt201n-85	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 155,269,45,4 --algo astar
+ma-h2-hrt201n-85	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 155 269 45 4 astar
+ma-pb-hrt201n-86	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 126,265,51,15 --algo astar
+ma-h2-hrt201n-86	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 126 265 51 15 astar
+ma-pb-hrt201n-87	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 140,280,32,25 --algo astar
+ma-h2-hrt201n-87	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 140 280 32 25 astar
+ma-pb-hrt201n-88	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 52,14,228,221 --algo astar
+ma-h2-hrt201n-88	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 52 14 228 221 astar
+ma-pb-hrt201n-89	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 125,275,34,22 --algo astar
+ma-h2-hrt201n-89	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 125 275 34 22 astar
+ma-pb-hrt201n-90	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 147,277,27,20 --algo astar
+ma-h2-hrt201n-90	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 147 277 27 20 astar
+ma-pb-hrt201n-91	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 141,289,44,22 --algo astar
+ma-h2-hrt201n-91	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 141 289 44 22 astar
+ma-pb-hrt201n-92	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 165,283,33,24 --algo astar
+ma-h2-hrt201n-92	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 165 283 33 24 astar
+ma-pb-hrt201n-93	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 227,219,32,9 --algo astar
+ma-h2-hrt201n-93	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 227 219 32 9 astar
+ma-pb-hrt201n-94	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 208,216,53,12 --algo astar
+ma-h2-hrt201n-94	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 208 216 53 12 astar
+ma-pb-hrt201n-95	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 48,7,241,248 --algo astar
+ma-h2-hrt201n-95	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 48 7 241 248 astar
+ma-pb-hrt201n-96	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 49,22,126,275 --algo astar
+ma-h2-hrt201n-96	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 49 22 126 275 astar
+ma-pb-hrt201n-97	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 49,21,111,263 --algo astar
+ma-h2-hrt201n-97	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 49 21 111 263 astar
+ma-pb-hrt201n-98	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 28,13,149,279 --algo astar
+ma-h2-hrt201n-98	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 28 13 149 279 astar
+ma-pb-hrt201n-99	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 160,294,38,25 --algo astar
+ma-h2-hrt201n-99	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 160 294 38 25 astar
+ma-pb-hrt201n-100	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/hrt201n.map --points 162,300,3,61 --algo astar
+ma-h2-hrt201n-100	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/hrt201n.map 162 300 3 61 astar
+ma-pb-lak503d-1	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 80,127,67,30 --algo astar
+ma-h2-lak503d-1	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 80 127 67 30 astar
+ma-pb-lak503d-2	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 102,27,106,132 --algo astar
+ma-h2-lak503d-2	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 102 27 106 132 astar
+ma-pb-lak503d-3	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 103,131,85,45 --algo astar
+ma-h2-lak503d-3	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 103 131 85 45 astar
+ma-pb-lak503d-4	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 63,24,120,119 --algo astar
+ma-h2-lak503d-4	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 63 24 120 119 astar
+ma-pb-lak503d-5	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 100,134,83,42 --algo astar
+ma-h2-lak503d-5	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 100 134 83 42 astar
+ma-pb-lak503d-6	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 113,130,153,20 --algo astar
+ma-h2-lak503d-6	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 113 130 153 20 astar
+ma-pb-lak503d-7	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 70,6,74,118 --algo astar
+ma-h2-lak503d-7	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 70 6 74 118 astar
+ma-pb-lak503d-8	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 108,122,104,22 --algo astar
+ma-h2-lak503d-8	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 108 122 104 22 astar
+ma-pb-lak503d-9	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 75,128,68,23 --algo astar
+ma-h2-lak503d-9	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 75 128 68 23 astar
+ma-pb-lak503d-10	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 123,7,93,136 --algo astar
+ma-h2-lak503d-10	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 123 7 93 136 astar
+ma-pb-lak503d-11	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 124,127,65,30 --algo astar
+ma-h2-lak503d-11	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 124 127 65 30 astar
+ma-pb-lak503d-12	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 111,4,95,127 --algo astar
+ma-h2-lak503d-12	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 111 4 95 127 astar
+ma-pb-lak503d-13	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 60,28,76,123 --algo astar
+ma-h2-lak503d-13	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 60 28 76 123 astar
+ma-pb-lak503d-14	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 92,49,113,133 --algo astar
+ma-h2-lak503d-14	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 92 49 113 133 astar
+ma-pb-lak503d-15	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 53,14,111,112 --algo astar
+ma-h2-lak503d-15	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 53 14 111 112 astar
+ma-pb-lak503d-16	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 86,33,103,132 --algo astar
+ma-h2-lak503d-16	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 86 33 103 132 astar
+ma-pb-lak503d-17	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 61,11,119,119 --algo astar
+ma-h2-lak503d-17	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 61 11 119 119 astar
+ma-pb-lak503d-18	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 63,5,74,114 --algo astar
+ma-h2-lak503d-18	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 63 5 74 114 astar
+ma-pb-lak503d-19	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 122,13,105,130 --algo astar
+ma-h2-lak503d-19	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 122 13 105 130 astar
+ma-pb-lak503d-20	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 114,7,97,130 --algo astar
+ma-h2-lak503d-20	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 114 7 97 130 astar
+ma-pb-lak503d-21	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 78,12,89,126 --algo astar
+ma-h2-lak503d-21	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 78 12 89 126 astar
+ma-pb-lak503d-22	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 112,17,113,124 --algo astar
+ma-h2-lak503d-22	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 112 17 113 124 astar
+ma-pb-lak503d-23	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 99,129,82,26 --algo astar
+ma-h2-lak503d-23	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 99 129 82 26 astar
+ma-pb-lak503d-24	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 112,132,89,43 --algo astar
+ma-h2-lak503d-24	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 112 132 89 43 astar
+ma-pb-lak503d-25	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 83,43,111,123 --algo astar
+ma-h2-lak503d-25	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 83 43 111 123 astar
+ma-pb-lak503d-26	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 76,1,73,128 --algo astar
+ma-h2-lak503d-26	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 76 1 73 128 astar
+ma-pb-lak503d-27	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 69,20,86,124 --algo astar
+ma-h2-lak503d-27	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 69 20 86 124 astar
+ma-pb-lak503d-28	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 111,122,110,15 --algo astar
+ma-h2-lak503d-28	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 111 122 110 15 astar
+ma-pb-lak503d-29	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 108,133,116,13 --algo astar
+ma-h2-lak503d-29	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 108 133 116 13 astar
+ma-pb-lak503d-30	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 94,120,68,38 --algo astar
+ma-h2-lak503d-30	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 94 120 68 38 astar
+ma-pb-lak503d-31	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 97,121,67,38 --algo astar
+ma-h2-lak503d-31	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 97 121 67 38 astar
+ma-pb-lak503d-32	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 64,8,77,123 --algo astar
+ma-h2-lak503d-32	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 64 8 77 123 astar
+ma-pb-lak503d-33	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 140,12,106,128 --algo astar
+ma-h2-lak503d-33	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 140 12 106 128 astar
+ma-pb-lak503d-34	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 111,133,93,26 --algo astar
+ma-h2-lak503d-34	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 111 133 93 26 astar
+ma-pb-lak503d-35	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 117,11,110,133 --algo astar
+ma-h2-lak503d-35	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 117 11 110 133 astar
+ma-pb-lak503d-36	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 72,33,98,127 --algo astar
+ma-h2-lak503d-36	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 72 33 98 127 astar
+ma-pb-lak503d-37	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 107,117,105,10 --algo astar
+ma-h2-lak503d-37	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 107 117 105 10 astar
+ma-pb-lak503d-38	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 108,119,132,7 --algo astar
+ma-h2-lak503d-38	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 108 119 132 7 astar
+ma-pb-lak503d-39	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 110,124,94,17 --algo astar
+ma-h2-lak503d-39	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 110 124 94 17 astar
+ma-pb-lak503d-40	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 98,6,95,134 --algo astar
+ma-h2-lak503d-40	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 98 6 95 134 astar
+ma-pb-lak503d-41	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 86,127,61,17 --algo astar
+ma-h2-lak503d-41	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 86 127 61 17 astar
+ma-pb-lak503d-42	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 77,32,110,122 --algo astar
+ma-h2-lak503d-42	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 77 32 110 122 astar
+ma-pb-lak503d-43	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 54,17,72,127 --algo astar
+ma-h2-lak503d-43	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 54 17 72 127 astar
+ma-pb-lak503d-44	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 105,125,81,25 --algo astar
+ma-h2-lak503d-44	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 105 125 81 25 astar
+ma-pb-lak503d-45	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 78,54,110,131 --algo astar
+ma-h2-lak503d-45	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 78 54 110 131 astar
+ma-pb-lak503d-46	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 120,7,113,132 --algo astar
+ma-h2-lak503d-46	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 120 7 113 132 astar
+ma-pb-lak503d-47	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 83,114,53,16 --algo astar
+ma-h2-lak503d-47	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 83 114 53 16 astar
+ma-pb-lak503d-48	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 102,120,69,44 --algo astar
+ma-h2-lak503d-48	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 102 120 69 44 astar
+ma-pb-lak503d-49	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 110,130,78,43 --algo astar
+ma-h2-lak503d-49	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 110 130 78 43 astar
+ma-pb-lak503d-50	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 101,126,91,8 --algo astar
+ma-h2-lak503d-50	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 101 126 91 8 astar
+ma-pb-lak503d-51	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 98,4,106,122 --algo astar
+ma-h2-lak503d-51	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 98 4 106 122 astar
+ma-pb-lak503d-52	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 89,24,114,131 --algo astar
+ma-h2-lak503d-52	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 89 24 114 131 astar
+ma-pb-lak503d-53	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 76,10,100,118 --algo astar
+ma-h2-lak503d-53	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 76 10 100 118 astar
+ma-pb-lak503d-54	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 108,11,114,130 --algo astar
+ma-h2-lak503d-54	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 108 11 114 130 astar
+ma-pb-lak503d-55	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 91,8,108,119 --algo astar
+ma-h2-lak503d-55	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 91 8 108 119 astar
+ma-pb-lak503d-56	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 72,2,93,119 --algo astar
+ma-h2-lak503d-56	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 72 2 93 119 astar
+ma-pb-lak503d-57	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 90,14,109,133 --algo astar
+ma-h2-lak503d-57	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 90 14 109 133 astar
+ma-pb-lak503d-58	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 57,22,80,133 --algo astar
+ma-h2-lak503d-58	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 57 22 80 133 astar
+ma-pb-lak503d-59	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 68,18,95,126 --algo astar
+ma-h2-lak503d-59	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 68 18 95 126 astar
+ma-pb-lak503d-60	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 105,128,86,9 --algo astar
+ma-h2-lak503d-60	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 105 128 86 9 astar
+ma-pb-lak503d-61	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 132,7,114,132 --algo astar
+ma-h2-lak503d-61	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 132 7 114 132 astar
+ma-pb-lak503d-62	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 103,119,78,3 --algo astar
+ma-h2-lak503d-62	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 103 119 78 3 astar
+ma-pb-lak503d-63	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 71,21,104,126 --algo astar
+ma-h2-lak503d-63	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 71 21 104 126 astar
+ma-pb-lak503d-64	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 102,134,81,10 --algo astar
+ma-h2-lak503d-64	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 102 134 81 10 astar
+ma-pb-lak503d-65	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 91,129,60,14 --algo astar
+ma-h2-lak503d-65	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 91 129 60 14 astar
+ma-pb-lak503d-66	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 70,14,96,131 --algo astar
+ma-h2-lak503d-66	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 70 14 96 131 astar
+ma-pb-lak503d-67	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 106,126,83,10 --algo astar
+ma-h2-lak503d-67	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 106 126 83 10 astar
+ma-pb-lak503d-68	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 71,38,109,130 --algo astar
+ma-h2-lak503d-68	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 71 38 109 130 astar
+ma-pb-lak503d-69	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 105,124,69,26 --algo astar
+ma-h2-lak503d-69	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 105 124 69 26 astar
+ma-pb-lak503d-70	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 75,31,112,130 --algo astar
+ma-h2-lak503d-70	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 75 31 112 130 astar
+ma-pb-lak503d-71	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 60,21,100,125 --algo astar
+ma-h2-lak503d-71	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 60 21 100 125 astar
+ma-pb-lak503d-72	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 114,132,108,4 --algo astar
+ma-h2-lak503d-72	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 114 132 108 4 astar
+ma-pb-lak503d-73	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 105,133,70,20 --algo astar
+ma-h2-lak503d-73	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 105 133 70 20 astar
+ma-pb-lak503d-74	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 88,128,55,12 --algo astar
+ma-h2-lak503d-74	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 88 128 55 12 astar
+ma-pb-lak503d-75	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 82,132,54,13 --algo astar
+ma-h2-lak503d-75	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 82 132 54 13 astar
+ma-pb-lak503d-76	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 72,4,100,119 --algo astar
+ma-h2-lak503d-76	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 72 4 100 119 astar
+ma-pb-lak503d-77	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 109,119,82,7 --algo astar
+ma-h2-lak503d-77	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 109 119 82 7 astar
+ma-pb-lak503d-78	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 73,5,103,120 --algo astar
+ma-h2-lak503d-78	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 73 5 103 120 astar
+ma-pb-lak503d-79	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 64,14,96,129 --algo astar
+ma-h2-lak503d-79	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 64 14 96 129 astar
+ma-pb-lak503d-80	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 114,131,75,34 --algo astar
+ma-h2-lak503d-80	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 114 131 75 34 astar
+ma-pb-lak503d-81	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 54,12,92,126 --algo astar
+ma-h2-lak503d-81	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 54 12 92 126 astar
+ma-pb-lak503d-82	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 55,18,96,124 --algo astar
+ma-h2-lak503d-82	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 55 18 96 124 astar
+ma-pb-lak503d-83	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 101,129,66,10 --algo astar
+ma-h2-lak503d-83	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 101 129 66 10 astar
+ma-pb-lak503d-84	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 53,12,92,125 --algo astar
+ma-h2-lak503d-84	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 53 12 92 125 astar
+ma-pb-lak503d-85	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 111,121,74,11 --algo astar
+ma-h2-lak503d-85	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 111 121 74 11 astar
+ma-pb-lak503d-86	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 107,123,77,4 --algo astar
+ma-h2-lak503d-86	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 107 123 77 4 astar
+ma-pb-lak503d-87	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 107,129,63,33 --algo astar
+ma-h2-lak503d-87	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 107 129 63 33 astar
+ma-pb-lak503d-88	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 61,8,98,121 --algo astar
+ma-h2-lak503d-88	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 61 8 98 121 astar
+ma-pb-lak503d-89	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 108,132,68,18 --algo astar
+ma-h2-lak503d-89	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 108 132 68 18 astar
+ma-pb-lak503d-90	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 99,134,64,13 --algo astar
+ma-h2-lak503d-90	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 99 134 64 13 astar
+ma-pb-lak503d-91	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 56,9,99,126 --algo astar
+ma-h2-lak503d-91	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 56 9 99 126 astar
+ma-pb-lak503d-92	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 107,133,61,29 --algo astar
+ma-h2-lak503d-92	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 107 133 61 29 astar
+ma-pb-lak503d-93	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 77,4,112,123 --algo astar
+ma-h2-lak503d-93	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 77 4 112 123 astar
+ma-pb-lak503d-94	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 111,132,72,17 --algo astar
+ma-h2-lak503d-94	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 111 132 72 17 astar
+ma-pb-lak503d-95	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 71,13,109,134 --algo astar
+ma-h2-lak503d-95	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 71 13 109 134 astar
+ma-pb-lak503d-96	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 65,26,113,123 --algo astar
+ma-h2-lak503d-96	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 65 26 113 123 astar
+ma-pb-lak503d-97	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 64,7,101,125 --algo astar
+ma-h2-lak503d-97	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 64 7 101 125 astar
+ma-pb-lak503d-98	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 69,12,106,133 --algo astar
+ma-h2-lak503d-98	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 69 12 106 133 astar
+ma-pb-lak503d-99	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 65,17,110,128 --algo astar
+ma-h2-lak503d-99	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 65 17 110 128 astar
+ma-pb-lak503d-100	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/lak503d.map --points 64,21,105,134 --algo astar
+ma-h2-lak503d-100	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/lak503d.map 64 21 105 134 astar
+ma-pb-ost003d-1	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 183,126,124,68 --algo astar
+ma-h2-ost003d-1	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 183 126 124 68 astar
+ma-pb-ost003d-2	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 113,93,153,54 --algo astar
+ma-h2-ost003d-2	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 113 93 153 54 astar
+ma-pb-ost003d-3	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 126,104,176,76 --algo astar
+ma-h2-ost003d-3	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 126 104 176 76 astar
+ma-pb-ost003d-4	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 86,77,130,51 --algo astar
+ma-h2-ost003d-4	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 86 77 130 51 astar
+ma-pb-ost003d-5	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 77,75,140,45 --algo astar
+ma-h2-ost003d-5	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 77 75 140 45 astar
+ma-pb-ost003d-6	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 110,112,191,92 --algo astar
+ma-h2-ost003d-6	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 110 112 191 92 astar
+ma-pb-ost003d-7	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 129,58,116,88 --algo astar
+ma-h2-ost003d-7	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 129 58 116 88 astar
+ma-pb-ost003d-8	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 93,72,176,70 --algo astar
+ma-h2-ost003d-8	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 93 72 176 70 astar
+ma-pb-ost003d-9	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 165,82,113,66 --algo astar
+ma-h2-ost003d-9	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 165 82 113 66 astar
+ma-pb-ost003d-10	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 90,92,142,30 --algo astar
+ma-h2-ost003d-10	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 90 92 142 30 astar
+ma-pb-ost003d-11	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 170,42,90,95 --algo astar
+ma-h2-ost003d-11	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 170 42 90 95 astar
+ma-pb-ost003d-12	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 82,74,140,42 --algo astar
+ma-h2-ost003d-12	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 82 74 140 42 astar
+ma-pb-ost003d-13	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 126,109,127,53 --algo astar
+ma-h2-ost003d-13	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 126 109 127 53 astar
+ma-pb-ost003d-14	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 99,70,171,64 --algo astar
+ma-h2-ost003d-14	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 99 70 171 64 astar
+ma-pb-ost003d-15	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 135,48,92,74 --algo astar
+ma-h2-ost003d-15	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 135 48 92 74 astar
+ma-pb-ost003d-16	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 141,42,99,82 --algo astar
+ma-h2-ost003d-16	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 141 42 99 82 astar
+ma-pb-ost003d-17	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 176,76,91,67 --algo astar
+ma-h2-ost003d-17	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 176 76 91 67 astar
+ma-pb-ost003d-18	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 110,83,187,84 --algo astar
+ma-h2-ost003d-18	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 110 83 187 84 astar
+ma-pb-ost003d-19	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 149,42,75,77 --algo astar
+ma-h2-ost003d-19	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 149 42 75 77 astar
+ma-pb-ost003d-20	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 140,52,127,107 --algo astar
+ma-h2-ost003d-20	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 140 52 127 107 astar
+ma-pb-ost003d-21	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 151,47,126,115 --algo astar
+ma-h2-ost003d-21	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 151 47 126 115 astar
+ma-pb-ost003d-22	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 174,44,98,100 --algo astar
+ma-h2-ost003d-22	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 174 44 98 100 astar
+ma-pb-ost003d-23	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 79,89,157,28 --algo astar
+ma-h2-ost003d-23	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 79 89 157 28 astar
+ma-pb-ost003d-24	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 73,68,190,91 --algo astar
+ma-h2-ost003d-24	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 73 68 190 91 astar
+ma-pb-ost003d-25	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 90,73,151,61 --algo astar
+ma-h2-ost003d-25	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 90 73 151 61 astar
+ma-pb-ost003d-26	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 146,53,106,71 --algo astar
+ma-h2-ost003d-26	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 146 53 106 71 astar
+ma-pb-ost003d-27	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 191,71,103,84 --algo astar
+ma-h2-ost003d-27	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 191 71 103 84 astar
+ma-pb-ost003d-28	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 138,52,79,61 --algo astar
+ma-h2-ost003d-28	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 138 52 79 61 astar
+ma-pb-ost003d-29	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 128,51,90,70 --algo astar
+ma-h2-ost003d-29	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 128 51 90 70 astar
+ma-pb-ost003d-30	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 101,74,155,55 --algo astar
+ma-h2-ost003d-30	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 101 74 155 55 astar
+ma-pb-ost003d-31	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 106,61,170,72 --algo astar
+ma-h2-ost003d-31	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 106 61 170 72 astar
+ma-pb-ost003d-32	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 156,28,97,91 --algo astar
+ma-h2-ost003d-32	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 156 28 97 91 astar
+ma-pb-ost003d-33	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 109,112,172,43 --algo astar
+ma-h2-ost003d-33	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 109 112 172 43 astar
+ma-pb-ost003d-34	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 119,108,147,36 --algo astar
+ma-h2-ost003d-34	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 119 108 147 36 astar
+ma-pb-ost003d-35	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 174,41,109,115 --algo astar
+ma-h2-ost003d-35	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 174 41 109 115 astar
+ma-pb-ost003d-36	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 148,26,95,89 --algo astar
+ma-h2-ost003d-36	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 148 26 95 89 astar
+ma-pb-ost003d-37	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 115,90,160,50 --algo astar
+ma-h2-ost003d-37	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 115 90 160 50 astar
+ma-pb-ost003d-38	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 156,30,104,96 --algo astar
+ma-h2-ost003d-38	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 156 30 104 96 astar
+ma-pb-ost003d-39	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 111,71,174,63 --algo astar
+ma-h2-ost003d-39	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 111 71 174 63 astar
+ma-pb-ost003d-40	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 183,69,127,102 --algo astar
+ma-h2-ost003d-40	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 183 69 127 102 astar
+ma-pb-ost003d-41	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 135,105,143,48 --algo astar
+ma-h2-ost003d-41	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 135 105 143 48 astar
+ma-pb-ost003d-42	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 172,60,93,58 --algo astar
+ma-h2-ost003d-42	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 172 60 93 58 astar
+ma-pb-ost003d-43	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 142,43,99,66 --algo astar
+ma-h2-ost003d-43	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 142 43 99 66 astar
+ma-pb-ost003d-44	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 151,46,92,66 --algo astar
+ma-h2-ost003d-44	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 151 46 92 66 astar
+ma-pb-ost003d-45	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 128,54,121,72 --algo astar
+ma-h2-ost003d-45	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 128 54 121 72 astar
+ma-pb-ost003d-46	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 130,105,182,63 --algo astar
+ma-h2-ost003d-46	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 130 105 182 63 astar
+ma-pb-ost003d-47	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 191,75,91,73 --algo astar
+ma-h2-ost003d-47	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 191 75 91 73 astar
+ma-pb-ost003d-48	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 96,86,144,24 --algo astar
+ma-h2-ost003d-48	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 96 86 144 24 astar
+ma-pb-ost003d-49	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 103,62,150,53 --algo astar
+ma-h2-ost003d-49	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 103 62 150 53 astar
+ma-pb-ost003d-50	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 115,78,146,41 --algo astar
+ma-h2-ost003d-50	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 115 78 146 41 astar
+ma-pb-ost003d-51	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 102,67,181,60 --algo astar
+ma-h2-ost003d-51	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 102 67 181 60 astar
+ma-pb-ost003d-52	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 145,32,126,117 --algo astar
+ma-h2-ost003d-52	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 145 32 126 117 astar
+ma-pb-ost003d-53	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 114,64,178,72 --algo astar
+ma-h2-ost003d-53	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 114 64 178 72 astar
+ma-pb-ost003d-54	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 144,27,106,82 --algo astar
+ma-h2-ost003d-54	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 144 27 106 82 astar
+ma-pb-ost003d-55	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 166,49,125,113 --algo astar
+ma-h2-ost003d-55	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 166 49 125 113 astar
+ma-pb-ost003d-56	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 149,22,120,124 --algo astar
+ma-h2-ost003d-56	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 149 22 120 124 astar
+ma-pb-ost003d-57	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 132,94,121,58 --algo astar
+ma-h2-ost003d-57	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 132 94 121 58 astar
+ma-pb-ost003d-58	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 72,74,145,24 --algo astar
+ma-h2-ost003d-58	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 72 74 145 24 astar
+ma-pb-ost003d-59	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 160,30,108,96 --algo astar
+ma-h2-ost003d-59	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 160 30 108 96 astar
+ma-pb-ost003d-60	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 158,32,99,85 --algo astar
+ma-h2-ost003d-60	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 158 32 99 85 astar
+ma-pb-ost003d-61	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 143,38,127,93 --algo astar
+ma-h2-ost003d-61	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 143 38 127 93 astar
+ma-pb-ost003d-62	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 160,48,98,67 --algo astar
+ma-h2-ost003d-62	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 160 48 98 67 astar
+ma-pb-ost003d-63	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 147,28,113,83 --algo astar
+ma-h2-ost003d-63	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 147 28 113 83 astar
+ma-pb-ost003d-64	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 107,89,175,43 --algo astar
+ma-h2-ost003d-64	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 107 89 175 43 astar
+ma-pb-ost003d-65	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 146,30,122,99 --algo astar
+ma-h2-ost003d-65	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 146 30 122 99 astar
+ma-pb-ost003d-66	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 105,83,155,26 --algo astar
+ma-h2-ost003d-66	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 105 83 155 26 astar
+ma-pb-ost003d-67	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 105,79,147,28 --algo astar
+ma-h2-ost003d-67	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 105 79 147 28 astar
+ma-pb-ost003d-68	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 150,25,111,85 --algo astar
+ma-h2-ost003d-68	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 150 25 111 85 astar
+ma-pb-ost003d-69	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 134,90,131,47 --algo astar
+ma-h2-ost003d-69	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 134 90 131 47 astar
+ma-pb-ost003d-70	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 144,20,115,105 --algo astar
+ma-h2-ost003d-70	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 144 20 115 105 astar
+ma-pb-ost003d-71	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 130,81,191,86 --algo astar
+ma-h2-ost003d-71	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 130 81 191 86 astar
+ma-pb-ost003d-72	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 157,53,114,64 --algo astar
+ma-h2-ost003d-72	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 157 53 114 64 astar
+ma-pb-ost003d-73	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 187,80,101,58 --algo astar
+ma-h2-ost003d-73	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 187 80 101 58 astar
+ma-pb-ost003d-74	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 167,48,130,103 --algo astar
+ma-h2-ost003d-74	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 167 48 130 103 astar
+ma-pb-ost003d-75	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 118,76,164,46 --algo astar
+ma-h2-ost003d-75	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 118 76 164 46 astar
+ma-pb-ost003d-76	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 101,81,160,32 --algo astar
+ma-h2-ost003d-76	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 101 81 160 32 astar
+ma-pb-ost003d-77	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 155,56,113,60 --algo astar
+ma-h2-ost003d-77	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 155 56 113 60 astar
+ma-pb-ost003d-78	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 166,28,107,93 --algo astar
+ma-h2-ost003d-78	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 166 28 107 93 astar
+ma-pb-ost003d-79	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 134,85,190,83 --algo astar
+ma-h2-ost003d-79	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 134 85 190 83 astar
+ma-pb-ost003d-80	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 118,105,147,22 --algo astar
+ma-h2-ost003d-80	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 118 105 147 22 astar
+ma-pb-ost003d-81	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 163,50,136,100 --algo astar
+ma-h2-ost003d-81	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 163 50 136 100 astar
+ma-pb-ost003d-82	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 151,41,105,59 --algo astar
+ma-h2-ost003d-82	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 151 41 105 59 astar
+ma-pb-ost003d-83	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 116,85,154,25 --algo astar
+ma-h2-ost003d-83	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 116 85 154 25 astar
+ma-pb-ost003d-84	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 191,91,125,69 --algo astar
+ma-h2-ost003d-84	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 191 91 125 69 astar
+ma-pb-ost003d-85	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 169,43,133,112 --algo astar
+ma-h2-ost003d-85	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 169 43 133 112 astar
+ma-pb-ost003d-86	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 163,52,129,82 --algo astar
+ma-h2-ost003d-86	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 163 52 129 82 astar
+ma-pb-ost003d-87	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 66,75,165,27 --algo astar
+ma-h2-ost003d-87	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 66 75 165 27 astar
+ma-pb-ost003d-88	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 151,33,92,64 --algo astar
+ma-h2-ost003d-88	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 151 33 92 64 astar
+ma-pb-ost003d-89	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 170,45,83,64 --algo astar
+ma-h2-ost003d-89	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 170 45 83 64 astar
+ma-pb-ost003d-90	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 150,36,135,100 --algo astar
+ma-h2-ost003d-90	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 150 36 135 100 astar
+ma-pb-ost003d-91	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 144,21,84,64 --algo astar
+ma-h2-ost003d-91	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 144 21 84 64 astar
+ma-pb-ost003d-92	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 119,89,162,30 --algo astar
+ma-h2-ost003d-92	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 119 89 162 30 astar
+ma-pb-ost003d-93	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 172,42,128,101 --algo astar
+ma-h2-ost003d-93	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 172 42 128 101 astar
+ma-pb-ost003d-94	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 148,23,122,92 --algo astar
+ma-h2-ost003d-94	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 148 23 122 92 astar
+ma-pb-ost003d-95	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 165,50,134,88 --algo astar
+ma-h2-ost003d-95	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 165 50 134 88 astar
+ma-pb-ost003d-96	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 131,97,144,27 --algo astar
+ma-h2-ost003d-96	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 131 97 144 27 astar
+ma-pb-ost003d-97	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 108,59,152,41 --algo astar
+ma-h2-ost003d-97	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 108 59 152 41 astar
+ma-pb-ost003d-98	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 111,83,165,31 --algo astar
+ma-h2-ost003d-98	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 111 83 165 31 astar
+ma-pb-ost003d-99	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 123,85,155,30 --algo astar
+ma-h2-ost003d-99	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 123 85 155 30 astar
+ma-pb-ost003d-100	600	build/tools/AStarBench --domain grid8 --file sota-run/work/inst/movingai/ost003d.map --points 168,49,131,92 --algo astar
+ma-h2-ost003d-100	600	sota-run/work/bin/hog2 map sota-run/work/inst/movingai/ost003d.map 168 49 131 92 astar

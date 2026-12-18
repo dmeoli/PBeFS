@@ -63,7 +63,7 @@ namespace PBeFS_di_unipi_it
 /// a portfolio of A* searches with their own ties, the first one winning
 /** The Solution is that of the worker that ended first, with the counters
  * of all the workers summed, expanded_by and stored_by holding those of
- * each; the node_limit holds for each worker. */
+ * each; the node_limit and the time_limit hold for each worker. */
 
 template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
           class Open = std::conditional_t<
@@ -98,6 +98,15 @@ class MultiAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -111,7 +120,9 @@ class MultiAStar {
    const View v( f_domain , winner , i == 0 ? 0 :
                  ADS::splitmix64( f_options.seed ^
                                   ( std::uint64_t( i ) << 32 ) ) | 1 );
-   sol[ i ] = AStar< View , Open >( v , f_options ).solve();
+   AStar< View , Open > a( v , f_options );
+   a.set_stop( f_stop );
+   sol[ i ] = a.solve();
    int none = -1;
    winner.compare_exchange_strong( none , int( i ) );
    } );
@@ -169,12 +180,12 @@ class MultiAStar {
   template< class F >
   void for_each_successor( const State & s , Cost h , F && f ) const {
    if( seed == 0 ) {
-    d.for_each_successor( s , h , std::forward< F >( f ) );
+    for_each_expanded_successor( d , s , h , std::forward< F >( f ) );
     return;
     }
    kids.clear();
-   d.for_each_successor( s , h , [ & ]( const State & t , Cost c ,
-                                        Cost ht ) {
+   for_each_expanded_successor( d , s , h , [ & ]( const State & t , Cost c ,
+                                                   Cost ht ) {
     kids.push_back( Kid{ t , c , ht , no_op } );
     } );
    shuffle();
@@ -186,12 +197,12 @@ class MultiAStar {
   void for_each_successor( const State & s , Cost h , std::uint8_t op ,
                            F && f ) const {
    if( seed == 0 ) {
-    d.for_each_successor( s , h , op , std::forward< F >( f ) );
+    for_each_child( d , s , h , op , std::forward< F >( f ) );
     return;
     }
    kids.clear();
-   d.for_each_successor( s , h , op , [ & ]( const State & t , Cost c ,
-                                             Cost ht , std::uint8_t ot ) {
+   for_each_child( d , s , h , op , [ & ]( const State & t , Cost c ,
+                                           Cost ht , std::uint8_t ot ) {
     kids.push_back( Kid{ t , c , ht , ot } );
     } );
    shuffle();
@@ -227,6 +238,7 @@ class MultiAStar {
  const D & f_domain;                                   ///< the Domain
  ParallelOptions f_options;                            ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( MultiAStar ) )
 

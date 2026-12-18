@@ -129,7 +129,12 @@
  * (TowersOfHanoi), take the pattern databases of any abstraction of
  * AbstractionPDB.h and PermutationPDB.h [see Permutation.h for the
  * rankings], and DimacsGraph.h reads the road graphs of DIMACS into an
- * ExplicitGraph.
+ * ExplicitGraph. CostPartitioning.h sums the tables of abstractions that
+ * share moves by cost partitionings, over labelled abstractions such as
+ * the projections of a FactoredDomain [see FactoredDomain.h] and its
+ * Cartesian abstractions refined by counterexamples [see
+ * CartesianAbstraction.h]; DeadEndStore.h keeps the dead ends that any
+ * heuristic proves.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -157,6 +162,8 @@
 
 #include "PBeFS/astar/AStar.h"
 
+#include "PBeFS/astar/AStarScheme.h"
+
 #include "PBeFS/astar/AutoDistribution.h"
 
 #include "PBeFS/astar/BatchAStar.h"
@@ -169,7 +176,13 @@
 
 #include "PBeFS/astar/BreadthFirst.h"
 
+#include "PBeFS/astar/CartesianAbstraction.h"
+
+#include "PBeFS/astar/CostPartitioning.h"
+
 #include "PBeFS/astar/DDDAStar.h"
+
+#include "PBeFS/astar/DeadEndStore.h"
 
 #include "PBeFS/astar/DimacsGraph.h"
 
@@ -186,6 +199,8 @@
 #include "PBeFS/astar/EPASE.h"
 
 #include "PBeFS/astar/ExplicitGraph.h"
+
+#include "PBeFS/astar/FactoredDomain.h"
 
 #include "PBeFS/astar/FarmAStar.h"
 
@@ -254,6 +269,8 @@
 #include "PBeFS/astar/PatternDatabase.h"
 
 #include "PBeFS/astar/PEMSearch.h"
+
+#include "PBeFS/astar/PortfolioSearch.h"
 
 #include "PBeFS/astar/Permutation.h"
 

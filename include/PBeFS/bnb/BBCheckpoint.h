@@ -360,7 +360,11 @@ std::optional< BBCheckpoint< typename P::node_type , bb_value_t< P > > >
  * the evaluations of the earlier runs too) and keep_open_only; the file is
  * left with the last checkpoint, which has no open node if the search
  * ended. The counters of the Solution are those of all the segments, of
- * the earlier runs included, and its frontier is that of the last one. */
+ * the earlier runs included, and its frontier is that of the last one. A
+ * segment stopped by a failed evaluation [see BasicEvaluation::error]
+ * ends the search with BBStatus::aborted, its failure and the incumbent
+ * found so far, and the file keeps the checkpoint before that segment,
+ * from which a later run starts again. */
 
 template< SerializableBranchAndBound P , class Search >
 [[nodiscard]] BBSolution< typename P::node_type , bb_value_t< P > >
@@ -393,6 +397,8 @@ template< SerializableBranchAndBound P , class Search >
  BBSolution< Node , V > sol;
  sol.status = BBStatus::optimal;
  detail::BBBoundReport< V > rep;        // the bounds of on_bound
+ std::optional< V > zf;                 // the incumbent of a failed segment
+ std::optional< Node > nf;              // ... and its node
  for( ;; ) {
   if( c.open.empty() ||
       ( o.node_limit && ( c.stats.evaluated >= o.node_limit ) ) )
@@ -414,10 +420,19 @@ template< SerializableBranchAndBound P , class Search >
     rep.template offer< P >( std::min( detail::bb_signed< P >( v ) ,
                                        closed ) , o.on_bound );
     };
+  const std::vector< Leaf > from = c.open;
   sol = search( problem , so , std::move( c.open ) );
   c.open.clear();
   detail::bb_add_counters( c.stats , sol.stats );
   c.stats.max_open = std::max( c.stats.max_open , sol.stats.max_open );
+  if( sol.status == BBStatus::aborted ) {   // the checkpoint before it
+   if( sol.node && ( ! c.incumbent || better( sol.value , *c.incumbent ) ) ) {
+    zf = sol.value;
+    nf = sol.node;
+    }
+   c.open = from;
+   break;
+   }
   if( sol.node && ( ! c.incumbent || better( sol.value , *c.incumbent ) ) ) {
    c.incumbent = sol.value;
    c.node = sol.node;
@@ -439,11 +454,20 @@ template< SerializableBranchAndBound P , class Search >
 
  // the Solution of all the segments
  BBSolution< Node , V > out;
+ if( sol.status == BBStatus::aborted ) {
+  if( zf ) {
+   c.incumbent = zf;
+   c.node = std::move( nf );
+   }
+  out.error = std::move( sol.error );
+  }
  const bool ended = c.open.empty();
  out.status = ended ? ( c.incumbent ? BBStatus::optimal
                                     : BBStatus::infeasible )
                     : ( sol.status == BBStatus::time_limit ?
                         BBStatus::time_limit : BBStatus::node_limit );
+ if( out.error )
+  out.status = BBStatus::aborted;
  if( ended && ( o.mode == BBMode::decide ) && c.incumbent )
   out.status = detail::bb_status< P >( detail::bb_signed< P >(
                                         *c.incumbent ) , o );
@@ -459,7 +483,8 @@ template< SerializableBranchAndBound P , class Search >
  out.closed_bound = c.closed;
  out.gap = c.incumbent && Tr::finite( lb ) ?
            V( detail::bb_signed< P >( *c.incumbent ) - lb ) : Tr::infinity();
- rep.template offer< P >( lb , o.on_bound );
+ if( out.bound_proven() )
+  rep.template offer< P >( lb , o.on_bound );
  out.stats = c.stats;
  out.stats.seconds = clock.seconds();
  out.frontier = std::move( c.open );

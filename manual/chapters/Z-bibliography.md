@@ -433,3 +433,41 @@ given with its doi where it has one.
 <a id="ref-214"></a>[214] C.-M. Li, H. Jiang and F. Manyà, [*On minimization of the number of branches in branch-and-bound algorithms for the maximum clique problem*](https://doi.org/10.1016/j.cor.2017.02.017), Computers & Operations Research 84, 1-15, 2017.
 
 <a id="ref-215"></a>[215] P. San Segundo, F. Furini, D. Álvarez and P. M. Pardalos, [*CliSAT: a new exact algorithm for hard maximum clique problems*](https://doi.org/10.1016/j.ejor.2022.10.028), European Journal of Operational Research 307(3), 1008-1025, 2023.
+
+<a id="ref-216"></a>[216] D. Tolpin, T. Beja, S. E. Shimony, A. Felner and E. Karpas, [*Towards rational deployment of multiple heuristics in A\**](https://www.ijcai.org/Abstract/13/106), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 674-680, 2013.
+
+<a id="ref-217"></a>[217] P. Lauer and M. Fickert, [*Beating LM-cut with LM-cut: quick cutting and practical tie breaking for the precondition choice function*](https://icaps20subpages.icaps-conference.org/wp-content/uploads/2020/10/proceedings-2.pdf#page=13), Proceedings of the Workshop on Heuristics and Search for Domain-Independent Planning (HSDIP) 12, 9-15, 2020.
+
+<a id="ref-218"></a>[218] Y. Alkhazraji, M. Wehrle, R. Mattmüller and M. Helmert, [*A stubborn set algorithm for optimal planning*](https://doi.org/10.3233/978-1-61499-098-7-891), Proceedings of the European Conference on Artificial Intelligence (ECAI) 20, 891-892, 2012.
+
+<a id="ref-219"></a>[219] M. Wehrle and M. Helmert, [*Efficient stubborn sets: generalized algorithms and selection strategies*](https://doi.org/10.1609/icaps.v24i1.13638), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 323-331, 2014.
+
+<a id="ref-220"></a>[220] G. Röger, M. Helmert, J. Seipp and S. Sievers, [*An atom-centric perspective on stubborn sets*](https://doi.org/10.1609/socs.v11i1.18535), Proceedings of the Symposium on Combinatorial Search (SoCS) 11, 57-65, 2020.
+
+<a id="ref-221"></a>[221] D. Pisinger, [*A minimal algorithm for the 0-1 knapsack problem*](https://doi.org/10.1287/opre.45.5.758), Operations Research 45(5), 758-767, 1997.
+
+<a id="ref-222"></a>[222] T. Ibaraki, [*The power of dominance relations in branch-and-bound algorithms*](https://doi.org/10.1145/322003.322010), Journal of the ACM 24(2), 264-279, 1977.
+
+<a id="ref-223"></a>[223] J. Seipp, T. Keller and M. Helmert, [*Saturated cost partitioning for optimal classical planning*](https://doi.org/10.1613/jair.1.11673), Journal of Artificial Intelligence Research 67, 129-167, 2020.
+
+<a id="ref-224"></a>[224] F. Pommerening, M. Helmert, G. Röger and J. Seipp, [*From non-negative to general operator cost partitioning*](https://doi.org/10.1609/aaai.v29i1.9668), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3335-3341, 2015.
+
+<a id="ref-225"></a>[225] M. Katz and C. Domshlak, [*Optimal admissible composition of abstraction heuristics*](https://doi.org/10.1016/j.artint.2010.04.021), Artificial Intelligence 174(12-13), 767-798, 2010.
+
+<a id="ref-226"></a>[226] N. Pochter, A. Zohar and J. S. Rosenschein, [*Exploiting problem symmetries in state-based planners*](https://doi.org/10.1609/aaai.v25i1.8014), Proceedings of the AAAI Conference on Artificial Intelligence 25, 1004-1009, 2011.
+
+<a id="ref-227"></a>[227] C. Domshlak, M. Katz and A. Shleyfman, [*Enhanced symmetry breaking in cost-optimal planning as forward search*](https://doi.org/10.1609/icaps.v22i1.13531), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 22, 343-347, 2012.
+
+<a id="ref-228"></a>[228] A. Shleyfman, M. Katz, M. Helmert, S. Sievers and M. Wehrle, [*Heuristics and symmetries in classical planning*](https://doi.org/10.1609/aaai.v29i1.9649), Proceedings of the AAAI Conference on Artificial Intelligence 29, 3371-3377, 2015.
+
+<a id="ref-229"></a>[229] M. Wehrle, M. Helmert, A. Shleyfman and M. Katz, [*Integrating partial order reduction and symmetry elimination for cost-optimal classical planning*](https://www.ijcai.org/Abstract/15/244), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 24, 1712-1718, 2015.
+
+<a id="ref-230"></a>[230] T. Junttila and P. Kaski, [*Engineering an efficient canonical labeling tool for large and sparse graphs*](https://doi.org/10.1137/1.9781611972870.13), Proceedings of the Workshop on Algorithm Engineering and Experiments (ALENEX), 135-149, 2007.
+
+<a id="ref-231"></a>[231] M. Williams, P. Sanders and R. Dementiev, [*Engineering MultiQueues: fast relaxed concurrent priority queues*](https://doi.org/10.4230/LIPIcs.ESA.2021.81), Proceedings of the 29th Annual European Symposium on Algorithms (ESA), LIPIcs 204, 81:1-81:17, 2021.
+
+<a id="ref-232"></a>[232] A. V. Aho, J. E. Hopcroft and J. D. Ullman, *The Design and Analysis of Computer Algorithms*, Addison-Wesley, 1974.
+
+<a id="ref-233"></a>[233] P. Haslum, A. Botea, M. Helmert, B. Bonet and S. Koenig, [*Domain-independent construction of pattern database heuristics for cost-optimal planning*](https://mlanthology.org/aaai/2007/haslum2007aaai-domain), Proceedings of the AAAI Conference on Artificial Intelligence 22, 1007-1012, 2007.
+
+<a id="ref-234"></a>[234] F. Pommerening, G. Röger and M. Helmert, [*Getting the most out of pattern databases for classical planning*](https://www.ijcai.org/proceedings/2013/347), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 2357-2363, 2013.

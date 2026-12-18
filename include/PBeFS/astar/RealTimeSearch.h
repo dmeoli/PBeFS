@@ -115,6 +115,8 @@ struct RealTimeOptions : public SearchOptions {
 /*-------------------------- CLASS RealTimeSearch --------------------------*/
 /*--------------------------------------------------------------------------*/
 /// LSS-LRTA*, and LRTA* for a lookahead of 1
+/** The node limit is not read; the time limit and the stop flag are read
+ * at each move, and end the search with Status::time_limit. */
 
 template< Domain D >
 class RealTimeSearch {
@@ -142,17 +144,27 @@ class RealTimeSearch {
    f_options.trials = 1;
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// runs the trials, returning the path of the last one
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
+  detail::SearchBudget budget( 0 , f_options.time_limit , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   v_trials.clear();
   for( std::size_t k = 0 ; k < f_options.trials ; ++k ) {
    f_changed = false;
-   SolutionT x = trial( st );
+   SolutionT x = trial( st , budget );
    v_trials.push_back( x.solved() ? x.cost : infinite_cost< Cost >() );
    sol.status = x.status;
    sol.cost = x.cost;
@@ -222,9 +234,9 @@ class RealTimeSearch {
  void set_H( const State & s , Cost v ) { f_H[ s ] = v; }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// one trial from the initial state
+ /// one trial from the initial state, within the limits of budget
 
- SolutionT trial( SearchStats & st ) {
+ SolutionT trial( SearchStats & st , detail::SearchBudget & budget ) {
   SolutionT sol;
   State s = f_domain.initial_state();
   std::vector< State > path{ s };
@@ -235,6 +247,10 @@ class RealTimeSearch {
   while( ! f_domain.is_goal( s ) ) {
    if( f_options.max_moves && ( moves >= f_options.max_moves ) ) {
     sol.status = Status::node_limit;
+    return( sol );
+    }
+   if( budget.exhausted( 0 ) ) {
+    sol.status = budget.status();
     return( sol );
     }
    // the local A*, ordered by g + H and then by larger g, then FIFO
@@ -271,7 +287,7 @@ class RealTimeSearch {
     ++expanded;
     ++st.expanded;
     std::vector< std::pair< State , Cost > > succ;
-    f_domain.for_each_successor( e.s , Cost( 0 ) ,
+    for_each_expanded_successor( f_domain , e.s , Cost( 0 ) ,
                                  [ & ]( const State & t , Cost c , Cost ) {
      succ.emplace_back( t , c );
      } );
@@ -284,7 +300,8 @@ class RealTimeSearch {
       open.push( OItem{ g + H( t ) , g , seq++ , t } );
       }
      else
-      if( ( ! it->second.closed ) && cheaper( g , it->second.g ) ) {
+      if( ( ! it->second.closed ) && cheaper( g , it->second.g ,
+                                              f_options.cost_tolerance ) ) {
        it->second.g = g;
        it->second.parent = e.s;
        it->second.has_parent = true;
@@ -385,6 +402,7 @@ class RealTimeSearch {
  bool f_changed = false;                             ///< H changed in the
                                                      ///< trial
  std::vector< Cost > v_trials;                       ///< the trials
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( RealTimeSearch ) )
 

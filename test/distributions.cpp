@@ -438,6 +438,52 @@ void test_distributions( const std::string & data )
          "CZHDA* from GRAZHDA* has a value at most that of its start" );
   const auto cz = make_distribution( m , "CZ:GRAZS" , 1 , 1 , 16 );
   check( cz.name() == "CZ:GRAZS" , "the name CZ:GRAZS" );
+  bool same = m.num_components() == m.num_groups();
+  for( std::size_t i = 0 ; i < nf ; ++i )
+   same = same && ( m.component( i ) == m.group( i ) );
+  check( same , "the components of the 15-puzzle are its groups" );
+  }
+
+ // the variants of phase 1 on an alignment of 7 sequences, whose moves
+ // advance several sequences and join them into one group: the components
+ // are the sequences, those not wholly in the sample open paths from the
+ // root; the value of CZT is at most that of its start, and HDA* with each
+ // variant is optimal
+ {
+  using M = SequenceAlignment<>;
+  const M ma( fasta( data + "/msa/easy/test2.tfa" ) );
+  const auto ref = astar( ma );
+  const FeatureModel< M > mm( ma , 1024 );
+  CodedKernelOptions oo;
+  oo.groups = oo.ordinal = true;
+  const auto co = coded_kernel( mm , 8 , 1 , 1 , nullptr , 0 , 16 , oo );
+  oo.frontier = true;
+  oo.beyond = 16;
+  oo.local = 32;
+  const auto ct = coded_kernel( mm , 8 , 1 , 1 , nullptr , 0 , 16 , oo );
+  check( ( mm.num_groups() == 1 ) && ( mm.num_components() == 7 ) &&
+         ( co.paths > 0 ) && ( co.paths <= 7 ) && ( ct.paths == co.paths ) &&
+         ( ct.value <= ct.start_value * ( 1 + 1e-12 ) ) ,
+         "CZO and CZT on an alignment: 7 components, open paths, CZT no "
+         "worse than its start" );
+  for( const char * n : { "CZG" , "CZO" , "CZT" } ) {
+   ParallelOptions o;
+   o.threads = 3;
+   const auto x = make_distribution( mm , n , 1 , 1 , 3 );
+   check( x.name() == n , std::string( "the name " ) + n );
+   check_solution( ma , HDAStar< M , TableZobristDistribution< M > >(
+                         ma , x , o ).solve() , ref.cost ,
+                   "HDA*[" + x.name() + "] alignment, p 3" );
+   }
+  // a grid with 4 moves: its two components, the column and the row, are
+  // the open paths
+  const auto g4m = GridMap::random( 80 , 50 , 0.2 , 3 );
+  const Grid< 4 > g4( g4m , 0 , 49 , 79 , 49 );
+  const FeatureModel< Grid< 4 > > m4( g4 , 512 );
+  const auto c4 = coded_kernel( m4 , 4 , 1 , 1 , nullptr , 0 , 16 , oo );
+  check( ( m4.num_components() == 2 ) && ( c4.paths == 2 ) &&
+         ( c4.value <= c4.start_value * ( 1 + 1e-12 ) ) ,
+         "CZT on a grid with 4 moves: 2 open paths" );
   }
 
  // the automatic choice is the best of the estimates

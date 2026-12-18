@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:245-318`][HDAStar.h:245-318], where they come with their bodies,
+[`HDAStar.h:372-552`][HDAStar.h:337-496], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -72,13 +72,24 @@ outlives it by `set_executor()`, which saves the start of the threads at each
 search; otherwise, `solve()` builds one of $p$ threads. The options are a
 `ParallelOptions`, i.e., the options of the sequential search plus the
 parameters of the parallel ones
-([`SearchUtils.h:101-118`][SearchUtils.h:101-118]). These are the number $p$ of
+([`SearchUtils.h:108-132`][SearchUtils.h:103-127]). These are the number $p$ of
 workers (`threads`, 1 by default), the number of nodes packed in a message
 (`batch`, 64), the number of expansions between two flushes of the outboxes
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
 read (a distribution takes its seed in its constructor, 1 by default). A
 parameter equal to 0 is taken as 1 (`normalize()`), and therefore no setting of
-the options can stop the exchange of the nodes. The following example is the
+the options can stop the exchange of the nodes. The options `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound` make the termination exhaustive, as in A$^*$,
+and a `BudgetDomain` then gets the budget of each expansion (since the next
+release; [§2.16](02-best-first.md#sec-2-16), where [Proposition
+2.39](02-best-first.md#prop-2-39) proves the termination and [Corollary
+2.40](02-best-first.md#cor-2-40) the canonical path of an `OrderedDomain`);
+the constructor throws `std::invalid_argument` if they come with a weight
+other than 1. With `bound_mode` set to `BoundMode::prove` the upper bound is
+instead the cost of a path that the caller holds, the incumbent $z$ starts
+just below it, and the search returns a cheaper path or the status
+`bound_optimal` ([Proposition 2.41](02-best-first.md#prop-2-41), since the
+next release). The following example is the
 case `manual` of the tester, which the build compiles and runs
 (`ctest -R PBeFS.manual`). In it we solve an instance of the 8-puzzle of
 optimal cost 26 with Zobrist hashing and with Abstract Zobrist hashing
@@ -102,7 +113,7 @@ class HDAStarMPI {
  };
 ```
 
-([`HDAStarMPI.h:123-155`][HDAStarMPI.h:123-155]), which we describe
+([`HDAStarMPI.h:125-167`][HDAStarMPI.h:123-155]), which we describe
 in [§9.6](#sec-9-6); there `threads` is not read, since the number of workers
 is that of the processes of the communicator.
 
@@ -144,7 +155,10 @@ moves models the concept `IncrementalDistribution`
 of [§9.4](#sec-9-4)), whose owner among $p$ workers is
 `key_owner( key( s ) , p )`, and the key `key( k , s , t )` of a successor $t$
 of $s$ computed from the key $k$ of $s$, which must equal `key( t )`. HDA$^*$
-keeps the key of each node in the node, and for the node being expanded the
+computes the key of the node being expanded from its state (since the next
+release; before, each node kept its key, as the nodes of
+`search_node_t< D , NodeKey::stored >` still do,
+[§3.7](03-data-structures.md#sec-3-7)), and for that node the
 function `successor_owners()` ([`Distribution.h:660`][Distribution.h:660])
 returns a function that maps each successor to its owner and its key, computed
 from the key of the parent when the distribution is incremental and from
@@ -157,25 +171,25 @@ Each distribution requires of the `Domain` the least that it uses, through a
 refinement of the concept `Domain` of [Chapter 1](01-introduction.md#ch-1) (all
 in [`Domain.h`][Domain.h]).
 
-* `FeatureDomain` ([`Domain.h:193`][Domain.h:193]): a state is a set of
+* `FeatureDomain` ([`Domain.h:323`][Domain.h:323]): a state is a set of
   propositions, the *features*, taken from a universe of `num_features()` of
   them, and `for_each_feature( s , f )` calls `f( i )` for each feature $i$
   that holds in $s$. Zobrist hashing needs it.
-* `IncrementalFeatureDomain` ([`Domain.h:209`][Domain.h:209]): moreover,
+* `IncrementalFeatureDomain` ([`Domain.h:339`][Domain.h:339]): moreover,
   `for_each_feature_change( s , t , f )` calls `f( i )` for each feature
   that holds in exactly one of $s$ and of its successor $t$, i.e., for
   the features of the symmetric difference of the two sets.
-* `AbstractFeatureDomain` ([`Domain.h:221`][Domain.h:221]): moreover, a
+* `AbstractFeatureDomain` ([`Domain.h:351`][Domain.h:351]): moreover, a
   projection `abstract_feature( i )` of the features onto
   `num_abstract_features()` abstract features, which is the projection
   $A$ of Abstract Zobrist hashing.
-* `AbstractStateDomain` ([`Domain.h:267`][Domain.h:267]): a map
+* `AbstractStateDomain` ([`Domain.h:397`][Domain.h:397]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:428`][Domain.h:428]): an injective map
+* `PerfectHashDomain` ([`Domain.h:561`][Domain.h:558]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
-On the sliding-tile puzzles ([`SlidingTile.h:417-502`][SlidingTile.h:417-502])
+On the sliding-tile puzzles ([`SlidingTile.h:418-503`][SlidingTile.h:418-503])
 a feature is a pair (tile, cell), i.e., the index $t \cdot n + c$ for the tile
 $t \ne 0$ in the cell $c$ of a board of $n$ cells. An abstract feature is a
 pair (tile, half of the board), the half being the top rows or the bottom rows,
@@ -272,7 +286,9 @@ comment below on the lines that are not those of A$^*$.
   the node of its predecessor, which may belong to another worker), and
   they are followed only after all the workers have returned. On a
   `ReversibleDomain` the node has no pointer and the message carries only
-  the operator (24 bytes instead of 40 on the 15-puzzle):
+  the operator, and $g$ and $h$ in the type in which the node stores them,
+  with no key (16 bytes instead of 40 on the 15-puzzle, 24 with the key
+  and the costs in `int`, cf. [§3.7](03-data-structures.md#sec-3-7)):
   the path is then rebuilt backward by the predecessors, each state looked
   up in CLOSED of the workers, again after they have returned, and taken
   from the one whose node has the least $g$ when more of them store it
@@ -284,6 +300,30 @@ and the successor that the inverse operator leads to is never generated, since
 it is never cheaper than the parent (cf. [§2.9](02-best-first.md#sec-2-9)). On
 the sliding-tile puzzles this typically saves about one successor out of three
 and, in HDA$^*$, its message as well.
+
+On a `DeferredDomain` ([§1.5](01-introduction.md#sec-1-5)), as A$^*$ does
+([§2.3](02-best-first.md#sec-2-3)), the successors travel with $h = 0$, which
+keeps the pruning of lines 12 and 20 valid (since $g' \ge z$ implies $g' + h
+\ge z$), and their owner computes $h$ at line 22, i.e., only for a state that
+its CLOSED list does not hold, once per state stored, and then prunes by it
+(since the next release). The evaluation
+thus moves to the owner, whose states are spread by the distribution as its
+expansions are; a dead end (a `DeadEndDomain`) is stored closed by its owner.
+With the lazy A$^*$ ([§2.3](02-best-first.md#sec-2-3)), the successors travel
+instead with $\max\{ 0 , h(u) - c \}$, i.e., $f(u)$ less their $g$, which is
+admissible and prunes more; the owner stores them with the larger of that bound
+and of the cheap heuristic, and computes $h$ only when it takes the state from
+its OPEN list at line 7, putting it back if its key grows.
+With `SearchOptions::batch_heuristic` on a `BatchHeuristicDomain` (since the
+next release; [§2.3](02-best-first.md#sec-2-3)), the owner evaluates instead in
+one call of `heuristic_batch()` the new states of each inbox and of the
+successors that it keeps from one expansion, those not in its CLOSED list and
+not pruned by their $g$, each once; on a domain that is not deferred, the
+worker that expands evaluates in one call the successors not pruned by their
+$g$ alone before line 12, and a dead end of the batch is not sent. With one
+worker the search and its counters are those without the option; with more, a
+state may be evaluated and then pruned at line 20 by an incumbent lowered in
+the meantime.
 
 ![Figure 9.1. One expansion of HDA$^*$ with three workers. Before
 (left), worker 0 takes $u$, the first node of its OPEN list; after
@@ -542,7 +582,11 @@ the option `node_limit` of the sequential search ([Chapter
 nodes after one of its expansions stops the mailbox, all the workers return,
 and the status is `node_limit`, with no claim on the cost. We remark that the
 test is made after each expansion only, and the insertions since the previous
-test may therefore overshoot the limit.
+test may therefore overshoot the limit. The time limit and the flag of
+`set_stop()` ([§1.5](01-introduction.md#sec-1-5); since the next release)
+stop the mailbox in the same way, with the status `time_limit`: each worker
+reads the clock and the flag at every 256-th of its tests, so that the
+search may go on for some hundreds of expansions per worker past the limit.
 
 We end the section with the cost of the steps of the search.
 
@@ -1068,7 +1112,7 @@ $p = 8$.
 <a id="prop-9-14"></a>**Proposition 9.14** (The perfect hash modulo
 $p$). Let the board have $n$ cells, let $\mathrm{pos}(k)$ be the cell of
 tile $k$ (the blank being tile 0), and let the rank be the one of
-[`SlidingTile.h:615-636`][SlidingTile.h:615-636], i.e.,
+[`SlidingTile.h:616-637`][SlidingTile.h:616-637], i.e.,
 $$\mathrm{rank}(s) = \sum_{k=0}^{n-1} d_k \, (n - 1 - k)!, \qquad d_k =
 |\{\, j > k : \mathrm{pos}(j) < \mathrm{pos}(k) \,\}|.$$
 If $m$ is the least integer with $p \mid m!$, then $\mathrm{rank}(s)
@@ -1125,7 +1169,7 @@ its key and its owner are computed and updated by the procedures of Algorithm
 projection written out as a `FeatureAbstraction`
 ([`Distribution.h:274`][Distribution.h:274]), i.e., the vector of the abstract
 feature of each feature (or
-`no_abstract_feature`, [`Domain.h:334`][Domain.h:334], for a feature that the
+`no_abstract_feature`, [`Domain.h:467`][Domain.h:464], for a feature that the
 projection ignores) and the number of the abstract features. Its
 `table( seed )` holds $R'[A(x)]$ at each feature $x$, with $R'$ drawn from the
 seed, and 0 at the ignored ones, while `of()` builds it from a vector and
@@ -1151,7 +1195,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:416`][Domain.h:416]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:549`][Domain.h:546]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1250,7 +1294,7 @@ state being expanded, whose key is stored in its node). Both cells are found
 without locating the blanks. The packed states $s$ and $t$ differ only in the
 fields of the cells $b$ and $c$, both of which hold $k$ in $s \oplus t$, and
 therefore two counts of trailing zeros of $s \oplus t$ give them
-([`SlidingTile.h:442-453`][SlidingTile.h:442-453]). In [Figure 9.8](#fig-9-8)
+([`SlidingTile.h:443-454`][SlidingTile.h:443-454]). In [Figure 9.8](#fig-9-8)
 we draw the update for a move inside a half of the board and for one across the
 middle line.
 
@@ -1274,7 +1318,7 @@ the parent, which takes a node and a message of the 15-puzzle from 32 to 24
 bytes), and the incumbent travels as a message to all the other
 processes. The state and the cost types must be trivially copyable, since the
 nodes travel as bytes (a static assertion checks the state
-type, [`HDAStarMPI.h:125`][HDAStarMPI.h:125]). MPI is initialized by the caller
+type, [`HDAStarMPI.h:127`][HDAStarMPI.h:125]). MPI is initialized by the caller
 (with at least `MPI_THREAD_FUNNELED` if the `Domain` uses threads), all the
 processes of the communicator call `solve()`, and all of them return the same
 `Solution`.
@@ -1333,7 +1377,7 @@ made as follows, with the parent of a node given as a state, nil at the root.
 ```
 
 Line 10 is a reduction (the maximum of the flags of the processes), and line 11
-a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:503`][HDAStarMPI.h:503]), after
+a reduction with `MPI_MINLOC` ([`HDAStarMPI.h:517`][HDAStarMPI.h:503]), after
 the counters of all the processes have been gathered (`MPI_Allgather`). Over
 MPI the counter `messages` is the number of the batches sent, those that carry
 only incumbents included, while `sent` counts nodes only; hence, unlike on a
@@ -1467,7 +1511,7 @@ We rebuild the path after the end, by the procedure PATH of Algorithm 9.6
 ([Figure 9.10](#fig-9-10)). Each process knows the next parent, hence its
 owner, and the owner looks it up in its closed list. For this reason the
 distribution of `HDAStarMPI` must be deterministic (a static assertion rejects
-one declared `per_worker`, [`HDAStarMPI.h:127`][HDAStarMPI.h:127]), since with
+one declared `per_worker`, [`HDAStarMPI.h:129`][HDAStarMPI.h:127]), since with
 the random owner the process queried for a state need not be the one that
 stores it. We now prove that the rebuilding is sound.
 
@@ -1507,8 +1551,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:421`][HDAStar.h:421]
-  and `:353`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:595`][HDAStar.h:539]
+  and `:464`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1518,15 +1562,36 @@ implementation, and we use it as follows.
   [Chapter 3](03-data-structures.md#ch-3)). The memory of a node is
   therefore written by one thread only, which is the content of
   [Lemma 9.1](#lem-9-1).
-* The key of a node, 32 bits, is stored in the node, where it fits in
-  the padding of a node whose state is one or two words; the key of the
-  state being expanded is never recomputed.
+* The key of a node, 32 bits, is not stored in the node: it is computed
+  from the state when the node is expanded, once, and the keys of the
+  successors follow from it in the time of the features that their moves
+  change ([§9.5](#sec-9-5)); the node then takes 16 bytes on the
+  15-puzzle instead of 24, with the same owners and counts (since the next
+  release; `NodeKey::stored` keeps the key in the node and in the
+  messages, as before).
 * With integer costs the OPEN list is a list of buckets, as in the
   sequential search; otherwise it is a binary heap.
 * A batch costs one atomic addition at the sender and at most one at
   the receiver on the counter of [Definition 9.6](#def-9-6)
   ([Proposition 9.5](#prop-9-5)), and a passive worker only reads that
   counter.
+* The wait of line 17 of Algorithm 9.2, of a passive worker with nothing to
+  expand, is the backoff of [§8.4](08-shared-memory.md#sec-8-4) while it
+  spins; then, with the option `idle_sleep` (false by default, since the
+  next release), the worker sleeps on its own event count of ADS until its
+  inbox holds a message or the search has ended, instead of yielding the
+  processor at each turn, which costs system time on every core of a
+  starved worker. A worker that has pushed a batch notifies the event
+  counts of the workers written in its outboxes since they were last all
+  empty, the receivers of the batch among them, which costs a fence and a
+  read for each one that does not sleep, and a worker that ends or stops
+  the search notifies them all; a worker notifies its own batches before
+  it sleeps, so that two
+  workers never sleep each waiting for a batch of the other, and a worker
+  held by its outboxes (line 9) never sleeps, since it waits for a receiver
+  to drain its channel and not for a message. The counter `sleeps` of
+  `SearchStats` counts the sleeps (`--syncstats 1` of `AStarBench`, and
+  `--idle sleep` for the wait with them).
 
 ## 9.8 Benchmark {#sec-9-8}
 
@@ -1574,7 +1639,15 @@ of both papers, the alignments of sequences, the maps of Moving AI and, for
 PBeFS alone, the Rubik's cube of Korf) and writes its records in the format of
 `AStarBench`; its README says what each code reproduces of its paper and what
 it does not, and the protocol of the timings (the machine at rest, the A/A
-repetitions, the counters of `perf stat`).
+repetitions, the counters of `perf stat`). Blocks of runs selected by
+`campaign.py --blocks` (since the next release) add the strong scaling on
+instances of 30 s or more on one core, the parallel searches not compared
+otherwise (SPA$^*$, MQA$^*$, PSDD, PA$^*$SE and ePA$^*$SE, the farm, the
+OpenMP and FastFlow runtimes, the MultiQueue B&B), Safe PBNF with the nblocks
+of PBNF, the placements at a fixed number of cores (two nodes against one,
+memory interleaved against bound, threads not pinned, the siblings of the
+cores), A$^*$ with LM-cut against Fast Downward, and the peak memory of
+A$^*$ against that of Burns et al.
 
 ## 9.9 Notes and references {#sec-9-9}
 
@@ -1746,29 +1819,29 @@ hand-made projection.
 [Distribution.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L631
 [Distribution.h:660]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L660
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L193
-[Domain.h:209]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L209
-[Domain.h:221]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L221
-[Domain.h:267]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L267
-[Domain.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L334
-[Domain.h:416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L416
-[Domain.h:428]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L428
+[Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
+[Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339
+[Domain.h:351]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L351
+[Domain.h:397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L397
+[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L467
+[Domain.h:546]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L549
+[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:245-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L245-L318
-[HDAStar.h:421]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L421
+[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L372-L552
+[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L595
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
-[HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L123-L155
-[HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125
-[HDAStarMPI.h:127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
+[HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125-L167
+[HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
+[HDAStarMPI.h:127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L129
 [HDAStarMPI.h:15-32]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L15-L32
-[HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L503
+[HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L517
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:101-118]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L101-L118
+[SearchUtils.h:103-127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L108-L132
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
-[SlidingTile.h:417-502]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L417-L502
-[SlidingTile.h:442-453]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L442-L453
-[SlidingTile.h:615-636]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L615-L636
+[SlidingTile.h:418-503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L418-L503
+[SlidingTile.h:443-454]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L443-L454
+[SlidingTile.h:616-637]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L616-L637
 [sota]: https://github.com/dmeoli/PBeFS/tree/main/tools/bench/sota
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

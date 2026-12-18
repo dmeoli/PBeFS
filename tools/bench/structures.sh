@@ -90,7 +90,7 @@ header="set,rep,size,domain,instance,algo,runtime,dist,threads,batch,flush,"
 header+="open,status,cost,expanded,reexpanded,generated,duplicates,sent,"
 header+="messages,stored,LB,CO,seconds,weight,bound,paths,evaluated,"
 header+="iterations,LBstored,SO,estCO,estLB,sparsity,effesti,chosen,layout,"
-header+="bytes,sent_bytes,rss_kb"
+header+="bytes,sent_bytes,bytes_nodes,bytes_closed,bytes_open,rss_kb"
 EVENTS="Ir I1mr ILmr Dr D1mr DLmr Dw D1mw DLmw"
 CACHES=${CACHES:-"--I1=32768,8,64 --D1=32768,8,64 --LL=33554432,16,64"}
 [ "$GRIND" = 1 ] && header+=",${EVENTS// /,}"

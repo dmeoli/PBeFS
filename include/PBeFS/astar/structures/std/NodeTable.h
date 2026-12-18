@@ -64,8 +64,10 @@ class NodeTable {
  /// constructor, taking the initial number of slots (reserved for 7 / 10
  /// of them, as many nodes as the table of the library would hold)
 
- explicit NodeTable( std::size_t capacity = 1024 ) {
-  f_map.reserve( capacity / 10 * 7 );
+ explicit NodeTable( std::size_t capacity = 1024 )
+  : f_reserve( capacity / 10 * 7 ) {
+  f_map.reserve( f_reserve );
+  f_first = f_map.bucket_count();
   }
 
  /// constructor, taking the initial number of slots and the pool of the
@@ -112,6 +114,19 @@ class NodeTable {
           f_map.size() * ( sizeof( Key ) + 3 * sizeof( void * ) ) );
   }
 
+ /// no node, for a new search [see NodeTable.h]: the map emptied, with
+ /// its buckets if they are those it was built with, and built again
+ /// otherwise
+
+ void reset( void ) {
+  if( f_map.bucket_count() == f_first )
+   f_map.clear();
+  else {
+   Map().swap( f_map );
+   f_map.reserve( f_reserve );
+   }
+  }
+
  private:
 
  /// a key: the state and its hash, computed once by the search
@@ -128,7 +143,12 @@ class NodeTable {
    }
   };
 
- std::unordered_map< Key , NodeT * , Hash > f_map;           ///< the table
+ /// the map
+ using Map = std::unordered_map< Key , NodeT * , Hash >;
+
+ Map f_map;                                                  ///< the table
+ std::size_t f_reserve;                       ///< the nodes reserved for
+ std::size_t f_first;                         ///< the buckets when built
 
  };  // end( class( NodeTable ) )
 

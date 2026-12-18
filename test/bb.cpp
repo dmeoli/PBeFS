@@ -728,7 +728,7 @@ void test_bb_det( const std::string & )
   return( Out{ int( s.status ) , s.value , s.bound , s.stats.evaluated ,
                s.stats.generated , s.stats.pruned_generated ,
                s.stats.pruned_extracted , s.stats.pruned_evaluated ,
-               s.node ? s.node->x : std::vector< char >() } );
+               s.node ? s.node->items( s.node->k ) : std::vector< char >() } );
   };
  const auto run = []( const auto & q , const ParallelBBOptions & x ) {
   return( DeterministicBranchAndBound< std::decay_t< decltype( q ) > ,
@@ -818,7 +818,7 @@ void test_bb_split( const std::string & )
  const auto outcome = []( const auto & s ) {
   return( Out{ int( s.status ) , s.value , s.bound , s.stats.evaluated ,
                s.stats.generated , s.stats.evaluated_by ,
-               s.node ? s.node->x : std::vector< char >() } );
+               s.node ? s.node->items( s.node->k ) : std::vector< char >() } );
   };
  const auto run = []( const auto & q , const ParallelBBOptions & x ) {
   return( SelfSplitBranchAndBound< std::decay_t< decltype( q ) > ,
@@ -1274,6 +1274,111 @@ void test_bb_values( const std::string & )
  check( ev_long <= ev_double , "B&B long evaluates no more nodes (" +
         std::to_string( ev_long ) + " against " +
         std::to_string( ev_double ) + ")" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the dominance of the knapsack in the sequential search, with double and
+// long values: on the instances of the tests and on strongly correlated
+// ones of small weights (many nodes of equal weight), in four selections,
+// the optimum of the dynamic program with its node and a gap of 0, some
+// nodes discarded, a bound at a node limit, the leaves of a whole search
+// that cover the tree (a search started from them solves the knapsack of
+// a smaller capacity), the mode enumerate that ignores it, and a node of
+// the incumbent that travels through serialize() and deserialize() with
+// its items, a truncated one refused
+
+template< class K >
+static void check_dominance( const K & kp , const std::string & tag ,
+                             std::uint64_t & discarded )
+{
+ using V = bb_value_t< K >;
+ const long opt = kp.optimum();
+ const auto same = [ & ]( V v , long z ) {
+  return( std::abs( double( v ) - double( z ) ) <= 1e-9 );
+  };
+ for( Selection sel : { Selection::best_first , Selection::depth_first ,
+                        Selection::breadth_first , Selection::plunging } ) {
+  BasicBBOptions< V > o;
+  o.selection = sel;
+  o.dominance = true;
+  const auto s = branch_and_bound( kp , o );
+  discarded += s.stats.dominated;
+  check( ( s.status == BBStatus::optimal ) && same( s.value , opt ) &&
+         s.node && kp.check( *s.node , s.value ) && same( s.gap , 0 ) ,
+         "B&B dominance" + tag + " selection " +
+         std::to_string( int( sel ) ) );
+  }
+ BasicBBOptions< V > o;
+ o.dominance = true;
+ o.node_limit = 5;
+ const auto l = branch_and_bound( kp , o );
+ check( ( l.status != BBStatus::infeasible ) &&
+        ( double( l.bound ) >= double( opt ) - 1e-9 ) ,
+        "B&B dominance node limit" + tag );
+
+ o = BasicBBOptions< V >();
+ o.dominance = true;
+ o.keep_frontier = true;
+ auto f = branch_and_bound( kp , o );
+ K small = kp;
+ small.cap = kp.cap - kp.cap / 4;
+ const auto r = branch_and_bound( small , std::move( f.frontier ) );
+ check( ( r.status == BBStatus::optimal ) &&
+        same( r.value , small.optimum() ) ,
+        "B&B dominance leaves cover the tree" + tag );
+
+ // the mode enumerate visits the whole tree: on the first 12 items alone
+ K few = kp;
+ few.p.resize( std::min( kp.p.size() , std::size_t( 12 ) ) );
+ few.w.resize( few.p.size() );
+ few.cap = kp.cap / 4;
+ o = BasicBBOptions< V >();
+ o.mode = BBMode::enumerate;
+ const auto e0 = branch_and_bound( few , o );
+ o.dominance = true;
+ const auto e1 = branch_and_bound( few , o );
+ check( ( e0.stats.solutions == e1.stats.solutions ) &&
+        ( e1.stats.dominated == 0 ) ,
+        "B&B dominance ignored by enumerate" + tag );
+
+ o = BasicBBOptions< V >();
+ o.dominance = true;
+ const auto s = branch_and_bound( kp , o );
+ std::vector< char > bytes;
+ kp.serialize( *s.node , bytes );
+ const char * in = bytes.data();
+ const auto n = kp.deserialize( in , bytes.data() + bytes.size() );
+ bool refused = false;
+ try {
+  const char * t = bytes.data();
+  ( void ) kp.deserialize( t , bytes.data() + bytes.size() - 1 );
+  }
+ catch( const std::runtime_error & ) {
+  refused = true;
+  }
+ check( ( in == bytes.data() + bytes.size() ) &&
+        kp.check( n , s.value ) &&
+        ( n.items( kp.p.size() ) == s.node->items( kp.p.size() ) ) &&
+        ( kp.solution( n ) == kp.solution( *s.node ) ) && refused ,
+        "B&B dominance node serialized" + tag );
+ }
+
+void test_bb_dominance( const std::string & )
+{
+ static_assert( DominatingBranchAndBound< Knapsack > &&
+                DominatingBranchAndBound< BasicKnapsack< long > > );
+ std::uint64_t discarded = 0;
+ int i = 0;
+ std::vector< Knapsack > v = knapsacks();
+ for( std::uint64_t seed : { 1 , 2 , 3 } )
+  v.push_back( Knapsack::random( 2 , 40 , 20 , seed ) );
+ for( const Knapsack & kp : v ) {
+  const std::string tag = " knapsack " + std::to_string( i++ );
+  check_dominance( kp , tag , discarded );
+  check_dominance( integer_knapsack( kp ) , tag + " long" , discarded );
+  }
+ check( discarded > 0 , "B&B dominance discards some nodes (" +
+        std::to_string( discarded ) + ")" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

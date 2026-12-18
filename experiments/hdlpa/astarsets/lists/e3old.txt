@@ -1,0 +1,1 @@
+kf24-7	28000	build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 7 --heur 6666 --blank minimized --reflect 1 --algo ida --cache run/cache --header

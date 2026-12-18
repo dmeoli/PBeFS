@@ -19,6 +19,7 @@
 #           $(OMP_ROOT)   = the prefix of the OpenMP runtime of clang,        #
 #                           empty when the compiler finds it alone            #
 #           $(SYLVAN_ROOT) = the prefix of Sylvan and Lace, optional          #
+#           $(BLISS_ROOT) = the sources of bliss 0.77, optional               #
 #           $(OMP_SW)     = the switches that compile OpenMP                  #
 #           $(OMP_LIB)    = the switches that link its runtime                #
 #           $(PBeFSSTATIC) = 1, i.e., the static library [see makefile-lib]   #
@@ -41,6 +42,7 @@ HWY_ROOT ?= $(MINGW_PREFIX)
 HWLOC_ROOT ?= $(MINGW_PREFIX)
 OMP_ROOT ?=
 SYLVAN_ROOT ?= C:/sylvan
+BLISS_ROOT ?= C:/bliss-0.77
 OMP_SW ?= -fopenmp $(if $(OMP_ROOT),-I$(OMP_ROOT)/include)
 OMP_LIB ?= -fopenmp $(if $(OMP_ROOT),-L$(OMP_ROOT)/lib)
 

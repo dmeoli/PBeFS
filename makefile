@@ -13,9 +13,13 @@
 #           $(PBeFSSTRUCT) = the data structures of A*: std or boost, none    #
 #                          (or ads) for those of ADS                          #
 #           $(ADSSDR)    = the directory where ADS is                         #
+#           $(BLISS_ROOT) = the directory of the sources of bliss 0.77,       #
+#                          optional                                           #
 #                                                                             #
 #   The object of the symbolic searches, Bdd.o, needs Sylvan, and it is not   #
 #   in $(PBeFSOBJ): makefile-c gives it in $(PBeFSSYMOBJ) if Sylvan is found. #
+#   find_symmetries() is that of bliss if its sources are in $(BLISS_ROOT),   #
+#   whose objects then go into $(PBeFSOBJ), and one that throws otherwise.    #
 #                                                                             #
 #   Output: $(PBeFSOBJ)  = the final object(s) / library                      #
 #           $(PBeFSH)    = the .h files to include                            #
@@ -34,6 +38,15 @@ PBeFSOBJ = $(PBeFSSDR)/obj/Grid.o \
            $(PBeFSSDR)/obj/SASHeuristics.o \
            $(PBeFSSDR)/obj/SASTask.o \
            $(PBeFSSDR)/obj/Solution.o
+
+PBeFSBLISS = abstractgraph defs digraph graph orbit partition uintseqhash \
+             utils
+ifneq ($(wildcard $(BLISS_ROOT)/src/graph.hh),)
+PBeFSOBJ += $(PBeFSSDR)/obj/PlanningBliss.o \
+            $(patsubst %,$(PBeFSSDR)/obj/bliss-%.o,$(PBeFSBLISS))
+else
+PBeFSOBJ += $(PBeFSSDR)/obj/PlanningNoBliss.o
+endif
 
 PBeFSINC = -I$(PBeFSSDR)/include -isystem $(ADSSDR)/include
 
@@ -63,7 +76,10 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/BatchAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/BeamSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/BreadthFirst.h \
+           $(PBeFSSDR)/include/PBeFS/astar/CartesianAbstraction.h \
            $(PBeFSSDR)/include/PBeFS/astar/ConcurrentClosed.h \
+           $(PBeFSSDR)/include/PBeFS/astar/CostPartitioning.h \
+           $(PBeFSSDR)/include/PBeFS/astar/DeadEndStore.h \
            $(PBeFSSDR)/include/PBeFS/astar/Deepening.h \
            $(PBeFSSDR)/include/PBeFS/astar/DimacsGraph.h \
            $(PBeFSSDR)/include/PBeFS/astar/Distribution.h \
@@ -72,6 +88,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/EnforcedHillClimbing.h \
            $(PBeFSSDR)/include/PBeFS/astar/EPASE.h \
            $(PBeFSSDR)/include/PBeFS/astar/ExplicitGraph.h \
+           $(PBeFSSDR)/include/PBeFS/astar/FactoredDomain.h \
            $(PBeFSSDR)/include/PBeFS/astar/FarmAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/FocalSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/FringeSearch.h \
@@ -97,6 +114,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/Node.h \
            $(PBeFSSDR)/include/PBeFS/astar/NodeTable.h \
            $(PBeFSSDR)/include/PBeFS/astar/NQueens.h \
+           $(PBeFSSDR)/include/PBeFS/astar/ObjectBlocks.h \
            $(PBeFSSDR)/include/PBeFS/astar/OpenList.h \
            $(PBeFSSDR)/include/PBeFS/astar/OptimisticSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/Pancake.h \
@@ -110,6 +128,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/Permutation.h \
            $(PBeFSSDR)/include/PBeFS/astar/PermutationPDB.h \
            $(PBeFSSDR)/include/PBeFS/astar/Planning.h \
+           $(PBeFSSDR)/include/PBeFS/astar/PortfolioSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/PotentialSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/PWAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/RBFS.h \
@@ -184,6 +203,18 @@ $(PBeFSSDR)/obj/Grid.o: $(PBeFSSDR)/src/Grid.cpp $(PBeFSH)
 
 $(PBeFSSDR)/obj/Planning.o: $(PBeFSSDR)/src/Planning.cpp $(PBeFSH)
 	$(CC) -c $(PBeFSSDR)/src/Planning.cpp -o $@ $(PBeFSINC) -fPIC $(SW)
+
+$(PBeFSSDR)/obj/PlanningNoBliss.o: $(PBeFSSDR)/src/PlanningNoBliss.cpp \
+	$(PBeFSH)
+	$(CC) -c $(PBeFSSDR)/src/PlanningNoBliss.cpp -o $@ $(PBeFSINC) -fPIC \
+	$(SW)
+
+$(PBeFSSDR)/obj/PlanningBliss.o: $(PBeFSSDR)/src/PlanningBliss.cpp $(PBeFSH)
+	$(CC) -c $(PBeFSSDR)/src/PlanningBliss.cpp -o $@ $(PBeFSINC) \
+	-isystem $(BLISS_ROOT)/src -fPIC $(SW)
+
+$(PBeFSSDR)/obj/bliss-%.o: $(BLISS_ROOT)/src/%.cc
+	$(CC) -c $< -o $@ -I$(BLISS_ROOT)/src -DNDEBUG -fPIC $(SW)
 
 $(PBeFSSDR)/obj/SASHeuristics.o: $(PBeFSSDR)/src/SASHeuristics.cpp $(PBeFSH)
 	$(CC) -c $(PBeFSSDR)/src/SASHeuristics.cpp -o $@ $(PBeFSINC) -fPIC \

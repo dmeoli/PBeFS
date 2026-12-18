@@ -15,8 +15,8 @@ told of the change and replans. A* expands again the whole region between
 the robot and the goal at every step, D* Lite only the cells whose
 distance to the goal the new walls have changed. The colors follow
 :mod:`pbefs.palette`: the panels side by side take the primary and its
-complement (the incremental search violet, A* from scratch ochre), the
-bars stacked a scale, the planned path the gold cased in the ink, the
+complement (the incremental search violet, A* from scratch ochre), and
+its bar the same color, the planned path the gold cased in the ink, the
 fog a tint of the ink.
 """
 
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 from . import EVENT_KINDS, GraphReplanner, Grid
 from . import palette as pal
-from .gridviews import _cells, _legend, _path, _text
+from .gridviews import _bar_rows, _cells, _footer, _path, _text
 from .widgets import Player, _MODE, colors, incremental_colors, svg_page
 
 EXPAND = EVENT_KINDS.index("expand")
@@ -37,8 +37,8 @@ UPDATE = EVENT_KINDS.index("update")
 @dataclass
 class FogStep:
     """A step of a walk: where the robot is, the walls it has just seen,
-    and for each search the expansions, the cells whose rhs it set, the
-    cost and the path of its solve."""
+    and for each search the expansions, the cells it updated (whose
+    right-hand side it set), the cost and the path of its solve."""
 
     robot: tuple
     seen: list
@@ -165,10 +165,11 @@ def fog_svg(walk: FogWalk, j: int) -> str:
     """Step j of the walk (the summary after the last step): a panel per
     search over the whole width, the fog over the cells the robot has not
     seen, the walls seen in the ink, the cells expanded at that step in
-    the color of the search and those whose rhs it only set in a tint of
-    it, the trail of the robot dashed, its planned path in gold; under the
-    panels the expansions of the step and so far, and a bar per search of
-    its expansions so far (the bars stacked, a scale)."""
+    the color of the search and those it updated but did not expand (it
+    set their right-hand side) in a tint of it, the trail of the robot
+    dashed, its planned path in gold; under the panels the expansions of
+    the step and so far, and a bar per search of its expansions so far,
+    in the color of the search."""
     p = colors()
     mode = _MODE["mode"]
     g, n = walk.grid, len(walk.names)
@@ -179,7 +180,6 @@ def fog_svg(walk: FogWalk, j: int) -> str:
     size = min((col - 24) / g.width, 320 / g.height)
     pw, ph = size * g.width, size * g.height
     hues = incremental_colors(walk.names, mode)
-    bars = pal.stacked(n, mode)
     fog, wall, free = p["ink-t5"], p["ink-t1"], p["canvas"]
     hidden = p["ink-t3"]  # the walls never seen, on the last frame
     rad = walk.radius
@@ -240,40 +240,32 @@ def fog_svg(walk: FogWalk, j: int) -> str:
                   f"{sofar[c]} expansions in {len(walk.steps)} plans")
         else:
             _text(out, p, c * col + col / 2, y,
-                  f"this plan: expanded {len(s.expanded[c])}, rhs set "
-                  f"{len(s.updated[c])}")
+                  f"this plan: expanded {len(s.expanded[c])}, updated "
+                  f"{len(set(s.updated[c]) - set(s.expanded[c]))}")
         _text(out, p, c * col + col / 2, y + 22,
               f"walked {len(trail) - 1} moves" if summary else
               f"so far {sofar[c]}, path cost {s.cost[c]:.4g}",
               fill=p["muted"])
     y0 = 44 + ph + 74
     top = max(1, max(walk.totals()))
-    x1, x2 = 190, 760
-    for c in range(n):
-        y = y0 + c * 30
-        _text(out, p, 24, y + 16, walk.names[c], 15, anchor="start")
-        wd = (x2 - x1) * sofar[c] / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-                   f'fill="{bars[c]}"/>')
-        _text(out, p, x1 + wd + 8, y + 16, str(sofar[c]), 15,
-              anchor="start")
-    yl = y0 + n * 30 + 22
+    y = _bar_rows(out, p, walk.names, sofar, hues, top, y0)
     legend = [(f"expanded by {walk.names[c]}", hues[c]) for c in range(n)]
-    legend += [("rhs set only", _tint(hues[0], 3, p))]
-    if len(sight) < g.width * g.height:
-        legend += [("fog", fog), ("wall seen", wall)]
-    legend += [("planned path", p["gold"])]
-    yl = _legend(out, p, legend, yl, W)
+    legend += [("updated, not expanded", _tint(hues[0], 3, p)),
+               ("fog", fog), ("wall seen", wall),
+               ("wall never seen", hidden),
+               ("planned path", p["gold"])]
     if summary:
         t = walk.totals()
         line = (f"{len(walk.steps)} plans, "
-                + ", ".join(f"{walk.names[k]} {t[k]}" for k in range(n)))
+                + ", ".join(f"{walk.names[k]} {t[k]}" for k in range(n))
+                + " expansions")
         if n == 2 and t[0]:
-            line += f" ({walk.names[1]} / {walk.names[0]}: {t[1] / t[0]:.1f})"
+            line += (f" ({walk.names[1]} {t[1] / t[0]:.1f} times as "
+                     "many)")
     else:
-        line = f"step {j} of {last}"
-    _text(out, p, W - 24, yl + 26, line, 14, p["muted"], anchor="end")
-    return svg_page("".join(out), W, yl + 38, W)
+        line = f"plan {j} of {last}"
+    h = _footer(out, p, legend, y + 22, W, line=line)
+    return svg_page("".join(out), W, h, W)
 
 
 def fog_player(walk: FogWalk, speed: float = 2.0):

@@ -102,12 +102,22 @@ class BreadthFirst {
  explicit BreadthFirst( const D & domain , const SearchOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< NodeT > pool;
@@ -159,7 +169,7 @@ class BreadthFirst {
      } );
     if( goal )
      break;
-    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
+    if( budget.exhausted( pool.size() ) ) {
      limit = true;
      break;
      }
@@ -174,7 +184,7 @@ class BreadthFirst {
    }
   else
    if( limit )
-    sol.status = Status::node_limit;
+    sol.status = budget.status();
   st.stored = pool.size();
   st.expanded_by = { st.expanded };
   st.stored_by = { st.stored };
@@ -188,6 +198,7 @@ class BreadthFirst {
 
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( BreadthFirst ) )
 

@@ -1,0 +1,7 @@
+tabn-555-minimized-0	7200	branch/build/tools/PDBBench --mode table --heur 555 --blank minimized --reflect 0 --cache run/cache2 --samples 4000000 --header
+tabn-555-minimized-1	7200	branch/build/tools/PDBBench --mode table --heur 555 --blank minimized --reflect 1 --cache run/cache2 --samples 4000000 --header
+tabn-663-minimized-0	7200	branch/build/tools/PDBBench --mode table --heur 663 --blank minimized --reflect 0 --cache run/cache2 --samples 4000000 --header
+tabn-663-minimized-1	7200	branch/build/tools/PDBBench --mode table --heur 663 --blank minimized --reflect 1 --cache run/cache2 --samples 4000000 --header
+tabn-78-minimized-0	7200	branch/build/tools/PDBBench --mode table --heur 78 --blank minimized --reflect 0 --cache run/cache2 --samples 4000000 --header
+tabn-78-minimized-1	7200	branch/build/tools/PDBBench --mode table --heur 78 --blank minimized --reflect 1 --cache run/cache2 --samples 4000000 --header
+tabn-6666-minimized-1	7200	branch/build/tools/PDBBench --mode table --puzzle 24 --heur 6666 --blank minimized --reflect 1 --cache run/cache2 --samples 4000000 --header

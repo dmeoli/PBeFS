@@ -102,12 +102,22 @@ class BeamSearch {
    f_options.width = 1;
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< NodeT > pool;
@@ -154,7 +164,7 @@ class BeamSearch {
       return( x );
       } ).first;
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_options.cost_tolerance ) ) {
        ++st.duplicates;
        return;
        }
@@ -172,8 +182,8 @@ class BeamSearch {
     if( goal )
      break;
     }
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    // the best B, by key and then by order of generation
@@ -222,6 +232,7 @@ class BeamSearch {
 
  const D & f_domain;                                 ///< the Domain
  BeamOptions f_options;                              ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  mutable std::size_t f_layers = 0;                   ///< layers
 
  };  // end( class( BeamSearch ) )

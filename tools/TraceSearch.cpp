@@ -265,9 +265,8 @@ struct HashId {
 struct KnapsackId {
  std::uint64_t operator()( const Knapsack::node_type & n ) const {
   std::uint64_t id = std::uint64_t( n.k ) << 56;
-  for( std::size_t i = 0 ; i < n.k ; ++i )
-   if( n.x[ i ] )
-    id |= std::uint64_t( 1 ) << i;
+  for( auto c = n.taken.get() ; c ; c = c->prev.get() )
+   id |= std::uint64_t( 1 ) << c->item;
   return( id );
   }
  };
@@ -405,7 +404,7 @@ static void run( const D & d )
   };
  Solution< state_t< D > , cost_t< D > > sol;
  if( a == "astar" )
-  sol = solve( AStar< D , search_open_t< D > , ClosedSlots::index , R >(
+  sol = solve( AStar< D , astar_open_t< D > , ClosedSlots::index , R >(
                 d , o ) );
  else
   if( a == "idastar" )
@@ -429,7 +428,8 @@ static void run( const D & d )
        if constexpr( NBlockDomain< D > ) {
         PBNFOptions po;
         static_cast< ParallelOptions & >( po ) = o;
-        sol = solve( SafePBNF< D , ADS::ThreadPool , Open , R >( d , po ) );
+        sol = solve( SafePBNF< D , ADS::ThreadPool , nblock_open_t< D > ,
+                               R >( d , po ) );
         }
        else
         throw( std::invalid_argument( "PBNF takes the puzzles and the "

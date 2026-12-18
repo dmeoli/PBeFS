@@ -105,6 +105,7 @@ class PancakePuzzle {
 
  using state_type = std::array< std::uint8_t , N >;   ///< a stack
  using cost_type = int;                               ///< the cost type
+ using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the start stack and the x of GAP-x (0: all the
@@ -334,6 +335,7 @@ class BurnedPancakePuzzle {
 
  using state_type = std::array< std::uint8_t , N >;   ///< a stack
  using cost_type = int;                               ///< the cost type
+ using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
  static constexpr std::uint8_t turned = 0x80;  ///< the bit of a turned one
 

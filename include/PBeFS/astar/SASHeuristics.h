@@ -136,7 +136,18 @@ class RelaxedHeuristic {
  * the least cost \f$ m \f$ of its operators is added to the heuristic and
  * subtracted from the cost of each of them, until \f$ h^{\max} \f$ of the
  * goal is 0. The sum of the \f$ m \f$ is admissible, and it dominates
- * \f$ h^{\max} \f$. */
+ * \f$ h^{\max} \f$.
+ *
+ * Among the preconditions of largest \f$ h^{\max} \f$ of an operator, the
+ * one chosen when the goal zone is built is one already in the zone, else
+ * one that no operator of cost zero adds, else the last in the sorted
+ * order [see Lauer and Fickert, HSDIP 2020], which keeps the zone and the
+ * cuts small; elsewhere it is the last. After a cut, \f$ h^{\max} \f$ is
+ * not recomputed from scratch: since the costs only decrease, only the
+ * facts whose value decreases, starting from the effects of the operators
+ * of the cut, are settled again. With integer costs that are small w.r.t.
+ * the number of facts, the queue of the Dijkstra algorithm is a bucket
+ * queue. */
 
 class LMCut {
 
@@ -154,18 +165,19 @@ class LMCut {
 
  private:
 
- struct Op {
-  std::vector< int > pre;                    ///< the preconditions
-  std::vector< int > add;                    ///< the add list
-  int cost;                                  ///< the cost
-  };
-
  const StripsTask & f_task;                  ///< the task
  int f_true;                                 ///< the fact that always holds
  int f_goal;                                 ///< the fact of the goal
- std::vector< Op > v_op;                     ///< with the goal operator
- std::vector< std::vector< int > > v_pre_of; ///< the ops of a precondition
- std::vector< std::vector< int > > v_add_of; ///< the ops adding a fact
+ bool f_buckets;                             ///< a bucket queue
+ std::vector< int > v_cost;                  ///< with the goal operator
+ std::vector< int > v_pre_first;             ///< CSR of the preconditions
+ std::vector< int > v_pre;                   ///< of each operator
+ std::vector< int > v_add_first;             ///< CSR of the add lists
+ std::vector< int > v_add;                   ///< of each operator
+ std::vector< int > v_of_first;              ///< CSR of the operators
+ std::vector< int > v_of;                    ///< by precondition
+ std::vector< int > v_by_first;              ///< CSR of the operators
+ std::vector< int > v_by;                    ///< by added fact
 
  };  // end( class( LMCut ) )
 
@@ -259,10 +271,13 @@ class SASPatternDatabase {
  * by the labels and the blocks of the transitions \f$ ( a , o , b ) \f$
  * with \f$ h( a ) = c( o ) + h( b ) \f$, as long as the number of blocks
  * stays within the bound; a greedy bisimulation keeps \f$ h \f$ exact, and
- * any partition keeps it admissible. After each product the states not
- * reachable from the initial one or that reach no goal are pruned (the
- * latter are dead ends). The variables that are not ancestors of the goal
- * in the causal graph are left out, which is a further abstraction.
+ * any partition keeps it admissible. After each product the states that
+ * reach no goal are pruned (they are dead ends), and so are, if
+ * prune_unreachable, those not reachable from the initial one, which makes
+ * the heuristic admissible only on the states reachable from the initial
+ * state of the task: on another state it may return dead_end although a
+ * goal is reachable from it. The variables that are not ancestors of the
+ * goal in the causal graph are left out, which is a further abstraction.
  *
  * A state of the task is mapped to its abstract state by a table per merge
  * step, from the pair ( abstract state so far , value of the variable
@@ -274,9 +289,11 @@ class SASMergeAndShrink {
 
  //! [planning-sig-mas]
  /// constructor, building the abstraction of the task, of at most
- /// max_states states
+ /// max_states states, with the abstract states not reachable from the
+ /// abstract initial state pruned if prune_unreachable
 
- SASMergeAndShrink( const SASTask & task , std::size_t max_states );
+ SASMergeAndShrink( const SASTask & task , std::size_t max_states ,
+                    bool prune_unreachable = true );
  //! [planning-sig-mas]
 
  /// the distance of the abstract state of the values s, one per variable;
@@ -362,7 +379,8 @@ class SASMergeAndShrink {
  * of the task, which makes the abstraction one of a subtask [see
  * SASAdditiveCartesian]; saturated_costs() gives the least costs, not
  * above the costs used, that keep all its goal distances [see Seipp and
- * Helmert, ICAPS 2014]. */
+ * Helmert, ICAPS 2014]. The refinement is that of CartesianAbstraction
+ * [see CartesianAbstraction.h] on the task seen as a FactoredDomain. */
 
 class SASCartesianAbstraction {
 
@@ -436,6 +454,15 @@ class SASCartesianAbstraction {
   }
 
  private:
+
+ friend class SASAdditiveCartesian;
+
+ SASCartesianAbstraction( void ) = default;
+
+ /// takes the distances, the saturated costs and the hierarchy of the
+ /// generic abstraction a [see CartesianAbstraction.h]
+ template< class A >
+ void assign( const A & a );
 
  struct Node {
   int var;                ///< the variable split, -1 on a leaf

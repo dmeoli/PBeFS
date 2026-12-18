@@ -111,7 +111,7 @@ static std::vector< std::string > trace_lines( const R & r )
 template< class D >
 static void check_astar( const D & d , const std::string & name )
 {
- using A = AStar< D , search_open_t< D > , ClosedSlots::index ,
+ using A = AStar< D , astar_open_t< D > , ClosedSlots::index ,
                   Recorder< D > >;
  const auto plain = AStar< D >( d ).solve();
  Recorder< D > rec( HashId< D >{ & d } , 0 );

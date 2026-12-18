@@ -54,7 +54,8 @@
  * 31     while the free list is empty do
  * 32        if no nblock is in use then done ← true;  wake all;  return nil
  * 33        sleep until woken
- * 34     b ← the first nblock of the free list;  ACQUIRE(b);  return b
+ * 34     b ← the first nblock of the free list;  ACQUIRE(b);  wake one
+ *           if the free list is not empty;  return b
  * 35  procedure ACQUIRE(b)
  * 36     b leaves the free list and is in use
  * 37     for each n ∈ I(b) do σ(n) ← σ(n) + 1;  n leaves the free list
@@ -82,7 +83,8 @@
  * 58           FREE(n)
  * 59  procedure FREE(n)
  * 60     if n is not in use, σ(n) = σ_h(n) = 0 and f(n) < z then
- * 61        put n in the free list, with the key f(n);  wake all
+ * 61        put n in the free list, with the key f(n);  wake one if
+ *              the free list was empty
  * \endcode
  *
  * The worker of an nblock expands its nodes and inserts their children
@@ -94,14 +96,21 @@
  * a hot nblock is eventually freed, or set cold in favor of a better one
  * in its interference scope (lines 22 and 50); with the option safe false,
  * the search is plain PBNF, in which no nblock is ever hot and lines 18 to
- * 22 and 28 compare \f$ f( b ) \f$ with the free list only, which takes
- * the lock of the graph as often but reads no scope. The search ends at
- * line 32, when
- * no nblock is in use and none is free, the nblocks with no node below the
- * incumbent having left the free list at line 30. The value
- * \f$ f( b' ) \f$ read at lines 18 and 28 is the one published by the other
- * workers, which may be slightly out of date; this changes the order of
- * expansion, and not the cost of the path found.
+ * 22 and 28 compare \f$ f( b ) \f$ with the free list only, and read no
+ * scope. The search ends at line 32, when no nblock is in use and none is
+ * free, the nblocks with no node below the incumbent having left the free
+ * list at line 30. The sleepers of line 33 are woken one at a time, in a
+ * chain: by FREE when the free list was empty, and at line 34 by a worker
+ * that leaves nblocks in it. The check of lines 17 to 22 first reads
+ * without the lock the done flag, \f$ f( \mathrm{free\ list} ) \f$
+ * (published by the holders of the lock), the published values of
+ * \f$ I( b ) \f$ and \f$ \sigma_h( b ) \f$, and returns false without
+ * the lock if none is better than \f$ f( b ) \f$ and
+ * \f$ \sigma_h( b ) = 0 \f$, i.e., no hot nblock is in \f$ I( b ) \f$,
+ * which is symmetric: the outcome of lines 18 to 22 on those values. The
+ * value \f$ f( b' ) \f$ read at lines 18 and 28 is the one published by
+ * the other workers, which may be slightly out of date; this changes the
+ * order of expansion, and not the cost of the path found.
  *
  * With a weight \f$ w > 1 \f$ [see SearchOptions] this is weighted PBNF
  * (wPBNF) of section 6 of Burns et al. (JAIR 2010): the OPEN lists, the
@@ -248,10 +257,7 @@ struct PBNFOptions : public ParallelOptions {
  * lists between the iterations of ARPBNF, are not reported. */
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > ,
+          class Open = nblock_open_t< D > ,
           class Observer = NullObserver >
 class SafePBNF {
 
@@ -272,8 +278,9 @@ class SafePBNF {
 
  explicit SafePBNF( const D & domain , const PBNFOptions & options = {} )
   : f_domain( domain ) , f_options( options ) ,
-    f_w( options.schedule.empty() ? Weight< Cost >( options )
-                                  : Weight< Cost >( 1 ) ) {
+    f_w( options.schedule.empty()
+         ? Weight< Cost >( domain , options )
+         : Weight< Cost >( 1 , false , false , options.cost_tolerance ) ) {
   f_options.normalize();
   if( f_options.min_expansions == 0 )
    f_options.min_expansions = 1;
@@ -295,6 +302,15 @@ class SafePBNF {
  /// sets the observer of the searches, which must outlive them
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -322,7 +338,8 @@ class SafePBNF {
   // the weight 1 known at compile time, so that PBNF pays nothing for it
   if( f_w.unit() && ! g.ara )
    run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() , UnitWeight< Cost >() );
+    w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) ,
+                 UnitWeight< Cost >( f_w.tolerance() ) );
     } );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) {
@@ -336,6 +353,8 @@ class SafePBNF {
    st.reexpanded += x->f_st.reexpanded;
    st.generated += x->f_st.generated;
    st.duplicates += x->f_st.duplicates;
+   st.locks += x->f_st.locks;
+   st.sleeps += x->f_st.sleeps;
    st.stored += x->f_pool.size();
    st.expanded_by.push_back( x->f_st.expanded );
    st.stored_by.push_back( x->f_pool.size() );
@@ -352,6 +371,8 @@ class SafePBNF {
   else
    finish_solution( sol , g.goal , g.limit_hit.load() , g.h0 ,
                     f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = g.limit_status.load();
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -375,7 +396,8 @@ class SafePBNF {
   std::vector< std::size_t > interferes;     // its interference scope
   std::vector< std::size_t > scope;          // its successors (and itself)
   unsigned sigma = 0;                        // nblocks in use interfering
-  unsigned sigma_h = 0;                      // hot nblocks interfering
+  std::atomic< unsigned > sigma_h{ 0 };      // hot nblocks interfering,
+                                             // written under the lock
   bool hot = false;                          // marked hot
   bool inuse = false;                        // acquired by a worker
   bool in_free = false;                      // in the free list
@@ -393,8 +415,8 @@ class SafePBNF {
    : f_d( d ) , f_w( w ) , wp( w ) , ara( ! sch.empty() ) ,
      schedule( sch ) , clock( c ) , map( d ) {
    if( ara ) {
-    f_w = Weight< Cost >( sch[ 0 ] );
-    wp = Weight< Cost >( sch[ 0 ] , true );
+    f_w = Weight< Cost >( sch[ 0 ] , false , false , w.tolerance() );
+    wp = Weight< Cost >( sch[ 0 ] , true , false , w.tolerance() );
     }
    }
 
@@ -414,7 +436,7 @@ class SafePBNF {
 
   // free: not in use, no interference, nodes below the incumbent
   bool is_free( NBlock & n ) {
-   return( ! n.inuse && ( n.sigma == 0 ) && ( n.sigma_h == 0 ) &&
+   return( ! n.inuse && ( n.sigma == 0 ) && ( hots( n ) == 0 ) &&
            f_w.live( best_f( n ) , incumbent.load() ) );
    }
 
@@ -425,9 +447,12 @@ class SafePBNF {
     return;
    n.free_key = best_f( n );
    n.best.store( n.free_key , std::memory_order_relaxed );
+   const bool was_empty = free.empty();
    free.insert( { n.free_key , b } , true );
    n.in_free = true;
-   wake.notify_all();
+   publish_free();
+   if( was_empty && ( waiting > 0 ) )   // the others are woken in a chain
+    wake.notify_one();
    }
 
   // takes b out of the free list (lock held)
@@ -436,6 +461,7 @@ class SafePBNF {
    if( n.in_free ) {
     free.remove( { n.free_key , b } );
     n.in_free = false;
+    publish_free();
     }
    }
 
@@ -443,6 +469,23 @@ class SafePBNF {
   Cost best_free( void ) const {
    return( free.empty() ? infinite_cost< Cost >()
                         : ( *free.begin() ).first.first );
+   }
+
+  // publishes best_free() in free_min, for the checks without the lock
+  // (lock held)
+  void publish_free( void ) {
+   free_min.store( best_free() , std::memory_order_relaxed );
+   }
+
+  // sigma_h of n, which only the holders of the lock write
+  static unsigned hots( const NBlock & n ) {
+   return( n.sigma_h.load( std::memory_order_relaxed ) );
+   }
+
+  // sigma_h of n changed by d (lock held)
+  static void add_hots( NBlock & n , int d ) {
+   n.sigma_h.store( unsigned( int( hots( n ) ) + d ) ,
+                    std::memory_order_relaxed );
    }
 
   // the nblock of best published f among the interferers of n, or none
@@ -475,7 +518,7 @@ class SafePBNF {
      set_cold( i );
     if( m.in_free )
      make_busy( i );
-    ++m.sigma_h;
+    add_hots( m , 1 );
     }
    }
 
@@ -485,8 +528,8 @@ class SafePBNF {
    n.hot = false;
    for( std::size_t i : n.interferes ) {
     NBlock & m = block( i );
-    --m.sigma_h;
-    if( ( m.sigma == 0 ) && ( m.sigma_h == 0 ) ) {
+    add_hots( m , -1 );
+    if( ( m.sigma == 0 ) && ( hots( m ) == 0 ) ) {
      if( m.hot )
       set_cold( i );
      make_free( i );
@@ -502,7 +545,7 @@ class SafePBNF {
    for( std::size_t i : n.interferes ) {
     NBlock & m = block( i );
     if( --m.sigma == 0 ) {
-     if( ( m.sigma_h == 0 ) && m.hot )
+     if( ( hots( m ) == 0 ) && m.hot )
       set_cold( i );
      make_free( i );
      }
@@ -534,6 +577,7 @@ class SafePBNF {
     block( ( *it ).first.second ).in_free = false;
     it = free.erase( it );
     }
+   publish_free();
    }
 
   // ARPBNF: the end of an iteration, with the graph locked and no nblock
@@ -546,14 +590,15 @@ class SafePBNF {
     ++iteration;
     const double nw = iteration < schedule.size() ? schedule[ iteration ]
                                                   : 1.0;
-    f_w = Weight< Cost >( nw );
-    wp = Weight< Cost >( nw , true );
+    const double tol = f_w.tolerance();
+    f_w = Weight< Cost >( nw , false , false , tol );
+    wp = Weight< Cost >( nw , true , false , tol );
     Cost bound = z;
     std::vector< NodeT * > live;
     bool any = false;
     map.for_each( [ & ]( NBlock & n ) {
      n.hot = false;                         // no nblock is in use
-     n.sigma_h = 0;
+     n.sigma_h.store( 0 , std::memory_order_relaxed );
      live.clear();
      while( ! n.open.empty() ) {
       const OpenEntry< NodeT > e = n.open.pop();
@@ -604,10 +649,16 @@ class SafePBNF {
   Lock lock;                                    // protects the graph
   std::condition_variable_any wake;             // a free nblock, or the end
   ADS::BTreeMap< std::pair< Cost , std::size_t > , bool > free;  // free list
+  // best_free(), published under the lock and read without it
+  alignas( cache_line ) std::atomic< Cost > free_min{
+                                                   infinite_cost< Cost >() };
   unsigned inuse = 0;                           // the nblocks in use
-  bool done = false;                            // the search is over
+  unsigned waiting = 0;                         // the workers asleep
+  // the search is over, written under the lock and read without it
+  std::atomic< bool > done{ false };
   std::atomic< Cost > incumbent{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   std::mutex goal_mutex;                        // protects goal
   NodeT * goal = nullptr;                       // the best goal found
   };
@@ -660,9 +711,10 @@ class SafePBNF {
      n.best.store( n.open.empty() ? infinite_cost< Cost >()
                                   : n.open.top_f() ,
                    std::memory_order_relaxed );
-     if( f_a.f_options.node_limit &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     if( f_budget.exhausted( f_pool.size() ) ) {
       std::lock_guard< Lock > guard( f_g.lock );
+      ++f_st.locks;
+      f_g.limit_status.store( f_budget.status() );
       f_g.limit_hit.store( true );
       f_g.done = true;
       f_g.wake.notify_all();
@@ -685,7 +737,20 @@ class SafePBNF {
     return( false );
    exp = 0;
    const Cost mine = n.open.top_f();
+   // first without the lock, on the published values: no worker done, no
+   // better free nblock, and in Safe PBNF no better nblock in I(b) and no
+   // hot one, by the symmetry of I: nothing to do at lines 17 to 22
+   if( f_g.done.load( std::memory_order_relaxed ) )
+    return( true );
+   if( ! ( f_g.free_min.load( std::memory_order_relaxed ) < mine ) ) {
+    if( ! f_a.f_options.safe )
+     return( false );
+    if( ( Graph::hots( n ) == 0 ) &&
+        ! ( f_g.best_scope( n ).first < mine ) )
+     return( false );
+    }
    std::lock_guard< Lock > guard( f_g.lock );
+   ++f_st.locks;
    if( f_g.done )
     return( true );
    const Cost ff = f_g.best_free();
@@ -716,6 +781,7 @@ class SafePBNF {
    else
     if( ! guard.try_lock() )
      return( b );
+   ++f_st.locks;
    if( n ) {
     const Cost mine = f_g.best_f( *n );
     if( ! f_g.done && wk.live( mine , f_g.incumbent.load() ) &&
@@ -739,11 +805,17 @@ class SafePBNF {
      f_g.wake.notify_all();
      return( none );
      }
+    ++f_g.waiting;
+    ++f_st.sleeps;
     f_g.wake.wait( guard );
+    --f_g.waiting;
+    ++f_st.locks;
     f_g.prune_free();
     }
    const std::size_t m = ( *f_g.free.begin() ).first.second;
    f_g.acquire( m );
+   if( ! f_g.free.empty() && ( f_g.waiting > 0 ) )  // the next in the chain
+    f_g.wake.notify_one();
    return( m );
    }
 
@@ -774,6 +846,7 @@ class SafePBNF {
    // then the lookups
    v_kids.clear();
    for_each_child( f_a.f_domain , m->state , m->h , m->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;
@@ -807,7 +880,8 @@ class SafePBNF {
     return( y );
     } );
    if( ! fresh ) {
-    if( f_g.ara && x->closed && cheaper( g , x->g ) ) {  // to INCONS
+    if( f_g.ara && x->closed &&                           // to INCONS
+        cheaper( g , x->g , f_a.f_options.cost_tolerance ) ) {
      x->g = g;
      x->parent = parent;
      x->op = op;
@@ -850,6 +924,8 @@ class SafePBNF {
   SearchStats f_st;                             // its counters
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_g.clock };   // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -859,6 +935,7 @@ class SafePBNF {
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( SafePBNF ) )
 

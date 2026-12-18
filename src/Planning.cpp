@@ -20,9 +20,19 @@
 
 #include <algorithm>
 
+#include <array>
+
 #include <bit>
 
+#include <iterator>
+
+#include <map>
+
+#include <numeric>
+
 #include <stdexcept>
+
+#include <string>
 
 #include <utility>
 
@@ -283,12 +293,15 @@ std::size_t PlanningBase::words_for( const SASTask & t )
 PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
                             std::size_t max_words )
  : p_task( std::make_shared< const SASTask >( std::move( task ) ) ) ,
-   f_heuristic( o.heuristic )
+   f_heuristic( o.heuristic ) , f_external( o.external )
 {
+ if( ( f_heuristic == PlanningHeuristic::external ) && ( ! f_external ) )
+  throw( std::invalid_argument( "PlanningBase: the external heuristic has "
+                                "no function" ) );
  const SASTask & t = *p_task;
  p_strips = std::make_shared< const StripsTask >( t );
  const std::size_t n = t.num_vars();
- if( t.ops.size() >= ( std::size_t( 1 ) << 32 ) )
+ if( std::uint64_t( t.ops.size() ) >= ( std::uint64_t( 1 ) << 32 ) )
   throw( std::invalid_argument( "PlanningBase: too many operators" ) );
 
  // the fields of the variables, none across two words
@@ -465,6 +478,48 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
  p_nb->max_nblocks = o.max_nblocks;
  p_nb->max_facts = o.nblock_facts;
 
+ // the blocks, each exchange of two adjacent objects checked; then the
+ // symmetries: the generators given, or those of bliss, all checked, less
+ // those within the group of the blocks; before the heuristic, which may
+ // depend on them
+ if( ! o.blocks.empty() ) {
+  p_blocks = std::make_shared< const ObjectBlocks >( t.range , o.blocks );
+  const ObjectBlocks & x = *p_blocks;
+  std::vector< std::vector< int > > perm( x.num_blocks() );
+  for( std::size_t b = 0 ; b < x.num_blocks() ; ++b ) {
+   perm[ b ].resize( x.size( b ) );
+   std::iota( perm[ b ].begin() , perm[ b ].end() , 0 );
+   }
+  for( std::size_t b = 0 ; b < x.num_blocks() ; ++b )
+   for( std::size_t k = 0 ; k + 1 < x.size( b ) ; ++k ) {
+    std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+    PlanningSymmetry g;
+    x.permutation( perm , g.var , g.val );
+    std::swap( perm[ b ][ k ] , perm[ b ][ k + 1 ] );
+    if( ! is_symmetry( g ) )
+     throw( std::invalid_argument( "PlanningBase: the objects of a block "
+                                   "are not interchangeable" ) );
+    }
+  }
+ if( o.symmetries || p_blocks ) {
+  auto gens = o.symmetries ? ( o.generators.empty() ? find_symmetries( t )
+                                                    : o.generators )
+                           : std::vector< PlanningSymmetry >{};
+  const PlanningSymmetry id = identity();
+  std::vector< PlanningSymmetry > kept;
+  for( auto & g : gens ) {
+   if( ! is_symmetry( g ) )
+    throw( std::invalid_argument( "PlanningBase: a generator is not a "
+                                  "symmetry of the task" ) );
+   if( ( ( g.var != id.var ) || ( g.val != id.val ) ) &&
+       ! ( p_blocks && p_blocks->contains( g.var , g.val ) ) )
+    kept.push_back( std::move( g ) );
+   }
+  if( ! kept.empty() || p_blocks )
+   p_sym = std::make_shared< const std::vector< PlanningSymmetry > >(
+                                                       std::move( kept ) );
+  }
+
  // the heuristic
  switch( f_heuristic ) {
   case( PlanningHeuristic::hmax ):
@@ -483,7 +538,10 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
    p_lmcut = std::make_shared< const LMCut >( *p_strips );
    break;
   case( PlanningHeuristic::mas ):
-   p_mas = std::make_shared< const SASMergeAndShrink >( t , o.mas_size );
+   // with the symmetries, h is computed on canonical states, which need
+   // not be reachable from the initial state [see heuristic()]
+   p_mas = std::make_shared< const SASMergeAndShrink >( t , o.mas_size ,
+                                                        p_sym == nullptr );
    break;
   case( PlanningHeuristic::cegar ):
   case( PlanningHeuristic::cegar_add ): {
@@ -503,6 +561,601 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
    break;
   default:
    break;
+  }
+
+ // the stubborn sets: the achievers and the dependers of each fact
+ if( o.stubborn_sets ) {
+  if( ! ( ( o.stubborn_min_pruned >= 0 ) && ( o.stubborn_min_pruned <= 1 ) ) )
+   throw( std::invalid_argument( "PlanningBase: stubborn_min_pruned is not "
+                                 "in [ 0 , 1 ]" ) );
+  auto ss = std::make_shared< StubbornSets >( o.stubborn_switch_off ,
+                                              o.stubborn_min_pruned ,
+                                              o.stubborn_after ,
+                                              o.stubborn_strict );
+  const StripsTask & st = *p_strips;
+  const auto csr = [ & ]( auto list , std::vector< std::uint32_t > & first ,
+                          std::vector< std::uint32_t > & by ) {
+   first.assign( std::size_t( st.num_facts ) + 1 , 0 );
+   for( const auto & op : st.ops )
+    for( const int f : list( op ) )
+     ++first[ std::size_t( f ) + 1 ];
+   for( std::size_t f = 0 ; f < std::size_t( st.num_facts ) ; ++f )
+    first[ f + 1 ] += first[ f ];
+   by.resize( first.back() );
+   std::vector< std::uint32_t > next( first.begin() , first.end() - 1 );
+   for( std::size_t a = 0 ; a < st.ops.size() ; ++a )
+    for( const int f : list( st.ops[ a ] ) )
+     by[ next[ std::size_t( f ) ]++ ] = std::uint32_t( a );
+   };
+  // an effect v := d asking v = d achieves nothing, and is left out
+  csr( []( const StripsTask::Operator & op ) {
+        std::vector< int > a;
+        std::set_difference( op.add.begin() , op.add.end() ,
+                             op.pre.begin() , op.pre.end() ,
+                             std::back_inserter( a ) );
+        return( a ); } , ss->ach_first , ss->ach );
+  csr( []( const StripsTask::Operator & op ) { return( op.pre ); } ,
+       ss->dep_first , ss->dep );
+  p_ss = std::move( ss );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::stubborn( const std::vector< int > & x ,
+                             std::vector< std::uint32_t > & out ) const
+{
+ if( ! stubborn_set( x , out ) )
+  return( false );
+ // the switch-off, counting the applicable operators until it decides
+ if( p_ss->switch_off.counting() ) {
+  std::uint64_t all = 0;
+  const auto get = [ & ]( int v ) { return( x[ std::size_t( v ) ] ); };
+  auto count = [ & ]( std::uint32_t ) { ++all; };
+  visit( 0 , get , count );
+  p_ss->switch_off.record( all , out.size() );
+  }
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::stubborn_set( const std::vector< int > & x ,
+                                 std::vector< std::uint32_t > & out ) const
+{
+ out.clear();
+ if( ( ! p_ss ) || p_ss->switch_off.off() )
+  return( false );
+ const StubbornSets & ss = *p_ss;
+ const StripsTask & st = *p_strips;
+ const auto var = [ & ]( int f ) {
+  return( v_fact_var[ std::size_t( f ) ] );
+  };
+ const auto holds = [ & ]( int f ) {
+  const std::size_t v = var( f );
+  return( x[ v ] == f - st.offset[ v ] );
+  };
+
+ // the false fact of the goal of the first variable
+ int g = -1;
+ for( const int f : st.goal )
+  if( ! holds( f ) ) {
+   g = f;
+   break;
+   }
+ if( g < 0 )
+  return( false );
+
+ // the marks of the operators and of the facts served, by a stamp
+ thread_local std::vector< std::uint32_t > op_mark , ach_mark , dep_mark;
+ thread_local std::vector< std::uint32_t > queue;
+ thread_local std::uint32_t stamp = 0;
+ if( ( op_mark.size() != st.ops.size() ) ||
+     ( ach_mark.size() != std::size_t( st.num_facts ) ) ) {
+  op_mark.assign( st.ops.size() , 0 );
+  ach_mark.assign( std::size_t( st.num_facts ) , 0 );
+  dep_mark.assign( std::size_t( st.num_facts ) , 0 );
+  }
+ if( ++stamp == 0 ) {
+  std::fill( op_mark.begin() , op_mark.end() , 0 );
+  std::fill( ach_mark.begin() , ach_mark.end() , 0 );
+  std::fill( dep_mark.begin() , dep_mark.end() , 0 );
+  stamp = 1;
+  }
+ queue.clear();
+
+ const auto add_op = [ & ]( std::uint32_t a ) {
+  if( op_mark[ a ] != stamp ) {
+   op_mark[ a ] = stamp;
+   queue.push_back( a );
+   }
+  };
+ const auto achievers = [ & ]( int f ) {
+  if( ach_mark[ std::size_t( f ) ] != stamp ) {
+   ach_mark[ std::size_t( f ) ] = stamp;
+   for( auto k = ss.ach_first[ std::size_t( f ) ] ;
+        k < ss.ach_first[ std::size_t( f ) + 1 ] ; ++k )
+    add_op( ss.ach[ k ] );
+   }
+  };
+ const auto dependers = [ & ]( int f ) {
+  if( dep_mark[ std::size_t( f ) ] != stamp ) {
+   dep_mark[ std::size_t( f ) ] = stamp;
+   for( auto k = ss.dep_first[ std::size_t( f ) ] ;
+        k < ss.dep_first[ std::size_t( f ) + 1 ] ; ++k )
+    add_op( ss.dep[ k ] );
+   }
+  };
+ // calls h( f' ) for each other value f' of the variable of the fact f
+ const auto siblings = [ & ]( int f , const auto & h ) {
+  const std::size_t v = var( f );
+  const int first = st.offset[ v ];
+  for( int d = 0 ; d < p_task->range[ v ] ; ++d )
+   if( first + d != f )
+    h( first + d );
+  };
+
+ achievers( g );
+ for( std::size_t i = 0 ; i < queue.size() ; ++i ) {
+  const std::uint32_t a = queue[ i ];
+  const StripsTask::Operator & op = st.ops[ a ];
+  int miss = -1;                       // a false precondition
+  for( const int p : op.pre )
+   if( ! holds( p ) ) {
+    if( miss < 0 )
+     miss = p;
+    if( ach_mark[ std::size_t( p ) ] == stamp ) {  // quick skip
+     miss = p;
+     break;
+     }
+    }
+  if( miss >= 0 )
+   achievers( miss );
+  else {                               // applicable: who interferes
+   out.push_back( a );
+   for( const int p : op.pre )
+    siblings( p , achievers );
+   for( const int e : op.add )
+    siblings( e , [ & ]( int f ) {
+     achievers( f );
+     dependers( f );
+     } );
+   }
+  }
+
+ return( true );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+const std::vector< PlanningSymmetry > & PlanningBase::generators( void )
+ const noexcept
+{
+ static const std::vector< PlanningSymmetry > none;
+ return( p_sym ? *p_sym : none );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::identity( void ) const
+{
+ PlanningSymmetry g;
+ const std::size_t n = p_task->num_vars();
+ for( std::size_t v = 0 ; v < n ; ++v ) {
+  g.var.push_back( int( v ) );
+  g.val.emplace_back( std::size_t( p_task->range[ v ] ) );
+  for( int d = 0 ; d < p_task->range[ v ] ; ++d )
+   g.val.back()[ std::size_t( d ) ] = d;
+  }
+ return( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::invert( const PlanningSymmetry & g )
+{
+ PlanningSymmetry h;
+ h.var.resize( g.var.size() );
+ h.val.resize( g.val.size() );
+ for( std::size_t v = 0 ; v < g.var.size() ; ++v ) {
+  const auto w = std::size_t( g.var[ v ] );
+  h.var[ w ] = int( v );
+  h.val[ w ].resize( g.val[ v ].size() );
+  for( std::size_t d = 0 ; d < g.val[ v ].size() ; ++d )
+   h.val[ w ][ std::size_t( g.val[ v ][ d ] ) ] = int( d );
+  }
+ return( h );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+PlanningSymmetry PlanningBase::compose( const PlanningSymmetry & a ,
+                                        const PlanningSymmetry & b )
+{
+ PlanningSymmetry c;
+ c.var.resize( b.var.size() );
+ c.val.resize( b.val.size() );
+ for( std::size_t v = 0 ; v < b.var.size() ; ++v ) {
+  const auto w = std::size_t( b.var[ v ] );
+  c.var[ v ] = a.var[ w ];
+  c.val[ v ].resize( b.val[ v ].size() );
+  for( std::size_t d = 0 ; d < b.val[ v ].size() ; ++d )
+   c.val[ v ][ d ] = a.val[ w ][ std::size_t( b.val[ v ][ d ] ) ];
+  }
+ return( c );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+std::vector< int > PlanningBase::image( const PlanningSymmetry & g ,
+                                        const std::vector< int > & x )
+{
+ std::vector< int > y( x.size() );
+ for( std::size_t v = 0 ; v < x.size() ; ++v )
+  y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+ return( y );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+namespace {
+
+// true if g is a structural symmetry of the task t [see
+// PlanningBase::is_symmetry()]
+
+bool structural_symmetry( const SASTask & t , const PlanningSymmetry & g )
+{
+ const std::size_t n = t.num_vars();
+ if( ( g.var.size() != n ) || ( g.val.size() != n ) )
+  return( false );
+ std::vector< char > hit( n , 0 );
+ for( std::size_t v = 0 ; v < n ; ++v ) {
+  const int w = g.var[ v ];
+  if( ( w < 0 ) || ( std::size_t( w ) >= n ) || hit[ std::size_t( w ) ] ||
+      ( t.range[ std::size_t( w ) ] != t.range[ v ] ) ||
+      ( g.val[ v ].size() != std::size_t( t.range[ v ] ) ) )
+   return( false );
+  hit[ std::size_t( w ) ] = 1;
+  std::vector< char > hd( g.val[ v ].size() , 0 );
+  for( const int d : g.val[ v ] ) {
+   if( ( d < 0 ) || ( std::size_t( d ) >= hd.size() ) ||
+       hd[ std::size_t( d ) ] )
+    return( false );
+   hd[ std::size_t( d ) ] = 1;
+   }
+  }
+ const auto fact = [ & ]( int v , int d ) {
+  return( SASTask::Fact{ g.var[ std::size_t( v ) ] ,
+                         g.val[ std::size_t( v ) ][ std::size_t( d ) ] } );
+  };
+ const auto less = []( const SASTask::Fact & a , const SASTask::Fact & b ) {
+  return( ( a.var < b.var ) || ( ( a.var == b.var ) && ( a.val < b.val ) ) );
+  };
+
+ // the goal onto itself
+ std::vector< SASTask::Fact > goal = t.goal , mapped;
+ for( const auto & f : t.goal )
+  mapped.push_back( fact( f.var , f.val ) );
+ std::sort( goal.begin() , goal.end() , less );
+ std::sort( mapped.begin() , mapped.end() , less );
+ for( std::size_t k = 0 ; k < goal.size() ; ++k )
+  if( ( goal[ k ].var != mapped[ k ].var ) ||
+      ( goal[ k ].val != mapped[ k ].val ) )
+   return( false );
+
+ // the operators onto operators, as multisets of their signatures: the
+ // cost, the sorted prevail conditions and the sorted effects
+ const auto signature = [ & ]( const SASTask::Operator & op , bool map ) {
+  std::vector< std::array< int , 3 > > pre , eff;
+  for( const auto & f : op.prevail ) {
+   const auto m = map ? fact( f.var , f.val ) : f;
+   pre.push_back( { m.var , m.val , 0 } );
+   }
+  for( const auto & e : op.effects ) {
+   const auto v = std::size_t( e.var );
+   if( map )
+    eff.push_back( { g.var[ v ] ,
+                     e.pre < 0 ? -1 : g.val[ v ][ std::size_t( e.pre ) ] ,
+                     g.val[ v ][ std::size_t( e.post ) ] } );
+   else
+    eff.push_back( { e.var , e.pre , e.post } );
+   }
+  std::sort( pre.begin() , pre.end() );
+  std::sort( eff.begin() , eff.end() );
+  std::vector< int > s{ op.cost , int( pre.size() ) };
+  for( const auto & a : pre )
+   s.insert( s.end() , { a[ 0 ] , a[ 1 ] } );
+  for( const auto & a : eff )
+   s.insert( s.end() , a.begin() , a.end() );
+  return( s );
+  };
+ std::vector< std::vector< int > > ops , images;
+ for( const auto & op : t.ops ) {
+  ops.push_back( signature( op , false ) );
+  images.push_back( signature( op , true ) );
+  }
+ std::sort( ops.begin() , ops.end() );
+ std::sort( images.begin() , images.end() );
+ return( ops == images );
+ }
+
+}  // end( namespace )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::is_symmetry( const PlanningSymmetry & g ) const
+{
+ return( structural_symmetry( *p_task , g ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+std::vector< ObjectBlock > PBeFS_di_unipi_it::find_object_blocks(
+                                                        const SASTask & t )
+{
+ const std::size_t n = t.num_vars();
+ if( t.values.size() != n )
+  return( std::vector< ObjectBlock >{} );
+
+ // the arguments of the atom of each value, by the place of the value
+ // among all, the place of each name, and the objects in the order met
+ std::vector< std::size_t > first( 1 , 0 );
+ for( std::size_t v = 0 ; v < n ; ++v )
+  first.push_back( first.back() + t.values[ v ].size() );
+ std::vector< std::vector< std::string > > args( first.back() );
+ std::map< std::string , std::pair< std::size_t , int > > where;
+ std::vector< std::string > objects;
+ std::map< std::string , std::vector< std::string > > profile;
+ for( std::size_t v = 0 ; v < n ; ++v )
+  for( std::size_t d = 0 ; d < t.values[ v ].size() ; ++d ) {
+   const std::string & s = t.values[ v ][ d ];
+   where.emplace( s , std::pair{ v , int( d ) } );
+   const auto p = s.find( '(' ) , q = s.rfind( ')' );
+   if( ( s.rfind( "Atom " , 0 ) != 0 ) && ( s.rfind( "NegatedAtom " , 0 ) !=
+                                            0 ) )
+    continue;
+   if( ( p == std::string::npos ) || ( q == std::string::npos ) || ( q < p ) )
+    continue;
+   const std::string pred = s.substr( s.find( ' ' ) + 1 ,
+                                      p - s.find( ' ' ) - 1 );
+   std::size_t i = p + 1 , k = 0;
+   while( i < q ) {
+    auto e = s.find( ',' , i );
+    if( ( e == std::string::npos ) || ( e > q ) )
+     e = q;
+    const auto b = s.find_first_not_of( ' ' , i );
+    const auto z = s.find_last_not_of( ' ' , e - 1 );
+    if( ( b < e ) && ( z != std::string::npos ) && ( z >= b ) ) {
+     const std::string a = s.substr( b , z - b + 1 );
+     args[ first[ v ] + d ].push_back( a );
+     if( ! profile.count( a ) )
+      objects.push_back( a );
+     profile[ a ].push_back( pred + "/" + std::to_string( k ) );
+     }
+    i = e + 1;
+    ++k;
+    }
+   }
+ for( auto & [ a , pr ] : profile )
+  std::sort( pr.begin() , pr.end() );
+
+ // the name s with the objects a and b exchanged
+ const auto rename = [ & ]( const std::string & s , const std::string & a ,
+                            const std::string & b ) {
+  const auto p = s.find( '(' ) , q = s.rfind( ')' );
+  if( ( p == std::string::npos ) || ( q == std::string::npos ) ||
+      ( q < p ) )
+   return( s );
+  std::string r = s.substr( 0 , p + 1 );
+  for( std::size_t i = p + 1 ; i <= q ; ) {
+   auto e = s.find( ',' , i );
+   if( ( e == std::string::npos ) || ( e > q ) )
+    e = q;
+   const auto bg = s.find_first_not_of( ' ' , i );
+   std::string piece = s.substr( i , e - i );
+   if( bg < e ) {
+    const auto z = s.find_last_not_of( ' ' , e - 1 );
+    const std::string x = s.substr( bg , z - bg + 1 );
+    if( ( x == a ) || ( x == b ) )
+     piece = s.substr( i , bg - i ) + ( x == a ? b : a ) +
+             s.substr( z + 1 , e - z - 1 );
+    }
+   r += piece;
+   r += s[ e ];
+   i = e + 1;
+   }
+  return( r + s.substr( q + 1 ) );
+  };
+
+ // the exchange of a and b as a map of the facts, empty if the names
+ // renamed are not those of a variable
+ const auto exchange = [ & ]( const std::string & a ,
+                              const std::string & b ) {
+  PlanningSymmetry g;
+  g.var.assign( n , -1 );
+  g.val.resize( n );
+  for( std::size_t v = 0 ; v < n ; ++v ) {
+   const auto & names = t.values[ v ];
+   long w = -1;
+   for( std::size_t d = 0 ; d < names.size() ; ++d ) {
+    const auto it = where.find( rename( names[ d ] , a , b ) );
+    if( ( it == where.end() ) ||
+        ( ( w >= 0 ) && ( it->second.first != std::size_t( w ) ) &&
+          ( args[ first[ v ] + d ].size() > 0 ) ) )
+     return( PlanningSymmetry{} );
+    if( args[ first[ v ] + d ].size() > 0 )
+     w = long( it->second.first );
+    }
+   if( w < 0 )
+    w = long( v );
+   const auto & to = t.values[ std::size_t( w ) ];
+   if( to.size() != names.size() )
+    return( PlanningSymmetry{} );
+   g.var[ v ] = int( w );
+   for( std::size_t d = 0 ; d < names.size() ; ++d ) {
+    const auto it = std::find( to.begin() , to.end() ,
+                               rename( names[ d ] , a , b ) );
+    if( it == to.end() )
+     return( PlanningSymmetry{} );
+    g.val[ v ].push_back( int( it - to.begin() ) );
+    }
+   }
+  if( ! structural_symmetry( t , g ) )
+   return( PlanningSymmetry{} );
+  return( g );
+  };
+
+ // the classes of the objects
+ std::vector< std::vector< std::string > > classes;
+ for( const auto & a : objects ) {
+  bool placed = false;
+  for( auto & c : classes )
+   if( ( profile[ c[ 0 ] ] == profile[ a ] ) &&
+       ! exchange( c[ 0 ] , a ).var.empty() ) {
+    c.push_back( a );
+    placed = true;
+    break;
+    }
+  if( ! placed )
+   classes.push_back( { a } );
+  }
+
+ // the block of each class, kept if it is the class and keeps a forest
+ const auto mentions = [ & ]( std::size_t v , const std::string & a ) {
+  for( std::size_t d = 0 ; d < t.values[ v ].size() ; ++d ) {
+   const auto & x = args[ first[ v ] + d ];
+   if( std::find( x.begin() , x.end() , a ) != x.end() )
+    return( true );
+   }
+  return( false );
+  };
+ std::vector< ObjectBlock > kept;
+ for( const auto & c : classes ) {
+  if( c.size() < 2 )
+   continue;
+  std::vector< PlanningSymmetry > g( c.size() );
+  for( std::size_t i = 1 ; i < c.size() ; ++i )
+   g[ i ] = exchange( c[ 0 ] , c[ i ] );
+  ObjectBlock x;
+  std::vector< int > row;
+  bool ok = true;
+  for( std::size_t v = 0 ; v < n ; ++v ) {
+   if( std::size_t( g[ 1 ].var[ v ] ) != v ) {
+    if( mentions( v , c[ 0 ] ) )
+     row.push_back( int( v ) );
+    continue;
+    }
+   std::vector< int > moved;
+   for( std::size_t d = 0 ; d < g[ 1 ].val[ v ].size() ; ++d )
+    if( ( g[ 1 ].val[ v ][ d ] != int( d ) ) &&
+        ( std::find( args[ first[ v ] + d ].begin() ,
+                     args[ first[ v ] + d ].end() , c[ 0 ] ) !=
+          args[ first[ v ] + d ].end() ) )
+     moved.push_back( int( d ) );
+   if( moved.empty() )
+    continue;
+   if( moved.size() > 1 ) {
+    ok = false;
+    break;
+    }
+   ObjectBlock::Ref r{ int( v ) , { moved[ 0 ] } };
+   for( std::size_t i = 1 ; i < c.size() ; ++i )
+    r.val.push_back( g[ i ].val[ v ][ std::size_t( moved[ 0 ] ) ] );
+   x.refs.push_back( std::move( r ) );
+   }
+  if( ! ok || ( row.empty() && x.refs.empty() ) )
+   continue;
+  if( ! row.empty() ) {
+   x.rows.push_back( row );
+   for( std::size_t i = 1 ; i < c.size() ; ++i ) {
+    x.rows.emplace_back();
+    for( const int v : row )
+     x.rows.back().push_back( g[ i ].var[ std::size_t( v ) ] );
+    }
+   }
+  try {
+   const ObjectBlocks one( t.range , { x } );
+   std::vector< std::vector< int > > perm( 1 );
+   for( std::size_t i = 1 ; ok && ( i < c.size() ) ; ++i ) {
+    perm[ 0 ].resize( c.size() );
+    std::iota( perm[ 0 ].begin() , perm[ 0 ].end() , 0 );
+    std::swap( perm[ 0 ][ 0 ] , perm[ 0 ][ i ] );
+    PlanningSymmetry p;
+    one.permutation( perm , p.var , p.val );
+    ok = ( p.var == g[ i ].var ) && ( p.val == g[ i ].val );
+    }
+   if( ! ok )
+    continue;
+   auto all = kept;
+   all.push_back( x );
+   const ObjectBlocks forest( t.range , all );
+   kept.push_back( std::move( x ) );
+   }
+  catch( const std::invalid_argument & ) {}
+  }
+ return( kept );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+bool PlanningBase::consistent_heuristic( void ) const noexcept
+{
+ return( ( p_sym == nullptr ) ||
+         ( f_heuristic == PlanningHeuristic::blind ) ||
+         ( f_heuristic == PlanningHeuristic::hmax ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+void PlanningBase::canonical( std::vector< int > & x ,
+                              PlanningSymmetry * p ) const
+{
+ if( ! p_sym )
+  return;
+ thread_local std::vector< int > y;
+ if( p_blocks ) {
+  // x <- B( x ), then B( g( x ) ) while smaller
+  thread_local std::vector< std::vector< int > > perm;
+  PlanningSymmetry s;
+  p_blocks->canonical( x , p ? & perm : nullptr );
+  if( p ) {
+   p_blocks->permutation( perm , s.var , s.val );
+   *p = compose( s , *p );
+   }
+  for( bool smaller = true ; smaller ; ) {
+   smaller = false;
+   for( const PlanningSymmetry & g : *p_sym ) {
+    y.resize( x.size() );
+    for( std::size_t v = 0 ; v < x.size() ; ++v )
+     y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+    p_blocks->canonical( y , p ? & perm : nullptr );
+    if( y < x ) {
+     x.swap( y );
+     if( p ) {
+      p_blocks->permutation( perm , s.var , s.val );
+      *p = compose( s , compose( g , *p ) );
+      }
+     smaller = true;
+     }
+    }
+   }
+  return;
+  }
+ for( bool smaller = true ; smaller ; ) {
+  smaller = false;
+  for( const PlanningSymmetry & g : *p_sym ) {
+   y.resize( x.size() );
+   for( std::size_t v = 0 ; v < x.size() ; ++v )
+    y[ std::size_t( g.var[ v ] ) ] = g.val[ v ][ std::size_t( x[ v ] ) ];
+   if( y < x ) {
+    x.swap( y );
+    if( p )
+     *p = compose( g , *p );
+    smaller = true;
+    }
+   }
   }
  }
 
@@ -584,6 +1237,8 @@ int PlanningBase::evaluate( const std::vector< int > & s ) const
    return( ( *p_cegar )( s ) );
   case( PlanningHeuristic::cegar_add ):
    return( ( *p_cegar_add )( s ) );
+  case( PlanningHeuristic::external ):
+   return( f_external( s ) );
   default:
    return( ( *p_relaxed )( s ) );
   }

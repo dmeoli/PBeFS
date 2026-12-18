@@ -746,6 +746,61 @@ void test_bb_domains( const std::string & data )
            std::to_string( s ) + ", numbering " +
            std::to_string( int( ord ) ) + ( rn ? " with Re-NUMBER" : "" ) );
     }
+  // the lazy children of the sequential search: the same value, bound and
+  // nodes evaluated, no more children built nor kept; a search stopped by
+  // a node limit and resumed from the open leaves it keeps finds the same
+  // value
+  for( const auto sl : { Selection::depth_first , Selection::best_first } ) {
+   BasicBBOptions< int > q;
+   q.selection = sl;
+   q.prune_level = true;
+   const auto e = branch_and_bound( mc , q );
+   q.lazy_children = true;
+   const auto l = branch_and_bound( mc , q );
+   const std::string what = "max clique of a random graph " +
+    std::to_string( s ) + " with lazy children" +
+    ( sl == Selection::best_first ? ", best first" : ", depth first" );
+   check( ( l.value == e.value ) && ( l.bound == e.bound ) &&
+          mc.check( *l.node ) &&
+          ( l.stats.generated <= e.stats.generated ) &&
+          ( l.stats.max_open <= e.stats.max_open ) &&
+          ( l.stats.evaluated == e.stats.evaluated ) , what );
+   q.node_limit = 20;
+   q.keep_frontier = true;
+   q.keep_open_only = true;
+   const auto a = branch_and_bound( mc , q );
+   BasicBBOptions< int > r = q;
+   r.node_limit = 0;
+   r.keep_frontier = false;
+   r.keep_open_only = false;
+   if( a.feasible() )
+    r.incumbent = a.value;
+   const auto b = branch_and_bound( mc , a.frontier , r );
+   check( ( a.status == BBStatus::node_limit ) && ( b.value == e.value ) ,
+          what + ", resumed" );
+   // the shared, stealing and affinity searches with the lazy children:
+   // the same value with 1 and 4 workers, and with 1 worker the nodes
+   // that the sequential search evaluates (the shared and stealing ones)
+   for( const BBScheme sc : { BBScheme::shared , BBScheme::stealing ,
+                              BBScheme::affinity } )
+    for( const unsigned p : { 1u , 4u } ) {
+     BasicParallelBBOptions< int > r;
+     r.selection = sl;
+     r.prune_level = true;
+     r.threads = p;
+     const auto pe = parallel_branch_and_bound( mc , sc , r );
+     r.lazy_children = true;
+     const auto pl = parallel_branch_and_bound( mc , sc , r );
+     const std::string pw = what + ", " +
+      std::string( bb_scheme_name( sc ) ) + " with " + std::to_string( p ) +
+      ( p == 1 ? " worker" : " workers" );
+     check( ( pe.value == e.value ) && ( pl.value == e.value ) &&
+            ( pl.bound == e.bound ) && mc.check( *pl.node ) , pw );
+     if( ( p == 1 ) && ( sc != BBScheme::affinity ) )
+      check( pl.stats.evaluated == l.stats.evaluated ,
+             pw + ", the nodes of the sequential search" );
+     }
+   }
   // the bounds of the pruned set, depth first with prune_level and best
   // first, with the numbering by independent sets too; with
   // strict_children the coloring is used, the same nodes evaluated
@@ -791,6 +846,37 @@ void test_bb_domains( const std::string & data )
             ", bound " + std::to_string( int( bd ) ) +
             " with strict_children colors" );
      }
+  // the bound clisat is never above maxsat at the same node and
+  // incumbent: the first 20000 nodes of the tree of the coloring, depth
+  // first, each with the incumbents 0, 2, 4, ... up to a quarter of the
+  // vertices
+  for( const auto ord : { MaxClique::Order::degree ,
+                          MaxClique::Order::color_sort } ) {
+   MaxClique col( g , ord ) , ms( g , ord ) , cs( g , ord );
+   ms.bound = MaxClique::Bound::maxsat;
+   cs.bound = MaxClique::Bound::clisat;
+   std::vector< MaxClique::node_type > st{ col.root() };
+   std::uint64_t nodes = 0 , above = 0;
+   while( ( ! st.empty() ) && ( nodes < 20000 ) ) {
+    auto n = std::move( st.back() );
+    st.pop_back();
+    ++nodes;
+    for( int z = 0 ; 4 * z <= int( g.n ) ; z += 2 ) {
+     auto x = n , y = n;
+     if( cs.evaluate( x , z ).bound > ms.evaluate( y , z ).bound )
+      ++above;
+     }
+    col.evaluate( n );
+    auto cur = col.children( n );
+    while( auto c = cur.next() )
+     st.push_back( std::move( c->node ) );
+    }
+   check( above == 0 , "max clique of a random graph " +
+          std::to_string( s ) + ", numbering " +
+          std::to_string( int( ord ) ) + ": the bound clisat above " +
+          "maxsat at " + std::to_string( above ) + " of " +
+          std::to_string( nodes ) + " nodes" );
+   }
   }
  if( light_run() ) {
   const BitGraph g = BitGraph::dimacs( data + "/dimacs/brock200_1.clq" );
@@ -848,11 +934,11 @@ void test_bb_domains( const std::string & data )
    } pb[] = {
    { MaxClique::Bound::infra_chromatic , false , true , 115443 } ,
    { MaxClique::Bound::maxsat , false , true , 52398 } ,
-   { MaxClique::Bound::clisat , false , true , 86321 } ,
+   { MaxClique::Bound::clisat , false , true , 50902 } ,
    { MaxClique::Bound::coloring , true , true , 520272 } ,
    { MaxClique::Bound::infra_chromatic , true , true , 113734 } ,
    { MaxClique::Bound::maxsat , true , true , 52028 } ,
-   { MaxClique::Bound::clisat , true , true , 85158 } ,
+   { MaxClique::Bound::clisat , true , true , 50546 } ,
    { MaxClique::Bound::maxsat , true , false , 85392 } };
   for( const auto & x : pb ) {
    MaxClique m( g );

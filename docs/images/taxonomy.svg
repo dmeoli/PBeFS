@@ -31,15 +31,15 @@
 </g>
 <g id="clust3" class="cluster">
 <title>cluster_events</title>
-<path fill="#fcfbfd" stroke="#efeef1" d="M636,-201C636,-201 795,-201 795,-201 801,-201 807,-207 807,-213 807,-213 807,-300 807,-300 807,-306 801,-312 795,-312 795,-312 636,-312 636,-312 630,-312 624,-306 624,-300 624,-300 624,-213 624,-213 624,-207 630,-201 636,-201"/>
-<text text-anchor="middle" x="715.5" y="-297.6" font-family="DejaVu Sans" font-size="13.00" fill="#1b0d28">the events of the models</text>
+<path fill="#fcfbfd" stroke="#efeef1" d="M636,-223C636,-223 795,-223 795,-223 801,-223 807,-229 807,-235 807,-235 807,-279 807,-279 807,-285 801,-291 795,-291 795,-291 636,-291 636,-291 630,-291 624,-285 624,-279 624,-279 624,-235 624,-235 624,-229 630,-223 636,-223"/>
+<text text-anchor="middle" x="715.5" y="-276.6" font-family="DejaVu Sans" font-size="13.00" fill="#1b0d28">the events of the models</text>
 </g>
 <!-- c:BranchAndBound -->
 <g id="node1" class="node">
 <title>c:BranchAndBound</title>
 <path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M136.5,-218C136.5,-218 39.5,-218 39.5,-218 34.5,-218 29.5,-213 29.5,-208 29.5,-208 29.5,-198 29.5,-198 29.5,-193 34.5,-188 39.5,-188 39.5,-188 136.5,-188 136.5,-188 141.5,-188 146.5,-193 146.5,-198 146.5,-198 146.5,-208 146.5,-208 146.5,-213 141.5,-218 136.5,-218"/>
 <text text-anchor="middle" x="88" y="-206.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">BranchAndBound</text>
-<text text-anchor="middle" x="88" y="-193.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">5 refinements</text>
+<text text-anchor="middle" x="88" y="-193.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">6 refinements</text>
 </g>
 <!-- f:5 -->
 <g id="node11" class="node">
@@ -72,14 +72,14 @@
 <title>c:Domain</title>
 <path fill="#dccde9" stroke="#7338a8" stroke-width="0.8" d="M129.5,-175C129.5,-175 46.5,-175 46.5,-175 41.5,-175 36.5,-170 36.5,-165 36.5,-165 36.5,-155 36.5,-155 36.5,-150 41.5,-145 46.5,-145 46.5,-145 129.5,-145 129.5,-145 134.5,-145 139.5,-150 139.5,-155 139.5,-155 139.5,-165 139.5,-165 139.5,-170 134.5,-175 129.5,-175"/>
 <text text-anchor="middle" x="88" y="-163.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">Domain</text>
-<text text-anchor="middle" x="88" y="-150.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">32 refinements</text>
+<text text-anchor="middle" x="88" y="-150.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">42 refinements</text>
 </g>
 <!-- f:0 -->
 <g id="node6" class="node">
 <title>f:0</title>
 <path fill="#f9f2e6" stroke="#d99600" stroke-width="0.8" d="M458.5,-261C458.5,-261 333.5,-261 333.5,-261 328.5,-261 323.5,-256 323.5,-251 323.5,-251 323.5,-241 323.5,-241 323.5,-236 328.5,-231 333.5,-231 333.5,-231 458.5,-231 458.5,-231 463.5,-231 468.5,-236 468.5,-241 468.5,-241 468.5,-251 468.5,-251 468.5,-256 463.5,-261 458.5,-261"/>
 <text text-anchor="middle" x="396" y="-249.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">A* searches</text>
-<text text-anchor="middle" x="396" y="-236.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">23 classes, 18 parallel</text>
+<text text-anchor="middle" x="396" y="-236.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">23 classes, 19 parallel</text>
 </g>
 <!-- c:Domain&#45;&gt;f:0 -->
 <g id="edge3" class="edge">
@@ -118,7 +118,7 @@
 <title>f:3</title>
 <path fill="#f9f2e6" stroke="#d99600" stroke-width="0.8" d="M483.5,-132C483.5,-132 308.5,-132 308.5,-132 303.5,-132 298.5,-127 298.5,-122 298.5,-122 298.5,-112 298.5,-112 298.5,-107 303.5,-102 308.5,-102 308.5,-102 483.5,-102 483.5,-102 488.5,-102 493.5,-107 493.5,-112 493.5,-112 493.5,-122 493.5,-122 493.5,-127 488.5,-132 483.5,-132"/>
 <text text-anchor="middle" x="396" y="-120.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">A*: greedy and other searches</text>
-<text text-anchor="middle" x="396" y="-107.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">15 classes, 2 parallel</text>
+<text text-anchor="middle" x="396" y="-107.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">16 classes, 2 parallel</text>
 </g>
 <!-- c:Domain&#45;&gt;f:3 -->
 <g id="edge6" class="edge">
@@ -179,31 +179,24 @@
 <path fill="none" stroke="#c8b0dd" stroke-width="0.7" d="M141.6,-117C182.9,-117 241.67,-117 292.21,-117"/>
 <polygon fill="#c8b0dd" stroke="#c8b0dd" stroke-width="0.7" points="292.34,-119.1 298.34,-117 292.34,-114.9 292.34,-119.1"/>
 </g>
-<!-- e:DomainModifications -->
-<g id="node15" class="node">
-<title>e:DomainModifications</title>
-<path fill="#f4f0f8" stroke="#7338a8" stroke-width="0.8" d="M774,-239C774,-239 656,-239 656,-239 651,-239 646,-234 646,-229 646,-229 646,-219 646,-219 646,-214 651,-209 656,-209 656,-209 774,-209 774,-209 779,-209 784,-214 784,-219 784,-219 784,-229 784,-229 784,-234 779,-239 774,-239"/>
-<text text-anchor="middle" x="715" y="-227.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">DomainModifications</text>
-<text text-anchor="middle" x="715" y="-214.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">7 events</text>
-</g>
-<!-- f:1&#45;&gt;e:DomainModifications -->
-<g id="edge11" class="edge">
-<title>f:1&#45;&gt;e:DomainModifications</title>
-<path fill="none" stroke="#b59a45" stroke-width="1.2" d="M588.36,-215.68C608.7,-217.02 628.28,-218.32 645.68,-219.47"/>
-<polygon fill="#b59a45" stroke="#b59a45" stroke-width="1.2" points="588.44,-213.58 582.32,-215.28 588.17,-217.77 588.44,-213.58"/>
-</g>
-<!-- e:BBModification -->
+<!-- e:BBModifications|BBModification -->
 <g id="node14" class="node">
-<title>e:BBModification</title>
-<path fill="#f4f0f8" stroke="#7338a8" stroke-width="0.8" d="M756,-282C756,-282 674,-282 674,-282 669,-282 664,-277 664,-272 664,-272 664,-262 664,-262 664,-257 669,-252 674,-252 674,-252 756,-252 756,-252 761,-252 766,-257 766,-262 766,-262 766,-272 766,-272 766,-277 761,-282 756,-282"/>
-<text text-anchor="middle" x="715" y="-270.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">BBModification</text>
-<text text-anchor="middle" x="715" y="-257.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">7 events</text>
+<title>e:BBModifications|BBModification</title>
+<path fill="#f4f0f8" stroke="#7338a8" stroke-width="0.8" d="M756,-261C756,-261 674,-261 674,-261 669,-261 664,-256 664,-251 664,-251 664,-241 664,-241 664,-236 669,-231 674,-231 674,-231 756,-231 756,-231 761,-231 766,-236 766,-241 766,-241 766,-251 766,-251 766,-256 761,-261 756,-261"/>
+<text text-anchor="middle" x="715" y="-249.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">BBModification</text>
+<text text-anchor="middle" x="715" y="-236.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">8 events</text>
 </g>
-<!-- f:6&#45;&gt;e:BBModification -->
+<!-- f:1&#45;&gt;e:BBModifications|BBModification -->
 <g id="edge10" class="edge">
-<title>f:6&#45;&gt;e:BBModification</title>
-<path fill="none" stroke="#b59a45" stroke-width="1.2" d="M531.92,-279.64C578.71,-276.39 628.31,-272.95 663.9,-270.48"/>
-<polygon fill="#b59a45" stroke="#b59a45" stroke-width="1.2" points="531.78,-277.54 525.94,-280.05 532.07,-281.73 531.78,-277.54"/>
+<title>f:1&#45;&gt;e:BBModifications|BBModification</title>
+<path fill="none" stroke="#b59a45" stroke-width="1.2" d="M543.1,-218.8C558.94,-220.77 574.82,-222.85 590,-225 614.32,-228.44 641.21,-232.92 663.72,-236.85"/>
+<polygon fill="#b59a45" stroke="#b59a45" stroke-width="1.2" points="543,-216.68 536.79,-218.03 542.49,-220.85 543,-216.68"/>
+</g>
+<!-- f:6&#45;&gt;e:BBModifications|BBModification -->
+<g id="edge11" class="edge">
+<title>f:6&#45;&gt;e:BBModifications|BBModification</title>
+<path fill="none" stroke="#b59a45" stroke-width="1.2" d="M531.69,-275.52C551.28,-273.22 571.18,-270.69 590,-268 614.35,-264.52 641.24,-259.85 663.75,-255.71"/>
+<polygon fill="#b59a45" stroke="#b59a45" stroke-width="1.2" points="531.34,-273.44 525.62,-276.22 531.83,-277.61 531.34,-273.44"/>
 </g>
 </g>
 </svg>

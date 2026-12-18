@@ -128,6 +128,15 @@ class PWAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -135,12 +144,13 @@ class PWAStar {
  {
   const unsigned p = f_options.threads;
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   Shared sh;
   std::vector< SearchStats > st( p );
   SolutionT sol;
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( i == 0 )
-    master( sh , st , sol );
+    master( sh , st , sol , budget );
    else
     helper( sh , st[ i ] );
    } );
@@ -234,11 +244,14 @@ class PWAStar {
  // the worker 0: the weighted A*, with a round of evaluations per
  // expansion
  void master( Shared & sh , std::vector< SearchStats > & st ,
-              SolutionT & sol ) const {
+              SolutionT & sol , detail::SearchBudget & budget ) const {
   const double w = f_options.weight;
   const unsigned p = f_options.threads;
   NodePool< NodeT > pool;
-  NodeTable< NodeT > table;
+  NodeTable< NodeT > table( f_options.expected_nodes
+                            ? NodeTable< NodeT >::slots_for(
+                                               f_options.expected_nodes )
+                            : 1024 );
   ADS::DaryHeap< Item > open;
   SearchStats & s0 = st[ 0 ];
   std::uint64_t pushes = 0;
@@ -310,7 +323,7 @@ class PWAStar {
     if( fresh )
      push( x );
     else
-     if( ! x->closed && cheaper( g , x->g ) ) {
+     if( ! x->closed && cheaper( g , x->g , f_options.cost_tolerance ) ) {
       x->g = g;
       x->parent = s;
       push( x );
@@ -318,7 +331,7 @@ class PWAStar {
      else
       ++s0.duplicates;
     }
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
+   if( budget.exhausted( pool.size() ) ) {
     limit = true;
     break;
     }
@@ -335,7 +348,7 @@ class PWAStar {
   t.stored = pool.size();
   t.stored_by.push_back( pool.size() );
   if( limit )
-   sol.status = Status::node_limit;
+   sol.status = budget.status();
   else
    if( goal ) {
     sol.status = Status::solved;
@@ -349,6 +362,7 @@ class PWAStar {
  const D & f_domain;                                   ///< the Domain
  PWAStarOptions f_options;                             ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( PWAStar ) )
 

@@ -235,12 +235,20 @@ class ParallelGreedy {
 
  void set_record( bool r ) noexcept { f_record = r; }
 
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
-  Shared sh( *this );
+  Shared sh( *this , clock );
   f_trace = GreedyTrace< State >();
   v_commit.clear();
   v_valid.clear();
@@ -318,7 +326,7 @@ class ParallelGreedy {
    }
   else
    if( sh.limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = sh.budget.status();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -419,8 +427,8 @@ class ParallelGreedy {
 
  struct Shared {
 
-  explicit Shared( const ParallelGreedy & a ) : f_a( a ) ,
-   shards( c_shards ) {}
+  Shared( const ParallelGreedy & a , const Stopwatch & c ) : f_a( a ) ,
+   shards( c_shards ) , budget( a.f_options , a.f_stop , c ) {}
 
   const ParallelGreedy & f_a;
   std::mutex m;                                   // OPEN, DEFERRED, ...
@@ -448,6 +456,7 @@ class ParallelGreedy {
   std::map< std::pair< int , Cost > , std::deque< Entry > > sopen;
   std::uint64_t speculative = 0;
   std::size_t spec_busy = 0;
+  detail::SearchBudget budget;   // the limits, checked under the lock
 
   [[nodiscard]] bool open_empty( void ) const noexcept {
    return( open_n == 0 );
@@ -862,7 +871,7 @@ class ParallelGreedy {
    if( spuhf() && ! m->certain )
     sh.push_spec( m , n , m->g , 0 );
    }
-  if( f_options.node_limit && ( sh.stored() >= f_options.node_limit ) ) {
+  if( sh.budget.exhausted( sh.stored() ) ) {
    sh.limit_hit = true;
    sh.done = true;
    sh.over.store( true );
@@ -952,6 +961,7 @@ class ParallelGreedy {
  ParallelGreedyOptions f_options;                    ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
  bool f_record = false;                              ///< record the states
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  GreedyTrace< State > f_trace;                       ///< the last trace
  std::vector< State > v_commit;                      ///< the commits
  std::vector< char > v_valid;                        ///< 1 if they hold, 2
@@ -1014,6 +1024,15 @@ class HDGBFS {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -1029,7 +1048,7 @@ class HDGBFS {
 
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
-   w[ i ] = std::make_unique< Worker >( *this , sh , i );
+   w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
 
   SolutionT sol;
@@ -1052,7 +1071,7 @@ class HDGBFS {
    }
   else
    if( sh.limit_hit.load() )
-    sol.status = Status::node_limit;
+    sol.status = sh.limit_status.load();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -1072,6 +1091,7 @@ class HDGBFS {
   Msg root;
   unsigned root_owner = 0;
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };
   std::mutex goal_mutex;
   NodeT * goal = nullptr;
   };
@@ -1092,9 +1112,11 @@ class HDGBFS {
  // a worker
  struct alignas( cache_line ) Worker {
 
-  Worker( const HDGBFS & a , Shared & s , unsigned i )
+  Worker( const HDGBFS & a , Shared & s , unsigned i ,
+          const Stopwatch & c )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
-     f_hold( s.mail , i , a.f_options.batch ) {}
+     f_hold( s.mail , i , a.f_options.batch ) ,
+     f_budget( a.f_options , a.f_stop , c ) {}
 
   void run( void ) {
    if( f_id == f_sh.root_owner )
@@ -1116,8 +1138,8 @@ class HDGBFS {
       since_flush = 0;
       f_sh.mail.flush( f_id );
       }
-     if( f_a.f_options.node_limit &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     if( f_budget.exhausted( f_pool.size() ) ) {
+      f_sh.limit_status.store( f_budget.status() );
       f_sh.limit_hit.store( true );
       f_sh.mail.stop();
       }
@@ -1143,6 +1165,7 @@ class HDGBFS {
    const auto owner = successor_owners< D >( f_dist , n->state , n->key ,
                                              f_sh.p );
    for_each_child( f_a.f_domain , n->state , n->h , n->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;
@@ -1162,7 +1185,7 @@ class HDGBFS {
   void insert( const Msg & m , std::uint64_t h ) {
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
     NodeT * y = f_pool.allocate();
-    *y = NodeT{ m.s , m.g , m.h , m.parent , false , false , m.o.op ,
+    *y = NodeT{ m.s , m.g , m.h , m.parent , false , false , m.o.op , false ,
                 m.key };
     return( y );
     } );
@@ -1181,16 +1204,22 @@ class HDGBFS {
   Dist f_dist;
   OutboxHold< Mailbox > f_hold;
   NodePool< NodeT > f_pool;
-  NodeTable< NodeT > f_table;
+  // its CLOSED list, sized for the expected nodes of a worker, if any
+  NodeTable< NodeT > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< NodeT >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   ADS::DaryHeap< Item , Better > f_open;
   std::uint64_t f_seq = 0;
   SearchStats f_st;
+  detail::SearchBudget f_budget;
   };
 
  const D & f_domain;                                   ///< the Domain
  const Dist & f_dist;                                  ///< the distribution
  ParallelGreedyOptions f_options;                      ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDGBFS ) )
 

@@ -91,9 +91,10 @@ namespace PBeFS_di_unipi_it
  * \f$ w \f$, and optimism the weight \f$ w_o \f$ of the first search
  * (\f$ 2 w - 1 \f$ if 0). The heuristic has to be consistent for the bound
  * to hold [see above]. The first path and each saving are recorded in
- * Solution::improvements; with the node limit, the Solution keeps the best
- * path found, with Status::node_limit. The constructor throws
- * std::invalid_argument if a weight is below 1. */
+ * Solution::improvements; with the node limit or the time limit, the
+ * Solution keeps the best path found, with Status::node_limit or
+ * Status::time_limit. The constructor throws std::invalid_argument if a
+ * weight is below 1. */
 
 template< Domain D >
 class ImprovedOptimisticSearch {
@@ -117,6 +118,15 @@ class ImprovedOptimisticSearch {
   : f_domain( domain ) , f_options( options ) , f_wb( options.weight ) ,
     f_wo( options.optimism == 0 ? 2 * options.weight - 1
                                 : options.optimism ) {}
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -166,6 +176,7 @@ class ImprovedOptimisticSearch {
 
   explicit Run( const ImprovedOptimisticSearch & a )
    : f_a( a ) , d( a.f_domain ) ,
+     budget( a.f_options , a.f_stop , clock ) ,
      table( a.f_options.expected_nodes
             ? NodeTable< INode >::slots_for( a.f_options.expected_nodes )
             : 1024 ) {}
@@ -197,10 +208,9 @@ class ImprovedOptimisticSearch {
     } ) );
    }
 
-  // true if the node limit is reached
+  // true if the node limit or the time limit is reached
   bool limit( void ) {
-   if( f_a.f_options.node_limit &&
-       ( pool.size() >= f_a.f_options.node_limit ) )
+   if( budget.exhausted( pool.size() ) )
     limit_hit = true;
    return( limit_hit );
    }
@@ -259,7 +269,8 @@ class ImprovedOptimisticSearch {
       auto [ m , fresh ] = find( n , k , false );
       const Cost g = n->g + k.c;
       if( ! fresh ) {
-       if( m->closed || ! cheaper( g , m->g ) ) {
+       if( m->closed ||
+           ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
         ++st.duplicates;
         continue;
         }
@@ -322,7 +333,7 @@ class ImprovedOptimisticSearch {
      if( ! m->seen )                            // reopened, once
       m->seen = true;
      else
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }
@@ -347,7 +358,7 @@ class ImprovedOptimisticSearch {
   SolutionT finish( void ) {
    SolutionT sol;
    if( limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = budget.status();
    else
     if( best )
      sol.status = Status::solved;
@@ -383,6 +394,7 @@ class ImprovedOptimisticSearch {
   const ImprovedOptimisticSearch & f_a;         // the search
   const D & d;                                  // the Domain
   Stopwatch clock;                              // started at the start
+  detail::SearchBudget budget;                  // the limits
   NodePool< INode > pool;                       // the nodes
   NodeTable< INode > table;                     // CLOSED
   std::vector< Kid > kids;                      // the successors of a node
@@ -394,7 +406,7 @@ class ImprovedOptimisticSearch {
   Cost saving{};                                // the saving r
   Cost lb{};                                    // the lower bound L
   bool done = false;                            // the search is over
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -403,6 +415,7 @@ class ImprovedOptimisticSearch {
  OptimisticOptions f_options;                        ///< the options
  Weight< Cost > f_wb;                                ///< the bound w
  Weight< Cost > f_wo;                                ///< the weight w_o
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( ImprovedOptimisticSearch ) )
 

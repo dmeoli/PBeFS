@@ -286,13 +286,21 @@ class Library:
     def models(self, d):
         """what d searches: the concepts it accepts or, for a search of one
         type of model, which requires no concept, that type, the first
-        parameter of its constructor"""
+        parameter of its constructor, unless it is a type of std"""
         acc = self.accepted(d)
         if acc:
             return acc
         m = re.search(r'^[ \t]*(?:explicit\s+)?%s\s*\(\s*(?:const\s+)?'
                       r'([\w:]+)' % d.name, d.body, re.M)
-        return [m.group(1)] if m and m.group(1) != 'void' else []
+        if m and m.group(1) != 'void' and not m.group(1).startswith('std::'):
+            return [m.group(1)]
+        # a search of steps, such as PortfolioSearch: the concepts that
+        # constrain the templates of its header, which build the steps
+        code = blank(open(os.path.join(INCLUDE, d.path),
+                          encoding='utf-8').read())
+        return list(dict.fromkeys(
+            k for k in re.findall(r'\btemplate\s*<\s*(\w+)\s+\w', code)
+            if k in self.concepts))
 
     # the engine: a class template with a parameter Policies, which the
     # searches instantiate on a view of their model and a set of policies
@@ -830,7 +838,9 @@ a table per set of concepts that its searches require of their parameters,
 with an arrow from each of them, drawn again in each family that requires it
 ({accepts} requirements in all); a search of one type of model, which
 requires no concept, has an arrow from that type (the first parameter of its
-constructor), drawn with square corners. The
+constructor), drawn with square corners, and a search of steps built from
+the models (e.g., PortfolioSearch) from the concepts of the templates of its
+header that build them. The
 {parallel} parallel searches, those over an executor of ADS or over MPI, are
 on the darker ochre, and the alias templates of a search are named under
 it.{engine}

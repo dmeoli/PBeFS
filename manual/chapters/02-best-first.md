@@ -146,7 +146,7 @@ flag that records whether it has been expanded (line 7); the closed list of the
 textbooks is the subset of CLOSED with the flag set, and OPEN is a queue of the
 others. At line 6 the path is rebuilt by following the pointers `parent` from
 the goal back to $s_0$ (the function `trace_path` of
-[`Node.h:338`][Node.h:334]). Note that the goal test is done when a node is
+[`Node.h:340`][Node.h:334]). Note that the goal test is done when a node is
 *selected* at line 5, and not when it is generated at line 10. Indeed, a goal
 generated through a path of cost $g$ is not necessarily reached optimally,
 since a node of OPEN of smaller priority may still lead to a cheaper one; only
@@ -425,7 +425,7 @@ has been expanded *with its current $g$*, and line 15 clears it when a cheaper
 path is found, whether the node was waiting in OPEN or already expanded (this
 is the reopening of [§2.7](02-best-first.md#sec-2-7)). Also, the node keeps a
 second flag, *expanded*, which is never cleared and by which the expansions of
-a node already expanded are counted ([`Node.h:97`][Node.h:93]). With a
+a node already expanded are counted ([`Node.h:99`][Node.h:93]). With a
 consistent heuristic, the branch at lines 14 to 16 is taken only for nodes
 still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 
@@ -479,9 +479,9 @@ operators, skips the move back to the parent
 `no_op` for $s_0$. Line 19 is the lookup and the insertion of CLOSED
 (`find_or_insert` of `NodeTable`, which builds the node only when the state is
 new), and `stored` is $|$CLOSED$|$ when the search ends, since CLOSED keeps one
-node per state. Line 7 sets the flag *closed* of [`Node.h:97`][Node.h:93] and
-line 9 the flag *expanded* of [`Node.h:97`][Node.h:93]; the path of line 10 is
-rebuilt by `trace_path` ([`Node.h:338`][Node.h:334]). [Proposition
+node per state. Line 7 sets the flag *closed* of [`Node.h:99`][Node.h:93] and
+line 9 the flag *expanded* of [`Node.h:99`][Node.h:93]; the path of line 10 is
+rebuilt by `trace_path` ([`Node.h:340`][Node.h:334]). [Proposition
 2.17](02-best-first.md#prop-2-17) proves that Algorithm 2.3 does what Algorithm
 2.2 does, and what the node limit changes.
 
@@ -3461,8 +3461,8 @@ a path that is not optimal.
 [GreedySearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GreedySearch.h
 [IteratedSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IteratedSearch.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L338
-[Node.h:93]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L97
+[Node.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L340
+[Node.h:93]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L99
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PortfolioSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PortfolioSearch.h

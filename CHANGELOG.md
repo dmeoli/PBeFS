@@ -2439,6 +2439,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the case closed-sizing of the tester failed with the std structures
+  under the sanitizers (job Linux structures std sanitizers of the CI):
+  PA*SE broke the ties of f' and g in OPEN and BE by the address of the
+  node, and the blocks of the std::deque of NodePool lie wherever the heap
+  puts them, so that even with one worker the counters depended on the
+  initial size of CLOSED; the ties now go by the order of creation of the
+  node, which PA*SE numbers in its key, so that the search with one worker
+  is the same on every layout (with the ADS structures, whose pool hands
+  out the nodes of a chunk of 2^16 by increasing address, the order is
+  unchanged within the first chunk)
+
 - DDDAStar, PEMSearch and IDDAStar wrote to their files the padding of
   their records as the memory left it (Valgrind reported a write of
   uninitialised bytes in the case planning of the tester), the results

@@ -359,17 +359,21 @@ class PASE {
    return( x->g );
   }
 
- // OPEN and BE: by f', then by larger g, then by address; with integer
- // costs f' and g are one word [see packed_fg], compared at once
+ // OPEN and BE: by f', then by larger g, then by the order of creation of
+ // the node (its key, which no distribution uses here), so that with one
+ // worker the order does not depend on the addresses; with integer costs
+ // f' and g are one word [see packed_fg], compared at once. The address
+ // only separates two nodes whose numbers coincide, which needs 2^32 nodes
  struct Key {
   std::conditional_t< std::is_integral_v< Cost > , std::uint64_t ,
                       std::pair< Cost , Cost > > fg{};
+  std::uint32_t id = 0;
   std::uintptr_t node = 0;
 
   Key( void ) = default;
 
   Key( const NodeT * x , const PASE & a )
-   : node( reinterpret_cast< std::uintptr_t >( x ) ) {
+   : id( x->key ) , node( reinterpret_cast< std::uintptr_t >( x ) ) {
    if constexpr( std::is_integral_v< Cost > )
     fg = packed_fg( x->g , Cost( a.fw( x ) - std::uint64_t( x->g ) ) );
    else
@@ -396,6 +400,7 @@ class PASE {
   bool limit_hit = false;                       // a limit is hit
   Status limit_status = Status::node_limit;     // which one
   NodeT * goal = nullptr;                       // the goal, once safe
+  std::uint32_t made = 1;                       // nodes made, the root
   Cost z = infinite_cost< Cost >();             // the least g of a goal
                                                 // in OPEN
   };
@@ -558,7 +563,8 @@ class PASE {
                                                      std::get< 3 >( sc ) ,
                                                      [ & ] {
       NodeT * y = f_pool.allocate();
-      *y = NodeT{ t , gt , ht , s , false , false , std::get< 4 >( sc ) };
+      *y = NodeT{ t , gt , ht , s , false , false , std::get< 4 >( sc ) ,
+                  false , f_sh.made++ };
       return( y );
       } );
      if( fresh ) {

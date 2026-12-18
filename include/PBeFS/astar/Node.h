@@ -76,10 +76,12 @@ namespace PBeFS_di_unipi_it
  * g; a Node reached again through a cheaper path is moved back to OPEN by
  * clearing it [see line 11 of Algorithm 1 of Fukunaga et al., 2017], while
  * expanded stays set, so that the re-expansions can be counted. The field
- * op is used by the OperatorDomain only, and key by a distribution whose
- * owners follow the moves [see IncrementalDistribution] only, and cheap by
- * the lazy A* only [see SearchOptions::lazy_heuristic]; with a state of
- * one or two words all three fit in the padding. The costs g and h are
+ * op is used by the OperatorDomain only, key by a distribution whose
+ * owners follow the moves [see IncrementalDistribution] and by PA*SE,
+ * which numbers there the nodes in the order of creation to break the ties
+ * of OPEN [see PASE], and cheap by the lazy A* only [see
+ * SearchOptions::lazy_heuristic]; with a state of one or two words all
+ * three fit in the padding. The costs g and h are
  * stored in SCost, by default the cost type Cost, and read as Cost [see
  * stored_cost_t]; with Keyed false the node has no key, which the
  * searches that need it compute again from the state [see NodeKey]. */

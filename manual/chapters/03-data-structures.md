@@ -458,7 +458,7 @@ The parallel searches whose OPEN is shared or relaxed (MultiQueue A$^*$
 and PA$^*$SE of [Chapter 8](08-shared-memory.md#ch-8)) compare the keys
 of the entries as single machine words; a comparison, or an atomic read
 of a key, is then one instruction. For integer costs, `packed_fg`
-([`Node.h:326-332`][Node.h:322-328]) puts $f = g + h$ in the high half of
+([`Node.h:328-334`][Node.h:322-328]) puts $f = g + h$ in the high half of
 a word of 64 bits and the complement of $g$ in the low one.
 
 **Algorithm 3.4** (The packed key of $(g, h)$).
@@ -577,7 +577,7 @@ although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
 g(v)\}$, $\tau = 10^{-9}$ by default (the option `cost_tolerance` of
 `SearchOptions`; `cheaper()` and `cost_slack()` of
-[`Node.h:280-318`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
+[`Node.h:282-320`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
 276, 24 of which were reopened by the rounding alone (with either order of
@@ -823,7 +823,7 @@ the place 7 holds $w$.](../figures/data-structures-probe.svg){#fig-3-5}
 
 ## 3.7 The arena of the nodes {#sec-3-7}
 
-A node (`Node`, [`Node.h:87-108`][Node.h:83-104]) has the following fields, in
+A node (`Node`, [`Node.h:89-110`][Node.h:83-104]) has the following fields, in
 this order: (i) the state; (ii) $g$, the cost of the best path found from
 $s_0$; (iii) $h$; (iv) the pointer to its parent on that path ($\mathrm{nil}$
 at the root); (v) the flag *closed*, set when the node is expanded with its
@@ -833,8 +833,10 @@ first expansion and never cleared, by which the re-expansions are counted
 state, of one byte (`no_op` at the root, used only by an `OperatorDomain`);
 (viii) the flag *cheap*, set by the lazy A$^*$ on a node whose $h$ is still a
 lower bound ([§2.3](02-best-first.md#sec-2-3)); and (ix) a 32-bit key of the
-state for its owner, used only by the distributions of the parallel searches
-that follow the moves ([Chapter 9](09-hash-distributed.md#ch-9)). The member
+state for its owner, used by the distributions of the parallel searches that
+follow the moves ([Chapter 9](09-hash-distributed.md#ch-9)), and by PA$^*$SE
+as the number of the node in the order of creation, which breaks the ties of
+OPEN ([§8.8](08-shared-memory.md#sec-8-8)). The member
 `f()` returns $g + h$. For instance, with a state of one word and integer costs
 of 32 bits, a node takes 32 bytes: 8 for the state, 4 each for $g$ and $h$, 8
 for the parent, and 8 for the three flags, the operator and the key, which fit
@@ -887,7 +889,7 @@ costs and heuristics are small integers; a node declares its cost type as
 `cost_type`, in which its fields are read (`node_cost_t`,
 [`OpenList.h:118`][OpenList.h:116]), the keys of OPEN are kept and the
 arithmetic of the search is done, and a cost is narrowed only when it is
-written in a node, by `store_cost` ([`Node.h:411`][Node.h:407]), which
+written in a node, by `store_cost` ([`Node.h:413`][Node.h:407]), which
 `make_node`, `store_g` and `store_h` call and which throws
 `std::overflow_error` if the cost does not fit (one comparison per node
 written), since a value wrapped around would break the order of OPEN and thus
@@ -905,8 +907,8 @@ once without a solution (with the costs in their own type it was expanded
 before, or its infinite key broke the bucket queues). Otherwise, with the costs
 in their own type nothing changes, the $h$ of a dead end being
 `infinite_cost()`, and the counts are those of before. Second, the
-node has no key (`NodeKey`, [`Node.h:196`][Node.h:192], and the concept
-`KeyedNode`, [`Node.h:259`][Node.h:255], for a node type that has one): A$^*$
+node has no key (`NodeKey`, [`Node.h:198`][Node.h:192], and the concept
+`KeyedNode`, [`Node.h:261`][Node.h:255], for a node type that has one): A$^*$
 never reads it, and HDA$^*$ computes it from the state when it expands the node
 ([§9.1](09-hash-distributed.md#sec-9-1)), at the price of one key from scratch
 per expansion instead of 4 bytes per node, while
@@ -1387,12 +1389,12 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L196
-[Node.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L259
-[Node.h:281-314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L280-L318
-[Node.h:322-328]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L326-L332
-[Node.h:407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L411
-[Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L87-L108
+[Node.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L198
+[Node.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L261
+[Node.h:281-314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L282-L320
+[Node.h:322-328]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L328-L334
+[Node.h:407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L413
+[Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L89-L110
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L118

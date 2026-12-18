@@ -52,8 +52,9 @@
  *               pnba | pdij | pmm | pbae | pema | pemra | pemm | pembae |
  *               idd | gbfs | ehc | lama | iw | siw | bfws | pgbfs |
  *               hdgbfs | pea | epea | fringe | rbfs | beam | lrta | hpa |
- *               hdlpa | dstarlite | hddstarlite | sym-bfs | sym-dijkstra |
- *               sym-bdda                                   (astar)
+ *               hdlpa | dstarlite | hddstarlite | lpa-same |
+ *               dstarlite-same | sym-bfs | sym-dijkstra | sym-bdda
+ *                                                          (astar)
  *     --weight  <weight w of the heuristic, or bound; inf for GBFS; that
  *               of batch and of the A* of dynpsdd>
  *                                       (1; inf for the greedy ones)
@@ -211,14 +212,17 @@
  *     --change  <fraction of the arcs changed per episode> (0.006)
  *     --flips   <cells blocked and freed per episode, 0 for --change> (0)
  *     --robot   0 | 1   the start moves along the path     (0)
- *     --policy  adaptive | repair | restart  of hdlpa      (adaptive)
+ *     --policy  adaptive | repair | restart  of hdlpa, lpa-same and
+ *               dstarlite-same                             (adaptive)
  *     --freeze  all | parent   the rule of phase 1 of hdlpa (parent)
  *     --window  <first width of the window of hdlpa, -1 for none>
  *                                                      (that of HDLPAOptions)
- *     --rho , --gamma , --beta , --kappa  <the policy of hdlpa>
+ *     --rho , --gamma , --beta , --kappa  <the policy of hdlpa; --rho
+ *               and --beta also of lpa-same and dstarlite-same>
  *                                                      (of HDLPAOptions)
  *     --ties    lpa | deep | automatic  the order of the overconsistent
- *               states of hdlpa (automatic: deep from 4 workers on)
+ *               states of hdlpa, lpa-same and dstarlite-same (automatic:
+ *               deep from 4 workers on)
  *                                                      (of HDLPAOptions)
  *     --predictor uniform | bucket  the prediction of the repair of hdlpa
  *                                                      (of HDLPAOptions)
@@ -324,8 +328,12 @@
  * sample of --sample expansions of the first gridworld. astar and hda
  * search each episode from scratch (forward, from the robot), lpa and
  * hdlpa repair the search, dstarlite and hddstarlite do it backward from
- * the goal. With --rgraph <n>:<k> the world is a random geometric digraph
- * of n nodes, each with arcs to and from k of its neighbours on a jittered
+ * the goal; lpa-same and dstarlite-same are lpa and dstarlite with the
+ * choice between repair and restart and the ties of hdlpa (--policy,
+ * --rho, --beta and --ties, the ties automatic being those of --threads
+ * workers), while lpa and dstarlite always repair in the order of LPA*.
+ * With --rgraph <n>:<k> the world is a random geometric digraph of n
+ * nodes, each with arcs to and from k of its neighbours on a jittered
  * lattice, of cost the Manhattan distance of the ends times 1 or 2, the
  * goal the farthest from a start drawn uniformly. With --changes k each
  * episode makes k changes instead of --change and --flips, at nodes drawn
@@ -948,7 +956,7 @@ static HDLPAOptions hdlpa_options( void )
  o.policy = p == "repair" ? IncrementalOptions::Policy::repair
             : p == "restart" ? IncrementalOptions::Policy::restart
             : IncrementalOptions::Policy::adaptive;
- using F = IncrementalOptions::Freeze;
+ using F = HDLPAOptions::Freeze;
  o.freeze = opt[ "freeze" ] == "all" ? F::all : F::raised_parent;
  if( opt[ "ties" ] != "default" )
   o.ties = opt[ "ties" ] == "lpa"  ? IncrementalOptions::Ties::lpa
@@ -970,6 +978,24 @@ static HDLPAOptions hdlpa_options( void )
   o.beta = std::stod( opt[ "beta" ] );
  o.coalesce = opt[ "coalesce" ] != "0";
  o.audit = false;
+ return( o );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the choice between repair and restart and the ties of the sequential
+// algo: those of hdlpa for lpa-same and dstarlite-same, the ties automatic
+// made those of --threads workers, always the repair in the order of LPA*
+// for lpa and dstarlite
+
+static IncrementalOptions lpa_options( const std::string & algo )
+{
+ using I = IncrementalOptions;
+ I o = static_cast< const I & >( hdlpa_options() );
+ const auto p = unsigned( std::stoi( opt[ "threads" ] ) );
+ const bool same = algo.ends_with( "-same" );
+ o.policy = same ? o.policy : I::Policy::repair;
+ o.ties = ( same && detail::lpa_deep_ties< int >( o.ties , p ) )
+          ? I::Ties::deep : I::Ties::lpa;
  return( o );
  }
 
@@ -1280,8 +1306,8 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
     } );
    }
   else
-   if( algo == "lpa" ) {
-    LPAStar< G > s( g , parallel_options() );
+   if( ( algo == "lpa" ) || ( algo == "lpa-same" ) ) {
+    LPAStar< G > s( g , parallel_options() , lpa_options( algo ) );
     attached( s , [ & ]( int ) { return( s.solve() ); } );
     }
    else
@@ -1304,8 +1330,9 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
      attached( s , [ & ]( int ) { return( s.solve() ); } );
      }
     else
-     if( algo == "dstarlite" ) {
-      DStarLite< G > s( g , goal , g.initial_state() , parallel_options() );
+     if( ( algo == "dstarlite" ) || ( algo == "dstarlite-same" ) ) {
+      DStarLite< G > s( g , goal , g.initial_state() , parallel_options() ,
+                        lpa_options( algo ) );
       attached( s , [ & ]( int ) { return( s.solve() ); } );
       }
      else
@@ -1334,7 +1361,8 @@ static void run_lpaworld( void )
                                       : parse_ids( opt[ "ids" ] , 0 );
  const std::string & r = opt[ "runtime" ];
  const std::string & a = opt[ "algo" ];
- if( ( opt[ "robot" ] == "1" ) && ( ( a == "lpa" ) || ( a == "hdlpa" ) ) )
+ if( ( opt[ "robot" ] == "1" ) &&
+     ( ( a == "lpa" ) || ( a == "lpa-same" ) || ( a == "hdlpa" ) ) )
   throw( std::invalid_argument( a + " keeps its start: no --robot 1" ) );
  if( ( opt[ "dist" ] == "CZ" ) && ( a != "hdlpa" ) )
   throw( std::invalid_argument( "--dist CZ of lpaworld is for hdlpa only" ) );

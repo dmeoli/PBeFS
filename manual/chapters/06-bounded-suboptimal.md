@@ -1718,6 +1718,8 @@ template< PredecessorDomain D , template< class , class > class Queue = LPAHeap 
 class LPAStar {
  public:
   explicit LPAStar( const D & domain , const SearchOptions & options = {} );
+  LPAStar( const D & domain , const SearchOptions & options ,
+           const IncrementalOptions & incremental );
   [[nodiscard]] SolutionT solve( void );
   void edge_changed( const State & u , const State & v , Cost from , Cost to );
   template< class E > void take_events( E & d ) requires EventSource< E >;
@@ -1762,6 +1764,26 @@ state pushed coming first among equal keys. Its least first key is found by a
 scan that only moves forward between two pushes of a smaller one; hence the
 pushes below the last key extracted, which the decreases of an incremental
 search make, cost no more.
+
+The third argument of the constructor (since the next release) gives
+`LPAStar` the choice between the repair and a restart and the order of the
+overconsistent states of `HDLPAStar`, i.e., the `IncrementalOptions` of
+[§6.9](#sec-6-9), so that the parallel search can be compared with a
+sequential one that follows the same policy; `DStarLite` takes them in the
+same way. Without them, or with `Policy::repair` and `Ties::lpa`, each
+`solve()` repairs in the order of Algorithm 6.10, as above. With them, before
+each `solve()` but the first, the policy reads the changes that matter (the
+decreases that lower an rhs at line 17, the increases of the edge of a parent
+at line 18 and the calls of `update()`) and the mean $\hat S$ of the
+expansions of the searches from scratch, and it may call `restart()`; a
+repair that expands more than $\beta \hat S$ states is stopped at that
+expansion and restarted; and with `Ties::deep` the key in $U$ and the test of
+line 5 are those of "The ties of A$^*$" in [§6.9](#sec-6-9), computed by the
+same functions as in the workers of `HDLPAStar`. The counters `restarts`,
+`aborts`, `aborted_work`, `heads` and `head_place` are then those of that
+section. Only `policy`, `rho`, `beta`, `mean_weight` and `ties` are read,
+since the prediction needs the heads that the workers of `HDLPAStar` count,
+and `Ties::automatic` is `Ties::lpa` with one worker.
 
 The correctness of LPA$^*$ follows from a static statement, which we state in
 the form in which section 6.9 needs it too.
@@ -2001,7 +2023,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1094-1109`][HDLPAStar.h:1055-1070]).
+state is then frozen ([`HDLPAStar.h:960-975`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2046,13 +2068,20 @@ only within a run of events that commute (section 6.8). The options
 `HDLPAOptions` derive from the `ParallelOptions`
 of [§8.1](08-shared-memory.md#sec-8-1), i.e., the number of workers, the size
 of the batches of the messages, the period of the flushes and the seed (which
-places $t^*$), and from
+places $t^*$), and from the `IncrementalOptions` of
+[`LPAStar.h`][LPAStar.h], which `LPAStar` takes too (section 6.8),
 
 ```cpp
 --8<-- "snippets/bounded-suboptimal-sig-incremental.cpp"
 ```
 
-whose fields are described below; `audit` (which the tests set) checks the
+and add the rules of the workers:
+
+```cpp
+--8<-- "snippets/bounded-suboptimal-sig-hdlpa.cpp"
+```
+
+The fields are described below; `audit` (which the tests set) checks the
 invariants (R) and (Q), the mirror and the queues at the end of each phase, and
 makes `solve()` throw `std::logic_error` if one fails.
 
@@ -2266,7 +2295,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1169-1188`][HDLPAStar.h:1130-1149]). We remark that the window
+([`HDLPAStar.h:1035-1054`][HDLPAStar.h:1130-1149]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2274,7 +2303,7 @@ the mailbox toward one of its receivers is full, as in HDA$^*$
 ([§9.3](09-hash-distributed.md#sec-9-3)), since with more workers than cores
 its outboxes would otherwise grow while the receivers wait for a core.
 
-**The coalescing.** With `IncrementalOptions::coalesce` (the default), a
+**The coalescing.** With `HDLPAOptions::coalesce` (the default), a
 Relax for $v$ sent to a worker is merged into the last Relax for $v$ in the
 same outbox, which keeps the least value with its parent, provided that no
 other message for $v$ was sent to that worker after it; an Invalidate (and a
@@ -2300,7 +2329,7 @@ of the proof, and Theorems 6.26 and 6.27 do not depend on the order of the
 messages of different states. The counter `merged` of `SearchStats` gives the
 messages merged in an episode.
 
-**The audits.** With `IncrementalOptions::audit`, which the builds without
+**The audits.** With `HDLPAOptions::audit`, which the builds without
 `NDEBUG` turn on, every barrier checks (R) state by state against the
 predecessors, the mirrors and $B$, and (Q) outside the frozen states; after
 phase 1 with `Freeze::all` that no state was expanded underconsistent twice
@@ -2338,7 +2367,7 @@ messages to one state in an outbox by the least value (as long as no Invalidate
 to the state lies between them) would keep [Theorem
 6.25](06-bounded-suboptimal.md#thm-6-25), since the record dropped is dominated
 by the one kept; the outboxes coalesce in this way when
-`IncrementalOptions::coalesce` is set, the default (see "The coalescing" above).
+`HDLPAOptions::coalesce` is set, the default (see "The coalescing" above).
 
 ### Repair or restart
 
@@ -2353,7 +2382,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1621-1699`][HDLPAStar.h:1577-1655]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1472-1550`][HDLPAStar.h:1577-1655]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2405,6 +2434,18 @@ workers, $\beta = 1$ raises the geometric mean of the ratio of the expansions
 to those of LPA$^*$ from about 1.8 to about 2.4, and $\gamma = 1$ with the
 predictor by bucket and $\kappa = 2$ do not bring it back; both are thus left
 as options.
+
+The same policy runs `LPAStar` when it is given the `IncrementalOptions`
+(section 6.8). There an aborted repair restarts from an empty table, where
+(R) holds trivially, as in [Corollary 6.29](06-bounded-suboptimal.md#cor-6-29),
+and [Proposition 6.30](06-bounded-suboptimal.md#prop-6-30) holds verbatim,
+with no expansion neglected, since the budget is checked at each expansion.
+The ratios of the expansions of `HDLPAStar` to those of `LPAStar` thus measure
+the parallel search alone when both run with the same options, and the policy
+and the parallel search together when `LPAStar` always repairs; the tool
+`AStarBench --domain lpaworld` gives the first as `--algo lpa-same` (and
+`dstarlite-same` for D$^*$ Lite), with the ties of `--threads` workers, and
+the second as `--algo lpa`.
 
 In the test `hdlpa-thread` we run `HDLPAStar` with 1, 2, 3 and 8 workers on six
 gridworlds whose costs change, 21 episodes each, against A$^*$ from scratch,
@@ -2490,6 +2531,18 @@ the A$^*$ of [Chapter 2](02-best-first.md#ch-2), up to the order among the
 states of equal $f$ and $g$, and the audit checks (Q$'$) in place of (Q). A
 repair also profits, since it no longer expands the states of first key $B +
 k_m$ that the previous episode left in $U$, unless $B$ rises.
+
+The same holds for `LPAStar` with `Ties::deep` (section 6.8). Its key in $U$
+and its test of line 5 are those above, computed by the functions that the
+workers of `HDLPAStar` call, and its inconsistent goals are expanded as by a
+worker; with one worker no state is frozen or put aside, so that phase 1 is
+LPA$^*$ itself, run to quiescence, and phase 2 finds no eligible state. Hence
+the proof above with $p = 1$ is a proof for `LPAStar`: (R) holds after each
+step ([Theorem 6.25](06-bounded-suboptimal.md#thm-6-25), or the proof of
+[Proposition 6.21](06-bounded-suboptimal.md#prop-6-21), which does not use the
+order of the expansions), the search ends ([Theorem
+6.26](06-bounded-suboptimal.md#thm-6-26)), at the exit of line 5 no state is
+eligible, i.e., (Q$'$) holds, and the path returned is a shortest one.
 
 With more than one worker, phase 1 needs one more rule (since the next
 release). When a change raises a state of the path to a goal whose parents of
@@ -2794,9 +2847,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L839-L879
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1094-L1109
-[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1169-L1188
-[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1621-L1699
+[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L960-L975
+[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1035-L1054
+[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1472-L1550
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:195-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L205-L259
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

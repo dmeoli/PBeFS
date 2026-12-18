@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- LPAStar and DStarLite take, as a third argument of the constructor, the
+  IncrementalOptions of HDLPAStar, which move to LPAStar.h with the
+  policy (detail::incremental_reopt) and the key in U and the eligibility
+  of Ties::deep (detail::lpa_queue_key() and lpa_eligible()), which both
+  searches call: before each solve() but the first the search restarts
+  when the policy says so, a repair that expands more than beta times the
+  mean of the searches from scratch is stopped at that expansion and
+  restarted, and Ties::deep orders the overconsistent states as A*; the
+  counters restarts, aborts, aborted_work, heads and head_place are those
+  of HDLPAStar. Without them, or with Policy::repair and Ties::lpa, LPAStar
+  repairs as before. The rules of the workers (freeze and Freeze, window,
+  coalesce, audit) are fields of HDLPAOptions. AStarBench --domain
+  lpaworld runs the two searches with the options of hdlpa as --algo
+  lpa-same and dstarlite-same, which dynamic.sh adds to the competitors;
+  the test lpa checks the expansions of Policy::repair with Ties::lpa
+  equal to those of LPA*, the restarts with Ties::deep within 1.05 times
+  A*, the repairs over budget and D* Lite with a robot that walks
+
 - SearchStats::aborted_work, beyond, heads and head_place, which split the
   work of an episode of HDLPAStar: the expansions of the repair stopped by
   its budget (0 if none), those whose first key, when expanded, exceeds

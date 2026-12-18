@@ -6,20 +6,22 @@
 #   Usage:  dynamic.sh <AStarBench> <out.csv> [<maps dir>]                    #
 #                                                                             #
 #   Runs --domain lpaworld of AStarBench with each competitor, A* and HDA*    #
-#   from scratch, LPA*, D* Lite and HD-LPA* (HD-D* Lite with the robot), on   #
-#   the worlds below, and appends the line of every episode to <out.csv>,     #
-#   each prefixed by the world, the protocol and the changes: (i) the         #
-#   gridworlds of figures 8 and 9 of Koenig, Likhachev and Furcy (AIJ 2004,   #
-#   51 x 51, 0.6 percent of the arcs redrawn, or 8 cells blocked and 8 freed  #
-#   in a world of 20 percent of them blocked); (ii) random geometric digraphs #
-#   (--rgraph); (iii) the maps of <maps dir> (fetch_movingai.sh), scaled by   #
-#   SCALE; on (ii) and (iii), K changes per episode near the path or far      #
-#   from it (--where near:R and far:R), with the start fixed (protocol of     #
-#   LPA*) and with the robot that walks (protocol of D* Lite). Every episode  #
-#   is checked against A* from scratch (a cost that differs stops the run).   #
-#   Only counts are compared (dynamic_tables.py), never times. THREADS,       #
-#   EPISODES, IDS, K, R, SCALE, MAPS and RUNTIME override the defaults; each  #
-#   run is wrapped in the command of $WRAP (e.g. numactl and timeout).        #
+#   from scratch, LPA*, D* Lite and HD-LPA* (HD-D* Lite with the robot), and  #
+#   LPA* (D* Lite) with the policy and the ties of HD-LPA* for each number of #
+#   workers (lpa-same, dstarlite-same), on the worlds below, and appends the  #
+#   line of every episode to <out.csv>, each prefixed by the world, the       #
+#   protocol and the changes: (i) the gridworlds of figures 8 and 9 of        #
+#   Koenig, Likhachev and Furcy (AIJ 2004, 51 x 51, 0.6 percent of the arcs   #
+#   redrawn, or 8 cells blocked and 8 freed in a world of 20 percent of them  #
+#   blocked); (ii) random geometric digraphs (--rgraph); (iii) the maps of    #
+#   <maps dir> (fetch_movingai.sh), scaled by SCALE; on (ii) and (iii), K     #
+#   changes per episode near the path or far from it (--where near:R and      #
+#   far:R), with the start fixed (protocol of LPA*) and with the robot that   #
+#   walks (protocol of D* Lite). Every episode is checked against A* from     #
+#   scratch (a cost that differs stops the run). Only counts are compared     #
+#   (dynamic_tables.py), never times. THREADS, EPISODES, IDS, K, R, SCALE,    #
+#   MAPS and RUNTIME override the defaults; each run is wrapped in the        #
+#   command of $WRAP (e.g. numactl and timeout).                              #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -50,9 +52,9 @@ competitors() {   # competitors <world> <protocol> <changes> <options...>
     local w=$1 p=$2 c=$3
     shift 3
     if [ "$p" = robot ]; then
-        seq="astar dstarlite" par="hda hddstarlite"
+        seq="astar dstarlite" par="hda hddstarlite dstarlite-same"
     else
-        seq="astar lpa dstarlite" par="hda hdlpa"
+        seq="astar lpa dstarlite" par="hda hdlpa lpa-same"
     fi
     for a in $seq; do run "$w" "$p" "$c" "$@" --algo $a --threads 1; done
     for t in $threads; do

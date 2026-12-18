@@ -753,6 +753,124 @@ static void check_unbatched_grid( std::uint64_t seed )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// LPA* and D* Lite with the choice between repair and restart and the ties
+// of HD-LPA* [see IncrementalOptions], on gridworlds whose costs change,
+// every episode against A* from scratch: with Policy::repair and Ties::lpa
+// the expansions of each episode equal to those of LPA* without options;
+// with Policy::restart and Ties::deep (and the queue LPABuckets) every
+// episode after the first a restart that expands at most 1.05 times the
+// states of A*, which breaks its ties toward the larger g; with a budget
+// too small for any repair every repair stopped and restarted, the
+// expansions of the repair in aborted_work; the default policy (adaptive,
+// beta 2) with both ties; the heads of the changes counted; D* Lite with a
+// robot that walks, restarted at each step or whenever the budget stops a
+// repair
+
+static void check_lpa_policy( void )
+{
+ using G = ObsGraph;
+ using I = IncrementalOptions;
+ const auto opts = []( I::Policy p , I::Ties t , double beta ) {
+  I o;
+  o.policy = p;
+  o.ties = t;
+  o.beta = beta;
+  o.rho = beta < 1 ? 1e9 : o.rho;
+  return( o );
+  };
+ int bad = 0 , same = 0;
+ std::uint64_t ax = 0 , rx = 0 , restarts = 0 , aborts = 0 , heads = 0 ,
+               episodes = 0;
+ for( int world = 0 ; world < 6 ; ++world ) {
+  std::mt19937_64 rng( 300 + std::uint64_t( world ) );
+  auto g = G::gridworld( world < 3 ? 21 : 31 , world % 2 ? 0.2 : 0 , rng );
+  LPAStar< G > l0( g );
+  LPAStar< G > l1( g , {} , opts( I::Policy::repair , I::Ties::lpa , 2 ) );
+  LPAStar< G , LPABuckets > l2( g , {} , opts( I::Policy::restart ,
+                                                I::Ties::deep , 2 ) );
+  LPAStar< G > l3( g , {} , opts( I::Policy::adaptive , I::Ties::deep ,
+                                  0.01 ) );
+  LPAStar< G > l4( g , {} , opts( I::Policy::adaptive , I::Ties::lpa , 2 ) );
+  LPAStar< G > l5( g , {} , opts( I::Policy::adaptive , I::Ties::deep , 2 ) );
+  EventLog< G > log( g );
+  for( int e = 0 ; e <= 20 ; ++e ) {
+   if( e > 0 ) {
+    g.perturb( 0.02 , world % 2 ? 4 : 0 , rng );
+    log.drain_events( [ & ]( const auto & x ) {
+     if constexpr( requires { x.from; } ) {
+      for( auto * l : { & l0 , & l1 , & l3 , & l4 , & l5 } )
+       l->edge_changed( x.u , x.v , x.from , x.to );
+      l2.edge_changed( x.u , x.v , x.from , x.to );
+      }
+     } );
+    }
+   const auto x0 = l0.solve() , x1 = l1.solve() , x2 = l2.solve() ,
+              x3 = l3.solve() , x4 = l4.solve() , x5 = l5.solve();
+   for( const auto * x : { & x0 , & x1 , & x2 , & x3 , & x4 , & x5 } )
+    bad += ! same_as_astar( g , *x ) ||
+           ( ( x->stats.aborts == 0 ) != ( x->stats.aborted_work == 0 ) ) ||
+           ( x->stats.aborted_work > x->stats.expanded ) ||
+           ( x->stats.head_place < 0 ) || ( x->stats.head_place > 7 );
+   same += x0.stats.expanded == x1.stats.expanded;
+   bad += ( x0.stats.restarts != 0 ) || ( x1.stats.restarts != 0 );
+   if( e > 0 ) {
+    ax += astar( g ).stats.expanded;
+    rx += x2.stats.expanded;
+    restarts += x2.stats.restarts;
+    bad += x2.stats.aborts != 0;
+    aborts += x3.stats.aborts;
+    bad += x3.stats.aborts != x3.stats.restarts;
+    heads += x0.stats.heads;
+    ++episodes;
+    }
+   }
+  }
+ check( bad == 0 , "LPA* with the policies and the ties of HD-LPA*, 756 "
+                   "episodes against A*" );
+ check( same == 126 , "LPA* with Policy::repair and Ties::lpa expands as "
+                      "LPA*, " + std::to_string( same ) + " of 126 episodes" );
+ check( ( restarts == episodes ) && ( 100 * rx <= 105 * ax ) ,
+        "LPA* restarts with Ties::deep: " + std::to_string( rx ) +
+        " expansions, A* " + std::to_string( ax ) );
+ check( ( aborts > 0 ) && ( heads > 0 ) , "LPA* repairs over budget "
+        "restarted (" + std::to_string( aborts ) + " of " +
+        std::to_string( episodes ) + "), " + std::to_string( heads ) +
+        " heads" );
+
+ // D* Lite, restarted at each step or by the budget, with the deep ties
+ int dbad = 0 , steps = 0;
+ for( int world = 0 ; world < 4 ; ++world )
+  for( const auto pol : { I::Policy::restart , I::Policy::adaptive } ) {
+   std::mt19937_64 rng( 77 + std::uint64_t( world ) );
+   auto g = G::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
+   const auto goal = g.goals().front();
+   DStarLite< G > d( g , goal , g.initial_state() , {} ,
+                     opts( pol , I::Ties::deep ,
+                           pol == I::Policy::adaptive ? 0.01 : 2 ) );
+   EventLog< G > log( g );
+   for( int step = 0 ; step < 25 ; ++step ) {
+    const auto x = d.solve();
+    RobotDomain< G > r( g , goal , d.robot() );
+    const auto a = astar( r );
+    ++steps;
+    if( ( a.solved() != x.solved() ) ||
+        ( a.solved() && ( a.cost != x.cost ) ) ) {
+     ++dbad;
+     break;
+     }
+    if( ! x.solved() || ( x.path.size() < 2 ) )
+     break;
+    d.move_to( x.path[ 1 ] );
+    g.perturb( 0.01 , world % 2 ? 4 : 0 , rng );
+    d.take_events( log );
+    }
+   }
+ check( dbad == 0 , "D* Lite restarted at each step or over budget, deep "
+                    "ties, " + std::to_string( steps ) + " steps of a robot "
+                    "against A*" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void test_lpa( const std::string & )
 {
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
@@ -775,6 +893,7 @@ void test_lpa( const std::string & )
  check_lpa_paper( true );
  check_lpa_digraphs();
  check_dstar_lite();
+ check_lpa_policy();
  check_observers();
  check_rebuilt( 3 );
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
@@ -1129,7 +1248,7 @@ void test_hdlpa( const std::string & )
 {
  using G = ObsGraph;
  using P = IncrementalOptions::Policy;
- using F = IncrementalOptions::Freeze;
+ using F = HDLPAOptions::Freeze;
  const std::string rt = ", " + executor_name< Executor >();
  for( unsigned p : { 1u , 3u } )
   check_interleaved< Executor >( p );

@@ -8,8 +8,11 @@
  * repairing the g values of the previous search instead of searching again;
  * for the class template DStarLite, the D* Lite of Koenig and Likhachev
  * (AAAI 2002), which is LPAStar on the reversed Domain with a target that
- * moves; for the class template RobotDomain, that reversed Domain; and
- * for the queues of their keys, LPAHeap and LPABuckets.
+ * moves; for the class template RobotDomain, that reversed Domain; for
+ * the queues of their keys, LPAHeap and LPABuckets; and for
+ * IncrementalOptions, the choice between the repair and a restart of an
+ * incremental search and the order of its overconsistent states, which
+ * HDLPAStar takes too [see HDLPAStar.h].
  *
  * Every state \f$ s \f$ has the value \f$ g( s ) \f$ and the one-step
  * lookahead \f$ \mathrm{rhs}( s ) = \min_{ s' \in \mathrm{pred}( s ) }
@@ -98,6 +101,8 @@
 /*--------------------------------------------------------------------------*/
 
 #include <algorithm>
+
+#include <cmath>
 
 #include <cstdint>
 
@@ -224,6 +229,213 @@ template< class Cost >
  else
   return( false );
  }
+
+/*--------------------------------------------------------------------------*/
+/*------------------------ CLASS IncrementalOptions ------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the choice between repairing a search and restarting it, and the order
+/// of the overconsistent states
+/** With the policy adaptive an episode restarts when the changes that
+ * matter (the decreases that lower an rhs and the increases of a parent edge)
+ * are more than rho times \f$ \hat S \f$, the mean of the expansions of the
+ * restarts, or when the expansions that the repair is predicted to cost exceed
+ * gamma times \f$ \hat S \f$ (\f$ \infty \f$, the default, turns the
+ * prediction off); a repair that expands more than beta times \f$ \hat S \f$
+ * is stopped and restarted, so that with \f$ \hat S \f$ exact an episode
+ * costs \f$ R \f$ expansions if \f$ R \leq \beta S \f$ and
+ * \f$ ( 1 + \beta ) S \f$ otherwise, \f$ R \f$ the repair and \f$ S \f$
+ * the restart, i.e., at most
+ * \f$ ( 1 + \beta ) \max( 1 , 1 / \beta ) \min( R , S ) \f$ (3 with
+ * beta = 2, the default, and with beta = 1 the deterministic bound 2 of ski
+ * rental). The prediction sums over the heads of the changes an estimate
+ * learned from the past repairs, by the place of the head between the start
+ * and the goal in 8 buckets: with Predictor::bucket one estimate per bucket
+ * and per direction of the change, fitted to the expansions of each repair by
+ * a normalized least-mean-squares step (and, after a repair stopped by the
+ * budget, raised toward its expansions if below them); with
+ * Predictor::uniform, the default, the same mean per head to all the buckets
+ * touched. A repair is also stopped in phase 1 when its underconsistent
+ * expansions exceed kappa times the prediction and its expansions so far,
+ * counted with them, exceed \f$ \hat S \f$, since each underconsistent
+ * expansion is usually followed by an overconsistent one in phase 2
+ * (\f$ \infty \f$ by default, never). The means weigh the last value by
+ * mean_weight. The policies repair and restart
+ * always do that. The choice is made by a recompute policy of ADS [see
+ * ADS::ReoptPolicy], whose events are the changes that matter, whose work of
+ * a computation from scratch is \f$ \hat S \f$ and which records the
+ * expansions of each restart. ties is the order of the overconsistent
+ * states with integer costs: with Ties::deep, among those of
+ * equal first key the one of largest g comes first, after the
+ * underconsistent ones, and an overconsistent state is eligible only if its
+ * first key is below that of \f$ t^* \f$, so that a search from scratch
+ * expands as A* with its ties broken toward the larger g, leaving in U the
+ * states of first key equal to the cost found (the underconsistent ones keep
+ * the order and the rule of LPA*); Ties::lpa is the order of LPA* for
+ * all; Ties::automatic, the default, is Ties::deep with 4 workers or more
+ * and Ties::lpa with fewer, chosen when the search is built. The options are
+ * those of HDLPAStar [see HDLPAStar.h] and of LPAStar, which has one worker
+ * and reads policy, rho, beta, mean_weight and ties only (the prediction
+ * needs the heads that the workers of HDLPAStar count). */
+
+//! [bounded-suboptimal-sig-incremental]
+struct IncrementalOptions {
+
+ /// the choice of an episode
+ enum class Policy {
+  adaptive ,                                     ///< by the prediction
+  repair ,                                       ///< always repair
+  restart                                        ///< always restart
+  };
+
+ /// the order of the overconsistent states among those of equal first key
+ enum class Ties {
+  lpa ,                                          ///< least g first, as LPA*
+  deep ,                                         ///< largest g first, as A*
+  automatic                                      ///< deep from 4 workers
+  };
+
+ /// the estimate of the expansions per head of a change
+ enum class Predictor {
+  uniform ,                                      ///< one mean for all
+  bucket                                         ///< one per bucket
+  };
+
+ Policy policy = Policy::adaptive;               ///< the choice
+ Ties ties = Ties::automatic;                    ///< of equal first key
+ Predictor predictor = Predictor::uniform;       ///< of the repair
+ double rho = 0.5;                               ///< the bound on changes
+ double gamma = HUGE_VAL;                        ///< on the predicted work
+ double beta = 2;                                ///< on the repair
+ double kappa = HUGE_VAL;                        ///< on its phase 1
+ double mean_weight = 0.5;                       ///< of the last value
+
+ };  // end( struct( IncrementalOptions ) )
+//! [bounded-suboptimal-sig-incremental]
+
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the choice of an episode of LPAStar and HDLPAStar as a recompute policy
+ /// of ADS [see ADS::ReoptPolicy and IncrementalOptions]: the events are
+ /// the changes that matter, the work of a scratch is the mean of the
+ /// expansions of the restarts, predicted the expansions that the repair is
+ /// predicted to cost, and record() of a restart updates that mean
+ struct incremental_reopt {
+  using P = IncrementalOptions::Policy;
+  P policy;                                     ///< the choice
+  double rho , gamma , beta , kappa , weight;   ///< of the options
+  double mean = 0;                              ///< of the restarts
+  double predicted = 0;                         ///< of the repair
+
+  explicit incremental_reopt( const IncrementalOptions & o )
+   : policy( o.policy ) , rho( o.rho ) , gamma( o.gamma ) , beta( o.beta ) ,
+     kappa( o.kappa ) , weight( o.mean_weight ) {}
+
+  /// whether to restart
+  [[nodiscard]] bool scratch( const ADS::ReoptStats & s ) const {
+   if( policy == P::restart )
+    return( true );
+   if( ( policy == P::repair ) || ( s.lastScratch <= 0 ) )
+    return( false );
+   if( double( s.events ) > rho * s.lastScratch )
+    return( true );
+   return( predicted > gamma * s.lastScratch );
+   }
+
+  /// whether to stop a repair that expanded w states
+  [[nodiscard]] bool abandon( const ADS::ReoptStats & s , double w ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) &&
+           ( w > beta * s.lastScratch ) );
+   }
+
+  /// the expansions of a repair before abandon() stops it, \f$ \infty \f$
+  /// if none stops it
+  [[nodiscard]] double allowance( const ADS::ReoptStats & s ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) ?
+           beta * s.lastScratch : HUGE_VAL );
+   }
+
+  /// whether to stop in phase 1 a repair that expanded w states, u of them
+  /// underconsistent
+  [[nodiscard]] bool abandon_early( const ADS::ReoptStats & s , double w ,
+                                    double u ) const {
+   return( ( policy == P::adaptive ) && ( s.lastScratch > 0 ) &&
+           ( predicted > 0 ) && ( u > kappa * predicted ) &&
+           ( w + u > s.lastScratch ) );
+   }
+
+  /// the mean of the restarts, after one of w expansions
+  void record( int outcome , double w ) {
+   if( outcome == ADS::Reopt::SCRATCH )
+    mean = mean > 0 ? ( 1 - weight ) * mean + weight * w : w;
+   }
+  };
+
+ static_assert( ADS::ReoptPolicy< incremental_reopt > );
+
+ /// the statistics of the choice of an episode: up increases of a parent
+ /// edge and down decreases that lower an rhs, mean the mean of the
+ /// expansions of the restarts
+ inline ADS::ReoptStats reopt_stats( std::uint64_t up , std::uint64_t down ,
+                                     double mean ) {
+  ADS::ReoptStats s;
+  s.events = std::size_t( up + down );
+  s.effects = ( up > 0 ? ADS::mod::effect::up : 0u ) |
+              ( down > 0 ? ADS::mod::effect::down : 0u );
+  s.byEffect = { 0 , 0 , std::size_t( up ) , std::size_t( down ) };
+  s.lastScratch = mean;
+  return( s );
+  }
+
+ /// whether the ties t of a search of p workers are Ties::deep, which needs
+ /// integer costs [see IncrementalOptions]
+ template< class Cost >
+ [[nodiscard]] constexpr bool lpa_deep_ties( IncrementalOptions::Ties t ,
+                                             unsigned p ) noexcept {
+  return( std::is_integral_v< Cost > &&
+          ( ( t == IncrementalOptions::Ties::deep ) ||
+            ( ( t == IncrementalOptions::Ties::automatic ) && ( p >= 4 ) ) ) );
+  }
+
+ /// the key in U of a state of key k: k, that of LPA*, or with the ties deep
+ /// and an overconsistent state (over) the second key made
+ /// \f$ m + 2 h + 1 \f$, h given by heur(), above the second keys
+ /// \f$ m \leq k_1 - k_m \f$ of the underconsistent states of equal first
+ /// key and decreasing with g among the overconsistent ones
+ template< class Cost , class H >
+ [[nodiscard]] LPAKey< Cost > lpa_queue_key( const LPAKey< Cost > & k ,
+                                             bool deep , bool over ,
+                                             H && heur ) {
+  if( ! deep || ! over || ( k.k2 == infinite_cost< Cost >() ) )
+   return( k );
+  return( LPAKey< Cost >{ k.k1 , Cost( k.k2 + 2 * heur() + 1 ) } );
+  }
+
+ /// whether a state of key k is eligible below the key kt of t*: an
+ /// overconsistent state (over) with the ties deep if its first key is
+ /// below, the others by lpa_below() with the tolerance tol
+ template< class Cost >
+ [[nodiscard]] bool lpa_eligible( const LPAKey< Cost > & k ,
+                                  const LPAKey< Cost > & kt , bool deep ,
+                                  bool over , double tol ) noexcept {
+  if( deep && over )
+   return( k.k1 < kt.k1 );
+  return( lpa_below( k , kt , tol ) );
+  }
+
+ /// the bucket of a head of a change of value m (its least of g and rhs)
+ /// between the start and B, in 8 parts
+ template< class Cost >
+ [[nodiscard]] std::size_t lpa_head_bucket( Cost m , Cost b ) noexcept {
+  if( ( b == infinite_cost< Cost >() ) || ( m == infinite_cost< Cost >() ) ||
+      ! ( b > Cost( 0 ) ) )
+   return( 7 );
+  return( std::min( std::size_t( 7 ) ,
+                    std::size_t( 8.0 * double( m ) / double( b ) ) ) );
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS LPAHeap ------------------------------*/
@@ -480,8 +692,20 @@ class RobotDomain {
  * are those of its solve() and of the changes told before it, but stored,
  * which counts all the states created; reexpanded and under count the
  * underconsistent expansions (line 13), rescans the calls of
- * UPDATEVERTEX, delta the states whose g differs from the one before. Queue
- * is LPAHeap (the default) or, for integer costs, LPABuckets. The costs
+ * UPDATEVERTEX, delta the states whose g differs from the one before. The
+ * IncrementalOptions, if given, choose between the repair and a restart
+ * [see restart()] before each solve() but the first, from the changes that
+ * matter (the decreases that lower an rhs, the increases of the edge of a
+ * parent and the calls of update()) and the mean of the expansions of the
+ * searches from scratch, stop a repair that expands more than beta times
+ * that mean (checked at each expansion) and restart it, and give the order
+ * of the overconsistent states; without them, or with Policy::repair and
+ * Ties::lpa, solve() always repairs, in the order of LPA*. Then restarts
+ * is 1 if the policy restarted the search, aborts 1 if it stopped a repair,
+ * aborted_work the expansions of that repair, and heads and head_place the
+ * changes that matter and the mean of the buckets of their heads [see
+ * SearchStats]. Queue is LPAHeap (the default) or, for integer costs,
+ * LPABuckets. The costs
  * of the edges must be positive, and with real costs the keys of line 5
  * are compared by lpa_below(). The constructor throws
  * std::invalid_argument if the options give a weight other than 1.
@@ -507,13 +731,23 @@ class LPAStar {
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
- /// constructor, taking the Domain (which must outlive the LPAStar)
+ /// constructor, taking the Domain (which must outlive the LPAStar): each
+ /// solve() repairs the search, in the order of LPA*
 
  explicit LPAStar( const D & domain , const SearchOptions & options = {} )
+  : LPAStar( domain , options , repairing() ) {}
+
+ /// constructor, taking the Domain (which must outlive the LPAStar) and the
+ /// choice between repair and restart [see IncrementalOptions]
+
+ LPAStar( const D & domain , const SearchOptions & options ,
+          const IncrementalOptions & incremental )
   : f_domain( domain ) , f_options( options ) ,
     f_table( options.expected_nodes
              ? NodeTable< LNode >::slots_for( options.expected_nodes )
-             : 1024 ) {
+             : 1024 ) ,
+    f_reopt( incremental ) ,
+    f_deep( detail::lpa_deep_ties< Cost >( incremental.ties , 1u ) ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "LPAStar: no weight" ) );
   const State s0 = domain.initial_state();
@@ -550,7 +784,28 @@ class LPAStar {
    }
   if( f_rebuilt )
    restart();
-  compute();
+  const ADS::ReoptStats rs = detail::reopt_stats( f_up , f_down ,
+                                                  f_reopt.mean );
+  f_st.heads = f_up + f_down;
+  if( f_st.heads > 0 )
+   f_st.head_place = double( f_place ) / double( f_st.heads );
+  f_up = f_down = f_place = 0;
+  if( ! f_fresh && f_reopt.scratch( rs ) ) {
+   restart();
+   f_st.restarts = 1;
+   }
+  if( ! f_fresh && ! compute( & rs ) ) {        // stopped by the budget
+   f_st.aborted_work = f_st.expanded;
+   f_st.aborts = f_st.restarts = 1;
+   restart();
+   }
+  if( f_fresh ) {                              // from scratch
+   const std::uint64_t e0 = f_st.expanded;
+   static_cast< void >( compute( nullptr ) );
+   f_fresh = false;
+   if( ! f_limit_hit )
+    f_reopt.record( ADS::Reopt::SCRATCH , double( f_st.expanded - e0 ) );
+   }
   if( f_limit_hit )
    sol.status = f_limit;
   else
@@ -605,12 +860,15 @@ class LPAStar {
     vn->rhs = x;
     vn->parent = un;
     enqueue( vn );
+    count_head( vn , f_down );
     }
    return;
    }
   LNode * vn = cur( f_table.find( v , f_domain.hash( v ) ) );
-  if( vn && un && ( vn->parent == un ) )
+  if( vn && un && ( vn->parent == un ) ) {
    update_vertex( vn );
+   count_head( vn , f_up );
+   }
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -633,7 +891,9 @@ class LPAStar {
  /// old cost: UPDATEVERTEX( v ), v being created if it is new
 
  void update( const State & v ) {
-  update_vertex( node( v , Cost( f_domain.heuristic( v ) ) ) );
+  LNode * n = node( v , Cost( f_domain.heuristic( v ) ) );
+  update_vertex( n );
+  count_head( n , f_up );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -666,6 +926,8 @@ class LPAStar {
 
  void restart( void ) {
   f_rebuilt = false;
+  f_fresh = true;
+  f_up = f_down = f_place = 0;
   ++f_gen;
   ++f_hv;
   f_u.clear();
@@ -727,6 +989,14 @@ class LPAStar {
 
  using Key = LPAKey< Cost >;
 
+ // the options that always repair, in the order of LPA*
+ static IncrementalOptions repairing( void ) {
+  IncrementalOptions o;
+  o.policy = IncrementalOptions::Policy::repair;
+  o.ties = IncrementalOptions::Ties::lpa;
+  return( o );
+  }
+
  // calls f on the observer while a solve() runs
  template< class F >
  void observe( F && f ) {
@@ -770,6 +1040,21 @@ class LPAStar {
   if( m == infinite_cost< Cost >() )
    return( Key{ m , m } );
   return( Key{ add_cost( Cost( m + heur( n ) ) , f_km ) , m } );
+  }
+
+ // the key of n in U, of key k [see detail::lpa_queue_key()]
+ Key qkey( LNode * n , const Key & k ) {
+  return( detail::lpa_queue_key( k , f_deep , n->g > n->rhs ,
+                                 [ & ] { return( heur( n ) ); } ) );
+  }
+
+ // the head n of a change that matters, counted in c, its bucket between
+ // the start and B summed [see detail::lpa_head_bucket()]
+ void count_head( const LNode * n , std::uint64_t & c ) {
+  ++c;
+  f_place += detail::lpa_head_bucket( std::min( n->g , n->rhs ) ,
+                                      f_mu.empty() ? infinite_cost< Cost >()
+                                                   : f_mu.top().key );
   }
 
  // the node of s, created with g = rhs = ∞ and the heuristic h
@@ -830,7 +1115,7 @@ class LPAStar {
  void enqueue( LNode * n ) {
   const bool inc = n->g != n->rhs;
   if( inc ) {
-   const Key k = key( n );
+   const Key k = qkey( n , key( n ) );
    if( ! n->inq || ! ( k == n->q ) ) {
     f_u.push( n , k );
     n->q = k;
@@ -880,10 +1165,11 @@ class LPAStar {
     continue;
     }
    k = key( n );
-   if( n->q < k ) {
+   const Key q = qkey( n , k );
+   if( n->q < q ) {
     f_u.pop();
-    f_u.push( n , k );
-    n->q = k;
+    f_u.push( n , q );
+    n->q = q;
     continue;
     }
    return( n );
@@ -891,20 +1177,24 @@ class LPAStar {
   return( nullptr );
   }
 
- // COMPUTESHORTESTPATH [see lines 4 to 15]
- void compute( void ) {
+ // COMPUTESHORTESTPATH [see lines 4 to 15], with the eligibility of the
+ // ties [see detail::lpa_eligible()]; false if the budget of a repair of
+ // the statistics rs (nullptr for none) stopped it
+ bool compute( const ADS::ReoptStats * rs ) {
+  const std::uint64_t e0 = f_st.expanded;
   for( ; ; ) {
    const Cost b = f_mu.empty() ? infinite_cost< Cost >() : f_mu.top().key;
    const Key kt{ add_cost( b , f_km ) , b };
    Key k;
    LNode * u = top( k );
-   if( u && lpa_below( k , kt , f_options.cost_tolerance ) )
+   if( u && detail::lpa_eligible( k , kt , f_deep , u->g > u->rhs ,
+                                  f_options.cost_tolerance ) )
     f_u.pop();
    else
     if( ! f_gu.empty() && ( f_gu.top().key <= b ) )
      u = v_goals[ std::size_t( f_gu.top().id ) ];
     else
-     return;
+     return( true );
    u->inq = false;
    if( u->goal )
     erase_heap_key( f_gu , u->gid );
@@ -954,8 +1244,10 @@ class LPAStar {
    if( f_budget->exhausted( f_pool.size() ) ) {
     f_limit_hit = true;
     f_limit = f_budget->status();
-    return;
+    return( true );
     }
+   if( rs && f_reopt.abandon( *rs , double( f_st.expanded - e0 ) ) )
+    return( false );
    }
   }
 
@@ -979,6 +1271,12 @@ class LPAStar {
  bool f_rebuilt = false;                             ///< restart() to do
  bool f_limit_hit = false;                           ///< the limit is hit
  Status f_limit = Status::node_limit;                ///< which one
+ detail::incremental_reopt f_reopt;                  ///< repair or restart
+ bool f_deep = false;                                ///< Ties::deep in use
+ bool f_fresh = true;                                ///< from scratch next
+ std::uint64_t f_up = 0;                             ///< increases of a parent
+ std::uint64_t f_down = 0;                           ///< decreases that lower
+ std::uint64_t f_place = 0;                          ///< buckets of the heads
  std::optional< detail::SearchBudget > f_budget;     ///< the limits
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
@@ -1018,6 +1316,14 @@ class DStarLite {
  DStarLite( D & d , const State & goal , const State & robot ,
             const SearchOptions & options = {} )
   : f_r( d , goal , robot ) , f_lpa( f_r , options ) {}
+
+ /// constructor, taking also the choice between repair and restart [see
+ /// LPAStar]
+
+ DStarLite( D & d , const State & goal , const State & robot ,
+            const SearchOptions & options ,
+            const IncrementalOptions & incremental )
+  : f_r( d , goal , robot ) , f_lpa( f_r , options , incremental ) {}
 
  /// sets the observer of the searches, which must outlive them
 

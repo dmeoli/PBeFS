@@ -391,7 +391,6 @@ using PBeFS_di_unipi_it::HDAStarMPI;
 using PBeFS_di_unipi_it::HDDStarLite;
 using PBeFS_di_unipi_it::HDLPAOptions;
 using PBeFS_di_unipi_it::HDLPAStar;
-using PBeFS_di_unipi_it::IncrementalOptions;
 using PBeFS_di_unipi_it::LPADefaultQueue;
 
 // astar/HPAStar.h
@@ -419,6 +418,7 @@ using PBeFS_di_unipi_it::lama_phases;
 
 // astar/LPAStar.h
 using PBeFS_di_unipi_it::DStarLite;
+using PBeFS_di_unipi_it::IncrementalOptions;
 using PBeFS_di_unipi_it::LPABuckets;
 using PBeFS_di_unipi_it::LPAHeap;
 using PBeFS_di_unipi_it::LPAKey;

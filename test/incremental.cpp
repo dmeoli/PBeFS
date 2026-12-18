@@ -1116,7 +1116,9 @@ static void check_unbatched_hd( Executor & ex , const std::string & rt )
 // phase 1, the three policies, batches of 1 and 64, with and without the
 // window on the least key; with Freeze::all no
 // state expanded underconsistent twice in an episode (theorem 3), with
-// one worker the expansions of LPA* within a tenth; the episode of the
+// one worker the expansions of LPA* within a tenth and none of a first key
+// above B + k_m at the end of the episode, the expansions of a repair
+// stopped by its budget counted only with its restart; the episode of the
 // count to infinity of the design, which ends; HD-D* Lite with a robot
 // that walks, and the restarts when a repair goes over its budget; both
 // attached to a grid whose cells change one at a time; the restarts with
@@ -1139,7 +1141,7 @@ void test_hdlpa( const std::string & )
      continue;
     int bad = 0;
     std::uint32_t raises = 0;
-    std::uint64_t hx = 0 , lx = 0 , restarts = 0;
+    std::uint64_t hx = 0 , lx = 0 , restarts = 0 , beyond = 0;
     for( int world = 0 ; world < 6 ; ++world ) {
      std::mt19937_64 rng( 300 + std::uint64_t( world ) );
      auto g = G::gridworld( world < 3 ? 21 : 31 , world % 2 ? 0.2 : 0 ,
@@ -1170,6 +1172,9 @@ void test_hdlpa( const std::string & )
       const auto x = h.solve();
       const auto y = l.solve();
       bad += ! same_as_astar( g , x );
+      bad += ( ( x.stats.aborts == 0 ) != ( x.stats.aborted_work == 0 ) ) ||
+             ( x.stats.aborted_work > x.stats.expanded );
+      beyond += x.stats.beyond;
       raises = std::max( raises , h.max_raises() );
       if( e > 0 ) {
        hx += x.stats.expanded;
@@ -1190,6 +1195,9 @@ void test_hdlpa( const std::string & )
     if( ( p == 1 ) && ( pol == P::repair ) )
      check( 10 * hx <= 11 * lx , "HD-LPA* one worker: " + std::to_string( hx )
             + " expansions, LPA* " + std::to_string( lx ) + t );
+    if( p == 1 )
+     check( beyond == 0 , "HD-LPA* one worker: no expansion of a first key "
+            "above B + k_m at the end of its episode" + t );
     }
   }
 
@@ -1373,16 +1381,25 @@ void test_hdlpa( const std::string & )
   h.set_executor( ex4 );
   EventLog< G > log( g );
   int bad = ! same_as_astar( g , h.solve() );
-  std::uint64_t restarts = 0;
+  std::uint64_t restarts = 0 , aborted = 0 , heads = 0;
   for( int e = 0 ; e < 20 ; ++e ) {
    g.perturb( 0.05 , 0 , rng );
    h.take_events( log );
    const auto x = h.solve();
    bad += ! same_as_astar( g , x );
    restarts += x.stats.restarts;
+   aborted += x.stats.aborted_work;
+   heads += x.stats.heads;
+   bad += ( ( x.stats.aborts == 0 ) != ( x.stats.aborted_work == 0 ) ) ||
+          ( x.stats.aborted_work > x.stats.expanded ) ||
+          ( x.stats.head_place < 0 ) || ( x.stats.head_place > 7 ) ||
+          ( ( x.stats.heads == 0 ) && ( x.stats.head_place != 0 ) );
    }
-  check( ( bad == 0 ) && ( restarts > 0 ) , "HD-LPA* repairs over budget "
-         "restarted (" + std::to_string( restarts ) + " of 20), p 4" + rt );
+  check( ( bad == 0 ) && ( restarts > 0 ) && ( aborted > 0 ) &&
+         ( heads > 0 ) , "HD-LPA* repairs over budget restarted (" +
+         std::to_string( restarts ) + " of 20, " + std::to_string( aborted ) +
+         " expansions of the repairs stopped, " + std::to_string( heads ) +
+         " heads), p 4" + rt );
   }
 
  // attached to an observable gridworld and a random geometric digraph,

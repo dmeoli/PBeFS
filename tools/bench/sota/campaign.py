@@ -464,7 +464,8 @@ LPA_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,'
                'policy,freeze,episode,status,cost,expanded,reexpanded,under,'
                'generated,sent,messages,relaxes,invalidates,wakes,rescans,'
                'remote_reads,phases,restarts,delta,stored,waits,seconds,'
-               'merged,critical,astar_cost,ok,aborted').split(',')
+               'merged,critical,astar_cost,ok,aborted,aborted_work,beyond,'
+               'heads,head_place').split(',')
 
 
 def p_lpaworld(text):

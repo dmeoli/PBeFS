@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchStats::aborted_work, beyond, heads and head_place, which split the
+  work of an episode of HDLPAStar: the expansions of the repair stopped by
+  its budget (0 if none), those whose first key, when expanded, exceeds
+  B + k_m with the B of the end of the episode (0 with one worker), the
+  changes that matter and the mean of the buckets of their heads between
+  the start (0) and the goal (7); no expansion changes. AStarBench --domain
+  lpaworld prints them after the column aborted, and the test hdlpa checks
+  that beyond is 0 with one worker and that aborted_work is 0 exactly when
+  aborts is
+
 - diversify() (CostPartitioning.h), the diverse orders of the saturated
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state

@@ -2001,7 +2001,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1073-1088`][HDLPAStar.h:1055-1070]).
+state is then frozen ([`HDLPAStar.h:1094-1109`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2065,9 +2065,19 @@ loads of a $g$ of another worker that they make, and `phases` the phases run,
 while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
 restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
-changed. The table of each worker is a concurrent hash table that the others
-read while its owner inserts. A restart empties it in $O(1)$ by epochs, and the
-nodes of the old table are kept in a list of free nodes for the new one.
+changed. Since the next release three more counters split the work of an
+episode: `aborted_work` gives the expansions of the repair that the budget
+stopped (0 if none), so that the episode costs these and those of its
+restart; `beyond` the expansions whose first key, when expanded, exceeds $B
++ k_m$ with the value of $B$ at the end of the episode, i.e., the work of a
+worker that expands while $B$ is still infinite or above its final value
+(with one worker it is 0, since LPA$^*$ expands its states in nondecreasing
+order of their keys); and `heads` and `head_place` give the changes that
+matter (below) and the mean of the buckets of their heads, from 0 at the
+start to 7 at the goal (see "Repair or restart" below). The table of each
+worker is a concurrent hash table that the others read while its owner
+inserts. A restart empties it in $O(1)$ by epochs, and the nodes of the old
+table are kept in a list of free nodes for the new one.
 
 ### Counting to infinity
 
@@ -2256,7 +2266,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1148-1167`][HDLPAStar.h:1130-1149]). We remark that the window
+([`HDLPAStar.h:1169-1188`][HDLPAStar.h:1130-1149]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2343,7 +2353,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1595-1673`][HDLPAStar.h:1577-1655]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1621-1699`][HDLPAStar.h:1577-1655]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -2361,7 +2371,8 @@ expansions exceed $\kappa$ times the prediction and its expansions so far
 exceed $\hat S$, since each underconsistent expansion is usually followed by an
 overconsistent one in phase 2; the counter `aborts` of the statistics counts
 the restarts of a repair stopped in either way, and the column `aborted` of
-`AStarBench --domain lpaworld` gives it per episode. The choice is a recompute
+`AStarBench --domain lpaworld` gives it per episode, followed by the columns
+`aborted_work`, `beyond`, `heads` and `head_place`. The choice is a recompute
 policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads the
 changes that matter as the events and $\hat S$ as the work of a computation
 from scratch, its `abandon()` is the budget, and its `record()` of a restart
@@ -2402,11 +2413,12 @@ the three policies, batches of 1 and 64, and with and without the window. With
 `Freeze::all` we check that no state is expanded underconsistent twice in an
 episode, with the policy `restart` that all the episodes restart, and with one
 worker and the policy `repair` that the expansions are within 1.1 times those
-of `LPAStar`. We also run 150 random directed graphs whose arcs and goals
-change, the episode of Example 6.23, a grid with 8 moves reported by the events
-of its cells, `HDDStarLite` with a robot that walks, a budget too small for any
-repair ($\beta = 0.01$), and a search with no change, which must expand no
-state.
+of `LPAStar`; with one worker we also check that `beyond` is 0, and in every
+episode that `aborted_work` is 0 exactly when `aborts` is. We also run 150
+random directed graphs whose arcs and goals change, the episode of Example
+6.23, a grid with 8 moves reported by the events of its cells, `HDDStarLite`
+with a robot that walks, a budget too small for any repair ($\beta = 0.01$),
+and a search with no change, which must expand no state.
 
 ### The ties of A$^*$
 
@@ -2782,9 +2794,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L839-L879
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1073-L1088
-[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1148-L1167
-[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1595-L1673
+[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1094-L1109
+[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1169-L1188
+[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1621-L1699
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:195-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L205-L259
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

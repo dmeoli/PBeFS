@@ -339,8 +339,9 @@
  * the counters of the incremental searches [see SearchStats], the
  * messages merged in the outboxes, the critical path (the most expansions
  * of a worker), the cost of A* from scratch and 1 if the two costs are
- * equal (with --check 0, -1 and 1); a different cost stops the run with
- * an error.
+ * equal (with --check 0, -1 and 1), then aborted, aborted_work, beyond,
+ * heads and head_place [see SearchStats]; a different cost stops the run
+ * with an error.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -929,7 +930,8 @@ static void print_episode( const std::string & instance , int episode ,
            << st.restarts << ',' << st.delta << ',' << st.stored << ','
            << st.waits << ',' << st.seconds << ',' << st.merged << ','
            << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << ','
-           << st.aborts << std::endl;
+           << st.aborts << ',' << st.aborted_work << ',' << st.beyond << ','
+           << st.heads << ',' << st.head_place << std::endl;
  if( ! ok )
   throw( std::logic_error( "episode " + std::to_string( episode ) +
                            ": a cost other than that of A*" ) );
@@ -1411,7 +1413,8 @@ int main( int argc , char * argv[] )
                  "policy,freeze,episode,status,cost,expanded,reexpanded,"
                  "under,generated,sent,messages,relaxes,invalidates,wakes,"
                  "rescans,remote_reads,phases,restarts,delta,stored,waits,"
-                 "seconds,merged,critical,astar_cost,ok,aborted"
+                 "seconds,merged,critical,astar_cost,ok,aborted,"
+                 "aborted_work,beyond,heads,head_place"
               << std::endl;
    else
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"

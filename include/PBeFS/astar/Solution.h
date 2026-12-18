@@ -153,6 +153,15 @@ struct SearchStats {
  std::uint64_t restarts = 0;      ///< searches restarted from scratch
  std::uint64_t aborts = 0;        ///< restarts of a repair stopped by
                                   ///< its budget, of the restarts
+ std::uint64_t aborted_work = 0;  ///< expansions of the repair stopped by
+                                  ///< its budget, of the expansions
+ std::uint64_t beyond = 0;        ///< expansions of HDLPAStar whose first
+                                  ///< key exceeds \f$ B + k_m \f$ at the
+                                  ///< end of the episode
+ std::uint64_t heads = 0;         ///< changes that matter of an
+                                  ///< incremental search, i.e., their heads
+ double head_place = 0;           ///< mean place of the heads between the
+                                  ///< start (0) and the goal (7), 0 if none
  std::uint64_t delta = 0;         ///< states whose g differs from the
                                   ///< one before the search
  std::uint64_t waits = 0;         ///< polls of a worker held back by the

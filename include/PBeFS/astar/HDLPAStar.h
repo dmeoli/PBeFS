@@ -390,12 +390,16 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * their batches, merged the messages merged into another in an outbox,
  * rescans and remote_reads the rescans and the loads of a g of another
  * worker that they make, phases the phases run, restarts 1 if the episode
- * restarted, delta the states whose g changed. As the observer of an
- * observable Domain [see Modifications.h] it takes its typed modifications
- * as edge_changed() and goal_changed() do. The costs of
- * the edges must be positive, and with real costs the keys are compared
- * with that of \f$ t^* \f$ by lpa_below(). The constructor throws
- * std::invalid_argument if the options give a weight other than 1.
+ * restarted, aborts 1 if a repair stopped by its budget restarted and
+ * aborted_work the expansions of that repair, beyond the expansions of a
+ * first key above \f$ B + k_m \f$ with the B of the end of the episode,
+ * heads the changes that matter and head_place the mean of the buckets of
+ * their heads [see IncrementalOptions], delta the states whose g changed.
+ * As the observer of an observable Domain [see Modifications.h] it takes
+ * its typed modifications as edge_changed() and goal_changed() do. The
+ * costs of the edges must be positive, and with real costs the keys are
+ * compared with that of \f$ t^* \f$ by lpa_below(). The constructor
+ * throws std::invalid_argument if the options give a weight other than 1.
  * Observer is called at the events of each solve() as by LPAStar [see
  * SearchObserver.h], with the index of the worker, and at the messages to
  * another worker; the right-hand sides set are those of the rescans and of
@@ -542,6 +546,16 @@ class HDLPAStar {
   st.phases = f_phases;
   st.restarts = f_restarted ? 1 : 0;
   st.aborts = f_stopped ? 1 : 0;
+  st.aborted_work = f_abort_work;
+  for( auto & x : v_w )
+   st.beyond += x->f_st.beyond;
+  static_cast< void >( heads() );
+  for( std::size_t b = 0 ; b < c_buckets ; ++b ) {
+   st.heads += v_heads[ b ];
+   st.head_place += double( b % 8 ) * double( v_heads[ b ] );
+   }
+  if( st.heads > 0 )
+   st.head_place /= double( st.heads );
   std::uint64_t rexp = 0;
   for( auto & x : v_w )
    rexp += x->f_rexp;
@@ -786,17 +800,24 @@ class HDLPAStar {
   void begin_episode( void ) {
    f_st = SearchStats();
    v_ev.clear();
+   v_xk.clear();
    f_up = f_down = f_rexp = 0;
    f_raises = 0;
    std::fill( std::begin( f_hist ) , std::end( f_hist ) , 0 );
    }
 
-  // the states whose g changed in the episode
+  // the states whose g changed in the episode, and the expansions of a
+  // first key above \f$ B + k_m \f$ with the B of its end
   void end_episode( void ) {
    for( LNode * n : v_touched )
     if( n->g.load( std::memory_order_relaxed ) != n->g0 )
      ++f_st.delta;
    v_touched.clear();
+   const Cost top = add_cost( f_a.f_B.load( std::memory_order_relaxed ) ,
+                              f_a.f_km );
+   for( const Cost k1 : v_xk )
+    if( k1 > top )
+     ++f_st.beyond;
    }
 
   // the episode, in the stages that the barriers choose
@@ -1304,6 +1325,7 @@ class HDLPAStar {
   // EXPAND [see lines 7 to 13]
   void expand( LNode * u ) {
    ++f_st.expanded;
+   v_xk.push_back( key( u ).k1 );
    if( u->xep == f_a.f_episode )
     ++f_st.reexpanded;
    u->xep = f_a.f_episode;
@@ -1459,6 +1481,7 @@ class HDLPAStar {
   std::vector< LNode * > v_free;                // not in the table
   std::vector< Event > v_ev;                    // the changes it applies
   std::vector< Msg > v_in;                      // the last inbox
+  std::vector< Cost > v_xk;                     // first keys expanded
   std::vector< std::pair< LNode * , Cost > > v_tpend;  // for t*, at the
                                                 // barrier
   ADS::IndexedDaryHeap< Cost > f_mu;            // on the owner of t*: the
@@ -1499,6 +1522,8 @@ class HDLPAStar {
   const bool aborted = f_aborted.exchange( false ,
                                            std::memory_order_relaxed );
   f_stopped = f_stopped || aborted;
+  if( aborted )
+   f_abort_work = f_spent.load( std::memory_order_relaxed );
   if( ( f_stage != Stage::events ) && ! aborted && f_options.audit &&
       f_audit_error.empty() )
    audit( f_stage == Stage::phase1 );
@@ -1512,6 +1537,7 @@ class HDLPAStar {
      }
     f_restarted = false;
     f_stopped = false;
+    f_abort_work = 0;
     f_phases = 0;
     f_batches = batches();
     f_merged = merged();
@@ -1837,6 +1863,7 @@ class HDLPAStar {
  std::uint64_t f_batches = 0;                         ///< of the episode
  std::uint64_t f_merged = 0;                          ///< of the episode
  std::uint64_t f_phases = 0;                          ///< of the episode
+ std::uint64_t f_abort_work = 0;              ///< of the repair stopped
  detail::incremental_reopt f_reopt;           ///< repair or restart
  static constexpr std::size_t c_buckets = 16;  ///< of the heads
  double f_r[ c_buckets ] = {};                ///< expansions per head

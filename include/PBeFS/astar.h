@@ -97,7 +97,8 @@
  * - HDLPAStar, the Lifelong Planning A* of LPAStar repaired by the owners
  *   of HDA*, and HDDStarLite, its D* Lite [see HDLPAStar.h], which observe
  *   the typed modifications of an observable Domain [see
- *   Modifications.h].
+ *   Modifications.h], as does GAAStar, the Generalized Adaptive A*, whose
+ *   searches of A* learn the heuristic [see GAAStar.h].
  *
  * - the multi-objective searches of a MultiObjectiveDomain, which return
  *   the Pareto front of the paths [see MultiObjective.h]: MOAStar, the
@@ -207,6 +208,8 @@
 #include "PBeFS/astar/FocalSearch.h"
 
 #include "PBeFS/astar/FringeSearch.h"
+
+#include "PBeFS/astar/GAAStar.h"
 
 #include "PBeFS/astar/GBFHS.h"
 

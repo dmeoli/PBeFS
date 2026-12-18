@@ -480,7 +480,7 @@ and its typical behavior.
   those proofs, the path of the parents included, are checked at every
   barrier.
 - The incremental searches (`LPAStar`, `DStarLite`, `HDLPAStar`,
-  `HDDStarLite`) are also observers of an observable domain
+  `HDDStarLite`, `GAAStar`) are also observers of an observable domain
   (`Modifications.h`). `DynamicGraph< Cost , Obs >` and `Grid< Moves , Obs >`
   tell each change, through the subject of the policy `Obs` of the
   modifications of ADS, as a typed event: the cost of an edge raised or
@@ -665,7 +665,12 @@ number of goals (`Grid::cell_changed()` patches the moves around a cell whose
 cost changed and records their changes). `DStarLite`, in the same header, is
 the D* Lite of Koenig and Likhachev [[143]](#ref-143), i.e., LPA* on the
 reversed domain from the goal to a robot that moves, whose keys grow by the
-estimate of each move.
+estimate of each move. `GAAStar` (`GAAStar.h`) is the Generalized Adaptive A*
+of Sun, Koenig and Yeoh [[235]](#ref-235): each episode is a search of A* with
+the heuristic learned by the searches before, i.e.,
+$h(s) \leftarrow \max\{h(s), C - g(s)\}$ on the states expanded by a search
+of cost $C$, kept consistent after a decrease of the costs by a version of
+Dijkstra's algorithm on the predecessors.
 
 The front-to-end bidirectional searches run a forward search from the initial
 state and a backward one from the goal over one table of the nodes, each node
@@ -1870,8 +1875,8 @@ Its domains are the following:
   that walks (`--domain lpaworld`); each line, one per episode, carries the
   counters of the incremental searches and the critical path, and is checked
   against A* from scratch, for A* and HDA* from scratch, LPA*, HD-LPA*, D*
-  Lite and HD-D* Lite, which `tools/bench/dynamic.sh` runs and
-  `dynamic_tables.py` sums up;
+  Lite, HD-D* Lite and GAA* (`--algo gaa`), which `tools/bench/dynamic.sh`
+  runs and `dynamic_tables.py` sums up;
 - any domain with its edges made slow (`--edges`);
 - the permutation puzzles, the Towers of Hanoi and the road graphs (e.g.,
   `--domain hanoi --file data/hanoi/toh20.txt --pdb 8+12 --algo pida --threads
@@ -2556,3 +2561,5 @@ at the University of Pisa.
 <a id="ref-233"></a>[233] P. Haslum, A. Botea, M. Helmert, B. Bonet and S. Koenig, [*Domain-independent construction of pattern database heuristics for cost-optimal planning*](https://mlanthology.org/aaai/2007/haslum2007aaai-domain), Proceedings of the AAAI Conference on Artificial Intelligence 22, 1007-1012, 2007.
 
 <a id="ref-234"></a>[234] F. Pommerening, G. Röger and M. Helmert, [*Getting the most out of pattern databases for classical planning*](https://www.ijcai.org/proceedings/2013/347), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 2357-2363, 2013.
+
+<a id="ref-235"></a>[235] X. Sun, S. Koenig and W. Yeoh, [*Generalized Adaptive A\**](https://doi.org/10.65109/bksv3913), Proceedings of the International Conference on Autonomous Agents and Multiagent Systems (AAMAS) 7, 469-476, 2008.

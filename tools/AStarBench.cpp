@@ -52,8 +52,8 @@
  *               pnba | pdij | pmm | pbae | pema | pemra | pemm | pembae |
  *               idd | gbfs | ehc | lama | iw | siw | bfws | pgbfs |
  *               hdgbfs | pea | epea | fringe | rbfs | beam | lrta | hpa |
- *               hdlpa | dstarlite | hddstarlite | sym-bfs | sym-dijkstra |
- *               sym-bdda                                   (astar)
+ *               hdlpa | dstarlite | hddstarlite | gaa | sym-bfs |
+ *               sym-dijkstra | sym-bdda                    (astar)
  *     --weight  <weight w of the heuristic, or bound; inf for GBFS; that
  *               of batch and of the A* of dynpsdd>
  *                                       (1; inf for the greedy ones)
@@ -324,10 +324,13 @@
  * sample of --sample expansions of the first gridworld. astar and hda
  * search each episode from scratch (forward, from the robot), lpa and
  * hdlpa repair the search, dstarlite and hddstarlite do it backward from
- * the goal. With --rgraph <n>:<k> the world is a random geometric digraph
- * of n nodes, each with arcs to and from k of its neighbours on a jittered
- * lattice, of cost the Manhattan distance of the ends times 1 or 2, the
- * goal the farthest from a start drawn uniformly. With --changes k each
+ * the goal, and gaa searches each episode forward with the heuristic
+ * learned by the episodes before [see GAAStar.h], its column relaxes
+ * being the h lowered by its consistency procedure. With --rgraph <n>:<k>
+ * the world is a random geometric digraph of n nodes, each with arcs to
+ * and from k of its neighbours on a jittered lattice, of cost the
+ * Manhattan distance of the ends times 1 or 2, the goal the farthest from
+ * a start drawn uniformly. With --changes k each
  * episode makes k changes instead of --change and --flips, at nodes drawn
  * among those within r arcs of the path of the episode (--where near:r),
  * beyond them (far:r) or anywhere (any), never the start nor a goal: in a
@@ -1244,8 +1247,8 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // runs the worlds of lpaworld with the search of --algo, attached to the
-// subject of the world, on the runtime of --runtime for hda, hdlpa and
-// hddstarlite
+// subject of the world (but astar and hda), on the runtime of --runtime
+// for hda, hdlpa and hddstarlite
 
 template< class Executor >
 static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
@@ -1315,7 +1318,13 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
        attached( s , [ & ]( int ) { return( s.solve() ); } );
        }
       else
-       throw( std::invalid_argument( "no search " + algo + " of lpaworld" ) );
+       if( algo == "gaa" ) {
+        GAAStar< G > s( g , parallel_options() );
+        attached( s , [ & ]( int ) { return( s.solve() ); } );
+        }
+       else
+        throw( std::invalid_argument( "no search " + algo +
+                                      " of lpaworld" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -77,7 +77,7 @@ GROUPS = {
          ['Weight.h', 'AnytimeAStar.h', 'OptimisticSearch.h',
           'ImprovedOptimisticSearch.h', 'FocalSearch.h',
           'PotentialSearch.h', 'LPAStar.h', 'HDLPAStar.h',
-          'Modifications.h']),
+          'GAAStar.h', 'Modifications.h']),
         ('Bidirectional and external-memory searches',
          ['Bidirectional.h', 'BiBestFirst.h', 'NBS.h', 'DVCBS.h', 'GBFHS.h',
           'ParallelBidirectional.h', 'PEMSearch.h', 'IDDAStar.h']),

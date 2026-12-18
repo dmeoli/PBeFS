@@ -71,7 +71,7 @@ dimacs              -         the road graphs of DIMACS, A* on the sample
 weighted            -         weighted A* (and with duplicate dropping), IDA*
 anytime             -         AWA* and ARA*, optimal at the end
 focal               -         optimistic, IOS, A*eps, EES and DPS
-lpa                 -         LPA* and D* Lite after changes, against A*
+lpa                 -         LPA*, D* Lite, GAA* after changes, against A*
 
 # the greedy, width-based, partial-expansion, real-time and hierarchical
 # searches

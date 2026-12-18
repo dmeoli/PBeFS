@@ -351,6 +351,9 @@ using PBeFS_di_unipi_it::LazyQueue;
 using PBeFS_di_unipi_it::FringeSearch;
 using PBeFS_di_unipi_it::fringe_search;
 
+// astar/GAAStar.h
+using PBeFS_di_unipi_it::GAAStar;
+
 // astar/GBFHS.h
 using PBeFS_di_unipi_it::GBFHS;
 using PBeFS_di_unipi_it::bibfs;

@@ -950,6 +950,11 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    return( LPAStar< D >( d , o ).solve() );
   throw( std::invalid_argument( "no predecessors for this domain" ) );
   }
+ if( algo == "gaa" ) {
+  if constexpr( PredecessorDomain< D > )
+   return( GAAStar< D >( d , o ).solve() );
+  throw( std::invalid_argument( "no predecessors for this domain" ) );
+  }
  if( algo == "spa" ) {
   const std::string & r = opt[ "runtime" ];
   if( r == "thread" )

@@ -3,8 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The cases of the tester of PBeFS [see test.cpp] for the incremental
- * searches: LPA* and D* Lite on grids, gridworlds and digraphs whose costs
- * change, and HD-LPA* and HD-D* Lite on the workers of HDA*.
+ * searches: LPA*, D* Lite and GAA* on grids, gridworlds and digraphs
+ * whose costs change, and HD-LPA* and HD-D* Lite on the workers of HDA*.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -753,6 +753,155 @@ static void check_unbatched_grid( std::uint64_t seed )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// true if the heuristic learned by the GAA* s is consistent on the arcs of
+// g present and 0 on its goals, hence admissible
+
+template< class S >
+static bool gaa_consistent( const ObsGraph & g , const S & s )
+{
+ for( const auto t : g.goals() )
+  if( s.heuristic( t ) != 0 )
+   return( false );
+ for( std::size_t e = 0 ; e < g.edges() ; ++e ) {
+  const int c = g.cost( e );
+  if( ( c == infinite_cost< int >() ) || g.is_goal( g.tail( e ) ) )
+   continue;
+  if( s.heuristic( g.tail( e ) ) > c + s.heuristic( g.head( e ) ) )
+   return( false );
+  }
+ return( true );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// GAA* attached to the gridworlds of figures 8 and 9 of Koenig, Likhachev
+// and Furcy (AIJ 2004), the changes of an episode in a batch: every
+// episode against A* from scratch, the heuristic learned consistent after
+// each one, and fewer expansions than A* with the heuristic of the world
+
+static void check_gaa_paper( bool blocks )
+{
+ const std::string t = blocks ? "figure 9" : "figure 8";
+ std::uint64_t gaa = 0 , a = 0 , lowered = 0;
+ int bad = 0 , inconsistent = 0;
+ for( int world = 0 ; world < 10 ; ++world ) {
+  std::mt19937_64 rng( 1000 + std::uint64_t( world ) );
+  auto g = ObsGraph::gridworld( 51 , blocks ? 0.2 : 0 , rng );
+  GAAStar< ObsGraph > s( g );
+  g.subject().attach( s );
+  static_cast< void >( s.solve() );
+  for( int e = 0 ; e < 50 ; ++e ) {
+   {
+    auto b = ADS::batch( g );
+    g.perturb( 0.006 , blocks ? 8 : 0 , rng );
+    }
+   const auto x = s.solve();
+   const auto y = astar( g );
+   bad += ( x.solved() != y.solved() ) ||
+          ( x.solved() && ( x.cost != y.cost ) );
+   inconsistent += ! gaa_consistent( g , s );
+   gaa += x.stats.expanded;
+   a += y.stats.expanded;
+   lowered += x.stats.relaxes;
+   }
+  }
+ check( ( bad == 0 ) && ( inconsistent == 0 ) , "GAA* " + t + ", 500 "
+        "episodes against A*, the heuristic learned consistent" );
+ check( gaa < a , "GAA* " + t + ": " + std::to_string( gaa / 500 ) +
+        " expansions per episode, A* " + std::to_string( a / 500 ) + ", " +
+        std::to_string( lowered / 500 ) + " h lowered" );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// GAA* on random digraphs whose arcs and goals change, told by an EventLog
+// and attached with the changes in batches, against A* from scratch, the
+// heuristic learned consistent after each episode; then a robot that walks
+// its path on gridworlds whose costs change after each step, the start of
+// the world moved and not told
+
+static void check_gaa_digraphs( void )
+{
+ int bad = 0 , inconsistent = 0;
+ std::vector< std::uint32_t > cands;
+ for( std::uint64_t t = 0 ; t < 300 ; ++t ) {
+  std::mt19937_64 r( 5 * 1000003 + t );
+  auto g = random_digraph( r , cands );
+  g.set_heuristic_goals( cands );
+  GAAStar< ObsGraph > s( g );
+  EventLog< ObsGraph > log( g );
+  bad += ! same_as_astar( g , s.solve() );
+  for( int e = 0 ; e < 8 ; ++e ) {
+   digraph_change( g , cands , true , r );
+   s.take_events( log );
+   bad += ! same_as_astar( g , s.solve() );
+   inconsistent += ! gaa_consistent( g , s );
+   }
+  }
+ for( std::uint64_t t = 0 ; t < 300 ; ++t ) {
+  std::mt19937_64 r( 9 * 1000003 + t );
+  auto g = random_digraph( r , cands );
+  g.set_heuristic_goals( cands );
+  GAAStar< ObsGraph > s( g );
+  g.subject().attach( s );
+  bad += ! same_as_astar( g , s.solve() );
+  for( int e = 0 ; e < 8 ; ++e ) {
+   {
+    auto b = ADS::batch( g );
+    digraph_change( g , cands , true , r );
+    digraph_change( g , cands , false , r );
+    }
+   bad += ! same_as_astar( g , s.solve() );
+   inconsistent += ! gaa_consistent( g , s );
+   }
+  }
+ check( ( bad == 0 ) && ( inconsistent == 0 ) , "GAA* on 600 random "
+        "digraphs, by an EventLog and attached, 9 episodes each against "
+        "A*, the heuristic learned consistent" );
+
+ bad = 0;
+ int steps = 0;
+ for( int world = 0 ; world < 6 ; ++world ) {
+  std::mt19937_64 rng( 77 + std::uint64_t( world ) );
+  auto g = ObsGraph::gridworld( 31 , world % 2 ? 0.2 : 0 , rng );
+  GAAStar< ObsGraph > s( g );
+  g.subject().attach( s );
+  for( int step = 0 ; step < 40 ; ++step ) {
+   const auto x = s.solve();
+   ++steps;
+   if( ! same_as_astar( g , x ) || ! gaa_consistent( g , s ) ) {
+    ++bad;
+    break;
+    }
+   if( ! x.solved() || ( x.path.size() < 2 ) )
+    break;
+   auto b = ADS::batch( g );
+   g.set_start( x.path[ 1 ] );
+   g.perturb( 0.01 , world % 2 ? 4 : 0 , rng );
+   }
+  }
+ check( bad == 0 , "GAA*, " + std::to_string( steps ) + " steps of a robot "
+                   "against A*" );
+
+ // with no change, the heuristic learned expands no more states, and
+ // restart() gives back the search of A*
+ const auto dist = eight_distances( EightPuzzle( EightPuzzle::korf_goal() ) );
+ bad = 0;
+ std::uint64_t first = 0 , second = 0;
+ for( const auto & [ st , dst ] : eight_sample( dist ) ) {
+  const EightPuzzle e( EightPuzzle::unpack( st ) );
+  GAAStar< EightPuzzle > s( e );
+  const auto x = s.solve();
+  check_solution( e , x , dst , "GAA* 8-puzzle" );
+  bad += s.learned() == 0;
+  const auto y = s.solve();
+  s.restart();
+  const auto z = s.solve();
+  bad += ( y.cost != x.cost ) || ( z.stats.expanded != x.stats.expanded );
+  first += x.stats.expanded;
+  second += y.stats.expanded;
+  }
+ check( ( bad == 0 ) && ( second <= first ) , "GAA* 8-puzzle with no "
+        "change: " + std::to_string( second ) + " expansions after " +
+        std::to_string( first ) + ", and restart() searches as at first" );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void test_lpa( const std::string & )
 {
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
@@ -777,6 +926,9 @@ void test_lpa( const std::string & )
  check_dstar_lite();
  check_observers();
  check_rebuilt( 3 );
+ check_gaa_paper( false );
+ check_gaa_paper( true );
+ check_gaa_digraphs();
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
   check_unbatched_grid< 4 >( seed );
   check_unbatched_grid< 8 >( seed );

@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- GAAStar (GAAStar.h), the Generalized Adaptive A* of Sun, Koenig and Yeoh
+  (AAMAS 2008): each solve() is a search of AStar, kept with its structures,
+  from the initial state that the Domain has then, with the heuristic
+  learned by the searches before, h( s ) <- max{ h( s ) , C - g( s ) } on
+  the states expanded by a search of cost C, recorded by its observer; a
+  decrease of a cost and a goal added, told by edge_changed(),
+  goal_changed(), take_events() or the typed modifications of an
+  observable Domain, are repaired before the next search by the
+  consistency procedure of the paper (a Dijkstra on the predecessors by h,
+  over the states that have learned a value only), while the rises, the
+  goals removed and the moves of the start need nothing, so that h stays
+  consistent and admissible (Theorem 1 of the paper); ADS::mod::Rebuilt and
+  restart() forget what was learned. SearchStats::relaxes counts the h
+  lowered by the procedure. AStarBench runs it as --algo gaa of --domain
+  lpaworld, with the start fixed or the robot, and tools/bench/dynamic.sh
+  next to the other incremental searches. The test lpa checks it against
+  A* from scratch on the gridworlds of figures 8 and 9 of Koenig, Likhachev
+  and Furcy (fewer expansions than A*), on 600 random digraphs whose arcs
+  and goals change and on a robot that walks, the heuristic learned
+  consistent on every arc after each episode, and the 8-puzzle with no
+  change; section 6.8 of the manual describes it and argues its
+  consistency
 - diversify() (CostPartitioning.h), the diverse orders of the saturated
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state

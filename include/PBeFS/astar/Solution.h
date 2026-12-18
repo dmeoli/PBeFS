@@ -142,7 +142,9 @@ struct SearchStats {
                                      ///< when generated [see AStar]
  std::uint64_t under = 0;         ///< underconsistent expansions of an
                                   ///< incremental search
- std::uint64_t relaxes = 0;       ///< Relax messages of HDLPAStar
+ std::uint64_t relaxes = 0;       ///< Relax messages of HDLPAStar, or the
+                                  ///< h lowered by the consistency
+                                  ///< procedure of GAAStar
  std::uint64_t invalidates = 0;   ///< Invalidate messages of HDLPAStar
  std::uint64_t wakes = 0;         ///< Wake messages of HDLPAStar
  std::uint64_t rescans = 0;       ///< recomputations of an rhs over all

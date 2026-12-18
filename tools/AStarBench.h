@@ -126,6 +126,7 @@
  #include "PBeFS/astar/HDAStar.h"
  #include "PBeFS/astar/ImprovedOptimisticSearch.h"
  #include "PBeFS/astar/LPAStar.h"
+ #include "PBeFS/astar/GAAStar.h"
  #include "PBeFS/astar/HDLPAStar.h"
  #include "PBeFS/astar/DynamicGraph.h"
  #include "PBeFS/astar/OptimisticSearch.h"

@@ -92,6 +92,7 @@ PBeFSH   = $(PBeFSSDR)/include/PBeFS/PBeFS.h \
            $(PBeFSSDR)/include/PBeFS/astar/FarmAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/FocalSearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/FringeSearch.h \
+           $(PBeFSSDR)/include/PBeFS/astar/GAAStar.h \
            $(PBeFSSDR)/include/PBeFS/astar/GreedySearch.h \
            $(PBeFSSDR)/include/PBeFS/astar/Grid.h \
            $(PBeFSSDR)/include/PBeFS/astar/HDAStar.h \

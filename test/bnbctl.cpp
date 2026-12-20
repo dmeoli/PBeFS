@@ -196,42 +196,6 @@ bool same( const Knapsack::node_type & a , const Knapsack::node_type & b )
  }
 
 /*--------------------------------------------------------------------------*/
-// runs f, ending the tester with a failure if f has not returned after the
-// given seconds, so that a search that hangs fails its case
-
-template< class F >
-void within( int seconds , const std::string & what , F && f )
-{
- std::mutex m;
- std::condition_variable cv;
- bool done = false;
- std::thread dog( [ & ] {
-  std::unique_lock< std::mutex > lock( m );
-  if( ! cv.wait_for( lock , std::chrono::seconds( seconds ) ,
-                     [ & ] { return( done ); } ) ) {
-   std::cout << "FAILED: " << what << ", not ended after " << seconds
-             << " s" << std::endl;
-   std::_Exit( EXIT_FAILURE );
-   }
-  } );
- struct End {
-  std::mutex & m;
-  std::condition_variable & cv;
-  bool & done;
-  std::thread & dog;
-  ~End() {
-   {
-    std::lock_guard< std::mutex > guard( m );
-    done = true;
-    }
-   cv.notify_one();
-   dog.join();
-   }
-  } end{ m , cv , done , dog };
- f();
- }
-
-/*--------------------------------------------------------------------------*/
 // the ways of failing: at the call k of evaluate, once or at every later
 // call too
 

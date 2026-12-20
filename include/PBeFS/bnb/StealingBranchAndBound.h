@@ -87,7 +87,7 @@
 
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
-#include "ADS/concurrent/StealablePriorityQueue.h"
+#include "PBeFS/core/Pools.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -224,7 +224,7 @@ class StealingBranchAndBound {
  // pushed first) unless first in, first out
  using Order = std::pair< Value , std::uint64_t >;
 
- using Frontier = ADS::StealingFrontier< Order , Held , std::less<> , Value >;
+ using Frontier = StealPool< Order , Value , Held , std::less<> >;
  using Item = typename BBQueue< Node , Value >::Item;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -520,7 +520,7 @@ class StealingBranchAndBound {
   // the least bound of the nodes of the queue of the worker, +infinity if
   // there is none
   [[nodiscard]] Value best_bound( void ) const {
-   const auto b = f_sh.frontier.minBound( f_id );
+   const auto b = f_sh.frontier.min_bound( f_id );
    return( b ? *b : BBValueTraits< Value >::infinity() );
    }
 
@@ -540,7 +540,7 @@ class StealingBranchAndBound {
     it->bound = std::max( it->bound , sb );
     return( it );
     }
-   if( const auto b = f_sh.frontier.minBound( f_id ) ;
+   if( const auto b = f_sh.frontier.min_bound( f_id ) ;
        b && detail::bb_prunable< P >( std::max( *b , sb ) ,
                                       f_sh.inc.value() , f_a.f_options ) )
     f_st.pruned_extracted += f_sh.frontier.drain( f_id , [ & ]( auto && e ) {

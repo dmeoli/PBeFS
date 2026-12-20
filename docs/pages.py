@@ -9,8 +9,9 @@
 #    point to GitHub, the design note of the branch-and-bound becomes a page  #
 #    of the user guide and the pages of the theory in docs/theory pages of    #
 #    their own, their links to the headers going to the API reference, and    #
-#    the CHANGELOG becomes the release notes; then docs/apiref.py writes the  #
-#    pages of the API reference. The workflow .github/workflows/docs.yml      #
+#    the CHANGELOG becomes the release notes; then docs/taxonomy.py draws the #
+#    graphs of the class taxonomy and their page, and docs/apiref.py writes   #
+#    the pages of the API reference. The workflow .github/workflows/docs.yml  #
 #    runs it before Sphinx.                                                   #
 #                                                                             #
 #        python3 docs/pages.py && sphinx-build -b html docs build-docs/html   #
@@ -24,6 +25,7 @@ import os
 import re
 
 import apiref
+import taxonomy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'generated')
@@ -126,6 +128,7 @@ def main():
     write('release_notes.md', links(log.replace('# Changelog',
                                                 '# Release notes', 1),
                                     'release_notes.md'))
+    taxonomy.main()
     n = apiref.main()
     print('Doxygen: %s' % ('not run' if n is None else '%d warnings' % n))
 

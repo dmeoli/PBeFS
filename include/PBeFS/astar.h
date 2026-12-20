@@ -30,7 +30,9 @@
  *   CLOSED lists are files on the disk [see DDDAStar.h];
  *
  * - SortedDDDAStar, the A* with delayed duplicate detection by sorting, in
- *   memory, whose CLOSED list is compressed [see SortedDDDAStar.h];
+ *   memory, whose CLOSED list is compressed [see SortedDDDAStar.h]; both
+ *   take the buckets of OPEN in the order of LayerBuckets, by the driver
+ *   layers() [see Layers.h];
  *
  * - SPAStar, Simple Parallel A*, with one OPEN list shared by the workers
  *   [see SPAStar.h];
@@ -97,7 +99,8 @@
  * - HDLPAStar, the Lifelong Planning A* of LPAStar repaired by the owners
  *   of HDA*, and HDDStarLite, its D* Lite [see HDLPAStar.h], which observe
  *   the typed modifications of an observable Domain [see
- *   Modifications.h].
+ *   Modifications.h], as does GAAStar, the Generalized Adaptive A*, whose
+ *   searches of A* learn the heuristic [see GAAStar.h].
  *
  * - the multi-objective searches of a MultiObjectiveDomain, which return
  *   the Pareto front of the paths [see MultiObjective.h]: MOAStar, the
@@ -190,6 +193,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
 #include "PBeFS/astar/DVCBS.h"
 
 #include "PBeFS/astar/DynamicGraph.h"
@@ -207,6 +212,8 @@
 #include "PBeFS/astar/FocalSearch.h"
 
 #include "PBeFS/astar/FringeSearch.h"
+
+#include "PBeFS/astar/GAAStar.h"
 
 #include "PBeFS/astar/GBFHS.h"
 
@@ -229,6 +236,8 @@
 #include "PBeFS/astar/IteratedSearch.h"
 
 #include "PBeFS/astar/LPAStar.h"
+
+#include "PBeFS/astar/Layers.h"
 
 #include "PBeFS/astar/MissionariesCannibals.h"
 

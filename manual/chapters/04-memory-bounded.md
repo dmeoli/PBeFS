@@ -3,7 +3,8 @@
 [Source: [`include/PBeFS/astar/IDAStar.h`][IDAStar.h] (`IDAStar`,
 `IDAOptions`, `idastar`, `cost_bounded_dfs`),
 [`include/PBeFS/astar/Deepening.h`][Deepening.h] (`DeepeningOptions`,
-`CutoffHistogram`), [`include/PBeFS/astar/BeamSearch.h`][BeamSearch.h]
+`CutoffHistogram`, `deepen`),
+[`include/PBeFS/astar/BeamSearch.h`][BeamSearch.h]
 (`BeamSearch`, `BeamOptions`, `beam_search`),
 [`include/PBeFS/astar/RBFS.h`][RBFS.h] (`RBFS`, `rbfs`),
 [`include/PBeFS/astar/PartialExpansion.h`][PartialExpansion.h] (`PEAStar`,
@@ -16,6 +17,8 @@
 [`include/PBeFS/astar/BreadthFirst.h`][BreadthFirst.h] (`BreadthFirst`,
 `breadth_first`), [`include/PBeFS/astar/DDDAStar.h`][DDDAStar.h] (`DDDAStar`,
 `DDDOptions`, `DiskDomain`, `ddd_astar`),
+[`include/PBeFS/astar/Layers.h`][Layers.h] (`LayerBucket`, `LayerBuckets`,
+`layers`),
 [`include/PBeFS/astar/SortedDDDAStar.h`][SortedDDDAStar.h] (`SortedDDDAStar`,
 `SortedDDDOptions`, `SortedDDDReport`, `SortedDDDDomain`,
 `sorted_ddd_astar`),
@@ -873,7 +876,7 @@ uses it to build the pattern databases
 `DDDAStar` is the External A$^*$ of Edelkamp, Jabbar and Schrödl
 [[39]](Z-bibliography.md#ref-39), with the hash-based DDD of Korf
 [[40]](Z-bibliography.md#ref-40) in place of the external sorts. It
-requires a `DiskDomain` ([`DDDAStar.h:136`][DDDAStar.h:136]), i.e., a
+requires a `DiskDomain` ([`DDDAStar.h:138`][DDDAStar.h:138]), i.e., a
 `Domain` with integer costs, since a bucket is a pair of values, and
 with trivially copyable states, since they are written to the files as
 their bytes. Its declarations, without the bodies, are
@@ -929,7 +932,15 @@ examined, and
 a *closed* part, i.e., its states that have been expanded. The buckets
 are expanded by increasing $f = g + h$ and, for equal $f$, by increasing
 $g$; in other words, the key of a bucket is the pair $(g + h, g)$,
-compared lexicographically (cf. [Figure 4.6](#fig-4-6)).
+compared lexicographically (cf. [Figure 4.6](#fig-4-6)). This order, and
+the loop that takes the open buckets in it until a goal or a limit ends the
+search, are written once in [`Layers.h`][Layers.h]: `LayerBuckets` holds
+the keys of the open buckets, and its `pop( deepest )` gives the first
+bucket of the least $f$ (of the largest $g$ if `deepest`, the dive of
+`SortedDDDAStar` below), and `layers( b , deepest , expand )` calls
+`expand` on each bucket until it returns the `Status` that ends the
+search, `Status::unsolvable` if the buckets run out. `DDDAStar` and
+`SortedDDDAStar` share it, and differ only in the expansion of a bucket.
 
 ![Figure 4.6. The buckets $(g, h)$ of DDD-A$^*$ on a domain with unit
 costs in which $h$ changes by 1 at each move, with the lines of equal
@@ -1880,6 +1891,21 @@ step doubles. This is needed on a grid, where the children of the nodes
 of the last layer of $f$ lie just above it and each layer adds few
 nodes. In all cases $\beta_{k+1} = \max(\ell_k, e)$.
 
+The iterations themselves are written once, in the driver `deepen( b ,
+low , o , iterate , cut , iteration )` of [`Deepening.h`][Deepening.h],
+which IDA$^*$, IDPSDD
+([§12.2](12-more-parallel-schemes.md#sec-12-2)) and TDS
+([§12.6](12-more-parallel-schemes.md#sec-12-6)) share: it empties `cut`
+for the bound $b$, calls `iteration( b , bnb , low )`, where `bnb` says whether
+the iteration that finds a goal goes on as a branch-and-bound (with the
+bounds of IDA$^*$-CR and `o.optimal`, when $b$ is above the least $f$
+pruned before, `low`), and, unless the iteration ended the search (a
+goal, a limit), sets $b$ to `cut.next( r , E_k )`, with $E_k$ the
+expansions that the iteration returns; it returns false when an
+iteration prunes no node, i.e., when no path lies within the bounds.
+Each search keeps only its iteration: the recursion of IDA$^*$, the
+iteration of PSDD, the workers of TDS.
+
 <a id="prop-4-27"></a>**Proposition 4.27** (The bounds of IDA$^*$-CR).
 The bounds chosen by `CutoffHistogram::next` satisfy $\beta_k < \ell_k
 \le \beta_{k+1}$; hence they increase strictly, and every iteration
@@ -1955,7 +1981,7 @@ code returns the incumbent of the branch-and-bound also when the node
 limit stops the iteration before its end, which (ii) does not cover:
 the cost of the incumbent is then only an upper bound on $C^*$, and
 `Solution::bound` is $\min(z, \ell_k)$, i.e., the lower bound of (i)
-([`IDAStar.h:231-242`][IDAStar.h:220-231]). The test `idastar` checks
+([`IDAStar.h:240-251`][IDAStar.h:240-251]). The test `idastar` checks
 IDA$^*$-CR with $r = 2$ on grids with 8 moves and costs from 1 to 3,
 where the classical bounds are many, and on two instances of the
 15-puzzle of Korf, against A$^*$; it also checks that the first path of
@@ -2571,7 +2597,7 @@ first two depths of the tree that the test checks.
 [BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L208-L210
 [BreadthFirst.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BreadthFirst.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
-[DDDAStar.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L136
+[DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L138
 [DDDAStar.h:23-36]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L23-L36
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
@@ -2579,7 +2605,8 @@ first two depths of the tree that the test checks.
 [FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L165
 [HPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HPAStar.h
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:220-231]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L231-L242
+[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L240-L251
+[Layers.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Layers.h
 [PartialExpansion.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PartialExpansion.h
 [RBFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RBFS.h
 [RealTimeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RealTimeSearch.h

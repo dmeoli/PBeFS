@@ -8,7 +8,8 @@
 [`ImprovedOptimisticSearch.h`][ImprovedOptimisticSearch.h],
 [`FocalSearch.h`][FocalSearch.h], [`PotentialSearch.h`][PotentialSearch.h],
 [`BatchAStar.h`][BatchAStar.h], [`LPAStar.h`][LPAStar.h],
-[`HDLPAStar.h`][HDLPAStar.h], [`DynamicGraph.h`][DynamicGraph.h], the events
+[`HDLPAStar.h`][HDLPAStar.h], [`GAAStar.h`][GAAStar.h],
+[`DynamicGraph.h`][DynamicGraph.h], the events
 of [`Domain.h`][Domain.h] and of [`Grid.h`][Grid.h], and the weighted forms of
 the searches of [`AStar.h`][AStar.h], [`IDAStar.h`][IDAStar.h],
 [`SPAStar.h`][SPAStar.h], [`MQAStar.h`][MQAStar.h], [`HDAStar.h`][HDAStar.h],
@@ -245,7 +246,7 @@ variant `UnitWeight< Cost >` ([`Weight.h:346-388`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:857-861`][AStar.h:481-487]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:771-805`][AStar.h:771-805]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -463,7 +464,8 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`AStar.h:946-960`][AStar.h:569-583]). The pseudocode is that
+([`Engine.h:228-234`][Engine.h:228-234] with the incumbent of
+[`GraphPolicies.h:347-406`][GraphPolicies.h:347-406]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -541,7 +543,7 @@ With a weight, `IDAStar` ([Chapter 4](04-memory-bounded.md#ch-4)) puts its
 thresholds on $f'$. Each iteration explores the paths whose nodes have a key at
 most the bound; the first bound is the key of $s_0$, and the next one is the
 least key cut, and the root is searched only if its key is within the bound
-([`IDAStar.h:205-259`][IDAStar.h:195-248]). Since IDA$^*$ has no duplicate
+([`IDAStar.h:216-268`][IDAStar.h:216-268]). Since IDA$^*$ has no duplicate
 detection, the option `drop_duplicates` has no effect, and the constructor
 refuses `anytime` with a weight other than 1 (and ignores it with the weight
 1). With `IDAOptions::growth` above 1, the bounds are those of
@@ -620,7 +622,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:839-879`][HDAStar.h:765-805]), and
+  $z$ prunes (the loop of [`HDAStar.h:832-852`][HDAStar.h:832-852]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -904,7 +906,7 @@ none is in use. Then the worker that finds no nblock in use, with the graph
 locked, orders OPEN $\cup$ INCONS of all the nblocks by the next weight and
 empties the CLOSED lists; it records the incumbent with the bound $\min(z, \min
 f)$ over OPEN $\cup$ INCONS, and it frees the nblocks again, until the bound
-reaches $z$ ([`SafePBNF.h:583-630`][SafePBNF.h:570-616]). The weights after the
+reaches $z$ ([`SafePBNF.h:597-645`][SafePBNF.h:597-645]). The weights after the
 schedule are 1, and the constructor refuses a schedule that does not decrease
 strictly or has a weight below 1. In the paper the lists are ordered again at
 each new incumbent, with all the workers stopped by a dedicated protocol; we do
@@ -928,7 +930,7 @@ each iteration being a wPBNF that ends by [Theorem
 11.12](11-safepbnf.md#thm-11-12) (with the rules of `Weight`, as in [Theorem
 6.9](06-bounded-suboptimal.md#thm-6-9)). At the node limit the search returns
 the path of its incumbent with the bound $\min(L, z)$ of the last iteration
-ended ([`SafePBNF.h:363-370`][SafePBNF.h:352-359]). $\square$
+ended ([`SafePBNF.h:366-371`][SafePBNF.h:366-371]). $\square$
 
 ## 6.6 Searches with a second order {#sec-6-6}
 
@@ -1943,6 +1945,108 @@ of [[143]](Z-bibliography.md#ref-143)). In the test `lpa` we walk a robot along
 its path on six gridworlds of $31 \times 31$ cells whose costs change after
 each step, and we check each path against A$^*$ from the robot.
 
+### Generalized adaptive A*
+
+The Generalized Adaptive A$^*$ (GAA$^*$) of Sun, Koenig and
+Yeoh [[235]](Z-bibliography.md#ref-235) keeps no search between two episodes,
+but only what the searches before have learned of the heuristic: each episode
+is a search of A$^*$ from the start that the domain has at that moment, and
+after a search that finds a path of cost $C$ every state $s$ that it has
+expanded with the value $g(s)$ gets
+$$
+h(s) \leftarrow \max\{ h(s), C - g(s) \} ,
+$$
+the update (1) of section 5.1 of the paper (where, $h$ being consistent, the
+maximum is $C - g(s)$ itself). A rise of a cost, a goal removed and a move of
+the start keep a consistent $h$ consistent, while a decrease of a cost and a
+goal added may not; before the next search, the consistency procedure of
+figure 2 of the paper, a version of Dijkstra's algorithm on the predecessors
+ordered by $h$, lowers $h$ where it has become too large. In `GAAStar< D >`
+([`GAAStar.h`][GAAStar.h], since the next release) $h(s)$ is the larger of the
+heuristic $H(s)$ of the domain and of the value learned for $s$, if any, and
+the procedure is the following:
+
+```text
+ 1  procedure CONSISTENCY()
+ 2     Q ← ∅
+ 3     for each goal t added do h(t) ← 0;  insert t in Q with key 0
+ 4     for each tail s, not a goal, of an edge whose cost decreased do
+ 5        if h(s) > min over the successors s' of s of c(s, s') + h(s')
+             then h(s) ← that minimum;  insert s in Q with key h(s)
+ 6     while Q ≠ ∅ do
+ 7        s' ← the state of least key, removed from Q
+ 8        for each predecessor s, not a goal, of s' do
+ 9           if h(s) > c(s, s') + h(s') then
+10              h(s) ← c(s, s') + h(s');  insert s in Q with key h(s)
+```
+
+Line 5 checks every edge out of $s$ with the cost that it has now, instead of
+the edge told only; hence, a decrease that a later rise of the same edge has
+undone lowers nothing. A state that has learned nothing has $h = H$, and it is
+neither lowered nor inserted at lines 5 and 9 (if $H$ is consistent, $H(s) \le
+c(s, s') + H(s') \le c(s, s') + h(s')$); thus, the procedure visits only the
+states whose value was learned, and the goals added. The paper defers the
+update after a search to the next use of each state (its figure 1), while we
+apply it at the end of the search, on the states that the observer of the
+search records as they are expanded; both give the next search the same
+values.
+
+The heuristic stays consistent, and 0 on the goals, hence admissible, so that
+every path returned is optimal: this is Theorem 1 of the paper for the
+procedure, and the update after a search is consistent by the following
+argument. Let $h$ be consistent before the search, $E$ the set of the states
+expanded, and $h'$ the heuristic after the update. With a consistent $h$, A$^*$
+expands each state of $E$ with $g(s)$ equal to its distance from the start, and
+it stops when it selects a goal of $g = C$, every state left in OPEN having
+$g + h \ge C$. Take an edge $(s, s')$ of cost $c$, with $s$ not a goal. If
+$h'(s) = h(s)$, then $h'(s) \le c + h(s') \le c + h'(s')$. Otherwise $s \in E$
+and $h'(s) = C - g(s)$, and $s'$ was generated by the expansion of $s$, so that
+its $g$ at the end is at most $g(s) + c$: if $s' \in E$, then $h'(s') \ge C -
+g(s') \ge C - g(s) - c$; if not, $s'$ is in OPEN, and $h(s') \ge C - g(s') \ge
+C - g(s) - c$. In both cases $h'(s) \le c + h'(s')$, and a goal expanded gets
+$C - C = 0$. As for the larger of $H$ and of the values learned, it is the
+larger of two consistent heuristics if $H$ is consistent with the costs and
+the goals of each search (a goal removed may raise the $H$ of
+`DynamicGraph`, which computes it from the goals of the moment), and hence it
+is consistent. The interface is:
+
+```cpp
+template< PredecessorDomain D >
+class GAAStar {
+ public:
+  explicit GAAStar( const D & domain , const SearchOptions & options = {} );
+  [[nodiscard]] SolutionT solve( void );
+  void edge_changed( const State & u , const State & v , Cost from , Cost to );
+  void goal_changed( const State & t , bool added );
+  template< class E > void take_events( E & d ) requires EventSource< E >;
+  void restart( void );                       // forgets what was learned
+  [[nodiscard]] Cost heuristic( const State & s ) const;
+  [[nodiscard]] std::size_t learned( void ) const noexcept;
+  };
+```
+
+The events are taken as by `LPAStar`, from an `EventLog` or by `on()` when the
+search is attached to an observable domain; only the decreases and the goals
+added are kept (the rises, the goals removed and the moves of the start need
+nothing, and `ADS::mod::Rebuilt` makes the next search forget what was
+learned). The searches are those of `AStar`, which `GAAStar` keeps with its
+structures from one search to the next (`AStar::search()`), on a view of the
+domain whose heuristic is the learned one; only a search that finds a path
+teaches anything. The counters of a `Solution` are those of its search of
+A$^*$, but `relaxes`, which counts the values of $h$ lowered by the procedure
+before it (the propagations of table 1 of the paper), and `seconds`, which
+includes the procedure. The search refuses a weight other than 1. In
+`AStarBench` it is `--algo gaa`, of `--domain lpaworld` with the start fixed
+or with the robot, where [`tools/bench/dynamic.sh`][dynamic.sh] runs it next to
+the other incremental searches. In the test `lpa` we check it against A$^*$
+from scratch on the gridworlds of figures 8 and 9 of
+[[54]](Z-bibliography.md#ref-54), 500 episodes each, where we expect fewer
+expansions than A$^*$, on 600 random directed graphs whose arcs and goals
+change, and on six gridworlds where a robot walks its path; after each episode
+we check that the heuristic learned is consistent on every arc and 0 on the
+goals. On the 8-puzzle, a second search with no change expands no more states
+than the first, and one after `restart()` as many.
+
 ## 6.9 Hash-distributed incremental search {#sec-6-9}
 
 The search `HDLPAStar` ([`HDLPAStar.h`][HDLPAStar.h]) runs LPA$^*$ on the
@@ -2780,11 +2884,24 @@ Sanders [[145]](Z-bibliography.md#ref-145), and the policy that bounds the cost
 of an episode by a budget on the repair is the strategy of the ski rental
 problem [[169]](Z-bibliography.md#ref-169).
 
+Adaptive A$^*$, whose update after a search GAA$^*$ keeps, is due to Koenig
+and Likhachev (reference [7] of [[235]](Z-bibliography.md#ref-235)), and its
+generalization to the decreases of the costs, with the consistency procedure,
+to Sun, Koenig and Yeoh [[235]](Z-bibliography.md#ref-235). On gridworlds
+whose cells are blocked and freed, with a target that moves, they report
+about 2 to 3 times fewer expansions than A$^*$ in the same direction, and a
+time per search about 2 orders of magnitude below that of D$^*$ Lite (their
+table 1). We keep
+neither their lazy update nor their correction of $h$ for a goal that moves
+(the running sum $\Delta h$ of figure 1): our domains move the start, which
+needs nothing, and a goal added is a decrease, from $\infty$ to 0, of the cost
+of its edge to the virtual target.
+
 The library offers no weighted or anytime form of IDA$^*$ beyond the weighted
 thresholds of section 6.3, no parallel focal or optimistic search, and no
 incremental search with a weight (the anytime D$^*$ of Likhachev et al. would
-combine ARA$^*$ and D$^*$ Lite); `LPAStar` and `HDLPAStar` refuse a weight
-other than 1.
+combine ARA$^*$ and D$^*$ Lite); `LPAStar`, `HDLPAStar` and `GAAStar` refuse a
+weight other than 1.
 
 ## 6.12 Exercises {#sec-6-12}
 
@@ -2922,25 +3039,28 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:481-487]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L857-L861
-[AStar.h:569-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L946-L960
+[AStar.h:771-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L771-L805
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
+[dynamic.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dynamic.sh
 [DynamicGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DynamicGraph.h
+[Engine.h:228-234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L228-L234
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FocalSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L419-L429
+[GAAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GAAStar.h
+[GraphPolicies.h:347-406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GraphPolicies.h#L347-L406
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:765-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L839-L879
+[HDAStar.h:832-852]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L832-L852
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
 [HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L998-L1013
 [HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1094-L1113
 [HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1637-L1715
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:195-248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L205-L259
+[IDAStar.h:216-268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L216-L268
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h
 [LPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/LPAStar.h
 [ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
@@ -2950,8 +3070,8 @@ heuristic is computed once per state stored.
 [OptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OptimisticSearch.h
 [PotentialSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PotentialSearch.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
-[SafePBNF.h:352-359]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L363-L370
-[SafePBNF.h:570-616]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L583-L630
+[SafePBNF.h:366-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L366-L371
+[SafePBNF.h:597-645]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L597-L645
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h

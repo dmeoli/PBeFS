@@ -25,6 +25,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <atomic>
 
 #include <cstddef>
@@ -34,6 +36,10 @@
 #include <limits>
 
 #include <vector>
+
+#include "PBeFS/core/Result.h"
+
+#include "PBeFS/core/Params.h"
 
 #include "PBeFS/core/SearchUtils.h"
 
@@ -49,24 +55,12 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 
-/// how a search ended
-enum class Status {
- solved ,       ///< a path has been found, optimal or within the bound
-                ///< of the weight [see SearchOptions]
- unsolvable ,   ///< OPEN emptied without reaching a goal
- node_limit ,   ///< the node limit was reached first; an anytime
-                ///< search keeps the best path found
- disk_limit ,   ///< the limit on the bytes on the disk was reached first
- bound_held ,   ///< the exhaustive search found no path cheaper than
-                ///< SearchOptions::upper_bound [see AStar]
- bound_optimal ,  ///< the search in BoundMode::prove found no path
-                  ///< cheaper than SearchOptions::upper_bound, which is
-                  ///< therefore the optimal cost; the path is the
-                  ///< caller's [see AStar]
- time_limit     ///< the time limit was reached first, or another thread
-                ///< stopped the search [see SearchOptions::time_limit];
-                ///< an anytime search keeps the best path found
- };
+/// how a search ended: Status is an alias of Outcome [see Result.h], whose
+/// solved is reached by a path optimal or within the bound of the weight
+/// [see SearchOptions], unsolvable when OPEN empties without a goal,
+/// bound_held when the exhaustive search finds no path cheaper than
+/// SearchOptions::upper_bound and bound_optimal when the search in
+/// BoundMode::prove finds none, U being then the optimal cost [see AStar]
 
 /*--------------------------------------------------------------------------*/
 /// what SearchOptions::upper_bound U means to the searches that take it
@@ -142,7 +136,9 @@ struct SearchStats {
                                      ///< when generated [see AStar]
  std::uint64_t under = 0;         ///< underconsistent expansions of an
                                   ///< incremental search
- std::uint64_t relaxes = 0;       ///< Relax messages of HDLPAStar
+ std::uint64_t relaxes = 0;       ///< Relax messages of HDLPAStar, or the
+                                  ///< h lowered by the consistency
+                                  ///< procedure of GAAStar
  std::uint64_t invalidates = 0;   ///< Invalidate messages of HDLPAStar
  std::uint64_t wakes = 0;         ///< Wake messages of HDLPAStar
  std::uint64_t rescans = 0;       ///< recomputations of an rhs over all
@@ -216,6 +212,50 @@ struct SearchStats {
  /// 0)
 
  [[nodiscard]] double search_overhead( std::uint64_t sequential ) const;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the counters of a search by one worker: expanded_by and stored_by are
+ /// expanded and stored
+
+ void one_worker( void ) {
+  expanded_by = { expanded };
+  stored_by = { stored };
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// adds the counters of a worker w of a parallel search, which stores
+ /// \p kept nodes: expanded, reexpanded, generated and duplicates are
+ /// summed, and the worker is appended to expanded_by and stored_by; the
+ /// other counters are the search's own
+
+ void add_worker( const SearchStats & w , std::uint64_t kept ) {
+  expanded += w.expanded;
+  reexpanded += w.reexpanded;
+  generated += w.generated;
+  duplicates += w.duplicates;
+  stored += kept;
+  expanded_by.push_back( w.expanded );
+  stored_by.push_back( kept );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// adds the counters of an iteration of an iterative-deepening search:
+ /// the expansions and the generations are summed, worker by worker, and
+ /// the nodes stored are the most of an iteration
+
+ void add_iteration( const SearchStats & it ) {
+  expanded += it.expanded;
+  reexpanded += it.reexpanded;
+  generated += it.generated;
+  duplicates += it.duplicates;
+  stored = std::max( stored , it.stored );
+  expanded_by.resize( it.expanded_by.size() );
+  stored_by.resize( it.stored_by.size() );
+  for( std::size_t i = 0 ; i < it.expanded_by.size() ; ++i ) {
+   expanded_by[ i ] += it.expanded_by[ i ];
+   stored_by[ i ] = std::max( stored_by[ i ] , it.stored_by[ i ] );
+   }
+  }
 
  };  // end( struct( SearchStats ) )
 
@@ -414,6 +454,48 @@ struct SearchOptions {
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of SearchOptions [see Params.h]
+
+template<>
+struct params< SearchOptions > {
+ using O = SearchOptions;
+ static constexpr auto table = std::tuple(
+  param( "node_limit" , &O::node_limit , "the most expansions (0: none)" ) ,
+  param( "expected_nodes" , &O::expected_nodes ,
+         "the nodes expected, to size the tables" ) ,
+  param( "weight" , &O::weight , "the weight w of f = g + w h" ) ,
+  param( "drop_duplicates" , &O::drop_duplicates ,
+         "no reopening of the closed states" ) ,
+  param( "anytime" , &O::anytime , "go on after the first goal" ) ,
+  param( "goal_at_generation" , &O::goal_at_generation ,
+         "a goal is taken when generated" ) ,
+  param( "time_limit" , &O::time_limit , "the most seconds (0: none)" ) ,
+  param( "lazy_heuristic" , &O::lazy_heuristic ,
+         "the heuristic computed at the selection" ) ,
+  param( "batch_heuristic" , &O::batch_heuristic ,
+         "the heuristic of the successors in one batch" ) ,
+  param( "tie_gap_abs" , &O::tie_gap_abs ,
+         "the absolute tolerance of the exhaustive termination" ) ,
+  param( "tie_gap_rel" , &O::tie_gap_rel ,
+         "the relative tolerance of the exhaustive termination" ) ,
+  param( "upper_bound" , &O::upper_bound , "the upper bound U on the cost" ) ,
+  param( "bound_mode" , &O::bound_mode ,
+         "what U means: enumerate or prove" ) ,
+  param( "cost_tolerance" , &O::cost_tolerance ,
+         "the tolerance of the comparisons of real costs" ) );
+ using bases = std::tuple<>;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of BoundMode [see Params.h]
+
+template<>
+struct enum_names< BoundMode > {
+ static constexpr std::array< std::string_view , 2 > names = {
+  "enumerate" , "prove" };
+ };
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS SearchBudget ---------------------------*/

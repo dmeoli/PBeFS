@@ -233,8 +233,7 @@ class IteratedSearch {
   best.stats = total;
   if( f_options.share_cache )
    best.stats.evaluated = cache.misses();
-  best.stats.expanded_by = { best.stats.expanded };
-  best.stats.stored_by = { best.stats.stored };
+  best.stats.one_worker();
   best.stats.seconds = clock.seconds();
   return( best );
   }

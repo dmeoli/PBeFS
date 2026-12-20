@@ -53,7 +53,7 @@
  *               idd | gbfs | ehc | lama | iw | siw | bfws | pgbfs |
  *               hdgbfs | pea | epea | fringe | rbfs | beam | lrta | hpa |
  *               hdlpa | dstarlite | hddstarlite | lpa-same |
- *               dstarlite-same | sym-bfs | sym-dijkstra | sym-bdda
+ *               dstarlite-same | gaa | sym-bfs | sym-dijkstra | sym-bdda
  *                                                          (astar)
  *     --weight  <weight w of the heuristic, or bound; inf for GBFS; that
  *               of batch and of the A* of dynpsdd>
@@ -206,6 +206,8 @@
  *     --diag    <repetitions of the check of the diagonal
  *               motions of nav2d>                          (1)
  *     --limit   <nodes per worker>                         (none)
+ *     --params  <file of the parameters of ParallelOptions, read before
+ *               the flags given [see Params.h]>             (none)
  *     --expect  <nodes expected per worker>               (unknown)
  *     --repeat  <runs of each instance>                    (1)
  *     --episodes <episodes after the first of lpaworld>    (100)
@@ -333,11 +335,14 @@
  * the goal; lpa-same and dstarlite-same are lpa and dstarlite with the
  * choice between repair and restart and the ties of hdlpa (--policy,
  * --rho, --beta and --ties, the ties automatic being those of --threads
- * workers), while lpa and dstarlite always repair in the order of LPA*.
- * With --rgraph <n>:<k> the world is a random geometric digraph of n
- * nodes, each with arcs to and from k of its neighbours on a jittered
- * lattice, of cost the Manhattan distance of the ends times 1 or 2, the
- * goal the farthest from a start drawn uniformly. With --changes k each
+ * workers), while lpa and dstarlite always repair in the order of LPA*;
+ * gaa searches each episode forward with the heuristic learned by the
+ * episodes before [see GAAStar.h], its column relaxes being the h lowered
+ * by its consistency procedure. With --rgraph <n>:<k> the world is a
+ * random geometric digraph of n nodes, each with arcs to and from k of its
+ * neighbours on a jittered lattice, of cost the Manhattan distance of the
+ * ends times 1 or 2, the goal the farthest from a start drawn uniformly.
+ * With --changes k each
  * episode makes k changes instead of --change and --flips, at nodes drawn
  * among those within r arcs of the path of the episode (--where near:r),
  * beyond them (far:r) or anywhere (any), never the start nor a goal: in a
@@ -919,8 +924,6 @@ static void print_episode( const std::string & instance , int episode ,
                            const S & s , double ref )
 {
  const auto & st = s.stats;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "disk_limit" , "bound_held" , "bound_optimal" };
  std::uint64_t crit = st.expanded;
  if( ! st.expanded_by.empty() )
   crit = st.inlined + *std::max_element( st.expanded_by.begin() ,
@@ -933,7 +936,7 @@ static void print_episode( const std::string & instance , int episode ,
            << opt[ "threads" ] << ',' << opt[ "batch" ] << ','
            << opt[ "flush" ] << ',' << opt[ "policy" ] << ','
            << opt[ "freeze" ] << ',' << episode << ','
-           << status[ int( s.status ) ] << ',' << s.cost << ','
+           << status_name( s.status ) << ',' << s.cost << ','
            << st.expanded << ',' << st.reexpanded << ',' << st.under << ','
            << st.generated << ',' << st.sent << ',' << st.messages << ','
            << st.relaxes << ',' << st.invalidates << ',' << st.wakes << ','
@@ -1277,8 +1280,8 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // runs the worlds of lpaworld with the search of --algo, attached to the
-// subject of the world, on the runtime of --runtime for hda, hdlpa and
-// hddstarlite
+// subject of the world (but astar and hda), on the runtime of --runtime
+// for hda, hdlpa and hddstarlite
 
 template< class Executor >
 static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
@@ -1349,7 +1352,13 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
        attached( s , [ & ]( int ) { return( s.solve() ); } );
        }
       else
-       throw( std::invalid_argument( "no search " + algo + " of lpaworld" ) );
+       if( algo == "gaa" ) {
+        GAAStar< G > s( g , parallel_options() );
+        attached( s , [ & ]( int ) { return( s.solve() ); } );
+        }
+       else
+        throw( std::invalid_argument( "no search " + algo +
+                                      " of lpaworld" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1423,6 +1432,7 @@ int main( int argc , char * argv[] )
  int ret = 0;
  try {
   bool header = false;
+  std::set< std::string > given;              // the flags given
   for( int i = 1 ; i < argc ; ++i ) {
    std::string a = argv[ i ];
    if( a == "--header" ) {
@@ -1433,12 +1443,15 @@ int main( int argc , char * argv[] )
        ( i + 1 >= argc ) )
     throw( std::invalid_argument( "bad option " + a ) );
    opt[ a.substr( 2 ) ] = argv[ ++i ];
+   given.insert( a.substr( 2 ) );
    }
   #ifdef PBEFS_BENCH_MPI
    int np;
    MPI_Comm_size( MPI_COMM_WORLD , & np );
    opt[ "threads" ] = std::to_string( np );
+   given.insert( "threads" );
   #endif
+  params_to_flags( given );
   const std::string & d = opt[ "domain" ];
   if( header && ( rank == 0 ) ) {
    if( d == "lpaworld" )

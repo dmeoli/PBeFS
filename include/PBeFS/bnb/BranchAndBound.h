@@ -11,12 +11,13 @@
  *
  * The values (bounds, feasible values, incumbent and absolute tolerance)
  * are of the value_type of the problem, double if it gives none: any signed
- * type with a total order for which BBValueTraits says what infinity is and
- * how large the tolerance of a gap is, e.g., a floating point type, an
+ * type with a total order for which BBValueTraits says what infinity is
+ * and how large the tolerance of a gap is, e.g., a floating point type, an
  * integer one (whose bounds are then integer, which prunes the nodes whose
  * bound equals the incumbent) or a type of exact arithmetic for which the
- * caller specializes BBValueTraits; a maximization problem is solved by
- * negating them internally, so that the code below only minimizes.
+ * caller specializes BBValueTraits [see Value.h]; a maximization problem
+ * is solved by negating them internally, so that the code below only
+ * minimizes.
  *
  * The sequential search is the following, with the notation of the page
  * "Branch-and-bound as best-first search" of the documentation and the
@@ -123,9 +124,13 @@
 
 #include "PBeFS/core/ModelEvents.h"
 
+#include "PBeFS/core/Result.h"
+
 #include "PBeFS/core/SearchObserver.h"
 
 #include "PBeFS/core/SearchUtils.h"
+
+#include "PBeFS/core/Value.h"
 
 #include "PBeFS/bnb/BBLocality.h"
 
@@ -150,15 +155,6 @@ enum class Selection {
  breadth_first ,  ///< the shallowest node first, the oldest among those
  best_estimate ,  ///< the least estimate( n ) of the problem first
  plunging         ///< a dive into the children, then best-first
- };
-
-/// how a B&B ended
-enum class BBStatus {
- optimal ,      ///< the incumbent is optimal within the tolerance
- infeasible ,   ///< no feasible solution exists (nor was given)
- node_limit ,   ///< the limit on the evaluated nodes was reached first
- time_limit ,   ///< the time limit was reached first
- aborted        ///< an evaluation failed [see BasicEvaluation::error]
  };
 
 /// the outcome of the evaluation of a node, with values of type V
@@ -208,7 +204,6 @@ enum class BBMode {
  };
 //! [branch-and-bound-sig-mode]
 
-template< class V > struct BBValueTraits;
 
 /// a leaf of the tree explored, or a node to start a search from
 /** The bound is in the sense of the problem: \f$ -\infty \f$
@@ -256,90 +251,6 @@ struct BBChild {
 
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS BBValueTraits ---------------------------*/
-/*--------------------------------------------------------------------------*/
-/// what the B&B needs to know of the type V of its values
-/** The primary template serves the signed arithmetic types: infinity() is
- * the infinity of a floating point type and the largest value of an integer
- * one (whose opposite is then the least infinite value), none() the value
- * of a Solution with no feasible value (a quiet NaN, or infinity() if V has
- * none), and tolerance( z , a , r ) is \f$ \max \{ a , r |z| \} \f$, rounded
- * down for an integer type. within( b , l , z , g ) tells whether a bound
- * \f$ b \f$ is at most \f$ l + \gamma ( z - l ) \f$, false if \f$ l \f$ is
- * not finite, computed in V for a floating point type and in long double
- * for an integer one, which cannot overflow. A caller with another type of
- * values (e.g., the rationals of an exact arithmetic) specializes the
- * class with the same members. */
-
-template< class V >
-struct BBValueTraits {
-
- static_assert( std::is_arithmetic_v< V > && std::is_signed_v< V > ,
-                "BBValueTraits: specialize it for a type that is not a "
-                "signed arithmetic one" );
-
- /// the infinite value
- [[nodiscard]] static constexpr V infinity( void ) noexcept {
-  if constexpr( std::numeric_limits< V >::has_infinity )
-   return( std::numeric_limits< V >::infinity() );
-  else
-   return( std::numeric_limits< V >::max() );
-  }
-
- /// the value of a Solution with no feasible value
- [[nodiscard]] static constexpr V none( void ) noexcept {
-  if constexpr( std::numeric_limits< V >::has_quiet_NaN )
-   return( std::numeric_limits< V >::quiet_NaN() );
-  else
-   return( infinity() );
-  }
-
- /// true if v is finite
- [[nodiscard]] static constexpr bool finite( V v ) noexcept {
-  return( ( v > - infinity() ) && ( v < infinity() ) );
-  }
-
- /// the tolerance on the gap of the finite incumbent z, by the absolute
- /// tolerance a and the relative one r
- [[nodiscard]] static V tolerance( V z , V a , double r ) noexcept {
-  if constexpr( std::is_floating_point_v< V > )
-   return( std::max( a , V( r * std::abs( z ) ) ) );
-  else {
-   using L = long double;
-   return( std::max( a , V( std::floor( L( r ) * std::abs( L( z ) ) ) ) ) );
-   }
-  }
-
- /// true if b is at most l + g ( z - l ), z being finite
- [[nodiscard]] static bool within( V b , V l , V z , double g ) noexcept {
-  if( ! finite( l ) )
-   return( false );
-  if constexpr( std::is_floating_point_v< V > )
-   return( b <= l + g * ( z - l ) );
-  else {
-   using L = long double;
-   return( L( b ) <= L( l ) + L( g ) * ( L( z ) - L( l ) ) );
-   }
-  }
-
- };  // end( struct( BBValueTraits ) )
-
-/*--------------------------------------------------------------------------*/
-/// a type of values of a B&B: signed, totally ordered, made from an int,
-/// and with its BBValueTraits
-
-template< class V >
-concept BBValue = std::totally_ordered< V > && std::copyable< V > &&
- std::constructible_from< V , int > &&
- requires( const V & a , double r ) {
-  { - a } -> std::convertible_to< V >;
-  { a - a } -> std::convertible_to< V >;
-  { BBValueTraits< V >::infinity() } -> std::convertible_to< V >;
-  { BBValueTraits< V >::none() } -> std::convertible_to< V >;
-  { BBValueTraits< V >::finite( a ) } -> std::convertible_to< bool >;
-  { BBValueTraits< V >::tolerance( a , a , r ) } -> std::convertible_to< V >;
-  { BBValueTraits< V >::within( a , a , a , r ) }
-   -> std::convertible_to< bool >;
-  };
 
 namespace detail {
  /// a callable accepting a child and its estimate, used only to state the
@@ -699,6 +610,58 @@ struct BasicBBOptions {
 
  };  // end( struct( BasicBBOptions ) )
 //! [branch-and-bound-sig-options]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of Selection [see Params.h]
+
+template<>
+struct enum_names< Selection > {
+ static constexpr std::array< std::string_view , 5 > names = {
+  "best_first" , "depth_first" , "breadth_first" , "best_estimate" ,
+  "plunging" };
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of BBMode [see Params.h]
+
+template<>
+struct enum_names< BBMode > {
+ static constexpr std::array< std::string_view , 3 > names = {
+  "optimize" , "decide" , "enumerate" };
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of BasicBBOptions [see Params.h]
+
+template< class V >
+struct params< BasicBBOptions< V > > {
+ using O = BasicBBOptions< V >;
+ static constexpr auto table = std::tuple(
+  param( "selection" , &O::selection , "the order of the open nodes" ) ,
+  param( "mode" , &O::mode , "optimize, decide or enumerate" ) ,
+  param( "target" , &O::target , "the value sought by decide" ) ,
+  param( "abs_gap" , &O::abs_gap , "the absolute tolerance on the gap" ) ,
+  param( "rel_gap" , &O::rel_gap , "the relative tolerance on the gap" ) ,
+  param( "plunge_gap" , &O::plunge_gap ,
+         "how far from the best bound a dive goes" ) ,
+  param( "incumbent" , &O::incumbent , "a known feasible value" ) ,
+  param( "node_limit" , &O::node_limit , "the most evaluated nodes" ) ,
+  param( "time_limit" , &O::time_limit , "the most seconds" ) ,
+  param( "keep_frontier" , &O::keep_frontier ,
+         "keep the leaves of the tree explored" ) ,
+  param( "keep_open_only" , &O::keep_open_only ,
+         "keep only the leaves left open" ) ,
+  param( "prune_level" , &O::prune_level ,
+         "the children come by their estimates" ) ,
+  param( "lazy_children" , &O::lazy_children ,
+         "the children taken one at a time" ) ,
+  param( "dominance" , &O::dominance , "the dominated nodes discarded" ) ,
+  param( "ties_by_depth" , &O::ties_by_depth ,
+         "the deeper node first among equal keys" ) ,
+  param( "bound_period" , &O::bound_period ,
+         "the nodes between two readings of the shared bound" ) );
+ using bases = std::tuple<>;
+ };
 
 /// the options of a B&B with values of type double
 using BBOptions = BasicBBOptions<>;
@@ -1313,6 +1276,23 @@ std::optional< BBError< Node > > bb_abort_of( const std::exception_ptr & e )
  catch( const BBAbortSignal< Node > & a ) {
   return( a.error );
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the failure that run(), which runs the workers of a search [see
+/// run_workers()] and throws again the first exception of one of them,
+/// ends with, and nothing if it returns; any other exception goes on
+
+template< class Node , class Run >
+std::optional< BBError< Node > > bb_catch_abort( Run && run )
+{
+ try {
+  run();
+  }
+ catch( const BBAbortSignal< Node > & a ) {
+  return( a.error );
+  }
+ return( std::nullopt );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -2280,6 +2260,20 @@ struct bb_dominance< P > { using type = BBDominance< P >; };
 
 }  // end( namespace detail )
 
+}  // end( namespace PBeFS_di_unipi_it )
+
+/*--------------------------------------------------------------------------*/
+/*------------------- THE POLICIES OF BranchAndBoundSearch -----------------*/
+/*--------------------------------------------------------------------------*/
+// here, since they use the types and the functions above
+
+#include "PBeFS/bnb/ProblemModel.h"
+
+#include "PBeFS/bnb/TreePolicies.h"
+
+namespace PBeFS_di_unipi_it
+{
+
 /*--------------------------------------------------------------------------*/
 /*----------------------- CLASS BranchAndBoundSearch -----------------------*/
 /*--------------------------------------------------------------------------*/
@@ -2325,7 +2319,9 @@ struct bb_dominance< P > { using type = BBDominance< P >; };
  * and its cursor with the child, which moves with it from a worker to
  * another; the cursor must therefore not refer to the evaluator of the
  * worker that made it (those of the domains of PBeFS refer to the problem
- * and to the node only). */
+ * and to the node only). The search is the BestFirstEngine [see Engine.h]
+ * with the policies of a tree [see TreePolicies.h], built in solve(), so
+ * that nothing survives a solve and solve() is reentrant. */
 
 template< BranchAndBound P , class Observer = NullObserver >
 class BranchAndBoundSearch {
@@ -2407,271 +2403,17 @@ class BranchAndBoundSearch {
  SolutionT run( std::optional< std::vector< Leaf > > seeds ) const
  {
   using Tr = BBValueTraits< Value >;
-  const Value inf = Tr::infinity();
-  const Options & o = f_options;
-  const Selection sel = o.selection;
+  using Pol = TreePolicies< P , Observer >;
   Stopwatch clock;
   Observer & obs = f_obs.get( "BranchAndBoundSearch" );
   obs.on_start( f_worker + 1 );
   SolutionT sol;
   BBStats & st = sol.stats;
-  auto w = detail::bb_worker( f_p , f_worker );
-  using W = decltype( w );
-  using Cursor = decltype( detail::bb_children< P >(
-                            std::declval< W & >() ,
-                            std::declval< const Node & >() ) );
-  using Parent = detail::BBLazyParent< Node , Value , Cursor >;
-  using Lazy = detail::BBLazyItem< Node , Value , Cursor >;
-
-  Value inc = o.incumbent ? detail::bb_signed< P >( *o.incumbent ) : inf;
-  Value cut = inc;          // what prunes: inc, or shared_incumbent if less
-  std::optional< Node > inc_node;
-  const auto improve = [ & ]( Value v , const Node & n ) {
-   if( v >= cut )
-    return( false );
-   inc = cut = v;
-   inc_node = n;
-   if( o.on_incumbent )
-    o.on_incumbent( detail::bb_signed< P >( v ) );
-   return( true );
-   };
-
-  // with the trails, the position of each node in the tree [see BBTrail]
-  const bool track = o.locality.select || o.locality.count;
-  const bool local = o.locality.select &&
-   ( ( sel == Selection::best_first ) || ( sel == Selection::plunging ) );
-  const bool dominating = DominatingBranchAndBound< P > && o.dominance &&
-                          ( o.mode != BBMode::enumerate );
-  const bool lazy = detail::bb_lazy< P , W >( o ) && ! local;
-  using Item = typename BBQueue< Node , Value >::Item;
-  BBQueue< Node , Value > q( sel , o.ties_by_depth );
-  std::optional< Item > dive;              // the node of the dive, if any
-  BBTrailPtr dive_t;                       // ... its trail
-  BBTrailPtr last;                         // that of the last evaluated
-  std::vector< Item > kids;                // the children of a node
-  detail::BBFrontier< Node , Value > fr( o );  // the leaves
-
-  // with the dominance, the states of the children pushed, and the test
-  // that discards a node, which is a leaf that does not lower the bound
-  std::optional< Dominance > dom;
-  if constexpr( DominatingBranchAndBound< P > )
-   if( dominating )
-    dom.emplace( f_p );
-  [[maybe_unused]] const auto discard = [ & ]( Node && n , Value b ,
-                                               unsigned d ) {
-   ++st.dominated;
-   if( fr.kept( BBLeafKind::pruned ) )
-    fr.add( std::move( n ) , b , d , BBLeafKind::pruned , false );
-   };
-
-  const auto push = [ & ]( Item && it , BBTrailPtr t ) {
-   const Value key = detail::bb_key( f_p , it.node , it.bound , it.depth ,
-                                      sel );
-   q.push( std::move( it.node ) , it.bound , it.depth , key ,
-           std::move( t ) );
-   obs.on_open_push( f_worker , q.size() );
-   st.max_open = std::max( st.max_open , q.size() );
-   };
-  // with lazy_children, the open nodes [see detail::BBLazyItem], pushed
-  // with the bound b, which covers the children after them
-  BBQueue< Lazy , Value > lq( sel , o.ties_by_depth );
-  const auto lpush = [ & ]( Lazy && x , Value b , unsigned d ,
-                            BBTrailPtr t , std::uint64_t seq = 0 ) {
-   const Value key = detail::bb_key( f_p , x.node , x.bound , d , sel );
-   lq.push( std::move( x ) , b , d , key , std::move( t ) , seq );
-   obs.on_open_push( f_worker , lq.size() );
-   st.max_open = std::max( st.max_open , lq.size() );
-   };
-  const auto start = [ & ]( Node && n , Value b , unsigned d ) {
-   BBTrailPtr t = track ? bb_trail( nullptr , d ) : nullptr;
-   if( lazy )
-    lpush( Lazy{ std::move( n ) , b , nullptr } , b , d , std::move( t ) );
-   else
-    push( Item{ std::move( n ) , b , d } , std::move( t ) );
-   };
-  const auto cutf = [ & ] { return( cut ); };
-  // pushes the child c of bound cb of pa, with pa, in the place that
-  // PROCESS gives it among the ties, the one before for the next child
-  const auto push_next = [ & ]( std::unique_ptr< Parent > & pa , Node && c ,
-                                Value cb ) {
-   const unsigned d = pa->depth + 1;
-   const Value b = detail::bb_lazy_cover( *pa , cb , o.prune_level );
-   BBTrailPtr t = track ? bb_trail( pa->trail , d ,
-                                    detail::bb_edge_cost( f_p , c ) )
-                        : nullptr;
-   const std::uint64_t seq = detail::bb_lazy_seq( *pa );
-   auto kept = detail::bb_lazy_kept( pa );
-   lpush( Lazy{ std::move( c ) , cb , std::move( kept ) } , b , d ,
-          std::move( t ) , seq );
-   };
-  // drops the open nodes of lq as leaves of the given kind
-  const auto ldrop = [ & ]( BBLeafKind kind ) -> std::uint64_t {
-   return( detail::bb_lazy_drop< P >( lq , kind , cutf , improve , o , st ,
-                                      fr , obs , f_worker ) );
-   };
-
-  for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) )
-   start( std::move( l.node ) , l.bound , l.depth );
-  bool open = f_feed != nullptr;           // the feed may give more nodes
-  Value pend = - inf;                      // a bound on those to come
-  const auto absorb = [ & ] {
-   const auto r = f_feed->take( [ & ]( auto && x ) {
-    start( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
-           x.depth );
-    } );
-   open = ! r.first;
-   pend = r.second ? detail::bb_signed< P >( *r.second ) : - inf;
-   };
-  sol.status = BBStatus::optimal;
-  detail::BBBoundReport< Value > rep;      // the bounds passed to on_bound
-  const std::size_t period = std::max( o.bound_period , std::size_t( 1 ) );
-  std::uint64_t read = 0;                  // the next reading of on_bound
-  Value sb = - inf;                        // the shared bound
-
+  const TreeConfig< P , Observer > c{ f_p , f_options , obs , f_worker ,
+                                      f_feed , clock , f_stop };
+  BestFirstEngine< ProblemModel< const P > , Pol > e( c , st );
   try {
-   for( ;; ) {
-    if( open && f_feed->ready() )
-     absorb();
-    if( o.shared_incumbent )
-     cut = std::min( cut , detail::bb_signed< P >( o.shared_incumbent() ) );
-    if( o.shared_bound )
-     sb = std::max( sb , detail::bb_shared_bound< P >( o ) );
-    // the search is over, at a limit too, when no node is open (nor can
-    // come) or none can improve, which the limits are tested after
-    if( q.empty() && lq.empty() && ! dive ) {
-     if( ! open )
-      break;
-     if( ( o.time_limit > 0 ) && ( clock.seconds() >= o.time_limit ) ) {
-      sol.status = BBStatus::time_limit;
-      break;
-      }
-     f_feed->wait( std::chrono::milliseconds( 1 ) );
-     continue;
-     }
-    Value best = std::min( { q.best_bound() , lq.best_bound() ,
-                             dive ? dive->bound : inf } );
-    if( open )
-     best = std::min( best , pend );
-    best = std::max( best , sb );
-    if( o.on_bound && ( st.evaluated >= read ) ) {
-     read = st.evaluated + period;
-     rep.template offer< P >( std::min( { best , fr.low , inc } ) ,
-                              o.on_bound );
-     }
-    if( detail::bb_prunable< P >( best , cut , o ) ) {   // nothing can improve
-     st.pruned_extracted += fr.add( q , BBLeafKind::pruned );
-     st.pruned_extracted += ldrop( BBLeafKind::pruned );
-     if( dive ) {
-      ++st.pruned_extracted;
-      fr.add( std::move( dive->node ) , dive->bound , dive->depth ,
-              BBLeafKind::pruned );
-      dive.reset();
-      }
-     break;
-     }
-    if( o.node_limit && ( st.evaluated >= o.node_limit ) ) {
-     sol.status = BBStatus::node_limit;
-     break;
-     }
-    if( ( o.time_limit > 0 ) && ( clock.seconds() >= o.time_limit ) ) {
-     sol.status = BBStatus::time_limit;
-     break;
-     }
-    if( f_stop && f_stop->load( std::memory_order_relaxed ) ) {
-     sol.status = BBStatus::aborted;
-     break;
-     }
-
-    BBTrailPtr t;                           // the trail of the node
-    if( lazy ) {   // the next child, then the next of its parent
-     auto it = lq.pop( & t );
-     obs.on_open_pop( f_worker , lq.size() );
-     const std::uint64_t before = st.evaluated;
-     detail::bb_lazy_process< P >( it.node.node ,
-                                   std::max( it.node.bound , sb ) ,
-                                   it.depth , t ,
-                                   std::move( it.node.parent ) , w , cutf ,
-                                   improve , [ & ] {
-                                    return( lq.reserve(
-                                             detail::bb_lazy_places ) );
-                                    } , push_next , o , st , fr , obs ,
-                                   f_worker );
-     if( track && ( st.evaluated != before ) ) {
-      st.moved += bb_distance( last.get() , t.get() );
-      last = t;
-      }
-     continue;
-     }
-    Item it = [ & ]( void ) -> Item {
-     if( dive ) {
-      t = std::move( dive_t );
-      return( std::move( *dive ) );
-      }
-     if( ! local ) {
-      Item x = q.pop( & t );
-      obs.on_open_pop( f_worker , q.size() );
-      return( x );
-      }
-     const Value base = q.best_bound();
-     Item x = q.pop_near( [ & ]( const Value & b ) {
-                           return( detail::bb_near( b , base , cut ,
-                                                    o.locality ) );
-                           } , o.locality.scan , last.get() , & t ,
-                           & st.scanned );
-     obs.on_open_pop( f_worker , q.size() );
-     return( x );
-     }();
-    dive.reset();
-    it.bound = std::max( it.bound , sb );
-    if constexpr( DominatingBranchAndBound< P > )
-     if( dom && dom->strictly_dominated( it.node ) ) {
-      discard( std::move( it.node ) , it.bound , it.depth );
-      continue;
-      }
-    kids.clear();
-    const std::uint64_t before = st.evaluated;
-    detail::bb_process< P >( it.node , it.bound , it.depth , w ,
-                             [ & ] { return( cut ); } , improve ,
-                             [ & ]( Node && c , Value b , unsigned d ) {
-                              if constexpr( DominatingBranchAndBound< P > )
-                               if( dom && ! dom->admit( c ) ) {
-                                discard( std::move( c ) , b , d );
-                                return;
-                                }
-                              kids.push_back( Item{ std::move( c ) , b , d } );
-                              } , o , st , fr , obs , f_worker );
-    if( track && ( st.evaluated != before ) ) {
-     st.moved += bb_distance( last.get() , t.get() );
-     last = t;
-     }
-    if( kids.empty() )
-     continue;
-
-    // with plunging, the best child dives if it is close to the best bound
-    std::size_t k = kids.size();
-    if( sel == Selection::plunging ) {
-     std::size_t c = 0;
-     for( std::size_t j = 1 ; j < kids.size() ; ++j )
-      if( kids[ j ].bound <= kids[ c ].bound )
-       c = j;
-     const Value b0 = std::min( q.best_bound() , kids[ c ].bound );
-     if( ! Tr::finite( cut ) ||
-         Tr::within( kids[ c ].bound , b0 , cut , o.plunge_gap ) )
-      k = c;
-     }
-    for( std::size_t j = 0 ; j < kids.size() ; ++j ) {
-     BBTrailPtr kt = track ? bb_trail( t , kids[ j ].depth ,
-                                       detail::bb_edge_cost( f_p ,
-                                                           kids[ j ].node ) )
-                           : nullptr;
-     if( j == k ) {
-      dive.emplace( std::move( kids[ j ] ) );
-      dive_t = std::move( kt );
-      }
-     else
-      push( std::move( kids[ j ] ) , std::move( kt ) );
-     }
-    }
+   sol.status = e.run( detail::bb_starts( f_p , std::move( seeds ) ) );
    }
   catch( detail::BBAbortSignal< Node > & a ) {   // a failed evaluation
    sol.status = BBStatus::aborted;
@@ -2681,44 +2423,29 @@ class BranchAndBoundSearch {
 
   // the open nodes left by a limit bound the optimum too, and so do those
   // of the feed (pruned with the rest if the search is over)
-  fr.add( q , BBLeafKind::open );
-  ldrop( BBLeafKind::open );
-  if( dive )
-   fr.add( std::move( dive->node ) , dive->bound , dive->depth ,
-           BBLeafKind::open );
-  if( f_feed ) {
-   const BBLeafKind kind = sol.status == BBStatus::optimal ?
-                           BBLeafKind::pruned : BBLeafKind::open;
-   const auto r = f_feed->take( [ & ]( auto && x ) {
-    fr.add( std::move( x.node ) , detail::bb_signed< P >( x.bound ) ,
-            x.depth , kind );
-    } );
-   if( ! r.first )
-    fr.note( r.second ? detail::bb_signed< P >( *r.second ) : - inf ,
-             kind );
-   }
+  e.open.leave( e , BBLeafKind::open );
+  e.feed.leave( e , sol.status == BBStatus::optimal ? BBLeafKind::pruned
+                                                    : BBLeafKind::open );
+  const Value inc = e.inc.value;
   if( sol.status == BBStatus::optimal )
-   sol.status = detail::bb_status< P >( inc , o );
-  sol.node = std::move( inc_node );
+   sol.status = detail::bb_status< P >( inc , f_options );
+  sol.node = std::move( e.inc.node );
   if( Tr::finite( inc ) )
    sol.value = detail::bb_signed< P >( inc );
-  const Value lb = std::min( inc , std::max( fr.low , sb ) );
+  const Value lb = std::min( inc , std::max( e.keep.fr.low ,
+                                             e.shared.bound() ) );
   sol.bound = detail::bb_signed< P >( lb );
-  sol.gap = Tr::finite( inc ) && Tr::finite( lb ) ? Value( inc - lb ) : inf;
-  sol.closed_bound = detail::bb_signed< P >( fr.closed );
-  fr.template take< P >( sol.frontier );
+  sol.gap = Tr::finite( inc ) && Tr::finite( lb ) ? Value( inc - lb )
+                                                  : Tr::infinity();
+  sol.closed_bound = detail::bb_signed< P >( e.keep.fr.closed );
+  e.keep.take( sol.frontier );
   if( sol.bound_proven() )
-   rep.template offer< P >( lb , o.on_bound );
+   e.report.last( lb );
   st.evaluated_by = { st.evaluated };
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
   }
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-
- /// the states of the dominance, if P gives one
- using Dominance = typename detail::bb_dominance< P >::type;
 
  const P & f_p;                                      ///< the problem
  Options f_options;                                   ///< the options

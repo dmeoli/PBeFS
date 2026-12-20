@@ -77,7 +77,7 @@ GROUPS = {
          ['Weight.h', 'AnytimeAStar.h', 'OptimisticSearch.h',
           'ImprovedOptimisticSearch.h', 'FocalSearch.h',
           'PotentialSearch.h', 'LPAStar.h', 'HDLPAStar.h',
-          'Modifications.h']),
+          'GAAStar.h', 'Modifications.h']),
         ('Bidirectional and external-memory searches',
          ['Bidirectional.h', 'BiBestFirst.h', 'NBS.h', 'DVCBS.h', 'GBFHS.h',
           'ParallelBidirectional.h', 'PEMSearch.h', 'IDDAStar.h']),
@@ -124,6 +124,8 @@ GROUPS = {
                       'IntervalBranchAndBound.h',
                       'FarmBranchAndBound.h', 'MPIBranchAndBound.h',
                       'MPIHubBranchAndBound.h']),
+        ('Incremental searches', ['IncrementalBranchAndBound.h',
+                                  'BBModifications.h']),
         ('Schemes', ['BranchAndBoundScheme.h', 'RacingBranchAndBound.h',
                      'BBCheckpoint.h']),
         ('Problems', ['Knapsack.h', 'UTS.h', 'MaxClique.h',
@@ -394,18 +396,18 @@ def summary(h):
                           first_sentence(h.brief)))
 
 
-def class_page(c, h):
+def class_page(c, h, doxygen=DOXYGEN):
     kind = 'struct' if c.kind == 'struct' else 'class'
     out = title(escape(c.short))
     out += ('Declared in :doc:`%s <%s>`; the same %s on the `site of Doxygen '
-            '<%s%s>`__.\n\n' % (h.path, h.page, kind, DOXYGEN,
+            '<%s%s>`__.\n\n' % (h.path, h.page, kind, doxygen,
                                   html_page(c.refid)))
     if c.bases or c.derived:
         # the diagram of the hierarchy that the site of Doxygen draws for
         # the class, which leads to its page there
         out += ('.. raw:: html\n\n   <p><a href="%s%s"><img alt="inheritance'
                 ' diagram of %s" src="%s%s"></a></p>\n\n'
-                % (DOXYGEN, html_page(c.refid), c.short, DOXYGEN,
+                % (doxygen, html_page(c.refid), c.short, doxygen,
                    c.refid + '.png'))
     out += ('.. doxygen%s:: %s\n   :members:\n   :protected-members:\n'
             '   :undoc-members:\n' % (kind, c.name))
@@ -636,8 +638,11 @@ def main():
     index += toctree([h.page for h in library] +
                      ['%s/index' % layer for layer, _ in LAYERS])
     write('index', index)
+    # a header of the whole library has its classes next to it
     for h in library:
         write(h.page, header_page(h, pages, DOXYGEN[3:]))
+        for c in h.classes:
+            write(pages[c.refid], class_page(c, h, DOXYGEN[3:]))
     topics(library, layers)
 
     for layer, line in LAYERS:

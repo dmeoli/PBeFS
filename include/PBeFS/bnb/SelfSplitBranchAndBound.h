@@ -350,52 +350,40 @@ class SelfSplitBranchAndBound {
   // shared incumbent, and so does a failed evaluation, by the stop of
   // their searches
   std::vector< std::optional< SolutionT > > out( p );
-  std::mutex m;
   BBIncumbent< std::monostate , Value > best( inc );   // the best value
-  std::exception_ptr error;
   std::atomic< bool > failed{ false };
   std::atomic< bool > halt{ false };    // an evaluation failed
   struct Failed {};                     // thrown to end a worker
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( part[ i ].empty() )
     return;
-   try {
-    BasicBBOptions< Value > wo = o;
-    if( Tr::finite( inc ) )
-     wo.incumbent = detail::bb_signed< P >( inc );
-    wo.node_limit = o.node_limit ? share( rest , p , i ) : 0;
-    wo.time_limit = time;
-    wo.on_bound = nullptr;             // a worker leaves out the others
-    wo.on_incumbent = [ & ]( Value v ) {
-     ( void ) best.template improve< P >( detail::bb_signed< P >( v ) ,
-                                          std::monostate() , o );
-     };
-    const bool shared = o.split_shared || ( o.mode == BBMode::decide );
-    wo.shared_incumbent = [ & , shared ] {
-     if( failed.load( std::memory_order_relaxed ) )
-      throw( Failed() );
-     if( shared )
-      return( detail::bb_signed< P >( best.value() ) );
-     return( o.shared_incumbent ? o.shared_incumbent()
-                                : detail::bb_signed< P >( Tr::infinity() ) );
-     };
-    NestedObserver< Observer > nested( obs );
-    BranchAndBoundSearch< P , NestedObserver< Observer > > b( f_p , wo , i );
-    b.set_observer( nested );
-    b.set_stop( & halt );
-    out[ i ] = b.solve( std::move( part[ i ] ) );
-    if( out[ i ]->error )
-     halt.store( true , std::memory_order_relaxed );
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( m );
-    if( ! error )
-     error = std::current_exception();
-    failed.store( true , std::memory_order_relaxed );
-    }
-   } );
-  if( error )
-   std::rethrow_exception( error );
+   BasicBBOptions< Value > wo = o;
+   if( Tr::finite( inc ) )
+    wo.incumbent = detail::bb_signed< P >( inc );
+   wo.node_limit = o.node_limit ? share( rest , p , i ) : 0;
+   wo.time_limit = time;
+   wo.on_bound = nullptr;             // a worker leaves out the others
+   wo.on_incumbent = [ & ]( Value v ) {
+    ( void ) best.template improve< P >( detail::bb_signed< P >( v ) ,
+                                         std::monostate() , o );
+    };
+   const bool shared = o.split_shared || ( o.mode == BBMode::decide );
+   wo.shared_incumbent = [ & , shared ] {
+    if( failed.load( std::memory_order_relaxed ) )
+     throw( Failed() );
+    if( shared )
+     return( detail::bb_signed< P >( best.value() ) );
+    return( o.shared_incumbent ? o.shared_incumbent()
+                               : detail::bb_signed< P >( Tr::infinity() ) );
+    };
+   NestedObserver< Observer > nested( obs );
+   BranchAndBoundSearch< P , NestedObserver< Observer > > b( f_p , wo , i );
+   b.set_observer( nested );
+   b.set_stop( & halt );
+   out[ i ] = b.solve( std::move( part[ i ] ) );
+   if( out[ i ]->error )
+    halt.store( true , std::memory_order_relaxed );
+   } , [ & ] { failed.store( true , std::memory_order_relaxed ); } );
 
   // the merge, in the order of the workers
   Value low = std::min( inc , fr.low );

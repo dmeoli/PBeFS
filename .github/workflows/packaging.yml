@@ -240,8 +240,10 @@ jobs:
           git tag -f "v$v"
           git archive --format=tar --prefix="PBeFS-$v/" HEAD |
             gzip -n > "$RUNNER_TEMP/PBeFS-$v.tar.gz"
-          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/packaging/deb.sh" \
-             "PBeFS-$v.tar.gz" binary)
+          # two compilers at a time: dh runs one per core, and four test
+          # sources built with -g at once pass the 16 GB of the runner
+          (cd "$RUNNER_TEMP" && DEB_BUILD_OPTIONS=parallel=2 \
+             "$GITHUB_WORKSPACE/packaging/deb.sh" "PBeFS-$v.tar.gz" binary)
           sudo apt-get install -y "$RUNNER_TEMP"/build-deb/libpbefs-dev_*.deb
           cmake -S packaging/test -B build-use
           cmake --build build-use

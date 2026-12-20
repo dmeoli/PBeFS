@@ -1288,57 +1288,6 @@ std::string throw_name( const Throw & t )
          std::to_string( t.k ) + ( t.every ? " and later" : "" ) );
  }
 
-// runs f, ending the tester with a failure if f has not returned after the
-// given seconds, so that a search that hangs fails its case
-template< class F >
-void within( int seconds , const std::string & what , F && f )
-{
- std::mutex m;
- std::condition_variable cv;
- bool done = false;
- std::thread dog( [ & ] {
-  std::unique_lock< std::mutex > lock( m );
-  if( ! cv.wait_for( lock , std::chrono::seconds( seconds ) ,
-                     [ & ] { return( done ); } ) ) {
-   std::cout << "FAILED: " << what << ", not ended after " << seconds
-             << " s" << std::endl;
-   std::_Exit( EXIT_FAILURE );
-   }
-  } );
- struct End {
-  std::mutex & m;
-  std::condition_variable & cv;
-  bool & done;
-  std::thread & dog;
-  ~End() {
-   {
-    std::lock_guard< std::mutex > guard( m );
-    done = true;
-    }
-   cv.notify_one();
-   dog.join();
-   }
-  } end{ m , cv , done , dog };
- f();
- }
-
-// true if solve() throws the std::domain_error of the evaluator, within
-// the watchdog
-template< class Solve >
-bool throws_domain_error( Solve && solve , const std::string & what )
-{
- bool ok = false;
- within( 120 , what , [ & ] {
-  try {
-   ( void ) solve();
-   }
-  catch( const std::domain_error & ) {
-   ok = true;
-   }
-  } );
- return( ok );
- }
-
 }  // end( namespace )
 
 template< class Executor >

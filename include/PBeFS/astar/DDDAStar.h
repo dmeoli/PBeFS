@@ -93,7 +93,7 @@
 
 #include <memory>
 
-#include <set>
+#include <optional>
 
 #include <stdexcept>
 
@@ -112,6 +112,8 @@
 #include "ADS/external/RecordFile.h"
 
 #include "PBeFS/astar/Domain.h"
+
+#include "PBeFS/astar/Layers.h"
 
 #include "PBeFS/core/SearchUtils.h"
 
@@ -218,8 +220,7 @@ class DDDAStar {
          detail::SearchBudget( f_options , f_stop , clock ) );
   SolutionT sol = r.search();
   sol.stats = std::move( r.st );
-  sol.stats.expanded_by = { sol.stats.expanded };
-  sol.stats.stored_by = { sol.stats.stored };
+  sol.stats.one_worker();
   sol.stats.seconds = clock.seconds();
   return( sol );
   }
@@ -253,14 +254,6 @@ class DDDAStar {
 
  using Table = ADS::FlatHashTable< State , Val , Hash >;
 
- /// a bucket, ordered by f and then by g
- struct Key {
-  Cost f;
-  Cost g;
-  bool operator<( const Key & o ) const {
-   return( ( f < o.f ) || ( ( f == o.f ) && ( g < o.g ) ) );
-   }
-  };
 
  /// the state of a search: the directory, the buckets and the counters
  struct Run {
@@ -271,7 +264,7 @@ class DDDAStar {
   detail::SearchBudget budget;                    ///< the limits
   ADS::TempDirectory dir;                         ///< where the files are
   std::size_t buffer;                             ///< records per buffer
-  std::set< Key > open;                           ///< the open buckets
+  LayerBuckets< Cost > open;                      ///< the open buckets
   std::map< Cost , std::vector< Cost > > closed;  ///< the g of the closed
                                                   ///< buckets, by h
   SearchStats st;                                 ///< the counters
@@ -307,13 +300,12 @@ class DDDAStar {
     root.parent = d.hash( s0 );
     root.o = OperatorOf< D >();                  // no_op, not 0
     file( 'o' , Cost( 0 ) , h0 , part( s0 ) ).append( &root , 1 );
-    open.insert( Key{ h0 , Cost( 0 ) } );
+    open.insert( Cost( 0 ) , h0 );
     }
 
-   while( ! open.empty() ) {
-    const Key k = *open.begin();
-    open.erase( open.begin() );
-    const Cost g = k.g , h = k.f - k.g;
+   sol.status = layers( open , false , [ & ]( const LayerBucket< Cost > & k )
+                                        -> std::optional< Status > {
+    const Cost g = k.g , h = k.h;
     // the files of the buckets ( g' , h' ) that the successors go to, by
     // ( g' , h' , p ), with their writers, kept for this bucket only
     std::map< std::tuple< Cost , Cost , std::size_t > ,
@@ -368,11 +360,10 @@ class DDDAStar {
      for( const Rec & x : fresh )
       if( d.is_goal( x.s ) ) {
        mark_closed( g , h );
-       sol.status = Status::solved;
        sol.cost = g;
        sol.bound = g;
        sol.path = trace( x , g );
-       return( sol );
+       return( Status::solved );
        }
 
      for( const Rec & x : fresh ) {
@@ -397,19 +388,18 @@ class DDDAStar {
 
      if( budget.exhausted( st.stored ) ) {
       mark_closed( g , h );
-      sol.status = budget.status();
-      return( sol );
+      return( budget.status() );
       }
      }
 
     for( auto & [ key , fw ] : out ) {
      fw.second->flush();
      const auto [ gv , hv , p ] = key;
-     open.insert( Key{ gv + hv , gv } );
+     open.insert( gv , hv );
      }
     mark_closed( g , h );
-    }
-   sol.status = Status::unsolvable;
+    return( std::nullopt );
+    } );
    return( sol );
    }
 

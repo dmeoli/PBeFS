@@ -810,9 +810,37 @@ static void check_gaa_paper( bool blocks )
         std::to_string( lowered / 500 ) + " h lowered" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-// GAA* on random digraphs whose arcs and goals change, told by an EventLog
-// and attached with the changes in batches, against A* from scratch, the
-// heuristic learned consistent after each episode; then a robot that walks
+// the heuristic of a random digraph made consistent: a node that reaches
+// no candidate has h = 0, admissible but not consistent with an arc into
+// it from a node of positive h, and gets the number of the nodes instead,
+// still a lower bound, since its distance to a goal stays infinite (the
+// arcs change their costs, and none appears anew)
+
+static void unreachable_far( ObsGraph & g ,
+                             const std::vector< std::uint32_t > & cands )
+{
+ std::vector< char > reach( g.size() , 0 );
+ std::vector< std::uint32_t > q( cands );
+ for( const auto t : cands )
+  reach[ t ] = 1;
+ std::vector< std::vector< std::uint32_t > > in( g.size() );
+ for( std::size_t e = 0 ; e < g.edges() ; ++e )
+  in[ g.head( e ) ].push_back( g.tail( e ) );
+ for( std::size_t i = 0 ; i < q.size() ; ++i )
+  for( const auto u : in[ q[ i ] ] )
+   if( ! reach[ u ] ) {
+    reach[ u ] = 1;
+    q.push_back( u );
+    }
+ for( std::uint32_t v = 0 ; v < g.size() ; ++v )
+  if( ! reach[ v ] )
+   g.set_heuristic( v , int( g.size() ) );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// GAA* on random digraphs whose arcs and goals change, with a consistent
+// heuristic, told by an EventLog and attached with the changes in batches,
+// against A* from scratch, the heuristic learned consistent after each
+// episode; then a robot that walks
 // its path on gridworlds whose costs change after each step, the start of
 // the world moved and not told
 
@@ -824,6 +852,7 @@ static void check_gaa_digraphs( void )
   std::mt19937_64 r( 5 * 1000003 + t );
   auto g = random_digraph( r , cands );
   g.set_heuristic_goals( cands );
+  unreachable_far( g , cands );
   GAAStar< ObsGraph > s( g );
   EventLog< ObsGraph > log( g );
   bad += ! same_as_astar( g , s.solve() );
@@ -838,6 +867,7 @@ static void check_gaa_digraphs( void )
   std::mt19937_64 r( 9 * 1000003 + t );
   auto g = random_digraph( r , cands );
   g.set_heuristic_goals( cands );
+  unreachable_far( g , cands );
   GAAStar< ObsGraph > s( g );
   g.subject().attach( s );
   bad += ! same_as_astar( g , s.solve() );

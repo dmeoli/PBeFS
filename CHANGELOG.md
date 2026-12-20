@@ -31,6 +31,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   consistent on every arc after each episode, and the 8-puzzle with no
   change; section 6.8 of the manual describes it and argues its
   consistency
+- docs/taxonomy.py, which reads the headers as text and draws the class
+  taxonomy in the palette of the notebooks, with the colours of the dark
+  mode: the concepts with their refinements, the searches by family with
+  the concepts they require (and the policies and the engine they
+  instantiate, where there is one), and the events of the models with
+  their effects and the incremental searches that observe them (a search
+  of one type of model from that type, a search of steps, such as
+  PortfolioSearch, from the concepts of the templates that build them);
+  pages.py calls it, the page Class taxonomy of the documentation shows
+  the three graphs, the README their overview (docs/images/taxonomy.svg),
+  and the workflow Docs fails if the overview committed differs from the
+  one drawn again; the API reference puts IncrementalBranchAndBound.h and
+  BBModifications.h in the group of the incremental searches of bnb, and
+  section 1.5 of the manual links the page
 - diversify() (CostPartitioning.h), the diverse orders of the saturated
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
@@ -821,6 +835,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sequential search runs, the GIF knapsack-bnb in the README, the tests
   test_knapsack_schemes and test_knapsack_replanner, and section 1.6 of the
   manual
+- the tools on the parameters by name: in AStarBench and
+  BranchAndBoundBench the flags of the options are aliases of their
+  parameters, read after the new --params <file>, and --help of
+  BranchAndBoundBench lists the schemes; TraceSearch and PDBBench take by
+  --algo every search of Factory.h (TraceSearch also every scheme for the
+  knapsack, bb, bb-shared and bb-dist kept as aliases); section 1.6 of the
+  manual
+- the parameters of the searches read by their names (core/Params.h): the
+  table params< O > of each options type (name, member and description,
+  those of its bases included), set_param(), read_params() on a file of
+  lines "name value" onto the defaults of O{} or, after a first line
+  "*base.txt +", onto a base file, with "relaxed" for a file shared by
+  searches of different options, and write_params(); the names normalized
+  by normalize_name(); the choice of a search by its name (Factory.h):
+  one list of the searches of a Domain with their names and options,
+  the schemes of BranchAndBoundScheme.h for a problem, search_by_name( m ,
+  name , params , k ), which passes the search, built with the observer
+  type of the call, to the continuation k, the options coming from a
+  ParamSource (a file and pairs name-value, e.g., the flags of a tool),
+  run_by_name(), search_names() and read_search_map(), which maps a model
+  to a search and its file of parameters; with_scheme(), the search of a
+  scheme passed to a continuation; the test factory, and section 1.6 of
+  the manual
+- the concepts of a model of a search in core/SearchModel.h: SearchModel
+  (the nodes, the children, the values in a sense, the evaluator of a
+  worker, the seeds of the first solve), TreeModel (no duplicates),
+  GraphModel (states told apart by their hash) and ObservableModel (a
+  model that tells its changes through a subject of ADS); the views
+  DomainModel< D > and ProblemModel< P >, which hold a reference to the
+  domain or the problem and are observable when it tells its changes
+  (ModelEventsOf); the test models checks that every example domain and
+  problem is a model; section 1.5 of the manual
 - DynamicGraph::grid( m , moves , s , cut_corners ), the gridworld of the
   cells of a map (a GridMap) with 4 or 8 moves at the costs of the moves of
   Grid and with its heuristic, and set_cell( m , x , y ), which turns a
@@ -2169,6 +2215,109 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   player has the size of the first, and verify_browser.py records each GIF
   at the width of its view, so that the GIFs of the README are all recorded
   in Chromium at the scale of the views; section 1.6 of the manual
+- AStar runs on BestFirstEngine of core/Engine.h, the one step of
+  best-first search whose differences between the families are policies
+  (Open, Closed, Eval, Children, Rule, Inc, Keep, Limits, Feed, Shared,
+  Report), with the policies of a graph search of
+  astar/GraphPolicies.h (GraphOpen, TableClosed, GraphEval,
+  GraphChildren, GraphRule, GraphIncumbent, GraphLimits); its template
+  parameters, its behavior and every counter unchanged, and the loop of
+  BestFirstEngine::run() inlines every call of the step, so that the
+  search executes fewer instructions than the loop it replaces with the
+  bucket queue and the heap, either layout; section 2.3 of the manual
+- run_workers( ex , p , f , stop ) and run_turns( ex , p , turn , stop ) of
+  core/SearchUtils.h keep the first exception of a worker, call stop() so
+  that the others end, and throw it again once all have returned: the
+  shared-memory schemes of the B&B use them instead of a copy each, and
+  HDAStar, SPAStar, MQAStar, MultiAStar, PASE, EPASE and SafePBNF now end
+  and throw again the exception of an expansion instead of leaving the
+  other workers waiting; the case astar-throw of the tester; section 1.6
+  of the manual
+- one incumbent shared by the workers of the parallel searches of both
+  families: SharedIncumbent of core/Incumbent.h, whose value is read by
+  one relaxed load when its type has a lock-free std::atomic and whose
+  improve( v , f ) and locked( f ) update what goes with the value (the
+  node of a B&B, the GoalRecord with the goal and the improvements of a
+  search of a Domain) under its mutex; BBIncumbent derives from it, and
+  HDAStar, SPAStar, MQAStar, SafePBNF, TDS and PSDD use it instead of a
+  copy each of the atomic value, the mutex and the goal; every counter
+  unchanged; sections 1.6, 8.4, 9.2 and 13.7 of the manual
+- PWAStar runs its workers by run_workers( ex , p , f , stop ) too, whose
+  stop ends the round of the worker 0 and of the helpers, so that an
+  evaluation of an edge that throws, in the worker 0 or in a helper, ends
+  the search and is thrown again instead of leaving the worker 0 waiting
+  for the helper that threw; the case astar-throw checks it on PWAStar and
+  EPASE; sections 1.6 and 8.9 of the manual
+- the value of SharedIncumbent has a line of cache to itself, and the mutex
+  and the payload start the next one, so that an improvement no longer
+  writes the line that the workers read at each pruning test (a static
+  assertion checks the layout); the order of the values is a template
+  parameter, std::less by default; section 1.6 of the manual
+- the pools of the parallel schemes in core/Pools.h: the concept WorkPool
+  (push( w , k , b , x ) with the key and the bound apart, pop( w ),
+  min_bound( w ), size(), empty(), drain( w , f ), leftovers( f )), the
+  capability ChoosingPool, NoBound, PendingCount (the open nodes counted
+  by a scheme whose pool does not tell the end), MultiQueuePool (the
+  MultiQueue of ADS with the handles of the workers inside, whose entries
+  are those of the MultiQueue, so that a pop moves the item once) and
+  StealPool (its frontier of work stealing); MQAStar and
+  MultiQueueBranchAndBound share MultiQueuePool and PendingCount instead
+  of a copy each of the counter, and StealingBranchAndBound runs on
+  StealPool; every counter unchanged; the cases pools-thread and
+  pools-openmp of the tester; sections 1.6, 8.6, 13.8 and 13.9 of the
+  manual
+- one driver for each family of searches outside the best-first engine:
+  deepen() of Deepening.h, the iterations of the iterative-deepening
+  searches (the CutoffHistogram emptied for each bound, the
+  branch-and-bound of the iteration of a goal, the next bound), which
+  IDAStar, IDPSDD and TDS share instead of a loop each; LayerBuckets and
+  layers() of the new Layers.h, the order of the buckets ( g , h ) and the
+  loop of the layered searches, which DDDAStar and SortedDDDAStar share;
+  the skeletons of SkeletonBranchAndBound count their tasks in a
+  PendingCount, with its new add( k ), as the schemes on one pool;
+  SearchStats::one_worker(), add_worker( w , kept ) and add_iteration(
+  it ), the counters of a search by one worker, of a worker of a parallel
+  search and of an iteration, which the searches use instead of a copy
+  each of the sums; every counter unchanged; sections 1.6, 4.6, 4.11 and
+  13.15 of the manual
+- BranchAndBoundSearch runs on BestFirstEngine too, with the policies of
+  a tree of bnb/TreePolicies.h (TreeConfig, TreeOpen with the dive and the
+  selection by locality, TreeEval, TreeChildren with plunging, TreeRule,
+  TreeIncumbent, TreeKeep, TreeLimits, TreeFeed, TreeShared, TreeReport,
+  TreePolicies) and NoClosed of core/Engine.h; the engine starts from
+  given nodes by run( seeds ), the leaves are taken by TreeKeep::take()
+  and the incumbent is reset or revalued by TreeIncumbent::reset() and
+  revalue(), the hooks of an incremental search; every counter unchanged,
+  and fewer instructions than the loop it replaces; section 13.3 of the
+  manual
+- one outcome for the searches of both families: Outcome in core/Result.h,
+  of which Status and BBStatus are aliases, with the names of both
+  families (solved and optimal, unsolvable and infeasible), bound_held and
+  bound_optimal of the exhaustive search, and time_limit and aborted for
+  the searches of either family, ordered as proved, then resumable, then
+  aborted, with proved() and resumable(); AStarBench, PDBBench and
+  BranchAndBoundBench print the names of the new status_name() instead of
+  indexing a table each; Sense, BBValueTraits and BBValue moved to core/Value.h, with
+  ValueTraits, which reads BBValueTraits, and the concepts SearchValue and
+  SignedSearchValue (= BBValue); the public names unchanged; sections 1.5
+  and 13.1 of the manual
+- AStar keeps on BestFirstEngine the exhaustive search with the tie gaps
+  and the upper bound (BoundMode::prove), the lazy and the batch
+  heuristic, the dominance, the parents of smaller order, the time limit
+  and the stop flag, and its structures kept by search(): the policies of
+  GraphPolicies.h hold GraphWork (the pool, CLOSED, OPEN and the buffers of
+  an expansion) by reference, GraphRule the TieGapLimit, GraphIncumbent the
+  best goal of the exhaustive search, GraphLimits the SearchBudget, and a
+  node dropped at its selection with no expansion (pushed again by the lazy
+  A*, dominated, a goal recorded) is the new Verdict::skip of the engine,
+  on which no limit is tested; every counter unchanged; BranchAndBoundSearch
+  keeps on TreePolicies the lazy children, the dominance, the stop flag
+  and BBStatus::aborted; the parameters lazy_children, dominance,
+  locked_pool, steal_group, stickiness and pending_batch, read by name
+  [see Params.h], and the flags of AStarBench and BranchAndBoundBench that
+  are their aliases; PendingCount::share() and SharedIncumbent::lower(),
+  which MQAStar, MultiQueueBranchAndBound and HDAStar use; sections 1.5,
+  2.3 and 13.3 of the manual
 - campaign.py reparse reads again the raw outputs of the runs of PBeFS
   with the parsers of today and writes sota.csv again, so that a parser
   fixed after a campaign loses none of its runs
@@ -2460,6 +2609,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the mask of the Arena of ADS instead of a division
 
 ### Fixed
+
+- the build with MSVC 14.44 (Visual Studio 2022): PBEFS_ADS_COMMIT pins
+  the head of the main of ADS, whose headers that version compiles
 
 - the case closed-sizing of the tester failed with the std structures
   under the sanitizers (job Linux structures std sanitizers of the CI):

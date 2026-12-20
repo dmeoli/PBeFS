@@ -29,6 +29,8 @@
  *     test mqa-thread | mqa-openmp
  *     test pbnf-thread | pbnf-openmp | pbnf-fastflow | pbnf-options
  *     test pase-thread
+ *     test astar-throw-thread | astar-throw-openmp
+ *     test pools-thread | pools-openmp
  *     test pida-thread | pida-openmp | pida-fastflow
  *     test bfs | batch | exhaustive | search-reuse | astar-scheme
  *     test bound-prove
@@ -225,6 +227,7 @@ struct Case {
 static const std::vector< Case > cases = {
  { "astar" , "-" , test_astar } ,
  { "layout" , "-" , test_layout } ,
+ { "models" , "-" , test_models } ,
  { "headroom" , "-" , test_headroom } ,
  { "headroom-limit" , "-" , test_headroom_limit } ,
  { "closed-sizing" , "-" , test_closed_sizing } ,
@@ -233,6 +236,7 @@ static const std::vector< Case > cases = {
  { "grid" , "-" , []( const std::string & ) { test_grid(); } } ,
  { "idastar" , "-" , test_idastar } ,
  { "bfs" , "-" , test_bfs } ,
+ { "factory" , "-" , test_factory } ,
  { "batch" , "-" , test_batch } ,
  { "ddd" , "-" , test_ddd } ,
  { "idd" , "-" , test_idd } ,
@@ -288,6 +292,8 @@ static const std::vector< Case > cases = {
  { "tds-thread" , "-" , test_tds< ADS::ThreadPool > } ,
  { "pbnf-options" , "-" , test_pbnf_options< ADS::ThreadPool > } ,
  { "pase-thread" , "-" , test_pase< ADS::ThreadPool > } ,
+ { "astar-throw-thread" , "-" , test_astar_throw< ADS::ThreadPool > } ,
+ { "pools-thread" , "-" , test_pools< ADS::ThreadPool > } ,
  { "pida-thread" , "-" , test_pida< ADS::ThreadPool > } ,
  { "permutation" , "-" , test_permutation } ,
  { "abstraction" , "-" , test_abstraction } ,
@@ -386,6 +392,9 @@ static const std::vector< Case > cases = {
   { "sddd-openmp" , "openmp" , test_sorted_ddd< ADS::OpenMPExecutor > } ,
   { "pgbfs-openmp" , "openmp" , test_pgbfs< ADS::OpenMPExecutor > } ,
   { "pase-openmp" , "openmp" , test_pase< ADS::OpenMPExecutor > } ,
+  { "astar-throw-openmp" , "openmp" ,
+    test_astar_throw< ADS::OpenMPExecutor > } ,
+  { "pools-openmp" , "openmp" , test_pools< ADS::OpenMPExecutor > } ,
   { "edge-openmp" , "openmp" , test_edge_parallel< ADS::OpenMPExecutor > } ,
   { "moa-openmp" , "openmp" , test_moa_openmp } ,
   { "oversub-openmp" , "openmp" ,

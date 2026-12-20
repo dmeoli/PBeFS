@@ -54,6 +54,13 @@ export module pbefs;
 export namespace PBeFS_di_unipi_it
 {
 
+// Factory.h
+using PBeFS_di_unipi_it::SearchChoice;
+using PBeFS_di_unipi_it::read_search_map;
+using PBeFS_di_unipi_it::run_by_name;
+using PBeFS_di_unipi_it::search_by_name;
+using PBeFS_di_unipi_it::search_names;
+
 // astar/AStar.h
 using PBeFS_di_unipi_it::AStar;
 using PBeFS_di_unipi_it::TieGapLimit;
@@ -210,6 +217,7 @@ using PBeFS_di_unipi_it::dead_ends;
 // astar/Deepening.h
 using PBeFS_di_unipi_it::CutoffHistogram;
 using PBeFS_di_unipi_it::DeepeningOptions;
+using PBeFS_di_unipi_it::deepen;
 
 // astar/DimacsGraph.h
 using PBeFS_di_unipi_it::DimacsCoordinates;
@@ -307,6 +315,9 @@ using PBeFS_di_unipi_it::path_cost;
 using PBeFS_di_unipi_it::state_t;
 using PBeFS_di_unipi_it::stored_cost_t;
 
+// astar/DomainModel.h
+using PBeFS_di_unipi_it::DomainModel;
+
 // astar/DynamicGraph.h
 using PBeFS_di_unipi_it::DynamicGraph;
 
@@ -358,6 +369,19 @@ using PBeFS_di_unipi_it::GAAStar;
 using PBeFS_di_unipi_it::GBFHS;
 using PBeFS_di_unipi_it::bibfs;
 using PBeFS_di_unipi_it::gbfhs;
+
+// astar/GraphPolicies.h
+using PBeFS_di_unipi_it::GraphChildren;
+using PBeFS_di_unipi_it::GraphConfig;
+using PBeFS_di_unipi_it::GraphEval;
+using PBeFS_di_unipi_it::GraphIncumbent;
+using PBeFS_di_unipi_it::GraphKid;
+using PBeFS_di_unipi_it::GraphLimits;
+using PBeFS_di_unipi_it::GraphOpen;
+using PBeFS_di_unipi_it::GraphPolicies;
+using PBeFS_di_unipi_it::GraphRule;
+using PBeFS_di_unipi_it::GraphWork;
+using PBeFS_di_unipi_it::TableClosed;
 
 // astar/GreedySearch.h
 using PBeFS_di_unipi_it::GreedyEvaluation;
@@ -431,6 +455,11 @@ using PBeFS_di_unipi_it::add_cost;
 using PBeFS_di_unipi_it::erase_heap_key;
 using PBeFS_di_unipi_it::lpa_below;
 using PBeFS_di_unipi_it::set_heap_key;
+
+// astar/Layers.h
+using PBeFS_di_unipi_it::LayerBucket;
+using PBeFS_di_unipi_it::LayerBuckets;
+using PBeFS_di_unipi_it::layers;
 
 // astar/MOAStar.h
 using PBeFS_di_unipi_it::AutoFrontier;
@@ -760,7 +789,6 @@ using PBeFS_di_unipi_it::BoundStats;
 using PBeFS_di_unipi_it::SearchOptions;
 using PBeFS_di_unipi_it::SearchStats;
 using PBeFS_di_unipi_it::Solution;
-using PBeFS_di_unipi_it::Status;
 using PBeFS_di_unipi_it::add_counters;
 using PBeFS_di_unipi_it::real_cost_tolerance;
 
@@ -882,9 +910,6 @@ using PBeFS_di_unipi_it::BBOptions;
 using PBeFS_di_unipi_it::BBQueue;
 using PBeFS_di_unipi_it::BBSolution;
 using PBeFS_di_unipi_it::BBStats;
-using PBeFS_di_unipi_it::BBStatus;
-using PBeFS_di_unipi_it::BBValue;
-using PBeFS_di_unipi_it::BBValueTraits;
 using PBeFS_di_unipi_it::BasicBBOptions;
 using PBeFS_di_unipi_it::BasicEvaluation;
 using PBeFS_di_unipi_it::BranchAndBound;
@@ -904,6 +929,7 @@ using PBeFS_di_unipi_it::BBScheme;
 using PBeFS_di_unipi_it::bb_scheme;
 using PBeFS_di_unipi_it::bb_scheme_name;
 using PBeFS_di_unipi_it::parallel_branch_and_bound;
+using PBeFS_di_unipi_it::with_scheme;
 
 // bnb/DeterministicBranchAndBound.h
 using PBeFS_di_unipi_it::DeterministicBranchAndBound;
@@ -962,6 +988,9 @@ using PBeFS_di_unipi_it::DistributedBranchAndBound;
 using PBeFS_di_unipi_it::ParallelBBOptions;
 using PBeFS_di_unipi_it::SharedBranchAndBound;
 
+// bnb/ProblemModel.h
+using PBeFS_di_unipi_it::ProblemModel;
+
 // bnb/QAP.h
 using PBeFS_di_unipi_it::QAP;
 using PBeFS_di_unipi_it::linear_assignment;
@@ -985,9 +1014,38 @@ using PBeFS_di_unipi_it::StealingBranchAndBound;
 // bnb/SubgraphIsomorphism.h
 using PBeFS_di_unipi_it::SubgraphIsomorphism;
 
+// bnb/TreePolicies.h
+using PBeFS_di_unipi_it::TreeChildren;
+using PBeFS_di_unipi_it::TreeConfig;
+using PBeFS_di_unipi_it::TreeEval;
+using PBeFS_di_unipi_it::TreeFeed;
+using PBeFS_di_unipi_it::TreeIncumbent;
+using PBeFS_di_unipi_it::TreeKeep;
+using PBeFS_di_unipi_it::TreeLimits;
+using PBeFS_di_unipi_it::TreeOpen;
+using PBeFS_di_unipi_it::TreePolicies;
+using PBeFS_di_unipi_it::TreeReport;
+using PBeFS_di_unipi_it::TreeRule;
+using PBeFS_di_unipi_it::TreeShared;
+using PBeFS_di_unipi_it::TreeTypes;
+
 // bnb/UTS.h
 using PBeFS_di_unipi_it::SHA1;
 using PBeFS_di_unipi_it::UTS;
+
+// core/Engine.h
+using PBeFS_di_unipi_it::BestFirstEngine;
+using PBeFS_di_unipi_it::NoClosed;
+using PBeFS_di_unipi_it::NoFeed;
+using PBeFS_di_unipi_it::NoKeep;
+using PBeFS_di_unipi_it::NoReport;
+using PBeFS_di_unipi_it::NoShared;
+using PBeFS_di_unipi_it::Verdict;
+
+// core/Incumbent.h
+using PBeFS_di_unipi_it::GoalRecord;
+using PBeFS_di_unipi_it::SharedIncumbent;
+using PBeFS_di_unipi_it::lock_free_value;
 
 // core/ModelEvents.h
 using PBeFS_di_unipi_it::CommutingRuns;
@@ -999,7 +1057,6 @@ using PBeFS_di_unipi_it::GoalAdded;
 using PBeFS_di_unipi_it::GoalChanged;
 using PBeFS_di_unipi_it::GoalRemoved;
 using PBeFS_di_unipi_it::SearchEffect;
-using PBeFS_di_unipi_it::Sense;
 using PBeFS_di_unipi_it::StateBlocked;
 using PBeFS_di_unipi_it::StateFreed;
 using PBeFS_di_unipi_it::TargetMoved;
@@ -1007,6 +1064,40 @@ using PBeFS_di_unipi_it::edge_change;
 using PBeFS_di_unipi_it::search_effects_of;
 using PBeFS_di_unipi_it::search_effects_v;
 using PBeFS_di_unipi_it::tell_edge;
+
+// core/Params.h
+using PBeFS_di_unipi_it::Param;
+using PBeFS_di_unipi_it::ParamSource;
+using PBeFS_di_unipi_it::enum_names;
+using PBeFS_di_unipi_it::for_each_param;
+using PBeFS_di_unipi_it::normalize_name;
+using PBeFS_di_unipi_it::param;
+using PBeFS_di_unipi_it::params;
+using PBeFS_di_unipi_it::read_params;
+using PBeFS_di_unipi_it::set_param;
+using PBeFS_di_unipi_it::write_params;
+
+// core/Pools.h
+using PBeFS_di_unipi_it::ChoosingPool;
+using PBeFS_di_unipi_it::MultiQueuePool;
+using PBeFS_di_unipi_it::NoBound;
+using PBeFS_di_unipi_it::PendingCount;
+using PBeFS_di_unipi_it::StealPool;
+using PBeFS_di_unipi_it::WorkPool;
+
+// core/Result.h
+using PBeFS_di_unipi_it::BBStatus;
+using PBeFS_di_unipi_it::Outcome;
+using PBeFS_di_unipi_it::Status;
+using PBeFS_di_unipi_it::proved;
+using PBeFS_di_unipi_it::resumable;
+
+// core/SearchModel.h
+using PBeFS_di_unipi_it::GraphModel;
+using PBeFS_di_unipi_it::ModelEventsOf;
+using PBeFS_di_unipi_it::ObservableModel;
+using PBeFS_di_unipi_it::SearchModel;
+using PBeFS_di_unipi_it::TreeModel;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;
@@ -1038,6 +1129,14 @@ using PBeFS_di_unipi_it::TraceRecorder;
 using PBeFS_di_unipi_it::trace_all;
 using PBeFS_di_unipi_it::trace_bit;
 using PBeFS_di_unipi_it::trace_name;
+
+// core/Value.h
+using PBeFS_di_unipi_it::BBValue;
+using PBeFS_di_unipi_it::BBValueTraits;
+using PBeFS_di_unipi_it::SearchValue;
+using PBeFS_di_unipi_it::Sense;
+using PBeFS_di_unipi_it::SignedSearchValue;
+using PBeFS_di_unipi_it::ValueTraits;
 
 // symbolic/Bdd.h
 #if defined( PBEFS_HAS_SYLVAN )

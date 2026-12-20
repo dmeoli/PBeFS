@@ -342,20 +342,10 @@ class AffinityBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock , obs );
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.done.store( true , std::memory_order_release );
-    }
+  auto abort = detail::bb_catch_abort< Node >( [ & ] {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+                [ & ] { sh.done.store( true , std::memory_order_release ); } );
    } );
-  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too, and so do those
   // of the feed (pruned with the rest if the search is over)

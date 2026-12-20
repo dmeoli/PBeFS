@@ -211,6 +211,19 @@ struct PBNFOptions : public ParallelOptions {
  };  // end( struct( PBNFOptions ) )
 //! [safepbnf-sig-options]
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of PBNFOptions [see Params.h]
+
+template<>
+struct params< PBNFOptions > {
+ using O = PBNFOptions;
+ static constexpr auto table = std::tuple(
+  param( "min_expansions" , &O::min_expansions ,
+         "the expansions in an nblock before leaving it" ) ,
+  param( "safe" , &O::safe , "Safe PBNF, with no livelock" ) );
+ using bases = std::tuple< ParallelOptions >;
+ };
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS SafePBNF -----------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -336,40 +349,41 @@ class SafePBNF {
    }
 
   // the weight 1 known at compile time, so that PBNF pays nothing for it
+  // and the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] {
+   const std::lock_guard< Lock > guard( g.lock );
+   g.done = true;
+   g.wake.notify_all();
+   };
   if( f_w.unit() && ! g.ara )
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) ,
                  UnitWeight< Cost >( f_w.tolerance() ) );
-    } );
+    } , stop );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( g.f_w , g.wp );
-    } );
+    } , stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
+   st.add_worker( x->f_st , x->f_pool.size() );
    st.locks += x->f_st.locks;
    st.sleeps += x->f_st.sleeps;
-   st.stored += x->f_pool.size();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
    }
-  sol.improvements = std::move( g.improvements );
-  if( g.ara && g.goal && g.limit_hit.load() ) {  // ARPBNF keeps its path
+  sol.improvements = std::move( g.inc.payload().improvements );
+  NodeT * const goal = g.inc.payload().goal;
+  if( g.ara && goal && g.limit_hit.load() ) {  // ARPBNF keeps its path
    sol.status = Status::node_limit;
-   sol.path = trace_path( g.goal );
-   sol.cost = std::min( g.goal->g , Cost( path_cost( f_domain ,
-                                                     sol.path ) ) );
+   sol.path = trace_path( goal );
+   sol.cost = std::min( goal->g , Cost( path_cost( f_domain ,
+                                                   sol.path ) ) );
    sol.bound = std::min( g.lb , sol.cost );
    settle_improvements( sol );
    }
   else
-   finish_solution( sol , g.goal , g.limit_hit.load() , g.h0 ,
+   finish_solution( sol , goal , g.limit_hit.load() , g.h0 ,
                     f_w , f_domain );
   if( sol.status == Status::node_limit )   // or the time, or the flag
    sol.status = g.limit_status.load();
@@ -437,7 +451,7 @@ class SafePBNF {
   // free: not in use, no interference, nodes below the incumbent
   bool is_free( NBlock & n ) {
    return( ! n.inuse && ( n.sigma == 0 ) && ( hots( n ) == 0 ) &&
-           f_w.live( best_f( n ) , incumbent.load() ) );
+           f_w.live( best_f( n ) , inc.value() ) );
    }
 
   // puts b in the free list if it is free (lock held)
@@ -572,7 +586,7 @@ class SafePBNF {
   void prune_free( void ) {
    if( f_w.anytime() )
     return;
-   const Cost c = f_w.scale( incumbent.load() );
+   const Cost c = f_w.scale( inc.value() );
    for( auto it = free.lowerBound( { c , 0 } ) ; it != free.end() ; ) {
     block( ( *it ).first.second ).in_free = false;
     it = free.erase( it );
@@ -585,7 +599,7 @@ class SafePBNF {
   // CLOSED is emptied, and the incumbent is recorded with the bound
   // min( z , min f over OPEN ∪ INCONS ); false if it is proven optimal
   bool next_iteration( std::uint64_t expanded ) {
-   const Cost z = incumbent.load();
+   const Cost z = inc.value();
    for( ; ; ) {
     ++iteration;
     const double nw = iteration < schedule.size() ? schedule[ iteration ]
@@ -618,9 +632,10 @@ class SafePBNF {
      n.best.store( best_f( n ) , std::memory_order_relaxed );
      } );
     lb = bound;
-    if( goal && ( z < recorded ) ) {
-     std::lock_guard< std::mutex > guard( goal_mutex );
-     improvements.push_back( { z , bound , expanded , clock.seconds() } );
+    if( inc.payload().goal && ( z < recorded ) ) {
+     inc.locked( [ & ]( auto & r ) {
+      r.improvements.push_back( { z , bound , expanded , clock.seconds() } );
+      } );
      recorded = z;
      }
     if( ! any || ( bound >= z ) )
@@ -643,8 +658,6 @@ class SafePBNF {
   Cost recorded = infinite_cost< Cost >();      // its last incumbent kept
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
-  // the incumbents of an anytime search, under goal_mutex
-  std::vector< typename SolutionT::Improvement > improvements;
   NBlockMap< D , NBlock > map;                 // the nblocks
   Lock lock;                                    // protects the graph
   std::condition_variable_any wake;             // a free nblock, or the end
@@ -656,11 +669,12 @@ class SafePBNF {
   unsigned waiting = 0;                         // the workers asleep
   // the search is over, written under the lock and read without it
   std::atomic< bool > done{ false };
-  std::atomic< Cost > incumbent{ infinite_cost< Cost >() };
+  // the incumbent, with its goal and the incumbents of an anytime search
+  SharedIncumbent< Cost , GoalRecord< NodeT * ,
+                   typename SolutionT::Improvement > > inc{
+                                                   infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
   std::atomic< Status > limit_status{ Status::node_limit };  // which one
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -691,7 +705,7 @@ class SafePBNF {
      if( e.stale() )
       continue;
      NodeT * m = e.node;
-     const Cost z = f_g.incumbent.load();
+     const Cost z = f_g.inc.value();
      if( ! wk.live( wk.key( e.g , m->h ) , z ) ) {
       if( f_g.ara ) {                    // kept for the next iterations
        n.open.push( m , e.g , wk.key( e.g , m->h ) );
@@ -784,7 +798,7 @@ class SafePBNF {
    ++f_st.locks;
    if( n ) {
     const Cost mine = f_g.best_f( *n );
-    if( ! f_g.done && wk.live( mine , f_g.incumbent.load() ) &&
+    if( ! f_g.done && wk.live( mine , f_g.inc.value() ) &&
         ( ! f_a.f_options.safe || ( mine <= f_g.best_scope( *n ).first ) ) &&
         ( mine <= f_g.best_free() ) && ! just_hot )
      return( b );
@@ -831,15 +845,13 @@ class SafePBNF {
    m->expanded = true;
    f_obs.on_expand( f_id , m->state , m->g , m->h , wk.key( m->g , m->h ) );
    if( f_a.f_domain.is_goal( m->state ) ) {
-    std::lock_guard< std::mutex > guard( f_g.goal_mutex );
-    if( m->g < f_g.incumbent.load() ) {
+    ( void ) f_g.inc.improve( m->g , [ & ]( auto & r ) {
      f_obs.on_solution( f_id , m->g );
-     f_g.incumbent.store( m->g );
-     f_g.goal = m;
+     r.goal = m;
      if( f_a.f_w.anytime() )
-      f_g.improvements.push_back( { m->g , f_g.h0 , f_st.expanded ,
-                                    f_g.clock.seconds() } );
-     }
+      r.improvements.push_back( { m->g , f_g.h0 , f_st.expanded ,
+                                  f_g.clock.seconds() } );
+     } );
     return;
     }
    // first the successors but the parent, with their slots prefetched,
@@ -853,8 +865,7 @@ class SafePBNF {
     const Cost g = m->g + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & m->state , g , ht );
-    if( wp.prunes( g , ht , f_g.incumbent.load(
-                                          std::memory_order_relaxed ) ) )
+    if( wp.prunes( g , ht , f_g.inc.value() ) )
      return;
     NBlock & cb = f_g.block( f_a.f_domain.nblock( t ) );
     const std::uint64_t hash = f_a.f_domain.hash( t );

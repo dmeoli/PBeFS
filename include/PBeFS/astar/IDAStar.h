@@ -71,6 +71,8 @@
 
 #include <cstdint>
 
+#include <optional>
+
 #include <stdexcept>
 
 #include <utility>
@@ -121,6 +123,15 @@ struct IDAOptions : public SearchOptions , public DeepeningOptions {
  bool bpmx = false;
 
  };  // end( struct( IDAOptions ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of IDAOptions [see Params.h]
+
+template<>
+struct params< IDAOptions > {
+ static constexpr auto table = std::tuple<>();
+ using bases = std::tuple< SearchOptions , DeepeningOptions >;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS IDAStar ------------------------------*/
@@ -223,26 +234,24 @@ class IDAStar {
   r.path.push_back( s0 );
   r.st.stored = 1;                       // the path holds the root
   SolutionT sol;
-  const bool cr = iterate && ( f_options.growth > 1 );
-  Cost low = f_w.key( Cost( 0 ) , h0 );   // the least f' pruned before
-  for( ; ; ) {
-   r.cut.reset( bound , cr );
-   r.bnb = cr && f_options.optimal && ( bound > low );
+  const auto iteration = [ & ]( Cost b , bool bnb , Cost low )
+   -> std::optional< std::uint64_t > {
+   r.bnb = bnb;
    r.best = infinite_cost< Cost >();
    const std::uint64_t before = r.st.expanded , made = r.st.generated;
-   obs.on_threshold( 0 , bound );
-   const bool found = ( f_w.key( Cost( 0 ) , h0 ) <= bound ) &&
-                      r.dfs( s0 , Cost( 0 ) , h0 , no_op , bound );
-   r.st.by_bound.push_back( BoundStats{ double( bound ) ,
+   obs.on_threshold( 0 , b );
+   const bool found = ( f_w.key( Cost( 0 ) , h0 ) <= b ) &&
+                      r.dfs( s0 , Cost( 0 ) , h0 , no_op , b );
+   r.st.by_bound.push_back( BoundStats{ double( b ) ,
                                         r.st.expanded - before ,
                                         r.st.generated - made , {} , {} } );
    if( found ) {
     sol.status = Status::solved;
     sol.cost = r.cost;
-    sol.bound = bound > low ? std::min( r.cost , f_w.key_lower_bound( low ) )
-                            : f_w.lower_bound( r.cost );
+    sol.bound = b > low ? std::min( r.cost , f_w.key_lower_bound( low ) )
+                        : f_w.lower_bound( r.cost );
     sol.path = r.path;
-    break;
+    return( std::nullopt );
     }
    if( r.stop ) {               // an incumbent of the branch-and-bound is
     sol.status = r.budget.status();         // kept, with the bound proved
@@ -251,24 +260,21 @@ class IDAStar {
      sol.bound = std::min( r.best , f_w.key_lower_bound( low ) );
      sol.path = std::move( r.best_path );
      }
-    break;
+    return( std::nullopt );
     }
    if( r.best < infinite_cost< Cost >() ) {    // the branch-and-bound
     sol.status = Status::solved;
     sol.cost = r.best;
     sol.bound = f_w.lower_bound( r.best );
     sol.path = std::move( r.best_path );
-    break;
+    return( std::nullopt );
     }
-   low = r.cut.low();
-   if( ! iterate || ( low == infinite_cost< Cost >() ) ) {
-    sol.status = Status::unsolvable;
-    break;
-    }
-   bound = r.cut.next( f_options.growth , r.st.expanded - before );
-   }
-  r.st.expanded_by = { r.st.expanded };
-  r.st.stored_by = { r.st.stored };
+   return( r.st.expanded - before );
+   };
+  if( ! deepen( bound , f_w.key( Cost( 0 ) , h0 ) , f_options , iterate ,
+                r.cut , iteration ) )
+   sol.status = Status::unsolvable;
+  r.st.one_worker();
   r.st.seconds = clock.seconds();
   sol.stats = std::move( r.st );
   obs.on_finish();

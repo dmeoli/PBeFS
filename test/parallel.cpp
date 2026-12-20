@@ -3,7 +3,8 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * The cases of the tester of PBeFS [see test.cpp] for the parallel
- * searches: HDA*, SPA*, MQA*, PBNF and PA*SE.
+ * searches: HDA*, SPA*, MQA*, PBNF and PA*SE, and the exception of an
+ * expansion in a worker of each of them.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -596,6 +597,241 @@ void test_pase( const std::string & )
  }
 
 /*--------------------------------------------------------------------------*/
+// the Domain D whose k-th expansion, counted over all the workers, throws
+// std::domain_error; if D is an EdgeDomain, also its k-th evaluation of an
+// edge
+
+template< class D >
+class ThrowingDomain {
+
+ public:
+
+ using state_type = state_t< D >;
+ using cost_type = cost_t< D >;
+
+ ThrowingDomain( const D & d , std::atomic< std::uint64_t > & calls ,
+                 std::uint64_t k ) : f_d( d ) , f_calls( calls ) , f_k( k ) {}
+
+ [[nodiscard]] state_type initial_state( void ) const {
+  return( f_d.initial_state() );
+  }
+ [[nodiscard]] bool is_goal( const state_type & s ) const {
+  return( f_d.is_goal( s ) );
+  }
+ [[nodiscard]] std::uint64_t hash( const state_type & s ) const {
+  return( f_d.hash( s ) );
+  }
+ [[nodiscard]] cost_type heuristic( const state_type & s ) const {
+  return( f_d.heuristic( s ) );
+  }
+ template< class F >
+ void for_each_successor( const state_type & s , cost_type h , F && f ) const
+ {
+  tick();
+  f_d.for_each_successor( s , h , std::forward< F >( f ) );
+  }
+ template< class F >
+ void for_each_action( const state_type & s , F && f ) const
+  requires EdgeDomain< D > {
+  f_d.for_each_action( s , std::forward< F >( f ) );
+  }
+ template< class F >
+ void evaluate_edge( const state_type & s , cost_type h , std::size_t a ,
+                     F && f ) const requires EdgeDomain< D > {
+  tick();
+  f_d.evaluate_edge( s , h , a , std::forward< F >( f ) );
+  }
+ [[nodiscard]] std::size_t num_nblocks( void ) const {
+  return( f_d.num_nblocks() );
+  }
+ [[nodiscard]] std::size_t nblock( const state_type & s ) const {
+  return( f_d.nblock( s ) );
+  }
+ template< class F >
+ void for_each_nblock_successor( std::size_t b , F && f ) const {
+  f_d.for_each_nblock_successor( b , std::forward< F >( f ) );
+  }
+ [[nodiscard]] cost_type pairwise_heuristic( const state_type & s ,
+                                             const state_type & t ) const {
+  return( f_d.pairwise_heuristic( s , t ) );
+  }
+
+ private:
+
+ void tick( void ) const {
+  if( ++f_calls == f_k )
+   throw( std::domain_error( "ThrowingDomain::for_each_successor: call " +
+                             std::to_string( f_k ) ) );
+  }
+
+ const D & f_d;
+ std::atomic< std::uint64_t > & f_calls;
+ std::uint64_t f_k;
+
+ };
+
+/*--------------------------------------------------------------------------*/
+// an expansion that throws in a worker of the parallel searches of a
+// Domain: the search ends, the other workers too, and solve() throws the
+// exception again
+
+template< class Executor >
+void test_astar_throw( const std::string & )
+{
+ const auto m = GridMap::random( 100 , 60 , 0.25 , 3 );
+ const Grid< 8 > g( m , 0 , 59 , 99 , 59 );
+ using T = ThrowingDomain< Grid< 8 > >;
+ for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 40 ) } )
+  for( const unsigned p : { 2u , 4u } ) {
+   std::atomic< std::uint64_t > calls{ 0 };
+   const T d( g , calls , k );
+   const std::string tag = ", expansion " + std::to_string( k ) + ", p " +
+                           std::to_string( p );
+   ParallelOptions o;
+   o.threads = p;
+   const auto run = [ & ]( const std::string & name , auto && solve ) {
+    calls = 0;
+    check( throws_domain_error( solve , name + tag ) ,
+           "the exception of " + name + tag );
+    };
+   run( "HDA*" , [ & ] {
+    const StateHashDistribution< T > z( d );
+    return( HDAStar< T , decltype( z ) , Executor >( d , z , o ).solve() );
+    } );
+   run( "SPA*" , [ & ] {
+    return( SPAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "MQA*" , [ & ] {
+    return( MQAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "MultiA*" , [ & ] {
+    return( MultiAStar< T , Executor >( d , o ).solve() );
+    } );
+   run( "PA*SE" , [ & ] {
+    PASEOptions po;
+    po.threads = p;
+    return( PASE< T , Executor >( d , po ).solve() );
+    } );
+   run( "PBNF" , [ & ] {
+    PBNFOptions bo;
+    bo.threads = p;
+    return( SafePBNF< T , Executor >( d , bo ).solve() );
+    } );
+   }
+
+ // the searches that evaluate the edges of an expansion in parallel: an
+ // evaluation that throws, in the master or in a helper
+ const SlowEdgeDomain< Grid< 8 > > se( g , EdgeWork{} );
+ using E = ThrowingDomain< SlowEdgeDomain< Grid< 8 > > >;
+ for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 2 ) ,
+                                std::uint64_t( 3 ) , std::uint64_t( 40 ) ,
+                                std::uint64_t( 41 ) } )
+  for( const unsigned p : { 2u , 4u } ) {
+   std::atomic< std::uint64_t > calls{ 0 };
+   const E d( se , calls , k );
+   const std::string tag = ", evaluation " + std::to_string( k ) +
+                           ", p " + std::to_string( p );
+   const auto run = [ & ]( const std::string & name , auto && solve ) {
+    calls = 0;
+    check( throws_domain_error( solve , name + tag ) ,
+           "the exception of " + name + tag );
+    };
+   run( "PWA*" , [ & ] {
+    PWAStarOptions po;
+    po.threads = p;
+    return( PWAStar< E , Executor >( d , po ).solve() );
+    } );
+   run( "ePA*SE" , [ & ] {
+    EPASEOptions eo;
+    eo.threads = p;
+    return( EPASE< E , Executor >( d , eo ).solve() );
+    } );
+   }
+ }
+
+/*--------------------------------------------------------------------------*/
+// the pools of the parallel schemes: both model WorkPool, and a tree of
+// 3 roots whose nodes of depth below 12 have 2 children, processed by p
+// workers through each pool (the MultiQueue ended by a PendingCount, the
+// frontier by itself), is processed node by node once, with the bounds
+// popped not below the least bound of the pool when it is known; the
+// entries pushed and not popped are the leftovers
+
+template< class Executor >
+void test_pools( const std::string & )
+{
+ using MQ = MultiQueuePool< long , unsigned >;
+ using SP = StealPool< long , long , unsigned >;
+ static_assert( WorkPool< MQ > && WorkPool< SP > );
+ static_assert( ChoosingPool< SP , std::size_t ( * )( std::size_t ) > );
+ static_assert( ! ChoosingPool< MQ , std::size_t ( * )( std::size_t ) > );
+ constexpr unsigned D = 12;
+ constexpr std::uint64_t all = 3 * ( ( std::uint64_t( 1 ) << ( D + 1 ) ) -
+                                     1 );
+ for( const unsigned p : { 1u , 2u , 4u , 8u } ) {
+  const std::string tag = ", p " + std::to_string( p );
+  {  // the MultiQueue, ended by the count of the scheme
+   MQ q( p , 7 );
+   PendingCount pending( 3 );
+   for( unsigned r = 0 ; r < 3 ; ++r )
+    q.push( p , 0 , {} , 0u );
+   std::atomic< std::uint64_t > done{ 0 };
+   std::atomic< bool > over{ false };
+   run_workers( static_cast< Executor * >( nullptr ) , p ,
+                [ & ]( unsigned i ) {
+    std::vector< typename MQ::entry_type > kids;
+    while( ! over.load( std::memory_order_acquire ) ) {
+     auto e = q.pop( i );
+     if( ! e ) {
+      if( pending.none() )
+       over.store( true , std::memory_order_release );
+      continue;
+      }
+     done.fetch_add( 1 , std::memory_order_relaxed );
+     kids.clear();
+     if( e->item < D )
+      for( int c = 0 ; c < 2 ; ++c )
+       kids.push_back( { e->key + 1 , e->item + 1 } );
+     ( void ) pending.replace( kids.size() );
+     q.push_all( i , kids.begin() , kids.end() );
+     }
+    } );
+   check( done.load() == all , "MultiQueuePool processes every node" +
+          tag );
+   check( q.empty() && ( q.leftovers( []( auto && ) {} ) == 0 ) ,
+          "MultiQueuePool is empty at the end" + tag );
+   for( unsigned r = 0 ; r < 5 ; ++r )
+    q.push( 0 , long( r ) , {} , r );
+   check( q.leftovers( []( auto && ) {} ) == 5 ,
+          "MultiQueuePool gives its leftovers" + tag );
+   }
+  {  // the frontier of work stealing, which tells the end itself
+   SP f( p , 7 );
+   for( unsigned r = 0 ; r < 3 ; ++r )
+    f.push( r % p , 0 , 0 , 0u );
+   std::atomic< std::uint64_t > done{ 0 };
+   std::atomic< bool > below{ false };
+   Executor ex( p );
+   f.run( ex , [ & ]( std::size_t i ) {
+    while( auto e = f.pop( i ) ) {
+     done.fetch_add( 1 , std::memory_order_relaxed );
+     if( const auto b = f.min_bound( i ) ; b && ( *b < e->bound ) )
+      below.store( true , std::memory_order_relaxed );
+     if( e->item < D )
+      for( int c = 0 ; c < 2 ; ++c )
+       f.push( i , e->key + 1 , e->bound + 1 , e->item + 1 );
+     }
+    } );
+   check( done.load() == all , "StealPool processes every node" + tag );
+   check( ! below.load() , "StealPool pops the least bound of its queue" +
+          tag );
+   check( f.empty() && ( f.leftovers( []( auto && ) {} ) == 0 ) ,
+          "StealPool is empty at the end" + tag );
+   }
+  }
+ }
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- INSTANTIATIONS -----------------------------*/
 /*--------------------------------------------------------------------------*/
 
@@ -605,12 +841,17 @@ template void test_spa< ADS::ThreadPool >( const std::string & );
 template void test_mqa< ADS::ThreadPool >( const std::string & );
 template void test_pbnf< ADS::ThreadPool >( const std::string & );
 template void test_pase< ADS::ThreadPool >( const std::string & );
+template void test_astar_throw< ADS::ThreadPool >( const std::string & );
+template void test_pools< ADS::ThreadPool >( const std::string & );
 #ifdef PBEFS_HAS_OPENMP
  template void test_hda< ADS::OpenMPExecutor >( const std::string & );
  template void test_spa< ADS::OpenMPExecutor >( const std::string & );
  template void test_mqa< ADS::OpenMPExecutor >( const std::string & );
  template void test_pbnf< ADS::OpenMPExecutor >( const std::string & );
  template void test_pase< ADS::OpenMPExecutor >( const std::string & );
+ template void test_astar_throw< ADS::OpenMPExecutor >(
+  const std::string & );
+ template void test_pools< ADS::OpenMPExecutor >( const std::string & );
 #endif
 #ifdef PBEFS_HAS_FASTFLOW
  template void test_hda< ADS::FastFlowExecutor >( const std::string & );

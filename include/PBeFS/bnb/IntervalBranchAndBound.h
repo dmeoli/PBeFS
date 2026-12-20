@@ -189,20 +189,10 @@ class IntervalBranchAndBound {
   w[ 0 ]->f_held = true;
   sh.active.store( 1 );
 
-  std::exception_ptr error;
-  std::mutex m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( m );
-    if( ! error )
-     error = std::current_exception();
-    sh.stop.store( true );
-    }
+  auto abort = detail::bb_catch_abort< Node >( [ & ] {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+                [ & ] { sh.stop.store( true ); } );
    } );
-  auto abort = detail::bb_abort_of< Node >( error );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( o );

@@ -186,8 +186,7 @@ class BreadthFirst {
    if( limit )
     sol.status = budget.status();
   st.stored = pool.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

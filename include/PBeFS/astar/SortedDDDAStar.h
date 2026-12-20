@@ -133,15 +133,13 @@
 
 #include <cstring>
 
-#include <limits>
-
 #include <map>
 
 #include <memory>
 
 #include <mutex>
 
-#include <set>
+#include <optional>
 
 #include <stdexcept>
 
@@ -160,6 +158,8 @@
 #include "ADS/succinct/PackedArray.h"
 
 #include "PBeFS/astar/Domain.h"
+
+#include "PBeFS/astar/Layers.h"
 
 #include "PBeFS/astar/Solution.h"
 
@@ -448,7 +448,7 @@ class SortedDDDAStar {
   SortedDDDReport & rep;
   detail::SearchBudget budget;                  ///< the limits
   std::map< std::pair< Cost , Cost > , Bucket > buckets;  ///< by ( g , h )
-  std::set< std::pair< Cost , Cost > > open;    ///< ( f , g ) with nodes
+  LayerBuckets< Cost > open;                    ///< the buckets with nodes
   std::uint64_t open_bytes = 0;                 ///< of the records in OPEN
   std::uint64_t closed_bytes = 0;               ///< of the runs of CLOSED
   std::atomic< std::uint64_t > n_generated{ 0 } , n_duplicates{ 0 };
@@ -513,7 +513,7 @@ class SortedDDDAStar {
    b.n_open += v.size();
    open_bytes += v.capacity() * sizeof( Rec );
    b.open.push_back( std::move( v ) );
-   open.insert( { g + h , g } );
+   open.insert( g , h );
    rep.peak_open_bytes = std::max( rep.peak_open_bytes , open_bytes );
    }
 
@@ -540,35 +540,24 @@ class SortedDDDAStar {
     }
    add( Cost( 0 ) , h0 , std::vector< Rec >{ record( s0 , no_op ) } );
 
-   while( ! open.empty() ) {
-    const Cost f = open.begin()->first;
-    auto it = open.begin();
-    if( s.f_sorted.dive ) {
-     it = open.lower_bound( { f , std::numeric_limits< Cost >::max() } );
-     --it;
-     }
-    const Cost g = it->second , h = f - g;
-    open.erase( it );
-    expand( g , h );
+   sol.status = layers( open , s.f_sorted.dive ,
+                        [ & ]( const LayerBucket< Cost > & k )
+                         -> std::optional< Status > {
+    expand( k.g , k.h );
     if( bad.load() )
      throw( std::logic_error( "SortedDDDAStar: an edge of a cost other "
                               "than 1, or a heuristic that is not "
                               "consistent" ) );
     if( found.load() ) {
-     sol.status = Status::solved;
      sol.cost = goal_g;
      sol.bound = goal_g;
      sol.path = trace( goal , goal_g );
-     finish();
-     return( sol );
+     return( Status::solved );
      }
-    if( budget.exhausted( n_stored ) ) {
-     sol.status = budget.status();
-     finish();
-     return( sol );
-     }
-    }
-   sol.status = Status::unsolvable;
+    if( budget.exhausted( n_stored ) )
+     return( budget.status() );
+    return( std::nullopt );
+    } );
    finish();
    return( sol );
    }

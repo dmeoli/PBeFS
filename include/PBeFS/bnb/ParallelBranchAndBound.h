@@ -120,6 +120,8 @@
 
 #include "PBeFS/bnb/BranchAndBound.h"
 
+#include "PBeFS/core/Incumbent.h"
+
 #include "ADS/parallel/Channels.h"
 
 #include "ADS/parallel/Mailbox.h"
@@ -255,18 +257,42 @@ struct BasicParallelBBOptions : public BasicBBOptions< V > ,
 
  };  // end( struct( BasicParallelBBOptions ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of BasicParallelBBOptions [see Params.h]
+
+template< class V >
+struct params< BasicParallelBBOptions< V > > {
+ using O = BasicParallelBBOptions< V >;
+ static constexpr auto table = std::tuple(
+  param( "round" , &O::round , "the nodes of a deterministic round" ) ,
+  param( "split" , &O::split , "the nodes of the sampling of SelfSplit" ) ,
+  param( "split_dive" , &O::split_dive , "SelfSplit samples by dives" ) ,
+  param( "split_shared" , &O::split_shared ,
+         "SelfSplit shares the incumbent" ) ,
+  param( "spawn_depth" , &O::spawn_depth ,
+         "the depth above which a skeleton spawns" ) ,
+  param( "budget" , &O::budget , "the backtracks before a spawn" ) ,
+  param( "steal_all" , &O::steal_all , "a steal takes all the tasks" ) ,
+  param( "discrepancy" , &O::discrepancy ,
+         "the ordered tasks by discrepancy" ) ,
+  param( "indexed" , &O::indexed , "the tasks as paths of indices" ) ,
+  param( "locked_pool" , &O::locked_pool ,
+         "the pool of the open nodes under a lock" ) ,
+  param( "steal_group" , &O::steal_group ,
+         "the workers of a group of the steals" ) ,
+  param( "race_nodes" , &O::race_nodes , "the nodes of each racer" ) );
+ using bases = std::tuple< BasicBBOptions< V > , ParallelParams >;
+ };
+
 /// the options of the parallel B&B with values of type double
 using ParallelBBOptions = BasicParallelBBOptions<>;
 
 namespace detail {
 
-/// true if std::atomic< V > exists and is always lock-free
-template< class V , bool = std::is_trivially_copyable_v< V > >
-struct bb_lock_free : std::false_type {};
-
+/// true if std::atomic< V > exists and is always lock-free [see
+/// lock_free_value]
 template< class V >
-struct bb_lock_free< V , true >
- : std::bool_constant< std::atomic< V >::is_always_lock_free > {};
+using bb_lock_free = lock_free_value< V >;
 
 /// throws std::invalid_argument, naming who, if the Executor ex is given
 /// and has fewer threads than the p workers that a search runs on it at
@@ -375,77 +401,45 @@ class BBGrain {
 /*--------------------------- CLASS BBIncumbent ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the incumbent shared by the workers of a parallel B&B
-/** The value (in the minimization) is atomic when V has a lock-free
- * std::atomic, so that the workers read it without a lock when they prune;
- * an improvement takes the lock, checks the value again, and stores the
- * node and calls the callback under it. For another V (e.g., the rationals
- * of an exact arithmetic) the value is read under the lock too. */
+/** A SharedIncumbent whose Payload is the node of the incumbent: the value
+ * (in the minimization) is read without a lock when V has a lock-free
+ * std::atomic, and an improvement stores the node and calls the callback
+ * on_incumbent under the lock. */
 
 template< class Node , class V = double >
-class BBIncumbent {
+class BBIncumbent : public SharedIncumbent< V , std::optional< Node > > {
+
+ using Base = SharedIncumbent< V , std::optional< Node > >;
 
  public:
 
  /// constructor, taking the initial value (infinity() of BBValueTraits if
  /// none)
 
- explicit BBIncumbent( V v ) : f_value( v ) {}
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the current value
-
- [[nodiscard]] V value( void ) const {
-  if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
-  else {
-   std::lock_guard< std::mutex > guard( f_m );
-   return( f_value );
-   }
-  }
+ explicit BBIncumbent( V v ) : Base( v ) {}
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// offers the value v of the node n of the problem P; true if it is a new
- /// incumbent
+ /// incumbent; the test without the lock is inline, since a B&B may offer
+ /// a feasible value at every evaluation
 
  template< class P >
  bool improve( V v , const Node & n , const BasicBBOptions< V > & o ) {
-  if( c_atomic && ( v >= value() ) )
+  if( Base::c_atomic && !( v < this->value() ) )
    return( false );
-  std::lock_guard< std::mutex > guard( f_m );
-  if( v >= stored() )
-   return( false );
-  if constexpr( c_atomic )
-   f_value.store( v , std::memory_order_relaxed );
-  else
-   f_value = v;
-  f_node = n;
-  if( o.on_incumbent )
-   o.on_incumbent( detail::bb_signed< P >( v ) );
-  return( true );
+  return( Base::improve( v , [ & ]( std::optional< Node > & x ) {
+   x = n;
+   if( o.on_incumbent )
+    o.on_incumbent( detail::bb_signed< P >( v ) );
+   } ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// moves out the node of the incumbent, if any
 
- std::optional< Node > take_node( void ) { return( std::move( f_node ) ); }
-
- private:
-
- /// true if the value is a lock-free std::atomic
- static constexpr bool c_atomic = detail::bb_lock_free< V >::value;
-
- // the value, read under the lock
- [[nodiscard]] V stored( void ) const {
-  if constexpr( c_atomic )
-   return( f_value.load( std::memory_order_relaxed ) );
-  else
-   return( f_value );
+ std::optional< Node > take_node( void ) {
+  return( std::move( this->payload() ) );
   }
-
- alignas( cache_line ) std::conditional_t< c_atomic , std::atomic< V > , V >
-  f_value;                                      ///< the value
- mutable std::mutex f_m;                        ///< protects the rest
- std::optional< Node > f_node;                  ///< the node
 
  };  // end( class( BBIncumbent ) )
 
@@ -763,20 +757,10 @@ class SharedBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , clock , obs );
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run( i );
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.done.store( true , std::memory_order_release );
-    }
+  auto abort = detail::bb_catch_abort< Node >( [ & ] {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( i ); } ,
+                [ & ] { sh.done.store( true , std::memory_order_release ); } );
    } );
-  auto abort = detail::bb_abort_of< Node >( error );
 
   SolutionT sol;
   detail::BBFrontier< Node , Value > fr( f_options );
@@ -1313,20 +1297,10 @@ class DistributedBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock , obs );
-  std::exception_ptr error;
-  std::mutex error_m;
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.mail.stop();
-    }
+  auto abort = detail::bb_catch_abort< Node >( [ & ] {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+                [ & ] { sh.mail.stop(); } );
    } );
-  auto abort = detail::bb_abort_of< Node >( error );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;

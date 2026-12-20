@@ -222,8 +222,8 @@ Pieces of the pipeline and why they exist:
   table wider than the line, so no word of a cell overflows its column
   in the PDF.
 
-The format of the PDF and of the site is the same in the four manuals
-(abLEMON, ADS, PBeFS, SMS++): `extra.css`, `code-break.js`,
+The format of the PDF and of the site is the same in the manuals of the
+family: `extra.css`, `code-break.js`,
 `text-size.js` and `break-code.lua` are byte-identical copies of the
 common ones (in `scripts/manual-style` of the memory of the project,
 whose README gives the reasons), and their numbers (16 px text, the

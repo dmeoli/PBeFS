@@ -174,6 +174,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
 #include "PBeFS/astar/Node.h"
 
 #include "PBeFS/astar/NodeTable.h"
@@ -601,6 +603,18 @@ namespace detail {
 
  }  // end( namespace detail )
 
+}  // end( namespace PBeFS_di_unipi_it )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------- THE POLICIES OF AStar --------------------------*/
+/*--------------------------------------------------------------------------*/
+// here, since they use the types and the functions above
+
+#include "PBeFS/astar/GraphPolicies.h"
+
+namespace PBeFS_di_unipi_it
+{
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------ CLASS AStar -------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -794,45 +808,13 @@ class AStar {
 
  private:
 
- /// the closed list
- using Table = closed_table_t< NodeT , S >;
-
- /// a successor: its state, the cost of its edge, its h, its hash
- struct Kid {
-  State s;
-  Cost c;
-  Cost h;
-  std::uint64_t hash;
-  std::uint8_t op;
-  };
-
- /// the structures of a search: the nodes, CLOSED, OPEN and the buffers
- struct Work {
-  explicit Work( std::size_t slots )
-   : table( slots , pool ) , open( make_open< Open >( pool ) ) {}
-  /// all of them emptied, their memory kept [see AStar::reset()]
-  void reset( void ) {
-   open.clear();
-   table.reset();
-   pool.clear();
-   kids.clear();
-   doms.clear();
-   batch.clear();
-   at.clear();
-   }
-  NodePool< NodeT > pool;                  // the nodes
-  Table table;                             // CLOSED
-  Open open;                               // OPEN
-  std::vector< Kid > kids;                 // the successors of a node
-  std::vector< State > doms;               // the candidate dominators
-  detail::HeuristicBatch< D > batch;       // the new successors
-  std::vector< std::size_t > at;           // the place of each in batch
-  };
+ /// the structures of a search [see GraphWork]
+ using Work = GraphWork< D , Open , S >;
 
  /// the slots of CLOSED at the start: for the expected nodes, if given
  [[nodiscard]] std::size_t first_slots( void ) const noexcept {
   return( f_options.expected_nodes
-          ? Table::slots_for( f_options.expected_nodes ) : 1024 );
+          ? Work::Table::slots_for( f_options.expected_nodes ) : 1024 );
   }
 
  /// throws std::invalid_argument if the options o, of the weight w, ask
@@ -861,325 +843,65 @@ class AStar {
   }
 
  /// the search with the rules of w [see Weight and UnitWeight], on the
- /// structures wk, empty
+ /// structures wk, empty: the BestFirstEngine with the policies of a graph
+ /// search [see GraphPolicies.h], whose root is pushed here and whose
+ /// solution is read from its incumbent
 
  template< class W >
  [[nodiscard]] SolutionT run( const W & w , Work & wk ) const
  {
+  using Pol = GraphPolicies< D , Open , S , W , Observer >;
   Stopwatch clock;
-  detail::SearchBudget budget( f_options , f_stop , clock );
   Observer & obs = f_obs.get( "AStar" );
   obs.on_start( 1 );
   const D & dom = *f_domain;            // the Domain
   SolutionT sol;
   SearchStats & st = sol.stats;
-  NodePool< NodeT > & pool = wk.pool;
-  Table & table = wk.table;
-  Open & open = wk.open;
-  std::size_t open_peak = 1;               // the largest size of OPEN
-  std::vector< Kid > & kids = wk.kids;     // the successors of a node
+  const GraphConfig< D , W , Observer , Work > c{ dom , f_options , w , obs ,
+                                                  wk , clock , f_stop };
+  BestFirstEngine< DomainModel< const D > , Pol > e( c , st );
   const auto path = [ & ]( const NodeT * goal ) {
    return( path_to( dom , goal , [ & ]( const State & s ) {
-    return( table.find( s , dom.hash( s ) ) );
+    return( e.closed.find( s , dom.hash( s ) ) );
     } ) );
+   };
+  // the Solution of the path to the goal of cost g
+  const auto solved = [ & ]( const NodeT * goal , Cost bound ) {
+   sol.status = Status::solved;
+   sol.bound = bound;
+   sol.path = path( goal );
+   sol.cost = std::min( Cost( goal->g ) ,
+                        Cost( path_cost( dom , sol.path ) ) );
    };
 
   const State s0 = dom.initial_state();
   const Cost h0 = Cost( dom.heuristic( s0 ) );
-  NodeT * root = table.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
-   NodeT * n = pool.allocate();
-   *n = make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr );
-   return( n );
+  NodeT * root = e.closed.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
+   return( make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr ) );
    } ).first;
-  TieGapLimit< Cost > lim( f_options , "AStar" );
-  const bool exh = lim.on();               // the exhaustive termination
-  const bool prv = lim.proving();          // the cut of BoundMode::prove
-  // the new successors of an expansion evaluated in one batch [see
-  // SearchOptions::batch_heuristic]
-  const bool bat = BatchHeuristicDomain< D > && f_options.batch_heuristic &&
-                   ! ( DeferredDomain< D > && f_options.lazy_heuristic );
   if( h0 == infinite_cost< Cost >() )
    root->closed = true;           // a dead end, kept closed
   else
-   if( ! ( prv && lim.cuts( Cost( 0 ) , h0 ) ) ) {
-    detail::push_open( open , dom , root , Cost( root->g ) ,
-                       w.key( root->g , root->h ) );
-    obs.on_open_push( 0 , open.size() );
-    }
-  NodeT * best = nullptr;                  // the incumbent goal, if any
-  const double tol = f_options.cost_tolerance;  // of the real costs
-  NodeT * zgoal = nullptr;                 // its best goal, if any
-  // z, kept apart from the g of zgoal, which a cheaper path to the same
-  // goal lowers before the goal is compared with z
-  Cost z = infinite_cost< Cost >();
-  std::vector< State > & doms = wk.doms;   // the candidate dominators
-  // true if the goal m, of cost g, is better than zgoal
-  const auto better_goal = [ & ]( const NodeT * m , Cost g ) {
-   if( ! zgoal )
-    return( true );
-   if( cheaper( g , z , tol ) )
-    return( true );
-   if constexpr( OrderedDomain< D > )
-    return( detail::same_cost( g , z , tol ) &&
-            ( dom.order( m->state ) < dom.order( zgoal->state ) ) );
-   else
-    return( false );
-   };
-  // m, of cost g, recorded as the best goal
-  const auto record_goal = [ & ]( NodeT * m , Cost g ) {
-   zgoal = m;
-   z = g;
-   lim.set_incumbent( g );
-   obs.on_solution( 0 , g );
-   };
+   if( ! ( e.rule.prv && e.rule.lim.cuts( Cost( 0 ) , h0 ) ) )
+    e.open.push( root , Cost( root->g ) , w.key( root->g , root->h ) );
 
-  for( ; ; ) {
-   if( exh ) {                             // no node of f <= L in OPEN
-    while( ! open.empty() && open.top().stale() ) {
-     ( void ) open.pop();
-     obs.on_open_pop( 0 , open.size() );
-     }
-    if( open.empty() || lim.template beyond< Open >( open.top_f() ) )
-     break;
-    }
-   else
-   if( best ) {                            // line 4'
-    while( ! open.empty() && open.top().stale() ) {
-     ( void ) open.pop();
-     obs.on_open_pop( 0 , open.size() );
-     }
-    if( open.empty() ||
-        ! w.live( open.top_f() , open_key< Open >( Cost( best->g ) ) ) ) {
-     sol.status = Status::solved;
-     sol.bound = f_w.lower_bound( best->g );
-     sol.path = path( best );
-     sol.cost = std::min( Cost( best->g ) ,
-                          Cost( path_cost( dom , sol.path ) ) );
-     break;
-     }
-    }
-   if( open.empty() )
-    break;
-   const OpenEntry< NodeT > e = open.pop();
-   obs.on_open_pop( 0 , open.size() );
-   if( e.stale() )
-    continue;
-
-   NodeT * n = e.node;
-   if constexpr( DeferredDomain< D > )
-    if( n->cheap ) {     // the lazy A*: the heuristic at the selection
-     n->cheap = false;
-     const Cost h = heuristic_or_dead( dom , n->state );
-     ++st.evaluated;
-     if( h == infinite_cost< Cost >() ) {
-      n->closed = true;  // a dead end, kept closed
-      continue;
-      }
-     if( h > n->h ) {
-      store_h( *n , h );
-      if( prv && lim.cuts( Cost( n->g ) , h ) )
-       continue;         // stored, pushed if reached by a cheaper path
-      detail::push_open( open , dom , n , Cost( n->g ) , w.key( n->g , h ) );
-      obs.on_open_push( 0 , open.size() );
-      continue;
-      }
-     }
-   if constexpr( DominatingDomain< D > )
-    if( detail::dominated( dom , table , n->state , Cost( n->g ) ,
-                           doms , tol ) ) {
-     n->closed = true;   // dropped: closed and not expanded
-     ++st.dominated;
-     continue;
-     }
-   n->closed = true;
-   ++st.expanded;
-   if( n->expanded )
-    ++st.reexpanded;
-   n->expanded = true;
-   if constexpr( observes< Observer > )
-    with_parent_state( dom , *n , [ & ]( const State * ps ) {
-     obs.on_expand( 0 , n->state , Cost( n->g ) , Cost( n->h ) ,
-                    w.key( n->g , n->h ) , ps );
-     } );
-
-   if( dom.is_goal( n->state ) ) {
-    if( exh ) {          // recorded, not expanded, and the search goes on
-     if( better_goal( n , Cost( n->g ) ) )
-      record_goal( n , Cost( n->g ) );
-     continue;
-     }
-    obs.on_solution( 0 , Cost( n->g ) );
-    sol.status = Status::solved;
-    sol.bound = f_w.lower_bound( n->g );
-    sol.path = path( n );
-    sol.cost = std::min( Cost( n->g ) ,
-                         Cost( path_cost( dom , sol.path ) ) );
-    break;
-    }
-
-   // first the successors, with the slots of their lookups prefetched,
-   // then the lookups, whose cache misses thus overlap
-   kids.clear();
-   const auto kid = [ & ]( const State & t , Cost c , Cost ht ,
-                           std::uint8_t op ) {
-    const std::uint64_t hash = dom.hash( t );
-    table.prefetch( hash );
-    kids.push_back( Kid{ t , c , ht , hash , op } );
-    };
-   if constexpr( DeferredDomain< D > )
-    for_each_deferred_child( dom , n->state , n->op ,
-                             [ & ]( const State & t , Cost c ,
-                                    std::uint8_t op ) {
-     kid( t , c , Cost( 0 ) , op );
-     } );
-   else
-    if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
-                  BudgetDomain< D > )
-     for_each_child( dom , n->state , n->h , n->op , WorkerIndex{ 0 } ,
-                     lim.budget( Cost( n->g ) ) , kid );
-    else
-     for_each_child( dom , n->state , n->h , n->op , kid );
-   st.generated += kids.size();
-   if( bat ) {
-    // the states not cut by g alone nor in CLOSED, each once, evaluated
-    // in one batch; a duplicate takes the h of its node
-    detail::HeuristicBatch< D > & hb = wk.batch;
-    std::vector< std::size_t > & at = wk.at;
-    hb.clear();
-    at.assign( kids.size() , hb.none );
-    for( std::size_t i = 0 ; i < kids.size() ; ++i ) {
-     Kid & k = kids[ i ];
-     k.h = Cost( 0 );
-     if( prv && lim.cuts( Cost( n->g + k.c ) , Cost( 0 ) ) )
-      continue;
-     if( const NodeT * m = table.find( k.s , k.hash ) )
-      k.h = Cost( m->h );
-     else
-      at[ i ] = hb.add( k.s , k.hash );
-     }
-    hb.evaluate( dom );
-    if constexpr( DeferredDomain< D > )
-     st.evaluated += hb.size();
-    for( std::size_t i = 0 ; i < kids.size() ; ++i )
-     if( at[ i ] != hb.none )
-      kids[ i ].h = hb[ at[ i ] ];
-    }
-   for( const Kid & k : kids ) {
-    if constexpr( ! DeferredDomain< D > )
-     if( ( narrow_node< NodeT > || bat ) &&
-         ( k.h == infinite_cost< Cost >() ) )
-      continue;           // a dead end, generated but not stored
-    const Cost g = n->g + k.c;
-    Cost h = k.h;
-    bool exact = false;    // the cheap heuristic is h [see CheapEstimate]
-    // the cut of BoundMode::prove before the lookup: g alone on a
-    // DeferredDomain, whose h is not yet known
-    if( prv && lim.cuts( g , DeferredDomain< D > ? Cost( 0 ) : h ) )
-     continue;
-    auto [ m , fresh ] = table.find_or_insert( k.s , k.hash , [ & ] {
-     if constexpr( DeferredDomain< D > ) {
-      if( f_options.lazy_heuristic ) {
-       const CheapEstimate< Cost > ce = cheap_estimate( dom , k.s );
-       h = ce.value;
-       exact = ce.exact;
-       if( n->g + n->h > g )
-        h = std::max( h , Cost( n->g + n->h - g ) );
-       }
-      else
-       if( ! bat ) {      // otherwise the h of the batch
-        h = heuristic_or_dead( dom , k.s );
-        ++st.evaluated;
-        }
-      }
-     NodeT * x = pool.allocate();
-     *x = make_node< NodeT >( k.s , g , h , n , k.op );
-     if constexpr( DeferredDomain< D > )
-      x->cheap = f_options.lazy_heuristic && ! exact;
-     return( x );
-     } );
-    if constexpr( DeferredDomain< D > ) {
-     const bool dead = fresh ? ( h == infinite_cost< Cost >() )
-                             : dead_end_node( *m );
-     if( ! fresh )
-      h = m->h;
-     if( dead ) {
-      m->closed = true;   // a dead end, kept closed and not generated
-      --st.generated;
-      continue;
-      }
-     }
-    obs.on_generate( 0 , k.s , & n->state , g , h );
-    // with the exhaustive termination, a node beyond L is stored but not
-    // pushed, and pushed if a cheaper path brings it within L; the same
-    // for a node cut by BoundMode::prove on a DeferredDomain
-    const bool out = exh ? lim.template beyond< Open >( w.key( g , h ) )
-                         : ( prv && lim.cuts( g , h ) );
-    if( fresh ) {
-     if( ! out ) {
-      detail::push_open( open , dom , m , g , w.key( g , h ) );
-      obs.on_open_push( 0 , open.size() );
-      }
-     }
-    else
-     if( w.improves( m->g , g , m->closed ,
-                     [ & ] { return( n->h ); } , h ) ) {
-      store_g( *m , g );  // a cheaper path: reopen
-      set_parent( *m , n , k.op );
-      m->closed = false;
-      if( ! out ) {
-       detail::push_open( open , dom , m , g , w.key( g , h ) );
-       obs.on_open_push( 0 , open.size() );
-       }
-      }
-     else {
-      // a path of the same g: the parent of the smaller order, and a
-      // closed node is not reopened
-      if constexpr( OrderedDomain< D > )
-       if( detail::same_cost( g , Cost( m->g ) , tol ) &&
-           detail::better_parent( dom , *m ,
-                                  dom.order( n->state ) ) )
-        set_parent( *m , n , k.op );
-      ++st.duplicates;
-      obs.on_duplicate( 0 , k.s , g );
-      continue;
-      }
-    if( f_options.goal_at_generation && ( h == Cost( 0 ) ) ) {
-     if( exh ) {
-      if( ( ! out ) && better_goal( m , g ) && dom.is_goal( k.s ) ) {
-       record_goal( m , g );
-       ++st.goals_generated;
-       }
-      }
-     else
-      if( ( ! out ) && ( ( ! best ) || ( m->g < best->g ) ) &&
-          dom.is_goal( k.s ) ) {
-       best = m;
-       ++st.goals_generated;
-       obs.on_solution( 0 , Cost( m->g ) );
-       }
-     }
-    }
-
-   open_peak = std::max( open_peak , open.size() );
-
-   if( budget.exhausted( pool.size() ) ) {
-    sol.status = budget.status();
-    break;
-    }
-   }
+  const Outcome o = e.run();
+  if( o != Outcome::optimal )
+   sol.status = o;
+  else
+   if( ! e.rule.exh )
+    if( const NodeT * goal = e.inc.solution() )
+     solved( goal , f_w.lower_bound( goal->g ) );
 
   // the exhaustive search: the best goal if cheaper than U, otherwise the
   // bound held if U is finite, and a lower bound on C* in both cases
-  if( exh && ! detail::at_limit( sol.status ) ) {
+  const TieGapLimit< Cost > & lim = e.rule.lim;
+  if( e.rule.exh && ! detail::at_limit( sol.status ) ) {
+   const NodeT * zgoal = e.inc.zgoal;
    if( zgoal && ( ( ! lim.bounded() ) ||
                   cheaper( double( zgoal->g ) , lim.upper_bound() ,
-                           tol ) ) ) {
-    sol.status = Status::solved;
-    sol.bound = Cost( zgoal->g );
-    sol.path = path( zgoal );
-    sol.cost = std::min( Cost( zgoal->g ) ,
-                         Cost( path_cost( dom , sol.path ) ) );
-    }
+                           f_options.cost_tolerance ) ) )
+    solved( zgoal , Cost( zgoal->g ) );
    else
     if( lim.bounded() ) {
      sol.status = Status::bound_held;
@@ -1187,18 +909,17 @@ class AStar {
      }
    }
   // BoundMode::prove: no path cheaper than U, which is then optimal
-  if( prv && ( sol.status == Status::unsolvable ) ) {
+  if( e.rule.prv && ( sol.status == Status::unsolvable ) ) {
    sol.status = Status::bound_optimal;
    sol.cost = sol.bound = lim.bound_cost();
    }
 
-  st.stored = pool.size();
-  st.bytes_nodes = pool.bytes();
-  st.bytes_closed = table.bytes();
-  st.bytes_open = open_peak * open_entry_bytes< Open >();
+  st.stored = e.closed.stored();
+  st.bytes_nodes = e.closed.bytes_nodes();
+  st.bytes_closed = e.closed.bytes_closed();
+  st.bytes_open = e.open.bytes();
   st.bytes = st.bytes_nodes + st.bytes_closed + st.bytes_open;
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

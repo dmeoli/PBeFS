@@ -176,8 +176,7 @@ class RealTimeSearch {
    }
   st.stored = f_H.size();
   st.evaluated = f_H.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

@@ -3,9 +3,10 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the bounds of the iterative-deepening searches (IDAStar,
- * IDPSDD and TDS): the options DeepeningOptions and the class template
+ * IDPSDD and TDS): the options DeepeningOptions, the class template
  * CutoffHistogram, which chooses the next bound from the f of the nodes
- * that an iteration pruned.
+ * that an iteration pruned, and the driver deepen() of their iterations,
+ * which the three searches share.
  *
  * An iteration of bound \f$ \beta_k \f$ prunes the nodes of
  * \f$ f > \beta_k \f$, and the classical next bound is the least of their
@@ -77,7 +78,11 @@
 
 #include <cstdint>
 
+#include <optional>
+
 #include "PBeFS/astar/Node.h"
+
+#include "PBeFS/core/Params.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -107,6 +112,19 @@ struct DeepeningOptions {
 
  };  // end( struct( DeepeningOptions ) )
 //! [memory-bounded-sig-deepeningoptions]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of DeepeningOptions [see Params.h]
+
+template<>
+struct params< DeepeningOptions > {
+ using O = DeepeningOptions;
+ static constexpr auto table = std::tuple(
+  param( "growth" , &O::growth , "the growth r of IDA*-CR (1: none)" ) ,
+  param( "optimal" , &O::optimal ,
+         "the iteration of a goal ends as a branch-and-bound" ) );
+ using bases = std::tuple<>;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS CutoffHistogram --------------------------*/
@@ -219,6 +237,39 @@ class CutoffHistogram {
  std::array< Cost , Size > v_max{};                 ///< their largest f
 
  };  // end( class( CutoffHistogram ) )
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the driver of the iterative-deepening searches: the iterations from the
+/// bound b, low being the least f pruned before (that of the root)
+/** Each iteration is iteration( b , bnb , low ), with cut emptied for the
+ * bound b (counting in buckets if iterate and o.growth > 1); bnb is true
+ * if the iteration that finds a goal goes on as a branch-and-bound [see
+ * DeepeningOptions::optimal], i.e., if the bound is above low with the
+ * bounds of IDA*-CR. The iteration returns its expansions, or nothing if
+ * it ended the search (a goal, a limit), and the next bound is that of
+ * CutoffHistogram::next(). Returns true if an iteration ended the search,
+ * false if the last one pruned no node or iterate is false (one iteration
+ * only), i.e., if no path lies within the bounds. */
+
+template< class Cost , class F >
+bool deepen( Cost b , Cost low , const DeepeningOptions & o , bool iterate ,
+             CutoffHistogram< Cost > & cut , F && iteration )
+{
+ const bool cr = iterate && ( o.growth > 1 );
+ for( ; ; ) {
+  cut.reset( b , cr );
+  const std::optional< std::uint64_t > e =
+   iteration( b , cr && o.optimal && ( b > low ) , low );
+  if( ! e )
+   return( true );
+  low = cut.low();
+  if( ( ! iterate ) || ( low == infinite_cost< Cost >() ) )
+   return( false );
+  b = cut.next( o.growth , *e );
+  }
+ }
 
 /*--------------------------------------------------------------------------*/
 

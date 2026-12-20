@@ -167,6 +167,8 @@
 
 #include "PBeFS/astar/Distribution.h"
 
+#include "PBeFS/core/Incumbent.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 #include "ADS/concurrent/EventCount.h"
@@ -192,6 +194,15 @@ namespace PBeFS_di_unipi_it
 
 struct ParallelOptions : public SearchOptions , public ParallelParams {
  };  // end( struct( ParallelOptions ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of ParallelOptions [see Params.h]
+
+template<>
+struct params< ParallelOptions > {
+ static constexpr auto table = std::tuple<>();
+ using bases = std::tuple< SearchOptions , ParallelParams >;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS HDAOptions ----------------------------*/
@@ -224,6 +235,19 @@ struct HDAOptions : public ParallelOptions {
 
  };  // end( struct( HDAOptions ) )
 //! [more-parallel-schemes-sig-hda-options]
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of HDAOptions [see Params.h]
+
+template<>
+struct params< HDAOptions > {
+ using O = HDAOptions;
+ static constexpr auto table = std::tuple(
+  param( "sync_send" , &O::sync_send , "the messages sent at once" ) ,
+  param( "outsource" , &O::outsource ,
+         "the share of the expansions given to idle workers" ) );
+ using bases = std::tuple< ParallelOptions >;
+ };
 
 /*--------------------------------------------------------------------------*/
 /*------------------------- CLASS LockedChannelsOf -------------------------*/
@@ -469,7 +493,7 @@ class HDAStar {
   obs.on_start( p );
   Shared sh( p , f_options.sync_send ? 1 : f_options.batch , clock );
   if( f_lim.proving() )               // BoundMode::prove: z starts at U'
-   sh.incumbent.store( f_lim.cut_cost() , std::memory_order_relaxed );
+   sh.inc.reset( f_lim.cut_cost() );
 
   // the root, which its owner inserts before the first expansion
   const State s0 = f_domain.initial_state();
@@ -488,37 +512,33 @@ class HDAStar {
    w[ i ] = std::make_unique< Worker >( *this , sh , i , obs );
 
   // the weight 1 known at compile time, so that A* pays nothing for it
+  // and the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] { sh.mail.stop(); };
   if( f_w.unit() )
    run_turns( f_ex , p , [ & ]( unsigned i ) {
     return( w[ i ]->turn( UnitWeight< Cost >( f_w.tolerance() ) ) );
-    } );
+    } , stop );
   else
    run_turns( f_ex , p , [ & ]( unsigned i ) {
     return( w[ i ]->turn( f_w ) );
-    } );
+    } , stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
+   st.add_worker( x->f_st , x->f_pool.size() );
    st.evaluated += x->f_st.evaluated;
-   st.duplicates += x->f_st.duplicates;
    st.goals_generated += x->f_st.goals_generated;
    st.sleeps += x->f_st.sleeps;
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
-   st.stored += x->f_pool.size();
    st.bytes_nodes += x->f_pool.bytes();
    st.bytes_closed += x->f_table.bytes();
    st.bytes_open += x->f_open_peak * open_entry_bytes< Open >();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
    }
   st.bytes = st.bytes_nodes + st.bytes_closed + st.bytes_open;
   st.sent_bytes = st.sent * sizeof( Msg );
-  sol.improvements = std::move( sh.improvements );
+  sol.improvements = std::move( sh.inc.payload().improvements );
   // the node of least g of a state in CLOSED of the workers, once they
   // have finished, since a distribution with per_worker may leave a copy
   // of it in more of them [see trace_back()]
@@ -535,11 +555,11 @@ class HDAStar {
    return( path_to( f_domain , goal , find ) );
    };
   if( f_lim.on() )
-   detail::finish_exhaustive( sol , sh.goal , sh.limit_hit.load() , f_lim ,
-                              f_domain , path );
+   detail::finish_exhaustive( sol , sh.inc.payload().goal ,
+                              sh.limit_hit.load() , f_lim , f_domain , path );
   else
-   finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 , f_w ,
-                    f_domain , path );
+   finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() ,
+                    sh.h0 , f_w , f_domain , path );
   if( sol.status == Status::node_limit )   // or the time, or the flag
    sol.status = sh.limit_status.load();
   if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
@@ -573,6 +593,14 @@ class HDAStar {
                                typename ChannelsOf::template type< Msg > >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // what goes with the incumbent: the goal, its g and the incumbents of an
+ // anytime search
+
+ struct Record : GoalRecord< NodeT * , typename SolutionT::Improvement > {
+  Cost goal_g = infinite_cost< Cost >();
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // the data shared by the workers
 
  struct Shared {
@@ -592,15 +620,12 @@ class HDAStar {
   Mailbox mail;                                 // the messages
   std::optional< Msg > root;                    // the root
   unsigned root_owner = 0;                      // its owner
-  alignas( cache_line ) std::atomic< Cost > incumbent{
-                                                   infinite_cost< Cost >() };
+  // the incumbent, with its goal, the g of the goal (which a goal
+  // generated by the exhaustive search may leave above the incumbent) and
+  // the incumbents of an anytime search
+  SharedIncumbent< Cost , Record > inc{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
   std::atomic< Status > limit_status{ Status::node_limit };  // which one
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
-  Cost goal_g = infinite_cost< Cost >();        // its g, under goal_mutex
-  // the incumbents of an anytime search, under goal_mutex
-  std::vector< typename SolutionT::Improvement > improvements;
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   std::unique_ptr< Best[] > best;               // the best f of each one
@@ -845,7 +870,7 @@ class HDAStar {
      f_obs.on_open_pop( f_id , f_open.size() );
      continue;
      }
-    const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
+    const Cost z = f_sh.inc.value();
     if( f_exh ? limit().template beyond< Open >( w.key( e.g , e.node->h ) )
               : ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
      break;
@@ -938,22 +963,25 @@ class HDAStar {
      } );
 
    if( f_a.f_domain.is_goal( n->state ) ) {
-    std::lock_guard< std::mutex > lock( f_sh.goal_mutex );
     // the exhaustive search compares with the g of the goal recorded,
     // since a goal generated may have lowered the incumbent below it
-    if( f_exh ? ( n->g < f_sh.goal_g ) || tie_goal( n )
-              : ( n->g < f_sh.incumbent.load() ) ) {
+    const auto record = [ & ]( Record & r ) {
      f_obs.on_solution( f_id , Cost( n->g ) );
-     if( f_exh )
-      lower( n->g );
-     else
-      f_sh.incumbent.store( n->g );
-     f_sh.goal = n;
-     f_sh.goal_g = n->g;
+     r.goal = n;
+     r.goal_g = n->g;
      if( f_a.f_w.anytime() )
-      f_sh.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
-                                     f_sh.clock.seconds() } );
-     }
+      r.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
+                                  f_sh.clock.seconds() } );
+     };
+    if( f_exh )
+     f_sh.inc.locked( [ & ]( Record & r ) {
+      if( ( n->g < r.goal_g ) || tie_goal( n , r ) ) {
+       record( r );
+       ( void ) lower( n->g );
+       }
+      } );
+    else
+     ( void ) f_sh.inc.improve( n->g , record );
     return;
     }
 
@@ -1229,7 +1257,7 @@ class HDAStar {
   // L of the exhaustive termination for the incumbent read now, which only
   // decreases [see TieGapLimit]
   const TieGapLimit< Cost > & limit( void ) {
-   const Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
+   const Cost z = f_sh.inc.value();
    if( z != f_seen ) {
     f_seen = z;
     f_lim.set_incumbent( z );
@@ -1240,12 +1268,9 @@ class HDAStar {
   // the incumbent lowered to g if g is cheaper, by a compare and swap that
   // never raises it; true if lowered
   bool lower( Cost g ) {
-   Cost z = f_sh.incumbent.load( std::memory_order_relaxed );
-   while( cheaper( g , z , f_a.f_w.tolerance() ) )
-    if( f_sh.incumbent.compare_exchange_weak( z , g ,
-                                              std::memory_order_relaxed ) )
-     return( true );
-   return( false );
+   return( f_sh.inc.lower( g , [ & ]( Cost a , Cost b ) {
+    return( cheaper( a , b , f_a.f_w.tolerance() ) );
+    } ) );
    }
 
   // true if a node of cost g and heuristic h is pruned: f > L if the
@@ -1254,21 +1279,22 @@ class HDAStar {
   bool cut( const W & w , Cost g , Cost h ) {
    if( f_exh )
     return( limit().template beyond< Open >( w.key( g , h ) ) );
-   return( w.prunes( g , h , f_sh.incumbent.load(
-                                         std::memory_order_relaxed ) ) );
+   return( w.prunes( g , h , f_sh.inc.value() ) );
    }
 
-  // true if the goal n, of the g of the goal recorded, is of a smaller
-  // order than it, on an OrderedDomain; under the lock of the goal
-  bool tie_goal( const NodeT * n ) const {
+  // true if the goal n, of the g of the goal recorded in r, is of a
+  // smaller order than it, on an OrderedDomain; under the lock of the
+  // incumbent
+  bool tie_goal( const NodeT * n , const Record & r ) const {
    if constexpr( OrderedDomain< D > )
-    return( f_sh.goal &&
-            detail::same_cost( Cost( n->g ) , f_sh.goal_g ,
+    return( r.goal &&
+            detail::same_cost( Cost( n->g ) , r.goal_g ,
                                f_a.f_w.tolerance() ) &&
             ( f_a.f_domain.order( n->state ) <
-              f_a.f_domain.order( f_sh.goal->state ) ) );
+              f_a.f_domain.order( r.goal->state ) ) );
    else {
     static_cast< void >( n );
+    static_cast< void >( r );
     return( false );
     }
    }

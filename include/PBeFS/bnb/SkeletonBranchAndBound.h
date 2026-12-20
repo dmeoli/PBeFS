@@ -116,6 +116,8 @@
 
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
+#include "PBeFS/core/Pools.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -314,7 +316,7 @@ class SkeletonBranchAndBound {
   std::vector< Leaf > starts;                   // the starts of the paths
   std::vector< Task > ordered;                  // the ordered tasks
   alignas( cache_line ) std::atomic< std::size_t > next{ 0 };  // ... next
-  alignas( cache_line ) std::atomic< std::int64_t > pending{ 0 };  // tasks
+  PendingCount pending;                         // the tasks not done
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
   std::atomic< bool > stop{ false };            // a limit was reached
   detail::BBAbort< Node > lost;                 // a failed rebuild
@@ -344,7 +346,6 @@ class SkeletonBranchAndBound {
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
 
   std::exception_ptr error;
-  std::mutex error_m;
   if( f_rule == BBRule::ordered )
    try {
     w[ 0 ]->order();                   // the tasks, by the worker 0
@@ -359,21 +360,18 @@ class SkeletonBranchAndBound {
     Task t{ std::nullopt , l.bound , l.depth , std::uint32_t( k ) , {} };
     if( ! o.indexed )
      t.node.emplace( l.node );
-    sh.pending.fetch_add( 1 );
+    sh.pending.add( 1 );
     sh.pool[ k % p ].push( std::move( t ) );
     }
 
-  run_workers( f_ex , p , [ & ]( unsigned i ) {
-   try {
-    w[ i ]->run();
-    }
-   catch( ... ) {
-    std::lock_guard< std::mutex > guard( error_m );
-    if( ! error )
-     error = std::current_exception();
-    sh.stop.store( true );
-    }
-   } );
+  try {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+                [ & ] { sh.stop.store( true ); } );
+   }
+  catch( ... ) {
+   if( ! error )
+    error = std::current_exception();
+   }
   auto abort = detail::bb_abort_of< Node >( error );
   if( ! abort )
    abort = sh.lost.take();
@@ -441,7 +439,7 @@ class SkeletonBranchAndBound {
     dfs( std::move( *t ) );
     if( f_grain && ( f_a.f_rule == BBRule::depth_bounded ) )
      resize( d , f_st.evaluated - e );
-    f_sh.pending.fetch_sub( 1 , std::memory_order_acq_rel );
+    f_sh.pending.drop();
     }
    answer_nothing();
    }
@@ -553,7 +551,7 @@ class SkeletonBranchAndBound {
 
   // spawns a task in the pool of the worker
   void spawn( Task && t ) {
-   f_sh.pending.fetch_add( 1 , std::memory_order_acq_rel );
+   f_sh.pending.add( 1 );
    f_sh.pool[ f_id ].push( std::move( t ) );
    }
 
@@ -768,8 +766,7 @@ class SkeletonBranchAndBound {
       break;
      }
    if( ! out.empty() ) {
-    f_sh.pending.fetch_add( std::int64_t( out.size() ) ,
-                            std::memory_order_acq_rel );
+    f_sh.pending.add( out.size() );
     f_st.sent += out.size();
     ++f_st.messages;
     }
@@ -800,8 +797,7 @@ class SkeletonBranchAndBound {
    ADS::Backoff backoff;
    while( ! f_sh.answered[ f_id ].load( std::memory_order_acquire ) ) {
     answer_nothing();
-    if( f_sh.stop.load() ||
-        ( f_sh.pending.load( std::memory_order_acquire ) == 0 ) ) {
+    if( f_sh.stop.load() || f_sh.pending.none() ) {
      unsigned mine = f_id + 1;
      if( f_sh.ask[ v ].compare_exchange_strong( mine , 0 ,
                                                 std::memory_order_acq_rel ) )
@@ -837,8 +833,7 @@ class SkeletonBranchAndBound {
     answer_nothing();
     if( f_sh.pool[ f_id ].pop( true , t ) )
      return( true );
-    if( f_sh.stop.load() ||
-        ( f_sh.pending.load( std::memory_order_acquire ) == 0 ) )
+    if( f_sh.stop.load() || f_sh.pending.none() )
      return( false );
     if( p > 1 ) {
      const unsigned v = unsigned( ( f_id + 1 +

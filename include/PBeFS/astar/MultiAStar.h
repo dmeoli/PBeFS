@@ -125,6 +125,9 @@ class MultiAStar {
    sol[ i ] = a.solve();
    int none = -1;
    winner.compare_exchange_strong( none , int( i ) );
+   } , [ & ] {                     // the first exception ends the others
+   int none = -1;
+   winner.compare_exchange_strong( none , int( p ) );
    } );
 
   SearchStats st;

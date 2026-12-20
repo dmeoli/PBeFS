@@ -299,22 +299,16 @@ class LayeredNBlockSearch {
     if( g.limit_hit.load() )
      sol.status = g.limit_status.load();
     else
-     if( g.goal ) {
+     if( NodeT * const goal = g.inc.payload() ) {
       sol.status = Status::solved;
-      sol.cost = g.goal->g;
-      sol.path = trace_path( g.goal );
+      sol.cost = goal->g;
+      sol.path = trace_path( goal );
       }
     }
 
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
-   st.stored += x->f_pool.size();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_pool.size() );
+   st.add_worker( x->f_st , x->f_pool.size() );
    cut.merge( x->f_cut );
    }
   st.seconds = clock.seconds();
@@ -428,7 +422,7 @@ class LayeredNBlockSearch {
   // builds the next layer from the candidates, done if it is empty (lock
   // held, no nblock in use)
   void next_layer( unsigned p , const PSDDOptions & o ) {
-   const Cost z = incumbent.load();
+   const Cost z = inc.value();
    std::vector< std::pair< Cost , std::size_t > > cand;
    if constexpr( ! BestFirst )
     layer ^= 1u;
@@ -483,11 +477,10 @@ class LayeredNBlockSearch {
   Cost lambda{};                                // the value of the layer
   bool done = false;                            // the search is over
   const Cost bound;                             // the bound on f
-  std::atomic< Cost > incumbent{ infinite_cost< Cost >() };
+  // the incumbent, with the best goal found
+  SharedIncumbent< Cost , NodeT * > inc{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
   std::atomic< Status > limit_status{ Status::node_limit };  // which one
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -531,7 +524,7 @@ class LayeredNBlockSearch {
     const Cost f = Graph::best_f( q );
     if( f == infinite_cost< Cost >() )
      return( true );
-    if( f >= f_g.incumbent.load( std::memory_order_relaxed ) ) {
+    if( f >= f_g.inc.value() ) {
      while( ! q.empty() )                 // all the others are not better
       q.pop();
      return( true );
@@ -596,7 +589,7 @@ class LayeredNBlockSearch {
      f_cut.add( g + ht );
      return;
      }
-    if( g + ht >= f_g.incumbent.load( std::memory_order_relaxed ) )
+    if( g + ht >= f_g.inc.value() )
      return;
     const std::size_t b = f_a.f_domain.nblock( t );
     NBlock & cb = f_g.block( b );
@@ -627,11 +620,8 @@ class LayeredNBlockSearch {
     x->closed = false;
     }
    if( f_a.f_domain.is_goal( k.s ) ) {
-    std::lock_guard< std::mutex > guard( f_g.goal_mutex );
-    if( k.g < f_g.incumbent.load() ) {
-     f_g.incumbent.store( k.g );
-     f_g.goal = x;
-     }
+    NodeT * const y = x;            // a structured binding is not captured
+    ( void ) f_g.inc.improve( k.g , [ y ]( NodeT * & goal ) { goal = y; } );
     return;
     }
    Open * q = & k.cb->open[ 0 ];
@@ -744,27 +734,29 @@ class IDPSDD {
   SearchStats st;
   SolutionT sol;
   CutoffHistogram< Cost > cut;         // the f pruned, and the step
-  for( ;; ) {
+  DeepeningOptions d;                  // the growth only: no bnb
+  d.growth = f_options.growth;
+  ( void ) deepen( bound , bound , d , true , cut ,
+                   [ & ]( Cost b , bool , Cost )
+                    -> std::optional< std::uint64_t > {
    PSDDOptions o = f_options;          // the time left to the iteration
    if( o.time_limit > 0 ) {
     o.time_limit -= clock.seconds();
     if( o.time_limit <= 0 ) {
      sol = SolutionT();
      sol.status = Status::time_limit;
-     break;
+     return( std::nullopt );
      }
     }
    PSDD< D , Executor , Open > psdd( f_domain , o );
    psdd.set_executor( ex );
    psdd.set_stop( f_stop );
-   sol = psdd.solve( bound , cut , f_options.growth > 1 );
-   const Cost pruned = cut.low();
-   add_stats( st , sol.stats );
-   if( sol.solved() || detail::at_limit( sol.status ) ||
-       ( pruned == infinite_cost< Cost >() ) )
-    break;
-   bound = cut.next( f_options.growth , sol.stats.expanded );
-   }
+   sol = psdd.solve( b , cut , f_options.growth > 1 );
+   st.add_iteration( sol.stats );
+   if( sol.solved() || detail::at_limit( sol.status ) )
+    return( std::nullopt );
+   return( sol.stats.expanded );
+   } );
   sol.stats = std::move( st );
   sol.stats.seconds = clock.seconds();
   return( sol );
@@ -773,21 +765,6 @@ class IDPSDD {
 /*----------------------- PRIVATE PART OF THE CLASS ------------------------*/
 
  private:
-
- /// adds the counters of an iteration to those of the search
- static void add_stats( SearchStats & st , const SearchStats & it ) {
-  st.expanded += it.expanded;
-  st.reexpanded += it.reexpanded;
-  st.generated += it.generated;
-  st.duplicates += it.duplicates;
-  st.stored = std::max( st.stored , it.stored );
-  st.expanded_by.resize( it.expanded_by.size() );
-  st.stored_by.resize( it.stored_by.size() );
-  for( std::size_t i = 0 ; i < it.expanded_by.size() ; ++i ) {
-   st.expanded_by[ i ] += it.expanded_by[ i ];
-   st.stored_by[ i ] = std::max( st.stored_by[ i ] , it.stored_by[ i ] );
-   }
-  }
 
  const D & f_domain;                                 ///< the Domain
  PSDDOptions f_options;                              ///< the options

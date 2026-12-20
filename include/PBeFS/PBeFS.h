@@ -4,8 +4,9 @@
 /** @file
  * Header file that includes all of PBeFS, the library of Parallel
  * Best-First Search, save the parts that need an external library: its
- * core [see core.h], the graph searches of A* [see astar.h] and the tree
- * searches of Branch-and-Bound [see bnb.h].
+ * core [see core.h], the graph searches of A* [see astar.h], the tree
+ * searches of Branch-and-Bound [see bnb.h] and the choice of a search by
+ * its name [see Factory.h].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -30,6 +31,8 @@
 #include "PBeFS/astar.h"
 
 #include "PBeFS/bnb.h"
+
+#include "PBeFS/Factory.h"
 
 /*--------------------------------------------------------------------------*/
 

@@ -43,6 +43,10 @@
 
 #include <cstring>
 
+#include <exception>
+
+#include <mutex>
+
 #include <stdexcept>
 
 #include <type_traits>
@@ -64,6 +68,8 @@
 #include "ADS/parallel/Executor.h"
 
 #include "ADS/parallel/ThreadPool.h"
+
+#include "PBeFS/core/Params.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -202,6 +208,25 @@ class PendingShare {
  };  // end( class( PendingShare ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the parameters of ParallelParams [see Params.h]
+
+template<>
+struct params< ParallelParams > {
+ using O = ParallelParams;
+ static constexpr auto table = std::tuple(
+  param( "threads" , &O::threads , "the number of workers" ) ,
+  param( "batch" , &O::batch , "the nodes packed in a message" ) ,
+  param( "flush_period" , &O::flush_period ,
+         "the steps between flushes of the outboxes" ) ,
+  param( "seed" , &O::seed , "the seed of the draws of a search" ) ,
+  param( "stickiness" , &O::stickiness ,
+         "the operations on the same two queues" ) ,
+  param( "pending_batch" , &O::pending_batch ,
+         "the decrements of the pending count gathered" ) );
+ using bases = std::tuple<>;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers f( 0 ) , ... , f( p - 1 ) at once on an Executor
 /** Calls f( i ) for i = 0 , ... , p - 1 by the run() of *ex, or, if ex is
  * nullptr, of an Executor of p threads built for the purpose, each call on
@@ -222,6 +247,37 @@ void run_workers( Executor * ex , unsigned p , F && f )
   Executor own( p );
   own.run( p , body );
   }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// runs the workers f( 0 ) , ... , f( p - 1 ) as run_workers() does, and
+/// throws again the first exception of the calls once all have returned
+/** When a call throws, stop() is called, once and under a lock, so that
+ * the other workers end (e.g., by setting the flag that ends the search
+ * and waking those that wait), and the exception is thrown again after the
+ * last call has returned; the exceptions of the other calls are dropped.
+ * The searches whose workers wait for each other must give a stop() that
+ * wakes them, or a worker that throws leaves the others waiting. */
+
+template< ADS::WorkerExecutor Executor , class F , class Stop >
+void run_workers( Executor * ex , unsigned p , F && f , Stop && stop )
+{
+ std::exception_ptr error;
+ std::mutex m;
+ run_workers( ex , p , [ & ]( unsigned i ) {
+  try {
+   f( i );
+   }
+  catch( ... ) {
+   const std::lock_guard< std::mutex > guard( m );
+   if( ! error ) {
+    error = std::current_exception();
+    stop();
+    }
+   }
+  } );
+ if( error )
+  std::rethrow_exception( error );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -323,6 +379,24 @@ void run_turns( Executor * ex , unsigned p , T && turn )
   run_workers( ex , p , [ & turn ]( unsigned i ) {
    while( turn( i ) ) {}
    } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// runs the workers 0 , ... , p - 1 of a search written as turns, as
+/// run_turns() does, and throws again the first exception of a turn once
+/// all the workers have returned, calling stop() when a turn throws [see
+/// run_workers( ex , p , f , stop )]; on an InterleavedExecutor the
+/// exception leaves at once, since no other worker runs
+
+template< ADS::WorkerExecutor Executor , class T , class Stop >
+void run_turns( Executor * ex , unsigned p , T && turn , Stop && stop )
+{
+ if constexpr( InterleavesTurns< Executor > )
+  run_turns( ex , p , std::forward< T >( turn ) );
+ else
+  run_workers( ex , p , [ & turn ]( unsigned i ) {
+   while( turn( i ) ) {}
+   } , std::forward< Stop >( stop ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

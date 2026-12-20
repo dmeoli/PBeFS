@@ -65,6 +65,8 @@
 
 #include "ADS/Modification.h"
 
+#include "PBeFS/core/Value.h"
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -76,14 +78,6 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*-------------------------- THE CLASS OF AN EVENT -------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the sense of the optimization
-
-enum class Sense {
- minimize ,     ///< the least value is sought
- maximize       ///< the largest value is sought
- };
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// what an event does to a search, as bits [see search_effects_v]
 
 struct SearchEffect {
@@ -326,8 +320,8 @@ namespace detail {
  * for each event, in their order, as Pending does, it keeps the order in
  * which the runs were told: the events of a key are merged within a run,
  * where those of different keys commute and any order of them is the
- * same, and never across an event that does not commute with them, which
- * the SMS++ rule of a FIFO queue of the modifications asks. The cost is a
+ * same, and never across an event that does not commute with them, as a
+ * FIFO queue of the modifications asks. The cost is a
  * test of a mask per event. Commutes is the commutation trait of the
  * events of L [see domain_commutes for those of a Domain]. */
 

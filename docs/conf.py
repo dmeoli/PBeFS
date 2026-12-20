@@ -71,12 +71,16 @@ def mend_xml():
     """the XML of Doxygen made fit for Breathe, in place (it is a product of
     the build, which is read and never published): the attribute
     thread_local of a variable, which Doxygen writes and the schema of
-    Breathe does not know, is dropped"""
+    Breathe does not know, is dropped, and the return type decltype(auto),
+    which the C++ domain of Sphinx does not parse (Breathe then finds no
+    function of the arguments given, and a reference from such a member
+    breaks the writing of the page), is written auto"""
     attribute = re.compile(r' thread_local="(yes|no)"')
+    deduced = re.compile(r'(<type>|<definition>)decltype\(auto\)')
     for path in glob.glob(os.path.join(breathe_projects['PBeFS'], '*.xml')):
         with open(path) as f:
             text = f.read()
-        new = attribute.sub('', text)
+        new = deduced.sub(r'\1auto', attribute.sub('', text))
         if new != text:
             with open(path, 'w') as f:
                 f.write(new)

@@ -113,11 +113,15 @@ concept ObservableModel = SearchModel< M > && requires( M & m ) {
 template< class T >
 struct ModelEventsOf {};
 
+/// \cond
+// the specialization out of the reference of the API, whose C++ domain of
+// Sphinx cannot resolve T::modifications in it
 template< class T >
  requires( ! std::is_const_v< T > ) && requires { typename T::modifications; }
 struct ModelEventsOf< T > {
  using modifications = typename T::modifications;    ///< the events of T
  };
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 

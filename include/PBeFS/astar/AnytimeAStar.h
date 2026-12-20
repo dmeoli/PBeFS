@@ -154,12 +154,13 @@ struct AnytimeOptions : public SearchOptions {
  * empty, ARA* with the schedule otherwise. Each path that lowers the
  * incumbent is recorded in Solution::improvements, with the lower bound on
  * \f$ C^* \f$ known at that moment; the search ends with an optimal path,
- * bound being its cost, unless it reaches the node limit, in which case the
- * Solution keeps the best path found, with Status::node_limit and the last
- * bound known. drop_duplicates and anytime of the options are not read:
- * ARA* has its own rule for the closed nodes (INCONS), and AWA* reopens
- * them to reach the optimum. The constructor throws std::invalid_argument
- * if a weight is below 1 or the schedule is not decreasing. */
+ * bound being its cost, unless it reaches the node limit or the time
+ * limit, in which case the Solution keeps the best path found, with
+ * Status::node_limit or Status::time_limit and the last bound known.
+ * drop_duplicates and anytime of the options are not read: ARA* has its
+ * own rule for the closed nodes (INCONS), and AWA* reopens them to reach
+ * the optimum. The constructor throws std::invalid_argument if a weight is
+ * below 1 or the schedule is not decreasing. */
 
 template< Domain D ,
           class Open = std::conditional_t<
@@ -194,6 +195,15 @@ class AnytimeAStar {
   static_cast< void >( Weight< Cost >( f_options.weight ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -226,6 +236,7 @@ class AnytimeAStar {
 
   explicit Run( const AnytimeAStar & a )
    : f_a( a ) , d( a.f_domain ) ,
+     budget( a.f_options , a.f_stop , clock ) ,
      table( a.f_options.expected_nodes
             ? NodeTable< NodeT >::slots_for( a.f_options.expected_nodes )
             : 1024 ) {
@@ -239,10 +250,9 @@ class AnytimeAStar {
    bound = root->h;
    }
 
-  // true if the node limit is reached
+  // true if the node limit or the time limit is reached
   bool limit( void ) {
-   if( f_a.f_options.node_limit &&
-       ( pool.size() >= f_a.f_options.node_limit ) )
+   if( budget.exhausted( pool.size() ) )
     limit_hit = true;
    return( limit_hit );
    }
@@ -310,7 +320,7 @@ class AnytimeAStar {
       return( x );
       } );
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }
@@ -355,7 +365,7 @@ class AnytimeAStar {
       return( x );
       } );
      if( ! fresh ) {
-      if( ! cheaper( g , m->g ) ) {
+      if( ! cheaper( g , m->g , f_a.f_options.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }
@@ -434,7 +444,7 @@ class AnytimeAStar {
   SolutionT finish( void ) {
    SolutionT sol;
    if( limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = budget.status();
    else
     if( goal )
      sol.status = Status::solved;
@@ -455,6 +465,7 @@ class AnytimeAStar {
   const AnytimeAStar & f_a;                     // the search
   const D & d;                                  // the Domain
   Stopwatch clock;                              // started at the start
+  detail::SearchBudget budget;                  // the limits
   NodePool< NodeT > pool;                       // the nodes
   NodeTable< NodeT > table;                     // CLOSED
   Open open;                                    // OPEN, by f'
@@ -469,13 +480,14 @@ class AnytimeAStar {
   Cost z = infinite_cost< Cost >();             // its cost
   Cost bound{};                                 // the last lower bound
   bool optimal = false;                         // z is proven optimal
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
  const D & f_domain;                                 ///< the Domain
  AnytimeOptions f_options;                           ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( AnytimeAStar ) )
 

@@ -159,7 +159,13 @@ enum class BBRule {
  * is not used, the order being depth-first, and with prune_level the lazy
  * children pruned when generated end their siblings [see BBOptions]. The
  * counter sent of the statistics holds the tasks that moved between the
- * workers, and messages the successful steals.
+ * workers, and messages the successful steals. With adaptive_granularity,
+ * each worker of budget sets its budget from the time of an evaluation
+ * that it measures [see BBGrain], to the evaluations of adaptive_task_ms
+ * within [4 , 10^7], and each worker of depth_bounded moves its spawn
+ * depth by one after a task below it that took more than adaptive_task_ms,
+ * or less than a quarter of it, within [1 , 64]; the counter grain holds
+ * the largest last budget, or depth, and the counts depend on the timing.
  * Observer is called at the evaluations, the prunings and the incumbents
  * [see SearchObserver.h], with the index of the worker; the branchings,
  * whose children are taken one at a time, and the tasks are not seen. */
@@ -255,21 +261,23 @@ class SkeletonBranchAndBound {
    size.fetch_add( 1 , std::memory_order_release );
    }
 
-  std::optional< Task > pop( bool deepest ) {
+  // moves a task into t, the deepest one if deepest, else the
+  // shallowest; false if there is none
+  bool pop( bool deepest , std::optional< Task > & t ) {
    if( size.load( std::memory_order_acquire ) == 0 )
-    return( std::nullopt );
+    return( false );
    std::lock_guard< std::mutex > guard( m );
    const std::size_t n = level.size();
    for( std::size_t j = 0 ; j < n ; ++j ) {
     auto & q = level[ deepest ? n - 1 - j : j ];
     if( ! q.empty() ) {
-     std::optional< Task > t( std::in_place , std::move( q.front() ) );
+     t.emplace( std::move( q.front() ) );
      q.pop_front();
      size.fetch_sub( 1 , std::memory_order_release );
-     return( t );
+     return( true );
      }
     }
-   return( std::nullopt );
+   return( false );
    }
 
   // calls f on each task, the deepest first, and empties the pool
@@ -311,6 +319,7 @@ class SkeletonBranchAndBound {
   PendingCount pending;                         // the tasks not done
   alignas( cache_line ) std::atomic< std::uint64_t > evaluated{ 0 };
   std::atomic< bool > stop{ false };            // a limit was reached
+  detail::BBAbort< Node > lost;                 // a failed rebuild
   std::atomic< bool > limit{ false };           // stopped by a limit
   std::atomic< bool > time{ false };            // ... the time limit
   std::vector< std::atomic< unsigned > > ask;   // the steal requests
@@ -336,8 +345,15 @@ class SkeletonBranchAndBound {
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
 
+  std::exception_ptr error;
   if( f_rule == BBRule::ordered )
-   w[ 0 ]->order();                    // the tasks, by the worker 0
+   try {
+    w[ 0 ]->order();                   // the tasks, by the worker 0
+    }
+   catch( ... ) {
+    error = std::current_exception();
+    sh.stop.store( true );
+    }
   else
    for( std::size_t k = 0 ; k < sh.starts.size() ; ++k ) {
     const Leaf & l = sh.starts[ k ];
@@ -348,8 +364,17 @@ class SkeletonBranchAndBound {
     sh.pool[ k % p ].push( std::move( t ) );
     }
 
-  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
-               [ & ] { sh.stop.store( true ); } );
+  try {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+                [ & ] { sh.stop.store( true ); } );
+   }
+  catch( ... ) {
+   if( ! error )
+    error = std::current_exception();
+   }
+  auto abort = detail::bb_abort_of< Node >( error );
+  if( ! abort )
+   abort = sh.lost.take();
 
   // the tasks left by a limit are open leaves
   SolutionT sol;
@@ -360,7 +385,7 @@ class SkeletonBranchAndBound {
    fr.merge( std::move( w[ i ]->f_fr ) );
    }
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , o );
+                          sh.time.load() , o , std::move( abort ) );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -390,7 +415,13 @@ class SkeletonBranchAndBound {
           const Stopwatch & c )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_clock( c ) ,
      f_w( detail::bb_worker( a.f_p , i ) ) ,
-     f_gen( a.f_options.seed + i ) , f_fr( a.f_options ) {}
+     f_gen( a.f_options.seed + i ) , f_fr( a.f_options ) ,
+     f_budget( a.f_options.budget ) , f_depth( a.f_options.spawn_depth ) {
+   if( a.f_options.adaptive_granularity &&
+       ( ( a.f_rule == BBRule::budget ) ||
+         ( a.f_rule == BBRule::depth_bounded ) ) )
+    f_grain.emplace( a.f_options.adaptive_task_ms );
+   }
 
   // the incumbent and its improvement
   Value inc( void ) const { return( f_sh.inc.value() ); }
@@ -401,11 +432,43 @@ class SkeletonBranchAndBound {
 
   // the main loop
   void run( void ) {
-   while( std::optional< Task > t = next() ) {
+   std::optional< Task > t;
+   while( next( t ) ) {
+    const std::uint64_t e = f_st.evaluated;
+    const unsigned d = t->depth;
     dfs( std::move( *t ) );
+    if( f_grain && ( f_a.f_rule == BBRule::depth_bounded ) )
+     resize( d , f_st.evaluated - e );
     f_sh.pending.drop();
     }
    answer_nothing();
+   }
+
+  // with adaptive_granularity, the budget from the time of an evaluation,
+  // so that the children left on the stack become tasks about every
+  // adaptive_task_ms
+  void regrain( void ) {
+   if( f_a.f_rule != BBRule::budget )
+    return;
+   f_budget = f_grain->evaluations( c_budget_min , c_budget_max );
+   f_st.grain = f_budget;
+   }
+
+  // with adaptive_granularity, the spawn depth of the depth-bounded rule
+  // after a task of depth d that made e evaluations: one more if the task
+  // took longer than adaptive_task_ms, one less (but 1) if it took less
+  // than a quarter of it; a task above the spawn depth, which spawns its
+  // children, tells nothing
+  void resize( unsigned d , std::uint64_t e ) {
+   if( ( ! f_grain->measured() ) || ( d < f_depth ) )
+    return;
+   const double s = double( e ) * f_grain->each();
+   if( s > f_grain->task() )
+    f_depth = std::min( f_depth + 1 , c_depth_max );
+   else
+    if( ( 4 * s < f_grain->task() ) && ( f_depth > 1 ) )
+     --f_depth;
+   f_st.grain = f_depth;
    }
 
   // true if a limit is reached, which stops all the workers
@@ -419,18 +482,27 @@ class SkeletonBranchAndBound {
    return( true );
    }
 
-  // the node of a task: its own, or the one rebuilt from its path
-  Node rebuild( Task & t ) {
+  // the node of a task: its own, or the one rebuilt from its path; none
+  // if an evaluation of a node of the path fails, which is kept and stops
+  // the workers
+  std::optional< Node > rebuild( Task & t ) {
    if( t.node )
     return( std::move( *t.node ) );
    Node n = f_sh.starts[ t.start ].node;
+   [[maybe_unused]] unsigned d = f_sh.starts[ t.start ].depth;
    for( const std::uint32_t k : t.path ) {
     if constexpr( IndexedBBEvaluator< W , Node , Value > ) {
      auto c = f_w.child( std::as_const( n ) , std::size_t( k ) );
      n = std::move( c->node );
      }
     else {
-     ( void ) f_w.evaluate( n );
+     const BasicEvaluation< Value > e = f_w.evaluate( n );
+     if( e.error ) {                   // the task is lost
+      f_sh.lost.keep( BBError< Node >{ std::move( n ) , d , e.error_code ,
+                                       f_id } );
+      f_sh.stop.store( true );
+      return( std::nullopt );
+      }
      ++f_st.recomputed;
      auto cur = detail::bb_children< P >( f_w , std::as_const( n ) );
      for( std::uint32_t j = 0 ; j < k ; ++j )
@@ -438,6 +510,7 @@ class SkeletonBranchAndBound {
      auto c = cur.next();
      n = std::move( c->node );
      }
+    ++d;
     }
    return( n );
    }
@@ -458,6 +531,24 @@ class SkeletonBranchAndBound {
    return( t );
    }
 
+  // true if a node may be handed to another worker: with more than one
+  // worker
+  [[nodiscard]] bool hand( void ) const noexcept {
+   return( f_sh.p > 1 );
+   }
+
+  // the node of a task that another worker may take given to share( n )
+  // of the evaluator [see BBEvaluator]; none for a path, which the worker
+  // that takes it rebuilds
+  void share( const Task & t ) {
+   if constexpr( detail::bb_shares< W , Node > ) {
+    if( t.node && hand() )
+     detail::bb_share( f_w , *t.node );
+    }
+   else
+    ( void ) t;
+   }
+
   // spawns a task in the pool of the worker
   void spawn( Task && t ) {
    f_sh.pending.add( 1 );
@@ -467,17 +558,19 @@ class SkeletonBranchAndBound {
   // the depth-first search of a task
   void dfs( Task && t ) {
    if( stop() ) {
-    Node n = rebuild( t );
-    f_fr.add( std::move( n ) , t.bound , t.depth , BBLeafKind::open );
+    if( std::optional< Node > n = rebuild( t ) )
+     f_fr.add( std::move( *n ) , t.bound , t.depth , BBLeafKind::open );
     return;
     }
-   Node n = rebuild( t );
+   std::optional< Node > n = rebuild( t );
+   if( ! n )
+    return;
    f_start = t.start;
    v_base = std::move( t.path );
    v_path.clear();
    v_stack.clear();
    std::uint64_t backtracks = 0;
-   visit( std::move( n ) , t.bound , t.depth );
+   visit( std::move( *n ) , t.bound , t.depth );
    const auto & o = f_a.f_options;
    const BBRule rule = f_a.f_rule;
    while( ! v_stack.empty() ) {
@@ -487,7 +580,7 @@ class SkeletonBranchAndBound {
      }
     if( rule == BBRule::stack_stealing )
      answer();
-    if( ( rule == BBRule::budget ) && ( backtracks >= o.budget ) ) {
+    if( ( rule == BBRule::budget ) && ( backtracks >= f_budget ) ) {
      backtracks = 0;
      for( std::size_t j = 0 ; j + 1 < v_stack.size() ; ++j )
       while( std::optional< Task > s = take( j ) )
@@ -544,19 +637,27 @@ class SkeletonBranchAndBound {
                                      } , o , f_st , f_fr , kind , nullptr ,
                                     f_a.f_obs.get( "SkeletonBranchAndBound" ) ,
                                     f_id );
-   if( f_st.evaluated != e )
+   if( f_st.evaluated != e ) {
     f_sh.evaluated.fetch_add( 1 , std::memory_order_relaxed );
+    if( f_grain && f_grain->tick( f_st.evaluated ) )
+     regrain();
+    }
    if( ! b )
     return;
    ++f_st.branched;
    detail::bb_cutoff< P >( f_w , inc() , o );
    Frame & f = v_stack.emplace_back( std::move( n ) , *b , depth , kind );
+   if( ( ( f_a.f_rule == BBRule::stack_stealing ) ||
+         ( f_a.f_rule == BBRule::budget ) ) && ( depth < o.share_depth ) &&
+       hand() )   // before its children are built
+    detail::bb_share( f_w , std::as_const( f.node ) );
    f.cur.emplace( detail::bb_children< P >( f_w , std::as_const( f.node ) ) );
-   if( ( f_a.f_rule == BBRule::depth_bounded ) &&
-       ( depth < o.spawn_depth ) ) {
+   if( ( f_a.f_rule == BBRule::depth_bounded ) && ( depth < f_depth ) ) {
     const std::size_t j = v_stack.size() - 1;
-    while( std::optional< Task > s = take( j ) )
+    while( std::optional< Task > s = take( j ) ) {
+     share( *s );
      spawn( std::move( *s ) );
+     }
     if( ! f.any )
      f_fr.add( std::move( f.node ) , f.bound , f.depth , f.kind , false );
     else
@@ -629,21 +730,20 @@ class SkeletonBranchAndBound {
   // leaves
   void leave( void ) {
    f_sh.pool[ f_id ].drain( [ & ]( Task & t ) {
-    Node n = rebuild( t );
-    f_fr.add( std::move( n ) , t.bound , t.depth , BBLeafKind::open );
+    if( std::optional< Node > n = rebuild( t ) )
+     f_fr.add( std::move( *n ) , t.bound , t.depth , BBLeafKind::open );
     } );
-   for( Task & t : f_sh.answer[ f_id ] ) {
-    Node n = rebuild( t );
-    f_fr.add( std::move( n ) , t.bound , t.depth , BBLeafKind::open );
-    }
+   for( Task & t : f_sh.answer[ f_id ] )
+    if( std::optional< Node > n = rebuild( t ) )
+     f_fr.add( std::move( *n ) , t.bound , t.depth , BBLeafKind::open );
    f_sh.answer[ f_id ].clear();
    if( f_a.f_rule == BBRule::ordered && ( f_id == 0 ) )
     for( std::size_t k = std::min( f_sh.next.load() ,
                                    f_sh.ordered.size() ) ;
          k < f_sh.ordered.size() ; ++k ) {
      Task & t = f_sh.ordered[ k ];
-     Node n = rebuild( t );
-     f_fr.add( std::move( n ) , t.bound , t.depth , BBLeafKind::open );
+     if( std::optional< Node > n = rebuild( t ) )
+      f_fr.add( std::move( *n ) , t.bound , t.depth , BBLeafKind::open );
      }
    }
 
@@ -715,32 +815,33 @@ class SkeletonBranchAndBound {
    }
 
   // the next task: an ordered one, one of the worker, one of the others,
-  // or one stolen from a stack; none when no task is left or a limit is
-  // reached
-  std::optional< Task > next( void ) {
+  // or one stolen from a stack, moved into t; false when no task is left
+  // or a limit is reached
+  bool next( std::optional< Task > & t ) {
    const unsigned p = f_sh.p;
    if( f_a.f_rule == BBRule::ordered ) {
     if( stop() )
-     return( std::nullopt );
+     return( false );
     const std::size_t k = f_sh.next.fetch_add( 1 );
     if( k >= f_sh.ordered.size() )
-     return( std::nullopt );
-    return( std::move( f_sh.ordered[ k ] ) );
+     return( false );
+    t.emplace( std::move( f_sh.ordered[ k ] ) );
+    return( true );
     }
    ADS::Backoff backoff;
    for( ;; ) {
     answer_nothing();
-    if( std::optional< Task > t = f_sh.pool[ f_id ].pop( true ) )
-     return( t );
+    if( f_sh.pool[ f_id ].pop( true , t ) )
+     return( true );
     if( f_sh.stop.load() || f_sh.pending.none() )
-     return( std::nullopt );
+     return( false );
     if( p > 1 ) {
      const unsigned v = unsigned( ( f_id + 1 +
                                     random_below( f_gen , p - 1 ) ) % p );
-     if( std::optional< Task > t = f_sh.pool[ v ].pop( false ) ) {
+     if( f_sh.pool[ v ].pop( false , t ) ) {
       ++f_st.sent;
       ++f_st.messages;
-      return( t );
+      return( true );
       }
      if( ( f_a.f_rule == BBRule::stack_stealing ) && steal_stack( v ) )
       continue;
@@ -816,6 +917,7 @@ class SkeletonBranchAndBound {
      if( d >= o.spawn_depth ) {
       all.push_back( task_of( std::move( c->node ) , *cb , d ,
                               v_stack.size() - 1 , k ) );
+      share( all.back() );
       prio.push_back( dk );
       continue;
       }
@@ -851,6 +953,14 @@ class SkeletonBranchAndBound {
   std::vector< std::uint32_t > v_path;          // ... and from it
   BBStats f_st;                                 // its counters
   detail::BBFrontier< Node , Value > f_fr;      // its leaves
+  std::uint64_t f_budget;                       // the budget
+  unsigned f_depth;                             // the spawn depth
+  std::optional< BBGrain > f_grain;             // with adaptive_granularity
+
+  // the bounds of the budget and of the spawn depth that adapt
+  static constexpr std::uint64_t c_budget_min = 4;
+  static constexpr std::uint64_t c_budget_max = 10000000;
+  static constexpr unsigned c_depth_max = 64;
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

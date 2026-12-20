@@ -58,6 +58,8 @@
 
 #include <cstdint>
 
+#include <optional>
+
 #include <stdexcept>
 
 #include <vector>
@@ -84,7 +86,7 @@ namespace PBeFS_di_unipi_it
 /// Recursive Best-First Search
 /** The search of the file comment; the node limit bounds the expansions,
  * since nothing is stored but the current path and the successors of its
- * nodes. */
+ * nodes, and the time limit is read with it. */
 
 template< Domain D >
 class RBFS {
@@ -108,12 +110,22 @@ class RBFS {
    throw( std::invalid_argument( "RBFS: no weight" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void )
  {
   Stopwatch clock;
+  f_budget.emplace( f_options , f_stop , clock );
   SolutionT sol;
   f_st = SearchStats();
   f_path.clear();
@@ -131,7 +143,7 @@ class RBFS {
    }
   else
    if( f_limit )
-    sol.status = Status::node_limit;
+    sol.status = f_budget->status();
   sol.stats = f_st;
   sol.stats.stored = f_peak;
   sol.stats.evaluated = f_st.generated + 1;
@@ -166,7 +178,7 @@ class RBFS {
    f_cost = g;
    return( f );
    }
-  if( f_options.node_limit && ( f_st.expanded >= f_options.node_limit ) ) {
+  if( f_budget->exhausted( f_st.expanded ) ) {
    f_limit = true;
    return( infinite_cost< Cost >() );
    }
@@ -231,6 +243,8 @@ class RBFS {
  bool f_limit = false;                               ///< the limit hit
  Cost f_cost{};                                      ///< its cost
  std::size_t f_peak = 0;                             ///< the most stored
+ std::optional< detail::SearchBudget > f_budget;     ///< the limits
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( RBFS ) )
 

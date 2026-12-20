@@ -143,7 +143,8 @@ concept ChoosingPool = WorkPool< P > &&
  * dropped (pruned at its extraction) is drop(); the search is over when a
  * worker finds the pool empty and none() is true. Each operation is one
  * atomic instruction on a line of cache of its own (acquire and release),
- * and replace( 1 ) is none. */
+ * and replace( 1 ) is none. A worker that keeps back its decrements does
+ * so through its share() [see PendingShare]. */
 
 class PendingCount {
 
@@ -187,6 +188,16 @@ class PendingCount {
   return( f_n.load( std::memory_order_acquire ) == 0 );
   }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// the share of a worker in the count, which keeps back up to batch of
+ /// its decrements [see PendingShare]: change( k , 1 ) is replace( k ),
+ /// change( 0 , 1 ) is drop() and settled() == 0 is none(), each
+ /// decrement being applied at once with batch 1
+
+ [[nodiscard]] PendingShare share( unsigned batch ) {
+  return( PendingShare( f_n , batch ) );
+  }
+
  private:
 
  alignas( cache_line ) std::atomic< std::size_t > f_n;  ///< the count
@@ -223,10 +234,13 @@ class MultiQueuePool {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// constructor, taking the number of the workers p (the MultiQueue has
- /// 2 p queues) and the seed of the draws
+ /// 2 p queues), the seed of the draws and the stickiness, the operations
+ /// for which a handle keeps the two queues it drew [see
+ /// ParallelParams::stickiness]
 
- explicit MultiQueuePool( std::size_t p , std::uint64_t seed = 1 )
-  : f_q( 2 * p , 1 , seed ) , f_p( p ) {
+ explicit MultiQueuePool( std::size_t p , std::uint64_t seed = 1 ,
+                          unsigned stickiness = 1 )
+  : f_q( 2 * p , stickiness , seed ) , f_p( p ) {
   Handle out = f_q.handle();     // that of the caller, drawn first
   f_h.reserve( p + 1 );
   for( std::size_t i = 0 ; i < p ; ++i )

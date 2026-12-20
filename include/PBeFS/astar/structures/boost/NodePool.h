@@ -26,6 +26,8 @@
 
 #include <cstddef>
 
+#include <optional>
+
 #include <boost/pool/object_pool.hpp>
 
 /*--------------------------------------------------------------------------*/
@@ -46,16 +48,26 @@ class NodePool {
 
  public:
 
- /// constructor, taking the number of nodes of the first chunk
+ /// constructor, taking the number of nodes of a chunk: every chunk has as
+ /// many, instead of twice the nodes of the one before, so that the last
+ /// chunk does not take as much address space as all the others
 
  explicit NodePool( std::size_t chunk = std::size_t( 1 ) << 16 )
-  : f_pool( chunk ) {}
+  : f_chunk( chunk ) { f_pool.emplace( chunk , chunk ); }
 
  /// returns a new (value-initialized) node, whose address never changes
 
  [[nodiscard]] NodeT * allocate( void ) {
   ++f_size;
-  return( f_pool.construct() );
+  return( f_pool->construct() );
+  }
+
+ /// all the nodes dropped, the pool built again, since object_pool has no
+ /// way to keep its chunks
+
+ void clear( void ) {
+  f_pool.emplace( f_chunk , f_chunk );
+  f_size = 0;
   }
 
  /// the number of nodes allocated so far
@@ -72,7 +84,8 @@ class NodePool {
 
  private:
 
- boost::object_pool< NodeT > f_pool;                       ///< the nodes
+ std::size_t f_chunk;                              ///< the nodes of a chunk
+ std::optional< boost::object_pool< NodeT > > f_pool;        ///< the nodes
  std::size_t f_size = 0;                             ///< nodes allocated
 
  };  // end( class( NodePool ) )

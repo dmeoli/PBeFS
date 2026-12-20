@@ -217,8 +217,8 @@ public collections (section 16.10).
 ## 16.3 The domain Planning {#sec-16-3}
 
 A task becomes a `Domain` of the library through the class template
-`Planning< W >` ([`Planning.h:432`][Planning.h:432]), which derives from the
-class `PlanningBase` ([`Planning.h:182`][Planning.h:182]), i.e., from the part
+`Planning< W >` ([`Planning.h:726`][Planning.h:726]), which derives from the
+class `PlanningBase` ([`Planning.h:269`][Planning.h:269]), i.e., from the part
 that does not depend on the size of the state. The heuristic and the parameters
 of the abstractions are chosen by a `PlanningOptions`:
 
@@ -251,6 +251,42 @@ whose fields are the following.
 * `max_nblocks` and `nblock_facts`: the largest number of nblocks (10000 by
   default) and, if positive, the largest fraction of the facts that the
   variables of the abstraction of the nblocks may hold (section 16.7).
+* `external`: the function of the heuristic `external` (since the next
+  release), which gives the value of a state from the values of its
+  variables, one per variable, or `dead_end`; the searches call it from
+  several threads at once, hence it has to be safe for that, and the domain
+  throws `std::invalid_argument` if the heuristic is `external` and the
+  function is empty. It lets a program give the search a heuristic of its
+  own (say, one computed by a linear program over the state) without
+  changing the domain; whether it is admissible and consistent is up to
+  the function. It has no name for `planning_heuristic()`, since a name
+  alone cannot give the function.
+* `stubborn_sets`, `stubborn_switch_off`, `stubborn_min_pruned` and
+  `stubborn_after` (since the next release): whether the successors of a
+  state are only those of the applicable operators of a strong stubborn set
+  of it (off by default), and whether the pruning is given up when, after the
+  first `stubborn_after` states (1000), it has removed at most a fraction
+  `stubborn_min_pruned` (0.2) of the applicable operators (on by default);
+  see the end of section 16.3. The constructor throws
+  `std::invalid_argument` if `stubborn_min_pruned` is not in $[0, 1]$.
+* `symmetries` and `generators` (since the next release): whether the
+  states are the canonical representatives of their orbits under a group of
+  symmetries of the task (off by default), and the generators of the group,
+  each a `PlanningSymmetry`; if they are empty, those of `find_symmetries(
+  task )` are taken, i.e., those that bliss finds, which throws
+  `std::logic_error` when PBeFS is built without bliss. The constructor
+  throws
+  `std::invalid_argument` if a generator is not a symmetry of the task; with
+  the symmetries, merge-and-shrink keeps the abstract states not reachable
+  from the abstract initial state. See the end of section 16.3.
+* `blocks` (since the next release): the blocks of interchangeable objects
+  of the task, each an `ObjectBlock`, under whose group the states are
+  canonical, exactly, with or without `symmetries` (empty by default);
+  `find_object_blocks( task )` finds them from the names of the values.
+  The constructor throws `std::invalid_argument` if the blocks do not form a
+  forest or if the exchange of two adjacent objects of a block is not a
+  symmetry of the task, and drops the generators that lie in the group of
+  the blocks. See the end of section 16.3.
 
 The constructor of `PlanningBase` and its static member `words_for` are
 declared as follows:
@@ -259,7 +295,7 @@ declared as follows:
 --8<-- "snippets/planning-sig-base.cpp"
 ```
 
-In [`src/Planning.cpp:283`][Planning.cpp:283], the constructor takes the task
+In [`src/Planning.cpp:293`][Planning.cpp:293], the constructor takes the task
 by value and keeps it, with its STRIPS view, behind shared pointers, which the
 copies of a domain share. It packs the variables into at most `max_words` words
 (throwing `std::invalid_argument` if they do not fit), builds the successor
@@ -291,7 +327,7 @@ $O(e)$ for $e$ effects, and two states are compared and hashed in $O(W)$.
 
 *Proof.* The bits of $b_v$ are those of `std::bit_width( |D_v| - 1 )`, at least
 1, which hold the values $0, \ldots, |D_v| - 1$. The function `fields` of
-[`src/Planning.cpp:207`][Planning.cpp:207] opens a new word when
+[`src/Planning.cpp:217`][Planning.cpp:217] opens a new word when
 `used + b > 64`, and hence each field lies in one word. Then `value( s , v )`
 is `( s[ word ] >> shift ) & mask`, and `apply( s , o )` clears and sets the
 field of each effect. Both the comparison of `std::array` and the hash, which
@@ -314,7 +350,7 @@ tree tests a variable $v$, has a child for each value of $v$ required by some
 operator below it and a *don't care* child for the operators that require no
 value of $v$, and lists the operators whose preconditions have all been tested
 on the way to it. It is built by the recursive procedure `GenBuilder::build` of
-[`src/Planning.cpp:78`][Planning.cpp:78], applied to all the operators, each
+[`src/Planning.cpp:97`][Planning.cpp:97], applied to all the operators, each
 with the index 0 of its next precondition in the sorted list $\mathrm{pre}(o)$.
 At each node, the operators whose preconditions are exhausted are listed and
 the node tests the least variable $v$ among the next preconditions of the
@@ -322,7 +358,7 @@ others, and the operators whose next precondition is on $v$ go to the child of
 the value they require (with the index advanced); the others go unchanged to
 the don't care child. We then enumerate the successors by the following
 procedure, which transcribes `PlanningBase::visit`
-([`Planning.h:339`][Planning.h:339]; the header has no pseudocode of it).
+([`Planning.h:618`][Planning.h:618]; the header has no pseudocode of it).
 
 **Algorithm 16.1** (The visit of the successor generator).
 
@@ -375,7 +411,7 @@ In turn, `for_each_successor( s , h , f )` visits the generator and, for each
 operator $o$ reported, computes $t = o(s)$ and its heuristic, and calls
 `f( t , c(o) , h(t) )` unless $t$ is a dead end (see below). It is built on the
 form `for_each_successor( s , h , op , f )` of `OperatorDomain`
-([`Planning.h:540`][Planning.h:540]), which also passes the code of $o$ and
+([`Planning.h:856`][Planning.h:856]), which also passes the code of $o$ and
 skips the operators that undo the operator of code `op` (see below).
 Furthermore, `plan( path )` returns the names of the operators of a path of
 states (e.g., the `path` of a `Solution`), choosing at each step the cheapest
@@ -391,6 +427,12 @@ state, and then it returns the constant `dead_end` (the largest `int`) of
 s )` returns the value of the heuristic of the options, `dead_end` included,
 while `heuristic( s )` returns 0 instead of `dead_end`, which keeps $f$ within
 the range of the bucket queues ([Chapter 3](03-data-structures.md#ch-3)).
+The domain is also a `DeferredOperatorDomain`, a `DeadEndDomain` and a
+`ConsistencyDomain`
+([§1.5](01-introduction.md#sec-1-5), since the next release): A$^*$ takes the successors without their heuristic and
+computes it only for the states that it has not stored yet
+([§2.3](02-best-first.md#sec-2-3)), storing a dead end closed instead of not
+generating it, which changes no plan for the reason given below.
 
 <a id="prop-16-6"></a>**Proposition 16.6** (Dead ends). A successor that the
 heuristic proves a dead end is not generated, and this changes no plan. Hence
@@ -434,7 +476,7 @@ of $o$ and no other, each to the value $p$ that $o$ required before, i.e., to
 $s_v$; the other variables are those of $s$. $\square$
 
 The conditions of Lemma 16.7 are checked by the function `inverse` of
-[`src/Planning.cpp:230`][Planning.cpp:230] (with the same number of effects,
+[`src/Planning.cpp:240`][Planning.cpp:240] (with the same number of effects,
 each variable of $o$ being found among those of $o'$). The constructor gives
 the first 255 operators that have an inverse the codes $0, \ldots, 254$
 (`code( o )`) and the others the code `no_op`. It also keeps the list of the
@@ -451,6 +493,380 @@ operator skips its parent and no other successor. Note that `Planning` passes
 concept `OperatorDomain` allows, and which only means that no successor is
 skipped after it.
 
+### Strong stubborn sets
+
+Many operators of a planning task commute: applied in either order, they lead
+to the same state at the same cost, and A$^*$ then generates (and evaluates)
+every interleaving of them. The strong stubborn sets of Alkhazraji et al.
+[[218]](Z-bibliography.md#ref-218) remove most of these interleavings. A set
+$T$ of operators is a *strong stubborn set* of a state $s$ that is not a goal
+if (i) it holds all the achievers (the operators with an effect $v := d$) of
+a fact $v = d$ of the goal false in $s$, (ii) for each of its operators not
+applicable in $s$, it holds all the achievers of one of its preconditions
+false in $s$, and (iii) for each of its operators $o$ applicable in $s$, it
+holds all the operators that interfere with $o$, i.e., those that set a
+variable of a precondition of $o$ to another value, those with a precondition
+on a variable that $o$ sets to another value, and those that set a variable
+that $o$ sets to another value. A search that, in each state $s$ that is not
+a goal, applies only the operators of $T \cap \mathrm{app}(s)$ is still
+optimal: Theorem 1 of [[218]](Z-bibliography.md#ref-218) proves it for
+A$^*$, and Wehrle and Helmert [[219]](Z-bibliography.md#ref-219) prove that
+any optimal search that sees the state space as a black box stays optimal if
+the pruning keeps, in each solvable state that is not a goal, the first
+operator of some optimal plan with the fewest operators of cost 0 (their
+Theorem 1), which a strong stubborn set does even when some costs are 0. The
+set depends on the state only, and therefore every search of the library,
+serial or parallel, may use it, whichever worker expands the state; the
+heuristic, being computed on fewer successors, is not changed.
+
+The skip of the inverses, which the pruned successors keep, does not spoil
+this optimality, also when some operators cost 0. Let $u = o(p)$ be a state
+generated by $o$ from its parent $p$, and let $o'$ be an inverse of $o$, so
+that $o'(u) = p$ by [Lemma 16.7](#lem-16-7). In a search that keeps the
+least $g$ of each state reached and acts only on a strictly smaller one
+(A$^*$ and its variants, serial or parallel), the successor $p$ skipped at
+$u$ would have the value $g(u) + c(o') \ge g(p) + c(o) + c(o') \ge g(p)$,
+and it would be a duplicate without effect, as in the proof of
+[Proposition 2.16](02-best-first.md#prop-2-16); the pruned search with the
+skip thus makes the expansions of the pruned search without it, which is
+optimal by Theorem 1 of [[219]](Z-bibliography.md#ref-219). In a search
+that keeps no CLOSED, such as IDA$^*$, consider the path from $s_0$ that,
+at each state $u$, applies an operator kept by the set that is the first of
+an optimal plan $\pi_u$ from $u$ with the fewest operators of cost 0, say
+$z(u)$ of them; it is an optimal plan, and the last iteration follows it.
+Suppose that its step $o_1$ at $u = o(p)$ is an inverse of the step $o$
+before it, so that $\pi_p = o\,\pi_u$ and $\pi_u = o_1 \pi'$ with $o_1(u) =
+p$. Then $h^*(p) = c(o) + c(o_1) + h^*(p)$, whence $c(o) = c(o_1) = 0$; the
+rest of $\pi_p$ is an optimal plan from $u$, and $\pi'$ one from $p$, so
+that $z(u) \le z(p) - 1$ and $z(p) \le z(u) - 1$, which is absurd. Hence
+the path takes no skipped operator. Of course, with positive costs both
+arguments reduce to the fact that an optimal plan never comes back to a
+state; with costs 0 an optimal plan may contain the loop $o\,o'$, and it is
+the fewest operators of cost 0 of the plans that the sets keep which
+excludes it. The case `planning` checks A$^*$ and IDA$^*$ with the stubborn
+sets, with the blind heuristic and LM-cut, on a task whose optimal plan
+flips a variable twice by inverse operators of cost 0.
+
+`PlanningBase::stubborn( x , out )`, in
+[`src/Planning.cpp:605`][Planning.cpp:605], computes the set from the facts
+rather than from the operators, as Röger et al. do
+[[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
+lists the achievers and the dependers (the operators with the fact as a
+precondition) of each fact, and an operator added to the set asks for the
+achievers or the dependers of some facts, each fact being served at most
+once. For an operator not applicable in $x$, these are the achievers of its
+first false precondition (in the order of the variables), unless the
+achievers of another false one have already been asked for, which costs
+nothing and gives smaller sets (the quick skip of
+[[220]](Z-bibliography.md#ref-220)); for an applicable one, they are the
+achievers of the other values of the variables of its preconditions, and the
+achievers and the dependers of the other values of the variables of its
+effects, i.e., exactly the operators that interfere with it. The fact of the
+goal is the false one of the first variable, since a static order of the
+variables is much better than a random or a dynamic one (section 5 of
+[[219]](Z-bibliography.md#ref-219)). The time per state is thus $O(|A| (p
+d + 1))$, $p$ being the largest number of preconditions and effects of an
+operator and $d$ the largest domain, and `stubborn` returns false, filling
+nothing, in a goal state. The searches apply the sets through the generic
+interface of the successor pruning ([§1.5](01-introduction.md#sec-1-5);
+since the next release): `Planning` is a `PruningDomain`, whose `pruning()`
+is the object `PlanningBase::StubbornSets` (the achievers, the dependers
+and the switch-off, shared by the copies of the domain), `nullptr` when
+`stubborn_sets` is off, whose operators are their indices
+(`operator_type` is `std::uint32_t`), whose `applicable_operators( s , v
+)` lists those of the successor generator, and whose
+`for_each_successor_of( s , op , ops , f )` applies the operators of
+`ops`, still skipping the inverses of the operator that generated the
+state and giving the canonical successors when the symmetries are on. The
+`select( d , s , app , out )` of the object computes the set from the
+facts on the values of $s$ (`stubborn_set`), and `for_each_child` and
+`for_each_deferred_child` call it at each expansion and then
+`for_each_successor_of` on `out`; it asks the view `app` for the
+applicable operators only to count them for the switch-off, so that the
+successor generator runs once per expansion while the switch-off counts
+and not at all afterwards (`stubborn( x , out )`, called outside a search,
+counts them by the generator itself); the successors that the domain gives by
+itself (`for_each_successor` and `for_each_successor_state`) are all of
+them, which `path_cost()` and `plan()` read. The expansions are those of
+the earlier versions, in which the domain pruned its own successors.
+
+Since on some domains the sets keep almost all the applicable operators, and
+their cost is then pure overhead, the pruning is given up for the rest of the
+search when, after the first `stubborn_after` states, the operators kept are
+at least $1 - $ `stubborn_min_pruned` of those applicable, summed over the
+states (more than that with `stubborn_strict`), a state with no applicable
+operator not being counted; this rule, with 1000 states and 20%, is the one
+of the planners that use stubborn sets (section 6 of
+[[220]](Z-bibliography.md#ref-220)). The counters are relaxed atomics shared by
+the copies of the domain, and hence by all the workers of a parallel search, so
+that the moment of the decision (and the expansions of a parallel search)
+depends on the interleaving of the workers; `stubborn_stats()` gives them (the
+states, the operators applicable and kept, and whether the pruning has been
+given up), and are those of the search alone, since `path_cost()` does not ask
+the pruning. The switch-off is a `PruningSwitchOff` held by the pruning object,
+not by the search, and it only ever turns the pruning off; a search that sees
+some states pruned and the others not stays optimal, since each pruned
+expansion keeps on its own the first operator of a strongly optimal plan from
+its state. On the 25 tasks of [`data/planning`][planning] on which A$^*$ with
+LM-cut expands at most a few thousand states, the case `planning` checks that
+A$^*$ with the stubborn sets, kept throughout, finds the optimal cost, with
+fewer expansions than without in all (on the tasks of blocks, where the sets
+keep almost every operator, only the order of the successors changes, and with
+it the ties at the optimal $f$, so that a task may expand one or two states
+more, while on some tasks of logistics the expansions drop by more than two
+thirds); it checks the optimal cost with the switch-off as well, that a pruning
+ratio of 1 gives up the pruning after 10 states, and, in `planning-thread`,
+HDA$^*$ with the distribution H and the stubborn sets on four tasks.
+
+### Symmetries and orbit space search
+
+A task may also have states that are the same up to a renaming of its
+objects, e.g., the balls of gripper, which are interchangeable, and A$^*$
+then expands each of them. A `PlanningSymmetry` $\sigma$ maps the facts of a
+variable onto those of a variable (the fact $v = d$ onto $\mathrm{var}[v] =
+\mathrm{val}[v][d]$), and it is a *structural symmetry* of the task, as
+Shleyfman et al. define it [[228]](Z-bibliography.md#ref-228), if it maps
+each variable onto one of the same range, the goal onto itself and each
+operator onto an operator of the same cost whose preconditions and effects
+are the images of its own; the initial state need not be mapped onto
+itself. Since then $\sigma$ maps the plans of a state onto plans of
+$\sigma(s)$ of the same cost, the two states have the same $h^*$, and a
+search may keep one state per orbit of the group generated by the
+symmetries. `is_symmetry( g )` checks these conditions on the task, at a
+cost of $O(|A| \log |A|)$ (the operators and their images are compared as
+sorted multisets of their cost, preconditions and effects), and the
+constructor applies it to every generator, so that a wrong generator cannot
+make the search unsound.
+
+Unless they are given, the generators are found by `find_symmetries( task
+)` as Shleyfman et al. do, i.e., as the automorphisms of the *problem
+description graph* of the task, which bliss
+[[230]](Z-bibliography.md#ref-230) computes. The graph has a vertex for
+each variable and one for each of its facts, joined to it, the facts of the
+goal in a color of their own; a vertex for each operator, in a color for
+each of its costs; and, for each precondition and each effect of an
+operator, a vertex of the color of its kind joined to the operator and to
+the fact. An automorphism of the graph maps then the variables onto
+variables of the same range, the goal onto itself and the operators onto
+operators of the same cost with the images of their preconditions and
+effects, and its restriction to the facts is a structural symmetry; those
+that only exchange operators with the same preconditions, effects and cost
+are the identity on the facts, and the constructor drops them. bliss is
+built with PBeFS when the CMake option `PBEFS_WITH_BLISS` is on (the
+default): its sources are taken from `BLISS_ROOT`, or else the release 0.77
+is downloaded and checked against its SHA-256, and they are compiled into
+the library, of which bliss is then a part, under its LGPL-3.0 license as
+PBeFS; the makefiles compile them if they are in `BLISS_ROOT`.
+
+The representative of the orbit of $x$ is the canonical state of Pochter et
+al. [[226]](Z-bibliography.md#ref-226): `canonical( x , p )` applies the
+generators to the values $x$ and keeps the image whenever it is
+lexicographically smaller, until no generator gives a smaller one (if `p`
+is given, it composes into it the symmetry that maps the old values onto the
+new ones). Two states with the same canonical state are in the same orbit,
+while two states of one orbit may end in different local minima, which costs
+pruning and not correctness. With the symmetries, `initial_state()` is the
+canonical initial state, and the form of `for_each_successor` of
+`OperatorDomain` gives, for each operator $o$ applicable in the canonical
+state $s$, the canonical state of $o(s)$, with the code of $o$ only if
+$o(s)$ is canonical itself (otherwise the inverse of $o$ does not lead back
+to $s$, and the code is `no_op`). This is the orbit space search of
+Domshlak, Katz and Shleyfman, whose correctness Wehrle et al.
+[[229]](Z-bibliography.md#ref-229) prove (their Theorem 1) together with that
+of any strongly safe pruning of the successors, the stubborn sets of this
+section among them; therefore the two options combine, the stubborn set
+being that of the canonical state expanded. The heuristic is computed on the
+canonical state, and the search stays optimal under the following condition.
+
+<a id="prop-16-8"></a>**Proposition 16.8** (Heuristics on the orbits).
+Let $h$ be admissible on a set $R$ of states, i.e., $h(s) \le h^*(s)$ for every
+$s \in R$. If $R$ contains the canonical state of every state reachable from
+the initial state, then A$^*$ with reopening on the canonical states, with $h$
+computed on them, finds an optimal plan. This holds if $R$ is the set of all
+states (as for blind, $h^{\max}$, LM-cut, the pattern database, the Cartesian
+abstractions and merge-and-shrink with `prune_unreachable` false), or if $h$ is
+invariant under the group ($h(\sigma(s)) = h(s)$), and then admissible on the
+reachable states is enough; it may fail for a heuristic admissible only on the
+states reachable from the initial state.
+
+*Proof.* Let $s$ be reachable and $c = \sigma(s)$ its canonical state, $\sigma$
+in the group. Since $\sigma$ maps the plans of $s$ onto plans of $c$ of the
+same cost and $\sigma^{-1}$ maps them back, $h^*(c) = h^*(s)$, and by
+assumption $h(c) \le h^*(c)$. The distance from $c$ to a goal in the graph of
+the canonical states equals $h^*(c)$ (Theorem 1 of Wehrle et al.
+[[229]](Z-bibliography.md#ref-229)), hence $h$ is admissible on that graph,
+and A$^*$ with reopening is optimal with an admissible heuristic. If $h$ is
+invariant and admissible on the reachable states, $h(c) = h(s) \le h^*(s) =
+h^*(c)$. $\square$
+
+The symmetries need not fix the initial state $s_0$, and the canonical state
+$\sigma(s)$ of a reachable state is reachable from $\sigma(s_0)$ but not
+necessarily from $s_0$, as the canonical initial state itself shows. An
+abstraction that drops the abstract states not reachable from the abstract
+initial state is admissible only on the reachable states (Theorem 16.18), and
+may return `dead_end` on a canonical state from which a goal is reachable; the
+search then drops a successor on an optimal path, or every one. Hence, with the
+symmetries, the constructor of the domain builds merge-and-shrink with
+`prune_unreachable` false, and the other heuristics of the library are
+admissible on every state (their values depend on the state alone, and the
+pattern database and the Cartesian abstractions compute the distances of all
+their abstract states). The value of a heuristic that is not invariant is not
+consistent on the graph of the canonical states in general, which costs
+reopenings, and searches that never reopen a node lose optimality with it.
+Hence, with the symmetries, `consistent_heuristic()` is true only for blind
+and $h^{\max}$, which a structural symmetry maps onto themselves (the facts,
+the operators and their costs are mapped onto facts, operators and costs
+of the same values, and so are the fixpoint equations of Definition 16.9),
+and not for the abstractions, which depend on the variables they take (a
+pattern that holds one ball of gripper and not the others gives two
+different values to two states that differ by the exchange of two balls),
+nor for merge-and-shrink without pruning, whose linear merge order is not
+mapped onto itself; then the searches that would drop the duplicates
+reopen them ([§1.5](01-introduction.md#sec-1-5)). Without the symmetries it
+is true for every heuristic, so that `drop_duplicates` behaves as before;
+we remark that, with an admissible heuristic that is not consistent, such
+as LM-cut, the duplicate dropping need not keep the bound $w C^*$
+([Chapter 6](06-bounded-suboptimal.md#ch-6)). With the weight 1, the
+other searches of the library that run on this domain lose nothing: those
+with a closed list reopen a node reached by a cheaper path (A$^*$ and its
+parallel versions, `IDDAStar`), those without one (IDA$^*$ and its kin)
+need only admissibility, and those that cannot reopen a node (`DDDAStar`
+and the forward searches of `PEMSearch`) throw `std::logic_error` on an
+inconsistent edge; Safe PBNF and PSDD refuse the symmetries. LM-cut is not
+invariant under the symmetries with its deterministic tie-breaking (Theorem
+12 of [[228]](Z-bibliography.md#ref-228)), so that its value, and with it
+the expansions, may depend on the canonicalization. An
+`external` heuristic has to be admissible on every state, or invariant.
+
+The plan is rebuilt by the trace-forward of Domshlak et al.
+[[227]](Z-bibliography.md#ref-227): `plan( path )` keeps the real state $r$
+(initially the initial state) and a symmetry $\pi$ with $\pi(r) =
+\mathrm{path}[i]$, finds the cheapest operator $o'$ of $\mathrm{path}[i]$ whose
+canonical state is $\mathrm{path}[i + 1]$, together with the symmetry $\rho$ of
+that canonicalization, sets the next real state to $\pi^{-1}(o'(
+\mathrm{path}[i]))$, names the cheapest operator from $r$ to it, and goes on
+with $\rho \circ \pi$. The graph of the nblocks does not hold on the orbits,
+since the canonical successor of a state need not lie in a successor of its
+nblock, and Safe PBNF and PSDD rely on it; hence `for_each_nblock_successor()`
+throws `std::invalid_argument` with the symmetries, while the abstract state of
+AHDA$^*$, the features of Zobrist hashing and the perfect hash of
+`Planning< 1 >` stay valid, being functions of the state. On gripper-01, with the four
+generators that swap two consecutive balls and the two grippers, the case
+`planning` checks that A$^*$ with LM-cut finds the optimal cost with 16
+expansions instead of 103, and a plan of the real task of that cost, alone,
+with the lazy heuristic and with the stubborn sets, and that a map that is not
+a symmetry and the graph of the nblocks are refused; it also checks that bliss
+finds four generators, with which the search makes the same 16 expansions,
+while `planning-thread` checks the plan of HDA$^*$ with the distribution H on
+the orbits of the same task.
+
+The greedy canonical state may leave many states in one orbit when the group
+is large: the balls of gripper, or the sandwiches and the trays of childsnack,
+generate the symmetric groups of the objects, of order $k!$, whose orbits the
+descent along the generators splits among its local minima. For such groups
+the option `blocks` (since the next release) gives an exact representative.
+An `ObjectBlock`, declared in
+[`include/PBeFS/astar/ObjectBlocks.h`][ObjectBlocks.h] as follows,
+
+```cpp
+--8<-- "snippets/object-blocks-sig.cpp"
+```
+
+describes $k$ interchangeable objects: `rows[ o ]` holds the variables of the
+object $o$ (as many for every object, with equal ranges place by place), and
+each reference `Ref` is a variable whose value `val[ o ]` names $o$. A
+permutation $\pi$ of the objects of a block moves the row of $o$ to the place
+of the row of $\pi(o)$ and renames the value `val[ o ]` of each reference as
+the value that names $\pi(o)$, and the group $H$ of the blocks is the product
+of their symmetric groups. In the encoding SAS+ of gripper, the variable of the
+position of a ball is the row of the ball, and the variable of a gripper is
+both the row of the gripper and a reference to the balls, whose values
+`carry(ball, gripper)` name them; hence the exchange of two balls moves two
+variables and renames two values of each gripper, while the exchange of the
+grippers moves their two variables only.
+
+The class `ObjectBlocks` asks that the blocks form a forest: each variable
+lies in at most one row, each row holds at most one reference variable (in
+the same place of every row of its block, with the same references), and the
+graph with an arc from a block to each block that its rows reference is
+acyclic; its constructor throws `std::invalid_argument` otherwise. A state
+then points each object to at most one object of another block, and each
+reference variable out of the rows to at most one object, i.e., it is a
+forest whose nodes are the objects, and `canonical( x , perm )` computes the
+canonical form of trees of Aho, Hopcroft and Ullman
+[[232]](Z-bibliography.md#ref-232): from the blocks that no block references
+to those that reference none, the signature of an object is its row with the
+reference erased (the block referenced kept), followed by the sorted pairs of
+the block and the signature of each object that points to it and by the
+reference variables out of the rows that point to it; then, from the blocks
+that reference none back, the objects of each block are sorted by their
+signature and by the new place of the object they point to, the rows are
+moved to their new places and the values of the references renamed, and
+`perm` receives the permutation of each block. With $n$ variables and the
+block $b$ of $k_b$ rows of $w_b$ variables, this costs $O(n + \sum_b k_b w_b
+\log k_b)$, against $O(|\mathrm{gens}|\, n)$ for each pass of the greedy
+descent, which is repeated after each improvement; the scratch vectors are
+`thread_local`, so that the function is safe from several threads at once.
+The canonical state is exact, i.e., two states have the same canonical state
+if and only if one is the image of the other under $H$: the result is an
+image of the state, and the signatures and the order are functions of its
+orbit, since two objects of one block with the same signature that point to
+the same object have isomorphic subtrees, whose exchange leaves the result
+as it is. The forest cannot be dropped: with two references in a row a state
+is a general graph, three objects that reference each other in a cycle defeat
+any sort, and the canonical state would need the canonical labelling of a
+graph; such tasks keep the generators.
+
+The domain checks with `is_symmetry` the exchange of every two adjacent
+objects of each block, which generate $H$, and throws `std::invalid_argument`
+if one is not a symmetry. With blocks and generators together, the canonical
+state of $x$ is $B(x)$, $B$ being that of the blocks, then $B(g(x))$ while a
+generator $g$ gives one lexicographically smaller, and the generators that
+lie in $H$ are dropped (`ObjectBlocks::contains`, while
+`ObjectBlocks::permutation` gives the map of the facts of a permutation of
+the objects); the result is constant on every orbit of $H$, and an orbit of
+the group $G$ generated by both has at most $[G : H]$ canonical states,
+against no bound for the descent alone. Without blocks the canonical state is
+that of the descent alone, computed as before. The rest of this section holds
+as it is: the searches see canonical states only, the trace-forward composes
+the permutations of the blocks, HDA$^*$ finds the owner of a canonical state,
+the stubborn sets and the lazy heuristic combine with them, and Safe PBNF and
+PSDD refuse them. We remark that a sort moves every row between the old and
+the new place of the object changed, so that the incremental key of Zobrist
+hashing and any incremental evaluation see more changes than one operator
+makes.
+
+`find_object_blocks( task )` finds the blocks from the names of the values,
+the atoms `Atom p(a, b)` of the translators: two objects are in one class if
+the renaming that exchanges them in the names maps the variables onto
+variables and is a structural symmetry, which is an equivalence since $(a\,c)
+= (a\,b)(b\,c)(a\,b)$; the row of an object holds the variables that its
+exchange with another object of the class moves and whose values name it,
+and the references of the class are the variables that the exchange does not
+move but whose values it renames. A class becomes a block if the exchanges
+of its objects are the permutations of the block, and if the block keeps the
+blocks taken before it a forest. The case `planning-blocks` checks on
+gripper-01 that `find_object_blocks` finds the 4 balls and the 2 grippers,
+and, on all the reachable states, that the canonical state of a state is
+that of its image under each exchange of two adjacent objects and the image
+of the state under the permutation returned, and that there are as many
+canonical states as orbits, counted by union-find over the exchanges (256
+reachable states, 24 orbits). On gripper-01 to gripper-04, with LM-cut, it
+checks the optimal cost and a plan of the real task, alone, with the lazy
+heuristic and with the stubborn sets, with fewer expansions than without the
+symmetries, and prints them with those of the exchanges as generators of the
+descent: 15, 27, 39 and 51 expansions with the blocks, 16, 28, 40 and 52 with
+the generators, 103, 1346, 10557 and 66208 without symmetries. It checks that
+the generators within $H$ are dropped (bliss gives none outside $H$ on
+gripper-01); on a task like childsnack written in the test (4 sandwiches, 2
+trays, 2 tables with 2 children each, of optimal cost $3 \cdot 4 + 2$),
+blind, that the blocks expand fewer states than the exchanges as generators,
+and these fewer than no symmetry (559, 574 and 17189); and the
+refusals of a block whose objects are not interchangeable, of a row with two
+references and of references in a cycle. The case `planning-thread` checks
+the plan of HDA$^*$ with the distribution H on the orbits of the blocks of
+gripper-01.
+
 ## 16.4 The delete relaxation: $h^{\max}$, $h^{\rm add}$ and $h^{\rm FF}$ {#sec-16-4}
 
 One obtains the *delete relaxation* of a task by ignoring the delete lists of
@@ -462,7 +878,7 @@ plan are among those of the relaxed states), the cost $h^+(s)$ of an optimal
 relaxed plan is an admissible heuristic; however, it is NP-hard to compute, and
 the heuristics of this section approximate it.
 
-<a id="def-16-8"></a>**Definition 16.8** (The heuristics of the relaxation).
+<a id="def-16-9"></a>**Definition 16.9** (The heuristics of the relaxation).
 For a state $s$, let $h_s(q) = 0$ for the facts $q \in F(s)$ and, for the other
 facts,
 $$h_s(q) = \min_{o : q \in \mathrm{add}(o)} \Bigl( c(o) + \bigoplus_{r \in
@@ -486,7 +902,7 @@ In the library, the class `RelaxedHeuristic` computes the three:
 Its constructor splits each operator into its *unary operators*
 $\mathrm{pre}(o) \to q$, one for each $q \in \mathrm{add}(o)$, and indexes them
 by their preconditions. Then `operator()( s )`
-([`src/SASHeuristics.cpp:87`][SASHeuristics.cpp:87]) evaluates the values `s`,
+([`src/SASHeuristics.cpp:158`][SASHeuristics.cpp:158]) evaluates the values `s`,
 one per variable, by the generalized Dijkstra algorithm of Bonet and Geffner
 [[135]](Z-bibliography.md#ref-135), which we transcribe in the following
 procedure (the header has no pseudocode of it).
@@ -520,8 +936,8 @@ facts do not change afterwards. All the vectors of the computation are
 `thread_local`, and therefore several workers may evaluate the heuristic at
 once.
 
-<a id="thm-16-9"></a>**Theorem 16.9** ($h^{\max}$ is admissible and
-consistent). Algorithm 16.2 computes the values $h_s$ of Definition 16.8, and
+<a id="thm-16-10"></a>**Theorem 16.10** ($h^{\max}$ is admissible and
+consistent). Algorithm 16.2 computes the values $h_s$ of Definition 16.9, and
 for each state $s$ and each operator $o$ applicable in $s$,
 $$h^{\max}(s) \le h^*(s), \qquad h^{\max}(s) \le c(o) + h^{\max}(o(s)),$$
 with $h^{\max}(s) = 0$ if $s$ satisfies the goal.
@@ -529,7 +945,7 @@ with $h^{\max}(s) = 0$ if $s$ satisfies the goal.
 *Proof.* The aggregation (maximum or sum of nonnegative values) is monotone and
 not smaller than each of its arguments, and the costs are nonnegative. Hence
 the generalized Dijkstra algorithm settles the facts in the order of their
-values and computes the least fixpoint of the equations of Definition 16.8, as
+values and computes the least fixpoint of the equations of Definition 16.9, as
 Dijkstra's algorithm does for a sum of one argument
 [[135]](Z-bibliography.md#ref-135). For the admissibility, let $\pi = o_1,
 \ldots, o_k$ be a relaxed plan from $s$, $C_i$ the cost of its prefix $o_1,
@@ -551,7 +967,7 @@ h_t(q).$$
 Taking the maximum over the goal facts gives the consistency, and the value at
 a goal state is the maximum of zeros. $\square$
 
-<a id="prop-16-10"></a>**Proposition 16.10** (The inadmissible heuristics). The
+<a id="prop-16-11"></a>**Proposition 16.11** (The inadmissible heuristics). The
 heuristics $h^{\rm add}$ and $h^{\rm FF}$ and the count of the unsatisfied goal
 facts are not admissible.
 
@@ -588,7 +1004,7 @@ Its constructor adds to the STRIPS view a fact $\top$ that always holds, given
 as a precondition to the operators that have none, and a fact $G^\star$ added
 by a *goal operator* of cost 0 whose preconditions are the goal facts; thus the
 goal is the single fact $G^\star$, and each operator has a precondition. Each
-evaluation ([`src/SASHeuristics.cpp:201`][SASHeuristics.cpp:201]) runs, on a
+evaluation ([`src/SASHeuristics.cpp:296`][SASHeuristics.cpp:296]) runs, on a
 copy $c'$ of the costs, the rounds that the header describes and that we
 transcribe in the following procedure.
 
@@ -613,8 +1029,15 @@ transcribe in the following procedure.
 
 In the pseudocode, `TOP` stands for $\top$, `N₀` for $N^0$ and `N*` for $N^*$.
 The arcs $\mathrm{pcf}(o) \to q$ form the *justification graph*, in which each
-operator is reduced to its most costly precondition (the code takes the first
-of the largest ones, in the order of the sorted preconditions), and $h^{\max}$
+operator is reduced to its most costly precondition (among the largest ones,
+the code takes, when line 8 needs the choice of an operator that adds a fact
+of $N^*$, one already in $N^*$, else one that no operator of cost $c' = 0$
+adds, else the last in the order of the sorted preconditions, and elsewhere the
+last; this is the goal zone and border detection of Lauer and Fickert
+[[217]](Z-bibliography.md#ref-217), which keeps $N^*$ and the cuts small: on the
+task 3 of depot it takes A$^*$ from 61706 expansions with the first of the
+largest ones to 9025, and on the tasks 9 and 10 of logistics to the expansions
+of A$^*$ with LM-cut in Fast Downward), and $h^{\max}$
 of a fact is then the cost of a shortest path in that graph. [Figure
 16.2](#fig-16-2) shows the first round on the task of Figure 16.1.
 
@@ -627,7 +1050,7 @@ the single operator `unload-B`, in the accent color. The next rounds cut
 `load-A` and `drive-AB`, and the heuristic is $3 = h^*$.
 ](../figures/planning-lmcut.svg){#fig-16-2}
 
-<a id="lem-16-11"></a>**Lemma 16.11** (The cut is a landmark). In a round with
+<a id="lem-16-12"></a>**Lemma 16.12** (The cut is a landmark). In a round with
 $0 < h^{\max}(G^\star) < \infty$, each relaxed plan from $s$, and hence each
 plan, contains an operator of $L$, and $m > 0$.
 
@@ -648,10 +1071,10 @@ whereas $\mathrm{pcf}(o) \in N^0$ and $N^0 \cap N^* = \emptyset$; hence $m >
 0$. $\square$
 
 In fact, the code throws `std::logic_error` if a cut is empty or has $m \le 0$
-([`src/SASHeuristics.cpp:307`][SASHeuristics.cpp:307]), which cannot happen by
-Lemma 16.11.
+([`src/SASHeuristics.cpp:474`][SASHeuristics.cpp:474]), which cannot happen by
+Lemma 16.12.
 
-<a id="thm-16-12"></a>**Theorem 16.12** (LM-cut is admissible). LM-cut ends
+<a id="thm-16-13"></a>**Theorem 16.13** (LM-cut is admissible). LM-cut ends
 after finitely many rounds with integer costs, and its value is at most
 $h^*(s)$; it returns `dead_end` only if $s$ is a dead end of the relaxation,
 and hence of the task.
@@ -660,7 +1083,7 @@ and hence of the task.
 nonempty cut and keeps them nonnegative, whence the sum of the costs decreases
 by at least 1, and there are finitely many rounds. Let $L_1, \ldots, L_r$ be
 the cuts and $m_1, \ldots, m_r$ their values, and let $\pi$ be a plan from $s$.
-In the round $i$, $L_i$ is a landmark by Lemma 16.11, and $\pi$ contains an
+In the round $i$, $L_i$ is a landmark by Lemma 16.12, and $\pi$ contains an
 operator of $L_i$. The final costs $c'$ are nonnegative and $c(o) = c'(o) +
 \sum_{i : o \in L_i} m_i$; hence
 $$c(\pi) = \sum_{o \in \pi} c(o) \ge \sum_{o \in \pi} \sum_{i : o \in L_i} m_i
@@ -678,7 +1101,15 @@ it, since it reopens a closed state reached by a cheaper path
 ([§2.7](02-best-first.md#sec-2-7)). Each round costs a computation of
 $h^{\max}$, i.e., a Dijkstra search over the facts in $O((|F| + U) \log |F|)$
 time for $|F|$ facts and $U$ arcs of the operators. The number of the rounds is
-usually small, but we know no bound on it better than the sum of the costs.
+usually small, but we know no bound on it better than the sum of the costs. Only
+the first round runs the whole search, however: line 12 only lowers costs, so
+that $h^{\max}$ can only decrease, and the code settles again only the facts
+whose value decreases, starting from the facts added by the operators of the
+cut, and recomputes the precondition chosen for an operator only when its own
+value decreases. With integer costs $c \le C$ and $C |F|$ at most $2^{18}$, the
+queue of the search is a bucket queue indexed by the value, which removes the
+logarithm; the operators, their preconditions and their added facts are stored
+in compressed arrays, one per relation.
 
 ## 16.6 Abstraction heuristics {#sec-16-6}
 
@@ -688,7 +1119,7 @@ abstract system are then an admissible and consistent heuristic ([Chapter
 5](05-heuristics.md#ch-5) gives the pattern databases of the permutation
 puzzles, which are built on the same principle).
 
-<a id="def-16-13"></a>**Definition 16.13** (Abstraction). An abstraction is a
+<a id="def-16-14"></a>**Definition 16.14** (Abstraction). An abstraction is a
 map $\alpha$ from the states of the task to the states of a transition system
 $\mathcal{T}$, with transitions labeled by the operators and abstract goal
 states, such that (i) for each state $s$ and operator $o$ applicable in $s$,
@@ -698,7 +1129,7 @@ states to abstract goal states. The heuristic of $\alpha$ is $h^\alpha(s) =
 d_{\mathcal{T}}(\alpha(s))$, the distance in $\mathcal{T}$ from $\alpha(s)$ to
 an abstract goal state.
 
-<a id="lem-16-14"></a>**Lemma 16.14** (Abstraction heuristics). The heuristic
+<a id="lem-16-15"></a>**Lemma 16.15** (Abstraction heuristics). The heuristic
 of an abstraction is admissible and consistent, and it is $\infty$ only on dead
 ends.
 
@@ -715,8 +1146,8 @@ d_{\mathcal{T}}(\alpha(o(s)))$. $\square$
 The *projection* onto a set $P$ of variables (the *pattern*) maps a state onto
 its values on $P$; the abstract system has the partial states on $P$, the
 transitions of the operators restricted to $P$ and the goal restricted to $P$,
-and it satisfies Definition 16.13. The class `SASPatternDatabase`
-([`src/SASHeuristics.cpp:319`][SASHeuristics.cpp:319]) stores the distances of
+and it satisfies Definition 16.14. The class `SASPatternDatabase`
+([`src/SASHeuristics.cpp:505`][SASHeuristics.cpp:505]) stores the distances of
 all its abstract states:
 
 ```cpp
@@ -739,7 +1170,7 @@ in $O(|P|)$, `pattern()` returns the pattern and `size()` the number of the
 abstract states.
 
 When the options give no pattern, `greedy_pattern( task , max_size )`
-([`src/SASHeuristics.cpp:453`][SASHeuristics.cpp:453]) chooses one. It first
+([`src/SASHeuristics.cpp:642`][SASHeuristics.cpp:642]) chooses one. It first
 adds the goal variables in the order of the goal, skipping those that would
 take the product of the ranges beyond `max_size`. Then, repeatedly, it adds the
 first variable, in the order of the indices, that fits and is a parent of a
@@ -749,7 +1180,7 @@ such variable fits. Of course, the pattern may be empty if no goal variable
 fits, and then the database has a single abstract state of distance 0, i.e., it
 is the blind heuristic.
 
-<a id="prop-16-15"></a>**Proposition 16.15** (The pattern database). The
+<a id="prop-16-16"></a>**Proposition 16.16** (The pattern database). The
 distances of `SASPatternDatabase` are those of the projection, and the
 heuristic is admissible and consistent; it is built in time $O(N \log N
 \cdot |O| (|P| + R))$, $N$ being the number of the abstract states and $R$ the
@@ -760,14 +1191,14 @@ through a state yields.
 operator $o$ whose effects $j$ shows, the abstract states $i$ in which $o$ is
 applicable and from which it leads to $j$, and no other. Hence Dijkstra's
 algorithm backward from the goals computes the distances of the projection, and
-Lemma 16.14 applies. Each state settled scans the $|O|$ operators, each in
+Lemma 16.15 applies. Each state settled scans the $|O|$ operators, each in
 $O(|P|)$ for the test and $O(R)$ for the predecessors, each relaxed in $O(\log
 N)$ by the binary heap. $\square$
 
 ### Merge-and-shrink
 
 The class `SASMergeAndShrink`
-([`src/SASHeuristics.cpp:667`][SASHeuristics.cpp:667]) builds an abstraction
+([`src/SASHeuristics.cpp:816`][SASHeuristics.cpp:816]) builds an abstraction
 that is not, in general, a projection, by the method of Helmert, Haslum,
 Hoffmann and Nissim [[140]](Z-bibliography.md#ref-140):
 
@@ -798,8 +1229,10 @@ constructor proceeds as follows.
    most $\lfloor N / |D_v| \rfloor$ states (at least 1) if it has more ($N$
    being `max_states`, clamped to $[1, 2^{24}]$), and multiplies it by the
    atomic system of $v$, whence the product has at most $N$ states. Then it
-   prunes from the product the states not reachable from its initial state
-   and those that reach no goal state (the latter are dead ends).
+   prunes from the product the states that reach no goal state (they are
+   dead ends) and, if `prune_unreachable` is true (the default; since the
+   next release, before which they were always pruned), those not
+   reachable from its initial state.
 3. The map of a state to its abstract state is kept as one table per step,
    from the pair (abstract state so far, value of the variable merged) to the
    abstract state after the step ($-1$ for a pruned one), and each table is
@@ -812,7 +1245,7 @@ In the interface, `variables()` returns the variables in the order of the
 merge, and `size()` the number of the final abstract states. The *shrink* is
 the greedy bisimulation of Nissim, Hoffmann and Helmert
 [[168]](Z-bibliography.md#ref-168) (`shrink_map` of
-[`src/SASHeuristics.cpp:610`][SASHeuristics.cpp:610]). It starts from the
+[`src/SASHeuristics.cpp:759`][SASHeuristics.cpp:759]). It starts from the
 partition of the states by their distance $h$ to the goal (the largest values
 being merged into one block if there are more of them than the bound allows).
 Then it refines the partition by the signatures of the states, i.e., by the
@@ -821,7 +1254,7 @@ $h(a) = c(o) + h(b)$, as long as the number of the blocks stays within the
 bound. The refinement stops at the last partition within the bound, or at a
 fixpoint, which is then a greedy bisimulation.
 
-<a id="lem-16-16"></a>**Lemma 16.16** (Shrinking by equal distances). Let a
+<a id="lem-16-17"></a>**Lemma 16.17** (Shrinking by equal distances). Let a
 partition of the states of a system $\mathcal{T}$, all of which reach a goal,
 have blocks of states of equal distance $h$, and let $\mathcal{T}'$ be the
 quotient system (a transition between two blocks for each transition between
@@ -831,8 +1264,8 @@ $\mathcal{T}$. If the blocks of the largest distances are merged, the distance
 of the merged block is at most the least distance of its states.
 
 *Proof.* The quotient map is an abstraction of $\mathcal{T}$ in the sense of
-Definition 16.13, and the distance of a block is at most the distance of each
-of its states (Lemma 16.14). Conversely, a transition $(B, o, B')$ of
+Definition 16.14, and the distance of a block is at most the distance of each
+of its states (Lemma 16.15). Conversely, a transition $(B, o, B')$ of
 $\mathcal{T}'$ comes from a transition $(a, o, b)$ with $a \in B$, $b \in B'$,
 and $h(a) \le c(o) + h(b)$; since $h$ is constant on the blocks, $h(B) \le
 c(o) + h(B')$. Along a path of $\mathcal{T}'$ to a goal block (where $h = 0$, a
@@ -846,34 +1279,39 @@ show [[168]](Z-bibliography.md#ref-168), the role of the greedy bisimulation is
 to keep the information that the later products need. When it stops before its
 fixpoint, the abstraction is coarser, but the heuristic remains admissible.
 
-<a id="thm-16-17"></a>**Theorem 16.17** (Merge-and-shrink). On the states
+<a id="thm-16-18"></a>**Theorem 16.18** (Merge-and-shrink). On the states
 reachable from the initial state, the heuristic of `SASMergeAndShrink` is
-admissible and consistent, and it returns `dead_end` only on dead ends.
+admissible and consistent, and it returns `dead_end` only on dead ends; with
+`prune_unreachable` false, this holds on every state of the task.
 
 *Proof.* The synchronized product of the atomic systems of a set of variables
 is the projection onto them (an operator applies to a pair of values if and
 only if it applies to each, the task having no conditional effects). Each
 shrink and each pruning is the composition with a map that merges or drops
 abstract states; the composition of the tables is the map $\alpha$ of the final
-system. Merging preserves (i) and (ii) of Definition 16.13. Dropping a state
+system. Merging preserves (i) and (ii) of Definition 16.14. Dropping a state
 not reachable from the abstract initial state affects no state reachable from
 the initial state of the task, since by (i) such a state is mapped onto an
 abstract state reachable from the abstract initial state. Dropping a state that
 reaches no abstract goal maps the states onto it to `dead_end`, which is
 correct, since a concrete path to a goal would be mapped onto an abstract one.
 Hence, on the reachable states, $\alpha$ is an abstraction of the task into the
-final system, and Lemma 16.14 applies. $\square$
+final system, and Lemma 16.15 applies. With `prune_unreachable` false only the
+second kind of dropping takes place, which is correct on every state, and the
+argument holds on all of them. $\square$
 
 ### Cartesian abstractions refined by counterexamples
 
 The class `SASCartesianAbstraction`
-([`src/SASHeuristics.cpp:1173`][SASHeuristics.cpp:1173]) builds an abstraction
+([`src/SASHeuristics.cpp:1083`][SASHeuristics.cpp:1083]) builds an abstraction
 by counterexample-guided abstraction refinement (CEGAR), the method of Seipp
 and Helmert [[200]](Z-bibliography.md#ref-200),
 [[201]](Z-bibliography.md#ref-201). Instead of fixing a set of variables in
 advance, as a projection does, it starts from the coarsest abstraction and
 splits only the abstract states on which an optimal abstract plan fails in the
-task (the counterexamples).
+task (the counterexamples). The refinement is that of `CartesianAbstraction`
+([§5.17](05-heuristics.md#sec-5-17)) on the task seen as a factored domain,
+which gives the same abstractions (since the next release).
 
 ```cpp
 --8<-- "snippets/planning-sig-cegar.cpp"
@@ -889,13 +1327,13 @@ variable $v$, let $\mathrm{pre}_v(o)$ be the value that $o$ requires of $v$ (by
 a prevail condition or by an effect with a value before), if any, and
 $\mathrm{post}_v(o)$ the value that it gives to $v$, if any.
 
-<a id="lem-16-18"></a>**Lemma 16.18** (Cartesian abstractions). Let $a$ and $b$
+<a id="lem-16-19"></a>**Lemma 16.19** (Cartesian abstractions). Let $a$ and $b$
 be Cartesian sets. Then $o$ leads from a state of $a$ to a state of $b$ if and
 only if, for each variable $v$, (i) $\mathrm{pre}_v(o) \in A_v$ when it is
 defined, and (ii) $\mathrm{post}_v(o) \in B_v$ when it is defined, or else
 $\mathrm{pre}_v(o) \in B_v$ when $\mathrm{pre}_v(o)$ is defined, or else $A_v
 \cap B_v \neq \emptyset$. Hence the system of Cartesian sets with these
-transitions satisfies Definition 16.13, its heuristic is admissible and
+transitions satisfies Definition 16.14, its heuristic is admissible and
 consistent on all the states, and it is `dead_end` only on dead ends.
 
 *Proof.* The conditions are necessary: a state $s \in a$ in which $o$ applies
@@ -904,9 +1342,9 @@ if $o$ does not change $v$. They are sufficient, since in a product one can
 choose $s_v$ for each variable apart: $s_v = \mathrm{pre}_v(o)$ where it is
 defined, a value of $A_v \cap B_v$ for a variable that $o$ neither mentions nor
 changes, and any value of $A_v$ otherwise; the task having no conditional
-effects, $o$ applies in $s$ and $o(s) \in b$. Hence (i) of Definition 16.13
+effects, $o$ applies in $s$ and $o(s) \in b$. Hence (i) of Definition 16.14
 holds, with the self-loops dropped, and (ii) holds by the definition of the
-abstract goals. Thus Lemma 16.14 applies, and it applies to all the states,
+abstract goals. Thus Lemma 16.15 applies, and it applies to all the states,
 since no abstract state is pruned. $\square$
 
 Each abstract state keeps its incoming and outgoing transitions and its
@@ -937,7 +1375,7 @@ In the pseudocode, "split $a$ by $W$ on $v$" replaces $a$ by the two Cartesian
 sets whose sets of values of $v$ are $A_v \setminus W$ and $A_v \cap W$ and
 whose other components are those of $a$. Each split is proper, i.e., both parts
 are nonempty. At line 9, $p \in A_v$ (the transition of $\pi$ out of $a$
-exists, whence (i) of Lemma 16.18) and $s_v \in A_v \setminus \{p\}$; at line
+exists, whence (i) of Lemma 16.19) and $s_v \in A_v \setminus \{p\}$; at line
 11, $o$ does not change $v$ (otherwise $o(s)_v = \mathrm{post}_v(o) \in B_v$ by
 (ii)), and hence $s_v = o(s)_v \notin B_v$, while $A_v \cap B_v \neq \emptyset$
 by (ii); at line 14, $g \in A_v$ (since $a$ is an abstract goal) and $s_v \neq
@@ -951,9 +1389,9 @@ one, one of the strategies compared in [[201]](Z-bibliography.md#ref-201)).
 We now turn to the implementation. A split rewires only the transitions of the
 abstract state split: each incoming transition, outgoing transition and
 self-loop of $a$ is tested against the two parts by the condition of Lemma
-16.18 on the variable $v$ only (the other components did not change). Since a
+16.19 on the variable $v$ only (the other components did not change). Since a
 transition out of (or into) a part is also one of $a$, the transitions after
-the split are those of the new system (cf. Lemma 16.18). The optimal abstract
+the split are those of the new system (cf. Lemma 16.19). The optimal abstract
 plan of line 4 is found by A$^*$, with the goal distances of an earlier
 abstraction as heuristic and the new part of a split taking the distance of the
 state split. Indeed, a split may only remove transitions and abstract goals,
@@ -974,7 +1412,7 @@ refinement ended at line 15.
 Note that the refinement terminates, since each split adds an abstract state
 and there are at most $\prod_v |D_v|$ of them. If it ends at line 15, the
 operators of $\pi$ form a plan of the task of cost $h(a_0)$, and since $h(a_0)
-\le h^*(s_0)$ by Lemma 16.18, the value of the initial state is its optimal
+\le h^*(s_0)$ by Lemma 16.19, the value of the initial state is its optimal
 cost; if it ends at line 5, the initial state is a dead end. Otherwise, the
 abstraction is the one reached within the limits, and its value on the initial
 state may be below the optimal cost.
@@ -985,7 +1423,7 @@ A single abstraction of the task usually spends its abstract states on one goal
 fact after another. Instead, Seipp and Helmert
 [[202]](Z-bibliography.md#ref-202) build one abstraction for each goal fact and
 add their values under *saturated cost partitioning*, which the class
-`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1258`][SASHeuristics.cpp:1258])
+`SASAdditiveCartesian` ([`src/SASHeuristics.cpp:1148`][SASHeuristics.cpp:1148])
 implements:
 
 ```cpp
@@ -1007,7 +1445,7 @@ left, divided by the number of the abstractions still to be built (at least one
 state), and the construction stops after an abstraction in which the initial
 state is a dead end.
 
-<a id="thm-16-19"></a>**Theorem 16.19** (Saturated cost partitioning). For each
+<a id="thm-16-20"></a>**Theorem 16.20** (Saturated cost partitioning). For each
 $i$, $0 \le \sigma_i \le c_i$, the distances of the abstraction $h_i$ are the
 same under the costs $\sigma_i$ as under $c_i$, and $\sum_i \sigma_i \le c$.
 Hence the heuristic of `SASAdditiveCartesian` is admissible and consistent on
@@ -1021,7 +1459,7 @@ $h_i(b)$ finite has $h_i(a) \le \sigma_i(o) + h_i(b)$ by the definition of
 $\sigma_i$, and summing these inequalities along a path to a goal gives $h_i(a)
 \le$ its cost under $\sigma_i$. By induction, $\sum_{j \le i} \sigma_j = c -
 c_{i+1} \le c$. Now let $s$ have a path to a goal of cost $C$, whose operators
-$o$ cost $c(o) \ge \sum_i \sigma_i(o)$: by Lemmas 16.18 and 16.14 under the
+$o$ cost $c(o) \ge \sum_i \sigma_i(o)$: by Lemmas 16.19 and 16.15 under the
 costs $\sigma_i$, $h_i(s)$ is at most the cost of the path under $\sigma_i$,
 and the sum over $i$ is at most $C$. For consistency, the same argument on an
 operator $o$ applicable in $s$ gives $h_i(s) \le \sigma_i(o) + h_i(o(s))$ for
@@ -1060,7 +1498,7 @@ view, as in the HDA$^*$ for planning of Kishimoto, Fukunaga and Botea
 [[2]](Z-bibliography.md#ref-2); `num_features()` is their number, and
 `for_each_feature( s , f )` calls `f` for the fact of each variable. A move
 changes the facts of the variables that its operator sets, and
-`for_each_feature_change( s , t , f )` ([`Planning.h:606`][Planning.h:606])
+`for_each_feature_change( s , t , f )` ([`Planning.h:996`][Planning.h:996])
 finds them by the exclusive or of the words of the two states and the fields of
 the variables of each word that differs. Hence the incremental Zobrist key of
 [§9.5](09-hash-distributed.md#sec-9-5) costs $O(W + e)$ for $e$ variables
@@ -1100,7 +1538,7 @@ variables (`num_feature_groups()` is $n$, and `feature_group( i )` is the
 variable of the fact $i$), whose facts are mutually exclusive, as the concept
 `FeatureGroupDomain` requires. The *transitions* are the arcs of the domain
 transition graphs: `for_each_feature_transition( f )`
-([`Planning.h:269`][Planning.h:269]) calls `f( i , j )` for each operator, each
+([`Planning.h:356`][Planning.h:356]) calls `f( i , j )` for each operator, each
 effect $(v, p, q)$ and each fact $i$ of $v$ that the effect may delete ($v =
 p$, or each $v = d$ with $d \ne q$ if $p = -1$), $j$ being the fact $v = q$
 that it adds. Each arc is reported once per operator that realizes it, which
@@ -1115,7 +1553,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:511`][Planning.cpp:511])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:1164`][Planning.cpp:1164])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1136,7 +1574,7 @@ abstraction is built at its first use, under a `std::once_flag`; thus a search
 that needs no nblocks does not pay for it, and several workers may request it
 at once.
 
-<a id="prop-16-20"></a>**Proposition 16.20** (The nblocks are an abstraction).
+<a id="prop-16-21"></a>**Proposition 16.21** (The nblocks are an abstraction).
 The projection chosen by `build_nblocks`, with its undirected graph, satisfies
 the conditions (i) and (ii) of [Definition 11.1](11-safepbnf.md#def-11-1).
 Building it takes $O(n \cdot |O| \cdot N \cdot (k + e) \cdot \log_2 N)$ time,
@@ -1229,10 +1667,19 @@ lmcut | mas | cegar | cegaradd` (`lmcut` by default). The sizes are set by
 refinement, 0 for no limit), while `--ignored` gives the fraction of the
 variables left out of the abstraction of AZH (0.3), `--nblocks` (the most
 nblocks, 10000), `--nbfacts` (the largest fraction of the facts in the nblocks,
-0 for no limit) and `--gengoal`. For instance, `AStarBench --domain planning
---file data/planning/logistics-6-0.sas --heur mas --algo hda --dist AZ
---threads 8` solves the task with HDA$^*$ on 8 workers, the distribution of
-FAZHDA$^*$ and merge-and-shrink.
+0 for no limit), `--stubborn off | on | always` (the stubborn sets, with the
+switch-off if `on`, off by default; their counters are written on the
+standard error), `--sym off | on | blocks | all` (the orbit space search on
+the generators of `find_symmetries` if `on`, on the blocks of
+`find_object_blocks` if `blocks`, since the next release, on both if `all`,
+off by default), `--deadends 0 | 1` (with `--algo astar`, A$^*$ on
+the `DeadEndPruningDomain` of the task, [§5.17](05-heuristics.md#sec-5-17), whose
+store holds the dead ends of a Cartesian abstraction of `--cegarsize` states
+refined for `--cegartime` seconds, since the next release; 0 by default) and
+`--gengoal`. For instance,
+`AStarBench --domain planning --file data/planning/logistics-6-0.sas --heur
+mas --algo hda --dist AZ --threads 8` solves the task with HDA$^*$ on 8
+workers, the distribution of FAZHDA$^*$ and merge-and-shrink.
 
 ## 16.10 The tasks of the data {#sec-16-10}
 
@@ -1376,15 +1823,15 @@ case finds that a state generated by a coded operator skips its parent and no
 other successor.
 
 **Exercise 16.5** (`ctest -R PBeFS.planning`). Prove that the pattern database
-of the greedy pattern of `blocks-6-2` is consistent (Proposition 16.15) and
-that merge-and-shrink is consistent on the reachable states (Theorem 16.17);
+of the greedy pattern of `blocks-6-2` is consistent (Proposition 16.16) and
+that merge-and-shrink is consistent on the reachable states (Theorem 16.18);
 give a state, not reachable from the initial one, on which merge-and-shrink may
 return `dead_end` although a goal is reachable from it.
 
 **Exercise 16.6** (`ctest -R PBeFS.planning-thread`). Show that, under
 FAZHDA$^*$ with `ignored` $= 0.3$, the moves of the variables left out never
 change the owner of a state, and that the nblocks of the case (at most 512)
-satisfy [Definition 11.1](11-safepbnf.md#def-11-1) (Proposition 16.20). Check
+satisfy [Definition 11.1](11-safepbnf.md#def-11-1) (Proposition 16.21). Check
 that HDA$^*$, the farm, Safe PBNF, SPA$^*$ and MQA$^*$ find the optimal costs
 of the four tasks of the case with 1, 2, 3 and 8 workers.
 
@@ -1397,37 +1844,39 @@ the optimal cost 20 of `blocks-6-2` with both.
 the task of section 16.1 of one variable of three values (the operators `ab`,
 `bc` and `any-c` of Exercise 16.1), and show that it ends at line 15 with three
 abstract states and the value 6 of the initial state. Then show, by Lemma
-16.18, why the task whose only operator is `ab` gives two abstract states and
+16.19, why the task whose only operator is `ab` gives two abstract states and
 the value `dead_end` of its initial state, as the case checks.
 
 <!-- the links to the sources, written by srclinks.py -->
 
+[ObjectBlocks.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ObjectBlocks.h
 [optimal.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/planning/optimal.txt
 [pddl2sas.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/pddl2sas.py
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp
-[Planning.cpp:207]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L207
-[Planning.cpp:230]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L230
-[Planning.cpp:283]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L283
-[Planning.cpp:511]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L511
-[Planning.cpp:78]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L78
+[Planning.cpp:1164]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L1164
+[Planning.cpp:217]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L217
+[Planning.cpp:240]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L240
+[Planning.cpp:293]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L293
+[Planning.cpp:605]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L605
+[Planning.cpp:97]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L97
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
-[Planning.h:182]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L182
 [Planning.h:269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L269
-[Planning.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L339
-[Planning.h:432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L432
-[Planning.h:540]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L540
-[Planning.h:606]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L606
+[Planning.h:356]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L356
+[Planning.h:618]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L618
+[Planning.h:726]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L726
+[Planning.h:856]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L856
+[Planning.h:996]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L996
 [SASHeuristics.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp
-[SASHeuristics.cpp:1173]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1173
-[SASHeuristics.cpp:1258]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1258
-[SASHeuristics.cpp:201]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L201
-[SASHeuristics.cpp:307]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L307
-[SASHeuristics.cpp:319]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L319
-[SASHeuristics.cpp:453]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L453
-[SASHeuristics.cpp:610]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L610
-[SASHeuristics.cpp:667]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L667
-[SASHeuristics.cpp:87]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L87
+[SASHeuristics.cpp:1083]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1083
+[SASHeuristics.cpp:1148]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L1148
+[SASHeuristics.cpp:158]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L158
+[SASHeuristics.cpp:296]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L296
+[SASHeuristics.cpp:474]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L474
+[SASHeuristics.cpp:505]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L505
+[SASHeuristics.cpp:642]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L642
+[SASHeuristics.cpp:759]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L759
+[SASHeuristics.cpp:816]: https://github.com/dmeoli/PBeFS/blob/main/src/SASHeuristics.cpp#L816
 [SASHeuristics.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SASHeuristics.h
 [SASTask.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp
 [SASTask.cpp:126]: https://github.com/dmeoli/PBeFS/blob/main/src/SASTask.cpp#L126

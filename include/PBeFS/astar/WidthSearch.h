@@ -332,6 +332,15 @@ class IteratedWidth {
  explicit IteratedWidth( const D & domain , const WidthOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// IW( options.width ) from the initial state to a goal
 
@@ -349,6 +358,7 @@ class IteratedWidth {
  [[nodiscard]] SolutionT search( const State & s0 , unsigned k ,
                                  Target && target ) {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   f_pruned = 0;
@@ -422,8 +432,8 @@ class IteratedWidth {
     } );
    if( goal )
     return( finish( goal ) );
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
@@ -446,6 +456,7 @@ class IteratedWidth {
  const D & f_domain;                                 ///< the Domain
  WidthOptions f_options;                             ///< the options
  std::uint64_t f_pruned = 0;                         ///< states pruned
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IteratedWidth ) )
 
@@ -488,6 +499,15 @@ class SerializedWidth {
                 v_goal.end() );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -495,7 +515,6 @@ class SerializedWidth {
   Stopwatch clock;
   SolutionT sol;
   SearchStats & st = sol.stats;
-  IteratedWidth< D > iw( f_domain , f_options );
   State s = f_domain.initial_state();
   std::vector< State > plan{ s };
   Cost cost( 0 );
@@ -523,6 +542,11 @@ class SerializedWidth {
     };
    bool found = false;
    for( unsigned k = 1 ; k <= f_options.width ; ++k ) {
+    WidthOptions o = f_options;           // with the time left
+    if( f_options.time_limit > 0 )
+     o.time_limit = std::max( 1e-9 , f_options.time_limit - clock.seconds() );
+    IteratedWidth< D > iw( f_domain , o );
+    iw.set_stop( f_stop );
     SolutionT x = iw.search( s , k , target );
     ++f_calls;
     f_max_width = std::max( f_max_width , k );
@@ -531,8 +555,8 @@ class SerializedWidth {
     st.duplicates += x.stats.duplicates;
     st.evaluated += x.stats.evaluated;
     st.stored = std::max( st.stored , x.stats.stored );
-    if( x.status == Status::node_limit ) {
-     sol.status = Status::node_limit;
+    if( detail::at_limit( x.status ) ) {
+     sol.status = x.status;
      failed = true;
      break;
      }
@@ -579,6 +603,7 @@ class SerializedWidth {
  std::vector< std::size_t > v_goal;                  ///< the goal features
  std::size_t f_calls = 0;                            ///< the calls of IW
  unsigned f_max_width = 0;                           ///< the largest width
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( SerializedWidth ) )
 
@@ -628,11 +653,21 @@ class BestFirstWidth {
                 v_goal.end() );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< WNode > pool;
@@ -730,7 +765,7 @@ class BestFirstWidth {
      open.push( Item{ w , key , g , seq++ , m } );
      return;
      }
-    if( cheaper( g , m->g ) && ! m->closed ) {
+    if( cheaper( g , m->g , f_options.cost_tolerance ) && ! m->closed ) {
      m->g = g;
      m->parent = n;
      m->op = op;
@@ -741,8 +776,8 @@ class BestFirstWidth {
     else
      ++st.duplicates;
     } );
-   if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
@@ -893,6 +928,7 @@ class BestFirstWidth {
  const D & f_domain;                                 ///< the Domain
  WidthOptions f_options;                             ///< the options
  std::vector< std::size_t > v_goal;                  ///< the goal features
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( BestFirstWidth ) )
 

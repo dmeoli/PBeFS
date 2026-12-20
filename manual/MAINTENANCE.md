@@ -197,9 +197,15 @@ Pieces of the pipeline and why they exist:
   directory) a link to it on GitHub, a reference link whose definition
   goes at the end of the chapter; run it after writing a new name.
   `--check` fails on a name that is not a link and on a link to a path
-  missing in the tree or to a line past the end of its file. It cannot
-  see a line number that a change of the code moved: when the code
-  changes, the lines cited by the chapters are checked by hand.
+  missing in the tree or to a line past the end of its file. `--strict`
+  (which the workflow runs) also fails on a link to a line that does not
+  declare the name in code written just before it, as in `BBQueue`
+  ([`BranchAndBound.h:805`]), where the line must hold `BBQueue` outside
+  a comment (or open its template header), and on a link to a blank
+  line, a line of braces, a rule of dashes or the mark of a snippet,
+  which is how a change of the code that moved a declaration shows. A
+  link to a passage, after prose rather than after a name, is still
+  checked by hand when the code changes.
 - `hooks.py` — the hook of MkDocs that sets each `$$` display apart
   from its paragraph, so that the Markdown of the site does not read
   `\{`, `*` and `_` in it (Pandoc needs no such care). A line of a

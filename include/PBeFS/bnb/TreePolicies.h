@@ -43,6 +43,8 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <chrono>
 
 #include <cstddef>
@@ -70,7 +72,8 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /// what the policies of a tree search are built from: the problem, the
 /// options, the observer, the index of the worker, the feed (nullptr for
-/// none) and the clock of the search, which the time limit reads
+/// none), the clock of the search, which the time limit reads, and the stop
+/// flag of the caller (nullptr for none)
 
 template< BranchAndBound P , class Observer >
 struct TreeConfig {
@@ -81,6 +84,27 @@ struct TreeConfig {
  BBFeed< typename P::node_type , bb_value_t< P > > * feed = nullptr;
                                                       ///< the feed
  const Stopwatch & clock;                             ///< the clock
+ const std::atomic< bool > * stop = nullptr;          ///< the stop flag
+ };
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- STRUCT TreeTypes ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the types of a tree search on P: the evaluator of a worker, the cursor
+/// on the children of a node and, with lazy_children, the parent and the
+/// open node [see detail::BBLazyItem]
+
+template< BranchAndBound P >
+struct TreeTypes {
+ using Node = typename P::node_type;            ///< the node type
+ using Value = bb_value_t< P >;                 ///< the value type
+ using W = decltype( detail::bb_worker( std::declval< const P & >() ,
+                                        0u ) );  ///< the evaluator
+ using Cursor = decltype( detail::bb_children< P >(
+                 std::declval< W & >() ,
+                 std::declval< const Node & >() ) );  ///< the cursor
+ using Parent = detail::BBLazyParent< Node , Value , Cursor >;  ///< ...
+ using Lazy = detail::BBLazyItem< Node , Value , Cursor >;  ///< an open node
  };
 
 /*--------------------------------------------------------------------------*/
@@ -90,7 +114,10 @@ struct TreeConfig {
 /// of the options, and the node of the dive, which plunging extracts before
 /// the queue; with the selection by locality the node extracted is the one
 /// nearest to the last evaluated among those close to the best bound, and
-/// with the trails each node knows its position in the tree [see BBTrail]
+/// with the trails each node knows its position in the tree [see BBTrail];
+/// with lazy_children [see detail::bb_lazy()] the open nodes are in a queue
+/// of their own, each with its parent, whose children after it are not
+/// built yet [see detail::BBLazyItem]
 
 template< BranchAndBound P , class Observer >
 class TreeOpen {
@@ -100,11 +127,14 @@ class TreeOpen {
  using Node = typename P::node_type;            ///< the node type
  using Value = bb_value_t< P >;                 ///< the value type
  using Item = typename BBQueue< Node , Value >::Item;  ///< an open node
+ using Lazy = typename TreeTypes< P >::Lazy;    ///< a lazy open node
+ using LItem = typename BBQueue< Lazy , Value >::Item;  ///< ... in its queue
 
  /// a selected node with its trail
  struct Handle {
   Item it;                       ///< the node, its bound and its depth
   BBTrailPtr t;                  ///< its trail, if tracked
+  std::optional< LItem > lz;     ///< the node, with lazy_children
   };
 
  template< class C >
@@ -115,7 +145,10 @@ class TreeOpen {
     f_local( c.options.locality.select &&
              ( ( f_sel == Selection::best_first ) ||
                ( f_sel == Selection::plunging ) ) ) ,
-    f_q( f_sel , c.options.ties_by_depth ) {}
+    f_lazy( detail::bb_lazy< P , typename TreeTypes< P >::W >( c.options ) &&
+            ! f_local ) ,
+    f_q( f_sel , c.options.ties_by_depth ) ,
+    f_lq( f_sel , c.options.ties_by_depth ) {}
 
  /// pushes the open node it with the trail t
  template< class E > void push( E & e , Item && it , BBTrailPtr t ) {
@@ -127,10 +160,46 @@ class TreeOpen {
   e.st.max_open = std::max( e.st.max_open , f_q.size() );
   }
 
+ /// pushes the lazy open node x, standing with the bound b, at the depth
+ /// d, with the trail t and, if not 0, the place seq among the ties
+ template< class E >
+ void lpush( E & e , Lazy && x , Value b , unsigned d , BBTrailPtr t ,
+             std::uint64_t seq = 0 ) {
+  const Value key = detail::bb_key( f_p , x.node , x.bound , d , f_sel );
+  f_lq.push( std::move( x ) , b , d , key , std::move( t ) , seq );
+  f_obs.on_open_push( f_id , f_lq.size() );
+  e.st.max_open = std::max( e.st.max_open , f_lq.size() );
+  }
+
  /// pushes a node that starts the search, at the depth d with the bound b
  template< class E > void start( E & e , Node && n , Value b , unsigned d ) {
-  push( e , Item{ std::move( n ) , b , d } ,
-        f_track ? bb_trail( nullptr , d ) : nullptr );
+  BBTrailPtr t = f_track ? bb_trail( nullptr , d ) : nullptr;
+  if( f_lazy )
+   lpush( e , Lazy{ std::move( n ) , b , nullptr } , b , d , std::move( t ) );
+  else
+   push( e , Item{ std::move( n ) , b , d } , std::move( t ) );
+  }
+
+ /// with lazy_children, pushes the child c of bound cb of the parent pa,
+ /// with pa if it is kept, in the place that PROCESS gives it among the
+ /// ties [see detail::bb_lazy_process()]
+ template< class E , class Ptr >
+ void push_next( E & e , Ptr & pa , Node && c , Value cb ) {
+  const unsigned d = pa->depth + 1;
+  const Value b = detail::bb_lazy_cover( *pa , cb , f_o.prune_level );
+  BBTrailPtr t = f_track ? bb_trail( pa->trail , d ,
+                                     detail::bb_edge_cost( f_p , c ) )
+                         : nullptr;
+  const std::uint64_t seq = detail::bb_lazy_seq( *pa );
+  auto kept = detail::bb_lazy_kept( pa );
+  lpush( e , Lazy{ std::move( c ) , cb , std::move( kept ) } , b , d ,
+         std::move( t ) , seq );
+  }
+
+ /// with lazy_children, the places in the order of the pushes of the
+ /// children of a node branched
+ [[nodiscard]] std::uint64_t reserve( void ) {
+  return( f_lq.reserve( detail::bb_lazy_places ) );
   }
 
  /// pushes the leaf l, which starts the search [see BestFirstEngine::run()]
@@ -152,19 +221,20 @@ class TreeOpen {
  template< class E > static void drop_stale( E & ) noexcept {}
 
  [[nodiscard]] bool empty( void ) const noexcept {
-  return( f_q.empty() && ! f_dive );
+  return( f_q.empty() && f_lq.empty() && ! f_dive );
   }
 
- /// the least bound of the queue and of the dive
+ /// the least bound of the queues and of the dive
  template< class E > [[nodiscard]] Value best_key( E & ) const {
-  return( std::min( f_q.best_bound() ,
-                    f_dive ? f_dive->bound : BBValueTraits< Value >::
-                                              infinity() ) );
+  return( std::min( { f_q.best_bound() , f_lq.best_bound() ,
+                      f_dive ? f_dive->bound : BBValueTraits< Value >::
+                                                infinity() } ) );
   }
 
  /// the open nodes, and that of the dive, become pruned leaves
  template< class E > void drain( E & e ) {
   e.st.pruned_extracted += e.keep.fr.add( f_q , BBLeafKind::pruned );
+  e.st.pruned_extracted += ldrop( e , BBLeafKind::pruned );
   if( f_dive ) {
    ++e.st.pruned_extracted;
    e.keep.fr.add( std::move( f_dive->node ) , f_dive->bound ,
@@ -177,6 +247,11 @@ class TreeOpen {
  /// locality, the nearest to the last evaluated
  template< class E > [[nodiscard]] Handle select( E & e ) {
   Handle h;
+  if( f_lazy ) {   // the next child, then the next of its parent
+   h.lz.emplace( f_lq.pop( & h.t ) );
+   f_obs.on_open_pop( f_id , f_lq.size() );
+   return( h );
+   }
   if( f_dive ) {
    h.t = std::move( f_dive_t );
    h.it = std::move( *f_dive );
@@ -216,11 +291,12 @@ class TreeOpen {
 
  /// the open nodes, and that of the dive, as leaves of the given kind,
  /// when the search ends
- template< class Keep > void leave( Keep & keep , BBLeafKind kind ) {
-  keep.fr.add( f_q , kind );
+ template< class E > void leave( E & e , BBLeafKind kind ) {
+  e.keep.fr.add( f_q , kind );
+  ( void ) ldrop( e , kind );
   if( f_dive )
-   keep.fr.add( std::move( f_dive->node ) , f_dive->bound , f_dive->depth ,
-                kind );
+   e.keep.fr.add( std::move( f_dive->node ) , f_dive->bound , f_dive->depth ,
+                  kind );
   }
 
  /// the queue
@@ -230,6 +306,18 @@ class TreeOpen {
 
  private:
 
+ /// the lazy open nodes as leaves of the given kind, the children left in
+ /// the cursors of their parents included [see detail::bb_lazy_drop()];
+ /// the number of the nodes dropped
+ template< class E > std::uint64_t ldrop( E & e , BBLeafKind kind ) {
+  return( detail::bb_lazy_drop< P >( f_lq , kind ,
+                                     [ & ] { return( e.inc.cut() ); } ,
+                                     [ & ]( Value v , const Node & n ) {
+                                      return( e.inc.improve( v , n ) );
+                                      } , f_o , e.st , e.keep.fr , f_obs ,
+                                     f_id ) );
+  }
+
  const P & f_p;                                ///< the problem
  const BasicBBOptions< Value > & f_o;          ///< the options
  Observer & f_obs;                             ///< the observer
@@ -237,7 +325,9 @@ class TreeOpen {
  Selection f_sel;                              ///< the selection
  bool f_track;                                 ///< the trails are kept
  bool f_local;                                 ///< selection by locality
+ bool f_lazy;                                  ///< lazy_children
  BBQueue< Node , Value > f_q;                  ///< the queue
+ BBQueue< Lazy , Value > f_lq;                 ///< that of lazy_children
  std::optional< Item > f_dive;                 ///< the node of the dive
  BBTrailPtr f_dive_t;                          ///< ... its trail
  BBTrailPtr f_last;                            ///< that of the last one
@@ -250,7 +340,12 @@ class TreeOpen {
 /// the lazy evaluation of a tree search: a selected node, its bound raised
 /// to the shared one, is pruned by its bound or evaluated, and then pruned,
 /// a leaf (whose value may improve the incumbent) or branched, its children
-/// collected by TreeChildren [see detail::bb_process()]
+/// collected by TreeChildren [see detail::bb_process()]; with
+/// BasicBBOptions::dominance and a DominatingBranchAndBound, a node strictly
+/// dominated by a child pushed before is discarded when selected and a
+/// child dominated by one when generated [see BBDominance], and with
+/// lazy_children a selected node pushes only its first child that survives
+/// and then the next child of its parent [see detail::bb_lazy_process()]
 
 template< BranchAndBound P , class Observer >
 class TreeEval {
@@ -264,19 +359,51 @@ class TreeEval {
  template< class C >
  explicit TreeEval( const C & c )
   : f_o( c.options ) , f_obs( c.obs ) , f_id( c.worker ) ,
-    f_w( detail::bb_worker( c.problem , c.worker ) ) {}
+    f_w( detail::bb_worker( c.problem , c.worker ) ) {
+  if constexpr( DominatingBranchAndBound< P > )
+   if( c.options.dominance && ( c.options.mode != BBMode::enumerate ) )
+    f_dom.emplace( c.problem );
+  }
 
  template< class E , class Handle >
  [[nodiscard]] Verdict on_select( E & e , Handle & h ) {
-  h.it.bound = std::max( h.it.bound , e.shared.bound() );
-  e.children.kids.clear();
+  const auto cut = [ & ] { return( e.inc.cut() ); };
+  const auto improve = [ & ]( Value v , const Node & n ) {
+   return( e.inc.improve( v , n ) );
+   };
   const std::uint64_t before = e.st.evaluated;
-  detail::bb_process< P >( h.it.node , h.it.bound , h.it.depth , f_w ,
-                           [ & ] { return( e.inc.cut() ); } ,
-                           [ & ]( Value v , const Node & n ) {
-                            return( e.inc.improve( v , n ) );
-                            } ,
+  if( h.lz ) {     // lazy_children: no children to push afterwards
+   auto & it = *h.lz;
+   detail::bb_lazy_process< P >( it.node.node ,
+                                 std::max( it.node.bound ,
+                                           e.shared.bound() ) ,
+                                 it.depth , h.t , std::move( it.node.parent ) ,
+                                 f_w , cut , improve , [ & ] {
+                                  return( e.open.reserve() );
+                                  } , [ & ]( auto & pa , Node && c ,
+                                             Value cb ) {
+                                  e.open.push_next( e , pa , std::move( c ) ,
+                                                    cb );
+                                  } , f_o , e.st , e.keep.fr , f_obs , f_id );
+   if( e.open.tracked() && ( e.st.evaluated != before ) )
+    e.open.moved( e.st , h.t );
+   return( Verdict::pruned );
+   }
+  h.it.bound = std::max( h.it.bound , e.shared.bound() );
+  if constexpr( DominatingBranchAndBound< P > )
+   if( f_dom && f_dom->strictly_dominated( h.it.node ) ) {
+    discard( e , std::move( h.it.node ) , h.it.bound , h.it.depth );
+    return( Verdict::pruned );
+    }
+  e.children.kids.clear();
+  detail::bb_process< P >( h.it.node , h.it.bound , h.it.depth , f_w , cut ,
+                           improve ,
                            [ & ]( Node && c , Value b , unsigned d ) {
+                            if constexpr( DominatingBranchAndBound< P > )
+                             if( f_dom && ! f_dom->admit( c ) ) {
+                              discard( e , std::move( c ) , b , d );
+                              return;
+                              }
                             e.children.kids.push_back(
                              Item{ std::move( c ) , b , d } );
                             } , f_o , e.st , e.keep.fr , f_obs , f_id );
@@ -287,11 +414,21 @@ class TreeEval {
 
  private:
 
+ /// the node n of bound b and depth d discarded by the dominance: a pruned
+ /// leaf that does not lower the bound, not reported to the observer
+ template< class E >
+ static void discard( E & e , Node && n , Value b , unsigned d ) {
+  ++e.st.dominated;
+  if( e.keep.fr.kept( BBLeafKind::pruned ) )
+   e.keep.fr.add( std::move( n ) , b , d , BBLeafKind::pruned , false );
+  }
+
  const BasicBBOptions< Value > & f_o;          ///< the options
  Observer & f_obs;                             ///< the observer
  unsigned f_id;                                ///< the worker
- decltype( detail::bb_worker( std::declval< const P & >() , 0u ) ) f_w;
-                                               ///< the evaluator
+ typename TreeTypes< P >::W f_w;               ///< the evaluator
+ /// the states of the dominance, if P gives one and the options ask
+ std::optional< typename detail::bb_dominance< P >::type > f_dom;
 
  };  // end( class( TreeEval ) )
 
@@ -485,8 +622,10 @@ struct TreeKeep {
 /*---------------------------- CLASS TreeLimits ----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the limits of a tree search, tested before the selection: the nodes
-/// evaluated and the time [see BasicBBOptions::node_limit and time_limit],
-/// the time also while waiting for the feed
+/// evaluated, the time [see BasicBBOptions::node_limit and time_limit] and
+/// the stop flag of the caller, which ends the search with Outcome::aborted
+/// [see BranchAndBoundSearch::set_stop()], the time also while waiting for
+/// the feed
 
 template< BranchAndBound P >
 class TreeLimits {
@@ -496,7 +635,7 @@ class TreeLimits {
  template< class C >
  explicit TreeLimits( const C & c ) noexcept
   : f_nodes( c.options.node_limit ) , f_time( c.options.time_limit ) ,
-    f_clock( c.clock ) {}
+    f_clock( c.clock ) , f_stop( c.stop ) {}
 
  template< class E >
  [[nodiscard]] std::optional< Outcome > waiting( E & ) const {
@@ -509,7 +648,11 @@ class TreeLimits {
  [[nodiscard]] std::optional< Outcome > before( E & e ) const {
   if( f_nodes && ( e.st.evaluated >= f_nodes ) )
    return( Outcome::node_limit );
-  return( waiting( e ) );
+  if( const auto w = waiting( e ) )
+   return( w );
+  if( f_stop && f_stop->load( std::memory_order_relaxed ) )
+   return( Outcome::aborted );
+  return( std::nullopt );
   }
 
  template< class E >
@@ -522,6 +665,7 @@ class TreeLimits {
  std::uint64_t f_nodes;          ///< the limit on the nodes, 0 for none
  double f_time;                  ///< that on the seconds, 0 for none
  const Stopwatch & f_clock;      ///< the clock of the search
+ const std::atomic< bool > * f_stop;  ///< the stop flag, if any
 
  };  // end( class( TreeLimits ) )
 

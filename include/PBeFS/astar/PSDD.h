@@ -184,10 +184,7 @@ struct PSDDOptions : public ParallelOptions {
 
 template< bool BestFirst , NBlockDomain D ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class LayeredNBlockSearch {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -221,6 +218,15 @@ class LayeredNBlockSearch {
  /// there are workers
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
@@ -257,7 +263,7 @@ class LayeredNBlockSearch {
   Graph g( f_domain , bound );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i ) {
-   w[ i ] = std::make_unique< Worker >( *this , g );
+   w[ i ] = std::make_unique< Worker >( *this , g , i , clock );
    w[ i ]->f_cut.reset( bound , buckets );
    }
   cut.reset( bound , buckets );
@@ -291,7 +297,7 @@ class LayeredNBlockSearch {
     run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
 
     if( g.limit_hit.load() )
-     sol.status = Status::node_limit;
+     sol.status = g.limit_status.load();
     else
      if( NodeT * const goal = g.inc.payload() ) {
       sol.status = Status::solved;
@@ -474,6 +480,7 @@ class LayeredNBlockSearch {
   // the incumbent, with the best goal found
   SharedIncumbent< Cost , NodeT * > inc{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -481,8 +488,10 @@ class LayeredNBlockSearch {
 
  struct alignas( cache_line ) Worker {
 
-  Worker( const LayeredNBlockSearch & a , Graph & g ) : f_a( a ) , f_g( g )
-  {}
+  Worker( const LayeredNBlockSearch & a , Graph & g , unsigned i ,
+          const Stopwatch & c )
+   : f_a( a ) , f_g( g ) , f_id( i ) , f_budget( a.f_options , a.f_stop ,
+                                                 c ) {}
 
   // a successor: its state, g, h and hash, its nblock and its operator
   struct Kid {
@@ -507,8 +516,7 @@ class LayeredNBlockSearch {
     }
    }
 
-  // expands the nodes of n that its layer asks for; false at the node
-  // limit
+  // expands the nodes of n that its layer asks for; false at a limit
   bool search( NBlock & n ) {
    Open & q = f_g.open( n );
    unsigned exp = 0;
@@ -526,9 +534,9 @@ class LayeredNBlockSearch {
       return( true );
     expand( q.pop().node );
     ++exp;
-    if( f_a.f_options.node_limit &&
-        ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+    if( f_budget.exhausted( f_pool.size() ) ) {
      std::lock_guard< Lock > guard( f_g.lock );
+     f_g.limit_status.store( f_budget.status() );
      f_g.limit_hit.store( true );
      f_g.done = true;
      f_g.wake.notify_all();
@@ -572,6 +580,7 @@ class LayeredNBlockSearch {
    // then the lookups
    v_kids.clear();
    for_each_child( f_a.f_domain , m->state , m->h , m->op ,
+                   WorkerIndex{ f_id } ,
                    [ & ]( const State & t , Cost c , Cost ht ,
                           std::uint8_t ot ) {
     ++f_st.generated;
@@ -601,7 +610,7 @@ class LayeredNBlockSearch {
     return( y );
     } );
    if( ! fresh ) {
-    if( ! cheaper( k.g , x->g ) ) {
+    if( ! cheaper( k.g , x->g , f_a.f_options.cost_tolerance ) ) {
      ++f_st.duplicates;
      return;
      }
@@ -628,9 +637,11 @@ class LayeredNBlockSearch {
 
   const LayeredNBlockSearch & f_a;              // the search
   Graph & f_g;                                  // the nblock graph
+  unsigned f_id;                                // the index of the worker
   NodePool< NodeT > f_pool;                     // the nodes it allocated
   SearchStats f_st;                             // its counters
   CutoffHistogram< Cost > f_cut;                // the f above the bound
+  detail::SearchBudget f_budget;                // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -638,6 +649,7 @@ class LayeredNBlockSearch {
  const D & f_domain;                                   ///< the Domain
  PSDDOptions f_options;                                ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( LayeredNBlockSearch ) )
 
@@ -647,19 +659,13 @@ class LayeredNBlockSearch {
 /// Parallel Structured Duplicate Detection, by breadth-first layers
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 using PSDD = LayeredNBlockSearch< false , D , Executor , Open >;
 
 /// Best-First Parallel Structured Duplicate Detection
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
 
 /*--------------------------------------------------------------------------*/
@@ -677,10 +683,7 @@ using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
  * iterations, but stored, the largest number of nodes of an iteration. */
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class IDPSDD {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -709,30 +712,48 @@ class IDPSDD {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
- /// searches the Domain, returning the Solution
+ /// searches the Domain, returning the Solution; the time limit holds for
+ /// all the iterations
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
-  PSDD< D , Executor , Open > psdd( f_domain , f_options );
   std::optional< Executor > own;
-  if( f_ex )
-   psdd.set_executor( *f_ex );
-  else
-   psdd.set_executor( own.emplace( f_options.threads ) );
+  Executor & ex = f_ex ? *f_ex : own.emplace( f_options.threads );
   Cost bound = Cost( f_domain.heuristic( f_domain.initial_state() ) );
   SearchStats st;
   SolutionT sol;
   CutoffHistogram< Cost > cut;         // the f pruned, and the step
-  DeepeningOptions o;                  // the growth only: no bnb
-  o.growth = f_options.growth;
-  ( void ) deepen( bound , bound , o , true , cut ,
+  DeepeningOptions d;                  // the growth only: no bnb
+  d.growth = f_options.growth;
+  ( void ) deepen( bound , bound , d , true , cut ,
                    [ & ]( Cost b , bool , Cost )
                     -> std::optional< std::uint64_t > {
+   PSDDOptions o = f_options;          // the time left to the iteration
+   if( o.time_limit > 0 ) {
+    o.time_limit -= clock.seconds();
+    if( o.time_limit <= 0 ) {
+     sol = SolutionT();
+     sol.status = Status::time_limit;
+     return( std::nullopt );
+     }
+    }
+   PSDD< D , Executor , Open > psdd( f_domain , o );
+   psdd.set_executor( ex );
+   psdd.set_stop( f_stop );
    sol = psdd.solve( b , cut , f_options.growth > 1 );
    st.add_iteration( sol.stats );
-   if( sol.solved() || ( sol.status == Status::node_limit ) )
+   if( sol.solved() || detail::at_limit( sol.status ) )
     return( std::nullopt );
    return( sol.stats.expanded );
    } );
@@ -748,6 +769,7 @@ class IDPSDD {
  const D & f_domain;                                 ///< the Domain
  PSDDOptions f_options;                              ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IDPSDD ) )
 
@@ -765,10 +787,7 @@ class IDPSDD {
  * but stored, the largest. */
 
 template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< Node< state_t< D > , cost_t< D > > > ,
-           HeapOpenList< Node< state_t< D > , cost_t< D > > > > >
+          class Open = nblock_open_t< D > >
 class DynamicBoundedPSDD {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -790,30 +809,49 @@ class DynamicBoundedPSDD {
  DynamicBoundedPSDD( const D & domain , double weight ,
                      const ParallelOptions & options = {} )
   : f_domain( domain ) , f_weight( std::max( weight , 1.0 ) ) ,
-    f_options( unweighted( options ) ) ,
-    f_psdd( domain , unweighted( options ) ) {}
+    f_options( unweighted( options ) ) {}
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
  /// sets the Executor that runs the workers [see LayeredNBlockSearch]
 
- void set_executor( Executor & ex ) noexcept { f_psdd.set_executor( ex ); }
+ void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
 
 /*-------------------------------- SOLVING ---------------------------------*/
- /// searches the Domain, returning the Solution
+ /// searches the Domain, returning the Solution; the time limit holds for
+ /// the two searches together
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
   const Inflated in{ f_domain , f_weight };
-  const auto first = AStar< Inflated >( in , f_options ).solve();
-  if( ! first.solved() ) {
+  AStar< Inflated > a( in , f_options );
+  a.set_stop( f_stop );
+  const auto first = a.solve();
+  PSDDOptions o( f_options );          // the time left to the second
+  if( o.time_limit > 0 )
+   o.time_limit -= clock.seconds();
+  const bool late = ( f_options.time_limit > 0 ) && ( o.time_limit <= 0 );
+  if( ( ! first.solved() ) || late ) {
    SolutionT sol;
-   sol.status = first.status;
+   sol.status = first.solved() ? Status::time_limit : first.status;
    sol.stats = first.stats;
    sol.stats.seconds = clock.seconds();
    return( sol );
    }
-  SolutionT sol = f_psdd.solve( first.cost );
+  PSDD< D , Executor , Open > psdd( f_domain , o );
+  if( f_ex )
+   psdd.set_executor( *f_ex );
+  psdd.set_stop( f_stop );
+  SolutionT sol = psdd.solve( first.cost );
   SearchStats & st = sol.stats;
   st.expanded += first.stats.expanded;
   st.reexpanded += first.stats.reexpanded;
@@ -860,8 +898,8 @@ class DynamicBoundedPSDD {
 
   template< class F >
   void for_each_successor( const State & s , Cost , F && f ) const {
-   d.for_each_successor( s , Cost( d.heuristic( s ) ) ,
-                         [ & ]( const State & t , Cost c , Cost ht ) {
+   for_each_expanded_successor( d , s , Cost( d.heuristic( s ) ) ,
+                                [ & ]( const State & t , Cost c , Cost ht ) {
     f( t , c , inflate( ht ) );
     } );
    }
@@ -869,9 +907,9 @@ class DynamicBoundedPSDD {
   template< class F > requires OperatorDomain< D >
   void for_each_successor( const State & s , Cost , std::uint8_t op ,
                            F && f ) const {
-   d.for_each_successor( s , Cost( d.heuristic( s ) ) , op ,
-                         [ & ]( const State & t , Cost c , Cost ht ,
-                                std::uint8_t ot ) {
+   for_each_child( d , s , Cost( d.heuristic( s ) ) , op ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     f( t , c , inflate( ht ) , ot );
     } );
    }
@@ -891,7 +929,8 @@ class DynamicBoundedPSDD {
  const D & f_domain;                                 ///< the Domain
  double f_weight;                                    ///< the weight w
  ParallelOptions f_options;                          ///< the options
- PSDD< D , Executor , Open > f_psdd;                 ///< the second search
+ Executor * f_ex = nullptr;                          ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( DynamicBoundedPSDD ) )
 

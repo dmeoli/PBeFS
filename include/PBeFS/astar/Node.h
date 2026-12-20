@@ -9,8 +9,10 @@
  * the infinite cost, the tolerance of the comparisons of real costs, the
  * test of a cheaper path and the path to a goal. A NodePool< NodeT > has a
  * constructor taking the number of nodes of a chunk, allocate(), which
- * returns a new value-initialized node, size() and bytes(); the nodes are
- * never freed one by one, and their addresses never change, which the
+ * returns a new value-initialized node, size(), bytes() and clear(), which
+ * drops all the nodes at once and keeps the memory for the next ones,
+ * those of a new search on the same pool [see AStar::reset()]; the nodes
+ * are never freed one by one, and their addresses never change, which the
  * parent pointers rely on.
  *
  * \author Donato Meoli \n
@@ -51,6 +53,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/Solution.h"
+
 #include "PBeFS/astar/Structures.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -72,27 +76,62 @@ namespace PBeFS_di_unipi_it
  * g; a Node reached again through a cheaper path is moved back to OPEN by
  * clearing it [see line 11 of Algorithm 1 of Fukunaga et al., 2017], while
  * expanded stays set, so that the re-expansions can be counted. The field
- * op is used by the OperatorDomain only, and key by a distribution whose
- * owners follow the moves [see IncrementalDistribution] only; with a
- * state of one or two words both fit in the padding. */
+ * op is used by the OperatorDomain only, key by a distribution whose
+ * owners follow the moves [see IncrementalDistribution] and by PA*SE,
+ * which numbers there the nodes in the order of creation to break the ties
+ * of OPEN [see PASE], and cheap by the lazy A* only [see
+ * SearchOptions::lazy_heuristic]; with a state of one or two words all
+ * three fit in the padding. The costs g and h are
+ * stored in SCost, by default the cost type Cost, and read as Cost [see
+ * stored_cost_t]; with Keyed false the node has no key, which the
+ * searches that need it compute again from the state [see NodeKey]. */
 
-template< class State , class Cost >
+template< class State , class Cost , class SCost = Cost , bool Keyed = true >
 struct Node {
 
+ using cost_type = Cost;  ///< the type of the costs read from the node
+
  State state;     ///< the state
- Cost g;          ///< the cost of the best path found from the root
- Cost h;          ///< the heuristic estimate of the cost to a goal
+ SCost g;         ///< the cost of the best path found from the root
+ SCost h;         ///< the heuristic estimate of the cost to a goal
  Node * parent;   ///< the predecessor on that path (nullptr at the root)
  bool closed;     ///< true if expanded with the current g
  bool expanded;   ///< true if ever expanded
  std::uint8_t op = no_op;  ///< the operator that generated the state
+ bool cheap = false;       ///< h is the lower bound of the lazy A*
  std::uint32_t key = 0;    ///< the key of the state for its owner
 
  /// the estimate \f$ f = g + h \f$ of the cost of a solution through the
  /// Node
- [[nodiscard]] Cost f( void ) const noexcept { return( g + h ); }
+ [[nodiscard]] Cost f( void ) const noexcept {
+  return( Cost( g ) + Cost( h ) );
+  }
 
  };  // end( struct( Node ) )
+
+/// the Node without the key
+
+template< class State , class Cost , class SCost >
+struct Node< State , Cost , SCost , false > {
+
+ using cost_type = Cost;  ///< the type of the costs read from the node
+
+ State state;     ///< the state
+ SCost g;         ///< the cost of the best path found from the root
+ SCost h;         ///< the heuristic estimate of the cost to a goal
+ Node * parent;   ///< the predecessor on that path (nullptr at the root)
+ bool closed;     ///< true if expanded with the current g
+ bool expanded;   ///< true if ever expanded
+ std::uint8_t op = no_op;  ///< the operator that generated the state
+ bool cheap = false;       ///< h is the lower bound of the lazy A*
+
+ /// the estimate \f$ f = g + h \f$ of the cost of a solution through the
+ /// Node
+ [[nodiscard]] Cost f( void ) const noexcept {
+  return( Cost( g ) + Cost( h ) );
+  }
+
+ };  // end( struct( Node< State , Cost , SCost , false > ) )
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS CompactNode ----------------------------*/
@@ -102,33 +141,110 @@ struct Node {
  * state that the Domain gives as the predecessor of the state by op [see
  * ReversibleDomain], found again in CLOSED when the path is rebuilt [see
  * trace_back()]: with a state of 8 bytes and costs of 4, as on the
- * 15-puzzle, the node takes 24 bytes instead of 32. */
+ * 15-puzzle, the node takes 24 bytes instead of 32, and with the costs
+ * stored in 2 bytes and no key [see search_node_t] 16. */
 
-template< class State , class Cost >
+template< class State , class Cost , class SCost = Cost , bool Keyed = true >
 struct CompactNode {
 
+ using cost_type = Cost;  ///< the type of the costs read from the node
+
  State state;     ///< the state
- Cost g;          ///< the cost of the best path found from the root
- Cost h;          ///< the heuristic estimate of the cost to a goal
+ SCost g;         ///< the cost of the best path found from the root
+ SCost h;         ///< the heuristic estimate of the cost to a goal
  bool closed;     ///< true if expanded with the current g
  bool expanded;   ///< true if ever expanded
  std::uint8_t op = no_op;  ///< the operator that generated the state
+ bool cheap = false;       ///< h is the lower bound of the lazy A*
  std::uint32_t key = 0;    ///< the key of the state for its owner
 
  /// the estimate \f$ f = g + h \f$ of the cost of a solution through the
  /// node
- [[nodiscard]] Cost f( void ) const noexcept { return( g + h ); }
+ [[nodiscard]] Cost f( void ) const noexcept {
+  return( Cost( g ) + Cost( h ) );
+  }
 
  };  // end( struct( CompactNode ) )
 
-/*--------------------------------------------------------------------------*/
-/// the node of the searches of the Domain D that rebuild the path from
-/// their nodes: CompactNode for a ReversibleDomain, Node otherwise
+/// the CompactNode without the key
 
-template< class D >
-using search_node_t = std::conditional_t<
- ReversibleDomain< D > , CompactNode< state_t< D > , cost_t< D > > ,
-                         Node< state_t< D > , cost_t< D > > >;
+template< class State , class Cost , class SCost >
+struct CompactNode< State , Cost , SCost , false > {
+
+ using cost_type = Cost;  ///< the type of the costs read from the node
+
+ State state;     ///< the state
+ SCost g;         ///< the cost of the best path found from the root
+ SCost h;         ///< the heuristic estimate of the cost to a goal
+ bool closed;     ///< true if expanded with the current g
+ bool expanded;   ///< true if ever expanded
+ std::uint8_t op = no_op;  ///< the operator that generated the state
+ bool cheap = false;       ///< h is the lower bound of the lazy A*
+
+ /// the estimate \f$ f = g + h \f$ of the cost of a solution through the
+ /// node
+ [[nodiscard]] Cost f( void ) const noexcept {
+  return( Cost( g ) + Cost( h ) );
+  }
+
+ };  // end( struct( CompactNode< State , Cost , SCost , false > ) )
+
+/*--------------------------------------------------------------------------*/
+/// where a search whose distribution needs the key of a state [see
+/// IncrementalDistribution] takes it from: computed again from the state
+/// when the node is expanded, or stored in the node, 4 bytes more (8 on
+/// the 15-puzzle, by the padding)
+
+enum class NodeKey {
+ recomputed ,  ///< from the state, at the expansion
+ stored        ///< in the node, and in the messages of HDAStar
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the key of a state kept in a message [see NodeKey]: an empty type, whose
+/// key() is always 0, if Keyed is false, so that a message with
+/// [[no_unique_address]] on it does not grow
+
+template< bool Keyed >
+struct KeyOf {
+ std::uint32_t k = 0;                             ///< the key
+ constexpr KeyOf( void ) = default;
+ constexpr KeyOf( std::uint32_t x ) : k( x ) {}
+ /// the key
+ [[nodiscard]] constexpr std::uint32_t key( void ) const noexcept {
+  return( k );
+  }
+ };
+
+template<>
+struct KeyOf< false > {
+ constexpr KeyOf( void ) = default;
+ constexpr KeyOf( std::uint32_t ) {}
+ /// no key: 0
+ [[nodiscard]] constexpr std::uint32_t key( void ) const noexcept {
+  return( 0 );
+  }
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the node of the Domain D with the costs stored in SCost and the key if
+/// Keyed: CompactNode for a ReversibleDomain, Node otherwise
+
+template< class D , class SCost , bool Keyed >
+using layout_node_t = std::conditional_t<
+ ReversibleDomain< D > ,
+ CompactNode< state_t< D > , cost_t< D > , SCost , Keyed > ,
+ Node< state_t< D > , cost_t< D > , SCost , Keyed > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the node of the searches of the Domain D that rebuild the path from
+/// their nodes: CompactNode for a ReversibleDomain, Node otherwise, with
+/// the costs in stored_cost_t< D > and the key only if K is
+/// NodeKey::stored; on the 15-puzzle, 16 bytes
+
+template< class D , NodeKey K = NodeKey::recomputed >
+using search_node_t = layout_node_t< D , stored_cost_t< D > ,
+                                     K == NodeKey::stored >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a node type NodeT that points to its parent
@@ -136,6 +252,14 @@ using search_node_t = std::conditional_t<
 template< class NodeT >
 concept ParentNode = requires( const NodeT & n ) {
  n.parent;
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a node type NodeT that stores the key of its state [see NodeKey]
+
+template< class NodeT >
+concept KeyedNode = requires( const NodeT & n ) {
+ n.key;
  };
 
 /*--------------------------------------------------------------------------*/
@@ -155,11 +279,6 @@ template< class Cost >
  }
 
 /*--------------------------------------------------------------------------*/
-/// the relative tolerance of the comparisons of real costs
-
-inline constexpr double real_cost_tolerance = 1e-9;
-
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the slack within which a cost compares equal to x: 0 with integer
 /// costs, \f$ \tau \max\{ 1 , | x | \} \f$ with real ones, \f$ \tau \f$
 /// being tol, so that two sums of the same edge costs in another order are
@@ -180,19 +299,24 @@ template< class Cost >
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// true if the path of cost g is cheaper than the one of cost old by more
-/// than cost_slack( old ), so that a sum of the same edge costs in another
-/// order does not reopen a node; any finite g is cheaper than an infinite
-/// old, whose slack would be infinite too
+/// than cost_slack( old , tol ), so that a sum of the same edge costs in
+/// another order does not reopen a node; any finite g is cheaper than an
+/// infinite old, whose slack would be infinite too; tol is the
+/// SearchOptions::cost_tolerance of the search
 
 template< class Cost >
-[[nodiscard]] constexpr bool cheaper( Cost g , Cost old ) noexcept
+[[nodiscard]] constexpr bool cheaper( Cost g , Cost old ,
+                                      double tol = real_cost_tolerance )
+ noexcept
 {
  if constexpr( std::is_floating_point_v< Cost > )
   return( ( g < old ) &&
           ( ( old == infinite_cost< Cost >() ) ||
-            ( double( g ) + cost_slack( old ) < double( old ) ) ) );
- else
+            ( double( g ) + cost_slack( old , tol ) < double( old ) ) ) );
+ else {
+  static_cast< void >( tol );
   return( g < old );
+  }
  }
 
 /*--------------------------------------------------------------------------*/
@@ -279,20 +403,115 @@ template< Domain D , class NodeT , class Find >
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// a node of type NodeT neither closed nor expanded, its parent ignored if
-/// NodeT has no pointer to it
+/// the cost c in the type SCost in which a node stores its costs [see
+/// stored_cost_t]: c itself if SCost is the type of c; throws
+/// std::overflow_error if c is out of the range of SCost, an infinite
+/// cost included, since a value wrapped around would break the
+/// optimality of the search
 
-template< class NodeT , class State , class Cost >
-[[nodiscard]] NodeT make_node( const State & s , Cost g , Cost h ,
+template< class SCost , class Cost >
+[[nodiscard]] constexpr SCost store_cost( Cost c )
+{
+ if constexpr( std::is_same_v< SCost , Cost > )
+  return( c );
+ else {
+  bool fits;
+  if constexpr( std::is_integral_v< SCost > && std::is_integral_v< Cost > )
+   fits = std::in_range< SCost >( c );
+  else
+   fits = ( double( c ) >= double( std::numeric_limits< SCost >::lowest() ) )
+          && ( double( c ) <= double( std::numeric_limits< SCost >::max() ) );
+  if( ! fits )
+   throw( std::overflow_error( "store_cost: the cost does not fit in the "
+                               "stored cost type of the Domain" ) );
+  return( SCost( c ) );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// whether the node type NodeT stores its costs in a type other than the
+/// one in which it reads them [see stored_cost_t]
+
+template< class NodeT >
+inline constexpr bool narrow_node = ! std::is_same_v< decltype( NodeT::h ) ,
+                                                      typename
+                                                      NodeT::cost_type >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the heuristic c of a node in SCost: store_cost( c ), or 0 if c is
+/// infinite_cost() and SCost is narrower than Cost, the node being then a
+/// dead end that its search keeps closed and never expands [see
+/// dead_end_node()]
+
+template< class SCost , class Cost >
+[[nodiscard]] constexpr SCost store_h_cost( Cost c )
+{
+ if constexpr( ! std::is_same_v< SCost , Cost > )
+  if( c == infinite_cost< Cost >() )
+   return( SCost( 0 ) );
+ return( store_cost< SCost >( c ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// whether the node n is a dead end kept closed by its search: its h is
+/// infinite_cost() if NodeT stores its costs in their own type, and it is
+/// closed and never expanded otherwise, the only nodes of the searches so
+/// marked [see store_h_cost()]
+
+template< class NodeT >
+[[nodiscard]] constexpr bool dead_end_node( const NodeT & n ) noexcept
+{
+ if constexpr( narrow_node< NodeT > )
+  return( n.closed && ! n.expanded );
+ else
+  return( n.h == infinite_cost< typename NodeT::cost_type >() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a node of type NodeT neither closed nor expanded, its parent ignored if
+/// NodeT has no pointer to it, and its key if NodeT has none; its g stored
+/// by store_cost(), its h by store_h_cost()
+
+template< class NodeT , class State >
+[[nodiscard]] NodeT make_node( const State & s ,
+                               typename NodeT::cost_type g ,
+                               typename NodeT::cost_type h ,
                                NodeT * parent , std::uint8_t op = no_op ,
                                std::uint32_t key = 0 )
 {
+ using SCost = decltype( NodeT::g );
+ NodeT n{};
+ n.state = s;
+ n.g = store_cost< SCost >( g );
+ n.h = store_h_cost< SCost >( h );
  if constexpr( ParentNode< NodeT > )
-  return( NodeT{ s , g , h , parent , false , false , op , key } );
- else {
+  n.parent = parent;
+ else
   static_cast< void >( parent );
-  return( NodeT{ s , g , h , false , false , op , key } );
-  }
+ n.op = op;
+ if constexpr( KeyedNode< NodeT > )
+  n.key = key;
+ else
+  static_cast< void >( key );
+ return( n );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the g of the node n set to g, stored by store_cost()
+
+template< class NodeT , class Cost >
+void store_g( NodeT & n , Cost g )
+{
+ n.g = store_cost< decltype( NodeT::g ) >( g );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the h of the node n set to h, stored by store_cost()
+
+template< class NodeT , class Cost >
+void store_h( NodeT & n , Cost h )
+{
+ n.h = store_cost< decltype( NodeT::h ) >( h );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

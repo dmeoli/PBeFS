@@ -108,6 +108,15 @@ class DVCBS {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -143,7 +152,9 @@ class DVCBS {
 
   explicit Run( const DVCBS & search )
    : s( search ) , fr( search.f_domain , search.f_options , false ,
-          & search.f_obs.get( "DVCBS" ) ) {}
+          & search.f_obs.get( "DVCBS" ) ) {
+   fr.set_stop( search.f_stop );
+   }
 
   // pushes n in waiting_d; with old its previous g there, it leaves its
   // cluster if it was ready
@@ -336,6 +347,7 @@ class DVCBS {
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( DVCBS ) )
 

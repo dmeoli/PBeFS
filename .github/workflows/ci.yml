@@ -21,6 +21,10 @@
 #    Windows the makefiles build without it, which checks that its absence    #
 #    leaves out the symbolic searches and their tests.                        #
 #                                                                             #
+#    A night whose commit has already passed this workflow on main runs no    #
+#    job but the check of it, since the cron fires also when main has not     #
+#    moved.                                                                   #
+#                                                                             #
 #    The C++20 module pbefs is built and installed by CMake with clang++,     #
 #    with g++ 15 and with the LLVM of macOS, its test run, and its interface  #
 #    checked against the one that its script writes.                          #
@@ -46,6 +50,30 @@ on:
     - cron: '30 2 * * *'
 
 jobs:
+  # a nightly run on a commit of which a run of this workflow on the same
+  # branch has already passed is skipped, every job below but style needing
+  # this one: the cron fires on main even when main has not moved
+  fresh:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [ "${{ github.event_name }}" = schedule ]; then
+            q="head_sha=${{ github.sha }}&branch=${{ github.ref_name }}"
+            q="$q&status=success&per_page=1"
+            w="repos/${{ github.repository }}/actions/workflows/ci.yml"
+            n=$(gh api "$w/runs?$q" --jq .total_count)
+            [ "$n" -gt 0 ] && run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   # the lines that a pull request changes, in the style of the repository
   # code-style, with the changes that put them there posted as suggestions
   style:
@@ -66,6 +94,8 @@ jobs:
   # which relies on POSIX, and without MPI
   cmake:
     name: ${{ matrix.name }}
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -74,7 +104,7 @@ jobs:
           - { name: Linux g++, os: ubuntu-24.04, cxx: g++ }
           - { name: Linux clang++, os: ubuntu-24.04, cxx: clang++ }
           - { name: macOS clang++, os: macos-latest, cxx: clang++ }
-          - { name: macOS g++, os: macos-latest, cxx: g++ }
+          - { name: macOS g++, os: macos-latest, cxx: g++, notools: 1 }
           - { name: Windows g++, os: windows-latest, cxx: g++,
               msys: UCRT64, msyspkg: "gcc libgomp" }
           - { name: Windows clang++, os: windows-latest, cxx: clang++,
@@ -129,11 +159,14 @@ jobs:
             Windows) o="-G Ninja -DPBEFS_WITH_FASTFLOW=OFF"
                      o="$o -DPBEFS_WITH_MPI=OFF" ;;
           esac
+          [ -n "${{ matrix.notools }}" ] && o="$o -DPBEFS_BUILD_TOOLS=OFF"
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_CXX_COMPILER="$CXX" $o
       # the units of the benchmarks of B&B and MOA take up to 7 GB each with
       # g++, and the runners have 16 GB (7 on macOS): those one at a time,
-      # then the others, of up to 4.5 GB, 3 at a time (2 on macOS)
+      # then the others, of up to 4.5 GB, 3 at a time (2 on macOS); the g++
+      # of Homebrew takes more than 5 hours for all of them, so that its
+      # jobs (notools) leave the tools to the other compilers
       - name: Build
         run: |
           cmake --build build --target help > build/targets.txt
@@ -162,13 +195,19 @@ jobs:
           ctest --test-dir build-use --output-on-failure
 
   structures:
-    name: Linux structures ${{ matrix.structures }}
-    if: github.ref == 'refs/heads/main' || github.event_name == 'schedule'
+    name: Linux structures ${{ matrix.structures }} ${{ matrix.part }}
+    needs: fresh
+    if: >-
+      needs.fresh.outputs.run == 'true' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'schedule')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         structures: [ std, boost, ads ]
+        # the sanitizers in a job of their own, since the two builds
+        # together took more than the 6 hours of a job
+        part: [ tests, sanitizers ]
     steps:
       # ADS is not installed: CMake downloads it
       - uses: actions/checkout@v4
@@ -177,11 +216,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libopenmpi-dev openmpi-bin libboost-dev
       - name: Configure
+        if: matrix.part == 'tests'
         run: >
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=Release
           -DPBEFS_STRUCTURES=${{ matrix.structures }}
       # as in the job cmake above
       - name: Build
+        if: matrix.part == 'tests'
         run: |
           cmake --build build --target help > build/targets.txt
           for t in MOABench BranchAndBoundBench BranchAndBoundBenchMPI; do
@@ -191,21 +232,28 @@ jobs:
           done
           cmake --build build -j 3
       - name: Test
+        if: matrix.part == 'tests'
         run: ctest --test-dir build -L PBeFS --output-on-failure
       # the same set under ASan and UBSan, with the preconditions of ADS
       # checked (ADS_CONTRACTS=1: its invariants, at 3, check whole
       # structures at each operation, and the 15-puzzle takes more than the
       # timeout of 900 s), and without MPI, whose library is not
-      # instrumented; one unit at a time, as in the job sanitizers
+      # instrumented; one unit at a time and without the redzones of the
+      # globals, as in the job sanitizers
       - name: Sanitizers
+        if: matrix.part == 'sanitizers'
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
-          UBSAN_OPTIONS: halt_on_error=1 print_stacktrace=1
+          UBSAN_OPTIONS: >-
+            halt_on_error=1 print_stacktrace=1
+            suppressions=${{ github.workspace }}/test/ubsan.supp
           PBEFS_TEST_LIGHT: 1
         run: |
           f="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          f="$f --param=asan-globals=0"
           cmake --preset gnu -S . -B build-san \
                 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
                 -DPBEFS_STRUCTURES=${{ matrix.structures }} \
                 -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF \
                 -DCMAKE_CXX_FLAGS="$f -DADS_CONTRACTS=1" \
@@ -220,6 +268,8 @@ jobs:
   # MPI is
   makefiles:
     name: ${{ matrix.name }} makefiles
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -229,7 +279,7 @@ jobs:
           - { name: Linux clang++, os: ubuntu-24.04, cxx: clang++ }
           - { name: macOS clang++, os: macos-latest, cxx: clang++,
               mk: "PBeFSPLATFORM=macos" }
-          - { name: macOS g++, os: macos-latest, cxx: g++,
+          - { name: macOS g++, os: macos-latest, cxx: g++, notools: 1,
               mk: "PBeFSPLATFORM=macos OMP_SW=-fopenmp OMP_LIB=-fopenmp" }
           - { name: Windows g++, os: windows-latest, cxx: g++,
               msys: UCRT64, msyspkg: "gcc libgomp",
@@ -302,16 +352,28 @@ jobs:
           cmake --build "$RUNNER_TEMP/sylvan-build" -j 4
           cmake --install "$RUNNER_TEMP/sylvan-build"
           echo "SYLVAN_ROOT=$RUNNER_TEMP/sylvan" >> "$GITHUB_ENV"
-      # two units at a time on macOS, as in the job cmake
+      # two units at a time on macOS and three elsewhere, as in the job
+      # cmake, after the benchmarks of B&B, of MOA* and of the PDBs one at a
+      # time: g++ takes up to 8.5 GB for one of them, and 24 GB for the three
+      # with -j 4, past the 16 GB of the runner
       - name: Build
-        run: >
-          make -j ${{ runner.os == 'macOS' && 2 || 4 }} CC="$CXX"
-          ${{ matrix.mk }}
+        run: |
+          j=${{ runner.os == 'macOS' && 2 || 3 }}
+          if [ -n "${{ matrix.notools }}" ]; then
+            make -C examples -j $j CC="$CXX" ${{ matrix.mk }}
+            make -C test -j $j CC="$CXX" ${{ matrix.mk }}
+            exit 0
+          fi
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
+            ./BranchAndBoundBench ./MOABench ./PDBBench
+          make -j $j CC="$CXX" ${{ matrix.mk }}
       - name: Test
         run: make test CC="$CXX" ${{ matrix.mk }}
       - name: Test MPI
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && ! matrix.notools
         run: |
+          make -C tools -j 1 CC="$CXX" ${{ matrix.mk }} SW='$(SW_RELEASE)' \
+            ./BranchAndBoundBenchMPI
           make -C tools mpi -j 2 CC="$CXX" ${{ matrix.mk }}
           make test_mpi CC="$CXX" ${{ matrix.mk }}
       # the targets of the GNUmakefile at the root: the shared library, the
@@ -332,15 +394,21 @@ jobs:
 
   sanitizers:
     name: Linux ${{ matrix.sanitizer }}
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
           # ASan and UBSan on all the cases but MPI, whose library is not
-          # instrumented
+          # instrumented; without the redzones of the globals, whose
+          # descriptors (one per string literal) put the data of the tester
+          # beyond the 2 GB that the relocations of 32 bits reach
           - sanitizer: address
-            flags: -fsanitize=address,undefined -fno-omit-frame-pointer
+            flags: >-
+              -fsanitize=address,undefined -fno-omit-frame-pointer
+              --param=asan-globals=0
             cflags: -fsanitize=address,undefined -fno-omit-frame-pointer
             tests: -E mpi
             jobs: 1
@@ -356,9 +424,13 @@ jobs:
             jobs: 2
     steps:
       - uses: actions/checkout@v4
+      # with the line tables alone (-g1), enough for the reports of the
+      # sanitizers: the full debug information took a third of the time and
+      # of the memory of the build, which went past 5 hours under ASan
       - name: Configure
         run: >
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
           -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF
           -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           -DCMAKE_C_FLAGS="${{ matrix.cflags }}"
@@ -377,7 +449,9 @@ jobs:
             halt_on_error=1 second_deadlock_stack=1
             suppressions=${{ github.workspace }}/test/tsan.supp
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/test/lsan.supp
-          UBSAN_OPTIONS: halt_on_error=1 print_stacktrace=1
+          UBSAN_OPTIONS: >-
+            halt_on_error=1 print_stacktrace=1
+            suppressions=${{ github.workspace }}/test/ubsan.supp
           PBEFS_TEST_LIGHT: 1
         run: >
           ctest --test-dir build -L PBeFS --output-on-failure
@@ -388,6 +462,8 @@ jobs:
   # whose link in Debug runs the runner out of memory
   coverage:
     name: Linux coverage
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -413,7 +489,7 @@ jobs:
           lcov --capture --directory build --output-file lcov.info \
                --ignore-errors mismatch,inconsistent,unused,negative
           lcov --extract lcov.info "$PWD/include/*" "$PWD/src/*" \
-               --output-file lcov.info --ignore-errors unused
+               --output-file lcov.info --ignore-errors unused,inconsistent
       - uses: coverallsapp/github-action@v2
         with:
           file: lcov.info
@@ -421,6 +497,8 @@ jobs:
 
   windows:
     name: Windows MSVC
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -456,6 +534,8 @@ jobs:
   # interface written here is kept as an artifact
   module-interface:
     name: Linux module interface
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -487,6 +567,8 @@ jobs:
   # no test of the module; GCC 15, which the runners lack, from its image
   module-cmake:
     name: ${{ matrix.name }} module
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     strategy:
@@ -552,6 +634,8 @@ jobs:
   # the costs checked against each other, and the tables written
   sota:
     name: Linux state of the art (dry run)
+    needs: fresh
+    if: needs.fresh.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     steps:

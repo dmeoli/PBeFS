@@ -162,6 +162,15 @@ class MPLP {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -169,11 +178,13 @@ class MPLP {
  {
   const unsigned p = f_options.threads;
   Stopwatch clock;
-  Shared sh;
+  Shared sh( f_options.expected_nodes
+             ? NodeTable< MNode >::slots_for( f_options.expected_nodes )
+             : 1024 );
   std::vector< SearchStats > st( p );
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( i == 0 )
-    search( sh , st[ 0 ] );
+    search( sh , st[ 0 ] , clock );
    else
     evaluator( sh , st[ i ] );
    } );
@@ -199,7 +210,7 @@ class MPLP {
    }
   else
    if( sh.limit_hit )
-    sol.status = Status::node_limit;
+    sol.status = sh.limit_status;
   t.seconds = clock.seconds();
   return( sol );
   }
@@ -271,6 +282,8 @@ class MPLP {
  // the data shared by the workers
 
  struct Shared {
+  // the table built with that many slots
+  explicit Shared( std::size_t slots ) : table( slots ) {}
   Lock lock;                                    // protects all but nodes
   std::condition_variable work;                 // an edge queued, or done
   std::condition_variable changed;              // a cost changed, or done
@@ -283,7 +296,8 @@ class MPLP {
   std::uint64_t epoch = 0;                      // costs changed so far
   long solution = -1;                           // the path accepted
   bool done = false;                            // the search is over
-  bool limit_hit = false;                       // the node limit is hit
+  bool limit_hit = false;                       // a limit is hit
+  Status limit_status = Status::node_limit;     // which one
   MNode * root = nullptr;                       // the initial state
   std::size_t n_nodes = 0;                      // the nodes made
   // the nodes and the edges, made and read by the search alone, kept to
@@ -463,8 +477,11 @@ class MPLP {
    }
   }
 
- // the worker 0: the lazy weighted A*, repeated
- void search( Shared & sh , SearchStats & st ) const {
+ // the worker 0: the lazy weighted A*, repeated, the limits counted from
+ // clock
+ void search( Shared & sh , SearchStats & st ,
+              const Stopwatch & clock ) const {
+  detail::SearchBudget budget( f_options , f_stop , clock );
   const unsigned p = f_options.threads;
   const double w = f_options.weight;
   auto & table = sh.table;
@@ -513,8 +530,9 @@ class MPLP {
     x->expanded = true;
     if( ! x->edges ) {
      discover( sh , x , st );
-     if( f_options.node_limit && ( table.size() >= f_options.node_limit ) ) {
+     if( budget.exhausted( table.size() ) ) {
       guard.lock();
+      sh.limit_status = budget.status();
       sh.limit_hit = true;
       stop( sh );
       guard.unlock();
@@ -532,7 +550,8 @@ class MPLP {
      const Cost g = x->g + ( s == c_done ? e.cost.load(
                                             std::memory_order_relaxed )
                                          : e.low );
-     if( ( y->sid != sid ) || cheaper( g , y->g ) ) {
+     if( ( y->sid != sid ) ||
+         cheaper( g , y->g , f_options.cost_tolerance ) ) {
       y->sid = sid;
       y->g = g;
       y->parent = x;
@@ -571,6 +590,7 @@ class MPLP {
  const D & f_domain;                                   ///< the Domain
  MPLPOptions f_options;                                ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( MPLP ) )
 

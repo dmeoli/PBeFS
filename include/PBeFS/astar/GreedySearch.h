@@ -784,6 +784,15 @@ class GreedySearch {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -991,6 +1000,7 @@ class GreedySearch {
 
  SolutionT solve_eager( Observer & obs ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( *this );
@@ -1061,7 +1071,8 @@ class GreedySearch {
      r.open_e.push( Eager{ m , g } , r.hv.data() , g , k.preferred );
      continue;
      }
-    if( cheaper( g , m->g ) && ( m->h != infinite_cost< Cost >() ) &&
+    if( cheaper( g , m->g , f_options.cost_tolerance ) &&
+        ( m->h != infinite_cost< Cost >() ) &&
         ( m->closed ? f_options.reopen : f_options.improve_open ) ) {
      m->g = g;
      m->parent = n;
@@ -1078,8 +1089,8 @@ class GreedySearch {
    if( goal )
     break;
 
-   if( f_options.node_limit && ( r.pool.size() >= f_options.node_limit ) ) {
-    sol.status = Status::node_limit;
+   if( budget.exhausted( r.pool.size() ) ) {
+    sol.status = budget.status();
     break;
     }
    }
@@ -1093,6 +1104,7 @@ class GreedySearch {
 
  SolutionT solve_lazy( Observer & obs ) const {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   Run r( *this );
@@ -1114,14 +1126,15 @@ class GreedySearch {
    bool expand = false;
    if( fresh ) {
     const Cost h = cur.known ? cur.h
-                             : Cost( f_domain.heuristic( cur.state ) );
+                             : heuristic_or_dead( f_domain , cur.state );
     if( evaluate( r , n , h , hash , st ) && ! pruned( n->g , n->h ) )
      expand = true;
     else
      n->closed = true;                    // a dead end, or pruned by f
     }
    else
-    if( cheaper( cur.g , n->g ) && ( n->h != infinite_cost< Cost >() ) &&
+    if( cheaper( cur.g , n->g , f_options.cost_tolerance ) &&
+        ( n->h != infinite_cost< Cost >() ) &&
         f_options.reopen ) {
      n->g = cur.g;
      n->parent = cur.parent;
@@ -1160,8 +1173,8 @@ class GreedySearch {
                                 ! DeferredDomain< D > } );
      r.open_l.push( r.records.size() - 1 , r.hv.data() , g , k.preferred );
      }
-    if( f_options.node_limit && ( r.pool.size() >= f_options.node_limit ) ) {
-     sol.status = Status::node_limit;
+    if( budget.exhausted( r.pool.size() ) ) {
+     sol.status = budget.status();
      break;
      }
     }
@@ -1183,9 +1196,10 @@ class GreedySearch {
  void lazy_children( Run & r , const NodeT * n , SearchStats & st ) const {
   if constexpr( DeferredDomain< D > ) {
    r.kids.clear();
-   f_domain.for_each_successor_state( n->state , [ & ]( const State & t ,
-                                                        Cost c ) {
-    r.kids.push_back( Kid{ t , c , Cost( 0 ) , no_op , false } );
+   for_each_deferred_child( f_domain , n->state , n->op ,
+                            [ & ]( const State & t , Cost c ,
+                                   std::uint8_t op ) {
+    r.kids.push_back( Kid{ t , c , Cost( 0 ) , op , false } );
     } );
    st.generated += r.kids.size();
    arrange( r , n );
@@ -1203,6 +1217,7 @@ class GreedySearch {
  bool f_preferred = false;                           ///< the preferred
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
                                                      ///< successors matter
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( GreedySearch ) )
 

@@ -73,7 +73,8 @@ for rep in 1 2; do
   done
 done | xargs -P "$JOBS" -L 1 bash -c 'run "$0" "$1"'
 echo "rep,instance,heur,enc,compress,blank,reflect,algo,threads,status,"\
-"cost,expanded,reexpanded,generated,seconds" > "$OUT/search.csv"
+"cost,expanded,reexpanded,generated,seconds,dist,layout,sent,LB,CO" \
+  > "$OUT/search.csv"
 cat "$OUT"/runs/*.csv >> "$OUT/search.csv"
 
 # the 24-puzzle: IDA* with the tables 6-6-6-6, each instance of IDS24 (all
@@ -104,5 +105,6 @@ for i in $(seq 1 50); do echo "$i"; done |
     for (i = a; i <= b; ++i) ok[i] = 1 } } ok[$1]' |
   xargs -P "$JOBS" -I{} bash -c 'run24 {}'
 echo "instance,heur,enc,compress,blank,reflect,algo,threads,status,cost,"\
-"expanded,reexpanded,generated,seconds" > "$OUT/search24.csv"
+"expanded,reexpanded,generated,seconds,dist,layout,sent,LB,CO" \
+  > "$OUT/search24.csv"
 cat "$OUT"/runs24/*.csv >> "$OUT/search24.csv"

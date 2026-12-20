@@ -41,7 +41,12 @@
  * node generated with \f$ f < z \f$ was expanded, which is the condition
  * of the page "Parallel A*" for an optimal \f$ z \f$. One atomic step
  * per expansion, rather than one before and one after the pushes, halves
- * the contention on the line of \f$ m \f$, which all the workers share.
+ * the contention on the line of \f$ m \f$, which all the workers share;
+ * with pending_batch \f$ k > 1 \f$ a worker keeps back up to \f$ k \f$
+ * decrements of \f$ m \f$ and applies them before it reads \f$ m \f$ at
+ * line 8, so that \f$ m \f$ is never below the true count and the test
+ * stays exact [see PendingShare], while an expansion with one entry in
+ * \f$ F \f$ or none touches the line of \f$ m \f$ once in \f$ k \f$.
  * The order of the pops only changes how many nodes are expanded before
  * \f$ z \f$ is optimal, and how many are reopened. The weight, the
  * duplicate dropping and the anytime search change the test of line 12
@@ -118,9 +123,13 @@ namespace PBeFS_di_unipi_it
  * CLOSED is the ConcurrentClosed of SPAStar, the incumbent is atomic,
  * and the search ends when the atomic counter of the entries in OPEN or
  * being expanded falls to 0 [see the pseudocode above]. The stickiness of
- * the MultiQueue is 1, i.e., each operation draws its two queues, which
- * keeps the bound on the rank error above. A node may be expanded before
- * its g is optimal, and then reexpanded, as in SPAStar.
+ * the MultiQueue is ParallelParams::stickiness, by default 1, i.e., each
+ * operation draws its two queues, which keeps the bound on the rank error
+ * above; with a stickiness \f$ s > 1 \f$ a worker keeps its two queues
+ * for \f$ s \f$ operations, which saves cache misses and relaxes the
+ * order (Williams, Sanders and Dementiev measure a rank error about
+ * linear in \f$ s \f$). A node may be expanded before its g is optimal,
+ * and then reexpanded, as in SPAStar.
  *
  * \see A. Postnikova, N. Koval, G. Nadiradze, D. Alistarh, Multi-queues
  *      can be state-of-the-art priority schedulers, ACM SIGPLAN Symposium
@@ -146,7 +155,7 @@ class MQAStar {
  /// constructor, taking the Domain (which must outlive the MQAStar)
 
  explicit MQAStar( const D & domain , const ParallelOptions & options = {} )
-  : f_domain( domain ) , f_options( options ) , f_w( options ) {
+  : f_domain( domain ) , f_options( options ) , f_w( domain , options ) {
   f_options.normalize();
   }
 
@@ -157,6 +166,15 @@ class MQAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -164,7 +182,8 @@ class MQAStar {
  {
   const unsigned p = f_options.threads;
   Stopwatch clock;
-  Shared sh( f_domain , p , f_options.seed , clock );
+  Shared sh( f_domain , p , f_options.stickiness , f_options.seed ,
+             clock );
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i );
@@ -183,7 +202,7 @@ class MQAStar {
    };
   if( f_w.unit() )               // the weight 1 known at compile time
    run_workers( f_ex , p , [ & ]( unsigned i ) {
-    w[ i ]->run( UnitWeight< Cost >() );
+    w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) );
     } , stop );
   else
    run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } ,
@@ -196,6 +215,8 @@ class MQAStar {
   sol.improvements = std::move( sh.inc.payload().improvements );
   finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = sh.limit_status.load();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -237,9 +258,9 @@ class MQAStar {
  // the data shared by the workers
 
  struct Shared {
-  Shared( const D & d , unsigned p , std::uint64_t seed ,
+  Shared( const D & d , unsigned p , unsigned s , std::uint64_t seed ,
           const Stopwatch & c )
-   : open( p , seed ) , pending( 1 ) , closed( d ) , clock( c ) {}
+   : open( p , seed , s ) , pending( 1 ) , closed( d ) , clock( c ) {}
 
   Pool open;                                    // the OPEN list
   PendingCount pending;                         // in OPEN or expanded
@@ -250,6 +271,7 @@ class MQAStar {
                                                    infinite_cost< Cost >() };
   std::atomic< bool > done{ false };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   };
@@ -266,11 +288,12 @@ class MQAStar {
   template< class W >
   void run( const W & w ) {
    ADS::Backoff backoff;
+   auto m = f_sh.pending.share( f_a.f_options.pending_batch );
    std::vector< OpenEntry< NodeT > > fresh;
    while( ! f_sh.done.load( std::memory_order_acquire ) ) {
     const auto e = f_sh.open.pop( f_id );
     if( ! e ) {
-     if( f_sh.pending.none() ) {
+     if( m.settled() == 0 ) {
       f_sh.done.store( true , std::memory_order_release );
       break;
       }
@@ -282,8 +305,9 @@ class MQAStar {
     if( w.live( f_of( e->key ) , f_sh.inc.value() ) )
      expand( w , e->item , fresh );
     // the entries of F counted and the one popped dropped in one step,
-    // before the pushes, so that m never misses an entry [see line 13]
-    ( void ) f_sh.pending.replace( fresh.size() );
+    // before the pushes, so that m never misses an entry [see line 13];
+    // a net decrease may be kept back [see PendingShare]
+    ( void ) m.change( fresh.size() , 1 );
     auto entries = fresh | std::views::transform(
                             [ & ]( const OpenEntry< NodeT > & x ) {
                              return( typename Pool::entry_type{
@@ -332,9 +356,9 @@ class MQAStar {
    // places of CLOSED that their updates read prefetched, so that the
    // misses of all of them overlap
    f_succ.clear();
-   for_each_child( f_a.f_domain , s , h , op , [ & ]( const State & t ,
-                                                      Cost c , Cost ht ,
-                                                      std::uint8_t ot ) {
+   for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                   [ & ]( const State & t , Cost c , Cost ht ,
+                          std::uint8_t ot ) {
     ++f_st.generated;
     const Cost gt = g + c;
     if( w.prunes( gt , ht , f_sh.inc.value() ) )
@@ -349,8 +373,8 @@ class MQAStar {
                                         w ) )
      fresh.push_back( OpenEntry< NodeT >{ x , v.g } );
 
-   if( f_a.f_options.node_limit &&
-       ( f_local.stored() >= f_a.f_options.node_limit ) ) {
+   if( f_budget.exhausted( f_local.stored() ) ) {
+    f_sh.limit_status.store( f_budget.status() );
     f_sh.limit_hit.store( true );
     f_sh.done.store( true , std::memory_order_release );
     }
@@ -371,6 +395,8 @@ class MQAStar {
   typename Closed::Local f_local;               // the nodes it allocated
   std::vector< typename Closed::Successor > f_succ;  // of the expansion
   SearchStats f_st;                             // its counters
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_sh.clock };  // its limits
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -379,6 +405,7 @@ class MQAStar {
  ParallelOptions f_options;                            ///< the options
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( MQAStar ) )
 

@@ -122,12 +122,18 @@ concept MultiQueueValue = std::numeric_limits< V >::is_specialized &&
  * is relaxed: in the sequential model of Rihani et al. (no buffers, one
  * node per push) a pop takes a node whose rank among the open ones is less
  * than \f$ \frac{5}{6} \cdot 2 p \f$ in expectation, and the nodes of
- * equal key come out in no given order. The search ends when the atomic
- * counter of the nodes in the queue or held by a worker falls to 0 [see
- * the pseudocode above]. The values have to be arithmetic and atomic with
- * no lock [see MultiQueueValue], since the least key of each queue is read
- * with no lock, and the nodes default constructible, since the buffers of
- * the queues are arrays.
+ * equal key come out in no given order; with ParallelParams::stickiness
+ * \f$ s > 1 \f$ a worker keeps the two queues it drew for \f$ s \f$
+ * operations, which saves cache misses and relaxes the order further. The
+ * search ends when the atomic counter of the nodes in the queue or held by
+ * a worker falls to 0 [see the pseudocode above], whose decrements a
+ * worker may keep back up to ParallelParams::pending_batch of them [see
+ * PendingShare]; max_open of the statistics is then the most of the
+ * counter seen, at most \f$ p \f$ times that batch above the open nodes.
+ * The values have to be arithmetic and atomic with no lock [see
+ * MultiQueueValue], since the least key of each queue is read with no
+ * lock, and the nodes default constructible, since the buffers of the
+ * queues are arrays.
  * Observer is called at the evaluations, the branchings, the prunings and
  * the incumbents [see SearchObserver.h], with the index of the worker; the
  * queues are not seen. */
@@ -212,7 +218,7 @@ class MultiQueueBranchAndBound {
   obs.on_start( p );
   const Value start = f_options.incumbent ?
                       detail::bb_signed< P >( *f_options.incumbent ) : inf;
-  Shared sh( p , start , f_options.seed );
+  Shared sh( p , start , f_options.stickiness , f_options.seed );
   {
    std::size_t n = 0;
    for( auto & l : detail::bb_starts( f_p , std::move( seeds ) ) ) {
@@ -228,8 +234,10 @@ class MultiQueueBranchAndBound {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , clock );
-  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( i ); } ,
-               [ & ] { sh.done.store( true , std::memory_order_release ); } );
+  auto abort = detail::bb_catch_abort< Node >( [ & ] {
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( i ); } ,
+                [ & ] { sh.done.store( true , std::memory_order_release ); } );
+   } );
 
   // the nodes left open by a limit bound the optimum too
   SolutionT sol;
@@ -243,7 +251,7 @@ class MultiQueueBranchAndBound {
            BBLeafKind::open );
    } );
   detail::bb_finish< P >( sol , sh.inc , fr , sh.limit.load() ,
-                          sh.time.load() , f_options );
+                          sh.time.load() , f_options , std::move( abort ) );
   sol.stats.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -254,8 +262,8 @@ class MultiQueueBranchAndBound {
 
  struct Shared {
 
-  Shared( unsigned np , Value z , std::uint64_t seed )
-   : q( np , seed ) , inc( z ) {}
+  Shared( unsigned np , Value z , unsigned s , std::uint64_t seed )
+   : q( np , seed , s ) , inc( z ) {}
 
   Pool q;                                       // the open nodes
   BBIncumbent< Node , Value > inc;              // the incumbent
@@ -281,6 +289,8 @@ class MultiQueueBranchAndBound {
    auto w = detail::bb_worker( f_a.f_p , i );
    const auto & o = f_a.f_options;
    const Selection sel = o.selection;
+   auto m = f_sh.held.share( o.pending_batch );
+   const bool hand = o.threads > 1;          // the pushes are hand-offs
    ADS::Backoff backoff;
    std::optional< Item > dive;               // the node of the dive
    std::vector< Item > kids;                 // the children of a node
@@ -299,7 +309,7 @@ class MultiQueueBranchAndBound {
     else {
      auto e = f_sh.q.pop( i );
      if( ! e ) {
-      if( f_sh.held.none() ) {
+      if( m.settled() == 0 ) {
        f_sh.done.store( true , std::memory_order_release );
        break;
        }
@@ -311,7 +321,7 @@ class MultiQueueBranchAndBound {
       f_fr.add( std::move( e->item.node ) , e->item.bound , e->item.depth ,
                 BBLeafKind::pruned );
       ++f_st.pruned_extracted;
-      f_sh.held.drop();
+      ( void ) m.change( 0 , 1 );
       continue;
       }
      it.emplace( Item{ std::move( e->item.node ) , e->item.bound ,
@@ -340,16 +350,19 @@ class MultiQueueBranchAndBound {
     for( std::size_t j = 0 ; j < kids.size() ; ++j )
      if( j == k )
       dive.emplace( std::move( kids[ j ] ) );
-     else
+     else {
+      if( hand )                       // any worker may pop it
+       detail::bb_share( w , std::as_const( kids[ j ].node ) );
       out.push_back( typename Pool::entry_type{
        detail::bb_key( f_a.f_p , kids[ j ].node , kids[ j ].bound ,
                        kids[ j ].depth , sel ) ,
        Held{ std::move( kids[ j ].node ) , kids[ j ].bound ,
              kids[ j ].depth } } );
+      }
     // the children counted and the node processed dropped in one step,
-    // before the pushes, so that held never misses a node [see line 16]
-    f_st.max_open = std::max( f_st.max_open ,
-                              f_sh.held.replace( kids.size() ) );
+    // before the pushes, so that held never misses a node [see line 16];
+    // a net decrease may be kept back [see PendingShare]
+    f_st.max_open = std::max( f_st.max_open , m.change( kids.size() , 1 ) );
     f_sh.q.push_all( i , out.begin() , out.end() );
     }
    if( dive )                          // stopped by a limit of another

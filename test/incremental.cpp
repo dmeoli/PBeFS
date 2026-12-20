@@ -471,13 +471,13 @@ struct ModRecorder {
  using S = std::uint32_t;
  std::vector< std::string > seen;
  void on( const EdgeCostRaised< S , int > & e ) {
-  seen.push_back( "up " + std::to_string( e.u ) + ">" + std::to_string( e.v )
-                  + " " + std::to_string( e.from ) + ":" +
-                  std::to_string( e.to ) );
+  seen.push_back( "up " + std::to_string( e.h.u ) + ">" +
+                  std::to_string( e.h.v ) + " " + std::to_string( e.from ) +
+                  ":" + std::to_string( e.to ) );
   }
  void on( const EdgeCostLowered< S , int > & e ) {
-  seen.push_back( "down " + std::to_string( e.u ) + ">" +
-                  std::to_string( e.v ) + " " + std::to_string( e.from ) +
+  seen.push_back( "down " + std::to_string( e.h.u ) + ">" +
+                  std::to_string( e.h.v ) + " " + std::to_string( e.from ) +
                   ":" + std::to_string( e.to ) );
   }
  void on( const StateBlocked< S > & e ) {
@@ -843,11 +843,11 @@ static std::string event_text( const GraphEvent & x )
   using S = std::uint32_t;
   const auto n = []( auto v ) { return( std::to_string( v ) ); };
   if constexpr( std::is_same_v< E , EdgeCostRaised< S , int > > )
-   return( "up " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
+   return( "up " + n( e.h.u ) + ">" + n( e.h.v ) + " " + n( e.from ) + ":" +
            n( e.to ) );
   else if constexpr( std::is_same_v< E , EdgeCostLowered< S , int > > )
-   return( "down " + n( e.u ) + ">" + n( e.v ) + " " + n( e.from ) + ":" +
-           n( e.to ) );
+   return( "down " + n( e.h.u ) + ">" + n( e.h.v ) + " " + n( e.from ) +
+           ":" + n( e.to ) );
   else if constexpr( std::is_same_v< E , StateBlocked< S > > )
    return( "block " + n( e.s ) );
   else if constexpr( std::is_same_v< E , StateFreed< S > > )
@@ -925,8 +925,8 @@ static std::vector< std::string > reference_net(
   parts |= 1u << p;
   Net n{ p , 0 , 0 , 0 , 0 };
   std::visit( [ & ]< class E >( const E & y ) {
-   if constexpr( requires { y.u; } )
-    n = Net{ 0 , y.u , y.v , y.from , y.to };
+   if constexpr( requires { y.h.u; } )
+    n = Net{ 0 , y.h.u , y.h.v , y.from , y.to };
    else if constexpr( requires { y.s; } )
     n = Net{ 1 , y.s , y.s , std::is_same_v< E , StateBlocked< S > > ? 0 : 1 ,
              std::is_same_v< E , StateBlocked< S > > ? 1 : 0 };
@@ -1119,7 +1119,8 @@ static void check_unbatched_hd( Executor & ex , const std::string & rt )
 // one worker the expansions of LPA* within a tenth; the episode of the
 // count to infinity of the design, which ends; HD-D* Lite with a robot
 // that walks, and the restarts when a repair goes over its budget; both
-// attached to a grid whose cells change one at a time
+// attached to a grid whose cells change one at a time; the restarts with
+// the ties of A* against A*, the policy of before and the stop in phase 1
 
 template< class Executor >
 void test_hdlpa( const std::string & )
@@ -1454,6 +1455,141 @@ void test_hdlpa( const std::string & )
    }
   check( bad == 0 , "HD-D* Lite attached, the robot moved by TargetMoved, "
          + std::to_string( steps ) + " steps against A*, p 3" + rt );
+  }
+
+ // the order of the overconsistent states and the policy: with
+ // Ties::deep a restart of one worker expands at most the states of A*
+ // (its ties toward the larger g), fewer than with Ties::lpa on the
+ // gridworlds with blocked cells, and every episode has the cost of A*
+ // with the invariants audited, with the default policy on 3 workers
+ // (Ties::lpa, Predictor::uniform, beta 2, no prediction) and with the
+ // predictor by bucket, beta 1 and the stop in phase 1 (kappa) on 3
+ // workers with Ties::lpa, whose stops are restarts; the rule of that stop
+ // is checked on given counts
+ {
+  std::uint64_t ax = 0 , dx = 0 , bx = 0 , lx = 0 , aborts = 0 ,
+                restarts = 0;
+  int bad = 0;
+  for( int world = 0 ; world < 4 ; ++world )
+   for( int v = 0 ; v < 4 ; ++v ) {
+    std::mt19937_64 rng( 700 + std::uint64_t( world ) );
+    auto g = G::gridworld( 41 , world % 2 ? 0.25 : 0 , rng );
+    const StateHashDistribution< G > dist( g , 5 );
+    HDLPAOptions o;
+    o.audit = true;
+    o.threads = v < 2 ? 1 : 3;
+    o.ties = v == 1 ? IncrementalOptions::Ties::lpa
+                    : IncrementalOptions::Ties::deep;
+    if( v < 2 )
+     o.policy = P::restart;
+    if( v == 2 ) {
+     o.ties = IncrementalOptions::Ties::lpa;
+     o.predictor = IncrementalOptions::Predictor::uniform;
+     o.beta = 2;
+     o.gamma = HUGE_VAL;
+     }
+    if( v == 3 ) {
+     o.ties = IncrementalOptions::Ties::lpa;
+     o.predictor = IncrementalOptions::Predictor::bucket;
+     o.beta = 1;
+     o.kappa = 0.5;
+     }
+    HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
+    Executor ex( o.threads );
+    h.set_executor( ex );
+    EventLog< G > log( g );
+    for( int e = 0 ; e <= 15 ; ++e ) {
+     if( e > 0 ) {
+      g.perturb( 0.03 , world % 2 ? 6 : 0 , rng );
+      h.take_events( log );
+      }
+     const auto x = h.solve();
+     bad += ! same_as_astar( g , x );
+     if( v == 0 ) {
+      ax += astar( g ).stats.expanded;
+      dx += x.stats.expanded;
+      if( world % 2 )
+       bx += x.stats.expanded;
+      }
+     if( ( v == 1 ) && ( world % 2 ) )
+      lx += x.stats.expanded;
+     aborts += x.stats.aborts;
+     restarts += x.stats.restarts;
+     bad += x.stats.aborts > x.stats.restarts;
+     }
+    }
+  check( bad == 0 , "HD-LPA* the ties and the policies, 256 episodes "
+                    "against A*" + rt );
+  check( ( 100 * dx <= 105 * ax ) && ( bx < lx ) , "HD-LPA* deep ties: "
+         "restarts of " + std::to_string( dx ) + " expansions, A* " +
+         std::to_string( ax ) + ", blocked cells " + std::to_string( bx ) +
+         ", with the ties of LPA* " + std::to_string( lx ) + rt );
+  IncrementalOptions io;
+  io.kappa = 0.5;
+  detail::incremental_reopt r( io );
+  ADS::ReoptStats st;
+  st.lastScratch = 100;
+  r.predicted = 40;
+  const bool early = ! r.abandon_early( st , 50 , 20 ) &&
+                     r.abandon_early( st , 60 , 41 ) &&
+                     ! r.abandon_early( st , 30 , 25 );
+  r.predicted = 0;
+  check( early && ! r.abandon_early( st , 60 , 41 ) && ( restarts >= aborts ) ,
+         "HD-LPA* stops in phase 1 over kappa times the prediction and a "
+         "restart, " + std::to_string( aborts ) + " of " +
+         std::to_string( restarts ) + " restarts" + rt );
+  }
+
+ // a goal that loses its only parent on 2 workers: s0 -> a -> b -> t (1
+ // each) and s0 -> x_i (5) with chains of 20 arcs of cost 1 from each x_i,
+ // h 0; raising s0 -> a to 2 raises b and t in phase 1, b frozen, so that
+ // B is infinite until phase 2, and the x_i, not eligible with the B of
+ // the start of phase 1, wait for phase 2, where the cost 4 leaves them in
+ // U (a worker may still expand some while B is infinite), with both ties
+ {
+  std::uint64_t worst = 0 , lpa = 0;
+  int bad = 0;
+  for( int k = 0 ; k < 20 ; ++k )
+   for( const bool deep : { true , false } ) {
+    const int fan = 30 , len = 20;
+    G g( std::size_t( 4 + fan * len ) , 0 );
+    const auto e = g.add_edge( 0 , 1 , 1 );
+    g.add_edge( 1 , 2 , 1 );
+    g.add_edge( 2 , 3 , 1 );
+    for( int i = 0 ; i < fan ; ++i ) {
+     const auto x = G::state_type( 4 + i * len );
+     g.add_edge( 0 , x , 5 );
+     for( int j = 1 ; j < len ; ++j )
+      g.add_edge( x + G::state_type( j - 1 ) , x + G::state_type( j ) , 1 );
+     }
+    g.set_goal( 3 , true );
+    EventLog< G > log( g );
+    std::vector< unsigned > own( g.size() );
+    for( std::size_t v = 0 ; v < own.size() ; ++v )
+     own[ v ] = unsigned( ( v + std::size_t( k ) ) % 2 );
+    const TableDistribution< G > dist{ own };
+    HDLPAOptions o;
+    o.threads = 2;
+    o.audit = true;
+    o.policy = P::repair;
+    o.ties = deep ? IncrementalOptions::Ties::deep
+                  : IncrementalOptions::Ties::lpa;
+    HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
+    h.set_executor( ex2 );
+    bad += h.solve().cost != 3;
+    g.set_cost( e , 2 );
+    h.take_events( log );
+    const auto x = h.solve();
+    bad += ! same_as_astar( g , x );
+    if( deep )
+     worst = std::max( worst , x.stats.expanded );
+    else
+     lpa = std::max( lpa , x.stats.expanded );
+    }
+  check( ( bad == 0 ) && ( 4 * std::max( worst , lpa ) < 30 * 20 ) ,
+         "HD-LPA* a goal raised with its parent frozen: at most " +
+         std::to_string( worst ) + " expansions in 20 repairs with the deep "
+         "ties, " + std::to_string( lpa ) + " with those of LPA*, p 2" + rt );
   }
 
  // the 8-puzzle: a search from scratch, then one with no change

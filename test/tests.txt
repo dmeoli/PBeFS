@@ -17,14 +17,27 @@
 astar               -         both OPEN lists on the 8-puzzle and the 15-puzzle
 layout              -         compact and wide nodes and CLOSED, same counts
 models              -         the example domains and problems are models
-open                -         both OPEN lists against an ordered set
+headroom            -         bytes of nodes, CLOSED, OPEN; growth of CLOSED
+headroom-limit      -         CLOSED of 0.7 2^27 + 1 nodes in 1 GiB, ulimit -v
+closed-sizing       -         CLOSED for n nodes; expected_nodes, same counts
+node-memory         -         nodes of 16 bytes, narrow costs, key recomputed
+open                -         the OPEN lists, rounded keys too, against a set
 grid                -         random grids with 4 and 8 moves, against Dijkstra
 idastar             -         IDA* against A* and the exact distances
 bfs                 -         breadth-first search and cost-bounded DFS
 factory             -         parameters and searches chosen by name
 batch               -         the batch weighted A*, heuristic in batches
+exhaustive          -         canonical parent, tolerance, budget, dominance
+search-reuse        -         AStar and BatchAStar on kept structures
+astar-scheme        -         the searches by name and their features
+bound-prove         -         a known path cost U proven optimal or improved
+exact-cheap         -         the lazy A* skips the cheap values marked exact
+portfolio           -         a greedy search, then A* proving its path optimal
+time-limit          -         the time limit and the stop flag of every search
+batch-children      -         A* and HDA* with the new successors in batches
 ddd                 -         A* with delayed duplicate detection on the disk
 idd                 -         A* with immediate duplicate detection on the disk
+pruning-search      -         a successor pruning, A*, IDA*, HDA*, switch-off
 bidir               -         the bidirectional searches, in memory
 tiles24             -         the 24-puzzle, sequential and parallel
 graph               -         the map of Romania of Russell and Norvig
@@ -39,6 +52,12 @@ domains             -         the example domains: states, heuristics, answers
 pdb                 -         the pattern databases, their encodings and files
 pdb-search          -         A*, HDA* and SPA* with the pattern databases
 pdb-failure         -         tables whose allocation fails: std::bad_alloc
+cost-partition      -         saturated and general cost partitionings, stores
+cartesian           -         Cartesian abstractions by CEGAR, dead-end store
+random-walk         -         random walks from a state, for the samples
+patterns            -         the interesting patterns of factored tasks
+diverse-orders      -         diverse orders by hill climbing on the samples
+cp-store            -         shared tables of the store, values with a bound
 permutation         -         the lex, tree and Myrvold-Ruskey rankings
 abstraction         -         the tables of abstract spaces, files and cache
 pancake             -         the pancakes, burned too, gaps and tables
@@ -46,6 +65,7 @@ topspin             -         TopSpin, its breakpoints and tables
 rubik               -         Rubik's cube, the tree of Korf, small tables
 rubik-pdb           -         the tables of Korf (1997) and their means
 compressed-pdb      -         tables modulo 3 and compressed, same counts
+rubik-symmetry      -         the tables of the cube at the conjugates
 hanoi               -         the Towers of Hanoi, the instances, the tables
 dimacs              -         the road graphs of DIMACS, A* on the sample
 
@@ -67,6 +87,7 @@ realtime            -         LRTA* and LSS-LRTA* converge to an optimal path
 hpa                 -         HPA* against A* on random grids
 pgbfs-rounds        -         parallel GBFS in rounds: the BTS, OBAT's bounds
 planning            -         the SAS+ tasks of IPC, their heuristics, A*
+planning-blocks     -         canonical states of blocks of objects, exact
 manual              -         the examples of use of the manual
 
 # the multi-objective searches
@@ -84,12 +105,17 @@ bb-farm-thread      -         the master-worker farm, 1 to 8 workers
 bb-scheme           -         the searches chosen by the name of their scheme
 bb-cutoff           -         the incumbent given to the workers by cutoff
 bb-values           -         integer and exact rational values, every scheme
+bb-dominance        -         the dominated nodes discarded, the knapsack node
 bb-skel-thread      -         the four skeletons, by nodes and by paths
 bb-ivm-thread       -         the work stealing of intervals of leaves
 bb-throw-thread     -         an evaluator that throws, every scheme and search
+bb-abort-thread     -         a failed evaluation stops every scheme and search
+bb-executor-thread  -         one Executor lent to races and incremental B&Bs
+bb-grain-thread     -         the grain of the tasks of the skeletons adapts
 bb-modes            -         the modes decide and enumerate, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
+bb-share            -         the hand-offs given to share() of the evaluator
 bb-affinity-thread  -         the affinity, locality and feeds, 1 to 16 workers
 bb-checkpoint       -         a search in segments, and resumed from a file
 bb-domains          -         cliques, subgraphs, QAPLIB, Taillard and UTS
@@ -104,6 +130,9 @@ bb-split-openmp     openmp    the SelfSplit on OpenMP
 bb-skel-openmp      openmp    the skeletons on OpenMP
 bb-ivm-openmp       openmp    the work stealing of intervals on OpenMP
 bb-throw-openmp     openmp    an evaluator that throws on OpenMP
+bb-abort-openmp     openmp    a failed evaluation stops them on OpenMP
+bb-executor-openmp  openmp    one Executor lent to races and more on OpenMP
+bb-grain-openmp     openmp    the grain of the tasks adapts on OpenMP
 bb-farm-openmp      openmp    the master-worker farm on OpenMP
 bb-affinity-openmp  openmp    the affinity, locality and feeds on OpenMP
 bb-inc-openmp       openmp    the incremental B&B on OpenMP
@@ -116,6 +145,9 @@ bb-split-fastflow   fastflow  the SelfSplit on FastFlow
 bb-skel-fastflow    fastflow  the skeletons on FastFlow
 bb-ivm-fastflow     fastflow  the work stealing of intervals on FastFlow
 bb-throw-fastflow   fastflow  an evaluator that throws on FastFlow
+bb-abort-fastflow   fastflow  a failed evaluation stops them on FastFlow
+bb-executor-fastflow fastflow one Executor lent to races and more on FastFlow
+bb-grain-fastflow   fastflow  the grain of the tasks adapts on FastFlow
 bb-affinity-fastflow fastflow the affinity, locality and feeds on FastFlow
 bb-inc-fastflow     fastflow  the incremental B&B on FastFlow
 
@@ -217,3 +249,5 @@ bb-mpi              mpi       the B&B over MPI on the 0-1 knapsack
 pida-mpi            mpi       parallel IDA* over MPI, every frontier rule
 bb-hub-mpi          mpi       the master, hubs and workers over MPI
 bb-throw-mpi        mpi       an evaluator that throws over MPI, both searches
+bb-share-mpi        mpi       share() of the evaluator never called over MPI
+bb-abort-mpi        mpi       a failed evaluation stops both searches over MPI

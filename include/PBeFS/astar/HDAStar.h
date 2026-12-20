@@ -89,6 +89,42 @@
  * 20, so that it ends with an optimal \f$ z \f$ after recording the
  * incumbents found on the way.
  *
+ * With SearchOptions::tie_gap_abs, tie_gap_rel or upper_bound off their
+ * defaults the termination is exhaustive, as in AStar [see TieGapLimit]:
+ * with \f$ L = \min\{ U , z \} + \epsilon \f$, computed again by each
+ * worker from the value of \f$ z \f$ it reads, lines 6, 12 and 20 test
+ * \f$ f \leq L \f$ instead of \f$ f < z \f$, a goal selected at line 8
+ * lowers \f$ z \f$ (among the goals of the same g, the one of the smaller
+ * order on an OrderedDomain) and is not expanded, and the search returns
+ * the best goal if it is cheaper than U, ending otherwise with
+ * Status::bound_held. Since L only decreases, a worker that reads an old
+ * \f$ z \f$ keeps or expands more nodes, never fewer, and when the mailbox
+ * detects the end no node of \f$ f \leq L \f$, L being taken at the end,
+ * is in OPEN of a worker or in transit. A BudgetDomain gets the budget
+ * \f$ L - g( u ) \f$ of the L of the worker, infinite unless the search is
+ * exhaustive. With SearchOptions::goal_at_generation the exhaustive search
+ * also lowers \f$ z \f$ at line 12, by a compare and swap that never
+ * raises it, when the successor v is a goal of \f$ h( v ) = 0 \f$ not
+ * pruned (on a DeferredDomain at line 26, by the owner, which has
+ * \f$ h( v ) \f$), so that L and the budgets of all the workers tighten
+ * before the goal is selected; a goal is recorded when it is selected, as
+ * without the option, and the one of the final \f$ z \f$ is selected,
+ * since its \f$ f = z \f$ is not above L at any time. A goal selected is
+ * then compared with the g of the goal recorded before, kept apart from
+ * \f$ z \f$ under the lock of the goal.
+ *
+ * With SearchOptions::bound_mode set to BoundMode::prove and a finite
+ * upper bound U [see AStar], the incumbent starts at U', the least cost
+ * cut [see TieGapLimit::cuts()], so that lines 6, 12 and 20 prune every
+ * node of \f$ f \geq U' \f$ (on a DeferredDomain, the successors of
+ * \f$ g \geq U' \f$ before their owner computes their heuristic), a
+ * BudgetDomain gets the budget \f$ L - g( u ) \f$ of
+ * \f$ L = \min\{ U , z \} \f$, and the search ends
+ * with Status::bound_optimal, no path and the cost U if no goal cheaper
+ * than U is selected; the weight must be 1. Whatever the order of the
+ * expansions, the outcome (an optimal path cheaper than U, or U proven
+ * optimal) is the same at every run.
+ *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
  *         Università di Pisa \n
@@ -117,6 +153,8 @@
 
 #include <optional>
 
+#include <stdexcept>
+
 #include <string>
 
 #include <thread>
@@ -132,6 +170,8 @@
 #include "PBeFS/core/Incumbent.h"
 
 #include "PBeFS/core/SearchUtils.h"
+
+#include "ADS/concurrent/EventCount.h"
 
 #include "ADS/parallel/Channels.h"
 
@@ -182,6 +222,11 @@ struct HDAOptions : public ParallelOptions {
  /// plus outsource, which expands it at once; 0 for none
  double outsource = 0;
 
+ /// true for a worker with nothing to expand, once its backoff has stopped
+ /// spinning, to sleep until a batch is pushed to it or the search ends;
+ /// false to yield the processor at each turn instead
+ bool idle_sleep = false;
+
  HDAOptions( void ) = default;
 
  /// the options of the parallel searches, with no synchronous send and no
@@ -221,6 +266,43 @@ struct LockedChannelsOf {
 //! [more-parallel-schemes-sig-locked-channels]
 
 /*--------------------------------------------------------------------------*/
+/*------------------------------- FUNCTIONS --------------------------------*/
+/*--------------------------------------------------------------------------*/
+namespace detail {
+
+ /// the Solution sol of an exhaustive search [see TieGapLimit], from its
+ /// best goal, if any: the path to it if it is cheaper than the upper
+ /// bound of lim, Status::bound_held with the lower bound proven otherwise
+ /// if that is finite, Status::node_limit if limit_hit; path( goal ) gives
+ /// the path
+ template< class S , class NodeT , class Cost , class D , class Path >
+ void finish_exhaustive( S & sol , const NodeT * goal , bool limit_hit ,
+                         TieGapLimit< Cost > lim , const D & d ,
+                         Path && path ) {
+  if( limit_hit ) {
+   sol.status = Status::node_limit;
+   return;
+   }
+  if( goal )
+   lim.set_incumbent( Cost( goal->g ) );
+  if( goal && ( ( ! lim.bounded() ) ||
+                cheaper( double( goal->g ) , lim.upper_bound() ,
+                         lim.tolerance() ) ) ) {
+   sol.status = Status::solved;
+   sol.bound = Cost( goal->g );
+   sol.path = path( goal );
+   sol.cost = std::min( Cost( goal->g ) , Cost( path_cost( d , sol.path ) ) );
+   }
+  else
+   if( lim.bounded() ) {
+    sol.status = Status::bound_held;
+    sol.bound = goal ? Cost( goal->g ) : lim.limit_cost();
+    }
+  }
+
+ }  // end( namespace detail )
+
+/*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS HDAStar ------------------------------*/
 /*--------------------------------------------------------------------------*/
 /// Hash Distributed A* on a shared-memory machine
@@ -240,11 +322,19 @@ struct LockedChannelsOf {
  * The node of a state belongs to its owner, which is the only worker that
  * writes it. The nodes are those of the entries of Open, by default those
  * of AStar: on a ReversibleDomain a CompactNode, whose message carries the
- * operator and not the parent, 24 bytes instead of 40 on the 15-puzzle,
+ * operator and not the parent, 16 bytes instead of 40 on the 15-puzzle,
  * the path being rebuilt from the goal backward by looking up each state
  * in CLOSED of the workers after all of them have finished [see
  * trace_back()]; otherwise a Node, whose parent pointers cross the workers
- * and are followed only then. CLOSED has the places S [see ClosedSlots].
+ * and are followed only then. The messages store g and h as the nodes do
+ * [see stored_cost_t]. A distribution whose owners follow the moves [see
+ * IncrementalDistribution] gives the owners of the successors from the key
+ * of the state expanded, which a node of search_node_t< D > does not
+ * keep: it is computed from the state at each expansion, and the
+ * successors get theirs from it, so that neither the node nor the message
+ * carries it; with the nodes of search_node_t< D , NodeKey::stored > both
+ * carry it (24 bytes each on the 15-puzzle), with the same owners and
+ * counts. CLOSED has the places S [see ClosedSlots].
  * The successors that a worker keeps are inserted after it has generated
  * them all, their slots prefetched as those of the nodes received.
  *
@@ -269,16 +359,35 @@ struct LockedChannelsOf {
  * until it runs and publishes its f again: one without a core (more
  * workers than cores) does not gather in its inbox the best nodes of the
  * others, which would then advance by one generation at each turn of the
- * scheduler while the workers that run expand above the optimum.
+ * scheduler while the workers that run expand above the optimum. On a
+ * DeferredDomain the successors travel with h = 0, and their owner
+ * computes h only for the states not yet in its CLOSED list, once each
+ * (the counter evaluated, summed over the workers), as AStar does; a dead
+ * end [see DeadEndDomain] is stored closed by its owner, and counted in
+ * generated and sent, since only the owner proves it. With
+ * SearchOptions::lazy_heuristic, the successors travel with f of the
+ * parent less their g, and the owner stores them with the larger of that
+ * and of the cheap heuristic [see CheapHeuristicDomain], computing h when
+ * it selects the state, as AStar does, unless the Domain marks the cheap
+ * value exact [see ExactCheapHeuristicDomain]. With
+ * SearchOptions::batch_heuristic, on a BatchHeuristicDomain and without
+ * the lazy A*, the heuristic comes from heuristic_batch(): on a
+ * DeferredDomain the owner evaluates in one call the new states of each
+ * inbox and of the successors that it keeps from one expansion, those not
+ * in its CLOSED list and not pruned by their g, each once (the counter
+ * evaluated adds the states of the batches to the root, evaluated alone);
+ * on another Domain the worker that expands evaluates in one call the
+ * successors not pruned by their g alone, each once, before it sends
+ * them, and a dead end of the batch is generated but not sent. With one worker the search and its counters are
+ * those without the option when the batch gives the values of the
+ * heuristic; with more, a state evaluated may be pruned at its insertion
+ * by an incumbent lowered meanwhile.
  * Observer is called at the events of the search [see SearchObserver.h],
  * with a message for each node sent. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
           ADS::WorkerExecutor Executor = ADS::ThreadPool ,
-          class Open = std::conditional_t<
-           std::is_integral_v< cost_t< D > > ,
-           BucketOpenList< search_node_t< D > > ,
-           HeapOpenList< search_node_t< D > > > ,
+          class Open = search_open_t< D > ,
           class ChannelsOf = ADS::ChannelsOf< Executor > ,
           ClosedSlots S = ClosedSlots::index ,
           class Observer = NullObserver >
@@ -299,23 +408,30 @@ class HDAStar {
  static_assert( ParentNode< NodeT > || ReversibleDomain< D > ,
                 "HDAStar: nodes without the parent need a ReversibleDomain" );
 
+ /// the type in which the nodes and the messages store g and h [see
+ /// stored_cost_t]
+ using SCost = decltype( NodeT::g );
+
+ /// the key of a state in a message, if the nodes store it [see NodeKey]
+ using MsgKey = KeyOf< KeyedNode< NodeT > >;
+
  /// a node traveling to its owner, with the pointer to its parent
  struct WideMsg {
   State s;
-  Cost g;
-  Cost h;
+  SCost g;
+  SCost h;
   NodeT * parent;
   [[no_unique_address]] OperatorOf< D > o;        // the operator of s
-  std::uint32_t key;                               // the key of s
+  [[no_unique_address]] MsgKey key;                // the key of s
   bool lent = false;            // s is lent, parent being its own node
   };
 
  /// a node traveling to its owner, its parent given by its operator
  struct CompactMsg {
   State s;
-  Cost g;
-  Cost h;
-  std::uint32_t key;                               // the key of s
+  SCost g;
+  SCost h;
+  [[no_unique_address]] MsgKey key;                // the key of s
   [[no_unique_address]] OperatorOf< D > o;        // the operator of s
   bool lent = false;                               // s is lent
   };
@@ -328,13 +444,21 @@ class HDAStar {
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
  /// constructor, taking the Domain and the distribution (which must
- /// outlive the HDAStar)
+ /// outlive the HDAStar); throws std::invalid_argument if the options ask
+ /// for the exhaustive termination or BoundMode::prove with a weight other
+ /// than 1 [see TieGapLimit]
 
  HDAStar( const D & domain , const Dist & dist ,
           const HDAOptions & options = {} )
   : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
-    f_w( options ) {
+    f_w( domain , options ) , f_lim( options , "HDAStar" ) {
   f_options.normalize();
+  if( f_lim.on() && ! f_w.unit() )
+   throw( std::invalid_argument( "HDAStar: the exhaustive search takes "
+                                 "the weight 1" ) );
+  if( ( options.bound_mode == BoundMode::prove ) && ! f_w.unit() )
+   throw( std::invalid_argument( "HDAStar: the prove mode takes the "
+                                 "weight 1" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
@@ -349,6 +473,15 @@ class HDAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -359,13 +492,19 @@ class HDAStar {
   Observer & obs = f_obs.get( "HDAStar" );
   obs.on_start( p );
   Shared sh( p , f_options.sync_send ? 1 : f_options.batch , clock );
+  if( f_lim.proving() )               // BoundMode::prove: z starts at U'
+   sh.inc.reset( f_lim.cut_cost() );
 
   // the root, which its owner inserts before the first expansion
   const State s0 = f_domain.initial_state();
-  sh.root.emplace( msg( s0 , Cost( 0 ) , Cost( f_domain.heuristic( s0 ) ) ,
-                        nullptr , no_op ,
-                        distribution_key< D >( f_dist , s0 ) ) );
-  sh.h0 = sh.root->h;
+  const Cost h0 = Cost( f_domain.heuristic( s0 ) );
+  if( h0 == infinite_cost< Cost >() )
+   sh.h0 = h0;                    // a dead end, not inserted
+  else {
+   sh.root.emplace( msg( s0 , Cost( 0 ) , h0 , nullptr , no_op ,
+                         distribution_key< D >( f_dist , s0 ) ) );
+   sh.h0 = sh.root->h;
+   }
   sh.root_owner = f_dist.owner( s0 , p );
 
   std::vector< std::unique_ptr< Worker > > w( p );
@@ -377,7 +516,7 @@ class HDAStar {
   const auto stop = [ & ] { sh.mail.stop(); };
   if( f_w.unit() )
    run_turns( f_ex , p , [ & ]( unsigned i ) {
-    return( w[ i ]->turn( UnitWeight< Cost >() ) );
+    return( w[ i ]->turn( UnitWeight< Cost >( f_w.tolerance() ) ) );
     } , stop );
   else
    run_turns( f_ex , p , [ & ]( unsigned i ) {
@@ -388,11 +527,16 @@ class HDAStar {
   SearchStats & st = sol.stats;
   for( auto & x : w ) {
    st.add_worker( x->f_st , x->f_pool.size() );
+   st.evaluated += x->f_st.evaluated;
+   st.goals_generated += x->f_st.goals_generated;
+   st.sleeps += x->f_st.sleeps;
    st.sent += x->f_st.sent;
    st.messages += sh.mail.batches( x->f_id );
-   st.bytes += x->f_pool.bytes() + x->f_table.bytes() +
-               x->f_open_peak * open_entry_bytes< Open >();
+   st.bytes_nodes += x->f_pool.bytes();
+   st.bytes_closed += x->f_table.bytes();
+   st.bytes_open += x->f_open_peak * open_entry_bytes< Open >();
    }
+  st.bytes = st.bytes_nodes + st.bytes_closed + st.bytes_open;
   st.sent_bytes = st.sent * sizeof( Msg );
   sol.improvements = std::move( sh.inc.payload().improvements );
   // the node of least g of a state in CLOSED of the workers, once they
@@ -407,10 +551,21 @@ class HDAStar {
       best = n;
    return( best );
    };
-  finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
-                   f_w , f_domain , [ & ]( const NodeT * goal ) {
-                    return( path_to( f_domain , goal , find ) );
-                    } );
+  const auto path = [ & ]( const NodeT * goal ) {
+   return( path_to( f_domain , goal , find ) );
+   };
+  if( f_lim.on() )
+   detail::finish_exhaustive( sol , sh.inc.payload().goal ,
+                              sh.limit_hit.load() , f_lim , f_domain , path );
+  else
+   finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() ,
+                    sh.h0 , f_w , f_domain , path );
+  if( sol.status == Status::node_limit )   // or the time, or the flag
+   sol.status = sh.limit_status.load();
+  if( f_lim.proving() && ( sol.status == Status::unsolvable ) ) {
+   sol.status = Status::bound_optimal;
+   sol.cost = sol.bound = f_lim.bound_cost();
+   }
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
@@ -425,16 +580,25 @@ class HDAStar {
 
  static Msg msg( const State & s , Cost g , Cost h , NodeT * parent ,
                  std::uint8_t op , std::uint32_t key , bool lent = false ) {
+  const SCost gs = store_cost< SCost >( g ) , hs = store_cost< SCost >( h );
   if constexpr( ParentNode< NodeT > )
-   return( Msg{ s , g , h , parent , op , key , lent } );
+   return( Msg{ s , gs , hs , parent , op , key , lent } );
   else {
    static_cast< void >( parent );
-   return( Msg{ s , g , h , key , op , lent } );
+   return( Msg{ s , gs , hs , key , op , lent } );
    }
   }
 
  using Mailbox = ADS::Mailbox< Msg ,
                                typename ChannelsOf::template type< Msg > >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ // what goes with the incumbent: the goal, its g and the incumbents of an
+ // anytime search
+
+ struct Record : GoalRecord< NodeT * , typename SolutionT::Improvement > {
+  Cost goal_g = infinite_cost< Cost >();
+  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // the data shared by the workers
@@ -443,7 +607,7 @@ class HDAStar {
 
   Shared( unsigned np , std::size_t nb , const Stopwatch & c )
    : p( np ) , batch( nb ) , mail( np , nb ) , clock( c ) ,
-     best( new Best[ np ] ) {}
+     best( new Best[ np ] ) , idle( new ADS::EventCount[ np ] ) {}
 
   // the best f of a worker and the turns of its loop, which it publishes
   struct alignas( cache_line ) Best {
@@ -456,20 +620,37 @@ class HDAStar {
   Mailbox mail;                                 // the messages
   std::optional< Msg > root;                    // the root
   unsigned root_owner = 0;                      // its owner
-  // the incumbent, with its goal and the incumbents of an anytime search
-  SharedIncumbent< Cost , GoalRecord< NodeT * ,
-                   typename SolutionT::Improvement > > inc{
-                                                   infinite_cost< Cost >() };
+  // the incumbent, with its goal, the g of the goal (which a goal
+  // generated by the exhaustive search may leave above the incumbent) and
+  // the incumbents of an anytime search
+  SharedIncumbent< Cost , Record > inc{ infinite_cost< Cost >() };
   std::atomic< bool > limit_hit{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  // which one
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   std::unique_ptr< Best[] > best;               // the best f of each one
+  std::unique_ptr< ADS::EventCount[] > idle;    // the sleep of each one
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  // a worker: its OPEN and CLOSED lists, its outboxes and its counters
 
  struct alignas( cache_line ) Worker {
+
+  // the states of a call of heuristic_batch(), and the place in it of
+  // each node or successor given
+  struct Batch {
+   detail::HeuristicBatch< D > b;
+   std::vector< std::size_t > at;
+   };
+
+  // a successor waiting for its h: its state, the cost of its edge, its
+  // operator
+  struct Kid {
+   State s;
+   Cost c;
+   std::uint8_t op;
+   };
 
   Worker( const HDAStar & a , Shared & s , unsigned i , Observer & o )
    : f_a( a ) , f_sh( s ) , f_id( i ) , f_dist( a.f_dist ) ,
@@ -481,14 +662,15 @@ class HDAStar {
   bool turn( const W & w ) {
    if( ! f_started ) {
     f_started = true;
-    if( f_id == f_sh.root_owner )
+    if( ( f_id == f_sh.root_owner ) && f_sh.root )
      insert( w , *f_sh.root , f_a.f_domain.hash( f_sh.root->s ) );
     v_beat.assign( f_sh.p , 0 );
+    v_dirty.assign( f_sh.p , 0 );
     }
    if( f_sh.mail.stopped() )
     return( false );
    f_sh.best[ f_id ].beat.store( ++f_beat , std::memory_order_relaxed );
-   v_in.clear();
+   // after the messages that idle() has received, if any
    f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
     v_in.push_back( std::move( m ) );
     } );
@@ -500,11 +682,13 @@ class HDAStar {
      v_hash[ k ] = f_a.f_domain.hash( v_in[ k ].s );
      f_table.prefetch( v_hash[ k ] );
      }
+    evaluate_new( w , v_in , v_hash , f_bin );
     for( std::size_t k = 0 ; k < n ; ++k )
      if( v_in[ k ].lent )
       expand_lent( w , v_in[ k ] );
      else
-      insert( w , v_in[ k ] , v_hash[ k ] );
+      insert( w , v_in[ k ] , v_hash[ k ] , batched( f_bin , k ) );
+    v_in.clear();
     }
 
    f_open_peak = std::max( f_open_peak , f_open.size() );
@@ -529,27 +713,95 @@ class HDAStar {
       flush();
       wait_for( to );
       }
-    if( f_a.f_options.node_limit &&
-        ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+    if( f_budget.exhausted( f_pool.size() ) ) {
+     f_sh.limit_status.store( f_budget.status() );
      f_sh.limit_hit.store( true );
      f_sh.mail.stop();
+     wake_all();
      }
+    notify_pushes();
     return( true );
     }
 
    // nothing to expand: send everything, and end if no worker has work
    // and no message is in transit
-   if( f_sh.mail.quiescent( f_id ) )
+   if( f_sh.mail.quiescent( f_id ) ) {
+    wake_all();
     return( false );
-   pause();
+    }
+   idle();
    return( true );
    }
 
   // the wait of a worker with nothing to do: the backoff on threads,
   // nothing in turns, where the next turn goes to another worker
   void pause( void ) {
-   if constexpr( ! InterleavesTurns< Executor > )
+   if constexpr( ! InterleavesTurns< Executor > ) {
+    notify_pushes();
     f_backoff.pause();
+    }
+   }
+
+  // the wait of a worker with nothing to expand and its outboxes empty,
+  // passive in the mailbox: the backoff while it spins, then, with
+  // idle_sleep, the sleep on the event count until its inbox has messages,
+  // which it keeps in v_in for the next turn, or the search has ended;
+  // the others are told of its batches first, so that two workers never
+  // sleep each waiting for the messages of the other
+  void idle( void ) {
+   if constexpr( ! InterleavesTurns< Executor > ) {
+    notify_pushes();
+    if( ( ! f_a.f_options.idle_sleep ) || f_backoff.spinning() ||
+        ( f_sh.mail.pending( f_id ) > 0 ) ) {
+     f_backoff.pause();
+     return;
+     }
+    ++f_st.sleeps;
+    f_sh.idle[ f_id ].await( [ & ] {
+     return( f_sh.mail.terminated() ||
+             ( f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
+                v_in.push_back( std::move( m ) );
+                } ) > 0 ) );
+     } , 0 );
+    }
+   }
+
+  // the worker to written in the outboxes, for notify_pushes()
+  void sent_to( unsigned to ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( ! v_dirty[ to ] ) {
+     v_dirty[ to ] = 1;
+     v_dests.push_back( to );
+     }
+   }
+
+  // if this worker has pushed a batch since the last call, wakes the
+  // workers written in its outboxes since they were last all empty, among
+  // which are the receivers of the batch; a fence and a read for each one
+  // that does not sleep [see ADS::EventCount]
+  void notify_pushes( void ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( f_a.f_options.idle_sleep ) {
+     const std::uint64_t b = f_sh.mail.batches( f_id );
+     if( b == f_pushed )
+      return;
+     f_pushed = b;
+     for( unsigned j : v_dests )
+      f_sh.idle[ j ].notify();
+     if( f_sh.mail.pending( f_id ) == 0 ) {
+      for( unsigned j : v_dests )
+       v_dirty[ j ] = 0;
+      v_dests.clear();
+      }
+     }
+   }
+
+  // wakes all the sleeping workers, at the end of the search
+  void wake_all( void ) {
+   if constexpr( ! InterleavesTurns< Executor > )
+    if( f_a.f_options.idle_sleep )
+     for( unsigned j = 0 ; j < f_sh.p ; ++j )
+      f_sh.idle[ j ].notify();
    }
 
   // yields the processor, up to 64 times, until the worker j has turned its
@@ -564,10 +816,11 @@ class HDAStar {
     std::this_thread::yield();
    }
 
-  // the outboxes pushed
+  // the outboxes pushed, and the sleeping workers woken
   void flush( void ) {
    f_sh.mail.flush( f_id );
    f_sent_key = infinite_cost< double >();
+   notify_pushes();
    }
 
   // true if a node sent since the last flush has a key smaller than that of
@@ -618,12 +871,30 @@ class HDAStar {
      continue;
      }
     const Cost z = f_sh.inc.value();
-    if( ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
+    if( f_exh ? limit().template beyond< Open >( w.key( e.g , e.node->h ) )
+              : ! w.live( w.key( e.g , e.node->h ) , z ) )   // the key of e
      break;
     f_open.pop();
     f_obs.on_open_pop( f_id , f_open.size() );
     if( ! w.unit() && w.prunes( e.g , e.node->h , z ) )
      continue;                  // with the weight 1, live is f < z already
+    if constexpr( DeferredDomain< D > )
+     if( e.node->cheap ) {      // the lazy A*: the heuristic at the selection
+      NodeT * u = e.node;
+      u->cheap = false;
+      const Cost hu = heuristic_or_dead( f_a.f_domain , u->state );
+      ++f_st.evaluated;
+      if( hu == infinite_cost< Cost >() ) {
+       u->closed = true;        // a dead end, kept closed
+       continue;
+       }
+      if( hu > u->h ) {
+       store_h( *u , hu );
+       f_open.push( u , u->g , w.key( u->g , hu ) );
+       f_obs.on_open_push( f_id , f_open.size() );
+       continue;
+       }
+      }
     n = e.node;
     break;
     }
@@ -657,8 +928,9 @@ class HDAStar {
     return( false );
    n->closed = true;
    n->expanded = true;
-   f_hold.send( to , msg( n->state , n->g , n->h , n , n->op , n->key ,
-                          true ) );
+   f_hold.send( to , msg( n->state , n->g , n->h , n , n->op ,
+                          stored_key( *n ) , true ) );
+   sent_to( to );
    f_sh.mail.flush( f_id );
    ++f_st.sent;
    f_obs.on_message( f_id , to , 1 );
@@ -668,11 +940,12 @@ class HDAStar {
   // expands the node lent by its owner, which keeps it in its CLOSED list
   template< class W >
   void expand_lent( const W & w , const Msg & m ) {
-   if( w.prunes( m.g , m.h , f_sh.inc.value() ) )
+   if( cut( w , m.g , m.h ) )
     return;
    ++f_st.expanded;
-   f_obs.on_expand( f_id , m.s , m.g , m.h , w.key( m.g , m.h ) );
-   generate( w , m.s , m.g , m.h , m.o.op , m.key , parent_of( m ) );
+   f_obs.on_expand( f_id , m.s , Cost( m.g ) , Cost( m.h ) ,
+                    w.key( m.g , m.h ) );
+   generate( w , m.s , m.g , m.h , m.o.op , key_of( m ) , parent_of( m ) );
    }
 
   // expands n, or records it as the incumbent if it is a goal
@@ -685,22 +958,61 @@ class HDAStar {
    n->expanded = true;
    if constexpr( observes< Observer > )
     with_parent_state( f_a.f_domain , *n , [ & ]( const State * ps ) {
-     f_obs.on_expand( f_id , n->state , n->g , n->h ,
+     f_obs.on_expand( f_id , n->state , Cost( n->g ) , Cost( n->h ) ,
                       w.key( n->g , n->h ) , ps );
      } );
 
    if( f_a.f_domain.is_goal( n->state ) ) {
-    ( void ) f_sh.inc.improve( n->g , [ & ]( auto & r ) {
-     f_obs.on_solution( f_id , n->g );
+    // the exhaustive search compares with the g of the goal recorded,
+    // since a goal generated may have lowered the incumbent below it
+    const auto record = [ & ]( Record & r ) {
+     f_obs.on_solution( f_id , Cost( n->g ) );
      r.goal = n;
+     r.goal_g = n->g;
      if( f_a.f_w.anytime() )
       r.improvements.push_back( { n->g , f_sh.h0 , f_st.expanded ,
                                   f_sh.clock.seconds() } );
-     } );
+     };
+    if( f_exh )
+     f_sh.inc.locked( [ & ]( Record & r ) {
+      if( ( n->g < r.goal_g ) || tie_goal( n , r ) ) {
+       record( r );
+       ( void ) lower( n->g );
+       }
+      } );
+    else
+     ( void ) f_sh.inc.improve( n->g , record );
     return;
     }
 
-   generate( w , n->state , n->g , n->h , n->op , n->key , n );
+   generate( w , n->state , n->g , n->h , n->op , key_of( *n ) , n );
+   }
+
+  // the key of the state of n for the distribution: the one stored in n,
+  // or else computed from the state [see NodeKey]
+  std::uint32_t key_of( const NodeT & n ) const {
+   if constexpr( KeyedNode< NodeT > )
+    return( n.key );
+   else
+    return( distribution_key< D >( f_dist , n.state ) );
+   }
+
+  // the key of the state of m: the one it carries, or else computed
+  std::uint32_t key_of( const Msg & m ) const {
+   if constexpr( KeyedNode< NodeT > )
+    return( m.key.key() );
+   else
+    return( distribution_key< D >( f_dist , m.s ) );
+   }
+
+  // the key stored in n, 0 if NodeT has none
+  static std::uint32_t stored_key( const NodeT & n ) noexcept {
+   if constexpr( KeyedNode< NodeT > )
+    return( n.key );
+   else {
+    static_cast< void >( n );
+    return( 0 );
+    }
    }
 
   // sends the successors of the state s of the node n, of cost g and
@@ -709,15 +1021,23 @@ class HDAStar {
   void generate( const W & w , const State & s , Cost gs , Cost h ,
                  std::uint8_t op , std::uint32_t key , NodeT * n ) {
    const auto owner = successor_owners< D >( f_dist , s , key , f_sh.p );
-   for_each_child( f_a.f_domain , s , h , op ,
-                   [ & ]( const State & t , Cost c , Cost ht ,
-                          std::uint8_t ot ) {
-    ++f_st.generated;
+   // a successor generated, sent to its owner or kept
+   const auto place = [ & ]( const State & t , Cost c , Cost ht ,
+                             std::uint8_t ot ) {
+    if( ( narrow_node< NodeT > || f_bat ) &&
+        ( ht == infinite_cost< Cost >() ) )
+     return;              // a dead end, generated but not sent
     const Cost g = gs + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & s , g , ht );
-    if( w.prunes( g , ht , f_sh.inc.value() ) )
+    if( cut( w , g , ht ) )
      return;
+    if constexpr( ! DeferredDomain< D > )  // a goal generated within L
+     if( f_gen && ( ht == Cost( 0 ) ) && f_a.f_domain.is_goal( t ) &&
+         lower( g ) ) {
+      ++f_st.goals_generated;
+      f_obs.on_solution( f_id , g );
+      }
     const auto [ dst , key ] = owner( t );
     if( dst == f_id ) {
      const std::uint64_t hk = f_a.f_domain.hash( t );
@@ -727,6 +1047,7 @@ class HDAStar {
      return;
      }
     f_hold.send( dst , msg( t , g , ht , n , ot , key ) );
+    sent_to( dst );
     if( const double k = double( w.key( g , ht ) ) ; k < f_sent_key ) {
      f_sent_key = k;
      f_sent_to = dst;
@@ -734,12 +1055,97 @@ class HDAStar {
     ++f_st.sent;
     if constexpr( observes< Observer > )
      f_obs.on_message( f_id , dst , 1 );
-    } );
+    };
+   const auto each = [ & ]( const State & t , Cost c , Cost ht ,
+                            std::uint8_t ot ) {
+    ++f_st.generated;
+    place( t , c , ht , ot );
+    };
+   if constexpr( DeferredDomain< D > )   // h 0 until the owner computes it
+    for_each_deferred_child( f_a.f_domain , s , op ,
+                             [ & ]( const State & t , Cost c ,
+                                    std::uint8_t ot ) {
+     // or, for the lazy A*, f of the parent less g
+     each( t , c , f_a.f_options.lazy_heuristic && ( h > c ) ? Cost( h - c )
+                                                           : Cost( 0 ) ,
+           ot );
+     } );
+   else {
+    const auto children = [ & ]( auto && f ) {
+     if constexpr( WorkerBudgetDomain< D > || WorkerDomain< D > ||
+                   BudgetDomain< D > )
+      for_each_child( f_a.f_domain , s , h , op , WorkerIndex{ f_id } ,
+                      ( f_exh || f_a.f_lim.proving() )
+                      ? limit().budget( gs )
+                      : SuccessorBudget< Cost >{ infinite_cost< Cost >() } ,
+                      f );
+     else
+      for_each_child( f_a.f_domain , s , h , op , f );
+     };
+    if( f_bat ) {
+     // the successors not pruned by g alone, each state once, evaluated
+     // in one batch before they are sent
+     v_kids.clear();
+     f_bloc.b.clear();
+     f_bloc.at.clear();
+     children( [ & ]( const State & t , Cost c , Cost ,
+                      std::uint8_t ot ) {
+      ++f_st.generated;
+      if( cut( w , Cost( gs + c ) , Cost( 0 ) ) )
+       return;
+      f_bloc.at.push_back( f_bloc.b.add( t , f_a.f_domain.hash( t ) ) );
+      v_kids.push_back( Kid{ t , c , ot } );
+      } );
+     f_bloc.b.evaluate( f_a.f_domain );
+     for( std::size_t k = 0 ; k < v_kids.size() ; ++k )
+      place( v_kids[ k ].s , v_kids[ k ].c , f_bloc.b[ f_bloc.at[ k ] ] ,
+             v_kids[ k ].op );
+     }
+    else
+     children( each );
+    }
    // the successors kept, whose slots are now prefetched
+   evaluate_new( w , v_local , v_lhash , f_bloc );
    for( std::size_t k = 0 ; k < v_local.size() ; ++k )
-    insert( w , v_local[ k ] , v_lhash[ k ] );
+    insert( w , v_local[ k ] , v_lhash[ k ] , batched( f_bloc , k ) );
    v_local.clear();
    v_lhash.clear();
+   }
+
+  // on a DeferredDomain with the batches, the states of the nodes of v,
+  // of hashes hv, that are not lent, not pruned by their g and h and not
+  // in CLOSED, each once, evaluated in one batch in bt
+  template< class W >
+  void evaluate_new( const W & w , const std::vector< Msg > & v ,
+                     const std::vector< std::uint64_t > & hv , Batch & bt )
+  {
+   if constexpr( DeferredDomain< D > )
+    if( f_bat ) {
+     bt.b.clear();
+     bt.at.assign( v.size() , bt.b.none );
+     for( std::size_t k = 0 ; k < v.size() ; ++k )
+      if( ( ! v[ k ].lent ) && ( ! cut( w , v[ k ].g , v[ k ].h ) ) &&
+          ( ! f_table.find( v[ k ].s , hv[ k ] ) ) )
+       bt.at[ k ] = bt.b.add( v[ k ].s , hv[ k ] );
+     bt.b.evaluate( f_a.f_domain );
+     f_st.evaluated += bt.b.size();
+     return;
+     }
+   static_cast< void >( w );
+   static_cast< void >( v );
+   static_cast< void >( hv );
+   static_cast< void >( bt );
+   }
+
+  // the address of the h of the node k given to evaluate_new() with bt,
+  // nullptr if it was not evaluated there
+  const Cost * batched( const Batch & bt , std::size_t k ) const {
+   if constexpr( DeferredDomain< D > )
+    if( f_bat )
+     return( bt.b.value( bt.at[ k ] ) );
+   static_cast< void >( bt );
+   static_cast< void >( k );
+   return( nullptr );
    }
 
   // the parent of the node of m, nullptr if Msg has no pointer
@@ -762,34 +1168,150 @@ class HDAStar {
    }
 
   // adds the node of m, whose state has hash h, to OPEN, unless it is a
-  // duplicate
+  // duplicate; on a DeferredDomain, hb is the address of the heuristic of
+  // the state computed in a batch, nullptr if it was not
   template< class W >
-  void insert( const W & w , const Msg & m , std::uint64_t h ) {
-   if( w.prunes( m.g , m.h , f_sh.inc.value() ) )
+  void insert( const W & w , const Msg & m , std::uint64_t h ,
+               const Cost * hb = nullptr ) {
+   static_cast< void >( hb );
+   const auto prunes = [ & ]( Cost hm ) {
+    return( cut( w , m.g , hm ) );
+    };
+   if( prunes( m.h ) )
     return;
+   Cost hm = m.h;
+   bool exact = false;   // the cheap heuristic is h [see CheapEstimate]
    auto [ x , fresh ] = f_table.find_or_insert( m.s , h , [ & ] {
+    if constexpr( DeferredDomain< D > ) {
+     if( f_a.f_options.lazy_heuristic ) {
+      const CheapEstimate< Cost > ce = cheap_estimate( f_a.f_domain , m.s );
+      hm = std::max( hm , ce.value );
+      exact = ce.exact;
+      }
+     else
+      if( hb )
+       hm = *hb;
+      else {
+       hm = heuristic_or_dead( f_a.f_domain , m.s );
+       ++f_st.evaluated;
+       }
+     }
     NodeT * y = f_pool.allocate();
-    *y = make_node< NodeT >( m.s , m.g , m.h , parent_of( m ) , m.o.op ,
-                             m.key );
+    *y = make_node< NodeT >( m.s , m.g , hm , parent_of( m ) , m.o.op ,
+                             m.key.key() );
+    if constexpr( DeferredDomain< D > )
+     y->cheap = f_a.f_options.lazy_heuristic && ! exact;
     return( y );
     } );
+   if constexpr( DeferredDomain< D > ) {
+    const bool dead = fresh ? ( hm == infinite_cost< Cost >() )
+                            : dead_end_node( *x );
+    if( ! fresh )
+     hm = x->h;
+    if( dead ) {
+     x->closed = true;   // a dead end, kept closed
+     return;
+     }
+    if( prunes( hm ) )   // stored, pushed if reached by a cheaper path
+     return;
+    // a goal generated within L, tested by its owner, which has its h
+    if( f_gen && ( hm == Cost( 0 ) ) && f_a.f_domain.is_goal( m.s ) &&
+        lower( Cost( m.g ) ) ) {
+     ++f_st.goals_generated;
+     f_obs.on_solution( f_id , Cost( m.g ) );
+     }
+    }
    if( fresh ) {
-    f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_open.push( x , m.g , w.key( m.g , hm ) );
     f_obs.on_open_push( f_id , f_open.size() );
     return;
     }
    if( w.improves( x->g , m.g , x->closed ,
-                   [ & ] { return( parent_h( m ) ); } , m.h ) ) {
+                   [ & ] { return( parent_h( m ) ); } , hm ) ) {
     x->g = m.g;
     set_parent( *x , parent_of( m ) , m.o.op );
     x->closed = false;
-    f_open.push( x , m.g , w.key( m.g , m.h ) );
+    f_open.push( x , m.g , w.key( m.g , hm ) );
     f_obs.on_open_push( f_id , f_open.size() );
     }
    else {
+    // a path of the same g: the parent of the smaller order, and a
+    // closed node is not reopened
+    if constexpr( OrderedDomain< D > )
+     if( detail::same_cost( Cost( m.g ) , Cost( x->g ) ,
+                            f_a.f_w.tolerance() ) ) {
+      bool b = false;
+      const auto & nx = *x;
+      with_parent_of( m , [ & ]( const State * ps ) {
+       b = ps && detail::better_parent( f_a.f_domain , nx ,
+                                        f_a.f_domain.order( *ps ) );
+       } );
+      if( b )
+       set_parent( *x , parent_of( m ) , m.o.op );
+      }
     ++f_st.duplicates;
     f_obs.on_duplicate( f_id , m.s , m.g );
     }
+   }
+
+  // L of the exhaustive termination for the incumbent read now, which only
+  // decreases [see TieGapLimit]
+  const TieGapLimit< Cost > & limit( void ) {
+   const Cost z = f_sh.inc.value();
+   if( z != f_seen ) {
+    f_seen = z;
+    f_lim.set_incumbent( z );
+    }
+   return( f_lim );
+   }
+
+  // the incumbent lowered to g if g is cheaper, by a compare and swap that
+  // never raises it; true if lowered
+  bool lower( Cost g ) {
+   return( f_sh.inc.lower( g , [ & ]( Cost a , Cost b ) {
+    return( cheaper( a , b , f_a.f_w.tolerance() ) );
+    } ) );
+   }
+
+  // true if a node of cost g and heuristic h is pruned: f > L if the
+  // search is exhaustive, by the incumbent and the rules of w otherwise
+  template< class W >
+  bool cut( const W & w , Cost g , Cost h ) {
+   if( f_exh )
+    return( limit().template beyond< Open >( w.key( g , h ) ) );
+   return( w.prunes( g , h , f_sh.inc.value() ) );
+   }
+
+  // true if the goal n, of the g of the goal recorded in r, is of a
+  // smaller order than it, on an OrderedDomain; under the lock of the
+  // incumbent
+  bool tie_goal( const NodeT * n , const Record & r ) const {
+   if constexpr( OrderedDomain< D > )
+    return( r.goal &&
+            detail::same_cost( Cost( n->g ) , r.goal_g ,
+                               f_a.f_w.tolerance() ) &&
+            ( f_a.f_domain.order( n->state ) <
+              f_a.f_domain.order( r.goal->state ) ) );
+   else {
+    static_cast< void >( n );
+    static_cast< void >( r );
+    return( false );
+    }
+   }
+
+  // calls f( p ) with p the address of the state of the parent of the
+  // node of m, nullptr if it has none
+  template< class F >
+  void with_parent_of( const Msg & m , F && f ) const {
+   if constexpr( ParentNode< NodeT > )
+    f( m.parent ? & m.parent->state : nullptr );
+   else
+    if( m.o.op == no_op )
+     f( static_cast< const State * >( nullptr ) );
+    else {
+     const State p = f_a.f_domain.predecessor( m.s , m.o.op );
+     f( & p );
+     }
    }
 
   const HDAStar & f_a;                          // the search
@@ -798,8 +1320,12 @@ class HDAStar {
   Dist f_dist;                                  // its distribution
   OutboxHold< Mailbox > f_hold;                 // its flow control
   NodePool< NodeT > f_pool;                     // its nodes
-  closed_table_t< NodeT , S > f_table{ 1024 , f_pool };  // its CLOSED list
-  Open f_open;                                  // its OPEN list
+  // its CLOSED list, sized for the expected nodes of a worker, if any
+  closed_table_t< NodeT , S > f_table{
+   f_a.f_options.expected_nodes
+   ? closed_table_t< NodeT , S >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 , f_pool };
+  Open f_open{ make_open< Open >( f_pool ) };   // its OPEN list
   std::size_t f_open_peak = 0;                  // the largest size of it
   std::vector< Msg > v_in;                      // the last inbox received
   std::vector< std::uint64_t > v_hash;          // the hashes of v_in
@@ -811,10 +1337,27 @@ class HDAStar {
   unsigned f_sent_to = 0;                       // the worker it went to
   std::vector< Msg > v_local;          // the successors kept by the worker
   std::vector< std::uint64_t > v_lhash;         // the hashes of v_local
+  std::vector< Kid > v_kids;           // the successors waiting for h
+  Batch f_bin;                                  // the batch of v_in
+  Batch f_bloc;                        // that of v_local, or of v_kids
+  // the heuristic in batches [see SearchOptions::batch_heuristic]
+  bool f_bat = BatchHeuristicDomain< D > &&
+               f_a.f_options.batch_heuristic &&
+               ! ( DeferredDomain< D > && f_a.f_options.lazy_heuristic );
   SearchStats f_st;                             // its counters
   bool f_started = false;                       // its first turn made
   unsigned f_since_flush = 0;                   // expansions since a flush
   ADS::Backoff f_backoff;                       // its wait for work
+  std::uint64_t f_pushed = 0;                   // its batches told
+  std::vector< char > v_dirty;                  // the workers in v_dests
+  std::vector< unsigned > v_dests;     // written since the outboxes emptied
+  bool f_exh = f_a.f_lim.on();                  // the search is exhaustive
+  // the goals tested when generated, with the exhaustive termination
+  bool f_gen = f_exh && f_a.f_options.goal_at_generation;
+  TieGapLimit< Cost > f_lim{ f_a.f_lim };       // its L
+  Cost f_seen = infinite_cost< Cost >();        // the incumbent of f_lim
+  detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
+                                 f_sh.clock };  // its limits
   [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
   };
 
@@ -824,8 +1367,10 @@ class HDAStar {
  const Dist & f_dist;                    ///< the work distribution
  HDAOptions f_options;                                 ///< the options
  Weight< Cost > f_w;                                   ///< the weight
+ TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDAStar ) )
 

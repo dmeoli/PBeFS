@@ -112,7 +112,8 @@ struct EHCOptions : public SearchOptions {
  * summed over the breadth-first searches (and the fallback, if it runs);
  * evaluated counts each state once, since the values are kept, and
  * expanded counts a state once per breadth-first search that expands it.
- * The node limit bounds the states evaluated. */
+ * The node limit bounds the states evaluated; the fallback runs with the
+ * node limit, the time left and the stop flag. */
 
 template< Domain D >
 class EnforcedHillClimbing {
@@ -134,12 +135,22 @@ class EnforcedHillClimbing {
                                 const EHCOptions & options = {} )
   : f_domain( domain ) , f_options( options ) {}
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const
  {
   Stopwatch clock;
+  detail::SearchBudget budget( f_options , f_stop , clock );
   SolutionT sol;
   SearchStats & st = sol.stats;
   NodePool< NodeT > pool;
@@ -182,6 +193,7 @@ class EnforcedHillClimbing {
    s->g = Cost( 0 );
    s->parent = nullptr;
    NodeT * better = nullptr;
+   bool stopped = false;                   // by the budget
    while( ( ! better ) && ! q.empty() ) {
     NodeT * u = q.front();
     q.pop_front();
@@ -224,12 +236,14 @@ class EnforcedHillClimbing {
       }
      q.push_back( v );
      }
-    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) )
+    if( budget.exhausted( pool.size() ) ) {
+     stopped = true;
      break;
+     }
     }
    if( ! better ) {
-    if( f_options.node_limit && ( pool.size() >= f_options.node_limit ) )
-     sol.status = Status::node_limit;
+    if( stopped )
+     sol.status = budget.status();
     failed = true;
     break;
     }
@@ -249,11 +263,16 @@ class EnforcedHillClimbing {
    sol.path = std::move( plan );
    }
   else
-   if( f_options.fallback && ( sol.status != Status::node_limit ) ) {
+   if( f_options.fallback && ! detail::at_limit( sol.status ) ) {
     GreedyOptions g = f_options.greedy;
     g.node_limit = f_options.node_limit;
+    g.time_limit = f_options.time_limit > 0
+                   ? std::max( 1e-9 , f_options.time_limit - clock.seconds() )
+                   : 0;
     g.expected_nodes = f_options.expected_nodes;
-    SolutionT b = GreedySearch< D >( f_domain , g ).solve();
+    GreedySearch< D > gs( f_domain , g );
+    gs.set_stop( f_stop );
+    SolutionT b = gs.solve();
     b.stats.expanded += st.expanded;
     b.stats.generated += st.generated;
     b.stats.duplicates += st.duplicates;
@@ -287,6 +306,7 @@ class EnforcedHillClimbing {
 
  const D & f_domain;                                 ///< the Domain
  EHCOptions f_options;                               ///< the options
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( EnforcedHillClimbing ) )
 

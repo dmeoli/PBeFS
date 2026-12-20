@@ -424,10 +424,30 @@ inline auto run_hda( const D & d , const Dist & dist ,
   HDAOptions ho( o );
   ho.sync_send = opt[ "sync" ] != "0";
   ho.outsource = std::stod( opt[ "lend" ] );
-  using NodeT = search_node_t< D >;
-  using Open = std::conditional_t< std::is_integral_v< cost_t< D > > ,
-                                   BucketOpenList< NodeT > ,
-                                   HeapOpenList< NodeT > >;
+  ho.idle_sleep = opt[ "idle" ] == "sleep";
+  using Open = search_open_t< D >;
+  if( layout_option() == NodeLayout::compact_full ) {
+   // the costs in cost_t< D > and the key in the nodes and the messages,
+   // on the threads and Z or AZ only
+   constexpr bool za = [] {
+    bool z = false;
+    if constexpr( FeatureDomain< D > )
+     z = std::is_same_v< Dist , ZobristDistribution< D > >;
+    if constexpr( AbstractFeatureDomain< D > )
+     z = z || std::is_same_v< Dist , AbstractZobristDistribution< D > >;
+    return( z );
+    }();
+   if constexpr( za ) {
+    if( ( opt[ "runtime" ] != "thread" ) || ( opt[ "recv" ] != "lockfree" )
+        || ( opt[ "algo" ] != "hda" ) )
+     throw( std::invalid_argument( "--layout full: hda on the threads, "
+                                   "lockfree" ) );
+    return( bench::hda_full( d , dist , ho ) );
+    }
+   else
+    throw( std::invalid_argument( "--layout full: hda with --dist Z or AZ "
+                                  "only" ) );
+   }
   if( layout_option() == NodeLayout::wide ) {
    // the layout with the pointers, on the threads and Z only (H without
    // features), so that the benchmark compiles one HDAStar more per Domain
@@ -442,12 +462,7 @@ inline auto run_hda( const D & d , const Dist & dist ,
         || ( opt[ "algo" ] != "hda" ) )
      throw( std::invalid_argument( "--layout wide: hda on the threads, "
                                    "lockfree" ) );
-    using W = Node< state_t< D > , cost_t< D > >;
-    using E = ADS::ThreadPool;
-    return( HDAStar< D , Dist , E , std::conditional_t<
-             std::is_integral_v< cost_t< D > > , BucketOpenList< W > ,
-             HeapOpenList< W > > , ADS::ChannelsOf< E > ,
-             ClosedSlots::wide >( d , dist , ho ).solve() );
+    return( bench::hda_wide( d , dist , ho ) );
     }
    else
     throw( std::invalid_argument( "--layout wide: hda with --dist Z only "
@@ -462,15 +477,17 @@ inline auto run_hda( const D & d , const Dist & dist ,
                                   " only" ) );
    using E = ADS::ThreadPool;
    if( locked )
-    return( HDAStar< D , Dist , E , Open , LockedChannelsOf< E > >(
-             d , dist , ho ).solve() );
+    return( lend< E >( HDAStar< D , Dist , E , Open ,
+                                LockedChannelsOf< E > >( d , dist , ho ) )
+            .solve() );
    TDSOptions to( o );
    to.growth = std::stod( opt[ "growth" ] );
    to.optimal = opt[ "optimal" ] != "0";
-   return( TDS< D , Dist , E >( d , dist , to ).solve() );
+   return( lend< E >( TDS< D , Dist , E >( d , dist , to ) ).solve() );
    }
   return( on_runtime< true >( [ & ]< class E >() {
-   return( HDAStar< D , Dist , E , Open >( d , dist , ho ).solve() );
+   return( lend< E >( HDAStar< D , Dist , E , Open >( d , dist , ho ) )
+           .solve() );
    } ) );
  #endif
  }
@@ -539,16 +556,13 @@ inline bool solve_sampled( const D & d , const ParallelOptions & o ,
 {
  const std::string & dist = opt[ "dist" ];
  const std::string base = dist.substr( 0 , dist.find( ':' ) );
- const std::vector< std::string > built = { "GAZ" , "GRAZ" , "GRAZS" ,
-                                            "GRAZE" , "FAZ" , "OZ" , "OZP" ,
-                                            "DAHDA" , "AHDA" , "KZ" , "CZ" ,
-                                            "AUTO" , "tile" };
- if( std::find( built.begin() , built.end() , base ) == built.end() )
+ if( ! bench::sampled_distribution( dist ) && ( base != "tile" ) )
   return( false );
  if constexpr( sampled_domain< D > ) {
-  const FeatureModel< D > m( d , std::stoul( opt[ "sample" ] ) );
+  const std::size_t sample = std::stoul( opt[ "sample" ] );
   const double c = std::stod( opt[ "cost" ] );
-  const auto run = [ & ]( const TableZobristDistribution< D > & x ) {
+  const auto run = [ & ]( const FeatureModel< D > & m ,
+                          const TableZobristDistribution< D > & x ) {
    extra.estimated = true;
    extra.est = m.estimate( x , o.threads , c );
    #ifdef PBEFS_BENCH_MPI
@@ -563,22 +577,24 @@ inline bool solve_sampled( const D & d , const ParallelOptions & o ,
            d , x , o ).solve();
    #endif
    };
-  if( base == "AUTO" ) {
-   const auto x = auto_distribution( m , o.threads , c );
-   extra.chosen = x.name();
-   run( x );
-   return( true );
-   }
   if( base != "tile" ) {
-   run( make_distribution( m , dist , c , 1 , o.threads ) );
+   bench::with_sampled_distribution( d , dist , o.threads , sample , c ,
+    [ & ]( const FeatureModel< D > & m ,
+           const TableZobristDistribution< D > & x ,
+           const std::string & chosen ) {
+     if( ! chosen.empty() )
+      extra.chosen = chosen;
+     run( m , x );
+     } );
    return( true );
    }
   if constexpr( requires { D::tile_abstraction( TileRegions::single ); } ) {
+   const FeatureModel< D > m( d , sample );
    const auto c1 = dist.find( ':' ) , c2 = dist.find( ':' , c1 + 1 );
    const auto a = FeatureAbstraction::of( D::tile_abstraction(
     tile_regions( dist.substr( c1 + 1 , c2 - c1 - 1 ) ) ,
     parse_tiles( c2 == std::string::npos ? "" : dist.substr( c2 + 1 ) ) ) );
-   run( TableZobristDistribution< D >( d , a , 1 , dist ) );
+   run( m , TableZobristDistribution< D >( d , a , 1 , dist ) );
    return( true );
    }
   }
@@ -604,14 +620,17 @@ inline auto run_on( const D & d , const O & o )
 {
  const std::string & r = opt[ "runtime" ];
  if( r == "thread" )
-  return( S< D , ADS::ThreadPool >( d , o ).solve() );
+  return( lend< ADS::ThreadPool >( S< D , ADS::ThreadPool >( d , o ) )
+          .solve() );
  #ifdef PBEFS_HAS_OPENMP
  if( r == "openmp" )
-  return( S< D , ADS::OpenMPExecutor >( d , o ).solve() );
+  return( lend< ADS::OpenMPExecutor >( S< D , ADS::OpenMPExecutor >(
+           d , o ) ).solve() );
  #endif
  #ifdef PBEFS_HAS_FASTFLOW
  if( r == "fastflow" )
-  return( S< D , ADS::FastFlowExecutor >( d , o ).solve() );
+  return( lend< ADS::FastFlowExecutor >( S< D , ADS::FastFlowExecutor >(
+           d , o ) ).solve() );
  #endif
  throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
  }
@@ -876,9 +895,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
   else
    throw( std::invalid_argument( "sddd needs a SortedDDDDomain" ) );
   }
- const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
-                     : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
-                                               : OpenKind::buckets;
+ const OpenKind ok = open_option();
  if( algo == "astar" )
   return( astar( d , ok , o , layout_option() ) );
  if( algo == "batch" ) {
@@ -936,20 +953,24 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
  if( algo == "spa" ) {
   const std::string & r = opt[ "runtime" ];
   if( r == "thread" )
-   return( SPAStar< D , ADS::ThreadPool >( d , o ).solve() );
+   return( lend< ADS::ThreadPool >( SPAStar< D , ADS::ThreadPool >( d , o ) )
+           .solve() );
   #ifdef PBEFS_HAS_OPENMP
   if( r == "openmp" )
-   return( SPAStar< D , ADS::OpenMPExecutor >( d , o ).solve() );
+   return( lend< ADS::OpenMPExecutor >( SPAStar< D , ADS::OpenMPExecutor >(
+            d , o ) ).solve() );
   #endif
   throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
   }
  if( algo == "mqa" ) {
   const std::string & r = opt[ "runtime" ];
   if( r == "thread" )
-   return( MQAStar< D , ADS::ThreadPool >( d , o ).solve() );
+   return( lend< ADS::ThreadPool >( MQAStar< D , ADS::ThreadPool >( d , o ) )
+           .solve() );
   #ifdef PBEFS_HAS_OPENMP
   if( r == "openmp" )
-   return( MQAStar< D , ADS::OpenMPExecutor >( d , o ).solve() );
+   return( lend< ADS::OpenMPExecutor >( MQAStar< D , ADS::OpenMPExecutor >(
+            d , o ) ).solve() );
   #endif
   throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
   }
@@ -964,7 +985,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    while( std::getline( in , sw , ',' ) )
     po.schedule.push_back( std::stod( sw ) );
    return( on_runtime( [ & ]< class E >() {
-    return( SafePBNF< D , E >( d , po ).solve() );
+    return( lend< E >( SafePBNF< D , E >( d , po ) ).solve() );
     } ) );
    }
   throw( std::invalid_argument( "no nblocks for this domain" ) );
@@ -977,17 +998,19 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    po.multiplier = std::stod( opt[ "mult" ] );
    return( on_runtime( [ & ]< class E >() {
     if( algo == "psdd" )
-     return( PSDD< D , E >( d , po ).solve( bound_of< cost_t< D > >() ) );
+     return( lend< E >( PSDD< D , E >( d , po ) ).solve(
+             bound_of< cost_t< D > >() ) );
     if( algo == "bfpsdd" )
-     return( BFPSDD< D , E >( d , po ).solve() );
+     return( lend< E >( BFPSDD< D , E >( d , po ) ).solve() );
     if( algo == "idpsdd" ) {
      PSDDOptions io( o );
      io.growth = std::stod( opt[ "growth" ] );
-     return( IDPSDD< D , E >( d , io ).solve() );
+     return( lend< E >( IDPSDD< D , E >( d , io ) ).solve() );
      }
     ParallelOptions x = o;                    // the weight is the A*'s
     x.weight = 1;
-    return( DynamicBoundedPSDD< D , E >( d , o.weight , x ).solve() );
+    return( lend< E >( DynamicBoundedPSDD< D , E >( d , o.weight , x ) )
+            .solve() );
     } ) );
    }
   throw( std::invalid_argument( "no nblocks for this domain" ) );
@@ -996,7 +1019,7 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
   FarmOptions fo( o );
   fo.synchronous = algo == "kbfs";
   return( on_runtime< true >( [ & ]< class E >() {
-   return( FarmAStar< D , E >( d , fo ).solve() );
+   return( lend< E >( FarmAStar< D , E >( d , fo ) ).solve() );
    } ) );
   }
  if( algo == "pase" ) {
@@ -1007,10 +1030,12 @@ Solution< state_t< D > , cost_t< D > > solve( const D & d )
    po.candidates = std::stoul( opt[ "scan" ] );
    const std::string & r = opt[ "runtime" ];
    if( r == "thread" )
-    return( PASE< D , ADS::ThreadPool >( d , po ).solve() );
+    return( lend< ADS::ThreadPool >( PASE< D , ADS::ThreadPool >( d , po ) )
+            .solve() );
    #ifdef PBEFS_HAS_OPENMP
    if( r == "openmp" )
-    return( PASE< D , ADS::OpenMPExecutor >( d , po ).solve() );
+    return( lend< ADS::OpenMPExecutor >( PASE< D , ADS::OpenMPExecutor >(
+             d , po ) ).solve() );
    #endif
    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
    }

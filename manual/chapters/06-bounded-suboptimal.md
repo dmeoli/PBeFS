@@ -167,12 +167,13 @@ duplicate).
 
 The class `Weight` is built from the weight and the two modes, or from the
 `SearchOptions`; we quote its declarations (the bodies are
-in [`Weight.h:104-302`][Weight.h:104-302]):
+in [`Weight.h:111-331`][Weight.h:109-318]):
 
 ```cpp
 template< class Cost > class Weight {
  public:
-  explicit Weight( double w = 1 , bool anytime = false , bool drop = false );
+  explicit Weight( double w = 1 , bool anytime = false , bool drop = false ,
+                   double tol = real_cost_tolerance );
   explicit Weight( const SearchOptions & o );
   Cost key( Cost g , Cost h ) const noexcept;          // b g + a h, or g + w h
   Cost key_weighted( Cost g , Cost h ) const noexcept; // key() with w > 1
@@ -190,6 +191,7 @@ template< class Cost > class Weight {
   bool unit( void ) const noexcept;
   bool anytime( void ) const noexcept;
   bool drops( void ) const noexcept;
+  double tolerance( void ) const noexcept;             // tol
   };
 ```
 
@@ -199,7 +201,7 @@ to be rounded, and a rounding could change the order of two nodes or the
 outcome of a test. Hence, the weight is the exact fraction $w = a / b$ with the
 least $b \le 10^4$ such that $w b$ is an integer (to a relative tolerance of
 $10^{-9}$), or $\lfloor 10^4 w \rfloor / 10^4$ if there is none
-([`Weight.h:114-124`][Weight.h:114-124]), and the key of a node is the integer
+([`Weight.h:125-135`][Weight.h:119-129]), and the key of a node is the integer
 $b g + a h$. The weight that the search uses, `value()` $= a / b$, is the given
 one when the latter is a fraction with a denominator up to $10^4$ (e.g., 1.5 is
 $3 / 2$ and 1.1 is $11 / 10$), and otherwise slightly smaller than it; in both
@@ -222,14 +224,14 @@ reached with $g = g^*$, is at least $k$, then $C^* \ge$ `key_lower_bound( k )`.
 
 *Proof.* (i) $b g + a h = b (g + (a / b) h) = b f'$, and $b > 0$. (ii) `scale(
 z )` is $b z$, and $b f' < b z$ if and only if $f' < z$; an anytime search
-tests only that the key is finite ([`Weight.h:173-175`][Weight.h:173-175]).
+tests only that the key is finite ([`Weight.h:195-197`][Weight.h:189-191]).
 (iii) Without duplicate dropping the test is $a (g + h) \ge b z$ in 64-bit
 arithmetic, i.e., $(a / b) f \ge z$; with it, the key is compared with $b z$ as
 in (ii); the other modes test $g + h \ge z$
-([`Weight.h:181-202`][Weight.h:181-202]). (iv) The test $b (g_{\mathrm{old}} -
+([`Weight.h:203-224`][Weight.h:197-218]). (iv) The test $b (g_{\mathrm{old}} -
 g) > (a - b)(h(u) - h(v))$ is the stated one multiplied by $b > 0$, and the
 heuristic of $u$ is computed only in this case
-([`Weight.h:211-223`][Weight.h:211-223]), since the parent may be far away
+([`Weight.h:234-246`][Weight.h:227-239]), since the parent may be far away
 (another worker, in HDA$^*$ over MPI). (v) `times( f )` is $\lfloor a f / b
 \rfloor$, and an integer is at most $w f$ if and only if it is at most its
 floor. (vi) $c \le w C^* = a C^* / b$ gives $C^* \ge b c / a$, and since $C^*$
@@ -239,11 +241,11 @@ with $g = g^*$ has the key $b g^* + a h \le a (g^* + h) \le a C^*$, since $b
 \rceil$ as in (vi). $\square$
 
 The searches are written once over the rules, as templates of the weight. Its
-variant `UnitWeight< Cost >` ([`Weight.h:316-346`][Weight.h:316-346]) has the
+variant `UnitWeight< Cost >` ([`Weight.h:346-388`][Weight.h:332-362]) has the
 interface of `Weight` with the weight 1 known at compile time (its members are
 `static constexpr`, and its rules are those of A$^*$), and each search runs its
 loop over `UnitWeight` when `unit()` holds and over `Weight` otherwise
-(e.g., [`AStar.h:238-241`][AStar.h:238-241]). Thus, the weight costs (almost)
+(e.g., [`AStar.h:771-805`][AStar.h:771-805]). Thus, the weight costs (almost)
 nothing to the optimal searches, which compile to the code they would have
 without it. Inside `Weight`, the members `key_weighted()` and
 `prunes_weighted()` serve the same purpose: they keep out of line what only a
@@ -400,6 +402,13 @@ dropping and an inconsistent heuristic in any order of expansion; with such a
 heuristic, one should not use the option `drop_duplicates`. (The test
 `weighted` runs it on one inconsistent instance, that of the test `reopen`
 of [Chapter 2](02-best-first.md#ch-2), on which the bound happens to hold.)
+This holds also for an admissible heuristic that is not consistent, such as
+LM-cut ([Chapter 16](16-planning.md#ch-16)). A domain that knows its
+heuristic not to be consistent may say so as a `ConsistencyDomain`
+([§1.5](01-introduction.md#sec-1-5)), and then the `Weight` built from it
+and from the options does not drop the duplicates, so that A$^*$, SPA$^*$,
+MQA$^*$, the farm, HDA$^*$ and Safe PBNF reopen them and keep the bound
+(since the next release).
 With a consistent heuristic one has $h(u) - h(v) \le c(u, v)$, and the budget
 is at most $(w - 1) c(u, v)$. This is the budget of the weak duplicate dropping
 of Burns et al. ([[3]](Z-bibliography.md#ref-3), section 5.2, Theorem 5), which
@@ -454,8 +463,8 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`Engine.h:224-230`][Engine.h:224-230] with the incumbent of
-[`GraphPolicies.h:237-256`][GraphPolicies.h:237-256]). The pseudocode is that
+([`Engine.h:228-234`][Engine.h:228-234] with the incumbent of
+[`GraphPolicies.h:347-406`][GraphPolicies.h:347-406]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
 **Algorithm 6.1** (Weighted A$^*$).
@@ -533,7 +542,7 @@ With a weight, `IDAStar` ([Chapter 4](04-memory-bounded.md#ch-4)) puts its
 thresholds on $f'$. Each iteration explores the paths whose nodes have a key at
 most the bound; the first bound is the key of $s_0$, and the next one is the
 least key cut, and the root is searched only if its key is within the bound
-([`IDAStar.h:197-244`][IDAStar.h:197-244]). Since IDA$^*$ has no duplicate
+([`IDAStar.h:216-268`][IDAStar.h:216-268]). Since IDA$^*$ has no duplicate
 detection, the option `drop_duplicates` has no effect, and the constructor
 refuses `anytime` with a weight other than 1 (and ignores it with the weight
 1). With `IDAOptions::growth` above 1, the bounds are those of
@@ -612,7 +621,7 @@ detail:
   ([`FarmAStar.h`][FarmAStar.h]);
 * `HDAStar` ([§9.2](09-hash-distributed.md#sec-9-2)) orders each OPEN by
   $f'$, looks at line 6 for a node of $f' < z$, drops at line 7 the nodes that
-  $z$ prunes (the loop of [`HDAStar.h:579-599`][HDAStar.h:579-599]), and
+  $z$ prunes (the loop of [`HDAStar.h:832-852`][HDAStar.h:832-852]), and
   prunes at lines 12 and 20 by $w f \ge z$ (by $f' \ge z$ with duplicate
   dropping, whose test of reopening replaces that of line 23);
   `HDAStarMPI` ([§9.6](09-hash-distributed.md#sec-9-6)) changes lines 8 and
@@ -896,7 +905,7 @@ none is in use. Then the worker that finds no nblock in use, with the graph
 locked, orders OPEN $\cup$ INCONS of all the nblocks by the next weight and
 empties the CLOSED lists; it records the incumbent with the bound $\min(z, \min
 f)$ over OPEN $\cup$ INCONS, and it frees the nblocks again, until the bound
-reaches $z$ ([`SafePBNF.h:537-583`][SafePBNF.h:537-583]). The weights after the
+reaches $z$ ([`SafePBNF.h:597-645`][SafePBNF.h:597-645]). The weights after the
 schedule are 1, and the constructor refuses a schedule that does not decrease
 strictly or has a weight below 1. In the paper the lists are ordered again at
 each new incumbent, with all the workers stopped by a dedicated protocol; we do
@@ -920,7 +929,7 @@ each iteration being a wPBNF that ends by [Theorem
 11.12](11-safepbnf.md#thm-11-12) (with the rules of `Weight`, as in [Theorem
 6.9](06-bounded-suboptimal.md#thm-6-9)). At the node limit the search returns
 the path of its incumbent with the bound $\min(L, z)$ of the last iteration
-ended ([`SafePBNF.h:349-354`][SafePBNF.h:349-354]). $\square$
+ended ([`SafePBNF.h:366-371`][SafePBNF.h:366-371]). $\square$
 
 ## 6.6 Searches with a second order {#sec-6-6}
 
@@ -1146,7 +1155,7 @@ values when the node is inserted, one has $\epsilon_h = c(u, v) + h(v) - h(u)$,
 $\epsilon_d = 1 + d(v) - d(u)$, $\hat d = d / (1 - \bar\epsilon_d)$ and $\hat h
 = h + \bar\epsilon_h \hat d$ (section 3 of [[52]](Z-bibliography.md#ref-52)).
 The mean $\bar\epsilon_d$ is clamped to $[0, 1 - 10^{-6}]$ and $\bar\epsilon_h$
-to nonnegative values ([`FocalSearch.h:410-420`][FocalSearch.h:410-420]). FOCAL
+to nonnegative values ([`FocalSearch.h:419-429`][FocalSearch.h:410-420]). FOCAL
 is kept as in the focal search, on $\hat f$ in place of $f$, and the node to
 expand is chosen by
 
@@ -1268,22 +1277,39 @@ call. It orders OPEN by $g + w h$ (written there $\lambda g + h$, i.e., $w = 1
 ```
 
 ```cpp
-template< Domain D , class Open = /* buckets or heap, as AStar */ >
+template< Domain D , class Open = /* buckets or heap, as AStar */ ,
+          ADS::WorkerExecutor Executor = ADS::ThreadPool >
 class BatchAStar {
  public:
   explicit BatchAStar( const D & domain , const BatchOptions & options = {} );
+  void set_executor( Executor * ex ) noexcept;
+  void set_domain( const D & domain ) noexcept;
+  void set_options( const BatchOptions & options );
   [[nodiscard]] SolutionT solve( void ) const;
+  [[nodiscard]] SolutionT search( void );
+  void reset( void );
   };
-template< Domain D > [[nodiscard]] Solution< state_t< D > , cost_t< D > >
- batch_astar( const D & domain , const BatchOptions & options = {} );
+template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+[[nodiscard]] Solution< state_t< D > , cost_t< D > >
+ batch_astar( const D & domain , const BatchOptions & options = {} ,
+              Executor * ex = nullptr );
 ```
 
-A `batch` of 0 is taken as 1, and a weight below 1 as 1. The heuristic is
+A `batch` of 0 is taken as 1, and a weight below 1 as 1. As in `AStar`
+([§2.3](02-best-first.md#sec-2-3)), `search()`, `reset()`, `set_domain()` and
+`set_options()` (since the next release) repeat the search on the structures that the object
+keeps, CLOSED, the arena, OPEN and the buffers of the successors of the
+workers, with the `Solution` of `solve()`, and the executor set stays the
+same from one search to the next. The heuristic is
 computed in batches when the domain models the concept `BatchHeuristicDomain`
 of [`Domain.h`][Domain.h], i.e., when it provides `heuristic_batch( s , h )`,
 which writes in `h[ i ]` the heuristic of the state `s[ i ]` for two spans of
 equal size. The search then ignores the $h$ that `for_each_successor` passes
-with each successor, which may be 0. A node keeps $w h$ in its field `h`
+with each successor, which may be 0 (on a `DeadEndDomain`, `h[ i ]` is
+`heuristic_or_dead( s[ i ] )`). `AStar` and `HDAStar` call it once per
+expansion, on the new successors, with the option `batch_heuristic` of
+[§2.3](02-best-first.md#sec-2-3), and `DeadEndPruningDomain` forwards it (since
+the next release). A node keeps $w h$ in its field `h`
 (rounded down with integer costs), and thus the OPEN lists of A$^*$ order by
 $g + w h$ unchanged:
 
@@ -1346,6 +1372,14 @@ optimal cost, and (iii) that $K = 64$ with $w = 2$ stays within $2 C^*$; also,
 on a domain of the test that models `BatchHeuristicDomain`, we check that the
 heuristic is computed exactly once per state stored, in at most one call per 32
 expansions with $K = 64$.
+
+Since the next release, the expansions of a batch run on the threads of an
+`Executor` of ADS when one is given (`set_executor()`, or the last argument of
+`batch_astar`), with the path, $z$ and the counters of the search without it,
+and the search takes the exhaustive termination, the canonical parent, the
+budget and the dominance of [§2.16](02-best-first.md#sec-2-16), which also
+states the conditions under which they keep the result of [Proposition
+6.18](#prop-6-18).
 
 ## 6.8 Incremental search {#sec-6-8}
 
@@ -1439,10 +1473,12 @@ typed events declared in [`ModelEvents.h`][ModelEvents.h], with the static
 effects and role of the events of ADS:
 
 ```cpp
-template< class State , class Cost >
-struct EdgeCostRaised : EdgeCostChanged< State , Cost > {};   // effect up
-template< class State , class Cost >
-struct EdgeCostLowered : EdgeCostChanged< State , Cost > {};  // effect down
+template< class State , class Cost >                          // effect up
+using EdgeCostRaised = ADS::mod::Raised< ADS::mod::Cost ,
+                                         ADS::mod::Arc< State > , Cost >;
+template< class State , class Cost >                          // effect down
+using EdgeCostLowered = ADS::mod::Lowered< ADS::mod::Cost ,
+                                           ADS::mod::Arc< State > , Cost >;
 template< class State > struct StateBlocked { State s; };
 template< class State > struct StateFreed { State s; };
 template< class State > struct GoalAdded : GoalChanged< State > {};
@@ -1455,7 +1491,10 @@ using DomainModifications = ADS::mod::list< EdgeCostRaised< State , Cost > ,
   TargetMoved< State > >;
 ```
 
-The direction of a change of cost is in the type, and not in a field, so that
+The changes of cost are those of ADS for the cost of an arc, with the arc
+$(u, v)$ in the field `h` and the costs in `from` and `to` (`edge_change( e )`
+gives the `EdgeCostChanged` of either). The direction of a change of cost is in
+the type, and not in a field, so that
 the repair of each direction is a function of its own (`on( const
 EdgeCostRaised & )` and `on( const EdgeCostLowered & )`), of which a search on
 a domain that declares `cost_changes` compiles only one. A state blocked or
@@ -1899,7 +1938,9 @@ $m(t) = \min(g(t), \mathrm{rhs}(t))$ that the owner of $t$ has sent (the
 *mirror* of $t$) in an indexed heap, and it publishes the least one, $B$, in an
 atomic word; hence, the test of the end costs a load. A state $u$ is *eligible*
 when it is inconsistent and either $k(u) < [B + k_m; B]$, or $u$ is a goal and
-$k(u) \le [B + k_m; B]$.
+$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
+and 4 workers or more) an overconsistent state is eligible only if $k_1(u) < B
++ k_m$ (see "The ties of A$^*$" below).
 
 Three messages cross the workers, all with absolute values: (i)
 $\mathrm{Relax}(v, x, u)$, sent after the overconsistent expansion of $u$ to
@@ -1961,7 +2002,7 @@ until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
 `Freeze::all` it always happens. With one worker, each message is applied at
 once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:949-961`][HDLPAStar.h:949-961]).
+state is then frozen ([`HDLPAStar.h:1073-1088`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2022,7 +2063,8 @@ already expanded in the episode, `sent` the messages to another worker and
 `messages` their batches, and `relaxes`, `invalidates` and `wakes` the messages
 of each kind. Also, `rescans` and `remote_reads` count the rescans and the
 loads of a $g$ of another worker that they make, and `phases` the phases run,
-while `restarts` is 1 if the episode restarted, `waits` counts the polls of a
+while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
+restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
 changed. The table of each worker is a concurrent hash table that the others
 read while its owner inserts. A restart empties it in $O(1)$ by epochs, and the
@@ -2215,7 +2257,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1198-1265`][HDLPAStar.h:1198-1265]). We remark that the window
+([`HDLPAStar.h:1148-1167`][HDLPAStar.h:1130-1149]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2302,14 +2344,29 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1443-1480`][HDLPAStar.h:1443-1480]). A repair
-that expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped
-and restarted; the workers check the expansions of all of them at each flush of
-their outboxes; before the first restart $\hat S$ is unknown, and no budget
-applies. The choice is a recompute policy of ADS (the concept
-`ADS::ReoptPolicy`): its `scratch()` reads the changes that matter as the
-events and $\hat S$ as the work of a computation from scratch, its
-`abandon()` is the budget, and its `record()` of a restart updates $\hat S$.
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1595-1673`][HDLPAStar.h:1577-1655]): with
+`Predictor::uniform` (the default) one mean per head, given to every bucket
+touched; with `Predictor::bucket` (since the next release) one estimate per
+bucket and per direction of the change (16 in all), fitted to the expansions of
+each repair by a normalized least-mean-squares step, the buckets met for the
+first time sharing what the others do not explain, and raised toward the
+expansions of a repair stopped by the budget if below them. A repair that
+expands more than $\beta \hat S$ states (`beta`, 2 by default) is stopped and
+restarted; the workers check the expansions of all of them at each flush of
+their outboxes, or every $\beta \hat S / p$ expansions if fewer (since the next
+release), so that a repair is stopped even when each worker expands fewer than
+`flush_period` states; before the first restart $\hat S$ is unknown, and no
+budget applies. With `kappa` finite (since the next release; $\infty$ by
+default), a repair is also stopped in phase 1 when its underconsistent
+expansions exceed $\kappa$ times the prediction and its expansions so far
+exceed $\hat S$, since each underconsistent expansion is usually followed by an
+overconsistent one in phase 2; the counter `aborts` of the statistics counts
+the restarts of a repair stopped in either way, and the column `aborted` of
+`AStarBench --domain lpaworld` gives it per episode. The choice is a recompute
+policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads the
+changes that matter as the events and $\hat S$ as the work of a computation
+from scratch, its `abandon()` is the budget, and its `record()` of a restart
+updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2332,7 +2389,12 @@ the better of the two choices would have cost, and no $\beta$ does better. We
 remark that the prediction is a guess, which the budget makes safe but not
 necessarily good. By default it is not used ($\gamma = \infty$), and $\beta =
 2$, since the repairs that cost between one and two restarts are kept; with
-$\beta = 1$ each of them would cost twice a restart.
+$\beta = 1$ each of them would cost twice a restart. On the gridworlds and the
+maps of [§6.10](#sec-6-10), with 100 changes near the robot and 2 to 16
+workers, $\beta = 1$ raises the geometric mean of the ratio of the expansions
+to those of LPA$^*$ from about 1.8 to about 2.4, and $\gamma = 1$ with the
+predictor by bucket and $\kappa = 2$ do not bring it back; both are thus left
+as options.
 
 In the test `hdlpa-thread` we run `HDLPAStar` with 1, 2, 3 and 8 workers on six
 gridworlds whose costs change, 21 episodes each, against A$^*$ from scratch,
@@ -2346,6 +2408,126 @@ change, the episode of Example 6.23, a grid with 8 moves reported by the events
 of its cells, `HDDStarLite` with a robot that walks, a budget too small for any
 repair ($\beta = 0.01$), and a search with no change, which must expand no
 state.
+
+### The ties of A$^*$
+
+Within one first key, LPA$^*$ expands the states of least second key first,
+i.e., of least $\min(g, \mathrm{rhs})$, and it stops at the key $[B + k_m; B]$
+of $t^*$; hence a search from scratch expands every state of $f = k_1 - k_m$
+equal to the cost $B$ found and of $g$ below it, the "version 1" of A$^*$ in
+the experiments of Koenig, Likhachev and Furcy
+[[54]](Z-bibliography.md#ref-54), while the A$^*$ of [Chapter
+2](02-best-first.md#ch-2) breaks the ties toward the larger $g$ and reaches a
+goal after a part of them only. With `IncrementalOptions::ties` equal to
+`Ties::deep` (since the next release), the overconsistent states of equal first
+key come in $U$ after the underconsistent ones, those of larger $g$ first, and
+an overconsistent state is eligible only if its first key is below $B + k_m$;
+the underconsistent states keep the order and the rule of LPA$^*$, which phase
+1 needs. With integer costs the queue does it with the key $[k_1; m]$ of an
+underconsistent state and $[k_1; m + 2h + 1]$ of an overconsistent one, $m =
+\min(g, \mathrm{rhs})$: within one $k_1$ the first are those of $m \le k_1 -
+k_m$ by increasing $m$, the second those of $k_1 - k_m + h + 1$ by decreasing
+$m$, and the eligible states are thus a prefix of the queue, as the worker that
+stops at the first state not eligible requires. Thus phase 2 and a restart
+expand as A$^*$ with its ties toward the larger $g$, and the states of first
+key $B + k_m$ stay in $U$. With real costs, whose first keys are compared with
+a slack (`lpa_below()`), the order of LPA$^*$ (`Ties::lpa`) is kept.
+The default, `Ties::automatic`, is `Ties::deep` with integer costs and 4
+workers or more, and `Ties::lpa` otherwise, for the reasons given after
+Lemma 6.31.
+
+<a id="lem-6-31"></a>**Lemma 6.31** (The ties of A$^*$). Let (Q$'$) be (Q)
+with the overconsistent states only required to have $k_1 \ge B + k_m$, i.e.,
+every overconsistent state has $k_1 \ge B + k_m$, every underconsistent state
+$k \ge [B + k_m; B]$ and every inconsistent goal $k > [B + k_m; B]$. Under
+(H1), at a point where (R) and (Q$'$) hold, $B = d(t^*)$ and the parents from a
+goal of $g = B$ give a shortest path. With `Ties::deep`, Theorems 6.25 to 6.27
+and Lemma 6.28 hold with (Q$'$) in place of (Q), and so does Corollary 6.29.
+
+*Proof.* We follow the proof of [Theorem
+6.20](06-bounded-suboptimal.md#thm-6-20) and show that the inconsistent states
+that it meets have keys that (Q$'$) excludes too. Suppose $B < d(t^*)$, and
+follow the parents from a goal $t_1$ of $g(t_1) = B$; each state $u$ met after
+$t_1$ has $g(u) < d(u)$, $g(u) + h(u) \le B$ and $g(u) \le B - c_{\min} < B$.
+If $u$ is overconsistent, $k_1(u) = \mathrm{rhs}(u) + h(u) + k_m < g(u) + h(u)
++ k_m \le B + k_m$; if it is underconsistent, $k(u) = [g(u) + h(u) + k_m; g(u)]
+< [B + k_m; B]$; and if $t_1$ is inconsistent, $m(t_1) \le B$ gives $k(t_1) \le
+[B + k_m; B]$. Each case contradicts (Q$'$), and hence the states met are
+consistent, which leads to the contradiction of that proof. Suppose $B >
+d(t^*)$; the first state $w$ of a shortest path with $g(w) > d(w)$ has
+$\mathrm{rhs}(w) \le d(w) < g(w)$, i.e., it is overconsistent, with $k_1(w) \le
+d(w) + h(w) + k_m < B + k_m$, against (Q$'$). The path follows as in that
+proof.
+
+Theorems 6.25 and 6.26 do not depend on the order of the expansions, and the
+rule above allows a subset of the expansions allowed before. The proof of
+Theorem 6.27, and with it that of Lemma 6.28, uses only that the eligibility
+of a state does not decrease when $B$ rises, which still holds; hence at the
+end of each phase no state is eligible, i.e., (Q$'$) holds outside the frozen
+states. Theorem 6.26 also uses that no underconsistent state becomes eligible
+in phase 2. After phase 1 an underconsistent state has $k \ge [B_1 + k_m;
+B_1]$, by the rule of LPA$^*$ that it keeps, and $B \le B_1$ in phase 2. When
+phase 1 is skipped, $B$ has not risen at the barrier and $k_m$ has not
+changed, the changes (decreases, goals added) make no state underconsistent,
+and the underconsistent states are those of the end of the previous episode,
+which satisfy the bound for the value of $B$ then, not below the present one;
+a restart has none. Hence (Q$'$) holds at the end of each episode, which gives
+Corollary 6.29. $\square$
+
+With one worker, a restart with `Ties::deep` therefore expands the states of
+the A$^*$ of [Chapter 2](02-best-first.md#ch-2), up to the order among the
+states of equal $f$ and $g$, and the audit checks (Q$'$) in place of (Q). A
+repair also profits, since it no longer expands the states of first key $B +
+k_m$ that the previous episode left in $U$, unless $B$ rises.
+
+With more than one worker, phase 1 needs one more rule (since the next
+release). When a change raises a state of the path to a goal whose parents of
+finite $g$ all lie on that path, phase 1 raises the states of the path after
+it, and with them the goal; these states are frozen (their parents were
+raised too), and none can lower the goal again before phase 2, so that its
+$\mathrm{rhs}$ becomes infinite, and so does $B$; every overconsistent state
+of $U$ is then eligible, and phase 1 goes on expanding them, in the order of
+their keys, beyond the cost of the episode. Hence phase 1 puts aside the
+overconsistent states that are not eligible with $B_s$, the value of $B$ at
+its start (i.e., below $[B_s + k_m; B_s]$, or with `Ties::deep` of first key
+below $B_s + k_m$), as it does with the frozen ones, and phase 2 puts them
+back in $U$. The proofs above do not change: a state put aside is a frozen
+one for Theorem 6.27 and for the audit, and the underconsistent states keep
+their rule, so that phase 2 still meets none. The case is rare with
+`Ties::lpa`, whose restarts give a finite $g$ to the parents of a goal on the
+plateau of $f$ equal to the cost, and frequent with `Ties::deep`, whose
+restarts leave them in $U$: on `Berlin_0_512` with 2 workers and 100 changes
+far from the robot, phase 1 expanded, before this rule, up to about 100000
+states (twice a restart), of first keys up to 110 above a cost that the
+episode did not change. The underconsistent states are not held back, and a
+repair with `Ties::deep` still raises all the states of the path below the
+change and their descendants of finite $g$, to lower them again in phase 2
+(some thousands of expansions on that map, where `Ties::lpa` raises a few
+hundred); this part of the cost belongs to the rule, since with fewer states
+of finite $g$ more of them lose their only parent. Moreover, $B$ stays
+infinite at the start of phase 2, until the frozen states lower the goal
+again, and in that interval a worker that holds none of them still expands
+the overconsistent states of larger key; the window bounds this, but does
+not remove it.
+
+The default `Ties::automatic` (since the next release) follows from the counts
+of expansions on the gridworlds of figures 8 and 9 and on `Berlin_0_512`,
+`den520d` and `brc202d` of [§6.10](#sec-6-10), with 1 and 100 changes per
+episode near the robot or far from it, 50 episodes each, with the rule above.
+With 4 workers the geometric mean of the ratio of the expansions to those of
+LPA$^*$ is 1.39 with `Ties::deep` against 1.42 with `Ties::lpa` for the
+changes near the robot, 1.02 against 1.12 for those far from it and 1.04
+against 1.32 on the gridworlds; with 16 workers it is 1.39 against 1.36,
+1.04 against 1.11 and 1.05 against 1.26. With 2 workers `Ties::deep` loses on
+the changes far from the robot (1.24 against 1.13, and 2.25 against 1.01 on
+`Berlin_0_512`), where the raises of the paths that have one parent of
+finite $g$ weigh most on a few workers; hence `Ties::lpa` below 4 workers,
+and with real costs, for which `Ties::deep` is not defined. We remark that
+the default pays for the lower means with a heavier tail: with 4 and 16
+workers the 0.99 quantile of the ratio per episode is between 1.4 and 7.9
+with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
+episodes, those whose change cuts a path of the previous episode, cost
+several times more than with the order of LPA$^*$.
 
 ## 6.10 Benchmark {#sec-6-10}
 
@@ -2587,26 +2769,26 @@ heuristic is computed once per state stored.
 
 [AnytimeAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AnytimeAStar.h
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:238-241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L238-L241
+[AStar.h:771-805]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L771-L805
 [BatchAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BatchAStar.h
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [DynamicGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DynamicGraph.h
-[Engine.h:224-230]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L224-L230
+[Engine.h:228-234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L228-L234
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FocalSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h
-[FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L410-L420
-[GraphPolicies.h:237-256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GraphPolicies.h#L237-L256
+[FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L419-L429
+[GraphPolicies.h:347-406]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GraphPolicies.h#L347-L406
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
-[HDAStar.h:579-599]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L579-L599
+[HDAStar.h:832-852]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L832-L852
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1198-1265]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1198-L1265
-[HDLPAStar.h:1443-1480]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1443-L1480
-[HDLPAStar.h:949-961]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L949-L961
+[HDLPAStar.h:1055-1070]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1073-L1088
+[HDLPAStar.h:1130-1149]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1148-L1167
+[HDLPAStar.h:1577-1655]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1595-L1673
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:197-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L197-L244
+[IDAStar.h:216-268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L216-L268
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h
 [LPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/LPAStar.h
 [ModelEvents.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/ModelEvents.h
@@ -2616,14 +2798,14 @@ heuristic is computed once per state stored.
 [OptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OptimisticSearch.h
 [PotentialSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PotentialSearch.h
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
-[SafePBNF.h:349-354]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L349-L354
-[SafePBNF.h:537-583]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L537-L583
+[SafePBNF.h:366-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L366-L371
+[SafePBNF.h:597-645]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L597-L645
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [Weight.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h
-[Weight.h:104-302]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L104-L302
-[Weight.h:114-124]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L114-L124
-[Weight.h:173-175]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L173-L175
-[Weight.h:181-202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L181-L202
-[Weight.h:211-223]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L211-L223
-[Weight.h:316-346]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L316-L346
+[Weight.h:109-318]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L111-L331
+[Weight.h:119-129]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L125-L135
+[Weight.h:189-191]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L195-L197
+[Weight.h:197-218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L203-L224
+[Weight.h:227-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L234-L246
+[Weight.h:332-362]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Weight.h#L346-L388

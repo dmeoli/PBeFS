@@ -1,0 +1,400 @@
+pb-astar-1	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 1 --algo astar
+pb-heap-1	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 1 --algo astar --open heap
+search-astar-1	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/1
+hog2-astar-1	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 1 astar
+pb-astar-2	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 2 --algo astar
+pb-heap-2	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 2 --algo astar --open heap
+search-astar-2	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/2
+hog2-astar-2	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 2 astar
+pb-astar-3	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 3 --algo astar
+pb-heap-3	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 3 --algo astar --open heap
+search-astar-3	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/3
+hog2-astar-3	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 3 astar
+pb-astar-4	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 4 --algo astar
+pb-heap-4	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 4 --algo astar --open heap
+search-astar-4	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/4
+hog2-astar-4	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 4 astar
+pb-astar-5	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 5 --algo astar
+pb-heap-5	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 5 --algo astar --open heap
+search-astar-5	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/5
+hog2-astar-5	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 5 astar
+pb-astar-6	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 6 --algo astar
+pb-heap-6	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 6 --algo astar --open heap
+search-astar-6	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/6
+hog2-astar-6	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 6 astar
+pb-astar-7	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 7 --algo astar
+pb-heap-7	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 7 --algo astar --open heap
+search-astar-7	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/7
+hog2-astar-7	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 7 astar
+pb-astar-8	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 8 --algo astar
+pb-heap-8	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 8 --algo astar --open heap
+search-astar-8	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/8
+hog2-astar-8	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 8 astar
+pb-astar-9	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 9 --algo astar
+pb-heap-9	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 9 --algo astar --open heap
+search-astar-9	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/9
+hog2-astar-9	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 9 astar
+pb-astar-10	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 10 --algo astar
+pb-heap-10	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 10 --algo astar --open heap
+search-astar-10	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/10
+hog2-astar-10	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 10 astar
+pb-astar-11	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 11 --algo astar
+pb-heap-11	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 11 --algo astar --open heap
+search-astar-11	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/11
+hog2-astar-11	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 11 astar
+pb-astar-12	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 12 --algo astar
+pb-heap-12	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 12 --algo astar --open heap
+search-astar-12	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/12
+hog2-astar-12	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 12 astar
+pb-astar-13	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 13 --algo astar
+pb-heap-13	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 13 --algo astar --open heap
+search-astar-13	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/13
+hog2-astar-13	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 13 astar
+pb-astar-14	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 14 --algo astar
+pb-heap-14	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 14 --algo astar --open heap
+search-astar-14	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/14
+hog2-astar-14	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 14 astar
+pb-astar-15	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 15 --algo astar
+pb-heap-15	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 15 --algo astar --open heap
+search-astar-15	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/15
+hog2-astar-15	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 15 astar
+pb-astar-16	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 16 --algo astar
+pb-heap-16	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 16 --algo astar --open heap
+search-astar-16	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/16
+hog2-astar-16	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 16 astar
+pb-astar-17	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 17 --algo astar
+pb-heap-17	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 17 --algo astar --open heap
+search-astar-17	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/17
+hog2-astar-17	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 17 astar
+pb-astar-18	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 18 --algo astar
+pb-heap-18	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 18 --algo astar --open heap
+search-astar-18	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/18
+hog2-astar-18	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 18 astar
+pb-astar-19	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 19 --algo astar
+pb-heap-19	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 19 --algo astar --open heap
+search-astar-19	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/19
+hog2-astar-19	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 19 astar
+pb-astar-20	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 20 --algo astar
+pb-heap-20	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 20 --algo astar --open heap
+search-astar-20	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/20
+hog2-astar-20	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 20 astar
+pb-astar-21	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 21 --algo astar
+pb-heap-21	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 21 --algo astar --open heap
+search-astar-21	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/21
+hog2-astar-21	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 21 astar
+pb-astar-22	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 22 --algo astar
+pb-heap-22	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 22 --algo astar --open heap
+search-astar-22	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/22
+hog2-astar-22	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 22 astar
+pb-astar-23	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 23 --algo astar
+pb-heap-23	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 23 --algo astar --open heap
+search-astar-23	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/23
+hog2-astar-23	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 23 astar
+pb-astar-24	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 24 --algo astar
+pb-heap-24	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 24 --algo astar --open heap
+search-astar-24	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/24
+hog2-astar-24	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 24 astar
+pb-astar-25	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 25 --algo astar
+pb-heap-25	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 25 --algo astar --open heap
+search-astar-25	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/25
+hog2-astar-25	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 25 astar
+pb-astar-26	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 26 --algo astar
+pb-heap-26	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 26 --algo astar --open heap
+search-astar-26	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/26
+hog2-astar-26	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 26 astar
+pb-astar-27	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 27 --algo astar
+pb-heap-27	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 27 --algo astar --open heap
+search-astar-27	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/27
+hog2-astar-27	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 27 astar
+pb-astar-28	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 28 --algo astar
+pb-heap-28	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 28 --algo astar --open heap
+search-astar-28	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/28
+hog2-astar-28	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 28 astar
+pb-astar-29	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 29 --algo astar
+pb-heap-29	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 29 --algo astar --open heap
+search-astar-29	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/29
+hog2-astar-29	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 29 astar
+pb-astar-30	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 30 --algo astar
+pb-heap-30	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 30 --algo astar --open heap
+search-astar-30	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/30
+hog2-astar-30	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 30 astar
+pb-astar-31	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 31 --algo astar
+pb-heap-31	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 31 --algo astar --open heap
+search-astar-31	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/31
+hog2-astar-31	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 31 astar
+pb-astar-32	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 32 --algo astar
+pb-heap-32	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 32 --algo astar --open heap
+search-astar-32	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/32
+hog2-astar-32	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 32 astar
+pb-astar-33	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 33 --algo astar
+pb-heap-33	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 33 --algo astar --open heap
+search-astar-33	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/33
+hog2-astar-33	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 33 astar
+pb-astar-34	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 34 --algo astar
+pb-heap-34	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 34 --algo astar --open heap
+search-astar-34	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/34
+hog2-astar-34	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 34 astar
+pb-astar-35	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 35 --algo astar
+pb-heap-35	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 35 --algo astar --open heap
+search-astar-35	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/35
+hog2-astar-35	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 35 astar
+pb-astar-36	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 36 --algo astar
+pb-heap-36	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 36 --algo astar --open heap
+search-astar-36	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/36
+hog2-astar-36	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 36 astar
+pb-astar-37	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 37 --algo astar
+pb-heap-37	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 37 --algo astar --open heap
+search-astar-37	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/37
+hog2-astar-37	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 37 astar
+pb-astar-38	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 38 --algo astar
+pb-heap-38	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 38 --algo astar --open heap
+search-astar-38	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/38
+hog2-astar-38	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 38 astar
+pb-astar-39	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 39 --algo astar
+pb-heap-39	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 39 --algo astar --open heap
+search-astar-39	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/39
+hog2-astar-39	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 39 astar
+pb-astar-40	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 40 --algo astar
+pb-heap-40	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 40 --algo astar --open heap
+search-astar-40	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/40
+hog2-astar-40	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 40 astar
+pb-astar-41	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 41 --algo astar
+pb-heap-41	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 41 --algo astar --open heap
+search-astar-41	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/41
+hog2-astar-41	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 41 astar
+pb-astar-42	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 42 --algo astar
+pb-heap-42	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 42 --algo astar --open heap
+search-astar-42	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/42
+hog2-astar-42	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 42 astar
+pb-astar-43	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 43 --algo astar
+pb-heap-43	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 43 --algo astar --open heap
+search-astar-43	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/43
+hog2-astar-43	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 43 astar
+pb-astar-44	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 44 --algo astar
+pb-heap-44	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 44 --algo astar --open heap
+search-astar-44	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/44
+hog2-astar-44	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 44 astar
+pb-astar-45	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 45 --algo astar
+pb-heap-45	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 45 --algo astar --open heap
+search-astar-45	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/45
+hog2-astar-45	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 45 astar
+pb-astar-46	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 46 --algo astar
+pb-heap-46	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 46 --algo astar --open heap
+search-astar-46	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/46
+hog2-astar-46	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 46 astar
+pb-astar-47	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 47 --algo astar
+pb-heap-47	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 47 --algo astar --open heap
+search-astar-47	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/47
+hog2-astar-47	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 47 astar
+pb-astar-48	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 48 --algo astar
+pb-heap-48	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 48 --algo astar --open heap
+search-astar-48	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/48
+hog2-astar-48	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 48 astar
+pb-astar-49	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 49 --algo astar
+pb-heap-49	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 49 --algo astar --open heap
+search-astar-49	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/49
+hog2-astar-49	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 49 astar
+pb-astar-50	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 50 --algo astar
+pb-heap-50	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 50 --algo astar --open heap
+search-astar-50	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/50
+hog2-astar-50	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 50 astar
+pb-astar-51	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 51 --algo astar
+pb-heap-51	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 51 --algo astar --open heap
+search-astar-51	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/51
+hog2-astar-51	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 51 astar
+pb-astar-52	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 52 --algo astar
+pb-heap-52	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 52 --algo astar --open heap
+search-astar-52	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/52
+hog2-astar-52	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 52 astar
+pb-astar-53	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 53 --algo astar
+pb-heap-53	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 53 --algo astar --open heap
+search-astar-53	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/53
+hog2-astar-53	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 53 astar
+pb-astar-54	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 54 --algo astar
+pb-heap-54	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 54 --algo astar --open heap
+search-astar-54	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/54
+hog2-astar-54	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 54 astar
+pb-astar-55	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 55 --algo astar
+pb-heap-55	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 55 --algo astar --open heap
+search-astar-55	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/55
+hog2-astar-55	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 55 astar
+pb-astar-56	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 56 --algo astar
+pb-heap-56	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 56 --algo astar --open heap
+search-astar-56	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/56
+hog2-astar-56	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 56 astar
+pb-astar-57	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 57 --algo astar
+pb-heap-57	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 57 --algo astar --open heap
+search-astar-57	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/57
+hog2-astar-57	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 57 astar
+pb-astar-58	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 58 --algo astar
+pb-heap-58	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 58 --algo astar --open heap
+search-astar-58	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/58
+hog2-astar-58	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 58 astar
+pb-astar-59	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 59 --algo astar
+pb-heap-59	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 59 --algo astar --open heap
+search-astar-59	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/59
+hog2-astar-59	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 59 astar
+pb-astar-60	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 60 --algo astar
+pb-heap-60	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 60 --algo astar --open heap
+search-astar-60	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/60
+hog2-astar-60	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 60 astar
+pb-astar-61	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 61 --algo astar
+pb-heap-61	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 61 --algo astar --open heap
+search-astar-61	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/61
+hog2-astar-61	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 61 astar
+pb-astar-62	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 62 --algo astar
+pb-heap-62	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 62 --algo astar --open heap
+search-astar-62	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/62
+hog2-astar-62	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 62 astar
+pb-astar-63	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 63 --algo astar
+pb-heap-63	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 63 --algo astar --open heap
+search-astar-63	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/63
+hog2-astar-63	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 63 astar
+pb-astar-64	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 64 --algo astar
+pb-heap-64	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 64 --algo astar --open heap
+search-astar-64	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/64
+hog2-astar-64	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 64 astar
+pb-astar-65	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 65 --algo astar
+pb-heap-65	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 65 --algo astar --open heap
+search-astar-65	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/65
+hog2-astar-65	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 65 astar
+pb-astar-66	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 66 --algo astar
+pb-heap-66	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 66 --algo astar --open heap
+search-astar-66	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/66
+hog2-astar-66	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 66 astar
+pb-astar-67	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 67 --algo astar
+pb-heap-67	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 67 --algo astar --open heap
+search-astar-67	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/67
+hog2-astar-67	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 67 astar
+pb-astar-68	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 68 --algo astar
+pb-heap-68	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 68 --algo astar --open heap
+search-astar-68	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/68
+hog2-astar-68	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 68 astar
+pb-astar-69	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 69 --algo astar
+pb-heap-69	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 69 --algo astar --open heap
+search-astar-69	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/69
+hog2-astar-69	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 69 astar
+pb-astar-70	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 70 --algo astar
+pb-heap-70	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 70 --algo astar --open heap
+search-astar-70	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/70
+hog2-astar-70	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 70 astar
+pb-astar-71	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 71 --algo astar
+pb-heap-71	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 71 --algo astar --open heap
+search-astar-71	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/71
+hog2-astar-71	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 71 astar
+pb-astar-72	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 72 --algo astar
+pb-heap-72	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 72 --algo astar --open heap
+search-astar-72	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/72
+hog2-astar-72	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 72 astar
+pb-astar-73	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 73 --algo astar
+pb-heap-73	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 73 --algo astar --open heap
+search-astar-73	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/73
+hog2-astar-73	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 73 astar
+pb-astar-74	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 74 --algo astar
+pb-heap-74	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 74 --algo astar --open heap
+search-astar-74	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/74
+hog2-astar-74	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 74 astar
+pb-astar-75	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 75 --algo astar
+pb-heap-75	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 75 --algo astar --open heap
+search-astar-75	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/75
+hog2-astar-75	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 75 astar
+pb-astar-76	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 76 --algo astar
+pb-heap-76	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 76 --algo astar --open heap
+search-astar-76	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/76
+hog2-astar-76	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 76 astar
+pb-astar-77	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 77 --algo astar
+pb-heap-77	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 77 --algo astar --open heap
+search-astar-77	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/77
+hog2-astar-77	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 77 astar
+pb-astar-78	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 78 --algo astar
+pb-heap-78	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 78 --algo astar --open heap
+search-astar-78	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/78
+hog2-astar-78	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 78 astar
+pb-astar-79	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 79 --algo astar
+pb-heap-79	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 79 --algo astar --open heap
+search-astar-79	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/79
+hog2-astar-79	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 79 astar
+pb-astar-80	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 80 --algo astar
+pb-heap-80	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 80 --algo astar --open heap
+search-astar-80	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/80
+hog2-astar-80	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 80 astar
+pb-astar-81	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 81 --algo astar
+pb-heap-81	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 81 --algo astar --open heap
+search-astar-81	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/81
+hog2-astar-81	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 81 astar
+pb-astar-82	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 82 --algo astar
+pb-heap-82	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 82 --algo astar --open heap
+search-astar-82	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/82
+hog2-astar-82	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 82 astar
+pb-astar-83	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 83 --algo astar
+pb-heap-83	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 83 --algo astar --open heap
+search-astar-83	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/83
+hog2-astar-83	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 83 astar
+pb-astar-84	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 84 --algo astar
+pb-heap-84	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 84 --algo astar --open heap
+search-astar-84	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/84
+hog2-astar-84	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 84 astar
+pb-astar-85	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 85 --algo astar
+pb-heap-85	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 85 --algo astar --open heap
+search-astar-85	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/85
+hog2-astar-85	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 85 astar
+pb-astar-86	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 86 --algo astar
+pb-heap-86	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 86 --algo astar --open heap
+search-astar-86	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/86
+hog2-astar-86	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 86 astar
+pb-astar-87	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 87 --algo astar
+pb-heap-87	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 87 --algo astar --open heap
+search-astar-87	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/87
+hog2-astar-87	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 87 astar
+pb-astar-88	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 88 --algo astar
+pb-heap-88	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 88 --algo astar --open heap
+search-astar-88	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/88
+hog2-astar-88	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 88 astar
+pb-astar-89	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 89 --algo astar
+pb-heap-89	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 89 --algo astar --open heap
+search-astar-89	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/89
+hog2-astar-89	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 89 astar
+pb-astar-90	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 90 --algo astar
+pb-heap-90	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 90 --algo astar --open heap
+search-astar-90	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/90
+hog2-astar-90	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 90 astar
+pb-astar-91	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 91 --algo astar
+pb-heap-91	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 91 --algo astar --open heap
+search-astar-91	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/91
+hog2-astar-91	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 91 astar
+pb-astar-92	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 92 --algo astar
+pb-heap-92	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 92 --algo astar --open heap
+search-astar-92	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/92
+hog2-astar-92	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 92 astar
+pb-astar-93	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 93 --algo astar
+pb-heap-93	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 93 --algo astar --open heap
+search-astar-93	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/93
+hog2-astar-93	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 93 astar
+pb-astar-94	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 94 --algo astar
+pb-heap-94	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 94 --algo astar --open heap
+search-astar-94	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/94
+hog2-astar-94	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 94 astar
+pb-astar-95	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 95 --algo astar
+pb-heap-95	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 95 --algo astar --open heap
+search-astar-95	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/95
+hog2-astar-95	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 95 astar
+pb-astar-96	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 96 --algo astar
+pb-heap-96	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 96 --algo astar --open heap
+search-astar-96	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/96
+hog2-astar-96	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 96 astar
+pb-astar-97	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 97 --algo astar
+pb-heap-97	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 97 --algo astar --open heap
+search-astar-97	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/97
+hog2-astar-97	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 97 astar
+pb-astar-98	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 98 --algo astar
+pb-heap-98	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 98 --algo astar --open heap
+search-astar-98	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/98
+hog2-astar-98	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 98 astar
+pb-astar-99	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 99 --algo astar
+pb-heap-99	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 99 --algo astar --open heap
+search-astar-99	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/99
+hog2-astar-99	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 99 astar
+pb-astar-100	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 100 --algo astar
+pb-heap-100	7200	build/tools/AStarBench --domain tiles15 --file data/15-puzzle/korf100.txt --ids 100 --algo astar --open heap
+search-astar-100	7200	sota-run/work/bin/search-15md astar < sota-run/work/inst/tiles15/burns/100
+hog2-astar-100	7200	sota-run/work/bin/hog2 tiles data/15-puzzle/korf100.txt 100 astar

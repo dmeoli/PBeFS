@@ -30,7 +30,8 @@
  * 10     if limits.before() then over
  * 11     h ← open.select();  if open.stale( h ) then repeat
  * 12     v ← eval.on_select( h )            ▷ prune, evaluate, goal test
- * 13     if v is solved then over;  if v is pruned then repeat
+ * 13     if v is solved then over;  if v is skipped then repeat (no
+ *        limit tested, as for a stale entry);  if v is pruned then go to 15
  * 14     the children of h, through children.admit (Closed), the incumbent
  *        at their generation, their bound and the pruning, pushed now or
  *        after the expansion by open.push_order
@@ -88,6 +89,9 @@ namespace PBeFS_di_unipi_it
 enum class Verdict {
  expand ,      ///< its children are generated
  pruned ,      ///< it is dropped (pruned, infeasible, a leaf)
+ skip ,        ///< it is dropped before any expansion, the limits not
+               ///< tested, as for a stale entry (pushed again by the lazy
+               ///< A*, dominated, a goal recorded by an exhaustive search)
  solved        ///< the search is over (a goal selected by A*)
  };
 
@@ -234,6 +238,8 @@ class BestFirstEngine {
   if( open.stale( h ) )
    return( true );
   const Verdict v = eval.on_select( *this , h );
+  if( v == Verdict::skip )
+   return( true );
   if( v == Verdict::solved )
    return( end( o , Outcome::optimal ) );
   if( v == Verdict::expand ) {

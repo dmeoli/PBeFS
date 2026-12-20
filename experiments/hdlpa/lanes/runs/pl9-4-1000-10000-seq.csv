@@ -1,0 +1,2 @@
+knapsack,data-pisinger/smallcoeff/knapPI_4_1000_10000.csv/1,sequential,thread,best_first,1,16,1,,node_limit,52881,1000000000,1000000000,1015642893,0,0,0,15642894,1,0,1194.27830708,0
+knapsack,data-pisinger/smallcoeff/knapPI_4_1000_10000.csv/2,sequential,thread,best_first,1,16,1,,solved,107926,47083488,43615479,47083487,3468009,0,0,2930249,1,0,60.634358225,0

@@ -101,6 +101,8 @@
 
 #include <cstdint>
 
+#include <optional>
+
 #include <stdexcept>
 
 #include <type_traits>
@@ -203,20 +205,22 @@ struct LPAKey {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// true if k < kt or, with real costs, if the first key of k is above that
-/// of kt by no more than cost_slack() and its second key is below: the
+/// of kt by no more than cost_slack() with the tolerance tol [see
+/// SearchOptions::cost_tolerance] and its second key is below: the
 /// rounding of the sums of real costs may give such a key to a state of a
 /// cheapest path to a goal, with a heuristic that is consistent but for it,
 /// and that state has to be expanded
 
 template< class Cost >
 [[nodiscard]] bool lpa_below( const LPAKey< Cost > & k ,
-                              const LPAKey< Cost > & kt ) noexcept
+                              const LPAKey< Cost > & kt ,
+                              double tol = real_cost_tolerance ) noexcept
 {
  if( k < kt )
   return( true );
  if constexpr( std::is_floating_point_v< Cost > )
   return( ( k.k2 < kt.k2 ) &&
-          ( double( k.k1 ) <= double( kt.k1 ) + cost_slack( kt.k1 ) ) );
+          ( double( k.k1 ) <= double( kt.k1 ) + cost_slack( kt.k1 , tol ) ) );
  else
   return( false );
  }
@@ -523,12 +527,22 @@ class LPAStar {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// finds the shortest path with the current costs, repairing the last
  /// search after the changes told
 
  [[nodiscard]] SolutionT solve( void ) {
   Stopwatch clock;
+  f_budget.emplace( f_options , f_stop , clock );
   SolutionT sol;
   if constexpr( observes< Observer > ) {
    f_run = & f_obs.get( "LPAStar" );
@@ -538,7 +552,7 @@ class LPAStar {
    restart();
   compute();
   if( f_limit_hit )
-   sol.status = Status::node_limit;
+   sol.status = f_limit;
   else
    if( ! f_mu.empty() ) {
     const LNode * goal = v_goals[ std::size_t( f_mu.top().id ) ];
@@ -688,14 +702,14 @@ class LPAStar {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// a goal added [see on( EdgeCostRaised )]
@@ -883,7 +897,7 @@ class LPAStar {
    const Key kt{ add_cost( b , f_km ) , b };
    Key k;
    LNode * u = top( k );
-   if( u && lpa_below( k , kt ) )
+   if( u && lpa_below( k , kt , f_options.cost_tolerance ) )
     f_u.pop();
    else
     if( ! f_gu.empty() && ( f_gu.top().key <= b ) )
@@ -936,8 +950,9 @@ class LPAStar {
      if( v->parent == u )
       update_vertex( v );
     }
-   if( f_options.node_limit && ( f_pool.size() >= f_options.node_limit ) ) {
+   if( f_budget->exhausted( f_pool.size() ) ) {
     f_limit_hit = true;
+    f_limit = f_budget->status();
     return;
     }
    }
@@ -962,6 +977,9 @@ class LPAStar {
  std::uint32_t f_gen = 0;                            ///< ... of the search
  bool f_rebuilt = false;                             ///< restart() to do
  bool f_limit_hit = false;                           ///< the limit is hit
+ Status f_limit = Status::node_limit;                ///< which one
+ std::optional< detail::SearchBudget > f_budget;     ///< the limits
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
  Observer * f_run = nullptr;               ///< the observer of a solve()
 
@@ -1004,6 +1022,12 @@ class DStarLite {
 
  void set_observer( Observer & o ) noexcept { f_lpa.set_observer( o ); }
 
+ /// sets the flag of the searches [see LPAStar::set_stop()]
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_lpa.set_stop( stop );
+  }
+
  /// the shortest path from the robot to its goal, path.front() being the
  /// robot
 
@@ -1037,14 +1061,14 @@ class DStarLite {
 
  void on( const EdgeCostRaised< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::decrease_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the fall of the cost of an edge of D [see on( EdgeCostRaised )]
 
  void on( const EdgeCostLowered< State , Cost > & e )
   requires( cost_changes_of< D >() != CostChanges::increase_only ) {
-  edge_changed( e.u , e.v , e.from , e.to );
+  edge_changed( e.h.u , e.h.v , e.from , e.to );
   }
 
  /// the robot moved [see on( EdgeCostRaised )]

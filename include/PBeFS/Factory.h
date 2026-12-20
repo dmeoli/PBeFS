@@ -108,7 +108,7 @@ namespace detail {
   template< class D > static constexpr bool fits = Domain< D >;
   template< class D , class X , class Obs , class K >
   static decltype( auto ) with( const D & d , const options & o , K & k ) {
-   AStar< D , search_open_t< D > , ClosedSlots::index , Obs > s( d , o );
+   AStar< D , astar_open_t< D > , ClosedSlots::index , Obs > s( d , o );
    return( k( s ) );
    }
   };
@@ -198,7 +198,7 @@ namespace detail {
   template< class D > static constexpr bool fits = NBlockDomain< D >;
   template< class D , class X , class Obs , class K >
   static decltype( auto ) with( const D & d , const options & o , K & k ) {
-   SafePBNF< D , X , default_open_t< D > , Obs > s( d , o );
+   SafePBNF< D , X , nblock_open_t< D > , Obs > s( d , o );
    return( k( s ) );
    }
   };
@@ -307,7 +307,7 @@ decltype( auto ) search_by_name( const M & m , std::string_view name ,
                                 all ) );
   }
  else {
-  using R = decltype( k( std::declval< AStar< M , search_open_t< M > ,
+  using R = decltype( k( std::declval< AStar< M , astar_open_t< M > ,
                                         ClosedSlots::index , Observer > & >()
                          ) );
   const std::string all = detail::entry_names< detail::domain_searches >();

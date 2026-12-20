@@ -310,8 +310,9 @@ struct MOSearchStats : public SearchStats {
  * at the initial state and ends at a goal (it is empty if the search was
  * asked not to keep the paths). status is Status::solved if the front is
  * complete and not empty, Status::unsolvable if the search ends with an
- * empty front, no goal being reachable, and Status::node_limit if the
- * search stopped at its limit, with the paths found so far, each
+ * empty front, no goal being reachable, and Status::node_limit (or
+ * Status::time_limit) if the search stopped at its node limit (or at its
+ * time limit, or by the stop flag), with the paths found so far, each
  * Pareto-optimal but for HDMOAStar, whose paths are then only mutually
  * non-dominated. */
 
@@ -360,6 +361,13 @@ struct MOSearchOptions {
  /// stop with Status::node_limit after storing this many labels (0 = no
  /// limit); in a parallel search the limit holds for each worker
  std::size_t node_limit = 0;
+
+ /// stop with Status::time_limit after these seconds (0 = no limit),
+ /// measured from the start of the search and read with the node limit,
+ /// every 256 of its checks (of those of each worker in a parallel
+ /// search), as SearchOptions::time_limit; the stop flag of the search
+ /// [see set_stop()] stops it in the same way
+ double time_limit = 0;
 
  /// the number of states the search is expected to reach (0 = unknown),
  /// for which the table of the states is sized at the start

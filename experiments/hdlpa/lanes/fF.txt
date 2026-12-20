@@ -1,0 +1,6 @@
+ta-lb2f-seq 24 BranchAndBoundBench --domain flowshop --bound 2 --branch forward --incumbent opt --ids 1-4,6-10 --algo sequential --threads 1
+inc-knap1-seq 3 BranchAndBoundBench --header --domain knapsack --size 1:150:1000 --changes 8:2 --ids 1-5 --algo sequential --threads 1
+inc-knap2-seq 6 BranchAndBoundBench --domain knapsack --size 2:60:100 --changes 8:2 --ids 1-5 --algo sequential --threads 1
+inc-clique-seq 3 BranchAndBoundBench --domain clique --size 150:60 --changes 8:200 --ids 1-5 --algo sequential --threads 1
+inc-flow-seq 6 BranchAndBoundBench --domain flowshop --size 14:6 --changes 8:2 --ids 1-5 --algo sequential --threads 1
+ta-lb2f-st16 24 BranchAndBoundBench --domain flowshop --bound 2 --branch forward --incumbent opt --ids 1-4,6-10 --algo stealing --threads 16

@@ -254,7 +254,8 @@ struct SortedDDDReport {
  * bucket and against CLOSED), stored the states of CLOSED, and
  * expanded_by the expansions of each worker. The node_limit of the
  * SearchOptions bounds stored, and the search stops with
- * Status::node_limit when it reaches it; the constructor throws
+ * Status::node_limit when it reaches it (Status::time_limit at the time
+ * limit, read with it after each bucket); the constructor throws
  * std::invalid_argument if the options give a weight other than 1. With
  * threads = 1 the search runs on the calling thread and builds no
  * Executor. */
@@ -294,6 +295,15 @@ class SortedDDDAStar {
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -306,7 +316,7 @@ class SortedDDDAStar {
 
  [[nodiscard]] SolutionT solve( SortedDDDReport & report ) const {
   Stopwatch clock;
-  Run r( *this , report );
+  Run r( *this , report , clock );
   SolutionT sol = r.search();
   sol.stats = r.stats();
   sol.stats.seconds = clock.seconds();
@@ -436,6 +446,7 @@ class SortedDDDAStar {
   const SortedDDDAStar & s;
   const D & d;
   SortedDDDReport & rep;
+  detail::SearchBudget budget;                  ///< the limits
   std::map< std::pair< Cost , Cost > , Bucket > buckets;  ///< by ( g , h )
   LayerBuckets< Cost > open;                    ///< the buckets with nodes
   std::uint64_t open_bytes = 0;                 ///< of the records in OPEN
@@ -451,8 +462,10 @@ class SortedDDDAStar {
   State goal{};                                 ///< the goal found
   Cost goal_g = 0;                              ///< and its g
 
-  Run( const SortedDDDAStar & search , SortedDDDReport & report )
+  Run( const SortedDDDAStar & search , SortedDDDReport & report ,
+       const Stopwatch & clock )
    : s( search ) , d( search.f_domain ) , rep( report ) ,
+     budget( search.f_options , search.f_stop , clock ) ,
      by( search.f_threads , 0 ) {
    rep = SortedDDDReport{};
    if( s.f_threads > 1 ) {
@@ -541,8 +554,8 @@ class SortedDDDAStar {
      sol.path = trace( goal , goal_g );
      return( Status::solved );
      }
-    if( s.f_options.node_limit && ( n_stored >= s.f_options.node_limit ) )
-     return( Status::node_limit );
+    if( budget.exhausted( n_stored ) )
+     return( budget.status() );
     return( std::nullopt );
     } );
    finish();
@@ -790,6 +803,7 @@ class SortedDDDAStar {
  SearchOptions f_options;                            ///< the options
  SortedDDDOptions f_sorted;                          ///< the options of it
  Executor * f_ex = nullptr;                          ///< given, or nullptr
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( SortedDDDAStar ) )
 

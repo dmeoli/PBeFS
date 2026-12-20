@@ -269,10 +269,35 @@ some $g \ge D$ into a layer that already has $R$ runs turns it *dense*: it
 moves the heads of its runs into the dense array, which then covers all its
 values of $g$. A dense layer stays so until it empties, and then it frees the
 part of the array of $g \ge S$ and resets $\mathit{topG}$ to 0. All the items
-lie in one vector of cells, each with the index of the next cell of its list,
-and the cells freed by a pop form a free list, from which a push takes first.
-Hence, a push or a pop calls no allocator once the vector has reached the
-largest size of the queue.
+lie in cells, each with the index of the next cell of its list, and the cells
+freed by a pop form a free list, from which a push takes first. Hence, a push
+or a pop calls no allocator once the cells have reached the largest size of
+the queue. The cells are kept in blocks of $2^{16}$, the first of which grows
+as a vector and the others are allocated whole (since the next release); a full
+block never moves, and a growth past the first block copies no cell, whereas a
+vector that doubles holds the old cells and the new ones at once, i.e., up to
+three times the cells, while it copies them.
+
+A cell holds the item and the index of 32 bits of the next cell; with the
+pointer to a node as the item, a cell takes 16 bytes, i.e., 8 for the pointer,
+4 for the index and 4 of padding. Since the next release, the default OPEN of
+`AStar` and `HDAStar` for integer costs is `IndexBucketOpenList`, the same
+queue whose item is the index of 32 bits of the node in its arena
+([§3.7](03-data-structures.md#sec-3-7)), whose cell takes 8 bytes, half as
+many. The list is built on the arena (`make_open`, which builds an OPEN list
+on the arena of the nodes if it takes one, and with no argument otherwise) and
+reads the node of an entry through it, by a shift and a mask; the index of a
+node pushed is that of the node just allocated, found in $O(1)$, except when
+the node is pushed again on a cheaper path, when `NodePool::index_of` finds it
+by a binary search among the blocks of the arena sorted by address, i.e., in
+$O(\log b)$ for $b$ blocks (about 8000 blocks of $2^{16}$ nodes for $5 \cdot
+10^8$ nodes, whose addresses take 128 KB). The order of the entries is that of
+`BucketOpenList`, since the lists and the order in which they are pushed and
+popped are the same, and so are the expansions and all the counts (the case
+`node-memory` of the tester, with an inconsistent heuristic that reopens
+nodes, and on HDA$^*$). With the sets `std` and `boost`, `IndexBucketOpenList`
+is `BucketOpenList`; with `NodeLayout::compact_full` and `NodeLayout::wide`,
+`astar()` keeps the pointers in the cells.
 
 **Algorithm 3.3** (The two-level bucket queue; $L$ is the layer of
 $f$, $v$ its runs, $\mathit{head}_L[g]$ its dense array).
@@ -371,7 +396,7 @@ push into the empty queue may also raise it, which costs no step). A similar
 argument holds for $\mathit{topG}(L)$, which decreases only at line 5 and
 starts at the $g$ of the first push at each filling of the layer. (ii) The
 dense array grows by doubling, which costs $O(1)$ amortized per element, and a
-cell comes from the free list or from the end of a vector that doubles. A
+cell comes from the free list or from the end of the last block. A
 binary search over at most $R$ runs costs $O(\log R)$, and the insertion shifts
 at most $R$ runs, while MAKE-DENSE extends the array to $G_L + 1$ places, and
 the release frees as many. (iii) Under the first hypothesis no push lowers
@@ -433,7 +458,7 @@ The parallel searches whose OPEN is shared or relaxed (MultiQueue A$^*$
 and PA$^*$SE of [Chapter 8](08-shared-memory.md#ch-8)) compare the keys
 of the entries as single machine words; a comparison, or an atomic read
 of a key, is then one instruction. For integer costs, `packed_fg`
-([`Node.h:204-210`][Node.h:204-210]) puts $f = g + h$ in the high half of
+([`Node.h:328-334`][Node.h:322-328]) puts $f = g + h$ in the high half of
 a word of 64 bits and the complement of $g$ in the low one.
 
 **Algorithm 3.4** (The packed key of $(g, h)$).
@@ -550,42 +575,76 @@ another order may differ in their last bits. A node closed with the larger one
 would then be reopened with the smaller, and its subtree expanded again,
 although the two paths have the same cost. For this reason, in all the searches
 of the library a path counts as cheaper only by more than $\tau \max\{1,
-g(v)\}$, $\tau = 10^{-9}$ (`cheaper()` and `cost_slack()` of
-[`Node.h:163-196`][Node.h:163-196]), and the cost returned may exceed $C^*$ by
+g(v)\}$, $\tau = 10^{-9}$ by default (the option `cost_tolerance` of
+`SearchOptions`; `cheaper()` and `cost_slack()` of
+[`Node.h:282-320`][Node.h:281-314]), and the cost returned may exceed $C^*$ by
 at most $\tau \max\{1, C^*\}$ per edge of the path. On the random grid 1 of 60
 by 60 cells with 8 moves, for instance, A* thus selects 252 nodes instead of
-276, 24 of which were reopened by the rounding alone. However, the order of
-OPEN compares $f$ and $g$ exactly, since a comparison up to a tolerance is not
-transitive and would break the order of a heap. Hence, the values of $f$ that
-are equal but for the rounding are taken in the order of their last bits, and
-the ties among them are not broken by $g$.
+276, 24 of which were reopened by the rounding alone (with either order of
+OPEN below). The order of OPEN cannot compare $f$ up to a tolerance, since such
+a comparison is not transitive and would break the order of a heap; compared
+exactly, however, the values of $f$ that are equal but for the rounding are
+taken in the order of their last bits, and the ties among them are not broken
+by $g$. For this reason, since the next release, the heap of `AStar` with real
+costs (`astar_open_t`, i.e., `QuantizedOpenList` over `HeapOpenList`, in
+[`OpenList.h`][OpenList.h]) pushes each entry with its key $f$ replaced by
+$q(f) = 2^{-B} \operatorname{round}(2^B f)$, $B = 24$ by default, and keeps $g$
+exact. The scaling by a power of 2 and the rounding to an integer are exact in
+floating point, so that $q(f)$ is a cost of the same type compared exactly, and
+the order is the lexicographic one of the pairs $(q(f), -g)$, a function of the
+entry, hence transitive. Two values of $f$ equal but for the rounding of their
+sums have the same $q$ unless they straddle a midpoint of $2^{-B}\mathbb{Z}$,
+and their ties then go to the larger $g$, as with integer costs. Of course,
+$|q(f) - f| \le 2^{-B-1}$, and with an admissible heuristic the goal selected
+first costs at most $C^* + 2^{-B}$ (besides the slack above); the values of
+$f$ that differ by less than $2^{-B}$ are taken as ties, and a domain with such
+costs should raise $B$. On the 500 problems of the 10 hardest buckets of five
+maps of Dragon Age: Origins (Moving AI, 8 moves, no corner cut), A* thus
+expands 5724728 nodes, as many as the A* of HOG2
+[[165]](Z-bibliography.md#ref-165) on each problem, against 5841187 with the
+exact comparison (from 0.5% to 4.9% more per map), with the same costs. The
+goal test at the generation (`goal_at_generation`, `--gengoal 1` of
+`AStarBench`), which compares the keys with the incumbent rounded alike
+(`open_key()`), saves there only the expansion of the goal, 500 in all, since
+with a consistent heuristic the ties of the last layer already take the goal
+first. `OpenKind::heap` keeps the exact comparison in `astar()`, and the other
+searches with real costs, the parallel ones included, still use it.
 
 ## 3.6 CLOSED: a hash table with open addressing {#sec-3-6}
 
 CLOSED is a dictionary from the generated states to their nodes, with no
 removal, since a search never forgets a state. In the default set, `NodeTable`
 is a hash table with *open addressing* and *linear probing*. Its places are an
-array of $m = 2^k$ cells, each holding the pointer to a node ($\mathrm{nil}$ in
-an empty place) and the 64-bit hash of its state; a state is looked for from
-its first place onward, along consecutive places taken modulo $m$, up to its
-place or an empty one ([Figure 3.5](03-data-structures.md#fig-3-5)). Two
+array of $m \ge 16$ cells (a power of 2, but for a table built for a known
+number of nodes, as we see below), each holding the pointer to a node
+($\mathrm{nil}$ in an empty place) and the 64-bit hash of its state; a state is
+looked for from its first place onward, along consecutive places taken modulo
+$m$, up to its place or an empty one
+([Figure 3.5](03-data-structures.md#fig-3-5)). Two
 choices make a probe "cheap". First, the hash is stored; hence, a probe
 compares two states only when their hashes are equal, and a growth moves the
 places without touching the nodes. Also, the places are consecutive in memory,
 and a probe sequence reads one or two lines of cache instead of following the
 pointers of a list.
 
-The first place of a hash $x$ in a table of $2^k$ places is
+The first place of a hash $x$ in a table of $m$ places is
 
 $$
-\left\lfloor \frac{(x \cdot M) \bmod 2^{64}}{2^{64 - k}} \right\rfloor ,
+\left\lfloor \frac{t \, m}{2^{32}} \right\rfloor ,
+\qquad t = \left\lfloor \frac{(x \cdot M) \bmod 2^{64}}{2^{32}}
+\right\rfloor ,
 \qquad M = \left\lfloor \frac{2^{64}}{\phi} \right\rfloor ,
 \qquad \phi = \frac{1 + \sqrt{5}}{2} ,
 $$
 
-i.e., the top $k$ bits of the product of $x$ by $M$, which is the
+i.e., $t$ is the top 32 bits of the product of $x$ by $M$, which is the
 multiplicative hashing of Knuth with the golden ratio (*Fibonacci hashing*, cf.
-section 6.4 of [[157]](Z-bibliography.md#ref-157)). Note that the low bits of
+section 6.4 of [[157]](Z-bibliography.md#ref-157)), and the product by $m$
+maps $t$ onto the places with no division. For $m = 2^k$ the table takes
+instead the top $k$ bits of the product of $x$ by $M$, which is the same place
+for $k \le 32$; a table built for a known number of nodes has as many places
+as they need (the `ExactSize` of ADS, since the next release), which need not
+be a power of 2. Note that the low bits of
 $x$ are often "regular": e.g., in a worker of HDA$^*$ all the states
 have the same $x \bmod p$, and a table that took the low $k$ bits of $x$ would
 use one place in $p$. Instead, the product spreads all the bits of $x$ into its
@@ -596,7 +655,7 @@ the places, $n$ the nodes stored).
 
 ```text
  1  function FIND-OR-INSERT(s, x, make)            ▷ x the hash of s
- 2     i ← the top k bits of (x · M) mod 2^64      ▷ m = 2^k
+ 2     i ← ⌊t m / 2^32⌋                             ▷ t as above
  3     while S[i].node ≠ nil do
  4        if S[i].hash = x and the state of S[i].node = s then
  5           return (S[i].node, false)
@@ -606,7 +665,7 @@ the places, $n$ the nodes stored).
  9     return (u, true)
 
  1  procedure GROW
- 2     T ← S;  m ← 2 m;  k ← k + 1;  S ← m empty places
+ 2     T ← S;  m ← the least power of 2 ≥ 3m/2;  S ← m empty places
  3     for each place (x, u) of T with u ≠ nil do
  4        i ← the first place of x
  5        while S[i].node ≠ nil do i ← (i + 1) mod m
@@ -616,8 +675,12 @@ the places, $n$ the nodes stored).
 As to the lookup without insertion, `find` is made of lines 2 to 6, with
 $\mathrm{nil}$ returned at the first empty place, and `prefetch( x )` issues a
 prefetch of the place of line 2. Thus, the table doubles when its load factor
-$\alpha = n / m$ would exceed $7/10$, and the insertion is done by the same
-probe that finds the state absent, with one inspection only.
+$\alpha = n / m$ would exceed $7/10$ (a table whose places are not a power of
+2 grows to the least power of 2 at least $3 m / 2$, and doubles from then on),
+and the insertion is done by the same probe that finds the state absent, with
+one inspection only. A growth holds the old places and the new ones at once,
+which a search that knows how many nodes it will store avoids through
+`expected_nodes` (Lemma 3.10).
 
 By default, however, `AStar` and `HDAStar` keep CLOSED in `IndexNodeTable`,
 the same table with places of 8 bytes instead of 16: a place
@@ -630,7 +693,7 @@ comparison of their states alone, a probe compares slightly more states, while
 the table takes half the memory and a line of cache holds 8 places instead of
 4. The places come from the `ZeroPageAllocator` of ADS, whose blocks are
 zeros as the system gives them (an empty place being the word 0), so that
-neither the table nor a doubling writes the empty places, and only the pages
+neither the table nor a growth writes the empty places, and only the pages
 that the probes touch are faulted in. Of course, at most $2^{32} - 1$ nodes can
 be stored, and past $2^{32}$ places the first places no longer cover the
 table; the places of 16 bytes stay available as `ClosedSlots::wide`, the last
@@ -649,7 +712,8 @@ $\mathrm{nil}$ exactly for the states not stored.
 hence, the places between the first place of a node and its place, all occupied
 when it was inserted, stay occupied. GROW reinserts the nodes by the same probe
 in an empty table, which gives the property again. Also, the load factor is at
-most $7/10$ after line 8, and at most $7/20$ after a doubling. Since $\alpha <
+most $7/10$ after line 8, at most $7/20$ after a doubling and at most $7/15$
+after a growth from places that are not a power of 2. Since $\alpha <
 1$, the table has an empty place, and the loop of line 3 ends. If $s$ is
 stored, its place is on the probe sequence from its first place before any
 empty place, and the loop meets it (the hash compared at line 4 is the one
@@ -657,20 +721,36 @@ stored with it); if $s$ is not stored, the loop reaches an empty place.
 $\square$
 
 <a id="lem-3-10"></a>**Lemma 3.10** (The size for $n$ nodes). A table built
-with `slots_for( n )` places, the least power of 2, at least 16, with
-$10 n \le 7 m$, holds $n$ nodes without growing.
+with `slots_for( n )` $= \max\{ 16 , \lceil 10 n / 7 \rceil \}$ places,
+the least $m \ge 16$ with $10 n \le 7 m$, holds $n$ nodes without growing,
+at the load factor $7/10$ (up to the rounding) when they are stored.
 
-*Proof.* The constructor takes the least power of 2 that is at least the
-given number (and at least 16), here `slots_for( n )`; hence, $7 m \ge
-10 n \ge 10 n'$ after each of the first $n$ insertions, $n'$ being the
-nodes stored, and the test of line 8 fails for each of them. $\square$
+*Proof.* The constructor takes the given number of places (at least 16), here
+`slots_for( n )`; hence, $7 m \ge 10 n \ge 10 n'$ after each of the first $n$
+insertions, $n'$ being the nodes stored, and the test of line 8 fails for
+each of them. $\square$
 
 `SearchOptions::expected_nodes` gives the number $n$ of nodes for which
-`AStar` builds its table with `slots_for( n )` places at the start of a search
-([§2.3](02-best-first.md#sec-2-3)); by Lemma 3.10, a search that stores at
-most that many nodes never grows its table. Otherwise, the table starts at
-1024 places. We recall the classical analysis of linear probing for the
-cost of a lookup.
+`AStar` builds its table with `slots_for( n )` places at the start of a
+search ([§2.3](02-best-first.md#sec-2-3)), as do the other searches with a
+table of their own (the shared one of PwA$^*$, PA$^*$SE, ePA$^*$SE, MPLP and
+of the farm, since the next release) and each worker of `HDAStar`, of TDS
+and of HDGBFS (and each process of HDA$^*$ over MPI); by Lemma 3.10, a search
+that stores at most that many nodes never grows its table, and hence never
+holds the places of two tables at once. Otherwise, the table starts at 1024
+places and doubles. The searches whose tables are per nblock (SafePBNF and
+PSDD), in shards (the parallel GBFS) or concurrent (SPA$^*$, MQA$^*$,
+HD-LPA$^*$ and the parallel bidirectional searches) do not read it. With a
+power of 2 of places (before the next release) the load of a table built for
+$n$ nodes is anywhere from $7/20$ to $7/10$, and its places are up to twice
+those of Lemma 3.10. A table that
+grows by half its places instead of doubling holds $5 m / 2$ places at once
+instead of $3 m$, but its growths come at other numbers of nodes, and one
+late in a search may take more memory than a doubling made earlier, when the
+nodes were fewer: on the 100 instances of Korf of the 15-puzzle under a limit
+of 3.5 GB on the address space it gave no gain, which is why the tables grow
+by doubling. We recall the classical analysis of linear probing for the cost
+of a lookup.
 
 <a id="prop-3-11"></a>**Proposition 3.11** (The cost of CLOSED). With hash
 values independent and uniformly distributed, and a load factor $\alpha < 1$, a
@@ -678,7 +758,7 @@ successful lookup inspects about $\frac{1}{2}\bigl(1 + \frac{1}{1 -
 \alpha}\bigr)$ places on average and an unsuccessful one about
 $\frac{1}{2}\bigl(1 + \frac{1}{(1 - \alpha)^2}\bigr)$; with $\alpha \le 7/10$
 these are at most about 2.2 and 6.1 places. Without any hypothesis on the
-hashes, the doublings cost $O(1)$ amortized time per insertion, besides the
+hashes, the growths cost $O(1)$ amortized time per insertion, besides the
 probes of the reinsertions.
 
 *Proof.* The two averages are the classical results on linear probing
@@ -690,8 +770,9 @@ places, writes $2m$ empty ones and reinserts at most $\frac{7}{10} m +
 follows at least $\frac{7}{20} m$ insertions since the previous
 doubling, i.e., at least $\lfloor 7m/10 \rfloor - \lfloor 7m/20 \rfloor
 \ge 7m/20 - 1$ of them (and $\lfloor 7m/10 \rfloor - 1$ before the
-first one, from an empty table), to which its cost is charged, $O(1)$
-each for $m \ge 16$. $\square$
+first growth, from an empty table, which also bounds the growth of a table
+whose places are not a power of 2 to at most $3 m$ of them), to which its
+cost is charged, $O(1)$ each for $m \ge 16$. $\square$
 
 We remark that the hypothesis on the hashes is an assumption on the member
 `hash` of the domain, which the library does not check: a domain whose hashes
@@ -714,6 +795,24 @@ defines `ADS_POINTERTABLE_BOOST=0`, and the table is the one above with any
 build of ADS, since it is the faster of the two on "large" searches, where most
 of the lookups miss the cache ([§3.8](03-data-structures.md#sec-3-8)).
 
+A search repeated on the same structures (`AStar::search()`,
+[§2.3](02-best-first.md#sec-2-3); since the next release) empties CLOSED by
+`reset()` ([`NodeTable.h`][NodeTable.h]). The table cannot be emptied by
+zeroing all its places at each search, which on 1024 places costs more than a
+search of a few expansions, nor can it stamp each place with the number of
+its search, since a place of 8 bytes has no bit to spare. Instead, from its
+first `reset()` on, the table records the hashes of the nodes it inserts, as
+long as they are at most a sixteenth of its places, and `reset()` gives them
+to `PointerTable::clear( hashes )` of ADS, which empties each place found from
+the first place of its hash; the inspection does not stop at an empty place,
+since a place emptied before may have broken the run of a later one, and two
+nodes with the same hash may empty each other's place, one place of those
+bits per hash. With more nodes, all the places are zeroed, which then costs
+less than the search; a table that has grown is built again with its initial
+places, so that `bytes_closed` is that of a new table. In the sets `std` and
+`boost`, `reset()` clears the map, which keeps its buckets, or builds it again
+if they have grown.
+
 ![Figure 3.5. Linear probing in CLOSED, whose places hold a hash
 (here 3 hexadecimal digits) and a pointer to a node. (a) The insertion
 of $v$, whose first place is 5: the places 5, 6 and 7 hold other hashes,
@@ -724,21 +823,24 @@ the place 7 holds $w$.](../figures/data-structures-probe.svg){#fig-3-5}
 
 ## 3.7 The arena of the nodes {#sec-3-7}
 
-A node (`Node`, [`Node.h:79-95`][Node.h:79-95]) has the following fields, in
+A node (`Node`, [`Node.h:89-110`][Node.h:83-104]) has the following fields, in
 this order: (i) the state; (ii) $g$, the cost of the best path found from
 $s_0$; (iii) $h$; (iv) the pointer to its parent on that path ($\mathrm{nil}$
 at the root); (v) the flag *closed*, set when the node is expanded with its
 current $g$ and cleared when $g$ improves; (vi) the flag *expanded*, set at the
 first expansion and never cleared, by which the re-expansions are counted
 ([§2.3](02-best-first.md#sec-2-3)); (vii) the operator that generated the
-state, of one byte (`no_op` at the root, used only by an `OperatorDomain`); and
-(viii) a 32-bit key of the state for its owner, used only by the distributions
-of the parallel searches that follow the moves ([Chapter
-9](09-hash-distributed.md#ch-9)). The member `f()` returns $g + h$. For
-instance, with a state of one word and integer costs of 32 bits, a node takes
-32 bytes: 8 for the state, 4 each for $g$ and $h$, 8 for the parent, and 8 for
-the two flags, the operator and the key, which fit in what would otherwise be
-the padding after the flags. In [`Node.h`][Node.h], the infinite cost of a cost
+state, of one byte (`no_op` at the root, used only by an `OperatorDomain`);
+(viii) the flag *cheap*, set by the lazy A$^*$ on a node whose $h$ is still a
+lower bound ([§2.3](02-best-first.md#sec-2-3)); and (ix) a 32-bit key of the
+state for its owner, used by the distributions of the parallel searches that
+follow the moves ([Chapter 9](09-hash-distributed.md#ch-9)), and by PA$^*$SE
+as the number of the node in the order of creation, which breaks the ties of
+OPEN ([§8.8](08-shared-memory.md#sec-8-8)). The member
+`f()` returns $g + h$. For instance, with a state of one word and integer costs
+of 32 bits, a node takes 32 bytes: 8 for the state, 4 each for $g$ and $h$, 8
+for the parent, and 8 for the three flags, the operator and the key, which fit
+in what would otherwise be the padding after the flags. In [`Node.h`][Node.h], the infinite cost of a cost
 type, which stands for no incumbent and for the bound of a search not yet cut,
 is `infinite_cost()`, i.e., the infinity of a floating-point type and the
 largest value of an integer one. Finally, the path to a goal is rebuilt by
@@ -752,7 +854,8 @@ blank), the grids (one step back along the move), the pancakes (the same
 flip) and the Towers of Hanoi (the disk back to the peg it left), and the
 `PDBDomain` of any of them ([§5.16](05-heuristics.md#sec-5-16)). On such a domain the node of `AStar` and `HDAStar` is by default a
 `CompactNode`, which has the fields above but the parent (24 bytes in the
-example above), and `trace_back` rebuilds the path from the goal $t$ backward:
+example above, 16 with the stored costs below), and `trace_back` rebuilds
+the path from the goal $t$ backward:
 the parent of a state $v \neq s_0$ is the predecessor of $v$ by the operator of
 its node, whose node is found again in CLOSED, down to $s_0$, whose operator is
 `no_op`. A node gets its operator only together with its $g$ and with the
@@ -775,14 +878,67 @@ functions through which the searches write a node without knowing its type,
 i.e., `make_node`, which builds a node from its state, $g$, $h$, parent,
 operator and key, and `set_parent`, which records the parent and the operator
 of a node whose $g$ improves (the parent being dropped by both when the node
-has no field for it). Finally, `NodeLayout::wide`, given to `astar()`, runs
-the same search with `Node` and the places of 16 bytes, with the same
-expansions, successors and duplicates (the case `layout` of the tester).
+has no field for it).
 
-The nodes are allocated from an *arena* (`NodePool`): a block of $B =
-2^{16}$ nodes is taken from the system when the previous one is full,
-and a node is allocated by advancing an index in the block, without a
-call to the allocator ([Figure 3.6](03-data-structures.md#fig-3-6)).
+Since the next release, the node of `search_node_t` takes less memory in two
+more ways. First, a domain may declare the member type `stored_cost_type`, in
+which its nodes store $g$ and $h$ (`stored_cost_t`,
+[`Domain.h:1208`][Domain.h:1154]), e.g., `std::uint16_t` on the sliding-tile
+puzzles, the pancakes, TopSpin, the Towers of Hanoi and the Rubik's cube, whose
+costs and heuristics are small integers; a node declares its cost type as
+`cost_type`, in which its fields are read (`node_cost_t`,
+[`OpenList.h:118`][OpenList.h:116]), the keys of OPEN are kept and the
+arithmetic of the search is done, and a cost is narrowed only when it is
+written in a node, by `store_cost` ([`Node.h:413`][Node.h:407]), which
+`make_node`, `store_g` and `store_h` call and which throws
+`std::overflow_error` if the cost does not fit (one comparison per node
+written), since a value wrapped around would break the order of OPEN and thus
+the optimality of the search. Hence, a domain declares a narrower type only if
+its $g$ and its finite $h$ fit in it. An infinite $h$, i.e., a dead end, is
+allowed (since the next release), since it is never written in a node of a
+narrower type: `AStar` and `HDAStar` drop a successor whose $h$ is infinite
+before its node is built (counted as generated, as before), and a dead end
+that a `DeadEndDomain` proves when its node is built, with a deferred
+evaluation, keeps its node closed and never expanded, so that it is evaluated
+once; `make_node` then stores 0 as its $h$ (by `store_h_cost`), and `dead_end_node` tells it by the
+two flags, closed and not expanded, which no other node has. A dead initial
+state, of any domain, is kept closed and never pushed, and the search ends at
+once without a solution (with the costs in their own type it was expanded
+before, or its infinite key broke the bucket queues). Otherwise, with the costs
+in their own type nothing changes, the $h$ of a dead end being
+`infinite_cost()`, and the counts are those of before. Second, the
+node has no key (`NodeKey`, [`Node.h:198`][Node.h:192], and the concept
+`KeyedNode`, [`Node.h:261`][Node.h:255], for a node type that has one): A$^*$
+never reads it, and HDA$^*$ computes it from the state when it expands the node
+([§9.1](09-hash-distributed.md#sec-9-1)), at the price of one key from scratch
+per expansion instead of 4 bytes per node, while
+`search_node_t< D , NodeKey::stored >` keeps it, with the same counts. Either
+change alone leaves 20 bytes on the 15-puzzle, which the alignment of the state
+rounds up to 24; together they give nodes of 16 bytes (8 for the state, 2 each
+for $g$ and $h$, and 4 for the flags and the operator), against 24, and
+messages of HDA$^*$ of 16 bytes against 24 (in which the key, when there is
+one, is a `KeyOf`, an empty type otherwise). On the 24-puzzle, whose state
+takes 16 bytes, a node takes 24 bytes against 32. A domain that declares no
+`stored_cost_type`, e.g., a grid with real costs, keeps its costs as they are
+(`layout_node_t` gives the node of a domain for any type of the stored costs,
+with or without the key).
+
+Finally, `NodeLayout::wide`, given to `astar()`, runs the same search with
+`Node` and the places of 16 bytes, and `NodeLayout::compact_full` with the
+nodes of the default but their costs in the cost type of the domain and the
+key, i.e., the layout before the stored costs, with the same expansions,
+successors and duplicates (the cases `layout` and `node-memory` of the
+tester); the options `--layout wide` and `--layout full` of AStarBench and of
+PDBBench run them, and HDA$^*$ with them on the C++ threads and the
+distribution Z (and AZ with `full`).
+
+The nodes are allocated from an *arena* (`NodePool`): a block of $B$
+nodes is taken from the system when the previous one is full, and a node
+is allocated by advancing an index in the block, without a call to the
+allocator ([Figure 3.6](03-data-structures.md#fig-3-6)). In the default set
+$B = 2^{16}$ if the block takes less than 2 MB, and otherwise $B$ is the least
+power of 2 whose block takes 16 MB at least (since the next release; before,
+$B = 2^{16}$ always), for the reason given below.
 
 **Algorithm 3.6** (The allocation of a node from the arena).
 
@@ -810,12 +966,18 @@ until the end; hence, one can store pointers in CLOSED and OPEN, and neither
 moves a node. Also, the nodes made one after another are next to each other in
 memory, and the children of a node, which are made together, quite often share
 lines of cache; furthermore, a node costs no header of the allocator. With
-nodes of 32 bytes, a block is 2 MB, i.e., one huge page. Of course, the price
+nodes of 24 bytes a block is 1.5 MB, and with nodes of 32 bytes it is 16 MB,
+i.e., 8 huge pages. Of course, the price
 is that the nodes are freed only all together, at the end of the search, and
 that the arena does not reuse the nodes of the states that are closed "for
 good". In the set `std` the nodes are kept in a `std::deque`, whose
 `emplace_back` does not move the nodes already there either, and in the set
-`boost` in a `boost::object_pool`.
+`boost` in a `boost::object_pool`. A search repeated on the same arena
+(`AStar::search()`; since the next release) drops all the nodes at once by
+`clear()`, which in the default set keeps the blocks and makes the next node
+the first of the first block, a new epoch of the `Arena` of ADS; the set `std`
+clears the deque, and the set `boost` builds its pool again, since
+`boost::object_pool` cannot keep its blocks.
 
 In the default set, the blocks of the arena, the places of CLOSED and
 the array of a "large" heap are allocated so that the operating system
@@ -828,7 +990,18 @@ under the policy `madvise` it is only aligned, on pages of 4 KB. A
 structure whose places are reached in no useful order, as those of
 CLOSED by hashes, then misses the translation lookaside buffer once per
 2 MB instead of once per 4 KB page, and its memory is faulted in a huge
-page at a time.
+page at a time. The alignment and the rounding cost address space,
+though: an aligned block of $b$ bytes takes up to $b + 4$ MB of it
+(the C library maps a huge page more to align it, which no page of it
+touches), i.e., twice the memory of a block of 2 MB. A limit on the
+address space (`ulimit -v`) counts it, which is why a block of the arena
+that cannot stay below 2 MB takes 16 MB at least: the waste is then at most a
+quarter of the block, and an eighth when the block is a whole number of huge
+pages (as with nodes of 32 or 40 bytes). A block of 16 MB for nodes that
+would fit $2^{16}$ in less than 2 MB would instead add the waste that the
+standard allocator does not have: on the instances of Korf of the 15-puzzle,
+whose nodes take 24 bytes, it raised the peak of the address space by about
+4%.
 
 ![Figure 3.6. The arena of the nodes, in chunks: each node points to
 its parent (the arcs above), the places of CLOSED and the entries of
@@ -898,7 +1071,7 @@ four misses overlap after the four hashes, and the comparisons follow
 A *perfect hash* of the states is an injective map of the states to the
 integers, and a *minimal* one maps $n$ states onto $[0, n)$. A domain
 with a perfect hash models the concept `PerfectHashDomain`
-([`Domain.h:401`][Domain.h:401]), whose `perfect_hash( s )` is used by the
+([`Domain.h:561`][Domain.h:558]), whose `perfect_hash( s )` is used by the
 distribution HDA$^*$[P] of Burns et al. [[3]](Z-bibliography.md#ref-3)
 to assign the states to the workers
 ([Chapter 9](09-hash-distributed.md#ch-9)). On a grid of width $W$ and
@@ -1014,11 +1187,13 @@ bucket queue, if it has none).
 
 With all the sets the searches are the same, and so is the order of
 their expansions, but for the ties of $f$ and $g$ in OPEN, which the
-sets break differently. By [Proposition
-3.7](03-data-structures.md#prop-3-7), with a consistent heuristic they
-expand the same nodes but in the last layer, and the costs returned are
-the same. A search is parametrized by its OPEN list at compile time,
-and the function `astar` chooses it at run time by an `OpenKind`. We
+sets break differently (except on an `OrderedDomain`, whose
+`OrderedOpenList` breaks them by `order()` with every set), and for the
+bytes of the arena and of CLOSED, which are those of each structure.
+By [Proposition 3.7](03-data-structures.md#prop-3-7), with a consistent
+heuristic they expand the same nodes but in the last layer, and the costs
+returned are the same. A search is parametrized by its OPEN list at compile
+time, and the function `astar` chooses it at run time by an `OpenKind`. We
 give their declarations ([`AStar.h`][AStar.h], here without the bodies):
 
 ```cpp
@@ -1044,13 +1219,30 @@ with the kinds
 --8<-- "snippets/data-structures-sig-openkind.cpp"
 ```
 
-Thus, `AStar< D , Open >` takes `BucketOpenList` by default for integer costs
-and `HeapOpenList` otherwise. In `astar`, `automatic` and `buckets` give
-`BucketOpenList` for integer costs and `heap` gives `HeapOpenList`; with costs
-that are not integers these three give `HeapOpenList` (a request of `buckets`
-is then silently served by the heap). For any cost type, `heap_low_g` gives
+Thus, `AStar< D , Open >` takes `IndexBucketOpenList` by default for integer
+costs ([§3.3](03-data-structures.md#sec-3-3); since the next release) and
+otherwise `QuantizedOpenList` over `HeapOpenList`, the heap whose real keys
+are rounded (`astar_open_t`, [§3.5](03-data-structures.md#sec-3-5); since the
+next release). In `astar`, `automatic` and `buckets` give
+`IndexBucketOpenList` for integer costs (`BucketOpenList` with the layouts
+`compact_full` and `wide`) and `heap` gives `HeapOpenList`; with costs that
+are not integers `automatic` and `buckets` give the heap with the rounded keys
+(a request of `buckets` is then silently served by it) and `heap` the heap
+that compares the keys as they are. `heap_qkey` asks for the rounded keys explicitly, and with
+integer costs it is the plain heap. For any cost type, `heap_low_g` gives
 `LowGOpenList` over `HeapOpenList`, a heap whose ties of $f$ go to the smaller
-$g$ ([§3.5](03-data-structures.md#sec-3-5)). As to the options, `SearchOptions`
+$g$ ([§3.5](03-data-structures.md#sec-3-5)). With integer costs,
+`OffsetOpenList< Base >` stores in `Base` each key less an offset, the key of
+the first push into the empty list, lowered (with the entries pushed again in
+the reverse order of their extraction, which keeps the order of the pops of the
+bucket queue, the ties of $f$ and $g$ included with the default set, whose
+bucket queue is LIFO among them, and only that of $f$ and $g$ with the heaps
+of `std` and `boost`) when a smaller key comes, so that a bucket queue holds
+the layers of the band of $f$ of its entries instead of all those from 0; it is
+the default list of the nblocks of the searches of [Chapter
+11](11-safepbnf.md#ch-11) and [§12.2](12-more-parallel-schemes.md#sec-12-2)
+(`nblock_open_t`, since the next release), each of which keeps a short list
+whose keys lie far from 0. As to the options, `SearchOptions`
 are those of [Chapter 1](01-introduction.md#ch-1), of which `expected_nodes`
 sizes CLOSED (Lemma 3.10), while the arena and CLOSED have no parameter, being
 those of the set. Furthermore, the parallel searches use the same classes in
@@ -1090,7 +1282,7 @@ worker, and SPA$^*$, whose CLOSED is shared) on 1, 2, 4, 8 and 16 threads,
 twice (by default) with each set, and the sets take turns, so that a drift of
 the machine falls on all of them; each run is a separate process, pinned to the
 cores and the memory of one node, and the two runs of a set are its A/A. As in
-[§2.16](02-best-first.md#sec-2-16), the clock is that of `solve()`, which
+[§2.17](02-best-first.md#sec-2-17), the clock is that of `solve()`, which
 includes neither the reading of the instance nor the construction of the
 domain. Since the expansions are the same for the three sets but for the last
 layer, the comparison is one of time and of memory per node.
@@ -1184,23 +1376,28 @@ records satisfy `generated` $+ 1 =$ `stored` $+$ `duplicates`.
 $7/10$, compute the memory of CLOSED per node stored, and that of the nodes in
 the arena, for the 15-puzzle (a state of 8 bytes and integer costs); how much
 memory does a search that stores $10^8$ nodes need, without OPEN? How much
-does the power of 2 of `slots_for( n )` ([Lemma
-3.10](03-data-structures.md#lem-3-10)) add to $10 n / 7$ places, at worst?
+would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
+`slots_for( n )` ([Lemma 3.10](03-data-structures.md#lem-3-10)), at worst?
 
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
-[Domain.h:401]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L401
+[Domain.h:1154]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1208
+[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:163-196]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L163-L196
-[Node.h:204-210]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L204-L210
-[Node.h:79-95]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L79-L95
+[Node.h:192]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L198
+[Node.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L261
+[Node.h:281-314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L282-L320
+[Node.h:322-328]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L328-L334
+[Node.h:407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L413
+[Node.h:83-104]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L89-L110
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
+[OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L118
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [structures.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.sh

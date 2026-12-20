@@ -8,7 +8,9 @@
  * of outcome whichever family it belongs to. Each value has the names of
  * both families where they differ: solved and optimal, unsolvable and
  * infeasible. The values are ordered: first those proved (proved()), then
- * the limits (resumable()); an error is an exception, not an outcome.
+ * the limits (resumable()), then aborted, the failure of an evaluation
+ * that the evaluator reports without an exception; an error thrown is an
+ * exception, not an outcome.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -36,8 +38,7 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 /// how a search ended
-/** The values are numbered from 0 in this order, which the tools use to
- * index the names they print. */
+/** The tools print the names of status_name(). */
 
 enum class Outcome {
  optimal ,                ///< a solution has been found, optimal within the
@@ -49,19 +50,32 @@ enum class Outcome {
                           ///< exists, nor was given)
  unsolvable = infeasible ,  ///< the name of infeasible for the searches of
                             ///< a Domain
+ bound_held ,             ///< the exhaustive search found no path cheaper
+                          ///< than SearchOptions::upper_bound [see AStar]
+ bound_optimal ,          ///< the search in BoundMode::prove found no path
+                          ///< cheaper than SearchOptions::upper_bound,
+                          ///< which is therefore the optimal cost; the path
+                          ///< is the caller's [see AStar]
  node_limit ,             ///< the node limit was reached first; an anytime
                           ///< search keeps the best solution found
- time_limit ,             ///< the time limit was reached first
- disk_limit               ///< the limit on the bytes on the disk was
+ time_limit ,             ///< the time limit was reached first, or another
+                          ///< thread stopped the search; an anytime search
+                          ///< keeps the best solution found
+ disk_limit ,             ///< the limit on the bytes on the disk was
                           ///< reached first
+ aborted                  ///< an evaluation of the B&B failed, the search
+                          ///< returning the incumbent found so far [see
+                          ///< BasicEvaluation::error]
  };
 
 /// true if the outcome is proved: a solution optimal within the tolerance
-/// (or the bound of the weight), or the proof that there is none
+/// (or the bound of the weight), the proof that there is none, or the
+/// proof that none is cheaper than a given bound
 
 [[nodiscard]] constexpr bool proved( Outcome o ) noexcept
 {
- return( ( o == Outcome::optimal ) || ( o == Outcome::infeasible ) );
+ return( ( o == Outcome::optimal ) || ( o == Outcome::infeasible ) ||
+         ( o == Outcome::bound_held ) || ( o == Outcome::bound_optimal ) );
  }
 
 /// true if a limit ended the search, which a search that keeps its state
@@ -69,7 +83,26 @@ enum class Outcome {
 
 [[nodiscard]] constexpr bool resumable( Outcome o ) noexcept
 {
- return( ! proved( o ) );
+ return( ( o == Outcome::node_limit ) || ( o == Outcome::time_limit ) ||
+         ( o == Outcome::disk_limit ) );
+ }
+
+/// the name of the outcome, with the names of the searches of a Domain
+/// (solved, unsolvable), which the tools print
+
+[[nodiscard]] constexpr const char * status_name( Outcome o ) noexcept
+{
+ switch( o ) {
+  case( Outcome::optimal ):       return( "solved" );
+  case( Outcome::infeasible ):    return( "unsolvable" );
+  case( Outcome::bound_held ):    return( "bound_held" );
+  case( Outcome::bound_optimal ): return( "bound_optimal" );
+  case( Outcome::node_limit ):    return( "node_limit" );
+  case( Outcome::time_limit ):    return( "time_limit" );
+  case( Outcome::disk_limit ):    return( "disk_limit" );
+  case( Outcome::aborted ):       return( "aborted" );
+  }
+ return( "unknown" );
  }
 
 /// how a search of a Domain ended [see Outcome]

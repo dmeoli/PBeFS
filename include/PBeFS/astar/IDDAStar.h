@@ -48,8 +48,9 @@
  * traced back from the goal. The states must be trivially copyable and the
  * costs integers (the concept DiskDomain); the search stops with
  * Status::node_limit when the table is 7/8 full or the node_limit of the
- * SearchOptions is reached, and with Status::disk_limit when the files
- * exceed IDDOptions::disk_limit.
+ * SearchOptions is reached, with Status::time_limit at the time limit,
+ * and with Status::disk_limit when the files exceed
+ * IDDOptions::disk_limit.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -181,12 +182,22 @@ class IDDAStar {
    throw( std::invalid_argument( "IDDAStar: no weight" ) );
   }
 
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
  [[nodiscard]] SolutionT solve( void ) const {
   Stopwatch clock;
-  Run r( f_domain , f_options , f_idd );
+  Run r( f_domain , f_options , f_idd ,
+         detail::SearchBudget( f_options , f_stop , clock ) );
   SolutionT sol = r.search();
   sol.stats = r.st;
   sol.stats.one_worker();
@@ -198,7 +209,8 @@ class IDDAStar {
 
  private:
 
- /// a record: a state, its g, the state of its parent, its operator
+ /// a record: a state, its g, the state of its parent, its operator; its
+ /// padding goes to the file as 0
  struct Rec {
   State s;
   State parent;
@@ -241,6 +253,7 @@ class IDDAStar {
   const D & d;
   const SearchOptions & opt;
   const IDDOptions & idd;
+  detail::SearchBudget budget;            ///< the limits
   ADS::TempDirectory dir;
   std::map< Key , Stack > open;           ///< the buckets
   unsigned bits;                          ///< of a place of the table
@@ -254,8 +267,10 @@ class IDDAStar {
   SearchStats st;
   std::size_t counter = 0;                ///< files made
 
-  Run( const D & domain , const SearchOptions & o , const IDDOptions & x )
-   : d( domain ) , opt( o ) , idd( x ) , dir( x.directory , "pbefs-idd-" ) ,
+  Run( const D & domain , const SearchOptions & o , const IDDOptions & x ,
+       const detail::SearchBudget & b )
+   : d( domain ) , opt( o ) , idd( x ) , budget( b ) ,
+     dir( x.directory , "pbefs-idd-" ) ,
      bits( unsigned( std::bit_width( std::uint64_t( x.slots ) ) ) ) ,
      table( ( x.slots * bits + 63 ) / 64 + 1 , 0 ) {
    buf.reserve( x.partitions );
@@ -300,9 +315,21 @@ class IDDAStar {
    return( r );
    }
 
+  // the fields of r in to, whose padding is 0, which a record copied
+  // field by field (by a vector, say) need not keep
+  static void clean( Rec & to , const Rec & r ) {
+   detail::zero_bytes( to );
+   to.s = r.s;
+   to.parent = r.parent;
+   to.g = r.g;
+   to.o = r.o;
+   }
+
   void write( std::uint64_t i , const Rec & r ) {
+   Rec z;
+   clean( z , r );
    closed.seekp( std::streamoff( i * sizeof( Rec ) ) );
-   closed.write( reinterpret_cast< const char * >( &r ) , sizeof( Rec ) );
+   closed.write( reinterpret_cast< const char * >( &z ) , sizeof( Rec ) );
    st.sent += sizeof( Rec );
    }
 
@@ -327,7 +354,12 @@ class IDDAStar {
    std::vector< Rec > v;
    v.reserve( buf[ p ].size() );
    buf[ p ].forEach( [ & ]( const State & s , const Val & x ) {
-    v.push_back( Rec{ s , x.parent , x.g , x.o } );
+    Rec & r = v.emplace_back();
+    detail::zero_bytes( r );
+    r.s = s;
+    r.parent = x.parent;
+    r.g = x.g;
+    r.o = x.o;
     } );
    closed.seekp( std::streamoff( n_closed * sizeof( Rec ) ) );
    closed.write( reinterpret_cast< const char * >( v.data() ) ,
@@ -356,8 +388,12 @@ class IDDAStar {
    Stack & k = it->second;
    k.top.push_back( r );
    if( k.top.size() >= 2 * idd.open_block ) {    // the bottom half out
+    std::vector< Rec > out;                      // the stack copies its
+    out.reserve( idd.open_block );               // records field by field
+    for( std::size_t j = 0 ; j < idd.open_block ; ++j )
+     clean( out.emplace_back() , k.top[ j ] );
     ADS::RecordFile< Rec > f( k.path );
-    f.append( k.top.data() , idd.open_block );
+    f.append( out.data() , out.size() );
     k.top.erase( k.top.begin() ,
                  k.top.begin() + std::ptrdiff_t( idd.open_block ) );
     k.on_disk += idd.open_block;
@@ -400,7 +436,11 @@ class IDDAStar {
   bool lookup( const State & s , Rec & r ) {
    const std::size_t p = partition( s );
    if( const Val * v = buf[ p ].find( s ) ) {
-    r = Rec{ s , v->parent , v->g , v->o };
+    detail::zero_bytes( r );
+    r.s = s;
+    r.parent = v->parent;
+    r.g = v->g;
+    r.o = v->o;
     return( true );
     }
    const std::uint64_t at = find_closed( s , p );
@@ -419,7 +459,7 @@ class IDDAStar {
     const std::size_t p = partition( n.s );
     bool reopen = false;
     if( Val * v = buf[ p ].find( n.s ) ) {      // closed, in the buffer
-     if( ! cheaper( n.g , v->g ) ) {
+     if( ! cheaper( n.g , v->g , opt.cost_tolerance ) ) {
       ++st.duplicates;
       continue;
       }
@@ -429,7 +469,7 @@ class IDDAStar {
     else {
      const std::uint64_t at = find_closed( n.s , p );
      if( at != ~std::uint64_t( 0 ) ) {          // closed, in the file
-      if( ! cheaper( n.g , read( at ).g ) ) {
+      if( ! cheaper( n.g , read( at ).g , opt.cost_tolerance ) ) {
        ++st.duplicates;
        continue;
        }
@@ -460,9 +500,12 @@ class IDDAStar {
      ++st.generated;
      push( Rec{ t , n.s , Cost( n.g + c ) , ot } , ht );
      } );
-    if( ( used * 8 >= idd.slots * 7 ) ||
-        ( opt.node_limit && ( st.stored >= opt.node_limit ) ) ) {
+    if( used * 8 >= idd.slots * 7 ) {
      sol.status = Status::node_limit;
+     return( sol );
+     }
+    if( budget.exhausted( st.stored ) ) {
+     sol.status = budget.status();
      return( sol );
      }
     if( idd.disk_limit && ( disk > idd.disk_limit ) ) {
@@ -496,6 +539,7 @@ class IDDAStar {
  const D & f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
  IDDOptions f_idd;                                   ///< the options of IDD
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IDDAStar ) )
 

@@ -1,0 +1,10 @@
+fig8-astar	7200	build/tools/AStarBench --domain lpaworld --size 51:0 --ids 1-100 --episodes 500 --change 0.006 --algo astar
+fig9-astar	7200	build/tools/AStarBench --domain lpaworld --size 51:0.2 --ids 1-100 --episodes 500 --flips 8 --algo astar
+fig8-astaropenlowg	7200	build/tools/AStarBench --domain lpaworld --size 51:0 --ids 1-100 --episodes 500 --change 0.006 --algo astar --open lowg
+fig9-astaropenlowg	7200	build/tools/AStarBench --domain lpaworld --size 51:0.2 --ids 1-100 --episodes 500 --flips 8 --algo astar --open lowg
+fig8-astaropenheap	7200	build/tools/AStarBench --domain lpaworld --size 51:0 --ids 1-100 --episodes 500 --change 0.006 --algo astar --open heap
+fig9-astaropenheap	7200	build/tools/AStarBench --domain lpaworld --size 51:0.2 --ids 1-100 --episodes 500 --flips 8 --algo astar --open heap
+fig8-lpa	7200	build/tools/AStarBench --domain lpaworld --size 51:0 --ids 1-100 --episodes 500 --change 0.006 --algo lpa
+fig9-lpa	7200	build/tools/AStarBench --domain lpaworld --size 51:0.2 --ids 1-100 --episodes 500 --flips 8 --algo lpa
+fig8-dstarlite	7200	build/tools/AStarBench --domain lpaworld --size 51:0 --ids 1-100 --episodes 500 --change 0.006 --algo dstarlite
+fig9-dstarlite	7200	build/tools/AStarBench --domain lpaworld --size 51:0.2 --ids 1-100 --episodes 500 --flips 8 --algo dstarlite

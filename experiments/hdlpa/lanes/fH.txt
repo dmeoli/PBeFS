@@ -1,0 +1,1 @@
+ta5-lb2f-dfs 120 BranchAndBoundBench --domain flowshop --bound 2 --branch forward --incumbent opt --ids 5 --algo sequential --select depth_first --threads 1

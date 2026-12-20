@@ -29,6 +29,8 @@
 
 #include <atomic>
 
+#include <bit>
+
 #include <cmath>
 
 #include <cctype>
@@ -1421,6 +1423,9 @@ inline void check_plan( const PlanningD & d , const S & sol , int expected ,
 void test_astar( const std::string & );
 void test_layout( const std::string & );
 void test_models( const std::string & );
+void test_headroom( const std::string & );
+void test_headroom_limit( const std::string & );
+void test_node_memory( const std::string & );
 void test_open( void );
 void test_grid( void );
 void test_graph( void );
@@ -1428,6 +1433,7 @@ void test_limits( const std::string & );
 void test_idastar( const std::string & );
 void test_tiles24( const std::string & );
 void test_ddd( const std::string & );
+void test_pruning_search( void );
 
 // [see files.cpp]
 void test_msa( const std::string & );
@@ -1439,6 +1445,37 @@ void test_reopen( void );
 void test_pdb( const std::string & );
 void test_pdb_search( const std::string & );
 void test_pdb_failure( const std::string & );
+
+// [see costpartition.cpp]
+void test_cost_partition( const std::string & );
+
+// [see cartesian.cpp]
+void test_cartesian( const std::string & );
+
+// [see diverse.cpp]
+void test_random_walk( const std::string & );
+void test_interesting_patterns( const std::string & );
+void test_diverse_orders( const std::string & );
+void test_cp_store( const std::string & );
+
+// [see exhaustive.cpp]
+void test_exhaustive( const std::string & );
+void test_search_reuse( const std::string & );
+void test_astar_scheme( const std::string & );
+
+// [see prove.cpp]
+void test_bound_prove( const std::string & );
+void test_exact_cheap( const std::string & );
+void test_portfolio( const std::string & );
+
+// [see timelimit.cpp]
+void test_time_limit( const std::string & );
+
+// [see batchchildren.cpp]
+void test_batch_children( const std::string & );
+
+// [see sizing.cpp]
+void test_closed_sizing( const std::string & );
 
 // [see parallel.cpp]
 template< class Executor >
@@ -1484,6 +1521,7 @@ template< class Executor >
 void test_bb_split( const std::string & );
 void test_bb_scheme( const std::string & );
 void test_bb_values( const std::string & );
+void test_bb_dominance( const std::string & );
 void test_bb_cutoff( const std::string & );
 void test_bb_mpi( const std::string & );
 
@@ -1495,6 +1533,7 @@ void test_topspin( const std::string & );
 void test_rubik( const std::string & );
 void test_rubik_pdb( const std::string & );
 void test_compressed_pdb( const std::string & );
+void test_rubik_symmetry( const std::string & );
 void test_hanoi( const std::string & );
 void test_dimacs( const std::string & );
 template< class Executor >
@@ -1543,6 +1582,7 @@ void test_factory( const std::string & );
 
 // [see planning.cpp]
 void test_planning( const std::string & );
+void test_planning_blocks( const std::string & );
 template< class Executor , bool All = true >
 void test_planning_parallel( const std::string & );
 

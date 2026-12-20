@@ -226,7 +226,7 @@ generated with the old $g$. Hence, the path rebuilt from the parents at the end
 may then differ from the one through which the goal was generated, with
 more edges and a smaller cost, and the cost returned is the smaller of
 the $g$ of the goal when it was generated and the cost of the rebuilt
-path ([`BeamSearch.h:198-200`][BeamSearch.h:198-200]). For instance, if
+path ([`BeamSearch.h:208-210`][BeamSearch.h:198-200]). For instance, if
 $a$, reached first by an edge of cost 10 from $s_0$, generates $c$ and
 then gets the parent $b$ at the cost 2, the goal generated from $c$ in
 the next layer is returned with the path through $b$ and with the cost
@@ -307,6 +307,7 @@ declarations, without the bodies, are
 struct IDAOptions : public SearchOptions , public DeepeningOptions {
  IDAOptions( void ) = default;
  IDAOptions( const SearchOptions & o );
+ bool bpmx = false;                    // bidirectional pathmax
  };
 
 template< Domain D >
@@ -361,6 +362,24 @@ the cost over $w$), unless the bounds of IDA$^*$-CR end the search with
 a path whose optimality they do not prove
 ([Proposition 4.29](#prop-4-29)). In particular, one obtains DFID by
 giving `IDAStar` a `Domain` whose heuristic returns 0.
+
+Since the next release, `stats.by_bound` holds one `BoundStats` per
+iteration ([`Solution.h`][Solution.h]), with its bound and its expansions
+and generations, which sum to `expanded` and `generated`; the parallel
+IDA$^*$ fills the same vector, iteration by iteration, with the counts of
+this search ([§12.7](12-more-parallel-schemes.md#sec-12-7)). With
+`bpmx`, the bidirectional pathmax (BPMX) of Felner et al.
+[[167]](Z-bibliography.md#ref-167), [[31]](Z-bibliography.md#ref-31),
+each expanded node $u$ generates all its successors first, takes
+$h(u) \leftarrow \max(h(u), \max_v (h(v) - c(u,v)))$ and is cut if then
+$g + h(u) > \beta$, the least such $f$ being a candidate bound; each
+successor is then searched with $h(v) \leftarrow \max(h(v), h(u) -
+c(u,v))$. Both values are lower bounds on $h^*$ when $h$ is admissible,
+so that the search keeps the optimality of
+[Theorem 4.5](#thm-4-5); with a consistent $h$ nothing changes, and with
+an inconsistent one (the tables with the blank minimized, the dual
+lookups) fewer nodes are expanded, in exchange for a frame of successors
+held at each level of the path.
 
 ### IDA$^*$
 
@@ -1804,7 +1823,7 @@ Korf and on grids of $50 \times 50$ cells with 8 moves, the node limit,
 and a graph with no path. We remark that the code, besides the proof,
 needs a finite
 $h$: a dead end whose $h$ is `infinite_cost()` makes $g + h$ overflow
-with integer costs ([`FringeSearch.h:155`][FringeSearch.h:155]),
+with integer costs ([`FringeSearch.h:165`][FringeSearch.h:155]),
 whereas `BeamSearch` and `RBFS` drop such a successor when it is
 generated.
 
@@ -1962,7 +1981,7 @@ code returns the incumbent of the branch-and-bound also when the node
 limit stops the iteration before its end, which (ii) does not cover:
 the cost of the incumbent is then only an upper bound on $C^*$, and
 `Solution::bound` is $\min(z, \ell_k)$, i.e., the lower bound of (i)
-([`IDAStar.h:220-227`][IDAStar.h:220-227]). The test `idastar` checks
+([`IDAStar.h:240-251`][IDAStar.h:240-251]). The test `idastar` checks
 IDA$^*$-CR with $r = 2$ on grids with 8 moves and costs from 1 to 3,
 where the classical bounds are many, and on two instances of the
 15-puzzle of Korf, against A$^*$; it also checks that the first path of
@@ -2322,7 +2341,7 @@ the 100 instances of the 15-puzzle of Korf [[7]](Z-bibliography.md#ref-7)
 with the Manhattan distance, and IDA$^*$-CR, PEA$^*$, EPEA$^*$ and
 fringe search on the grids of [[15]](Z-bibliography.md#ref-15), where
 the values of $f$ are many and the iterations of IDA$^*$ are a burden.
-We take the measures of [§2.16](02-best-first.md#sec-2-16): each
+We take the measures of [§2.17](02-best-first.md#sec-2-17): each
 instance is solved in a process of its own, pinned to one core, with
 the clock of the search only, and the counters of the `Solution` are
 machine-independent.
@@ -2575,7 +2594,7 @@ first two depths of the tree that the test checks.
 <!-- the links to the sources, written by srclinks.py -->
 
 [BeamSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h
-[BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L198-L200
+[BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L208-L210
 [BreadthFirst.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BreadthFirst.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
 [DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L138
@@ -2583,10 +2602,10 @@ first two depths of the tree that the test checks.
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [FringeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h
-[FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L155
+[FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L165
 [HPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HPAStar.h
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:220-227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L220-L227
+[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L240-L251
 [Layers.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Layers.h
 [PartialExpansion.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PartialExpansion.h
 [RBFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RBFS.h

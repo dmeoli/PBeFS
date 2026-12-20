@@ -119,7 +119,8 @@
  *     --runtime thread | openmp | fastflow                 (thread)
  *     --dist    Z | AZ | A | P | H | R | HWD | GAZ | GRAZ | GRAZS | GRAZE |
  *               FAZ[:<x>] | OZ[:<x>] | OZP[:<x>] | DAHDA[:<x>] |
- *               AHDA[:<n>] | KZ[:<start>] | CZ[:<start>] | AUTO |
+ *               AHDA[:<n>] | KZ[:<start>] | CZ[:<start>] |
+ *               CZG[:<start>] | CZO[:<start>] | CZT[:<start>] | AUTO |
  *               tile:<regions>[:<tiles>]
  *                                                          (Z)
  *     --sample  <expansions of the sample of the distributions> (32768)
@@ -130,11 +131,17 @@
  *     --batch   <nodes per message, or per cycle of batch> (64)
  *     --flush   <expansions between flushes>               (64)
  *     --open    buckets | heap | lowg (the heap with the ties of f to the
- *               smaller g)                                 (buckets)
- *     --layout  compact | wide: the nodes and CLOSED of astar and hda,
- *               wide with the pointer to the parent and places of 16
- *               bytes (hda wide on --runtime thread and --dist Z, or H
- *               where there is no Z, only)
+ *               smaller g) | qkey (the heap with the real keys rounded
+ *               to the multiples of 2^-24, the default of astar with real
+ *               costs, whose heap then compares the keys as they are)
+ *                                                          (buckets)
+ *     --layout  compact | wide | full: the nodes and CLOSED of astar and
+ *               hda, wide with the pointer to the parent and places of 16
+ *               bytes, full with the costs in the cost type and the key
+ *               in the nodes and the messages, as before the stored cost
+ *               type (hda wide on --runtime thread and --dist Z, or H
+ *               where there is no Z, only; hda full on --runtime thread
+ *               and --dist Z or AZ only)
  *                                                          (compact)
  *     --block   <side of the blocks of AZH and AHDA*>   (100, msa 4)
  *     --minexp  <expansions before PBNF or BFPSDD switches nblock> (32)
@@ -144,6 +151,17 @@
  *     --sync    0 | 1: the synchronous sends of HDA*        (0)
  *     --recv    lockfree | locked: the inboxes of HDA*      (lockfree)
  *     --lend    <f gap at which HDA* lends a node>          (0, never)
+ *     --idle    sleep | yield: an idle worker of HDA* sleeps after its
+ *               backoff, or yields the processor          (yield)
+ *     --stickiness <operations of a worker of mqa on the same two
+ *               queues of the MultiQueue>                  (1)
+ *     --pending <decrements of the shared counter gathered by a worker
+ *               of mqa>                                    (1)
+ *     --executor search | once: the threads started by each search, or
+ *               once for all the runs, the start printed on stderr
+ *                                                          (search)
+ *     --syncstats 0 | 1  the locks of the nblock graph of pbnf and the
+ *               sleeps of the idle workers on stderr      (0)
  *     --growth  <growth of the bounds of IDA*-CR, ida, idpsdd, tds> (0)
  *     --optimal 0 | 1: the iteration of the goal completed     (1)
  *     --nblock  <side of the nblocks of PBNF>        (20, msa 16), or for a
@@ -154,7 +172,7 @@
  *     --gen     <1: GePA*SE>                               (0)
  *     --dispatch <0: epase without its dispatcher>         (1)
  *     --step    <decrease of the weight of anytime epase>  (0.5)
- *     --time    <seconds of anytime epase>                 (0: none)
+ *     --time    <seconds of epase>                         (0: none)
  *     --heur    blind | goalcount | hmax | hadd | hff | pdb | lmcut |
  *               mas | cegar | cegaradd <the heuristic of planning> (lmcut)
  *     --massize <abstract states of merge-and-shrink>      (1000)
@@ -166,6 +184,15 @@
  *     --nblocks <most nblocks of planning>                 (10000)
  *     --nbfacts <largest fraction of the facts in the nblocks of planning,
  *               0 for no limit>                            (0)
+ *     --stubborn off | on | always  <the strong stubborn sets of planning,
+ *               given up by the switch-off if on>          (off)
+ *     --sym     off | on | blocks | all  <the orbit space search of
+ *               planning, on the symmetries of find_symmetries() if on,
+ *               the blocks of find_object_blocks() if blocks, both if
+ *               all>                                       (off)
+ *     --deadends 0 | 1  <A* of planning on DeadEndPruningDomain, the dead
+ *               ends of the Cartesian abstraction of --cegarsize and
+ *               --cegartime in its store>                  (0)
  *     --gengoal 0 | 1  <the goal test of A* at the generation [see
  *               SearchOptions], honoured by astar>  (1 for planning, 0)
  *     --slow    <iterations of busy work per expansion>    (0)
@@ -190,13 +217,22 @@
  *     --freeze  all | parent   the rule of phase 1 of hdlpa (parent)
  *     --window  <first width of the window of hdlpa, -1 for none>
  *                                                      (that of HDLPAOptions)
- *     --rho , --gamma , --beta  <the policy of hdlpa>   (of HDLPAOptions)
+ *     --rho , --gamma , --beta , --kappa  <the policy of hdlpa>
+ *                                                      (of HDLPAOptions)
+ *     --ties    lpa | deep | automatic  the order of the overconsistent
+ *               states of hdlpa (automatic: deep from 4 workers on)
+ *                                                      (of HDLPAOptions)
+ *     --predictor uniform | bucket  the prediction of the repair of hdlpa
+ *                                                      (of HDLPAOptions)
  *     --square  <side of the square toggled per episode of lpaworld> (0)
  *     --changes <changes per episode of lpaworld, 0 for --change> (0)
  *     --where   any | near:<r> | far:<r>  where the --changes are drawn,
  *               within r arcs of the path or farther    (any)
  *     --rgraph  <n>:<k>  a random geometric digraph for lpaworld (none)
  *     --check   0 | 1   each episode against A* from scratch (1)
+ *     --dump    <file>  the worlds of lpaworld and their episodes, appended
+ *               to the file, for a code of reference to replay them
+ *                                                          (none)
  *     --coalesce 0 | 1  the Relax merged in the outboxes of hdlpa (1)
  *     --header  print the header line
  *
@@ -232,6 +268,12 @@
  * hand-made projection of the sliding-tile puzzle (single, pair, line,
  * block, half, quad, cross, odd), of the tiles in the list <tiles> (all by
  * default), e.g., tile:block:1-4 [see SlidingTile::tile_abstraction()].
+ * With --executor once, the threads of --threads are started once, before
+ * the first run, and lent [see set_executor()] to the parallel searches of
+ * shared memory that take an executor (spa, mqa, pbnf, the PSDDs, farm,
+ * kbfs, pase, epase, pwa, mplp, hda, pra, tds), so that the column seconds
+ * does not hold their start, which is printed on stderr as one line
+ * start,<runtime>,<threads>,<seconds>; the other searches start their own.
  * The column LBstored is the load balance on the nodes stored by each
  * worker (the LB of Jinnai and Fukunaga), LB that on its expansions. With
  * --so 1, the column SO is the search overhead over sequential A*.
@@ -422,11 +464,56 @@ static void run_planning( void )
  o.ignored = std::stod( opt[ "ignored" ] );
  o.max_nblocks = std::stoul( opt[ "nblocks" ] );
  o.nblock_facts = std::stod( opt[ "nbfacts" ] );
+ const std::string & ss = opt[ "stubborn" ];
+ if( ( ss != "off" ) && ( ss != "on" ) && ( ss != "always" ) )
+  throw( std::invalid_argument( "run_planning: --stubborn is not off, on or "
+                                "always" ) );
+ o.stubborn_sets = ss != "off";
+ o.stubborn_switch_off = ss == "on";
+ const std::string & sy = opt[ "sym" ];
+ if( ( sy != "off" ) && ( sy != "on" ) && ( sy != "blocks" ) &&
+     ( sy != "all" ) )
+  throw( std::invalid_argument( "run_planning: --sym is not off, on, "
+                                "blocks or all" ) );
+ o.symmetries = ( sy == "on" ) || ( sy == "all" );
+ if( ( sy == "blocks" ) || ( sy == "all" ) )
+  o.blocks = find_object_blocks( t );
+ if( ( opt[ "deadends" ] != "0" ) && ( opt[ "deadends" ] != "1" ) )
+  throw( std::invalid_argument( "run_planning: --deadends is not 0 or 1" ) );
+ if( ( opt[ "deadends" ] == "1" ) && ( opt[ "algo" ] != "astar" ) )
+  throw( std::invalid_argument( "run_planning: --deadends 1 wants --algo "
+                                "astar" ) );
  const std::size_t w = PlanningBase::words_for( t );
  const int repeat = std::stoi( opt[ "repeat" ] );
  const auto run = [ & ]( const auto & d ) {
-  for( int r = 0 ; r < repeat ; ++r )
-   print( opt[ "file" ] , solve_maybe_slow( d ) );
+  if( opt[ "deadends" ] == "1" ) {
+   // the dead ends of the Cartesian abstraction, as the source of the two
+   // abstract states "alive" and "dead"
+   using P = std::remove_cvref_t< decltype( d ) >;
+   SASCartesianAbstraction::Limits l;
+   l.max_states = o.cegar_size;
+   l.max_time = o.cegar_time;
+   const SASCartesianAbstraction a( d.task() , l );
+   DeadEndStore< state_t< P > > store;
+   store.publish( [ & a , & d ]( const state_t< P > & s ) {
+                   thread_local std::vector< int > x;
+                   d.unpack( s , x );
+                   return( std::uint64_t( a( x ) == dead_end ) );
+                   } , { 0 , 1 } );
+   const DeadEndPruningDomain< P > e( d , store );
+   for( int r = 0 ; r < repeat ; ++r )
+    print( opt[ "file" ] , astar( e , open_option() , parallel_options() ,
+                                  layout_option() ) );
+   }
+  else
+   for( int r = 0 ; r < repeat ; ++r )
+    print( opt[ "file" ] , solve_maybe_slow( d ) );
+  if( d.stubborn_sets() ) {
+   const auto s = d.stubborn_stats();
+   std::cerr << "# stubborn sets: " << s.kept << " of " << s.applicable
+             << " applicable operators kept in " << s.states << " states"
+             << ( s.off ? ", then given up" : "" ) << std::endl;
+   }
   };
  if( w <= 2 )
   run( Planning< 2 >( std::move( t ) , o ) );
@@ -823,8 +910,6 @@ static void print_episode( const std::string & instance , int episode ,
                            const S & s , double ref )
 {
  const auto & st = s.stats;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "time_limit" , "disk_limit" };
  std::uint64_t crit = st.expanded;
  if( ! st.expanded_by.empty() )
   crit = *std::max_element( st.expanded_by.begin() , st.expanded_by.end() );
@@ -836,14 +921,15 @@ static void print_episode( const std::string & instance , int episode ,
            << opt[ "threads" ] << ',' << opt[ "batch" ] << ','
            << opt[ "flush" ] << ',' << opt[ "policy" ] << ','
            << opt[ "freeze" ] << ',' << episode << ','
-           << status[ int( s.status ) ] << ',' << s.cost << ','
+           << status_name( s.status ) << ',' << s.cost << ','
            << st.expanded << ',' << st.reexpanded << ',' << st.under << ','
            << st.generated << ',' << st.sent << ',' << st.messages << ','
            << st.relaxes << ',' << st.invalidates << ',' << st.wakes << ','
            << st.rescans << ',' << st.remote_reads << ',' << st.phases << ','
            << st.restarts << ',' << st.delta << ',' << st.stored << ','
            << st.waits << ',' << st.seconds << ',' << st.merged << ','
-           << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << std::endl;
+           << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << ','
+           << st.aborts << std::endl;
  if( ! ok )
   throw( std::logic_error( "episode " + std::to_string( episode ) +
                            ": a cost other than that of A*" ) );
@@ -862,6 +948,16 @@ static HDLPAOptions hdlpa_options( void )
             : IncrementalOptions::Policy::adaptive;
  using F = IncrementalOptions::Freeze;
  o.freeze = opt[ "freeze" ] == "all" ? F::all : F::raised_parent;
+ if( opt[ "ties" ] != "default" )
+  o.ties = opt[ "ties" ] == "lpa"  ? IncrementalOptions::Ties::lpa
+         : opt[ "ties" ] == "deep" ? IncrementalOptions::Ties::deep
+                                   : IncrementalOptions::Ties::automatic;
+ if( opt[ "predictor" ] != "default" )
+  o.predictor = opt[ "predictor" ] == "uniform"
+                ? IncrementalOptions::Predictor::uniform
+                : IncrementalOptions::Predictor::bucket;
+ if( opt[ "kappa" ] != "default" )
+  o.kappa = std::stod( opt[ "kappa" ] );
  if( opt[ "window" ] != "default" )
   o.window = std::stod( opt[ "window" ] );
  if( opt[ "rho" ] != "default" )
@@ -1094,6 +1190,25 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
  if( ( k > 0 ) && ( wf[ 0 ] != "any" ) && ! check )
   throw( std::invalid_argument( "--where near or far needs --check 1" ) );
  Changer ch( g , blocks );
+ // --dump: the world (side, start, goal, blocked cells), then after each
+ // episode the start and the cells blocked and freed for the next one
+ std::ofstream dump;
+ std::vector< char > was;
+ if( ! opt[ "dump" ].empty() ) {
+  if( ! blocks )
+   throw( std::invalid_argument( "--dump needs a world of blocked cells" ) );
+  dump.open( opt[ "dump" ] , std::ios::app );
+  if( ! dump )
+   throw( std::invalid_argument( "cannot write " + opt[ "dump" ] ) );
+  was.resize( g.size() );
+  dump << "world " << instance << ' ' << lpa_side << ' '
+       << g.size() / std::size_t( lpa_side ) << ' ' << g.initial_state()
+       << ' ' << g.goals().front();
+  for( std::uint32_t v = 0 ; v < g.size() ; ++v )
+   if( ( was[ v ] = g.blocked( v ) ) )
+    dump << ' ' << v;
+  dump << '\n';
+  }
  for( int e = 0 ; e <= episodes ; ++e ) {
   Solution< std::uint32_t , int > a;
   if( check )
@@ -1114,6 +1229,16 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
    g.perturb( change , flips , rng );
   if( const int r = std::stoi( opt[ "square" ] ) )
    toggle_square( g , r , rng );
+  if( dump.is_open() && ( e < episodes ) ) {
+   std::string on , off;
+   for( std::uint32_t v = 0 ; v < g.size() ; ++v )
+    if( char( g.blocked( v ) ) != was[ v ] ) {
+     ( g.blocked( v ) ? on : off ) += ' ' + std::to_string( v );
+     was[ v ] = g.blocked( v );
+     }
+   dump << "episode " << e + 1 << ' ' << g.initial_state() << " blocked"
+        << on << " freed" << off << '\n';
+   }
   }
  }
 
@@ -1137,11 +1262,9 @@ static void run_lpaworld_on( const std::string & instance , LPAWorld & g ,
   g.subject().detach( id );
   };
  if( algo == "astar" ) {
-  const OpenKind ok = opt[ "open" ] == "heap" ? OpenKind::heap
-                      : opt[ "open" ] == "lowg" ? OpenKind::heap_low_g
-                                                : OpenKind::buckets;
   run_episodes( instance , g , rng , blocks , [ & ]( int ) {
-   return( astar( g , ok , parallel_options() , layout_option() ) );
+   return( astar( g , open_option() , parallel_options() ,
+                  layout_option() ) );
    } );
   }
  else
@@ -1292,14 +1415,15 @@ int main( int argc , char * argv[] )
                  "policy,freeze,episode,status,cost,expanded,reexpanded,"
                  "under,generated,sent,messages,relaxes,invalidates,wakes,"
                  "rescans,remote_reads,phases,restarts,delta,stored,waits,"
-                 "seconds,merged,critical,astar_cost,ok"
+                 "seconds,merged,critical,astar_cost,ok,aborted"
               << std::endl;
    else
     std::cout << "domain,instance,algo,runtime,dist,threads,batch,flush,"
                  "open,status,cost,expanded,reexpanded,generated,duplicates,"
                  "sent,messages,stored,LB,CO,seconds,weight,bound,paths,"
                  "evaluated,iterations,LBstored,SO,estCO,estLB,sparsity,"
-                 "effesti,chosen,layout,bytes,sent_bytes" << std::endl;
+                 "effesti,chosen,layout,bytes,sent_bytes,bytes_nodes,"
+                 "bytes_closed,bytes_open" << std::endl;
    }
 
   if( d == "lpaworld" ) {

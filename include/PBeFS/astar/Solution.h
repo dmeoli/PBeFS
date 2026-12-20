@@ -3,8 +3,9 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the outcome of a search: the class template Solution, the
- * statistics SearchStats collected on the way, and the SearchOptions shared
- * by all the searches.
+ * statistics SearchStats collected on the way, the SearchOptions shared
+ * by all the searches and detail::SearchBudget, by which they check their
+ * limits.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -26,15 +27,21 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <cstddef>
 
 #include <cstdint>
+
+#include <limits>
 
 #include <vector>
 
 #include "PBeFS/core/Result.h"
 
 #include "PBeFS/core/Params.h"
+
+#include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
@@ -50,7 +57,44 @@ namespace PBeFS_di_unipi_it
 
 /// how a search ended: Status is an alias of Outcome [see Result.h], whose
 /// solved is reached by a path optimal or within the bound of the weight
-/// [see SearchOptions], and unsolvable when OPEN empties without a goal
+/// [see SearchOptions], unsolvable when OPEN empties without a goal,
+/// bound_held when the exhaustive search finds no path cheaper than
+/// SearchOptions::upper_bound and bound_optimal when the search in
+/// BoundMode::prove finds none, U being then the optimal cost [see AStar]
+
+/*--------------------------------------------------------------------------*/
+/// what SearchOptions::upper_bound U means to the searches that take it
+/** In enumerate, U makes the termination exhaustive [see
+ * SearchOptions::tie_gap_abs]. In prove, U is the cost of a path that the
+ * caller holds: every node of \f$ g + h \geq U \f$ is pruned, the
+ * successors of \f$ g \geq U \f$ before their heuristic is computed,
+ * and the search returns either an optimal path among those cheaper than
+ * U or, with no path, Status::bound_optimal. */
+
+enum class BoundMode {
+ enumerate ,    ///< U bounds the exhaustive termination (the default)
+ prove          ///< U is the cost of a known path, to be proven optimal
+                ///< or improved
+ };
+
+/*--------------------------------------------------------------------------*/
+/*---------------------------- CLASS BoundStats ----------------------------*/
+/*--------------------------------------------------------------------------*/
+/// the counters of one iteration of an iterative-deepening search
+/** The iteration of bound \f$ \beta \f$: its expansions and generations
+ * and, in a parallel search, the expansions and the units searched by
+ * each worker in it (empty in a sequential search). */
+
+struct BoundStats {
+
+ double bound = 0;                ///< the bound of the iteration
+ std::uint64_t expanded = 0;      ///< its expansions
+ std::uint64_t generated = 0;     ///< its successors generated
+ std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
+ std::vector< std::uint64_t > units_by;     ///< units searched by each
+                                            ///< worker
+
+ };  // end( struct( BoundStats ) )
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------- CLASS SearchStats ----------------------------*/
@@ -101,18 +145,34 @@ struct SearchStats {
                                   ///< worker
  std::uint64_t phases = 0;        ///< phases run by HDLPAStar
  std::uint64_t restarts = 0;      ///< searches restarted from scratch
+ std::uint64_t aborts = 0;        ///< restarts of a repair stopped by
+                                  ///< its budget, of the restarts
  std::uint64_t delta = 0;         ///< states whose g differs from the
                                   ///< one before the search
  std::uint64_t waits = 0;         ///< polls of a worker held back by the
                                   ///< window of HDLPAStar
+ std::uint64_t locks = 0;         ///< acquisitions of the lock of the
+                                  ///< nblock graph of SafePBNF
+ std::uint64_t sleeps = 0;        ///< waits of an idle worker on a
+                                  ///< condition (SafePBNF) or an event
+                                  ///< count (HDAStar), with no spinning
+ std::uint64_t dominated = 0;     ///< nodes dropped at their selection
+                                  ///< by a dominator [see
+                                  ///< DominatingDomain]
  double seconds = 0;              ///< wall-clock time of the search
  std::vector< std::uint64_t > expanded_by;  ///< expansions of each worker
  std::vector< std::uint64_t > stored_by;    ///< nodes stored by each worker
  std::uint64_t bytes = 0;         ///< bytes of the nodes, of CLOSED and of
                                   ///< OPEN at their largest, counted by
-                                  ///< AStar and HDAStar [see AStar]
+                                  ///< AStar and HDAStar [see AStar]: the
+                                  ///< sum of the three below
+ std::uint64_t bytes_nodes = 0;   ///< of them, those of the nodes
+ std::uint64_t bytes_closed = 0;  ///< of them, those of the places of CLOSED
+ std::uint64_t bytes_open = 0;    ///< of them, those of OPEN at its largest
  std::uint64_t sent_bytes = 0;    ///< bytes of the nodes sent, counted by
                                   ///< HDAStar
+ std::vector< BoundStats > by_bound;  ///< the iterations of IDAStar and
+                                     ///< ParallelIDAStar, in order
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the load balance \f$ \mathrm{LB} \f$, the largest over the mean of
@@ -186,19 +246,33 @@ struct SearchStats {
 
  };  // end( struct( SearchStats ) )
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// adds to t the counters of the work of s, for a search made of several
+/// searches: expanded, reexpanded, generated, duplicates, stored and
+/// evaluated
+
+inline void add_counters( SearchStats & t , const SearchStats & s ) {
+ t.expanded += s.expanded;
+ t.reexpanded += s.reexpanded;
+ t.generated += s.generated;
+ t.duplicates += s.duplicates;
+ t.stored += s.stored;
+ t.evaluated += s.evaluated;
+ }
+
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS Solution -----------------------------*/
 /*--------------------------------------------------------------------------*/
 /// a path from the initial state to a goal, its cost and a bound
 /** path.front() is the initial state and path.back() the goal; the path
- * is empty unless status == Status::solved, or Status::node_limit after
- * an anytime search has found a goal. bound is a lower bound on the cost
- * \f$ C^* \f$ of an optimal path, which the search has proven: the cost
- * itself when the path is optimal, \f$ \lceil c / w \rceil \f$ (or
- * better) for a path of cost \f$ c \f$ found with the weight \f$ w \f$,
- * so that \f$ c / \mathrm{bound} \f$ bounds the suboptimality. The
- * anytime searches record in improvements each path that lowers the
- * incumbent, as it is found. */
+ * is empty unless status == Status::solved, or Status::node_limit or
+ * Status::time_limit after an anytime search has found a goal. bound is a
+ * lower bound on the cost \f$ C^* \f$ of an optimal path, which the
+ * search has proven: the cost itself when the path is optimal,
+ * \f$ \lceil c / w \rceil \f$ (or better) for a path of cost \f$ c \f$
+ * found with the weight \f$ w \f$, so that \f$ c / \mathrm{bound} \f$
+ * bounds the suboptimality. The anytime searches record in improvements
+ * each path that lowers the incumbent, as it is found. */
 
 template< class State , class Cost >
 struct Solution {
@@ -231,6 +305,12 @@ struct Solution {
  };  // end( struct( Solution ) )
 
 /*--------------------------------------------------------------------------*/
+/// the relative tolerance of the comparisons of real costs, by default [see
+/// SearchOptions::cost_tolerance]
+
+inline constexpr double real_cost_tolerance = 1e-9;
+
+/*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS SearchOptions ---------------------------*/
 /*--------------------------------------------------------------------------*/
 /// the options shared by all the searches
@@ -244,11 +324,24 @@ struct SearchOptions {
  /// for each worker
  std::size_t node_limit = 0;
 
+ /// stop with Status::time_limit after these seconds (0 = no limit),
+ /// measured from the start of the search; the clock is read with the node
+ /// limit, every 256 of its checks (in a parallel search, of those of each
+ /// worker), so that the search may run a little past the limit [see
+ /// detail::SearchBudget]; a flag of the caller stops the search in the
+ /// same way [see set_stop() of each search]
+ double time_limit = 0;
+
  /// the number of nodes the search is expected to store (0 = unknown): the
- /// closed list is sized for them at the start, instead of being doubled
- /// (and rehashed) as it fills, by the searches with a closed list of their
- /// own that read it (AStar, the bidirectional and the greedy searches and
- /// most of the others)
+ /// closed list is sized for them at the start, at the load 7 / 10 with the
+ /// structures of ADS, instead of being grown (and rehashed) as it fills,
+ /// by the searches with a closed list of their own (AStar, the
+ /// bidirectional and the greedy searches, PWAStar, PASE, EPASE, MPLP,
+ /// FarmAStar and most of the others; in HDAStar, TDS, HDGBFS and
+ /// HDAStarMPI, the nodes of each worker); not by those with a table per
+ /// nblock (SafePBNF, PSDD), in shards (ParallelGreedy) or concurrent
+ /// (SPAStar, MQAStar, HDLPAStar, ParallelBidirectional); a search that
+ /// stores no more nodes never holds the places of two tables at once
  std::size_t expected_nodes = 0;
 
  /// the weight \f$ w \geq 1 \f$ of the heuristic: OPEN is ordered by
@@ -271,9 +364,80 @@ struct SearchOptions {
  /// if true, the sequential A* keeps the cheapest goal generated so far
  /// and stops as soon as no entry of OPEN has a smaller f [see AStar], and
  /// the greedy searches with eager evaluation return a goal when it is
- /// generated [see GreedyOptions]; by default the goal is tested only when
- /// a node is selected
+ /// generated [see GreedyOptions]; with the exhaustive termination [see
+ /// tie_gap_abs], AStar, BatchAStar, HDAStar and FarmAStar lower z, and
+ /// hence L and the budgets, when they generate a goal; by default the goal
+ /// is tested only when a node is selected
  bool goal_at_generation = false;
+
+ /// if true, the sequential A* on a DeferredDomain stores a new state with
+ /// the lower bound \f$ \max\{ h_c( s ) , f( u ) - g( s ) \} \f$ of its
+ /// heuristic, \f$ u \f$ being its parent and \f$ h_c \f$ the cheap
+ /// heuristic [see CheapHeuristicDomain], and computes the heuristic only
+ /// when it selects the state, putting it back in OPEN if its key grows:
+ /// the lazy A* of Tolpin et al. (IJCAI 2013), which does not evaluate
+ /// the states left in OPEN at the end; a cheap value that the Domain marks
+ /// exact [see ExactCheapHeuristicDomain] is not computed again
+ bool lazy_heuristic = false;
+
+ /// if true, AStar and HDAStar on a BatchHeuristicDomain compute the
+ /// heuristic of the new successors of an expansion in one call of
+ /// heuristic_batch(), instead of taking the h given with each successor
+ /// or computing it for each new state of a DeferredDomain: the states
+ /// not in CLOSED, each once, without those cut by their g alone [see
+ /// AStar]; HDAStar on a DeferredDomain makes a batch of the new states of
+ /// each inbox and of the successors that a worker keeps. The expansions
+ /// and the counters are those without the option when the batch gives
+ /// the same values; the lazy A* and the other Domains ignore it, and
+ /// BatchAStar calls heuristic_batch() in any case
+ bool batch_heuristic = false;
+
+ /// the absolute part \f$ \epsilon_a \f$ of the tolerance of the
+ /// exhaustive termination of AStar and BatchAStar: with
+ /// \f$ B = \min\{ U , z \} \f$, U being upper_bound and z the cost of the
+ /// best goal found so far, the search expands every node of
+ /// \f$ f \leq B + \epsilon \f$, with
+ /// \f$ \epsilon = \epsilon_a + \epsilon_r | B | \f$ (0 if B is infinite),
+ /// drops only the nodes of \f$ f > B + \epsilon \f$, strictly, and ends
+ /// when OPEN has no node of \f$ f \leq B + \epsilon \f$; the search is
+ /// exhaustive if one of tie_gap_abs, tie_gap_rel and upper_bound is not
+ /// at its default and bound_mode is BoundMode::enumerate, which gives the
+ /// termination of the search as it was
+ double tie_gap_abs = 0;
+
+ /// the relative part \f$ \epsilon_r \f$ of the tolerance [see
+ /// tie_gap_abs]
+ double tie_gap_rel = 0;
+
+ /// an upper bound U on the cost of the paths that matter, e.g., that of a
+ /// path the caller already has: with BoundMode::enumerate the exhaustive
+ /// search returns a path only if it is cheaper than U, and otherwise ends
+ /// with Status::bound_held [see tie_gap_abs]; with BoundMode::prove see
+ /// bound_mode
+ double upper_bound = std::numeric_limits< double >::infinity();
+
+ /// the meaning of upper_bound; BoundMode::prove, taken by AStar,
+ /// BatchAStar, HDAStar and FarmAStar, prunes every node of
+ /// \f$ g + h \geq U \f$ (with real costs, of
+ /// \f$ g + h \geq U - \tau \max\{ 1 , | U | \} \f$ [see
+ /// cost_tolerance]), returns an optimal path if one is cheaper than U,
+ /// and otherwise ends with Status::bound_optimal, the path empty and the
+ /// cost and the bound U (rounded up with integer costs); it is not
+ /// exhaustive, and the tie gaps must be 0 [see TieGapLimit]; an infinite
+ /// U prunes nothing
+ BoundMode bound_mode = BoundMode::enumerate;
+
+ /// the relative tolerance \f$ \tau \geq 0 \f$ of the comparisons of
+ /// real costs: a path of cost g is cheaper than one of cost
+ /// \f$ g_{\mathrm{old}} \f$ only if
+ /// \f$ g < g_{\mathrm{old}} - \tau \max\{ 1 , | g_{\mathrm{old}} | \} \f$
+ /// [see cheaper()], so that two sums of the same edge costs in another
+ /// order are a tie; 0 makes any cheaper path win, and the searches whose
+ /// options derive from these pass it to every such comparison (with
+ /// integer costs it is unused); Weight and TieGapLimit, and hence the
+ /// searches that build them, throw std::invalid_argument if it is
+ /// negative or not a number
+ double cost_tolerance = real_cost_tolerance;
 
  };  // end( struct( SearchOptions ) )
 //! [bounded-suboptimal-sig-searchoptions]
@@ -293,9 +457,113 @@ struct params< SearchOptions > {
          "no reopening of the closed states" ) ,
   param( "anytime" , &O::anytime , "go on after the first goal" ) ,
   param( "goal_at_generation" , &O::goal_at_generation ,
-         "a goal is taken when generated" ) );
+         "a goal is taken when generated" ) ,
+  param( "time_limit" , &O::time_limit , "the most seconds (0: none)" ) ,
+  param( "lazy_heuristic" , &O::lazy_heuristic ,
+         "the heuristic computed at the selection" ) ,
+  param( "batch_heuristic" , &O::batch_heuristic ,
+         "the heuristic of the successors in one batch" ) ,
+  param( "tie_gap_abs" , &O::tie_gap_abs ,
+         "the absolute tolerance of the exhaustive termination" ) ,
+  param( "tie_gap_rel" , &O::tie_gap_rel ,
+         "the relative tolerance of the exhaustive termination" ) ,
+  param( "upper_bound" , &O::upper_bound , "the upper bound U on the cost" ) ,
+  param( "bound_mode" , &O::bound_mode ,
+         "what U means: enumerate or prove" ) ,
+  param( "cost_tolerance" , &O::cost_tolerance ,
+         "the tolerance of the comparisons of real costs" ) );
  using bases = std::tuple<>;
  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the names of the values of BoundMode [see Params.h]
+
+template<>
+struct enum_names< BoundMode > {
+ static constexpr std::array< std::string_view , 2 > names = {
+  "enumerate" , "prove" };
+ };
+
+/*--------------------------------------------------------------------------*/
+/*--------------------------- CLASS SearchBudget ---------------------------*/
+/*--------------------------------------------------------------------------*/
+
+namespace detail {
+
+ /// the limits of a search: the node limit, the time limit and the stop
+ /// flag of the caller
+ /** exhausted( n ) is true once n reaches the node limit and, every 256
+  * calls, once the time limit has passed or the stop flag is set;
+  * status() then tells which, Status::node_limit or Status::time_limit.
+  * With no time limit and no flag, the call is the test of the node
+  * limit alone. A parallel search gives each worker a copy, which counts
+  * its own calls. */
+
+ class SearchBudget {
+
+  public:
+
+  /// constructor, taking the node limit and the seconds (0: none), the
+  /// flag (nullptr: none) and the clock started with the search, which
+  /// must outlive the object
+
+  SearchBudget( std::size_t node_limit , double time_limit ,
+                const std::atomic< bool > * stop ,
+                const Stopwatch & clock ) noexcept
+   : f_nodes( node_limit ) , f_seconds( time_limit ) , f_stop( stop ) ,
+     f_clock( & clock ) , f_timed( ( time_limit > 0 ) || stop ) {}
+
+  /// constructor, taking the limits of o
+
+  SearchBudget( const SearchOptions & o , const std::atomic< bool > * stop ,
+                const Stopwatch & clock ) noexcept
+   : SearchBudget( o.node_limit , o.time_limit , stop , clock ) {}
+
+  /// true if nodes reaches the node limit or, every 256 calls, if the time
+  /// is out [see out_of_time()]
+
+  [[nodiscard]] bool exhausted( std::size_t nodes ) noexcept {
+   if( f_nodes && ( nodes >= f_nodes ) ) {
+    f_status = Status::node_limit;
+    return( true );
+    }
+   return( f_timed && ( ( ++f_calls & 255u ) == 0 ) && out_of_time() );
+   }
+
+  /// true if the time limit has passed or the flag is set, read now
+
+  [[nodiscard]] bool out_of_time( void ) noexcept {
+   if( ( ( f_seconds > 0 ) && ( f_clock->seconds() >= f_seconds ) ) ||
+       ( f_stop && f_stop->load( std::memory_order_relaxed ) ) ) {
+    f_status = Status::time_limit;
+    return( true );
+    }
+   return( false );
+   }
+
+  /// the limit reached: Status::node_limit or Status::time_limit
+
+  [[nodiscard]] Status status( void ) const noexcept { return( f_status ); }
+
+  private:
+
+  std::size_t f_nodes;                    ///< the node limit, or 0
+  double f_seconds;                       ///< the time limit, or 0
+  const std::atomic< bool > * f_stop;     ///< the flag, or nullptr
+  const Stopwatch * f_clock;              ///< the clock of the search
+  bool f_timed;                           ///< a time limit or a flag
+  unsigned f_calls = 0;                   ///< the calls, modulo 2^32
+  Status f_status = Status::node_limit;   ///< the limit reached
+
+  };  // end( class( SearchBudget ) )
+
+ /// true if s is Status::node_limit or Status::time_limit, the ends of a
+ /// search stopped by its budget
+ [[nodiscard]] constexpr bool at_limit( Status s ) noexcept {
+  return( ( s == Status::node_limit ) || ( s == Status::time_limit ) );
+  }
+
+ }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
 

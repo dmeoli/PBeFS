@@ -39,7 +39,7 @@ from dataclasses import asdict, dataclass, field
 from . import (Cube, CubeResult, HAS_THREADS, cube_tables, move_name,
                solve_cube)
 from . import palette as pal
-from .gridviews import _bar_rows, _legend, _text
+from .gridviews import _bar_rows, _footer, _text
 from .widgets import Player, _MODE, colors, svg_page
 
 #: the colors of the faces U, R, F, D, L, B
@@ -310,7 +310,7 @@ def solve_svg(day: CubeDay, j: int) -> str:
     sofar = []
     for k, r in enumerate(res):
         cx = k * col + col / 2
-        _text(out, p, cx, 30, r.heuristic, 20, weight="bold")
+        _text(out, p, cx, 30, f"IDA*, {r.heuristic}", 20, weight="bold")
         cube = Cube(tuple(day.start))
         if f[0] == "search":
             now, so, it = _upto(r, f[1])
@@ -345,17 +345,18 @@ def solve_svg(day: CubeDay, j: int) -> str:
         # the moves left on the optimal path (the gold tick)
         i = f[1]
         top = max([moves] + [max(r.path_h) for r in res])
-        _bar_rows(out, p, [r.heuristic for r in res],
+        _bar_rows(out, p, [f"IDA*, {r.heuristic}" for r in res],
                   [r.path_h[i + 1] for r in res], bars, top, y0,
-                  mark=moves - i - 1)
+                  mark=moves - i - 1, x1=230)
         legend += [("h on the cube after the move", bars[0]),
                    ("the moves left", p["gold"])]
     else:
         top = math.log10(max(max(r.generated for r in res), 10))
-        x1, x2 = 190, 700
+        x1, x2 = 230, 700
         for k, r in enumerate(res):
             y = y0 + k * 30
-            _text(out, p, 24, y + 16, r.heuristic, 15, anchor="start")
+            _text(out, p, 24, y + 16, f"IDA*, {r.heuristic}", 15,
+                  anchor="start")
             wd = (x2 - x1) * (math.log10(sofar[k]) / top if sofar[k] >= 1
                               else 0)
             out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" '
@@ -363,16 +364,16 @@ def solve_svg(day: CubeDay, j: int) -> str:
             _text(out, p, x1 + wd + 8, y + 16, f"{sofar[k]:,}", 15,
                   anchor="start")
         legend += [("nodes generated so far (logarithmic)", bars[0])]
-    yl = y0 + n * 30 + 22
-    yl = _legend(out, p, legend, yl, W) + 30
     # the same rows on every frame: the encodings of the tables, which do
     # not change, and the step
     enc = {r.encoding: r for r in day.encodings}
-    parts = [f"{e} {enc[e].bytes / 2**20:.0f} MB, {enc[e].generated:,} nodes"
-             for e in ("nibble", "mod3", "min4") if e in enc]
-    _text(out, p, 24, yl, "tables of corners + 6 edges: " + "; ".join(parts),
-          14, anchor="start")
-    yl += 22
+    words = {"nibble": "at 4 bits", "mod3": "modulo 3",
+             "min4": "as least of 4"}
+    parts = [f"{enc[e].bytes / 2**20:.0f} MB {words[e]} "
+             f"({enc[e].generated:,}{' nodes' if not k else ''})"
+             for k, e in enumerate(e for e in ("nibble", "mod3", "min4")
+                                   if e in enc)]
+    info = "tables of corners + 6 edges: " + ", ".join(parts)
     if f[0] == "end":
         line = (f"scramble {day.scramble}, optimal solution of {moves} "
                 f"moves found by IDA* with each heuristic")
@@ -384,9 +385,8 @@ def solve_svg(day: CubeDay, j: int) -> str:
         line = f"move {f[1] + 1} of {moves}: " + (
             names[0] if len(set(names)) == 1 else
             ", ".join(f"{r.heuristic} {m}" for r, m in zip(res, names)))
-    _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
-    yl += 22
-    return svg_page("".join(out), W, yl + 8, W)
+    h = _footer(out, p, legend, y0 + n * 30 + 22, W, [info], line)
+    return svg_page("".join(out), W, h, W)
 
 
 def solve_player(day: CubeDay, speed: float = 4.0):

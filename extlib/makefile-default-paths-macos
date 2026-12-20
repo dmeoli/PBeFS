@@ -18,6 +18,7 @@
 #           $(OMP_ROOT)   = the prefix of the OpenMP runtime of clang,        #
 #                           empty when the compiler finds it alone            #
 #           $(SYLVAN_ROOT) = the prefix of Sylvan and Lace, optional          #
+#           $(BLISS_ROOT) = the sources of bliss 0.77, optional               #
 #           $(OMP_SW)     = the switches that compile OpenMP                  #
 #           $(OMP_LIB)    = the switches that link its runtime                #
 #           $(SO_EXT)     = the extension of a shared library                 #
@@ -38,6 +39,7 @@ HWY_ROOT ?= /opt/homebrew
 HWLOC_ROOT ?= /opt/homebrew
 OMP_ROOT ?= /opt/homebrew/opt/libomp
 SYLVAN_ROOT ?= /opt/sylvan
+BLISS_ROOT ?= /opt/bliss-0.77
 # Apple clang has no OpenMP runtime of its own and takes the one of LLVM
 # (libomp) in $(OMP_ROOT), through the preprocessor; with the g++ of
 # Homebrew, OMP_SW = OMP_LIB = -fopenmp

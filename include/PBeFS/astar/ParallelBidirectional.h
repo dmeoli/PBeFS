@@ -142,6 +142,15 @@ class ParallelBidirectional {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread sets it, the search ends with Status::time_limit [see
+ /// SearchOptions::time_limit]; the flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the Domain, returning the Solution
 
@@ -150,8 +159,8 @@ class ParallelBidirectional {
   Shared sh( *this );
   sh.obs = & f_obs.get( "ParallelBidirectional" );
   sh.obs->on_start( 2 );
-  Worker w[ 2 ] = { Worker( sh , forward_side ) ,
-                    Worker( sh , backward_side ) };
+  Worker w[ 2 ] = { Worker( sh , forward_side , clock ) ,
+                    Worker( sh , backward_side , clock ) };
   sh.start( w );
   if( sh.U.load() > Cost( 0 ) )
    run_workers( f_ex , 2 , [ & ]( unsigned i ) { w[ i ].run(); } );
@@ -168,7 +177,7 @@ class ParallelBidirectional {
    }
   const Cost u = sh.U.load();
   if( sh.full.load() )
-   sol.status = Status::node_limit;
+   sol.status = sh.limit_status.load();
   else
    if( u < inf() ) {
     sol.status = Status::solved;
@@ -256,6 +265,7 @@ class ParallelBidirectional {
   std::mutex lock;                 ///< of U and meet together
   std::atomic< bool > stop{ false };
   std::atomic< bool > full{ false };
+  std::atomic< Status > limit_status{ Status::node_limit };  ///< which one
   Mins mins[ 2 ];
   Observer * obs = nullptr;        ///< the observer
 
@@ -342,8 +352,11 @@ class ParallelBidirectional {
   struct Kid { State s; Cost c; Cost h; std::uint64_t hash;
                std::uint8_t op; };
   std::vector< Kid > kids;
+  detail::SearchBudget budget;           ///< its limits
 
-  Worker( Shared & shared , unsigned side ) : sh( &shared ) , d( side ) {}
+  Worker( Shared & shared , unsigned side , const Stopwatch & c )
+   : sh( &shared ) , d( side ) ,
+     budget( shared.s.f_options , shared.s.f_stop , c ) {}
 
   const D & dom( void ) const { return( sh->s.f_domain ); }
 
@@ -441,7 +454,8 @@ class ParallelBidirectional {
     kids.push_back( Kid{ t , c , ht , hash , op } );
     };
    if( d == forward_side )
-    for_each_child( dom() , n->state , n->h[ 0 ] , n->op[ 0 ] , kid );
+    for_each_unpruned_child( dom() , n->state , n->h[ 0 ] , n->op[ 0 ] ,
+                             kid );
    else
     for_each_parent( dom() , n->state , n->h[ 1 ] , n->op[ 1 ] , kid );
    st.generated += kids.size();
@@ -454,7 +468,7 @@ class ParallelBidirectional {
      continue;
     const auto [ m , fresh ] = node( k.s , d , g , k.h , n , k.op );
     if( ! fresh ) {
-     if( ! cheaper( g , m->g[ d ] ) ) {
+     if( ! cheaper( g , m->g[ d ] , sh->s.f_options.cost_tolerance ) ) {
       ++st.duplicates;
       if constexpr( observes< Observer > )
        sh->obs->on_duplicate( d , k.s , g );
@@ -501,8 +515,8 @@ class ParallelBidirectional {
     expand( n );
     if( ( ++steps & 63 ) == 0 ) {
      const std::size_t mine = pool.size();
-     if( sh->s.f_options.node_limit &&
-         ( mine * 2 >= sh->s.f_options.node_limit ) ) {
+     if( budget.exhausted( mine * 2 ) ) {
+      sh->limit_status.store( budget.status() );
       sh->full.store( true );
       sh->stop.store( true );
       return;
@@ -519,6 +533,7 @@ class ParallelBidirectional {
  BidirectionalOptions f_options;                     ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( ParallelBidirectional ) )
 

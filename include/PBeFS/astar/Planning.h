@@ -34,9 +34,13 @@
 
 #include <cstdint>
 
+#include <functional>
+
 #include <memory>
 
 #include <mutex>
+
+#include <span>
 
 #include <stdexcept>
 
@@ -45,6 +49,8 @@
 #include <vector>
 
 #include "PBeFS/astar/Domain.h"
+
+#include "PBeFS/astar/ObjectBlocks.h"
 
 #include "PBeFS/astar/SASHeuristics.h"
 
@@ -74,8 +80,9 @@ enum class PlanningHeuristic {
  lmcut ,        ///< the landmark-cut heuristic, admissible
  mas ,          ///< merge-and-shrink, admissible
  cegar ,        ///< a Cartesian abstraction refined by CEGAR, admissible
- cegar_add      ///< the Cartesian abstractions of the goal facts under
+ cegar_add ,    ///< the Cartesian abstractions of the goal facts under
                 ///< saturated cost partitioning, admissible
+ external       ///< PlanningOptions::external, admissible if it is
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -84,6 +91,42 @@ enum class PlanningHeuristic {
 /// name
 
 [[nodiscard]] PlanningHeuristic planning_heuristic( const std::string & n );
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a permutation of the facts of a SAS+ task that maps the facts of a
+/// variable onto those of a variable: the fact \f$ v = d \f$ goes to
+/// \f$ \mathrm{var}[ v ] = \mathrm{val}[ v ][ d ] \f$
+
+struct PlanningSymmetry {
+ std::vector< int > var;                   ///< the image of each variable
+ std::vector< std::vector< int > > val;    ///< that of each of its values
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the generators of a group of structural symmetries of the task t,
+/// found by bliss on its problem description graph [see Shleyfman et al.,
+/// AAAI 2015]; throws std::logic_error if PBeFS was built without bliss
+
+[[nodiscard]] std::vector< PlanningSymmetry > find_symmetries(
+                                                       const SASTask & t );
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the blocks of interchangeable objects of the task t, found from the
+/// names of its values [see ObjectBlocks]
+/** The objects are the arguments of the atoms that name the values, as
+ * "Atom p(a, b)", and two of them are in one class if the renaming that
+ * exchanges them in the names maps the variables onto variables and is a
+ * structural symmetry of the task [see PlanningBase::is_symmetry()]; since
+ * \f$ ( a\,c ) = ( a\,b ) ( b\,c ) ( a\,b ) \f$, this is an equivalence.
+ * The row of an object holds the variables that its exchange with another
+ * object of the class moves and whose values name it, and the references
+ * of the class are the variables that the exchange does not move but whose
+ * values it renames. A class becomes a block if the exchanges of its
+ * objects are the permutations of the block, and if the blocks taken
+ * before it and the block form a forest [see ObjectBlocks]. */
+
+[[nodiscard]] std::vector< ObjectBlock > find_object_blocks(
+                                                       const SASTask & t );
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the options of a Planning domain
@@ -122,6 +165,50 @@ struct PlanningOptions {
  /// if positive, the largest fraction of the facts that the variables of
  /// the abstraction of the nblocks may hold
  double nblock_facts = 0;
+
+ /// the heuristic external: the value of a state from the values of its
+ /// variables, one per variable, or dead_end; the searches call it from
+ /// several threads at once, hence it has to be safe for that
+ std::function< int( const std::vector< int > & ) > external;
+
+ /// whether the successors of a state are only those of the applicable
+ /// operators of a strong stubborn set of it [see PlanningBase::stubborn()]
+ bool stubborn_sets = false;
+
+ /// whether the stubborn sets are given up for good when, after the first
+ /// stubborn_after states, they have kept more than 1 - stubborn_min_pruned
+ /// of the applicable operators [see Röger et al., SoCS 2020, section 6]
+ bool stubborn_switch_off = true;
+
+ /// the least fraction of the applicable operators pruned that keeps the
+ /// stubborn sets [see stubborn_switch_off]
+ double stubborn_min_pruned = 0.2;
+
+ /// the states after which the stubborn sets may be given up
+ std::uint64_t stubborn_after = 1000;
+
+ /// whether the stubborn sets are given up only if they prune less than
+ /// stubborn_min_pruned, not when they prune exactly that much [see
+ /// PruningSwitchOff]
+ bool stubborn_strict = false;
+
+ /// whether the states are the canonical representatives of their orbits
+ /// under the symmetries of the task [see PlanningBase::canonical()]; the
+ /// heuristic is then computed on canonical states, which need not be
+ /// reachable from the initial state, and merge-and-shrink keeps the
+ /// abstract states not reachable from the abstract initial one [see
+ /// SASMergeAndShrink]
+ bool symmetries = false;
+
+ /// the generators of the symmetries; if empty, those that bliss finds
+ /// [see find_symmetries()]
+ std::vector< PlanningSymmetry > generators;
+
+ /// the blocks of interchangeable objects [see ObjectBlocks]; if not
+ /// empty, the states are canonical under their group too, with or
+ /// without the symmetries, and the generators within that group are
+ /// dropped
+ std::vector< ObjectBlock > blocks;
 
  };  // end( struct( PlanningOptions ) )
 //! [planning-sig-options]
@@ -290,10 +377,16 @@ class PlanningBase {
   }
 
  /// calls f( b' ) for each nblock b' reached from b by one operator, or
- /// reaching b by one operator
+ /// reaching b by one operator; throws std::invalid_argument with the
+ /// symmetries, since the canonical successor of a state need not lie in
+ /// a successor of its nblock, which Safe PBNF and PSDD rely on
 
  template< class F >
  void for_each_nblock_successor( std::size_t b , F && f ) const {
+  if( p_sym )
+   throw( std::invalid_argument( "Planning: the graph of the nblocks does "
+                                 "not hold on the orbits of the "
+                                 "symmetries" ) );
   const NBlocks & x = nblocks();
   for( auto k = x.first[ b ] ; k < x.first[ b + 1 ] ; ++k )
    f( std::size_t( x.succ[ k ] ) );
@@ -317,6 +410,192 @@ class PlanningBase {
     return( true );
   return( false );
   }
+
+/*----------------------------- STUBBORN SETS ------------------------------*/
+ /// the counters of the stubborn sets [see stubborn()]
+
+ using StubbornStats = PruningStats;
+
+ /// the strong stubborn sets as the pruning object of a Planning domain
+ /** The achievers and the dependers of each fact and the switch-off,
+  * shared by the copies of the domain; select( d , s , out ) is
+  * d.stubborn() on the values of s [see SuccessorPruning]. */
+
+ struct StubbornSets {
+  std::vector< std::uint32_t > ach_first;          ///< CSR of the
+  std::vector< std::uint32_t > ach;                ///< achievers by fact
+  std::vector< std::uint32_t > dep_first;          ///< CSR of the
+  std::vector< std::uint32_t > dep;                ///< dependers by fact
+  PruningSwitchOff switch_off;                     ///< the switch-off
+
+  /// constructor, taking the options of the switch-off
+  StubbornSets( bool on , double min_pruned , std::uint64_t after ,
+                bool strict )
+   : switch_off( on , min_pruned , after , strict ) {}
+
+  /// the operators of s in a strong stubborn set of s, computed from the
+  /// facts; the applicable operators of app are generated only to count
+  /// them for the switch-off, until it decides
+  template< class D >
+  bool select( const D & d , const typename D::state_type & s ,
+               const ApplicableOperators< D > & app ,
+               std::vector< std::uint32_t > & out ) const {
+   out.clear();
+   if( switch_off.off() )
+    return( false );
+   thread_local std::vector< int > x;
+   d.unpack( s , x );
+   if( ! d.stubborn_set( x , out ) )
+    return( false );
+   if( switch_off.counting() )
+    switch_off.record( app.get().size() , out.size() );
+   return( true );
+   }
+
+  /// the counters
+  [[nodiscard]] PruningStats stats( void ) const noexcept {
+   return( switch_off.stats() );
+   }
+  };
+
+ /// whether the successors are pruned by the stubborn sets
+
+ [[nodiscard]] bool stubborn_sets( void ) const noexcept {
+  return( p_ss != nullptr );
+  }
+
+ /// the pruning object, the stubborn sets, nullptr if off [see
+ /// PruningDomain]
+
+ [[nodiscard]] const StubbornSets * pruning( void ) const noexcept {
+  return( p_ss.get() );
+  }
+
+ /// the operators applicable where the variables have the values x, one
+ /// per variable, that are in a strong stubborn set of that state
+ /** A set \f$ T \f$ of operators is a strong stubborn set of a state
+  * \f$ s \f$ that is not a goal if it holds all the achievers of a fact of
+  * the goal false in \f$ s \f$, all the achievers of a false precondition
+  * of each of its operators not applicable in \f$ s \f$, and all the
+  * operators that interfere with each of its operators applicable in
+  * \f$ s \f$ (that set a variable of a precondition of it to another value,
+  * that have a precondition on a variable it sets to another value, or that
+  * set a variable it sets to another value); A* that applies only the
+  * operators of \f$ T \f$ applicable in \f$ s \f$ stays optimal [see
+  * Alkhazraji et al., ECAI 2012, Theorem 1, and Wehrle and Helmert, ICAPS
+  * 2014, Theorem 1, with the operators of cost 0]. The set is computed
+  * from the facts, not from the operators [see Röger et al., SoCS 2020,
+  * Algorithm 2]: an operator added asks for the achievers or the dependers
+  * (the operators with a fact as precondition) of some facts, each fact
+  * served once, in time \f$ O( |A| ( p\,d + 1 ) ) \f$ per state, \f$ p \f$
+  * being the most preconditions and effects of an operator and \f$ d \f$
+  * the largest domain. The goal fact is the false one of the first
+  * variable, and the false precondition is the first one, in the order of
+  * the variables, whose achievers are already asked for, else the first
+  * one [see Wehrle and Helmert, section 5, and Röger et al., quick skip].
+  *
+  * Returns false, filling nothing, if x satisfies the goal or if the
+  * stubborn sets are off or have been given up: by the options [see
+  * PlanningOptions::stubborn_switch_off], after the first stubborn_after
+  * states (the states of all the copies of the domain, which share the
+  * counters, and therefore of all the workers of a search) if the
+  * operators kept were more than 1 - stubborn_min_pruned of those
+  * applicable; until then, it also counts the applicable operators by the
+  * successor generator. */
+
+ bool stubborn( const std::vector< int > & x ,
+                std::vector< std::uint32_t > & out ) const;
+
+ /// as stubborn(), without counting the state for the switch-off
+
+ bool stubborn_set( const std::vector< int > & x ,
+                    std::vector< std::uint32_t > & out ) const;
+
+ /// the counters of the stubborn sets, zero if they are off
+
+ [[nodiscard]] StubbornStats stubborn_stats( void ) const {
+  return( p_ss ? p_ss->stats() : StubbornStats{} );
+  }
+
+/*------------------------------ SYMMETRIES --------------------------------*/
+ /// whether the states are the canonical ones of their orbits
+
+ [[nodiscard]] bool symmetries( void ) const noexcept {
+  return( p_sym != nullptr );
+  }
+
+ /// false if the symmetries make the heuristic inconsistent, which makes
+ /// the domain a ConsistencyDomain
+ /** With the symmetries an edge leads from \f$ s \f$ to the canonical
+  * state \f$ \sigma( o( s ) ) \f$ of \f$ o( s ) \f$, and \f$ h \f$ is
+  * consistent there only if \f$ h( \sigma( t ) ) = h( t ) \f$ for every
+  * symmetry \f$ \sigma \f$ of the group: blind and \f$ h^{\max} \f$
+  * are, which a structural symmetry maps onto themselves, while the
+  * abstractions depend on the variables they take, and LM-cut on its
+  * tie-breaking; for them it is false. Without the symmetries it is true
+  * for every heuristic, so that the searches keep the duplicate dropping
+  * that the options ask, even if the heuristic, such as LM-cut, is not
+  * consistent and the bound \f$ w C^* \f$ may then fail [see Weight]. */
+
+ [[nodiscard]] bool consistent_heuristic( void ) const noexcept;
+
+ /// the generators of the symmetries, none if they are off, without those
+ /// within the group of the blocks
+
+ [[nodiscard]] const std::vector< PlanningSymmetry > & generators( void )
+  const noexcept;
+
+ /// the blocks of interchangeable objects, nullptr if none
+
+ [[nodiscard]] const ObjectBlocks * object_blocks( void ) const noexcept {
+  return( p_blocks.get() );
+  }
+
+ /// true if g maps the variables onto variables of the same range, the
+ /// goal onto itself and the operators onto operators with the same
+ /// preconditions, effects and cost, all mapped by g
+ /** These are the structural symmetries of Shleyfman et al. (AAAI 2015),
+  * under which the cost of an optimal plan of a state is that of its
+  * image; the initial state need not be mapped onto itself. */
+
+ [[nodiscard]] bool is_symmetry( const PlanningSymmetry & g ) const;
+
+ /// replaces the values x, one per variable, by the canonical ones of
+ /// their orbit, and if p is not nullptr composes into it the symmetry
+ /// that maps the old x onto the new one
+ /** The canonical state is that of the greedy search of Pochter et al.
+  * (AAAI 2011): while a generator maps x onto values lexicographically
+  * smaller, x becomes them. Two states with the same canonical state are
+  * in the same orbit, though two states of an orbit may have different
+  * canonical states, which costs pruning and not correctness; the search
+  * on the canonical states is the orbit space search, optimal with every
+  * admissible heuristic, and with the stubborn sets as well [see Wehrle
+  * et al., IJCAI 2015]. With the blocks, B being the canonical state of
+  * ObjectBlocks, x becomes B( x ), and then B( g( x ) ) while a generator
+  * g gives one smaller than x: the canonical state is exact for the group
+  * H of the blocks, and an orbit of the group G of the blocks and the
+  * generators has at most \f$ [ G : H ] \f$ canonical states. */
+
+ void canonical( std::vector< int > & x ,
+                 PlanningSymmetry * p = nullptr ) const;
+
+ /// the identity of the facts of the task
+
+ [[nodiscard]] PlanningSymmetry identity( void ) const;
+
+ /// the symmetry that undoes g
+
+ [[nodiscard]] static PlanningSymmetry invert( const PlanningSymmetry & g );
+
+ /// the symmetry a after b
+
+ [[nodiscard]] static PlanningSymmetry compose( const PlanningSymmetry & a ,
+                                                const PlanningSymmetry & b );
+
+ /// the values of the image under g of the values x, one per variable
+
+ [[nodiscard]] static std::vector< int > image( const PlanningSymmetry & g ,
+                                                const std::vector< int > & x );
 
 /*----------------------- PROTECTED PART OF THE CLASS ----------------------*/
 
@@ -354,6 +633,8 @@ class PlanningBase {
  std::shared_ptr< const SASTask > p_task;          ///< the task
  std::shared_ptr< const StripsTask > p_strips;     ///< its STRIPS view
  PlanningHeuristic f_heuristic;                    ///< the heuristic
+ std::function< int( const std::vector< int > & ) > f_external;
+                                                   ///< the external one
  std::shared_ptr< const RelaxedHeuristic > p_relaxed;
                                                    ///< h^max, h^add, h^FF
  std::shared_ptr< const LMCut > p_lmcut;           ///< LM-cut
@@ -413,6 +694,15 @@ class PlanningBase {
 
  std::shared_ptr< NBlocks > p_nb;                  ///< the nblocks
 
+ std::shared_ptr< StubbornSets > p_ss;             ///< the stubborn sets,
+                                                   ///< nullptr if off
+
+ /// the generators of the symmetries, nullptr if off
+ std::shared_ptr< const std::vector< PlanningSymmetry > > p_sym;
+
+ /// the blocks of interchangeable objects, nullptr if none
+ std::shared_ptr< const ObjectBlocks > p_blocks;
+
  };  // end( class( PlanningBase ) )
 
 /*--------------------------------------------------------------------------*/
@@ -422,11 +712,15 @@ class PlanningBase {
 /** A state is the array of W words into which the values of the variables
  * are packed [see PlanningBase], compared and hashed as a whole; the cost
  * of a move is that of its operator, and a successor on which the
- * heuristic finds a dead end is not generated [see heuristic()]. The class
- * is a Domain, an IncrementalFeatureDomain, an AbstractFeatureDomain, an
- * AbstractStateDomain, an NBlockDomain and an OperatorDomain, and with
- * W = 1 a PerfectHashDomain too (the packed word), so that every search and
- * every distribution of the library runs on it. */
+ * heuristic finds a dead end is not generated by for_each_successor() [see
+ * heuristic()]. The class is a Domain, an IncrementalFeatureDomain, an
+ * AbstractFeatureDomain, an AbstractStateDomain, an NBlockDomain, an
+ * OperatorDomain, a DeferredOperatorDomain (the successors without their
+ * heuristic, which A* then computes only for the states it has not seen)
+ * a DeadEndDomain, a ConsistencyDomain and a PruningDomain (the stubborn
+ * sets, applied by the searches), and with W = 1 a
+ * PerfectHashDomain too (the packed word), so that every search and every
+ * distribution of the library runs on it. */
 
 template< std::size_t W = 4 >
 class Planning : public PlanningBase {
@@ -438,6 +732,7 @@ class Planning : public PlanningBase {
 /*------------------------------ PUBLIC TYPES ------------------------------*/
 
  using state_type = std::array< std::uint64_t , W >;  ///< a packed state
+ using operator_type = std::uint32_t;     ///< an operator, by its index
  using cost_type = int;                               ///< the cost type
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
@@ -448,6 +743,7 @@ class Planning : public PlanningBase {
   : PlanningBase( std::move( task ) , o , W ) {
   for( std::size_t i = 0 ; i < W ; ++i )
    f_init[ i ] = i < f_words ? v_init[ i ] : 0;
+  f_start = canonical( f_init );
   }
 
 /*----------------------------- PACKED STATES ------------------------------*/
@@ -467,6 +763,14 @@ class Planning : public PlanningBase {
   return( x );
   }
 
+ /// writes into x the values of the variables in s
+
+ void unpack( const state_type & s , std::vector< int > & x ) const {
+  x.resize( p_task->num_vars() );
+  for( std::size_t v = 0 ; v < x.size() ; ++v )
+   x[ v ] = value( s , int( v ) );
+  }
+
  /// the state of the values x, one per variable
 
  [[nodiscard]] state_type pack( const std::vector< int > & x ) const {
@@ -479,7 +783,19 @@ class Planning : public PlanningBase {
 /*------------------------- METHODS OF THE DOMAIN --------------------------*/
 
  [[nodiscard]] state_type initial_state( void ) const noexcept {
-  return( f_init );
+  return( f_start );
+  }
+
+ /// the canonical state of the orbit of s, s if the symmetries are off
+ /// [see PlanningBase::canonical()]
+
+ [[nodiscard]] state_type canonical( const state_type & s ) const {
+  if( ! p_sym )
+   return( s );
+  thread_local std::vector< int > x;
+  unpack( s , x );
+  PlanningBase::canonical( x );
+  return( pack( x ) );
   }
 
  [[nodiscard]] bool is_goal( const state_type & s ) const noexcept {
@@ -539,15 +855,57 @@ class Planning : public PlanningBase {
  template< class F >
  void for_each_successor( const state_type & s , int , std::uint8_t op ,
                           F && f ) const {
-  const auto get = [ & ]( int v ) { return( value( s , v ) ); };
-  auto each = [ & ]( std::uint32_t o ) {
-   if( undoes( op , o ) )
-    return;
-   const state_type t = apply( s , o );
+  for_each_successor_state( s , op , [ & ]( const state_type & t , int c ,
+                                            std::uint8_t ot ) {
    const int ht = heuristic_or_dead( t );
    if( ht != dead_end )
-    f( t , v_cost[ o ] , ht , v_code[ o ] );
-   };
+    f( t , c , ht , ot );
+   } );
+  }
+
+ /// calls f( t , c ) for each successor t of s, without its heuristic,
+ /// dead ends included [see DeferredDomain]
+
+ template< class F >
+ void for_each_successor_state( const state_type & s , F && f ) const {
+  for_each_successor_state( s , no_op , [ & ]( const state_type & t , int c ,
+                                               std::uint8_t ) {
+   f( t , c );
+   } );
+  }
+
+ /// calls f( t , c , op_t ) for each successor t of s, without its
+ /// heuristic, except those of the inverses of the operator of code op
+ /// [see DeferredOperatorDomain]; all of them, the stubborn sets being
+ /// applied by the searches [see PruningDomain]
+
+ template< class F >
+ void for_each_successor_state( const state_type & s , std::uint8_t op ,
+                                F && f ) const {
+  const auto get = [ & ]( int v ) { return( value( s , v ) ); };
+  auto each = [ & ]( std::uint32_t o ) { successor( s , op , o , f ); };
+  visit( 0 , get , each );
+  }
+
+ /// calls f( t , c , op_t ) for the successor t of s by each operator of
+ /// ops, applicable in s, except those of the inverses of the operator of
+ /// code op [see PruningDomain]
+
+ template< class F >
+ void for_each_successor_of( const state_type & s , std::uint8_t op ,
+                             std::span< const std::uint32_t > ops ,
+                             F && f ) const {
+  for( const std::uint32_t o : ops )
+   successor( s , op , o , f );
+  }
+
+ /// appends to ops the operators applicable in s, in the order of the
+ /// successor generator [see PruningDomain]
+
+ void applicable_operators( const state_type & s ,
+                            std::vector< std::uint32_t > & ops ) const {
+  const auto get = [ & ]( int v ) { return( value( s , v ) ); };
+  auto each = [ & ]( std::uint32_t o ) { ops.push_back( o ); };
   visit( 0 , get , each );
   }
 
@@ -573,20 +931,53 @@ class Planning : public PlanningBase {
  [[nodiscard]] std::vector< std::string > plan(
                                  const std::vector< state_type > & path ) const
  {
-  std::vector< std::string > p;
-  for( std::size_t i = 1 ; i < path.size() ; ++i ) {
-   const state_type & s = path[ i - 1 ];
+  // the cheapest operator from s whose state, made canonical if canon,
+  // is t; -1 if none
+  const auto step = [ & ]( const state_type & s , const state_type & t ,
+                           bool canon ) {
    long best = -1;
    const auto get = [ & ]( int v ) { return( value( s , v ) ); };
    auto each = [ & ]( std::uint32_t o ) {
-    if( ( apply( s , o ) == path[ i ] ) &&
+    const state_type u = canon ? canonical( apply( s , o ) ) : apply( s , o );
+    if( ( u == t ) &&
         ( ( best < 0 ) || ( v_cost[ o ] < v_cost[ std::size_t( best ) ] ) ) )
      best = long( o );
     };
    visit( 0 , get , each );
    if( best < 0 )
     throw( std::invalid_argument( "Planning::plan: not a path" ) );
-   p.push_back( p_task->ops[ std::size_t( best ) ].name );
+   return( std::uint32_t( best ) );
+   };
+  std::vector< std::string > p;
+  if( ! p_sym ) {
+   for( std::size_t i = 1 ; i < path.size() ; ++i )
+    p.push_back( p_task->ops[ step( path[ i - 1 ] , path[ i ] ,
+                                    false ) ].name );
+   return( p );
+   }
+  // the trace-forward [see Domshlak et al., ICAPS 2012]: r is the real
+  // state, and pi maps it onto the canonical path[ i ]
+  if( path.empty() )
+   return( p );
+  std::vector< int > r = unpack( f_init );
+  PlanningSymmetry pi = identity();
+  {
+   std::vector< int > c = r;
+   PlanningBase::canonical( c , & pi );
+   if( pack( c ) != path[ 0 ] )
+    throw( std::invalid_argument( "Planning::plan: not a path" ) );
+   }
+  for( std::size_t i = 1 ; i < path.size() ; ++i ) {
+   const std::uint32_t o = step( path[ i - 1 ] , path[ i ] , true );
+   std::vector< int > t = unpack( apply( path[ i - 1 ] , o ) );
+   PlanningSymmetry rho = identity();
+   std::vector< int > c = t;
+   PlanningBase::canonical( c , & rho );
+   const std::vector< int > next = image( invert( pi ) , t );
+   p.push_back( p_task->ops[ step( pack( r ) , pack( next ) ,
+                                   false ) ].name );
+   pi = compose( rho , pi );
+   r = next;
    }
   return( p );
   }
@@ -648,7 +1039,29 @@ class Planning : public PlanningBase {
 
  private:
 
+ /// calls f( t , c , op_t ) for the successor t of s by the operator o,
+ /// canonical if the symmetries are on, unless o is an inverse of the
+ /// operator of code op
+
+ template< class F >
+ void successor( const state_type & s , std::uint8_t op , std::uint32_t o ,
+                 F & f ) const {
+  if( undoes( op , o ) )
+   return;
+  if( ! p_sym ) {
+   f( apply( s , o ) , v_cost[ o ] , v_code[ o ] );
+   return;
+   }
+  // the inverses of o lead back to s only if the successor is canonical
+  const state_type t = apply( s , o );
+  const state_type c = canonical( t );
+  f( c , v_cost[ o ] , c == t ? v_code[ o ] : std::uint8_t( no_op ) );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
  state_type f_init;                               ///< the initial state
+ state_type f_start;                              ///< its canonical one
 
  };  // end( class( Planning ) )
 

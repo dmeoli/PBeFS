@@ -61,7 +61,10 @@
  * the kept tree, and the next re-solve goes on from them. The tests and the
  * callables of the events are called by the workers of the repair at the
  * same time, on different nodes. If a search throws, the kept tree and the
- * incumbent are lost, and the next solve() searches from the root.
+ * incumbent are lost, and the next solve() searches from the root; if an
+ * evaluation fails [see BasicEvaluation::error], solve() returns the
+ * Solution of BBStatus::aborted, with the incumbent found so far, and the
+ * kept tree is lost in the same way.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -230,8 +233,10 @@ class IncrementalBranchAndBound {
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
- /// sets the Executor that runs the workers of the repair, which must
- /// outlive the object; without it, a repair on several workers builds one
+ /// sets the Executor that runs the workers of the repair and those of
+ /// the searches (and of their race), which must outlive the object and
+ /// have as many threads as they [see parallel_branch_and_bound()];
+ /// without it, a repair or a search on several workers builds one
 
  void set_executor( Executor & ex ) noexcept { f_ex = &ex; }
 
@@ -344,12 +349,23 @@ class IncrementalBranchAndBound {
   try {
    sol = parallel_branch_and_bound< P , Executor , Observer >(
           f_p , f_scheme , o , std::move( seeds ) , nullptr ,
-          & f_obs.get( "IncrementalBranchAndBound" ) );
+          & f_obs.get( "IncrementalBranchAndBound" ) , f_ex );
    }
   catch( ... ) {                      // the tree is lost: from the root
    f_solved = false;
    f_batch = BBBatch< P >{};
    throw;
+   }
+  if( sol.status == BBStatus::aborted ) {   // the tree is lost: from the
+   f_solved = false;                        // root
+   f_batch = BBBatch< P >{};
+   v_tree.clear();
+   sol.frontier.clear();
+   if( ! sol.node && n0 ) {
+    sol.node = std::move( n0 );
+    sol.value = detail::bb_signed< P >( z0 );
+    }
+   return( sol );
    }
   f_solved = true;
   if( ! seeds_given )

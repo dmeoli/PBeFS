@@ -224,8 +224,12 @@ class SelfSplitBranchAndBound {
   std::optional< Node > inc_node;
   detail::BBFrontier< Node , Value > fr( o );
   bool limit = false , late = false;
-  {
-   auto w = detail::bb_worker( f_p , 0u );
+  // the evaluator of the sampling, kept until the split, which gives it
+  // the nodes going to the other workers [see BBEvaluator]
+  std::optional< decltype( detail::bb_worker( f_p , 0u ) ) > w0;
+  std::optional< BBError< Node > > abort;      // a failed evaluation
+  try {
+   auto & w = w0.emplace( detail::bb_worker( f_p , 0u ) );
    const auto improve = [ & ]( Value v , const Node & n ) {
     if( v >= inc )
      return( false );
@@ -298,6 +302,10 @@ class SelfSplitBranchAndBound {
      }
     }
   }
+  catch( detail::BBAbortSignal< Node > & a ) {   // no split: all open
+   abort.emplace( std::move( a.error ) );
+   limit = true;
+   }
 
   // the split: the k-th open node, in the order of the selection, to the
   // worker k mod p, unless a limit or the incumbent ends the search here
@@ -322,11 +330,15 @@ class SelfSplitBranchAndBound {
      limit = true;                      // a node left open by the limit
      fr.add( std::move( it.node ) , it.bound , it.depth , BBLeafKind::open );
      }
-    else
+    else {
+     if( i != 0 )
+      detail::bb_share( *w0 , std::as_const( it.node ) );
      part[ i ].push_back( Leaf{ std::move( it.node ) ,
                                 detail::bb_signed< P >( it.bound ) ,
                                 it.depth , BBLeafKind::open } );
+     }
     }
+  w0.reset();
   fr.add( q , BBLeafKind::open );        // left open by a limit
   st.evaluated_by.assign( p , 0 );
   st.evaluated_by[ 0 ] = st.evaluated;
@@ -335,10 +347,12 @@ class SelfSplitBranchAndBound {
   // calls on_incumbent only when it improves on all of them, and that with
   // split_shared prunes the nodes of all of them; the first exception of a
   // worker ends the others at their next extraction, where they read the
-  // shared incumbent
+  // shared incumbent, and so does a failed evaluation, by the stop of
+  // their searches
   std::vector< std::optional< SolutionT > > out( p );
   BBIncumbent< std::monostate , Value > best( inc );   // the best value
   std::atomic< bool > failed{ false };
+  std::atomic< bool > halt{ false };    // an evaluation failed
   struct Failed {};                     // thrown to end a worker
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( part[ i ].empty() )
@@ -365,7 +379,10 @@ class SelfSplitBranchAndBound {
    NestedObserver< Observer > nested( obs );
    BranchAndBoundSearch< P , NestedObserver< Observer > > b( f_p , wo , i );
    b.set_observer( nested );
+   b.set_stop( & halt );
    out[ i ] = b.solve( std::move( part[ i ] ) );
+   if( out[ i ]->error )
+    halt.store( true , std::memory_order_relaxed );
    } , [ & ] { failed.store( true , std::memory_order_relaxed ); } );
 
   // the merge, in the order of the workers
@@ -387,6 +404,9 @@ class SelfSplitBranchAndBound {
    else
     if( s.status == BBStatus::node_limit )
      limit = true;
+   if( s.error && ! abort )            // the first in the order of the
+    abort = std::move( s.error );      // workers
+
    st.add( s.stats );                    // which appends its evaluations
    st.evaluated_by.pop_back();
    st.evaluated_by[ i ] += s.stats.evaluated;
@@ -407,6 +427,7 @@ class SelfSplitBranchAndBound {
   sol.gap = Tr::finite( inc ) && Tr::finite( low ) ? Value( inc - low )
                                                    : inf;
   sol.closed_bound = detail::bb_signed< P >( closed );
+  detail::bb_set_abort( sol , std::move( abort ) );
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );

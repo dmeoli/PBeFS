@@ -92,6 +92,8 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <cmath>
 
 #include <concepts>
@@ -100,15 +102,21 @@
 
 #include <cstdint>
 
+#include <exception>
+
 #include <functional>
 
 #include <limits>
+
+#include <memory>
 
 #include <mutex>
 
 #include <optional>
 
 #include <type_traits>
+
+#include <unordered_map>
 
 #include <utility>
 
@@ -150,12 +158,22 @@ enum class Selection {
  };
 
 /// the outcome of the evaluation of a node, with values of type V
+/** With error, the evaluation failed (e.g., the solver of a relaxation
+ * broke down) and the rest of the outcome is not read: the search stops
+ * without an exception, every worker before its next node while those
+ * evaluating a node finish it, and it returns the incumbent found so far
+ * with BBStatus::aborted, the first failure (its node and the code of
+ * the evaluator) in BBSolution::error and a bound that is not proven [see
+ * BBSolution::bound_proven()]. */
+
 template< class V = double >
 struct BasicEvaluation {
  V bound = V( 0 );                ///< a bound on the values of the node
  bool infeasible = false;         ///< true if the node has no solution
  std::optional< V > feasible;     ///< a feasible value, n being its
                                   ///< solution, if there is one
+ bool error = false;              ///< true if the evaluation failed
+ std::int64_t error_code = 0;     ///< ... a code of the evaluator for it
  };
 
 /// the outcome of the evaluation of a node, with values of type double
@@ -206,6 +224,18 @@ struct BBLeaf {
  unsigned depth = 0;                       ///< its depth in the tree
  BBLeafKind kind = BBLeafKind::open;       ///< why it is a leaf
  V value = BBValueTraits< V >::none();     ///< its feasible value, if any
+ };
+
+/// the first failed evaluation of a search [see BasicEvaluation::error]:
+/// the node, its depth, the code of the evaluator and the worker (the rank
+/// of the process in the searches over MPI) that evaluated it
+
+template< class Node >
+struct BBError {
+ Node node;                   ///< the node whose evaluation failed
+ unsigned depth = 0;          ///< its depth in the tree
+ std::int64_t code = 0;       ///< the error_code of the evaluation
+ unsigned worker = 0;         ///< the worker that evaluated it
  };
 
 /// a child of a node, with its estimate and, if the evaluator found one
@@ -300,7 +330,29 @@ concept BBCursor = requires( C & c ) {
  * than from a value it shares with the others: in the deterministic search
  * z is the incumbent of the start of the round [see
  * DeterministicBranchAndBound], so that the evaluation does not depend on
- * what the other workers find meanwhile. */
+ * what the other workers find meanwhile.
+ *
+ * Optionally, the evaluator may give share( n ), n being a const node,
+ * which a parallel search calls just before it puts the open node n where
+ * another worker may take it (a hand-off): an evaluator whose state is
+ * expensive to rebuild (e.g., the warm start of a relaxation) attaches to
+ * n, in a member of its node type that the searches never read, what the
+ * worker that takes n needs, and the evaluate( n ) and branch( n , sink )
+ * of that worker, which has no hook of its own, find it there. The node
+ * is the child that travels or, with the lazy children and the frames of
+ * the skeletons, the parent that travels with the cursor of its children,
+ * which the evaluator lets see the attachment of the parent (e.g., by a
+ * pointer to a slot of the parent that share() fills). share() may change
+ * the counts and the times of a search, never its correctness, the bounds
+ * staying valid (as with move_cost( n )); a second call on the same node
+ * has to be harmless; it is never called with one worker, nor by the
+ * sequential and the MPI searches, nor by the deterministic one unless
+ * share_deterministic of its options asks it; what it attaches,
+ * and the memory of it, is the business of the evaluator. The evaluator
+ * stands where it produced n (on the parent of a child, on the parent
+ * itself) but in the hand-offs that come after its worker has moved on,
+ * where share() takes what it attaches from n; section 13.24 of the manual
+ * lists where each search calls it. */
 
 template< class W , class N , class V = double >
 concept BBEvaluator = requires( W & w , N & n ) {
@@ -390,6 +442,47 @@ concept EstimatingBranchAndBound = BranchAndBound< P > &&
   { p.estimate( n ) } -> std::convertible_to< bb_value_t< P > >;
   };
 
+namespace detail {
+ /// the state by which the dominance of P compares the node n:
+ /// dominance_state( n ) if P gives it, a copy of n otherwise
+ template< class P >
+ auto bb_dominance_state( const P & p , const typename P::node_type & n ) {
+  if constexpr( requires { p.dominance_state( n ); } )
+   return( p.dominance_state( n ) );
+  else {
+   ( void ) p;
+   return( typename P::node_type( n ) );
+   }
+  }
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a B&B problem that gives a dominance between its nodes
+/** dominance_key( n ) groups the nodes, and dominates( a , b ) tells, for
+ * the states a and b of two nodes of the same key, that the first
+ * dominates the second; the state of a node is dominance_state( n ) if P
+ * gives it (e.g., the part of the node that the test reads), the node
+ * itself otherwise. With BasicBBOptions::dominance, the sequential search
+ * keeps the states of the nodes it pushes, discards a child dominated by
+ * one of them when it is generated and an open node strictly dominated by
+ * one of them when it is extracted [see BranchAndBoundSearch]. It stays
+ * exact if (D1) when dominates( a , b ), each element of the subset of
+ * the node of b has a value not better than that of some element of the
+ * subset of the node of a, (D2) dominates() is a preorder (reflexive and
+ * transitive), and (D3) dominates( a , b ) holds only if the two nodes have
+ * the same rank, for a rank of the nodes that grows strictly from a node
+ * to each of its children (e.g., the depth); nodes of different keys are
+ * never compared. */
+
+template< class P >
+concept DominatingBranchAndBound = BranchAndBound< P > &&
+ requires( const P & p , const typename P::node_type & n ) {
+  { p.dominance_key( n ) } -> std::convertible_to< std::uint64_t >;
+  { p.dominates( detail::bb_dominance_state( p , n ) ,
+                 detail::bb_dominance_state( p , n ) ) }
+   -> std::convertible_to< bool >;
+  };
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS BBLocalOptions --------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -448,9 +541,17 @@ struct BBLocalOptions {
  * the children of a node are taken to come in the order of their estimates,
  * the best first, so that once a child is pruned when it is generated so
  * are the children after it, which the depth-first searches with the lazy
- * children then never build [see BBEvaluator]. The mode says what the
- * search looks for [see BBMode], and target is the value of the mode
- * decide. */
+ * children then never build [see BBEvaluator]. With lazy_children, the
+ * sequential search takes the children of a lazy evaluator one at a time
+ * as well, keeping in its queue only the next child of each node branched
+ * [see BranchAndBoundSearch], and so do the shared, the stealing and the
+ * affinity searches [see SharedBranchAndBound, StealingBranchAndBound and
+ * AffinityBranchAndBound] (the other parallel searches ignore it). The
+ * mode says what the search looks for
+ * [see BBMode], and target is the value of the mode decide. With
+ * dominance, the sequential search of a DominatingBranchAndBound discards
+ * the nodes dominated by those it has pushed, in the modes optimize and
+ * decide (the parallel searches, and the mode enumerate, ignore it). */
 
 //! [branch-and-bound-sig-options]
 template< class V = double >
@@ -475,6 +576,8 @@ struct BasicBBOptions {
  bool keep_frontier = false;   ///< keep the leaves of the tree explored
  bool keep_open_only = false;  ///< ... only those left open by a limit
  bool prune_level = false;     ///< the children come by their estimates
+ bool lazy_children = false;   ///< the children taken one at a time
+ bool dominance = false;       ///< the dominated nodes discarded
  /// the ties of the key of the selection broken by the depth, the deeper
  /// first, and then by the push, the last first (with breadth-first, the
  /// first pushed first, whatever this option); false for the push alone
@@ -550,6 +653,9 @@ struct params< BasicBBOptions< V > > {
          "keep only the leaves left open" ) ,
   param( "prune_level" , &O::prune_level ,
          "the children come by their estimates" ) ,
+  param( "lazy_children" , &O::lazy_children ,
+         "the children taken one at a time" ) ,
+  param( "dominance" , &O::dominance , "the dominated nodes discarded" ) ,
   param( "ties_by_depth" , &O::ties_by_depth ,
          "the deeper node first among equal keys" ) ,
   param( "bound_period" , &O::bound_period ,
@@ -572,7 +678,9 @@ using BBOptions = BasicBBOptions<>;
  * recomputed counts the evaluations made only to rebuild a node from the
  * path that leads to it [see SkeletonBranchAndBound], which evaluated
  * does not count; sent and messages count the nodes and the batches that
- * travel between the workers, or the steals of the searches by stealing. */
+ * travel between the workers, or the steals of the searches by stealing;
+ * dominated counts the nodes discarded by the dominance [see
+ * DominatingBranchAndBound], when generated or extracted. */
 
 struct BBStats {
 
@@ -583,6 +691,7 @@ struct BBStats {
  std::uint64_t pruned_generated = 0;  ///< children pruned when generated
  std::uint64_t pruned_extracted = 0;  ///< nodes pruned when extracted
  std::uint64_t pruned_evaluated = 0;  ///< nodes pruned by their bound
+ std::uint64_t dominated = 0;         ///< nodes discarded as dominated
  std::uint64_t incumbents = 0;        ///< improvements of the incumbent
  std::uint64_t solutions = 0;         ///< feasible values found
  std::uint64_t recomputed = 0;        ///< evaluations that rebuild nodes
@@ -595,6 +704,10 @@ struct BBStats {
  /// extractions [see BBLocalOptions]
  std::uint64_t scanned = 0;
  std::size_t max_open = 0;            ///< the most open nodes of a queue
+ /// with adaptive_granularity, the largest last budget of the workers of
+ /// the budget skeleton, or spawn depth of the depth-bounded one; 0
+ /// otherwise [see BasicParallelBBOptions]
+ std::uint64_t grain = 0;
  double seconds = 0;                  ///< wall-clock time of the search
  std::vector< std::uint64_t > evaluated_by;  ///< evaluations per worker
 
@@ -609,6 +722,7 @@ struct BBStats {
   pruned_generated += o.pruned_generated;
   pruned_extracted += o.pruned_extracted;
   pruned_evaluated += o.pruned_evaluated;
+  dominated += o.dominated;
   incumbents += o.incumbents;
   solutions += o.solutions;
   recomputed += o.recomputed;
@@ -617,6 +731,7 @@ struct BBStats {
   moved += o.moved;
   scanned += o.scanned;
   max_open = std::max( max_open , o.max_open );
+  grain = std::max( grain , o.grain );
   evaluated_by.push_back( o.evaluated );
   }
 
@@ -645,7 +760,13 @@ struct BBStats {
  *
  * In the mode decide [see BBMode] the status is optimal if a value within
  * the target was found, value being then that value, and infeasible
- * otherwise. */
+ * otherwise.
+ *
+ * With BBStatus::aborted, error is the first failed evaluation [see
+ * BasicEvaluation::error] and value and node are the incumbent found before
+ * the search stopped, while bound, gap and the frontier cover only the
+ * nodes that the search still held when it stopped, so that bound is not
+ * proven to be a bound on the optimum. */
 
 template< class Node , class V = double >
 struct BBSolution {
@@ -659,10 +780,17 @@ struct BBSolution {
  V closed_bound = BBValueTraits< V >::none();
  BBStats stats;                            ///< the counters
  std::vector< BBLeaf< Node , V > > frontier;  ///< the leaves, if kept
+ std::optional< BBError< Node > > error;   ///< the first failure, if any
 
  /// true if a feasible value is known
  [[nodiscard]] bool feasible( void ) const noexcept {
   return( BBValueTraits< V >::finite( value ) );
+  }
+
+ /// true if bound is a bound on the optimum, i.e., unless the search was
+ /// aborted
+ [[nodiscard]] bool bound_proven( void ) const noexcept {
+  return( status != BBStatus::aborted );
   }
 
  };  // end( struct( BBSolution ) )
@@ -701,10 +829,10 @@ inline std::uint64_t bb_tie( std::uint64_t seq , unsigned depth , bool fifo ,
  * nodes, which the termination test needs when the key of the selection is
  * not the bound. When the slots outgrow the heaps, the heaps are rebuilt
  * on \f$ 2 i + 16 \f$ slots, \f$ i \f$ being the slots in use. A node may
- * be pushed with its trail [see BBTrail], which pop() gives back, and
- * pop_near() extracts, among the first nodes in the order of the keys
- * whose bound is within a limit, the one of least move cost from a given
- * trail [see BBLocalOptions]. */
+ * be pushed with its trail [see BBTrail] and with the worker that pushed
+ * it, which pop() gives back, and pop_near() extracts, among the first
+ * nodes in the order of the keys whose bound is within a limit, the one of
+ * least move cost from a given trail [see BBLocalOptions]. */
 
 template< class Node , class V = double >
 class BBQueue {
@@ -720,6 +848,9 @@ class BBQueue {
   unsigned depth;     ///< its depth in the tree
   };
 
+ /// the worker of a node pushed without one
+ static constexpr std::uint32_t no_worker = ~std::uint32_t( 0 );
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// constructor, taking the selection the keys are made by and whether the
  /// ties go by the depth [see BasicBBOptions::ties_by_depth]
@@ -730,9 +861,12 @@ class BBQueue {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// adds a node with its bound, its depth, its key and, if any, its trail
+ /// and the worker that pushed it; seq is its place in the order of the
+ /// pushes, the next one if 0, or else one of those given by reserve()
 
  void push( Node && n , V bound , unsigned depth , V key ,
-            BBTrailPtr t = nullptr ) {
+            BBTrailPtr t = nullptr , std::uint64_t seq = 0 ,
+            std::uint32_t by = no_worker ) {
   std::size_t i;
   if( v_free.empty() ) {
    i = v_slot.size();
@@ -744,15 +878,32 @@ class BBQueue {
    i = v_free.back();
    v_free.pop_back();
    }
-  const std::uint64_t seq = ++f_seq;
+  if( ! seq )
+   seq = ++f_seq;
   v_slot[ i ].emplace( Item{ std::move( n ) , bound , depth } );
   if( t || ( i < v_trail.size() ) ) {
    if( v_trail.size() < v_slot.size() )
     v_trail.resize( v_slot.size() );
    v_trail[ i ] = std::move( t );
    }
+  if( ( by != no_worker ) || ( i < v_by.size() ) ) {
+   if( v_by.size() < v_slot.size() )
+    v_by.resize( v_slot.size() , no_worker );
+   v_by[ i ] = by;
+   }
   f_q.push( int( i ) , Order( key , detail::bb_tie( seq , depth , f_fifo ,
                                                     f_deep ) ) , bound );
+  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// reserves the next k places in the order of the pushes, returning the
+ /// first: a node pushed later in one of them is ordered on ties as if it
+ /// had been pushed now
+
+ std::uint64_t reserve( std::uint64_t k ) {
+  const std::uint64_t s = f_seq + 1;
+  f_seq += k;
+  return( s );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -764,10 +915,10 @@ class BBQueue {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// removes and returns the next node, moving its trail to *t if t is
- /// given
+ /// given and writing in *by the worker that pushed it if by is given
 
- Item pop( BBTrailPtr * t = nullptr ) {
-  return( take( std::size_t( f_q.pop() ) , t ) );
+ Item pop( BBTrailPtr * t = nullptr , std::uint32_t * by = nullptr ) {
+  return( take( std::size_t( f_q.pop() ) , t , by ) );
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -830,6 +981,7 @@ class BBQueue {
   v_slot.clear();
   v_free.clear();
   v_trail.clear();
+  v_by.clear();
   f_q.clear();
   return( n );
   }
@@ -892,8 +1044,10 @@ class BBQueue {
   }
 
  // removes the node of the slot i, which is no longer in the heaps, moving
- // its trail to *t if t is given
- Item take( std::size_t i , BBTrailPtr * t ) {
+ // its trail to *t if t is given and its worker to *by if by is given
+ Item take( std::size_t i , BBTrailPtr * t , std::uint32_t * by = nullptr ) {
+  if( by )
+   *by = i < v_by.size() ? v_by[ i ] : no_worker;
   Item it = std::move( *v_slot[ i ] );
   v_slot[ i ].reset();
   v_free.push_back( i );
@@ -925,6 +1079,7 @@ class BBQueue {
  std::vector< std::optional< Item > > v_slot;   ///< the slots
  std::vector< std::size_t > v_free;    ///< the free slots
  std::vector< BBTrailPtr > v_trail;    ///< the trails, by slot, if any
+ std::vector< std::uint32_t > v_by;    ///< the workers, by slot, if any
  std::vector< Cand > v_cand;           ///< the nodes of pop_near()
  Queue f_q;                            ///< the heaps of the open nodes
 
@@ -973,6 +1128,7 @@ inline void bb_add_counters( BBStats & a , const BBStats & b )
  a.pruned_generated += b.pruned_generated;
  a.pruned_extracted += b.pruned_extracted;
  a.pruned_evaluated += b.pruned_evaluated;
+ a.dominated += b.dominated;
  a.incumbents += b.incumbents;
  a.solutions += b.solutions;
  a.recomputed += b.recomputed;
@@ -1080,6 +1236,113 @@ BBStatus bb_status( const V & z , const BasicBBOptions< V > & o )
   return( bb_met< P >( z , o ) ? BBStatus::optimal : BBStatus::infeasible );
  return( BBValueTraits< V >::finite( z ) ? BBStatus::optimal
                                          : BBStatus::infeasible );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// what unwinds a worker whose evaluation failed up to its search, which
+/// keeps the error, stops the other workers and returns BBStatus::aborted
+/// [see BasicEvaluation::error]; it never leaves a search
+
+template< class Node >
+struct BBAbortSignal {
+ BBError< Node > error;                 ///< the failure
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// unwinds the worker i whose evaluation of the node n, of depth depth,
+/// failed with the code c [see BBAbortSignal]
+
+template< class Node >
+[[noreturn]] void bb_throw_abort( const Node & n , unsigned depth ,
+                                  std::int64_t c , unsigned i )
+{
+ throw( BBAbortSignal< Node >{ BBError< Node >{ Node( n ) , depth , c ,
+                                                i } } );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the failure that e, the first exception of the workers of a search,
+/// holds, and nothing if e is null; e is thrown again if it holds another
+/// exception
+
+template< class Node >
+std::optional< BBError< Node > > bb_abort_of( const std::exception_ptr & e )
+{
+ if( ! e )
+  return( std::nullopt );
+ try {
+  std::rethrow_exception( e );
+  }
+ catch( const BBAbortSignal< Node > & a ) {
+  return( a.error );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the failure that run(), which runs the workers of a search [see
+/// run_workers()] and throws again the first exception of one of them,
+/// ends with, and nothing if it returns; any other exception goes on
+
+template< class Node , class Run >
+std::optional< BBError< Node > > bb_catch_abort( Run && run )
+{
+ try {
+  run();
+  }
+ catch( const BBAbortSignal< Node > & a ) {
+  return( a.error );
+  }
+ return( std::nullopt );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the first failure of the workers of a search, and whether there is one,
+/// which a worker reads before each node without a lock
+
+template< class Node >
+class BBAbort {
+
+ public:
+
+ /// keeps e if it is the first failure
+ void keep( BBError< Node > && e ) {
+  std::lock_guard< std::mutex > guard( f_m );
+  if( ! f_e )
+   f_e.emplace( std::move( e ) );
+  f_on.store( true , std::memory_order_release );
+  }
+
+ /// true if a failure is kept
+ [[nodiscard]] bool on( void ) const noexcept {
+  return( f_on.load( std::memory_order_acquire ) );
+  }
+
+ /// moves out the failure kept, if any
+ std::optional< BBError< Node > > take( void ) {
+  std::lock_guard< std::mutex > guard( f_m );
+  return( std::move( f_e ) );
+  }
+
+ private:
+
+ std::mutex f_m;                                 ///< protects f_e
+ std::optional< BBError< Node > > f_e;           ///< the first failure
+ std::atomic< bool > f_on{ false };              ///< f_e is set
+
+ };  // end( class( BBAbort ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// marks the Solution of a search stopped by the failure e, if there is
+/// one: BBStatus::aborted, and e in BBSolution::error
+
+template< class Node , class V >
+void bb_set_abort( BBSolution< Node , V > & sol ,
+                   std::optional< BBError< Node > > && e )
+{
+ if( ! e )
+  return;
+ sol.status = BBStatus::aborted;
+ sol.error = std::move( e );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1227,6 +1490,53 @@ void bb_cutoff( W & w , const V & inc , const BasicBBOptions< V > & o )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if the evaluator W gives share( n ) for the nodes N [see
+/// BBEvaluator]
+
+template< class W , class N >
+inline constexpr bool bb_shares = requires( W & w , const N & n ) {
+ w.share( n );
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// calls share( n ) of the evaluator w, if it has one, before the open node
+/// n is handed to where another worker may take it [see BBEvaluator]
+
+template< class W , class N >
+void bb_share( W & w , const N & n )
+{
+ if constexpr( bb_shares< W , N > )
+  w.share( n );
+ else {
+  ( void ) w;
+  ( void ) n;
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// shares, with lazy children, the parent pa if it travels with its child
+/// c, and c otherwise, when a hand-off is asked [see bb_share()]
+
+template< class W , class Ptr , class N >
+void bb_share_lazy( W & w , const Ptr & pa , const N & c , bool hand )
+{
+ if constexpr( bb_shares< W , N > ) {
+  if( ! hand )
+   return;
+  if( pa->keep )
+   w.share( std::as_const( pa->node ) );
+  else
+   w.share( c );
+  }
+ else {
+  ( void ) w;
+  ( void ) pa;
+  ( void ) c;
+  ( void ) hand;
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// a cursor on the children that an evaluator gives all at once by
 /// branch( n , sink ), for the searches that take them one at a time
 
@@ -1278,6 +1588,8 @@ auto bb_children( W & w , const typename P::node_type & n )
   BBEagerCursor< Node , V > c;
   w.branch( n , [ & ]( auto && x , V e ,
                        std::optional< V > f = std::nullopt ) {
+   if( c.kids.empty() )   // a node that branches has two children at least
+    c.kids.reserve( 4 );
    c.kids.push_back( BBChild< Node , V >{
                       Node( std::forward< decltype( x ) >( x ) ) , e , f } );
    } );
@@ -1298,7 +1610,9 @@ auto bb_children( W & w , const typename P::node_type & n )
  * The observer obs is called with the index i of the worker at the
  * pruning, the evaluation (with the bound \f$ \infty \f$ if n is
  * infeasible) and the improvement of the incumbent, all the values in the
- * sense of P [see SearchObserver.h]. */
+ * sense of P [see SearchObserver.h]. If the evaluation fails [see
+ * BasicEvaluation::error], n is a leaf left open and the worker is
+ * unwound to its search [see BBAbortSignal]. */
 
 template< BranchAndBound P , class W , class Inc , class Improve ,
           class Obs = NullObserver >
@@ -1330,6 +1644,11 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
  bb_cutoff< P >( w , inc() , o );
  const BasicEvaluation< V > e = w.evaluate( n );
  ++st.evaluated;
+ if( e.error ) [[unlikely]] {
+  BBError< typename P::node_type > x{ n , depth , e.error_code , i };
+  fr.add( std::move( n ) , bound , depth , BBLeafKind::open );
+  throw( BBAbortSignal< typename P::node_type >{ std::move( x ) } );
+  }
  if( e.infeasible ) {
   ++st.infeasible;
   if constexpr( observes< Obs > )
@@ -1391,6 +1710,44 @@ std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// offers the child m of estimate est (in the sense of P) of a node of
+/// bound b and depth depth, with the feasible value fv of m (in the sense
+/// of P) if the evaluator gave one: fv goes first to improve( v , m ), and
+/// then m is pruned when generated or not [see bb_child_bound()], m going
+/// to fr if fr keeps it; returns the bound of m (in the minimization) if m
+/// survives, nothing otherwise
+
+template< BranchAndBound P , class Inc , class Improve , class Obs >
+std::optional< bb_value_t< P > > bb_offer( typename P::node_type & m ,
+                                           bb_value_t< P > b ,
+                                           bb_value_t< P > est ,
+                                    std::optional< bb_value_t< P > > fv ,
+                                           unsigned depth ,
+                                           Inc && inc , Improve && improve ,
+                    const BasicBBOptions< bb_value_t< P > > & o ,
+                                           bool & cut , BBStats & st ,
+                BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+                                           Obs && obs , unsigned i )
+{
+ using V = bb_value_t< P >;
+ if( fv && improve( bb_signed< P >( V( *fv ) ) , std::as_const( m ) ) ) {
+  ++st.incumbents;
+  if constexpr( observes< Obs > )
+   obs.on_solution( i , V( *fv ) );
+  }
+ const std::optional< V > cb = bb_child_bound< P >( b , est , inc() , o ,
+                                                    cut , st , fr );
+ if( ! cb ) {
+  const V pb = std::max( b , bb_signed< P >( est ) );
+  if constexpr( observes< Obs > )
+   obs.on_prune( i , bb_signed< P >( pb ) , depth + 1 );
+  if( fr.kept( BBLeafKind::pruned ) )
+   fr.add( std::move( m ) , pb , depth + 1 , BBLeafKind::pruned );
+  }
+ return( cb );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// processes an extracted node: prunes it by the incumbent, evaluates it,
 /// updates the incumbent, prunes it by its bound, and branches it, giving
 /// each child that survives to push( child , bound , depth )
@@ -1436,23 +1793,11 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
                  [ & ]( auto && c , V est ,
                         std::optional< V > fv = std::nullopt ) {
   Node m( std::forward< decltype( c ) >( c ) );
-  if( fv && improve( bb_signed< P >( V( *fv ) ) , std::as_const( m ) ) ) {
-   ++st.incumbents;
-   if constexpr( observes< Obs > )
-    obs.on_solution( i , V( *fv ) );
-   }
-  const std::optional< V > cb = bb_child_bound< P >( b , est , inc() , o ,
-                                                     cut , st , fr );
-  if( ! cb ) {
-   if constexpr( observes< Obs > ) {
-    const V pb = std::max( b , bb_signed< P >( est ) );
-    obs.on_prune( i , bb_signed< P >( pb ) , depth + 1 );
-    }
-   if( fr.kept( BBLeafKind::pruned ) )
-    fr.add( std::move( m ) , std::max( b , bb_signed< P >( est ) ) ,
-            depth + 1 , BBLeafKind::pruned );
+  const std::optional< V > cb = bb_offer< P >( m , b , est , fv , depth ,
+                                               inc , improve , o , cut , st ,
+                                               fr , obs , i );
+  if( ! cb )
    return;
-   }
   if constexpr( observes< Obs > )
    ++kept;
   kids.emplace_back( std::move( m ) , *cb );
@@ -1520,6 +1865,399 @@ bb_value_t< P > bb_shared_bound( const BasicBBOptions< bb_value_t< P > > &
  return( b == b ? b : - BBValueTraits< V >::infinity() );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// a node branched by a search with lazy_children: the node, its bound (in
+/// the minimization) and depth, its trail, if any, the cursor on its
+/// children, which refers to the node, the first of the places reserved
+/// for its children in the order of the pushes of the queue, the children
+/// pushed so far, whether a child has been pruned with prune_level, the
+/// next children that survive, with their bounds, taken from the cursor
+/// ahead of time, and whether it is kept by the child pushed last [see
+/// BranchAndBoundSearch, bb_lazy_next()]
+
+template< class Node , class V , class Cursor >
+struct BBLazyParent {
+ Node node;                     ///< the node
+ V bound;                       ///< its bound
+ unsigned depth;                ///< its depth
+ BBTrailPtr trail;              ///< its trail, if any
+ std::optional< Cursor > cur;   ///< the cursor on its children
+ std::uint64_t seq = 0;         ///< its places in the order of the pushes
+ std::uint64_t taken = 0;       ///< its children pushed so far
+ bool stop = false;             ///< a child pruned with prune_level
+ std::vector< std::pair< Node , V > > ahead{};   ///< its next children
+ bool keep = false;             ///< kept by its child pushed last
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// an open node of a search with lazy_children: the node, its own bound
+/// (in the minimization) and, unless the search starts from it, its
+/// parent, whose children after it are not built yet
+
+template< class Node , class V , class Cursor >
+struct BBLazyItem {
+ Node node;                     ///< the node
+ V bound;                       ///< its bound
+ std::unique_ptr< BBLazyParent< Node , V , Cursor > > parent;  ///< ...
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the places in the order of the pushes that a node branched with
+/// lazy_children reserves for its children [see BranchAndBoundSearch]
+
+inline constexpr std::uint64_t bb_lazy_places = 1024;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the children that survive after the one pushed up to which a node
+/// branched with lazy_children is not kept, they being pushed with it
+/// [see bb_lazy_next()]
+
+inline constexpr std::size_t bb_lazy_ahead = 0;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the place in the order of the pushes of the next child of pa, the one
+/// that PROCESS gives it among the ties
+
+template< class Parent >
+std::uint64_t bb_lazy_seq( Parent & pa )
+{
+ return( pa.seq + bb_lazy_places -
+         std::min( ++pa.taken , bb_lazy_places - 1 ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if a search whose workers have the evaluator W takes the children
+/// lazily by the options o: W gives children( n ), o asks for it, and
+/// neither plunging nor the dominance is on
+
+template< BranchAndBound P , class W >
+bool bb_lazy( const BasicBBOptions< bb_value_t< P > > & o )
+{
+ using Node = typename P::node_type;
+ return( LazyBBEvaluator< W , Node , bb_value_t< P > > && o.lazy_children &&
+         ( o.selection != Selection::plunging ) &&
+         ! ( DominatingBranchAndBound< P > && o.dominance &&
+             ( o.mode != BBMode::enumerate ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the bound by which the child of bound cb of pa stands in a queue: that
+/// of pa, which covers the children after it, or, with prune_level or if pa
+/// has no more children, its own, which does too
+
+template< class Parent , class V >
+V bb_lazy_cover( const Parent & pa , V cb , bool prune_level )
+{
+ return( ( prune_level || ! pa.keep ) ? cb : pa.bound );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the next child of pa in its cursor that survives [see bb_offer()],
+/// with its bound; none if pa has no more or, with prune_level, if the rest
+/// are pruned (and not kept by fr)
+
+template< BranchAndBound P , class Parent , class Inc , class Improve ,
+          class Obs >
+std::optional< std::pair< typename P::node_type , bb_value_t< P > > >
+bb_lazy_scan( Parent & pa , Inc && inc , Improve && improve ,
+              const BasicBBOptions< bb_value_t< P > > & o , BBStats & st ,
+              BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+              Obs && obs , unsigned i )
+{
+ using Node = typename P::node_type;
+ using V = bb_value_t< P >;
+ while( ( ! pa.stop ) || fr.kept( BBLeafKind::pruned ) ) {
+  auto x = pa.cur->next();
+  if( ! x )
+   break;
+  Node m( std::move( x->node ) );
+  const std::optional< V > cb = bb_offer< P >( m , pa.bound ,
+    V( x->estimate ) ,
+    x->feasible ? std::optional< V >( V( *x->feasible ) ) : std::nullopt ,
+    pa.depth , inc , improve , o , pa.stop , st , fr , obs , i );
+  if( cb )
+   return( std::pair< Node , V >( std::move( m ) , *cb ) );
+  }
+ return( std::nullopt );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the next child of pa that survives, with its bound, as by
+/// bb_lazy_scan(), pa then taking ahead of time up to bb_lazy_ahead + 1 of
+/// the children after it [see BBLazyParent]: if it gets them, pa is kept
+/// by the child, and otherwise those it gets are pushed with the child and
+/// pa is dropped [see bb_lazy_emit()]
+/** A child taken ahead of time has been offered, and it is pruned when
+ * its turn comes if the incumbent has improved since then, or if a child
+ * before it has been pruned with prune_level, as bb_offer() would do. */
+
+template< BranchAndBound P , class Parent , class Inc , class Improve ,
+          class Obs >
+std::optional< std::pair< typename P::node_type , bb_value_t< P > > >
+bb_lazy_next( Parent & pa , Inc && inc , Improve && improve ,
+              const BasicBBOptions< bb_value_t< P > > & o , BBStats & st ,
+              BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+              Obs && obs , unsigned i )
+{
+ std::optional< std::pair< typename P::node_type , bb_value_t< P > > > c;
+ while( ( ! c ) && ! pa.ahead.empty() ) {
+  c.emplace( std::move( pa.ahead.front() ) );
+  pa.ahead.erase( pa.ahead.begin() );
+  if( pa.stop || bb_prunable< P >( c->second , inc() , o ) ) {
+   ++st.pruned_generated;
+   pa.stop = pa.stop || o.prune_level;
+   if constexpr( observes< Obs > )
+    obs.on_prune( i , bb_signed< P >( c->second ) , pa.depth + 1 );
+   if( fr.kept( BBLeafKind::pruned ) )
+    fr.add( std::move( c->first ) , c->second , pa.depth + 1 ,
+            BBLeafKind::pruned );
+   else
+    fr.note( c->second , BBLeafKind::pruned );
+   c.reset();
+   }
+  }
+ if( ! c )
+  c = bb_lazy_scan< P >( pa , inc , improve , o , st , fr , obs , i );
+ while( c && ( pa.ahead.size() <= bb_lazy_ahead ) ) {
+  auto x = bb_lazy_scan< P >( pa , inc , improve , o , st , fr , obs , i );
+  if( ! x )
+   break;
+  pa.ahead.push_back( std::move( *x ) );
+  }
+ pa.keep = pa.ahead.size() > bb_lazy_ahead;
+ return( c );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the pointer pa, moved, if the parent is kept by the child pushed last,
+/// and a null one otherwise, pa being left to bb_lazy_emit()
+
+template< class Ptr >
+Ptr bb_lazy_kept( Ptr & pa )
+{
+ return( pa->keep ? std::move( pa ) : Ptr() );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// pushes the child c (with its bound) of pa, given by bb_lazy_next(), by
+/// push( pa , child , bound ), which keeps pa (moving it) if pa->keep; if
+/// it does not, the children taken ahead of time are pushed after c, in
+/// their order, and pa is left to the caller to drop
+
+template< class Ptr , class Child , class Push >
+void bb_lazy_emit( Ptr & pa , Child && c , Push && push )
+{
+ push( pa , std::move( c.first ) , c.second );
+ if( ( ! pa ) || pa->keep )
+  return;
+ auto v = std::move( pa->ahead );
+ pa->ahead.clear();
+ for( auto & x : v )
+  push( pa , std::move( x.first ) , x.second );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// drops an open node of a search with lazy_children as a leaf of the
+/// given kind: n, of bound own, stands in its queue with the bound cover,
+/// which covers the children left in the cursor of its parent pa (null if
+/// none), and these are built and added as leaves too if fr keeps the
+/// leaves of that kind; returns the number of the nodes dropped, those
+/// built included
+
+template< BranchAndBound P , class Parent , class Inc , class Improve ,
+          class Obs >
+std::uint64_t bb_lazy_drop( typename P::node_type && n , bb_value_t< P > own ,
+                            bb_value_t< P > cover , unsigned depth ,
+                            Parent * pa , BBLeafKind kind , Inc && inc ,
+                            Improve && improve ,
+                    const BasicBBOptions< bb_value_t< P > > & o ,
+                            BBStats & st ,
+                BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+                            Obs && obs , unsigned i )
+{
+ using Node = typename P::node_type;
+ using V = bb_value_t< P >;
+ fr.note( cover , kind );
+ if( ! fr.kept( kind ) )
+  return( 1 );
+ fr.add( std::move( n ) , own , depth , kind , false );
+ std::uint64_t k = 1;
+ if( pa ) {
+  for( auto & x : pa->ahead ) {
+   fr.add( std::move( x.first ) , x.second , pa->depth + 1 , kind , false );
+   ++k;
+   }
+  pa->ahead.clear();
+  }
+ if( pa )
+  while( auto x = pa->cur->next() ) {
+   Node m( std::move( x->node ) );
+   const std::optional< V > cb = bb_offer< P >( m , pa->bound ,
+     V( x->estimate ) , std::nullopt , pa->depth , inc , improve , o ,
+     pa->stop , st , fr , obs , i );
+   if( cb ) {
+    fr.add( std::move( m ) , *cb , pa->depth + 1 , kind , false );
+    ++k;
+    }
+   }
+ return( k );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// drops all the open nodes of the queue lq of a search with lazy_children
+/// [see BBLazyItem] as leaves of the given kind, building the children
+/// left in their cursors if fr keeps the leaves [see bb_lazy_drop()];
+/// returns the number of the nodes dropped, those built included
+
+template< BranchAndBound P , class Lazy , class Inc , class Improve ,
+          class Obs >
+std::uint64_t bb_lazy_drop( BBQueue< Lazy , bb_value_t< P > > & lq ,
+                            BBLeafKind kind , Inc && inc ,
+                            Improve && improve ,
+                    const BasicBBOptions< bb_value_t< P > > & o ,
+                            BBStats & st ,
+                BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+                            Obs && obs , unsigned i )
+{
+ if( lq.empty() )
+  return( 0 );
+ fr.note( lq.best_bound() , kind );
+ if( ! fr.kept( kind ) )
+  return( lq.clear() );
+ std::uint64_t k = 0;
+ lq.drain( [ & ]( auto && it ) {
+  k += bb_lazy_drop< P >( std::move( it.node.node ) , it.node.bound ,
+                          it.bound , it.depth , it.node.parent.get() , kind ,
+                          inc , improve , o , st , fr , obs , i );
+  } );
+ return( k );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// processes an extracted node n of a search with lazy_children, of bound
+/// bound (its own, in the minimization), depth depth and trail t, whose
+/// parent up (null if none) holds the cursor on the children after n
+/** The node is evaluated as by bb_evaluate(); if it is branched, it
+ * becomes a parent of the pointer type Ptr (std::unique_ptr or
+ * std::shared_ptr of a BBLazyParent), whose cursor is made by the
+ * evaluator w, whose places are given by reserve() and whose first child
+ * that survives goes to push( pa , child , bound ), and then the next
+ * child of up that survives goes to push( up , child , bound ) too [see
+ * bb_lazy_emit()]; push moves the pointer it is given only if the parent
+ * is kept. A
+ * node branched with no child is a leaf, as in PROCESS, and on_branch() is
+ * told 1 child if the first one survives and 0 otherwise. */
+
+template< BranchAndBound P , class Ptr , class W , class Inc ,
+          class Improve , class Reserve , class Push , class Obs >
+void bb_lazy_process( typename P::node_type & n , bb_value_t< P > bound ,
+                      unsigned depth , BBTrailPtr t , Ptr up , W & w ,
+                      Inc && inc , Improve && improve , Reserve && reserve ,
+                      Push && push ,
+                      const BasicBBOptions< bb_value_t< P > > & o ,
+                      BBStats & st ,
+                BBFrontier< typename P::node_type , bb_value_t< P > > & fr ,
+                      Obs && obs , unsigned i )
+{
+ using V = bb_value_t< P >;
+ using Parent = typename Ptr::element_type;
+ BBLeafKind kind = BBLeafKind::pruned;
+ V fv;
+ const std::optional< V > ob = bb_evaluate< P >( n , bound , depth , w , inc ,
+                                                 improve , o , st , fr ,
+                                                 kind , & fv , obs , i );
+ if( ob ) {
+  ++st.branched;
+  Ptr pa( new Parent{ std::move( n ) , *ob , depth , std::move( t ) ,
+                      std::nullopt } );
+  bb_cutoff< P >( w , inc() , o );
+  pa->cur.emplace( bb_children< P >( w , std::as_const( pa->node ) ) );
+  pa->seq = reserve();
+  const std::uint64_t g = st.generated;
+  auto c = bb_lazy_next< P >( *pa , inc , improve , o , st , fr , obs , i );
+  if constexpr( observes< Obs > )
+   obs.on_branch( i , std::as_const( pa->node ) , bb_signed< P >( *ob ) ,
+                  depth , std::size_t( c ? 1 : 0 ) );
+  if( c )
+   bb_lazy_emit( pa , std::move( *c ) , push );
+  else
+   if( st.generated == g ) {   // no children: a leaf, as in PROCESS
+    const bool f = BBValueTraits< V >::finite( fv );
+    fr.add( std::move( pa->node ) , f ? std::max( *ob , fv ) : *ob , depth ,
+            kind , false , fv );
+    }
+  }
+ if( up )
+  if( auto c = bb_lazy_next< P >( *up , inc , improve , o , st , fr , obs ,
+                                  i ) )
+   bb_lazy_emit( up , std::move( *c ) , push );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// the states of the nodes pushed by a search, by which it discards the
+/// dominated ones [see DominatingBranchAndBound]
+/** admit( n ) is false if a state kept dominates that of n, and otherwise
+ * keeps the state of n, dropping those that it dominates;
+ * strictly_dominated( n ) is true if a state kept dominates that of n and
+ * is not dominated by it. Both take \f$ O( s ) \f$ tests for the
+ * \f$ s \f$ states kept with the key of n. */
+
+template< DominatingBranchAndBound P >
+class BBDominance {
+
+ public:
+
+ explicit BBDominance( const P & p ) : f_p( p ) {}
+
+ /// true, keeping the state of n, if no state kept dominates it
+ bool admit( const typename P::node_type & n ) {
+  const std::uint64_t key = std::uint64_t( f_p.dominance_key( n ) );
+  State s = bb_dominance_state( f_p , n );
+  const auto [ b , e ] = f_kept.equal_range( key );
+  for( auto i = b ; i != e ; ++i )
+   if( f_p.dominates( std::as_const( i->second ) , std::as_const( s ) ) )
+    return( false );
+  for( auto i = b ; i != e ; )
+   if( f_p.dominates( std::as_const( s ) , std::as_const( i->second ) ) )
+    i = f_kept.erase( i );
+   else
+    ++i;
+  f_kept.emplace( key , std::move( s ) );
+  return( true );
+  }
+
+ /// true if a state kept dominates that of n and is not dominated by it
+ [[nodiscard]] bool strictly_dominated( const typename P::node_type & n )
+  const {
+  const std::uint64_t key = std::uint64_t( f_p.dominance_key( n ) );
+  const auto [ b , e ] = f_kept.equal_range( key );
+  if( b == e )
+   return( false );
+  const State s = bb_dominance_state( f_p , n );
+  for( auto i = b ; i != e ; ++i )
+   if( f_p.dominates( i->second , s ) && ! f_p.dominates( s , i->second ) )
+    return( true );
+  return( false );
+  }
+
+ private:
+
+ using State = decltype( bb_dominance_state(
+                          std::declval< const P & >() ,
+                          std::declval< const typename P::node_type & >() ) );
+
+ const P & f_p;                                          ///< the problem
+ std::unordered_multimap< std::uint64_t , State > f_kept;  ///< the states
+
+ };  // end( class( BBDominance ) )
+
+/// the BBDominance of P, an empty type if P gives no dominance
+template< class P >
+struct bb_dominance { struct type {}; };
+
+template< DominatingBranchAndBound P >
+struct bb_dominance< P > { using type = BBDominance< P >; };
+
 }  // end( namespace detail )
 
 }  // end( namespace PBeFS_di_unipi_it )
@@ -1554,9 +2292,36 @@ namespace PBeFS_di_unipi_it
  * dive is not in it), with the index of the worker given to the
  * constructor; the nodes that the search drops all at once from the queue
  * at its end, when none of them can improve the incumbent, are not
- * reported as pruned. The search is the BestFirstEngine [see Engine.h] with
- * the policies of a tree [see TreePolicies.h], built in solve(), so that
- * nothing survives a solve and solve() is reentrant. */
+ * reported as pruned. With BasicBBOptions::dominance and a
+ * DominatingBranchAndBound, the states of the children pushed are kept, a
+ * child dominated by one of them is discarded when generated and an open
+ * node strictly dominated by one of them when extracted; the nodes
+ * discarded are leaves of kind pruned that do not lower the bound, and
+ * they are not reported to the observer.
+ *
+ * With lazy_children and an evaluator that gives children( n ) [see
+ * LazyBBEvaluator], the queue holds, for each node branched, only its next
+ * child that survives, together with the node and its cursor: once the
+ * child is extracted and processed, the next one is taken from the cursor,
+ * so that each child is generated against the incumbent of the extraction
+ * of the one before it and, with prune_level, the children after one
+ * pruned when generated are never built. The child is ordered by its own
+ * key, and it stands in the queue with the bound of its parent, which
+ * covers the children after it, or with prune_level with its own, which
+ * does too. Among the nodes of equal key the child has the place that the
+ * eager search gives it (for the first 1023 children of a node, the rest
+ * sharing the last place), which takes 1024 places in the order of the
+ * pushes for each node branched, so that the search extracts the nodes in
+ * the same order and evaluates the same ones; on_branch() is told 1 child
+ * if the first one survives and 0 otherwise. The option is ignored with
+ * plunging, with the selection by locality and with the dominance. The
+ * parallel searches that take the option keep in the same way the node
+ * and its cursor with the child, which moves with it from a worker to
+ * another; the cursor must therefore not refer to the evaluator of the
+ * worker that made it (those of the domains of PBeFS refer to the problem
+ * and to the node only). The search is the BestFirstEngine [see Engine.h]
+ * with the policies of a tree [see TreePolicies.h], built in solve(), so
+ * that nothing survives a solve and solve() is reentrant. */
 
 template< BranchAndBound P , class Observer = NullObserver >
 class BranchAndBoundSearch {
@@ -1597,6 +2362,16 @@ class BranchAndBoundSearch {
 
  void set_observer( Observer & o ) noexcept { f_obs.set( o ); }
 
+ /// sets the flag, nullptr for none, read at each extraction: once another
+ /// thread sets it, the search stops there with BBStatus::aborted and no
+ /// error of its own, its open nodes being left open as by a limit (e.g.,
+ /// when a search that runs at the same time has failed); the flag must
+ /// outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
+  }
+
 /*-------------------------------- SOLVING ---------------------------------*/
  /// searches the tree from the root, or from the nodes of the feed if one
  /// is set, returning the Solution
@@ -1635,13 +2410,20 @@ class BranchAndBoundSearch {
   SolutionT sol;
   BBStats & st = sol.stats;
   const TreeConfig< P , Observer > c{ f_p , f_options , obs , f_worker ,
-                                      f_feed , clock };
+                                      f_feed , clock , f_stop };
   BestFirstEngine< ProblemModel< const P > , Pol > e( c , st );
-  sol.status = e.run( detail::bb_starts( f_p , std::move( seeds ) ) );
+  try {
+   sol.status = e.run( detail::bb_starts( f_p , std::move( seeds ) ) );
+   }
+  catch( detail::BBAbortSignal< Node > & a ) {   // a failed evaluation
+   sol.status = BBStatus::aborted;
+   sol.error.emplace( std::move( a.error ) );
+   sol.error->worker = f_worker;
+   }
 
   // the open nodes left by a limit bound the optimum too, and so do those
   // of the feed (pruned with the rest if the search is over)
-  e.open.leave( e.keep , BBLeafKind::open );
+  e.open.leave( e , BBLeafKind::open );
   e.feed.leave( e , sol.status == BBStatus::optimal ? BBLeafKind::pruned
                                                     : BBLeafKind::open );
   const Value inc = e.inc.value;
@@ -1657,19 +2439,19 @@ class BranchAndBoundSearch {
                                                   : Tr::infinity();
   sol.closed_bound = detail::bb_signed< P >( e.keep.fr.closed );
   e.keep.take( sol.frontier );
-  e.report.last( lb );
+  if( sol.bound_proven() )
+   e.report.last( lb );
   st.evaluated_by = { st.evaluated };
   st.seconds = clock.seconds();
   obs.on_finish();
   return( sol );
   }
 
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-
  const P & f_p;                                      ///< the problem
  Options f_options;                                   ///< the options
  unsigned f_worker;                                   ///< the worker
  Feed * f_feed = nullptr;                             ///< the feed, if any
+ const std::atomic< bool > * f_stop = nullptr;        ///< the stop, if any
  [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( BranchAndBoundSearch ) )

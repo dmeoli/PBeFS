@@ -97,11 +97,11 @@ class SPAStar {
 
 `ParallelOptions` joins the options of the sequential search (among others, the
 node limit) with the `ParallelParams`
-of [`include/PBeFS/core/SearchUtils.h:107`][SearchUtils.h:107], i.e., the number
-of workers `threads` ($p$, 1 by default), the nodes per message `batch` (64),
-the expansions between two flushes of an outbox `flush_period` (64) and the
-`seed` of the random choices (1); `normalize()` sets to 1 any of the first
-three that is 0 ([`SearchUtils.h:115`][SearchUtils.h:115]). Of these, the
+of [`include/PBeFS/core/SearchUtils.h:122`][SearchUtils.h:122], i.e., the
+number of workers `threads` ($p$, 1 by default), the nodes per message `batch`
+(64), the expansions between two flushes of an outbox `flush_period` (64) and
+the `seed` of the random choices (1); `normalize()` sets to 1 any of the first
+three that is 0 ([`SearchUtils.h:132`][SearchUtils.h:132]). Of these, the
 searches of this chapter read `threads`, the farm also `batch` (the nodes per
 task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
@@ -110,11 +110,14 @@ raises to the weight $w$ of the options when smaller
 ([`PASE.h:238`][PASE.h:238]), the number `candidates` of the states of OPEN
 that a selection examines (64, and 0 for all of them), and `prune` (true), with
 which the workers do not expand the states through which no goal can be cheaper
-than the bound allows. The field `expected_nodes` of the options, which
-presizes the closed list of the sequential A$^*$, is not read by the parallel
-searches. PA$^*$SE needs a `PairwiseDomain` ([`Domain.h:268`][Domain.h:268]),
-i.e., a `Domain` with a function `pairwise_heuristic( s , t )` that estimates
-the cost of a path from $s$ to $t$ (we state its requirements
+than the bound allows. The field `expected_nodes` of the options presizes,
+since the next release, the table of the states of PwA$^*$, PA$^*$SE,
+ePA$^*$SE, MPLP and of the farm, as it does the closed list of the sequential
+A$^*$ ([§3.6](03-data-structures.md#sec-3-6)), and is not read by SPA$^*$ and
+MQA$^*$, whose closed list is concurrent. PA$^*$SE needs a `PairwiseDomain`
+([`Domain.h:425`][Domain.h:425]), i.e., a `Domain` with a function
+`pairwise_heuristic( s , t )` that estimates the cost of a path from $s$ to
+$t$ (we state its requirements
 in [§8.8](08-shared-memory.md#sec-8-8)), and the searches by edges
 of [§8.9](08-shared-memory.md#sec-8-9), whose options are given there, need a
 `Domain` that evaluates its edges one at a time.
@@ -138,11 +141,21 @@ and, for the farm, have at least `threads` + 1 threads. Without
 body of each worker on it, by `run_workers()` in SPA$^*$, MQA$^*$ and PA$^*$SE
 and by the farm of the executor in the farm, and each body is pinned to a core
 when `PBEFS_PIN` is set, unless it runs on the thread of the caller
-([§1.6](01-introduction.md#sec-1-6)). As in the sequential search, a `Solution`
+([§1.6](01-introduction.md#sec-1-6)). We remark that an executor runs one set
+of long-lived workers at a time, so that a parallel search started inside a
+worker of another one on the same executor (e.g., by a heuristic, or by the
+bound of a branch-and-bound, that searches in parallel) waits for the end of
+the enclosing search, which in turn waits for it: such a search must be given
+an executor of its own, while the parallel loops nested in a worker
+(`bulk()`) are helped by the threads that wait for them. Also, `PBEFS_PIN`
+binds the worker $i$ of every search to the $i$-th core of the affinity mask,
+so that two searches that run at the same time in one process share their
+cores, and are better run without it (or in two processes, each bound to its
+own cores). As in the sequential search, a `Solution`
 holds the status (`solved`, `unsolvable` or `node_limit`), the cost and the
 path, which is rebuilt from the goal through the parent pointers after all the
 workers have returned. It also holds the counters of `SearchStats`
-([`Solution.h:75`][Solution.h:75]). These are the expansions (re-expansions
+([`Solution.h:117`][Solution.h:117]). These are the expansions (re-expansions
 included), the re-expansions, the successors generated, the duplicates, the
 nodes sent to another worker, the batches sent, the nodes stored, the seconds
 of the wall clock, and the expansions and the stored nodes of each worker (in
@@ -393,7 +406,7 @@ in [Chapter 9](09-hash-distributed.md#ch-9).
 Finally, as the sequential A$^*$ does ([§2.9](02-best-first.md#sec-2-9)
 and [[4]](Z-bibliography.md#ref-4)), all the parallel searches of the library
 skip the move back to the parent in an `OperatorDomain`
-([`Domain.h:329`][Domain.h:329]): the inverse of a move costs as much as the
+([`Domain.h:489`][Domain.h:486]): the inverse of a move costs as much as the
 move, and therefore the parent is never reached more cheaply through its child,
 while the lookup of about one successor in three of the sliding-tile puzzles is
 saved. This keeps the searches well-formed, as in the proof of [Proposition
@@ -523,10 +536,10 @@ of [§8.3](08-shared-memory.md#sec-8-3) allows. The incumbent is a
 recorded under its mutex, taken only when a goal selected is cheaper than the
 value read. Furthermore, the lock of OPEN starts a cache line, followed by
 OPEN and busy, which it protects
-([`SPAStar.h:219`][SPAStar.h:219]), and the incumbent starts another one
-([`SPAStar.h:224`][SPAStar.h:224]), and therefore the reads of $z$ at line 11
+([`SPAStar.h:230`][SPAStar.h:230]), and the incumbent starts another one
+([`SPAStar.h:235`][SPAStar.h:235]), and therefore the reads of $z$ at line 11
 do not share a line with the lock. Also, each worker starts a new line with its
-counters ([`SPAStar.h:236`][SPAStar.h:236]), and thus the counters of two
+counters ([`SPAStar.h:248`][SPAStar.h:248]), and thus the counters of two
 workers never share a line.
 
 ### Invariants and correctness
@@ -759,8 +772,8 @@ that queue only.](../figures/shared-memory-contention.svg){#fig-8-5}
 Each queue $j$ keeps the key of its minimum in an atomic word $\mathit{top}_j$
 ($\infty$ when the queue is empty), which the other workers read without its
 lock. A *try-lock* takes a lock only if it is free, and returns at once
-otherwise. MQA$^*$ uses the MultiQueue with a *stickiness* of 1
-([`MQAStar.h:121`][MQAStar.h:121]), i.e., each operation draws its queues anew,
+otherwise. MQA$^*$ uses the MultiQueue with a *stickiness* of 1 by default
+([`MQAStar.h:126`][MQAStar.h:126]), i.e., each operation draws its queues anew,
 and with the successors of a node pushed together, as follows.
 
 **Algorithm 8.4** (The MultiQueue of MQA$^*$, with $n$ queues).
@@ -823,10 +836,14 @@ the two queues it drew for $s$ operations (the stickiness), which keeps their
 lines in its cache, and draw again after $s$ operations or when a lock is held
 ([Figure 8.7](08-shared-memory.md#fig-8-7)). The rank errors then grow (about
 linearly in $s$, according to the measures available, since there is no theory
-yet), and MQA$^*$ uses $s = 1$, which keeps the model of the bounds above.
+yet [[231]](Z-bibliography.md#ref-231)), and MQA$^*$ uses $s = 1$ by default,
+which keeps the model of the bounds above; the option `stickiness` of
+`ParallelParams` (since the next release, `--stickiness` of `AStarBench`)
+sets $s$, for the throughput that Williams, Sanders and Dementiev obtain with
+$s > 1$ on many threads.
 Second, a worker that has several entries to push at once, e.g., the successors
 of a node, may push them all into one queue under one lock
-(PUSHALL, [`MQAStar.h:292`][MQAStar.h:292]). This takes one lock per expansion
+(PUSHALL, [`MQAStar.h:316`][MQAStar.h:316]). This takes one lock per expansion
 instead of one per successor, and relaxes the order as a stickiness of $|F|$
 would, since the successors of a node then sit in the same queue; MQA$^*$ does
 so, and the bounds of the model then no longer apply as stated.
@@ -894,13 +911,24 @@ they are pushed, and therefore $m$ never misses an entry. Had they been counted
 after the pushes, another worker could pop one of them, expand it and subtract
 its 1 before it was added, and read $m = 0$ while entries were still in flight.
 Also, the code makes one atomic addition per expansion
-([`MQAStar.h:286`][MQAStar.h:286], an addition of $|F| - 1$ modulo $2^{64}$,
+([`MQAStar.h:308`][MQAStar.h:308], an addition of $|F| - 1$ modulo $2^{64}$,
 which is a subtraction of 1 when $F = \emptyset$), and none when $|F| = 1$,
 instead of one before and one after the pushes, which halves the traffic on the
 cache line of $m$. All the workers share that line, on which $m$ comes first
-([`MQAStar.h:245`][MQAStar.h:245]); we remark that the line is not padded after
+([`MQAStar.h:266`][MQAStar.h:266]); we remark that the line is not padded after
 $m$, and the first fields of CLOSED, which follow $m$ in memory, may therefore
 share it.
+
+With the option `pending_batch` $k > 1$ of `ParallelParams` (since the next
+release, `--pending` of `AStarBench`) a worker touches that line less often:
+it keeps back its net decrease of $m$, applies it when it reaches $k$ and
+before it reads $m$ at line 8, and applies an increase at once, net of what it
+keeps back, before the pushes of line 13 (the class `PendingShare` of
+[`SearchUtils.h`][SearchUtils.h]). Then $m$ in Lemma 8.14 is the sum there
+plus the decrements kept back by the workers, which is never less, and $m = 0$
+read at line 8, after the worker has applied its own, still means that no
+entry is in flight; an expansion with one successor or none touches the line
+of $m$ once in $k$ expansions. With $k = 1$ the code is that of line 13.
 
 <a id="thm-8-15"></a>**Theorem 8.15** (Correctness and termination of MQA$^*$).
 If $h$ is admissible and MQA$^*$ ends without reaching the node limit, it
@@ -1047,7 +1075,20 @@ of its nodes, a task carries the pointer to the node and a copy of its
 operator. Of a node the worker reads only its state and its $h$, which never
 change; hence the master may update the other fields of a node that is out (its
 $g$, its parent, its operator) without a race. As in the expansion of SPA$^*$,
-lines 6 to 8 are made in two phases.
+lines 6 to 8 are made in two phases. With the options `tie_gap_abs`,
+`tie_gap_rel` and `upper_bound`, the tests $f < z$ of lines 5, 8, 10 and 12
+become $f \le L$, $L$ being kept by the master as in A$^*$, a worker passes its
+index in $[0, p)$ to a `WorkerDomain`, and a node carries to its worker the
+budget of a `BudgetDomain` (since the next release;
+[§2.16](02-best-first.md#sec-2-16), where [Proposition
+2.39](02-best-first.md#prop-2-39) and [Corollary
+2.40](02-best-first.md#cor-2-40) prove the termination and the canonical path);
+the rounds of KBFS ([§12.3](12-more-parallel-schemes.md#sec-12-3)) then stay
+the same search at each run. With `bound_mode` set to `BoundMode::prove` the
+incumbent of the master starts just below the upper bound, the cost of a path
+that the caller holds, and the farm returns a cheaper path or the status
+`bound_optimal` ([Proposition 2.41](02-best-first.md#prop-2-41), since the
+next release).
 
 **Algorithm 8.7** (The return of a task, on the master).
 
@@ -1129,7 +1170,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:186`][FarmAStar.h:186]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:238`][FarmAStar.h:206]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -1159,7 +1200,7 @@ admissible, and (H3) $h(t) \le h(t, s) + h(s)$ for all $t$ and $s$. Condition
 triangle inequality that the paper states for $h(\cdot, \cdot)$, written in the
 form that the proofs below use; it holds when $h(t)$ is the pairwise heuristic
 to the nearest goal. The library leaves (H) to the `Domain`
-([`Domain.h:268`][Domain.h:268]). The library has three pairwise heuristics,
+([`Domain.h:425`][Domain.h:425]). The library has three pairwise heuristics,
 each with the matching heuristic $h$: the distance between two cells of a grid
 (with the distance to the goal cell), the sum of the displacements of the tiles
 of a sliding-tile puzzle (with the Manhattan distance) and the number of the
@@ -1169,7 +1210,7 @@ count of the moves that remain, for which the triangle inequality holds. OPEN
 is ordered by $f' = g + w h$, with $w \ge 1$ the weight of the options (1 for
 PA$^*$SE), and the inflation $\varepsilon_p$ of the test below is at least $w$
 (the constructor raises it to $w$ when it is
-smaller, [`PASE.h:222-239`][PASE.h:222-239]).
+smaller, [`PASE.h:227-244`][PASE.h:227-244]).
 
 <a id="def-8-20"></a>**Definition 8.20** (Independence and safety). For
 $\varepsilon_p \ge 1$, a state $s$ is *independent* of a state $t$ if
@@ -1216,9 +1257,11 @@ $t$.](../figures/shared-memory-pase-cones.svg){#fig-8-12}
 ### The algorithm
 
 **Algorithm 8.8** (PA$^*$SE). One lock $L$ protects OPEN, BE and CLOSED. OPEN
-is an ordered set by increasing $f'$ and, for equal $f'$, by decreasing $g$,
-CLOSED holds all the states generated, each with the flag closed, and $K$ is
-the number of the states of OPEN examined (all, if 0).
+is an ordered set by increasing $f'$ and, for equal $f'$, by decreasing $g$
+(the remaining ties go to the state generated first, so that with one worker
+the order does not depend on where the nodes lie in memory), CLOSED holds all
+the states generated, each with the flag closed, and $K$ is the number of the
+states of OPEN examined (all, if 0).
 
 ```text
  1  procedure PA*SE(s₀, p)
@@ -1266,7 +1309,7 @@ line 19, a closed state is never improved and never reopened, which is sound
 only because of Lemma 8.21 below. We give the selection as the code makes it,
 with the options `candidates` ($K$, 64 by default) and `prune` (true by
 default) and with $z$ the least $g$ of a goal in OPEN ($\infty$ if none), which
-the insertions of lines 18 and 20 keep ([`PASE.h:368-432`][PASE.h:368-432] and
+the insertions of lines 18 and 20 keep ([`PASE.h:392-461`][PASE.h:392-461] and
 `453-476`).
 
 **Algorithm 8.9** (The selection of PA$^*$SE, under $L$).
@@ -1314,7 +1357,7 @@ integer and $b = 256$ otherwise ($a$ rounded up, so that the weight is not
 smaller than the one given), and the key is $b g + a h$, exact, packed with $g$
 in one word, which needs $b g + a h < 2^{32}$. The `Solution` of a goal of cost
 $c$ carries the lower bound $\lceil c / \varepsilon_p \rceil$ ($c /
-\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:222-239`][PASE.h:222-239]
+\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:227-244`][PASE.h:227-244]
 and `287-295`).
 
 ![Figure 8.13. A selection of PA$^*$SE. (a) $w_0$ expands $t$;
@@ -1451,7 +1494,7 @@ were all added at line 18) and no goal was selected; hence none is reachable.
 $\square$
 
 We remark that the proposition relies on two choices of the code
-([`PASE.h:390-407`][PASE.h:390-407] and `456-461`), i.e., the states skipped at
+([`PASE.h:419-436`][PASE.h:419-436] and `456-461`), i.e., the states skipped at
 line 3 do not count among the $K$ states examined, and SAFE does not check the
 pruned states of OPEN. Were they counted, with `prune` and $K > 0$ the first
 $K$ states of OPEN could all be skipped while BE is empty (which is possible
@@ -1509,7 +1552,7 @@ then $g(s) \le z$, since the goal of cost $z$ is in OPEN or is $s$, and $g(s)
 The hypotheses of the proposition are those of Theorem 8.22, and (ii) uses (H3)
 only through (8.5) and the selection of each state at most once (line 19). The
 same argument holds for ePA$^*$SE, whose SAFE skips the pruned states of OPEN
-and whose scan does not count them ([`EPASE.h:591-594`][EPASE.h:591-594]), with
+and whose scan does not count them ([`EPASE.h:604-607`][EPASE.h:604-607]), with
 $\bar g$ for the states of BE.
 
 <a id="prop-8-25"></a>**Proposition 8.25** (The cost of a selection). Under
@@ -1533,7 +1576,7 @@ per successor. $\square$
 
 We now turn to the implementation, which we have kept close to the pseudocode.
 OPEN and BE are ordered sets (B-trees of the default data
-structures, [`PASE.h:348-349`][PASE.h:348-349]). The scan of line 6 is bounded
+structures, [`PASE.h:394-395`][PASE.h:394-395]). The scan of line 6 is bounded
 by $K$ states, which bounds the time under $L$ (a state further down would have
 to be checked against a longer and longer prefix of OPEN), and by Proposition
 8.23 the bound costs no progress under its condition. Also, the hashes of the
@@ -1587,7 +1630,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:618`][Domain.h:618]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:1129`][Domain.h:1075]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1597,11 +1640,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:634`][Domain.h:634]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:1145`][Domain.h:1091]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:650`][Domain.h:650]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:1161`][Domain.h:1107]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -1636,7 +1679,7 @@ is the domain `RobotNav2D` of [Chapter 14](14-domains.md#ch-14).
 
 ### ePA*SE and GePA*SE
 
-The class `EPASE< D , Executor >` ([`EPASE.h:246`][EPASE.h:246], with $D$ a
+The class `EPASE< D , Executor >` ([`EPASE.h:245`][EPASE.h:246], with $D$ a
 `PairwiseDomain` and an `EdgeDomain`) keeps in OPEN the states whose $g$ has
 improved, each standing for all its edges (the dummy edge of the paper). When a
 state of OPEN is safe it is *expanded*, i.e., moved to BE with its edges put in
@@ -1702,7 +1745,7 @@ at the expansion; the states of larger key are independent of $s$ by (8.5).
 With the option `prune` (true by default), line 4 also skips the states $s$
 with $g(s) + \varepsilon h(s) \ge z$, where $z$ is the least $g$ of a goal in
 OPEN, and line 2 drops unevaluated the edges of READY whose state has $v +
-\varepsilon h \ge z$ ([`EPASE.h:575-624`][EPASE.h:575-624]). The options are
+\varepsilon h \ge z$ ([`EPASE.h:588-637`][EPASE.h:588-637]). The options are
 the following.
 
 ```cpp
@@ -1711,7 +1754,7 @@ the following.
 
 The weight $w$ of `SearchOptions` is that of the keys (w-ePA$^*$SE if above 1)
 and the first weight of the anytime search, and `eps` is raised to it when
-smaller ([`EPASE.h:262-271`][EPASE.h:262-271]). With `dispatcher` (the default)
+smaller ([`EPASE.h:261-270`][EPASE.h:262-271]). With `dispatcher` (the default)
 only the worker 0 scans OPEN, and it wakes one worker per edge, the idle one of
 least index. Thus the workers beyond those that the independent edges keep busy
 never run, which is the thread management
@@ -1771,7 +1814,7 @@ edge is evaluated at most once; (ii) the goal $s$ returned has $g(s) \le
 reachable.
 
 *Proof.* (i) A state in BE or CLOSED is never put back into OPEN (a better $g$
-for it is counted as a duplicate, [`EPASE.h:664-698`][EPASE.h:664-698]), and
+for it is counted as a duplicate, [`EPASE.h:677-711`][EPASE.h:677-711]), and
 its edges are made once, at its expansion, and evaluated once each. (ii) A goal
 $s$ is returned when it is safe and ENDS($s$) holds, i.e., when no state $t$ of
 OPEN or BE has $\bar g(t) + \varepsilon h(t) < g(s)$ (which holds for the
@@ -1804,7 +1847,7 @@ of [[122]](Z-bibliography.md#ref-122) returned paths up to 24% longer on up to
 11 instances out of 50, while with ENDS each path was optimal (we have not
 rerun these counts either). The states skipped by `prune` do not count among
 the $K$ examined in EPASE as well, and SAFE does not check them
-([`EPASE.h:591-594`][EPASE.h:591-594]); hence the remark after Proposition 8.23
+([`EPASE.h:604-607`][EPASE.h:604-607]); hence the remark after Proposition 8.23
 applies to it.
 
 ### The anytime search
@@ -1819,14 +1862,17 @@ goes to INCON if it was expanded in the current iteration, and back to OPEN
 otherwise. A goal selected as safe ends the iteration, which waits for the
 edges being evaluated, publishes the best path with the bound $c / w_i$ on
 $C^*$ in `Solution::improvements`, and moves INCON and BE back into OPEN with
-the keys of $w_{i+1}$ ([`EPASE.h:853-895`][EPASE.h:853-895]). A state whose
+the keys of $w_{i+1}$ ([`EPASE.h:866-908`][EPASE.h:866-908]). A state whose
 edges the pruning has left unevaluated goes to INCON as well, since its
 successors have not been relaxed. The edges already evaluated stay with their
 state, and when the state is expanded again they are relaxed again without a
 new evaluation; thus each edge is evaluated at most once over all the
 iterations. The search stops after the iteration of weight 1, or at the first
 iteration that ends after `time_limit` seconds (0 for no limit), with the best
-path found.
+path found; this `time_limit` is that of `SearchOptions`
+([§1.5](01-introduction.md#sec-1-5)), which outside the anytime mode stops the
+search with the status `time_limit` as in the other searches (since the next
+release).
 
 <a id="thm-8-28"></a>**Theorem 8.28** (The anytime bound). At the end of the
 iteration $i$, the best path costs at most $w_i C^*$, and $C^*$ at the end of
@@ -1882,7 +1928,7 @@ give the pseudocode of the library.
 The worker 0 runs the weighted A$^*$ and expands. At each expansion the
 workers, the worker 0 among them, take the actions of the state from an atomic
 counter and evaluate their edges, and once all the results are in the worker 0
-applies them ([`PWAStar.h:210-358`][PWAStar.h:210-358]). Since the results are
+applies them ([`PWAStar.h:220-371`][PWAStar.h:220-371]). Since the results are
 applied in the order of the actions, the order of the expansions, and hence the
 path, the expansions and the edges evaluated, are those of the sequential
 weighted A$^*$ without reopening, whatever the number of workers (the test
@@ -1932,7 +1978,7 @@ search, the check of the paths and the hand-out of the edges on three threads.
 In the library, instead, the worker that evaluates the last edge of a path
 checks it, and the workers take the edges from the queue themselves; hence $p$
 workers evaluate on $p - 1$ of them instead of $p - 3$
-([`MPLP.h:305-465`][MPLP.h:305-465]). The search does not repeat while no
+([`MPLP.h:319-479`][MPLP.h:305-465]). The search does not repeat while no
 evaluation has changed a cost (line 9), since it would find the same path,
 whereas the paper repeats it at once. With one worker the search evaluates the
 edges of each path it finds before searching again, which is the lazy shortest
@@ -2258,56 +2304,56 @@ and whose bounds do not exceed $C^*$.
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
 [ConcurrentClosed.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/structures/std/ConcurrentClosed.h#L134
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L268
-[Domain.h:329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L329
-[Domain.h:618]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L618
-[Domain.h:634]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L634
-[Domain.h:650]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L650
+[Domain.h:1075]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1129
+[Domain.h:1091]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1145
+[Domain.h:1107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1161
+[Domain.h:425]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L425
+[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L489
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
-[EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L246
-[EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L262-L271
-[EPASE.h:575-624]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L575-L624
-[EPASE.h:591-594]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L591-L594
-[EPASE.h:664-698]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L664-L698
-[EPASE.h:853-895]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L853-L895
+[EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L245
+[EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L261-L270
+[EPASE.h:588-637]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L588-L637
+[EPASE.h:604-607]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L604-L607
+[EPASE.h:677-711]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L677-L711
+[EPASE.h:866-908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L866-L908
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:186]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L186
+[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L238
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
-[MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L305-L465
+[MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L319-L479
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
-[MQAStar.h:121]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L121
+[MQAStar.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L126
 [MQAStar.h:19]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L19
-[MQAStar.h:245]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L245
-[MQAStar.h:286]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L286
-[MQAStar.h:292]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L292
+[MQAStar.h:266]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L266
+[MQAStar.h:308]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L308
+[MQAStar.h:316]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L316
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PASE.h:18]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L18
-[PASE.h:222-239]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L222-L239
+[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L227-L244
 [PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L238
-[PASE.h:348-349]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L348-L349
-[PASE.h:368-432]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L368-L432
-[PASE.h:390-407]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L390-L407
+[PASE.h:392-461]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L392-L461
+[PASE.h:394-395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L394-L395
+[PASE.h:419-436]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L419-L436
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
-[PWAStar.h:210-358]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L210-L358
+[PWAStar.h:220-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L220-L371
 [robot-nav-2d]: https://github.com/dmeoli/PBeFS/tree/main/data/robot-nav-2d
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L107
-[SearchUtils.h:115]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L115
+[SearchUtils.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L122
+[SearchUtils.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L132
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:75]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L75
+[Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
-[SPAStar.h:219]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L219
-[SPAStar.h:224]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L224
-[SPAStar.h:236]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L236
+[SPAStar.h:230]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L230
+[SPAStar.h:235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L235
+[SPAStar.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L248
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py

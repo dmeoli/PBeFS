@@ -36,8 +36,9 @@
  * sends, and the end is detected by the four-counter method of Mattern,
  * which by line 11 a process joins only when it has no node of
  * \f$ f < z \f$ and nothing to send. A process that reaches the node limit
- * stops the mailbox of all the processes (line 7), after which they only
- * wait for the end. The path is
+ * (or the time limit, or whose stop flag is set) stops the mailbox of all
+ * the processes (line 7), after which they only wait for the end. The
+ * path is
  * rebuilt by asking the owner of each state for its parent (line 13), which
  * is why the distribution has to be deterministic. The weight, the
  * duplicate dropping and the anytime search change lines 8 and 9 as in
@@ -111,9 +112,10 @@ namespace PBeFS_di_unipi_it
  * that improves the incumbent sends its cost to all the others. The end is
  * detected with the four-counter method of Mattern by the mailbox of ADS, a
  * process joining a wave only when it has no node with f below the
- * incumbent and no batch to send. If a process reaches the node limit, it
- * tells the others, and all of them stop expanding and only drain the
- * messages until the end is detected.
+ * incumbent and no batch to send. If a process reaches the node limit (or
+ * the time limit, or its stop flag is set), it tells the others, and all
+ * of them stop expanding and only drain the messages until the end is
+ * detected.
  *
  * MPI must be initialized by the caller, with at least MPI_THREAD_FUNNELED
  * if the Domain uses threads; all the processes of the communicator call
@@ -145,8 +147,18 @@ class HDAStarMPI {
              const ParallelOptions & options = {} ,
              MPI_Comm comm = MPI_COMM_WORLD )
   : f_domain( domain ) , f_dist( dist ) , f_options( options ) ,
-    f_comm( comm ) , f_w( options ) {
+    f_comm( comm ) , f_w( domain , options ) {
   f_options.normalize();
+  }
+
+/*------------------------- OTHER INITIALIZATIONS --------------------------*/
+ /// sets the flag, nullptr for none, read with the time limit: once
+ /// another thread of this process sets it, the search ends on every
+ /// process with Status::time_limit [see SearchOptions::time_limit]; the
+ /// flag must outlive the searches
+
+ void set_stop( const std::atomic< bool > * stop ) noexcept {
+  f_stop = stop;
   }
 
 /*-------------------------------- SOLVING ---------------------------------*/
@@ -157,7 +169,7 @@ class HDAStarMPI {
   Stopwatch clock;
   Process w( *this , clock );
   if( f_w.unit() )               // the weight 1 known at compile time
-   w.run( UnitWeight< Cost >() );
+   w.run( UnitWeight< Cost >( f_w.tolerance() ) );
   else
    w.run( f_w );
   SolutionT sol;
@@ -268,7 +280,7 @@ class HDAStarMPI {
   Process( const HDAStarMPI & a , const Stopwatch & clock )
    : f_a( a ) , f_comm( a.f_comm ) ,
      f_mail( a.f_comm , a.f_options.batch ) , f_dist( a.f_dist ) ,
-     f_clock( clock ) {
+     f_clock( clock ) , f_budget( a.f_options , a.f_stop , clock ) {
    MPI_Comm_rank( f_comm , & f_rank );
    int np;
    MPI_Comm_size( f_comm , & np );
@@ -294,8 +306,7 @@ class HDAStarMPI {
       since_flush = 0;
       f_mail.flush();
       }
-     if( f_a.f_options.node_limit && ! f_mail.stopped() &&
-         ( f_pool.size() >= f_a.f_options.node_limit ) ) {
+     if( ! f_mail.stopped() && f_budget.exhausted( f_pool.size() ) ) {
       f_limit_hit = true;
       f_mail.stop();
       }
@@ -489,10 +500,13 @@ class HDAStarMPI {
      sol.improvements.push_back( { Cost( c ) , f_h0 , std::uint64_t( e ) ,
                                    s } );
 
-   int limit = f_limit_hit ? 1 : 0 , any_limit = 0;
+   // 1 for the node limit, 2 for the time or the flag, which wins
+   int limit = f_limit_hit
+               ? ( f_budget.status() == Status::time_limit ? 2 : 1 ) : 0;
+   int any_limit = 0;
    MPI_Allreduce( & limit , & any_limit , 1 , MPI_INT , MPI_MAX , f_comm );
    if( any_limit ) {
-    sol.status = Status::node_limit;
+    sol.status = any_limit == 2 ? Status::time_limit : Status::node_limit;
     if( ! f_a.f_w.anytime() )
      return;
     }
@@ -548,7 +562,11 @@ class HDAStarMPI {
   unsigned f_p;                                 // the number of processes
   Dist f_dist;                                  // the distribution
   NodePool< MNode > f_pool;                     // its nodes
-  NodeTable< MNode > f_table;                   // its CLOSED list
+  // its CLOSED list, sized for the expected nodes of a process, if any
+  NodeTable< MNode > f_table{
+   f_a.f_options.expected_nodes
+   ? NodeTable< MNode >::slots_for( f_a.f_options.expected_nodes )
+   : 1024 };
   Open_t f_open;                                // its OPEN list
   std::vector< Msg > v_msg;                     // the nodes received
   std::vector< std::uint64_t > v_hash;          // their hashes
@@ -556,9 +574,10 @@ class HDAStarMPI {
   std::vector< std::uint64_t > v_lhash;        // the hashes of v_local
   Cost f_incumbent = infinite_cost< Cost >();   // the best cost known
   MNode * f_goal = nullptr;                     // its best goal
-  bool f_limit_hit = false;                     // it hit the node limit
+  bool f_limit_hit = false;                     // it hit a limit
   SearchStats f_st;                             // its counters
   const Stopwatch & f_clock;                    // started at the start
+  detail::SearchBudget f_budget;                // its limits
   Cost f_h0{};                                  // the h of the root
   std::vector< std::array< double , 3 > > v_impr;  // its incumbents: cost,
                                                    // time, expansions
@@ -571,6 +590,7 @@ class HDAStarMPI {
  ParallelOptions f_options;                            ///< the options
  MPI_Comm f_comm;                                      ///< the processes
  Weight< Cost > f_w;                                   ///< the weight
+ const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDAStarMPI ) )
 

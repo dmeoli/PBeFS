@@ -20,8 +20,8 @@ distance falls. A* from scratch expands the region between the start and
 the goal again at every change. The colors follow :mod:`pbefs.palette`:
 the panels side by side take the primary and its complement (the
 incremental search violet, A* from scratch ochre), the levels of the
-traffic a scale, the bars stacked a scale, the route the gold cased in the
-ink.
+traffic a scale, the bar of a search the color of the search, the route
+the gold cased in the ink.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 
 from . import EVENT_KINDS, Graph, GraphReplanner
 from . import palette as pal
-from .gridviews import _legend, _path, _text
+from .gridviews import _bar_rows, _footer, _path, _text
 from .widgets import Player, _MODE, colors, incremental_colors, svg_page
 
 EXPAND = EVENT_KINDS.index("expand")
@@ -118,8 +118,8 @@ class TrafficTick:
     """A change of the traffic and what followed: the road changed (None
     before the first change), its levels before and after, whether it was
     on the route, the levels of all the roads after it, the car, and for
-    each search the expansions, the nodes whose rhs it set, the cost and
-    the route of its solve."""
+    each search the expansions, the nodes it updated (whose right-hand
+    side it set), the cost and the route of its solve."""
 
     road: int | None
     before: int
@@ -309,15 +309,30 @@ def level_colors(mode: str = "light") -> list:
     return [p["ink-t4"], p["ink-t2"], p["ink-t1"], p["ink"]]
 
 
+#: what a kind of change asks of an incremental search
+_MEANING = {
+    "raised on the route": "the route is slower: an incremental search "
+                           "repairs the crossings whose distance has grown",
+    "raised elsewhere": "a road off the route is slower: no distance that "
+                        "the route needs changes",
+    "lowered on the route": "the route is faster: an incremental search "
+                            "lowers the distances that the road shortens",
+    "lowered elsewhere": "a road off the route is faster: an incremental "
+                         "search lowers the distances it shortens, if any",
+}
+
+
 def traffic_svg(day: TrafficDay, j: int) -> str:
     """Tick j of the day (the summary after the last one): a panel per
     search over the whole width, the roads in the color of their traffic,
     the road just changed marked by a + or a -, the crossings expanded at
-    that tick in the color of the search and those whose rhs it only set in
-    a tint of it, the route in gold; under the panels the expansions of
-    the tick and so far, and a bar per search of its expansions so far (the
-    bars stacked, a scale); the summary gives the mean expansions of each
-    search for each kind of change."""
+    that tick in the color of the search and those it updated but did not
+    expand (it set their right-hand side) in a tint of it, the route in
+    gold; under the panels the expansions of the tick and so far, and a bar
+    per search of its expansions so far, in the color of the search; under
+    them the change and what it asks of an
+    incremental search, and on the summary, in the same rows, the mean
+    expansions of each search for each kind of change."""
     p = colors()
     mode = _MODE["mode"]
     c, n = day.city, len(day.names)
@@ -328,7 +343,6 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
     size = min((col - 24) / c.width, 300 / c.height)
     pw, ph = size * c.width, size * c.height
     hues = incremental_colors(day.names, mode)
-    bars = pal.stacked(n, mode)
     lev = level_colors(mode)
     pos = c.graph.positions
     upto = day.ticks[1: min(j, last) + 1]
@@ -389,54 +403,44 @@ def traffic_svg(day: TrafficDay, j: int) -> str:
                   f"route cost {t.cost[k]:.4g}", fill=p["muted"])
         else:
             _text(out, p, k * col + col / 2, y,
-                  f"this change: expanded {len(t.expanded[k])}, rhs set "
+                  f"this change: expanded {len(t.expanded[k])}, updated "
                   f"{len(set(t.updated[k]) - set(t.expanded[k]))}")
             _text(out, p, k * col + col / 2, y + 22,
                   f"so far {sofar[k]}, route cost {t.cost[k]:.4g}",
                   fill=p["muted"])
     y0 = 44 + ph + 74
     top = max(1, max(day.totals()))
-    x1, x2 = 190, 760
-    for k in range(n):
-        y = y0 + k * 30
-        _text(out, p, 24, y + 16, day.names[k], 15, anchor="start")
-        wd = (x2 - x1) * sofar[k] / top
-        out.append(f'<rect x="{x1}" y="{y}" width="{wd:.1f}" height="20" '
-                   f'fill="{bars[k]}"/>')
-        _text(out, p, x1 + wd + 8, y + 16, str(sofar[k]), 15,
-              anchor="start")
-    yl = y0 + n * 30 + 22
+    y = _bar_rows(out, p, day.names, sofar, hues, top, y0)
     legend = [(f"traffic {LEVELS[i]}", lev[i]) for i in range(4)]
     legend += [(f"expanded by {day.names[k]}", hues[k]) for k in range(n)]
-    legend += [("rhs set only", _tint(hues[0], 3, p)), ("route", p["gold"])]
-    yl = _legend(out, p, legend, yl, W) + 30
+    legend += [("updated, not expanded", _tint(hues[0], 3, p)),
+               ("route", p["gold"])]
+    # two lines of text in every frame: the change and what it asks of an
+    # incremental search, or on the summary the means by kind of change
     if summary:
-        for kind, (m, mean) in day.by_kind().items():
-            line = (f"{kind}, {m} changes: " + ", ".join(
-                f"{day.names[k]} {mean[k]:.1f}" for k in range(n))
-                + " expansions per change")
-            _text(out, p, 24, yl, line, 14, anchor="start")
-            yl += 22
+        parts = [f"{kind} {' / '.join(f'{x:.1f}' for x in mean)}"
+                 for kind, (m, mean) in day.by_kind().items()]
+        info = [f"mean expansions of {' / '.join(day.names)} when the "
+                "cost of a road is " + ", ".join(parts[:2]),
+                ", ".join(parts[2:])]
         tot = day.totals()
         line = f"{last} changes, " + ", ".join(
-            f"{day.names[k]} {tot[k]}" for k in range(n))
+            f"{day.names[k]} {tot[k]}" for k in range(n)) + " expansions"
         if n == 2 and tot[0]:
-            line += (f" ({day.names[1]} / {day.names[0]}: "
-                     f"{tot[1] / tot[0]:.1f})")
-        _text(out, p, W - 24, yl, line, 14, p["muted"], anchor="end")
-        yl += 22
+            line += f" ({day.names[1]} {tot[1] / tot[0]:.1f} times as many)"
     else:
         if t.road is None:
-            line = "the first route, before any change of the traffic"
+            info = ["the first route, before any change of the traffic",
+                    "every search starts from nothing"]
         else:
             base = c.roads[t.road][4]
-            line = (f"change {j} of {last}: a road {t.kind.split(' ', 1)[1]}"
-                    f" goes from {LEVELS[t.before]} to {LEVELS[t.after]} "
-                    f"(cost {base * FACTORS[t.before]} to "
-                    f"{base * FACTORS[t.after]})")
-        _text(out, p, 24, yl, line, 14, anchor="start")
-        yl += 22
-    return svg_page("".join(out), W, yl + 8, W)
+            info = [f"a road {t.kind.split(' ', 1)[1]} goes from "
+                    f"{LEVELS[t.before]} to {LEVELS[t.after]} (cost "
+                    f"{base * FACTORS[t.before]} to "
+                    f"{base * FACTORS[t.after]})", _MEANING[t.kind]]
+        line = f"change {j} of {last}"
+    h = _footer(out, p, legend, y + 22, W, info, line)
+    return svg_page("".join(out), W, h, W)
 
 
 def traffic_player(day: TrafficDay, speed: float = 1.5):

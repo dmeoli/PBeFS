@@ -1,0 +1,10 @@
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/1,sequential,thread,best_first,1,16,1,,solved,72359,661933,659793,661938,2146,0,0,1556,1,0,0.399916279,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/2,sequential,thread,best_first,1,16,1,,node_limit,112650,1000000000,999988372,1026106947,11628,0,0,26107626,1,0,881.866085404,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/3,sequential,thread,best_first,1,16,1,,solved,159197,73022,72637,73035,399,0,0,217,1,0,1.165443933,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/4,sequential,thread,best_first,1,16,1,,solved,195327,4237422,4220867,4237449,16583,0,0,10013,1,0,2.751144298,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/5,sequential,thread,best_first,1,16,1,,node_limit,239868,1000000000,999962130,1021373477,37870,0,0,21374352,1,0,830.877459831,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/6,sequential,thread,best_first,1,16,1,,node_limit,272311,1000000000,999999966,1084790432,34,0,0,84790433,1,0,998.372212765,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/7,sequential,thread,best_first,1,16,1,,node_limit,302939,1000000000,999994239,1034508184,5761,0,0,34508638,1,0,883.729219716,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/8,sequential,thread,best_first,1,16,1,,node_limit,336421,1000000000,999999231,1040091543,769,0,0,40091544,1,0,891.887879404,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/9,sequential,thread,best_first,1,16,1,,solved,369651,240769639,239898389,240769652,871264,0,0,490240,1,0,149.734247319,0
+knapsack,data-pisinger/smallcoeff/knapPI_3_500_10000.csv/10,sequential,thread,best_first,1,16,1,,node_limit,408700,1000000000,999961366,1022733471,38634,0,0,22737307,1,0,803.389431872,0

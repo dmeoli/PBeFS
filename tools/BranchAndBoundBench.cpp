@@ -57,6 +57,8 @@
  *     --target  <value sought by decide>                   (none)
  *     --incumbent <value> | opt: the initial incumbent     (none)
  *     --prune   0 | 1: prune_level                         (0)
+ *     --lazy    0 | 1: lazy_children                       (0)
+ *     --dominance 0 | 1: the dominated nodes discarded     (0)
  *     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
  *     --locality-select 0 | 1: the selection by locality    (0)
  *     --locality-count 0 | 1: the move costs counted       (0)
@@ -65,6 +67,16 @@
  *                                                          (0)
  *     --locality-scan <the most nodes looked at>           (16)
  *     --locality-locked-scan <... in a queue under a lock> (1)
+ *     --stickiness <operations on the same two queues of the
+ *               MultiQueue (multiqueue, affinity)>          (1)
+ *     --pending <decrements of the shared counter gathered by
+ *               a worker (multiqueue, affinity)>            (1)
+ *     --locked-pool 0 | 1: the pool of affinity under one lock
+ *                                                          (0)
+ *     --steal-group <workers of a group of stealing, whose
+ *               queues a thief tries first>  (0, all at random)
+ *     --executor search | once: the threads started by each
+ *               search, or once for all the runs  (search)
  *     --order   degree | degree_sum | min_width | color_sort: the
  *               numbering of the vertices of the clique    (degree)
  *     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
@@ -82,6 +94,7 @@
  *     --cluster <processes of a cluster of hub>            (4)
  *     --unit    <evaluations of a unit of work of hub>     (32)
  *     --limit   <evaluated nodes>                          (none)
+ *     --time    <seconds>: the time limit                  (none)
  *     --slow    <iterations of busy work per evaluation>   (0)
  *     --repeat  <runs of each instance>                    (1)
  *     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
@@ -100,7 +113,9 @@
  * AStarBench, so that the same scripts read both: dist is the selection,
  * open is empty, status is solved for an optimal value, cost the optimal
  * value, expanded the nodes evaluated, reexpanded those branched,
- * duplicates the pruned ones, stored the most open nodes of a queue, LB the
+ * duplicates the pruned ones and those discarded as dominated (with
+ * --dominance 1, by the sequential search of the knapsack [see
+ * DominatingBranchAndBound]), stored the most open nodes of a queue, LB the
  * largest evaluations of a worker over their mean, and CO the nodes sent
  * to another worker over those generated. With --slow, each evaluation
  * does the busy work of SlowDomain [see SlowDomain.h] first, as a bound
@@ -110,7 +125,16 @@
  * move cost within the window of BBLocalOptions, and with --locality-count
  * they count the moves, as
  * BranchAndBoundCounts does [see BBLocality.h]; --ties_by_depth 0 breaks
- * the ties of the keys by the order of the pushes alone. In the column
+ * the ties of the keys by the order of the pushes alone. --stickiness and
+ * --pending are those of ParallelParams for multiqueue and for the pool of
+ * affinity, which --locked-pool 1 puts back under one lock, and
+ * --steal-group the groups of victims of stealing (the cores of a socket,
+ * with PBEFS_PIN) [see BasicParallelBBOptions]. With --executor once, the
+ * threads of --threads (of --race, if it has more settings) are started
+ * once, before the first run, and lent to every search of the scheme and
+ * to its racers, so that the column seconds does not hold
+ * their start, which is printed on stderr instead as one line
+ * start,<runtime>,<threads>,<seconds>. In the column
  * algo, SelfSplit with --share 1 is selfsplit-shared, and with --dive 0
  * selfsplit-nodive.
  * With --mode enumerate, cost is the number of the feasible nodes (the
@@ -158,6 +182,8 @@
 #include <iostream>
 
 #include <map>
+
+#include <memory>
 
 #include <numeric>
 
@@ -261,6 +287,8 @@ static const char * const c_usage = R"(Usage:
     --target  <value sought by decide>                   (none)
     --incumbent <value> | opt: the initial incumbent     (none)
     --prune   0 | 1: prune_level                         (0)
+    --lazy    0 | 1: lazy_children                       (0)
+    --dominance 0 | 1: the dominated nodes discarded     (0)
     --ties_by_depth 0 | 1: the deeper first on equal keys (1)
     --locality-select 0 | 1: the selection by locality    (0)
     --locality-count 0 | 1: the move costs counted       (0)
@@ -269,6 +297,16 @@ static const char * const c_usage = R"(Usage:
                                                          (0)
     --locality-scan <the most nodes looked at>           (16)
     --locality-locked-scan <... in a queue under a lock> (1)
+    --stickiness <operations on the same two queues of the
+              MultiQueue (multiqueue, affinity)>          (1)
+    --pending <decrements of the shared counter gathered by
+              a worker (multiqueue, affinity)>            (1)
+    --locked-pool 0 | 1: the pool of affinity under one lock
+                                                         (0)
+    --steal-group <workers of a group of stealing, whose
+              queues a thief tries first>  (0, all at random)
+    --executor search | once: the threads started by each
+              search, or once for all the runs  (search)
     --order   degree | degree_sum | min_width | color_sort: the
               numbering of the vertices of the clique    (degree)
     --renumber 0 | 1: the Re-NUMBER of MCS in the clique (0)
@@ -286,6 +324,7 @@ static const char * const c_usage = R"(Usage:
     --cluster <processes of a cluster of hub>            (4)
     --unit    <evaluations of a unit of work of hub>     (32)
     --limit   <evaluated nodes>                          (none)
+    --time    <seconds>: the time limit                  (none)
     --slow    <iterations of busy work per evaluation>   (0)
     --repeat  <runs of each instance>                    (1)
     --changes <b>:<k>: b batches of k random changes (knapsack, clique,
@@ -301,12 +340,14 @@ static std::map< std::string , std::string > opt = {
  { "select" , "best_first" } , { "threads" , "1" } , { "batch" , "16" } ,
  { "flush" , "1" } , { "round" , "0" } , { "split" , "0" } ,
  { "dive" , "1" } , { "share" , "0" } ,
- { "limit" , "0" } , { "repeat" , "1" } , { "slow" , "0" } ,
+ { "limit" , "0" } , { "time" , "0" } , { "repeat" , "1" } ,
+ { "slow" , "0" } ,
  { "values" , "double" } , { "file" , "" } , { "spawn" , "2" } ,
  { "budget" , "10000" } , { "stealall" , "0" } , { "discrepancy" , "1" } ,
  { "indexed" , "0" } , { "race" , "" } , { "racenodes" , "0" } ,
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
- { "prune" , "0" } , { "bound" , "2" } , { "branch" , "forward" } ,
+ { "prune" , "0" } , { "lazy" , "0" } , { "dominance" , "0" } ,
+ { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
  { "order" , "degree" } , { "renumber" , "0" } , { "kbound" , "dantzig" } ,
@@ -315,7 +356,8 @@ static std::map< std::string , std::string > opt = {
  { "locality-select" , "0" } , { "locality-count" , "0" } ,
  { "locality-abs" , "0" } , { "locality-gap" , "0" } ,
  { "locality-scan" , "16" } , { "locality-locked-scan" , "1" } ,
- { "params" , "" } };
+ { "stickiness" , "1" } , { "pending" , "1" } , { "locked-pool" , "0" } ,
+ { "steal-group" , "0" } , { "executor" , "search" } , { "params" , "" } };
 
 // the flags that are aliases of the parameters of BasicParallelBBOptions
 // [see Params.h], each with the name of its parameter
@@ -324,12 +366,15 @@ static const std::pair< std::string , std::string > c_alias[] = {
  { "batch" , "batch" } , { "flush" , "flush_period" } , { "round" , "round" } ,
  { "split" , "split" } , { "dive" , "split_dive" } ,
  { "share" , "split_shared" } , { "limit" , "node_limit" } ,
- { "spawn" , "spawn_depth" } , { "budget" , "budget" } ,
- { "stealall" , "steal_all" } , { "discrepancy" , "discrepancy" } ,
- { "indexed" , "indexed" } , { "prune" , "prune_level" } ,
- { "ties_by_depth" , "ties_by_depth" } , { "racenodes" , "race_nodes" } ,
- { "mode" , "mode" } , { "target" , "target" } ,
- { "incumbent" , "incumbent" } };
+ { "time" , "time_limit" } , { "spawn" , "spawn_depth" } ,
+ { "budget" , "budget" } , { "stealall" , "steal_all" } ,
+ { "discrepancy" , "discrepancy" } , { "indexed" , "indexed" } ,
+ { "prune" , "prune_level" } , { "lazy" , "lazy_children" } ,
+ { "dominance" , "dominance" } , { "ties_by_depth" , "ties_by_depth" } ,
+ { "racenodes" , "race_nodes" } , { "stickiness" , "stickiness" } ,
+ { "pending" , "pending_batch" } , { "locked-pool" , "locked_pool" } ,
+ { "steal-group" , "steal_group" } , { "mode" , "mode" } ,
+ { "target" , "target" } , { "incumbent" , "incumbent" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -522,8 +567,6 @@ static void print( const std::string & instance , const S & s )
  if( rank != 0 )
   return;
  const auto & st = s.stats;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" ,
-                           "time_limit" , "disk_limit" };
  double lb = 1;
  if( ! st.evaluated_by.empty() ) {
   const double sum = std::accumulate( st.evaluated_by.begin() ,
@@ -547,18 +590,51 @@ static void print( const std::string & instance , const S & s )
  std::cout << opt[ "domain" ] << ',' << instance << ',' << algo
            << ',' << opt[ "runtime" ] << ',' << opt[ "select" ] << ','
            << opt[ "threads" ] << ',' << opt[ "batch" ] << ','
-           << opt[ "flush" ] << ",," << status[ int( s.status ) ] << ',';
+           << opt[ "flush" ] << ",," << status_name( s.status ) << ',';
  if( opt[ "mode" ] == "enumerate" )
   std::cout << st.solutions;
  else
   std::cout << s.value;
  std::cout << ',' << st.evaluated << ',' << st.branched << ','
            << st.generated << ','
-           << st.pruned_generated + st.pruned_extracted + st.pruned_evaluated
+           << st.pruned_generated + st.pruned_extracted + st.pruned_evaluated +
+              st.dominated
            << ',' << st.sent << ',' << st.messages << ',' << st.max_open
            << ',' << lb << ',' << co << ',' << st.seconds << ','
            << st.recomputed << std::endl;
  }
+
+#ifndef PBEFS_BENCH_MPI
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with --executor once, the Executor E of --threads threads (or of as many
+// as the settings of --race, if more) lent to every search and race, built
+// at the first call and its threads started by an empty
+// run, the seconds of both printed on stderr as "start,<runtime>,<p>,<s>";
+// nullptr with --executor search, each search then building its own
+
+template< class E >
+static E * lent( void )
+{
+ if( opt[ "executor" ] == "search" )
+  return( nullptr );
+ if( opt[ "executor" ] != "once" )
+  throw( std::invalid_argument( "--executor wants search or once" ) );
+ static const std::unique_ptr< E > ex = [] {
+  unsigned p = std::max( 1u , unsigned( std::stoul( opt[ "threads" ] ) ) );
+  if( ! opt[ "race" ].empty() )
+   p = std::max( p , unsigned( 1 + std::count( opt[ "race" ].begin() ,
+                                               opt[ "race" ].end() ,
+                                               ',' ) ) );
+  Stopwatch c;
+  auto e = std::make_unique< E >( p );
+  e->run( p , []( std::size_t ) {} );
+  std::cerr << "start," << opt[ "runtime" ] << ',' << p << ','
+            << c.seconds() << std::endl;
+  return( e );
+  }();
+ return( ex.get() );
+ }
+#endif
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // solves q with the scheme, runtime and selection of the command line, the
@@ -624,17 +700,22 @@ static BBSolution< typename Q::node_type , bb_value_t< Q > > solve(
   const BBScheme s = bb_scheme( algo );
   const auto by = [ & ]( const Q & x , const auto & so , auto && starts ) {
    if( r == "thread" )
-    return( parallel_branch_and_bound< Q , ADS::ThreadPool >( x , s , so ,
-             std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::ThreadPool , NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::ThreadPool >() ) );
    #ifdef PBEFS_HAS_OPENMP
    if( r == "openmp" )
-    return( parallel_branch_and_bound< Q , ADS::OpenMPExecutor >( x , s ,
-             so , std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::OpenMPExecutor ,
+                                       NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::OpenMPExecutor >() ) );
    #endif
    #ifdef PBEFS_HAS_FASTFLOW
    if( r == "fastflow" )
-    return( parallel_branch_and_bound< Q , ADS::FastFlowExecutor >( x , s ,
-             so , std::move( starts ) ) );
+    return( parallel_branch_and_bound< Q , ADS::FastFlowExecutor ,
+                                       NullObserver >(
+             x , s , so , std::move( starts ) , nullptr , nullptr ,
+             lent< ADS::FastFlowExecutor >() ) );
    #endif
    throw( std::invalid_argument( "unknown or unavailable runtime " + r ) );
    };
@@ -732,6 +813,7 @@ static void run( const std::string & instance , const Q & q ,
                  std::optional< bb_value_t< Q > > best = std::nullopt ,
                  std::uint64_t seed = 1 )
 {
+ static_cast< void >( seed );            // unused over MPI
  if( ! opt[ "changes" ].empty() ) {
   #ifndef PBEFS_BENCH_MPI
    if constexpr( requires( Q & x , std::mt19937_64 & g ) {

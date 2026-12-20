@@ -34,7 +34,8 @@ the search skeletons, the racing ramp-up, the checkpoints, the hubs over MPI
 and the intervals of leaves, and [section
 13.20](https://dmeoli.github.io/PBeFS/manual/chapters/13-branch-and-bound.html#sec-13-20)
 the example problems, while the locality of the workers, the values of the
-children evaluated at once and the feeds of nodes are in [section
+children evaluated at once, the feeds of nodes and the hand-offs of the nodes
+between the workers are in [section
 13.24](https://dmeoli.github.io/PBeFS/manual/chapters/13-branch-and-bound.html#sec-13-24).
 Finally, the test of the searches is the case `bb` and the cases
 `bb-*` of [test/tests.txt](../test/tests.txt).

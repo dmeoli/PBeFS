@@ -2,7 +2,7 @@
 // a <wbr> after the characters that separate the parts of a name, i.e.,
 // / . _ , ( the second colon of :: and a - between two letters or digits,
 // and nowhere within a word, so that
-// SMS++/include/Block.h or Block::get_Variable() can go to the next line
+// include/core/Graph.h or Graph::add_arc() can go to the next line
 // at a separator without cutting a name in two. It also marks the
 // [Source: ...] line under the title of a chapter (see extra.css).
 document$.subscribe(() => {

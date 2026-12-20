@@ -92,7 +92,7 @@
 <title>f:1</title>
 <path fill="#f9f2e6" stroke="#d99600" stroke-width="0.8" d="M572,-218C572,-218 220,-218 220,-218 215,-218 210,-213 210,-208 210,-208 210,-198 210,-198 210,-193 215,-188 220,-188 220,-188 572,-188 572,-188 577,-188 582,-193 582,-198 582,-198 582,-208 582,-208 582,-213 577,-218 572,-218"/>
 <text text-anchor="middle" x="396" y="-206.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">A*: bounded&#45;suboptimal, anytime and incremental searches</text>
-<text text-anchor="middle" x="396" y="-193.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">9 classes, 2 parallel</text>
+<text text-anchor="middle" x="396" y="-193.4" font-family="DejaVu Sans" font-size="12.00" fill="#1b0d28">10 classes, 2 parallel</text>
 </g>
 <!-- c:Domain&#45;&gt;f:1 -->
 <g id="edge4" class="edge">

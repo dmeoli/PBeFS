@@ -2588,6 +2588,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the build with MSVC 14.44 (Visual Studio 2022): PBEFS_ADS_COMMIT pins
+  the head of the main of ADS, whose headers that version compiles
+
 - the case closed-sizing of the tester failed with the std structures
   under the sanitizers (job Linux structures std sanitizers of the CI):
   PA*SE broke the ties of f' and g in OPEN and BE by the address of the

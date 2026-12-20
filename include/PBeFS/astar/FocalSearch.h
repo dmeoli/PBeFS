@@ -501,8 +501,7 @@ class FocalSearch {
      sol.cost = std::min( goal->g , Cost( path_cost( d , sol.path ) ) );
      }
    st.stored = pool.size();
-   st.expanded_by = { st.expanded };
-   st.stored_by = { st.stored };
+   st.one_worker();
    st.seconds = clock.seconds();
    sol.stats = std::move( st );
    return( sol );

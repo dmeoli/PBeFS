@@ -332,8 +332,7 @@ class MOAStar {
   finish_front( sol , goals , limit , f_order , f_options.paths ,
                 budget.status() );
   st.stored = labels.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }
@@ -540,8 +539,7 @@ class NAMOAStarDR {
   finish_front( sol , goals , limit , f_order , f_options.paths ,
                 budget.status() );
   st.stored = labels.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   return( sol );
   }

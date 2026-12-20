@@ -252,7 +252,7 @@ Of these searches, we implement A$^*$ ([`AStar.h`][AStar.h]), and it gets the
 algorithm of Dijkstra from it with a domain whose heuristic is zero. A wrapper
 of a `Domain` that returns 0 from `heuristic` and passes 0 as the heuristic of
 each successor is all that one needs; the tests use one (`Blind`,
-[`test/test.h:391`][test.h:391]) to check A$^*$ on the grids against the costs
+[`test/test.h:443`][test.h:443]) to check A$^*$ on the grids against the costs
 of Dijkstra (test `grid`). On a domain with unit costs the same wrapper gives a
 breadth-first search, up to the order of the ties within a layer. Also, the
 library has a breadth-first search as a search of its own, `BreadthFirst`, with
@@ -281,9 +281,9 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:680`][AStar.h:458]) is
+The class template `AStar< D , Open >` ([`AStar.h:694`][AStar.h:694]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:281`][Solution.h:234]. The three options that
+`SearchOptions` of [`Solution.h:319`][Solution.h:319]. The three options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -300,7 +300,7 @@ exhaustive (since the next release), are those of
 [§2.16](02-best-first.md#sec-2-16), with the status `bound_held`, as is
 `bound_mode`, whose proving mode ends with the status `bound_optimal` (since
 the next release). Then `solve()` runs the search and returns a `Solution`
-([`Solution.h:240`][Solution.h:199]), i.e., the `Status` (`solved`,
+([`Solution.h:278`][Solution.h:278]), i.e., the `Status` (`solved`,
 `unsolvable`, `node_limit` or `time_limit`), the `cost` of the path, the `path`
 itself as the sequence of its states from $s_0$ to the goal (empty unless the
 status is `solved`), and the counters `stats` of
@@ -316,7 +316,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:1238`][AStar.h:831]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:959`][AStar.h:959]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -432,8 +432,9 @@ still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
-also give the loop of `AStar::solve()` ([`AStar.h:757`][AStar.h:497]) with all
-of them. Its expansion is split in two passes. The first one obtains from the
+also give the loop that `AStar::solve()` runs (the step of
+[`Engine.h:212-252`][Engine.h:212-252] with the policies of
+[`GraphPolicies.h`][GraphPolicies.h]) with all of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
 i.e., it has the processor start loading that slot into its cache; the second
@@ -542,6 +543,49 @@ The test `batch-children` checks it, each call holding the new successors of
 one expansion. The option is off by default, so that a domain that models the
 concept but passes $h = 0$ with its successors (as the batch A$^*$ allows) is
 searched as before.
+
+### One engine for both families
+
+The loop of Algorithm 2.3 is not written in `AStar` itself: it is the step
+of `BestFirstEngine` of [`Engine.h`][Engine.h], the same step that the
+branch-and-bound of [Chapter 13](13-branch-and-bound.md#ch-13) runs, in which
+every difference between the two families is a *policy*, i.e., a type chosen by
+the search. The step is: absorb the nodes handed over while the search runs
+(none for A$^*$), drop the stale entries at the top once an incumbent is known,
+end when OPEN is empty or no entry can improve the incumbent, test the
+limits that come before the selection, select an entry and drop it if
+stale, decide what happens to the selected node (`Eval`: A$^*$ closes it,
+counts its expansion and tests the goal, which ends the search, or drops it
+before any expansion, the *skip* of the engine, on which no limit is tested,
+as on a stale entry: a node that the lazy A$^*$ pushes again, a dominated
+one, a goal that the exhaustive search records), generate
+and admit its children (`Children`, with the lookups in CLOSED of
+`Closed`), and test the limits that come after the expansion. A$^*$ is the
+engine with the policies of [`GraphPolicies.h`][GraphPolicies.h]: `GraphOpen`
+over the OPEN list of the search, `TableClosed` over the `NodePool` and the
+table of CLOSED, the eager `GraphEval`, the two-phase `GraphChildren`, the rule
+of the weight with the limit $L$ and the cut of the proving mode of
+[§2.16](02-best-first.md#sec-2-16) (`GraphRule`), the goal as incumbent, and
+the best goal of the exhaustive search (`GraphIncumbent`), and the node limit
+on the stored nodes, the time limit and the stop flag after the expansion
+(`GraphLimits`). The policies hold by reference the structures of the search
+(`GraphWork`: the nodes, CLOSED, OPEN and the buffers of an expansion, whose
+successors are `GraphKid`s with their state, edge cost, $h$, hash and
+operator), so
+that `AStar::search()` keeps them from one search to the next. A
+policy that does nothing (`NoFeed`, `NoShared`, `NoReport`, `NoKeep`) is an
+empty type, so that A$^*$ pays nothing for what the branch-and-bound needs,
+and every policy is built in place from a `GraphConfig` (the domain, the
+options, the rule, the observer, the structures, the clock, the stop flag
+and the worker); the engine expands the
+same nodes in the same order as the loop it replaces, and every counter of
+the searches of this chapter is unchanged. The loop of `run()` is compiled with
+every call of the step inlined (the attribute `flatten`), so that the choice of
+what to inline, which otherwise changes with the compiler and with the OPEN
+list, never leaves a call of the queue or of CLOSED out of line, and the
+search executes fewer instructions than the loop it replaces.
+The model of the search is `DomainModel< const D >`
+([§1.5](01-introduction.md#sec-1-5)).
 
 ### A trace
 
@@ -1015,7 +1059,7 @@ path.](../figures/best-first-pruning.svg){#fig-2-8}
 ## 2.10 The cost of a search and its counters {#sec-2-10}
 
 We read what a search did in the `SearchStats` of its `Solution`
-([`Solution.h:123`][Solution.h:96]). For `AStar` the counters are the
+([`Solution.h:117`][Solution.h:117]). For `AStar` the counters are the
 following, each written by the lines of Algorithm 2.3 given in parentheses.
 
 * `expanded`, the expansions, the reexpansions included (line 7; an
@@ -1124,7 +1168,7 @@ state is expanded at most once. $\square$
 For instance, one can check that a search whose initial state is a goal returns
 at line 10 of its first iteration, with `expanded` $= 1$, `generated` $= 0$ and
 `stored` $= 1$, a path of one state and the cost 0 (the edge cases checked by
-`check_astar_edges`, [`test/test.h:552`][test.h:552]). From the counters one
+`check_astar_edges`, [`test/test.h:604`][test.h:604]). From the counters one
 can derive the *effective branching factor* `generated / expanded`, the
 fraction of the successors that are duplicates and the rate of expansions per
 second; the number $I$ of the improvements is not counted on its own, but it
@@ -3179,8 +3223,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:867`][AStar.h:615]) and read before it
-returns ([`AStar.h:1202`][AStar.h:787]). Hence, it does not include the start
+`AStar::solve()` calls ([`AStar.h:851`][AStar.h:851]) and read before it
+returns ([`AStar.h:923`][AStar.h:923]). Hence, it does not include the start
 of the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -3311,7 +3355,7 @@ node is reopened.
 
 **Exercise 2.3** (`ctest -R PBeFS.grid`). Show that A$^*$ on a domain whose
 heuristic is zero is the algorithm of Dijkstra, and that the wrapper `Blind` of
-[`test/test.h:391`][test.h:391] gives it from any domain. On a grid with 4
+[`test/test.h:443`][test.h:443] gives it from any domain. On a grid with 4
 moves of unit cost, compare the cells expanded with $h = 0$ and with the
 Manhattan distance (cf. [Figure 2.6](02-best-first.md#fig-2-6)), and explain by
 [Theorem 2.15](02-best-first.md#thm-2-15) why the second never expands a cell
@@ -3358,7 +3402,7 @@ at least six moves from the goal of the 8-puzzle makes the search return
 `node_limit` with between 5 and $\max(4, 1) + 4 = 8$ stored nodes ([Proposition
 2.17](02-best-first.md#prop-2-17)). The test checks the edge cases of a start
 that is a goal, a start one move away and the node limit of 5
-(`check_astar_edges`, [`test/test.h:552`][test.h:552]).
+(`check_astar_edges`, [`test/test.h:604`][test.h:604]).
 
 **Exercise 2.9** (`ctest -R PBeFS.reopen`). Prove that the pointers
 `parent` of A$^*$ never form a cycle even when nodes are reopened
@@ -3442,11 +3486,10 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:458]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L680
-[AStar.h:497]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L757
-[AStar.h:615]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L867
-[AStar.h:787]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1202
-[AStar.h:831]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L1238
+[AStar.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L694
+[AStar.h:851]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L851
+[AStar.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L923
+[AStar.h:959]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L959
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
@@ -3455,9 +3498,12 @@ a path that is not optimal.
 [Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
 [Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L489
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
+[Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
+[Engine.h:212-252]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L212-L252
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [files.cpp:623]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp#L623
+[GraphPolicies.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GraphPolicies.h
 [GreedySearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GreedySearch.h
 [IteratedSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IteratedSearch.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
@@ -3469,11 +3515,11 @@ a path that is not optimal.
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:199]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L240
-[Solution.h:234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L281
-[Solution.h:96]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L123
+[Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117
+[Solution.h:278]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L278
+[Solution.h:319]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L319
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
-[test.h:391]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L391
-[test.h:552]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L552
+[test.h:443]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L443
+[test.h:604]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L604
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

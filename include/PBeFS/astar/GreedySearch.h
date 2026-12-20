@@ -983,8 +983,7 @@ class GreedySearch {
    sol.cost = std::min( goal->g , Cost( path_cost( f_domain , sol.path ) ) );
    }
   st.stored = r.pool.size();
-  st.expanded_by = { st.expanded };
-  st.stored_by = { st.stored };
+  st.one_worker();
   st.seconds = clock.seconds();
   }
 

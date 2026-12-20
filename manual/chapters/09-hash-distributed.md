@@ -43,7 +43,7 @@ A search is an object of the class template `HDAStar`, built from a `Domain`
 `D`, a distribution `Dist` and the options, and run by `solve()`, which returns
 the `Solution` (the status, the cost, the path and the counters of [Chapter
 2](02-best-first.md#ch-2)). We quote the following declarations from
-[`HDAStar.h:372-552`][HDAStar.h:337-496], where they come with their bodies,
+[`HDAStar.h:359-466`][HDAStar.h:359-466], where they come with their bodies,
 with the default of `Open` in words. The last template parameter gives the
 channels between the workers (by default those of the executor), and the
 constructor takes an `HDAOptions`, i.e., a `ParallelOptions` with the two
@@ -72,7 +72,7 @@ outlives it by `set_executor()`, which saves the start of the threads at each
 search; otherwise, `solve()` builds one of $p$ threads. The options are a
 `ParallelOptions`, i.e., the options of the sequential search plus the
 parameters of the parallel ones
-([`SearchUtils.h:108-132`][SearchUtils.h:103-127]). These are the number $p$ of
+([`SearchUtils.h:114-138`][SearchUtils.h:114-138]). These are the number $p$ of
 workers (`threads`, 1 by default), the number of nodes packed in a message
 (`batch`, 64), the number of expansions between two flushes of the outboxes
 that are not full (`flush_period`, 64) and a `seed`, which `HDAStar` does not
@@ -268,8 +268,9 @@ comment below on the lines that are not those of A$^*$.
   the sequential search ([§3.1](03-data-structures.md#sec-3-1)).
 * Lines 8 and 9: the goal test is made at the expansion, instead of at
   the generation, and therefore a goal is recorded only when it is the
-  best node of its owner. The incumbent is an atomic variable, and the
-  goal is recorded under a mutex.
+  best node of its owner. The incumbent is a `SharedIncumbent`
+  ([§1.6](01-introduction.md#sec-1-6)): its value is an atomic variable,
+  and the goal is recorded under its mutex.
 * Lines 12 and 20: a node with $f \ge z$ is pruned twice, by the worker
   that generates it (which saves the message) and by its owner (since
   $z$ may have decreased while the node was traveling).
@@ -1551,8 +1552,8 @@ implementation, and we use it as follows.
   carries a state that the receiver has not touched recently, and its
   lookup is then likely to be a "cold" miss.
 * The incumbent is an atomic variable on a separate cache line, and
-  each worker is aligned to a cache line ([`HDAStar.h:595`][HDAStar.h:539]
-  and `:464`); thus the counters and the lists of one worker do not
+  each worker is aligned to a cache line ([`HDAStar.h:626`][HDAStar.h:626]
+  and `:638`); thus the counters and the lists of one worker do not
   share a line with those of another. Also, the pruning tests read the
   incumbent with a relaxed load: a stale value is larger than the
   current one (the incumbent only decreases), and therefore it prunes
@@ -1834,8 +1835,8 @@ hand-made projection.
 [Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
-[HDAStar.h:337-496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L372-L552
-[HDAStar.h:539]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L595
+[HDAStar.h:359-466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L359-L466
+[HDAStar.h:626]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L626
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDAStarMPI.h:123-155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L125-L167
 [HDAStarMPI.h:125]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L127
@@ -1844,7 +1845,7 @@ hand-made projection.
 [HDAStarMPI.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h#L517
 [parallel.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/parallel.cpp
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:103-127]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L108-L132
+[SearchUtils.h:114-138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L114-L138
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:418-503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L418-L503
 [SlidingTile.h:443-454]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L443-L454

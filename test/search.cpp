@@ -18,8 +18,74 @@
 
 #include "test.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
+#include "PBeFS/astar/MissionariesCannibals.h"
+
+#include "PBeFS/astar/Romania.h"
+
+#include "PBeFS/astar/TowersOfHanoi.h"
+
+#include "PBeFS/astar/TravelingSalesman.h"
+
+#include "PBeFS/astar/VacuumWorld.h"
+
+#include "PBeFS/astar/WaterJugs.h"
+
+#include "PBeFS/bnb/Flowshop.h"
+
+#include "PBeFS/bnb/MaxClique.h"
+
+#include "PBeFS/bnb/MaxCommonSubgraph.h"
+
+#include "PBeFS/bnb/ProblemModel.h"
+
+#include "PBeFS/bnb/QAP.h"
+
+#include "PBeFS/bnb/SubgraphIsomorphism.h"
+
+#include "PBeFS/bnb/UTS.h"
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- CASES ----------------------------------*/
+/*--------------------------------------------------------------------------*/
+
+/*--------------------------------------------------------------------------*/
+// the example domains and problems are models of the searches, observable
+// when they tell their changes [see SearchModel.h]; checked at compile time
+
+void test_models( const std::string & )
+{
+ static_assert( GraphModel< DomainModel< const EightPuzzle > > );
+ static_assert( GraphModel< DomainModel< const FifteenPuzzle > > );
+ static_assert( GraphModel< DomainModel< const Grid< 4 > > > );
+ static_assert( GraphModel< DomainModel< const Grid< 8 > > > );
+ static_assert( GraphModel< DomainModel< const PancakePuzzle< 12 > > > );
+ static_assert( GraphModel< DomainModel< const Romania > > );
+ static_assert( GraphModel< DomainModel< const TowersOfHanoi< 8 > > > );
+ static_assert( GraphModel< DomainModel< const TopSpin< 12 > > > );
+ static_assert( GraphModel< DomainModel< const RubiksCube > > );
+ static_assert( GraphModel< DomainModel< const VacuumWorld > > );
+ static_assert( GraphModel< DomainModel< const WaterJugs > > );
+ static_assert( GraphModel< DomainModel< const MissionariesCannibals > > );
+ static_assert( GraphModel< DomainModel< const TravelingSalesman > > );
+ static_assert( ! ObservableModel< DomainModel< const EightPuzzle > > );
+ static_assert( ObservableModel< DomainModel< DynamicGraph<> > > );
+ static_assert( ! ObservableModel< DomainModel< const DynamicGraph<> > > );
+ static_assert( TreeModel< ProblemModel< const Knapsack > > );
+ static_assert( TreeModel< ProblemModel< const MaxClique > > );
+ static_assert( TreeModel< ProblemModel< const Flowshop > > );
+ static_assert( TreeModel< ProblemModel< const QAP > > );
+ static_assert( TreeModel< ProblemModel< const MaxCommonSubgraph > > );
+ static_assert( TreeModel< ProblemModel< const SubgraphIsomorphism > > );
+ static_assert( TreeModel< ProblemModel< const UTS > > );
+ static_assert( ObservableModel< ProblemModel< Knapsack > > );
+ static_assert( ObservableModel< ProblemModel< MaxClique > > );
+ static_assert( ObservableModel< ProblemModel< Flowshop > > );
+ static_assert( ! ObservableModel< ProblemModel< const Knapsack > > );
+ check( true , "the example domains and problems are models" );
+ }
+
 /*--------------------------------------------------------------------------*/
 // sequential A*, both OPEN lists, on the 8-puzzle and the 15-puzzle
 

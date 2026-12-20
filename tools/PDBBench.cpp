@@ -34,9 +34,11 @@
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
- *     --algo     astar | ida | pida | hda; astar | astar-layers | ddd |
- *                pema | sddd in the mode layers            (astar)
- *     --threads  <workers of HDA*, pida, pema and sddd>    (1)
+ *     --algo     a search of Factory.h (astar, ida, hda, ...), or pida;
+ *                astar | astar-layers | ddd | pema | sddd in the mode
+ *                layers                                    (astar)
+ *     --threads  <workers of the parallel searches, pida, pema and
+ *                sddd>                                     (1)
  *     --dist     Z | <a distribution built on a sample>: that of HDA*, Z or
  *                one of those of AStarBench --dist from GAZ to AUTO (CZ
  *                the code of GF(2)) [see BenchSearch.h]  (Z)
@@ -176,6 +178,8 @@
 #include <utility>
 
 #include <vector>
+
+#include "PBeFS/Factory.h"
 
 #include "PBeFS/astar/AStar.h"
 
@@ -381,12 +385,11 @@ template< class S >
 static void print( int id , const S & s )
 {
  const auto & st = s.stats;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
  std::cout.precision( 12 );
  std::cout << id << ',' << opt[ "heur" ] << ',' << opt[ "enc" ] << ','
            << opt[ "compress" ] << ',' << opt[ "blank" ] << ','
            << opt[ "reflect" ] << ',' << opt[ "algo" ] << ','
-           << opt[ "threads" ] << ',' << status[ int( s.status ) ] << ','
+           << opt[ "threads" ] << ',' << status_name( s.status ) << ','
            << s.cost << ',' << st.expanded << ',' << st.reexpanded << ','
            << st.generated << ',' << st.seconds << ',' << opt[ "dist" ]
            << ',' << opt[ "layout" ] << ',' << st.sent << ','
@@ -402,17 +405,20 @@ static void solve( int id , const D & d )
 {
  SearchOptions so;
  so.node_limit = std::stoul( opt[ "limit" ] );
+ const ParamSource ps( ParamSource::pairs{ { "node_limit" , opt[ "limit" ] } ,
+                                           { "threads" , opt[ "threads" ] } } ,
+                       true );
  const NodeLayout layout = bench::layout_of( opt[ "layout" ] );
  const std::string & dist = opt[ "dist" ];
  const auto iterations = [ & ]( const auto & s ) {
-  const char * status[] = { "solved" , "unsolvable" , "node_limit" };
   for( std::size_t i = 0 ; i < s.stats.by_bound.size() ; ++i ) {
    const bool last = i + 1 == s.stats.by_bound.size();
    std::cout << id << ',' << opt[ "heur" ] << ',' << opt[ "enc" ] << ','
              << opt[ "compress" ] << ',' << opt[ "blank" ] << ','
              << opt[ "reflect" ] << ',' << opt[ "algo" ] << ','
              << opt[ "threads" ] << ',' << s.stats.by_bound[ i ].bound
-             << ',' << status[ last ? int( s.status ) : 1 ] << ','
+             << ',' << status_name( last ? s.status : Status::unsolvable )
+             << ','
              << ( last && s.solved() ? s.cost : -1 ) << ',';
    print_iteration( std::cout , s.stats.by_bound[ i ] );
    std::cout << '\n';
@@ -470,8 +476,8 @@ static void solve( int id , const D & d )
                             ADS::ThreadPool >( d , z , po ).solve() );
      }
     }
-   else
-    throw( std::invalid_argument( "unknown search " + opt[ "algo" ] ) );
+   else  // the others by name [see Factory.h]
+    print( id , run_by_name( d , opt[ "algo" ] , ps ) );
   }
  }
 
@@ -704,7 +710,6 @@ static void layers( void )
  const unsigned p = unsigned( std::stoul( opt[ "threads" ] ) );
  SearchOptions so;
  so.node_limit = std::stoul( opt[ "limit" ] );
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
  if( ( a != "astar" ) && ( a != "astar-layers" ) && ( a != "sddd" ) &&
      ( a != "ddd" ) && ( a != "pema" ) )
   throw( std::invalid_argument( "unknown search " + a ) );
@@ -747,7 +752,7 @@ static void layers( void )
   const std::uint64_t last = lay.empty() ? 0 : s.stats.expanded - below;
   const bool path = ! s.solved() || ( path_cost( d , s.path ) == s.cost );
   std::cout << id << ',' << a << ',' << p << ',' << opt[ "dive" ] << ','
-            << status[ int( s.status ) ] << ',' << s.cost << ','
+            << status_name( s.status ) << ',' << s.cost << ','
             << ( path ? "ok" : "bad" ) << ',' << s.stats.expanded << ','
             << below << ',' << last << ',' << s.stats.generated << ','
             << s.stats.duplicates << ',' << s.stats.stored << ','
@@ -1016,7 +1021,6 @@ static std::string rubik_runs( int id , const E & e , std::size_t bytes ,
                                std::size_t n )
 {
  std::ostringstream os;
- const char * status[] = { "solved" , "unsolvable" , "node_limit" };
  const auto h0 = e.heuristic( e.initial_state() );
  const bool lazy = opt[ "lazy" ] == "1";
  LazyLookups obs;
@@ -1024,7 +1028,7 @@ static std::string rubik_runs( int id , const E & e , std::size_t bytes ,
  const auto line = [ & ]( int bound , const auto & s ) {
   os << id << ',' << opt[ "edges" ] << ',' << opt[ "enc" ] << ','
      << opt[ "compress" ] << ',' << opt[ "twin" ] << ',' << bytes << ','
-     << h0 << ',' << bound << ',' << status[ int( s.status ) ] << ','
+     << h0 << ',' << bound << ',' << status_name( s.status ) << ','
      << ( s.solved() ? s.cost : -1 ) << ',' << s.stats.expanded << ','
      << s.stats.generated << ',' << n << ',';
   if( lazy )

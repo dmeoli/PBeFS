@@ -30,7 +30,9 @@
  *   CLOSED lists are files on the disk [see DDDAStar.h];
  *
  * - SortedDDDAStar, the A* with delayed duplicate detection by sorting, in
- *   memory, whose CLOSED list is compressed [see SortedDDDAStar.h];
+ *   memory, whose CLOSED list is compressed [see SortedDDDAStar.h]; both
+ *   take the buckets of OPEN in the order of LayerBuckets, by the driver
+ *   layers() [see Layers.h];
  *
  * - SPAStar, Simple Parallel A*, with one OPEN list shared by the workers
  *   [see SPAStar.h];
@@ -190,6 +192,8 @@
 
 #include "PBeFS/astar/Domain.h"
 
+#include "PBeFS/astar/DomainModel.h"
+
 #include "PBeFS/astar/DVCBS.h"
 
 #include "PBeFS/astar/DynamicGraph.h"
@@ -229,6 +233,8 @@
 #include "PBeFS/astar/IteratedSearch.h"
 
 #include "PBeFS/astar/LPAStar.h"
+
+#include "PBeFS/astar/Layers.h"
 
 #include "PBeFS/astar/MissionariesCannibals.h"
 

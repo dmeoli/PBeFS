@@ -316,7 +316,14 @@ class EPASE {
    sh.open.insert( w[ 0 ]->key( root ) , true );
    }
 
-  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
+  // the first exception of a worker ends the others and is thrown again
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } , [ & ] {
+   const std::lock_guard< Lock > guard( sh.lock );
+   sh.done = true;
+   for( unsigned i = 0 ; i < sh.n_slots ; ++i )
+    sh.slot[ i ].cv.notify_all();
+   sh.changed.notify_all();
+   } );
 
   SolutionT sol;
   SearchStats & st = sol.stats;

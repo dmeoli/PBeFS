@@ -5,7 +5,8 @@
  * The cases of the tester of PBeFS [see test.cpp] for the searches of the
  * parallel schemes of Burns et al. and of Jinnai and Fukunaga: the
  * breadth-first and cost-bounded depth-first baselines, the batch weighted
- * A*, PSDD and its variants, TDS and the portfolio of A* searches.
+ * A*, PSDD and its variants, TDS, the portfolio of A* searches, and the
+ * searches and their parameters chosen by name [see Factory.h].
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -18,6 +19,8 @@
 /*--------------------------------------------------------------------------*/
 
 #include "test.h"
+
+#include "PBeFS/core/TraceRecorder.h"
 
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- CASES ----------------------------------*/
@@ -451,6 +454,142 @@ void test_multi( const std::string & data )
  check_astar_edges( o , multi , "MultiAStar 8 workers" );
  o.threads = 0;
  check_astar_edges( o , multi , "MultiAStar 0 workers" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the parameters read by their names and the searches chosen by theirs:
+// a file read onto the defaults, onto a base file and relaxed, the errors,
+// write_params() read back, and every search of a Domain and every scheme
+// of a problem by search_by_name() and run_by_name() against the class
+
+void test_factory( const std::string & )
+{
+ ADS::TempDirectory dir( {} , "pbefs-factory-" );
+ const auto write = [ & ]( const std::string & n , const std::string & t ) {
+  std::ofstream( dir.path() / n ) << t;
+  return( dir.path() / n );
+  };
+
+ {  // a file onto the defaults, the names normalized
+  IDAOptions o;
+  std::istringstream in( "# IDA*-CR\nGrowth 2.5\nnode-limit 100  # ok\n"
+                         "Optimal off\n" );
+  read_params( o , in );
+  check( ( o.growth == 2.5 ) && ( o.node_limit == 100 ) && ! o.optimal &&
+         ( o.weight == 1 ) , "read_params onto the defaults" );
+  bool threw = false;
+  std::istringstream bad( "threads 4\n" );
+  try { read_params( o , bad ); } catch( const std::invalid_argument & ) {
+   threw = true;
+   }
+  check( threw && ( o.growth == 2.5 ) , "read_params refuses an unknown "
+         "name and leaves the options as they were" );
+  std::istringstream relaxed( "relaxed\nthreads 4\nweight 2\n" );
+  read_params( o , relaxed );
+  check( ( o.weight == 2 ) && ( o.growth == 0 ) , "a relaxed file skips "
+         "the unknown names, the others on the defaults" );
+  threw = false;
+  try { ( void ) set_param( o , "node_limit" , "-3" ); }
+  catch( const std::invalid_argument & ) { threw = true; }
+  check( threw && ! set_param( o , "nothing" , "1" ) , "set_param refuses "
+         "a value not of its type and tells an unknown name" );
+  }
+
+ {  // a base and the lines that change it, and write_params read back
+  ParallelBBOptions o;
+  o.selection = Selection::plunging;
+  o.mode = BBMode::decide;
+  o.target = 7.5;
+  o.threads = 6;
+  o.steal_all = true;
+  std::ostringstream out;
+  write_params( o , out );
+  const auto base = write( "base.txt" , out.str() );
+  ParallelBBOptions x;
+  read_params( x , base );
+  std::ostringstream again;
+  write_params( x , again );
+  check( again.str() == out.str() , "write_params is read back" );
+  read_params( x , write( "diff.txt" , "*base.txt +\nthreads 2\n"
+                                     "incumbent none\n" ) );
+  check( ( x.selection == Selection::plunging ) && ( x.threads == 2 ) &&
+         x.target && ( *x.target == 7.5 ) && x.steal_all && ! x.incumbent ,
+         "a file read onto a base changes only what it names" );
+  }
+
+ // every search of a Domain, against its class
+ const EightPuzzle e( EightPuzzle::parse( "7 2 4 5 0 6 8 3 1" ) );
+ const auto a = AStar< EightPuzzle >( e ).solve();
+ const auto p2 = write( "p2.txt" , "relaxed\nthreads 2\n" );
+ for( const auto n : search_names< EightPuzzle >() )
+  for( const auto & f : { std::filesystem::path() , p2 } )
+   try {
+    const auto r = run_by_name( e , n , f );
+    check( r.solved() && ( r.cost == a.cost ) , "run_by_name " +
+           std::string( n ) + " " + f.filename().string() );
+    }
+   catch( const std::invalid_argument & x ) {
+    check( n == "safepbnf" , std::string( "run_by_name " ) + x.what() );
+    }
+ check( ( run_by_name( e , "IDA" ).stats.expanded ==
+          IDAStar< EightPuzzle >( e ).solve().stats.expanded ) &&
+        ( run_by_name( e , "A-Star" ).stats.expanded == a.stats.expanded ) ,
+        "run_by_name gives the counters of the class" );
+ bool threw = false;
+ try { ( void ) run_by_name( e , "nosuch" ); }
+ catch( const std::invalid_argument & x ) {
+  threw = std::string( x.what() ).find( "astar, bfs" ) != std::string::npos;
+  }
+ check( threw , "an unknown name lists the names" );
+ const std::uint64_t ex = search_by_name( e , "Fringe" , {} , []( auto & s ) {
+  return( s.solve().stats.expanded );
+  } );
+ check( ex == FringeSearch< EightPuzzle >( e ).solve().stats.expanded ,
+        "search_by_name passes the search to the continuation" );
+
+ // pairs (name, value) as the flags of a tool, and an observer
+ using Pairs = ParamSource::pairs;
+ const auto w = run_by_name( e , "spa" , Pairs{ { "threads" , "1" } ,
+                                                { "Node-Limit" , "5" } } );
+ check( w.stats.expanded <= 5 , "run_by_name with pairs" );
+ threw = false;
+ try { ( void ) run_by_name( e , "ida" , Pairs{ { "threads" , "2" } } ); }
+ catch( const std::invalid_argument & ) { threw = true; }
+ const ParamSource relaxed( Pairs{ { "threads" , "2" } } , true );
+ check( threw && run_by_name( e , "ida" , relaxed ).solved() ,
+        "pairs refused, unless relaxed" );
+ TraceRecorder< TraceNoId > rec;
+ const auto ra = search_by_name< EightPuzzle , ADS::ThreadPool ,
+                                 TraceRecorder< TraceNoId > >( e , "astar" ,
+                                 {} , [ & ]( auto & s ) {
+  if constexpr( requires { s.set_observer( rec ); } )
+   s.set_observer( rec );
+  return( s.solve() );
+  } );
+ check( ( ra.stats.expanded == a.stats.expanded ) &&
+        ( rec.count( TraceEvent::expand , 0 ) == a.stats.expanded ) ,
+        "search_by_name with an observer" );
+
+ // every scheme of a problem, against parallel_branch_and_bound()
+ const Knapsack kp = Knapsack::random( 2 , 30 , 1000 , 3 );
+ const auto seq = parallel_branch_and_bound( kp , BBScheme::sequential );
+ for( const auto n : search_names< Knapsack >() ) {
+  const auto r = run_by_name( kp , n , p2 );
+  check( r.value == seq.value , "run_by_name scheme " + std::string( n ) );
+  }
+ check( run_by_name( kp , "Stack-Stealing" ).stats.evaluated > 0 ,
+        "a scheme by its name normalized" );
+
+ // the map of the models
+ const auto m = read_search_map( write( "map.txt" , "# models\n"
+                                        "Knapsack stealing p2.txt\n"
+                                        "EightPuzzle ida\n" ) );
+ check( ( m.size() == 2 ) && ( m.at( "Knapsack" ).search == "stealing" ) &&
+        ( m.at( "Knapsack" ).params == p2 ) &&
+        m.at( "EightPuzzle" ).params.empty() &&
+        ( run_by_name( kp , m.at( "Knapsack" ).search ,
+                       m.at( "Knapsack" ).params ).value == seq.value ) ,
+        "read_search_map" );
  }
 
 /*--------------------------------------------------------------------------*/

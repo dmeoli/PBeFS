@@ -99,6 +99,8 @@
 
 #include "PBeFSConfig.h"
 
+#include "PBeFS/Factory.h"
+
 #include "PBeFS/astar/AStar.h"
 
 #include "PBeFS/astar/AutoDistribution.h"
@@ -315,6 +317,56 @@ inline bool same_cost( Cost a , Cost b )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// runs f, ending the tester with a failure if f has not returned after the
+// given seconds, so that a search that hangs fails its case
+template< class F >
+inline void within( int seconds , const std::string & what , F && f )
+{
+ std::mutex m;
+ std::condition_variable cv;
+ bool done = false;
+ std::thread dog( [ & ] {
+  std::unique_lock< std::mutex > lock( m );
+  if( ! cv.wait_for( lock , std::chrono::seconds( seconds ) ,
+                     [ & ] { return( done ); } ) ) {
+   std::cout << "FAILED: " << what << ", not ended after " << seconds
+             << " s" << std::endl;
+   std::_Exit( EXIT_FAILURE );
+   }
+  } );
+ struct End {
+  std::mutex & m;
+  std::condition_variable & cv;
+  bool & done;
+  std::thread & dog;
+  ~End() {
+   {
+    std::lock_guard< std::mutex > guard( m );
+    done = true;
+    }
+   cv.notify_one();
+   dog.join();
+   }
+  } end{ m , cv , done , dog };
+ f();
+ }
+
+// true if solve() throws std::domain_error, within the watchdog
+template< class Solve >
+inline bool throws_domain_error( Solve && solve , const std::string & what )
+{
+ bool ok = false;
+ within( 120 , what , [ & ] {
+  try {
+   ( void ) solve();
+   }
+  catch( const std::domain_error & ) {
+   ok = true;
+   }
+  } );
+ return( ok );
+ }
+
 // checks that sol is solved with cost expected and a valid path
 
 template< class D , class S >
@@ -1370,6 +1422,7 @@ inline void check_plan( const PlanningD & d , const S & sol , int expected ,
 // [see search.cpp]
 void test_astar( const std::string & );
 void test_layout( const std::string & );
+void test_models( const std::string & );
 void test_headroom( const std::string & );
 void test_headroom_limit( const std::string & );
 void test_node_memory( const std::string & );
@@ -1436,6 +1489,12 @@ template< class Executor >
 void test_pbnf( const std::string & );
 template< class Executor >
 void test_pase( const std::string & );
+template< class Executor >
+void test_astar_throw( const std::string & );
+
+/// the pools of the parallel schemes [see Pools.h]
+template< class Executor >
+void test_pools( const std::string & );
 
 // [see edge.cpp]
 void test_edge( const std::string & );
@@ -1519,6 +1578,7 @@ template< class Executor >
 void test_tds( const std::string & );
 template< class Executor >
 void test_multi( const std::string & );
+void test_factory( const std::string & );
 
 // [see planning.cpp]
 void test_planning( const std::string & );

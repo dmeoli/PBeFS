@@ -195,26 +195,24 @@ class SPAStar {
    obs.on_open_push( 0 , sh.open.size() );
    }
 
+  // the first exception of a worker ends the others and is thrown again
+  const auto stop = [ & ] {
+   sh.done.store( true , std::memory_order_release );
+   };
   if( f_w.unit() )               // the weight 1 known at compile time
    run_workers( f_ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( UnitWeight< Cost >( f_w.tolerance() ) );
-    } );
+    } , stop );
   else
-   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } );
+   run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run( f_w ); } ,
+                stop );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
-  for( auto & x : w ) {
-   st.expanded += x->f_st.expanded;
-   st.reexpanded += x->f_st.reexpanded;
-   st.generated += x->f_st.generated;
-   st.duplicates += x->f_st.duplicates;
-   st.stored += x->f_local.stored();
-   st.expanded_by.push_back( x->f_st.expanded );
-   st.stored_by.push_back( x->f_local.stored() );
-   }
-  sol.improvements = std::move( sh.improvements );
-  finish_solution( sol , sh.goal , sh.limit_hit.load() , sh.h0 ,
+  for( auto & x : w )
+   st.add_worker( x->f_st , x->f_local.stored() );
+  sol.improvements = std::move( sh.inc.payload().improvements );
+  finish_solution( sol , sh.inc.payload().goal , sh.limit_hit.load() , sh.h0 ,
                    f_w , f_domain );
   if( sol.status == Status::node_limit )   // or the time, or the flag
    sol.status = sh.limit_status.load();
@@ -240,15 +238,13 @@ class SPAStar {
   Open open;                                    // the OPEN list
   unsigned busy = 0;                            // workers expanding
   Closed closed;                                // the CLOSED list
-  alignas( cache_line ) std::atomic< Cost > incumbent{
+  // the incumbent, with its goal and the incumbents of an anytime search
+  SharedIncumbent< Cost , GoalRecord< NodeT * ,
+                   typename SolutionT::Improvement > > inc{
                                                    infinite_cost< Cost >() };
   std::atomic< bool > done{ false };
   std::atomic< bool > limit_hit{ false };
   std::atomic< Status > limit_status{ Status::node_limit };  // which one
-  std::mutex goal_mutex;                        // protects goal
-  NodeT * goal = nullptr;                       // the best goal found
-  // the incumbents of an anytime search, under goal_mutex
-  std::vector< typename SolutionT::Improvement > improvements;
   const Stopwatch & clock;                      // started at the start
   Cost h0{};                                    // the h of the root
   };
@@ -271,7 +267,7 @@ class SPAStar {
     {
      std::lock_guard< Lock > guard( f_sh.open_lock );
      if( ! f_sh.open.empty() && w.live( f_sh.open.top_f() ,
-                                              f_sh.incumbent.load() ) ) {
+                                              f_sh.inc.value() ) ) {
       e = f_sh.open.pop();
       f_obs.on_open_pop( f_id , f_sh.open.size() );
       ++f_sh.busy;
@@ -309,8 +305,7 @@ class SPAStar {
    std::uint8_t op;
    {
     std::lock_guard< Lock > guard( f_sh.closed.lock( n ) );
-    if( e.stale() || w.prunes( e.g , n->h , f_sh.incumbent.load(
-                                               std::memory_order_relaxed ) ) )
+    if( e.stale() || w.prunes( e.g , n->h , f_sh.inc.value() ) )
      return;
     n->closed = true;
     if( n->expanded )
@@ -325,15 +320,13 @@ class SPAStar {
    f_obs.on_expand( f_id , s , g , h , w.key( g , h ) );
 
    if( f_a.f_domain.is_goal( s ) ) {
-    std::lock_guard< std::mutex > guard( f_sh.goal_mutex );
-    if( g < f_sh.incumbent.load() ) {
+    ( void ) f_sh.inc.improve( g , [ & ]( auto & r ) {
      f_obs.on_solution( f_id , g );
-     f_sh.incumbent.store( g );
-     f_sh.goal = n;
+     r.goal = n;
      if( f_a.f_w.anytime() )
-      f_sh.improvements.push_back( { g , f_sh.h0 , f_st.expanded ,
-                                     f_sh.clock.seconds() } );
-     }
+      r.improvements.push_back( { g , f_sh.h0 , f_st.expanded ,
+                                  f_sh.clock.seconds() } );
+     } );
     return;
     }
 
@@ -350,8 +343,7 @@ class SPAStar {
     const Cost gt = g + c;
     if constexpr( observes< Observer > )
      f_obs.on_generate( f_id , t , & v_parent->state , gt , ht );
-    if( w.prunes( gt , ht , f_sh.incumbent.load(
-                                           std::memory_order_relaxed ) ) )
+    if( w.prunes( gt , ht , f_sh.inc.value() ) )
      return;
     const std::uint64_t hash = f_a.f_domain.hash( t );
     f_sh.closed.prefetch( hash );

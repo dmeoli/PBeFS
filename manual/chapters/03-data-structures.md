@@ -1174,7 +1174,23 @@ from `structures/std/`, `structures/boost/` or the default directory, with the
 same interface. Note that the adjacency of the explicit graphs has a version in
 `structures/boost/` and in the default directory, and that of the grids only in
 the default one; the other sets use the adjacency written in
-[`ExplicitGraph.h`][ExplicitGraph.h] and [`Grid.h`][Grid.h]. We give the sets
+[`ExplicitGraph.h`][ExplicitGraph.h] and [`Grid.h`][Grid.h]. With the default
+set, a grid takes its moves from a graph of the grid that computes the moves
+from a cell and their costs from a vector of the costs of the cells (a move
+paying the cell it leaves, as in the domain), and an explicit graph from an
+array of the arcs built before the first expansion. Neither the standard
+library nor Boost has a graph of a grid with blocked cells and diagonal moves
+(a graph in compressed rows of a map of 20000 by 20000 cells would take tens of
+GB), and hence with them the moves of a grid are computed from its map, while
+the arcs of an explicit graph are kept in a list per node or in the
+`compressed_sparse_row_graph` of Boost. Outside A$^*$, the hash table of the
+searches with external memory follows `boost::unordered_flat_map` when the
+default data structures are built with Boost, the free list of SafePBNF and
+the OPEN of PA$^*$SE are B$^+$-trees, which give both the least key and the
+scan in order that their tests of interference need, and the queue of the
+branch-and-bound is a pair of indexed heaps on the same nodes, one by the key
+of the selection and one by the bound; the branch-and-bound does not depend on
+the set. We give the sets
 in the table below, whose columns are the arena of the nodes, CLOSED and the
 two OPEN lists (for the latter, the structure that the set uses in place of the
 bucket queue, if it has none).
@@ -1290,17 +1306,100 @@ layer, the comparison is one of time and of memory per node.
 The same script gives also counts that do not depend on the load of the
 machine, i.e., the peak resident memory of each run and, with `GRIND=1`, the
 instructions and the misses of the data caches of the sequential A$^*$ as
-simulated by cachegrind for a core of AMD Zen 4, which `structures.py --counts`
-sums over the instances. Their tables are in the README (section "The data
-structures"), from which we quote the main figures. On the 100 instances of
-Korf, the default set stores a node in about 47 bytes, against 75 with Boost
-and 83 with the standard library, and on random grids of 10000 cells a side in
-35 to 44 bytes against 64 to 84. Per expansion, it has 1.3 to 1.9 times fewer
-misses of the first level than Boost and 2.3 to 4.7 times fewer than the
-standard library. However, it executes fewer instructions than Boost only with
-the bucket queue on the 15-puzzle (36% fewer): it executes about as many on the
-grids with 4 moves, about 6% more with its heap on the 15-puzzle, and 11% to
-23% more on the grids with 8 moves.
+simulated by cachegrind, which `structures.py --counts` sums over the
+instances. Table 3.1 gives the memory per stored node on the largest instances
+that we ran, i.e., the 100 instances of Korf, three random grids of 10000 by
+10000 cells with 4 and with 8 moves (35% of the cells blocked), and the last
+three scenarios of the map `Berlin_0_512` of Moving AI
+[[15]](Z-bibliography.md#ref-15) (512 by 512 cells, 8 moves). For each set,
+"counter" is the counter `bytes` of the solutions and "RSS" the peak resident
+memory of the processes (from `/usr/bin/time`), both summed over the instances
+and divided by the stored nodes. Note that RSS also includes the program, the
+instance and, on the grids, the map, which weigh on the small searches of
+`Berlin_0_512`; also, with `std` the counter is an estimate (a node of a list
+per entry and a pointer per bucket of `std::unordered_map`), while with the
+other two sets it is the memory allocated.
+
+**Table 3.1.** The bytes per stored node of the three sets, by the counter
+`bytes` and by the peak resident memory (RSS).
+
+| problem | search | counter default | `std` | `boost` | RSS default | `std` | `boost` |
+|---|---|--:|--:|--:|--:|--:|--:|
+| 15-puzzle, Korf | A$^*$ | 47.0 | 83.3 | 75.3 | 50.8 | 93.4 | 100.1 |
+| 15-puzzle, Korf | HDA$^*$, 8 threads | 49.4 | 83.6 | 71.0 | 52.0 | 94.2 | 87.6 |
+| grid 10000, 4 moves | A$^*$ | 35.2 | 74.9 | 64.2 | 59.1 | 97.2 | 101.5 |
+| grid 10000, 8 moves | A$^*$ | 44.1 | 84.0 | 67.4 | 62.6 | 102.9 | 92.9 |
+| `Berlin_0_512` | A$^*$ | 62.9 | 94.0 | 87.2 | 175.8 | 214.9 | 214.9 |
+
+Table 3.2 gives the instructions (Ir) and the misses of the data cache at the
+first and at the last level (D1 and LL, reads and writes together) per
+expansion of A$^*$. These are simulated by cachegrind (Valgrind 3.22) for a
+core of AMD Zen 4, with 32 KB and 8 ways at the first level, 32 MB and 16 ways
+at the last and lines of 64 bytes; thus, they are not the counts of a real
+processor, since the simulator models neither its prefetchers nor its TLB. As
+the simulation is about an order of magnitude slower than the program, the
+instances are smaller: the 10 instances of Korf that A$^*$ solves in about
+$10^5$ expansions, three random grids of 2000 by 2000 cells, and the hardest
+scenario of `Berlin_0_512`. From the counts of each run,
+[`structures.py`][structures.py] subtracts those of a run whose start is its
+goal (on the same map, or from the goal of the 15-puzzle), i.e., the start of
+the process, the reading of the instance and the construction of the domain and
+of the empty structures. OPEN is the bucket queue on integer costs, which `std`
+and `boost` replace by their heap, and the heap otherwise.
+
+**Table 3.2.** The instructions (Ir) and the misses of the first (D1) and of
+the last (LL) level of the data cache per expansion of A$^*$, as simulated by
+cachegrind.
+
+| problem | OPEN | Ir default | `std` | `boost` | D1 default | `std` | `boost` | LL default | `std` | `boost` |
+|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 15-puzzle, Korf | buckets | 828 | 2227 | 1294 | 5.91 | 27.9 | 11.0 | 1.91 | 2.86 | 3.29 |
+| 15-puzzle, Korf | heap | 1356 | 2190 | 1285 | 6.90 | 27.9 | 11.0 | 1.90 | 2.86 | 3.29 |
+| grid 2000, 4 moves | buckets | 956 | 1426 | 946 | 4.79 | 15.2 | 6.33 | 0.84 | 1.26 | 1.34 |
+| grid 2000, 8 moves | heap | 1625 | 1849 | 1463 | 9.13 | 22.8 | 13.2 | 0.99 | 1.91 | 2.18 |
+| `Berlin_0_512` | heap | 3107 | 2793 | 2521 | 14.9 | 34.0 | 19.9 | 1.21 | 1.86 | 1.39 |
+
+On the 100 instances of Korf, the default set stores a node in about 47 bytes,
+against 75 with Boost and 83 with the standard library, and its counter is
+close to its RSS, since its arena and its table touch only the pages they
+fill; on the random grids of 10000 cells a side the ratio is about the same (35
+to 44 bytes against 64 to 84), and HDA$^*$ keeps it on the 15-puzzle. On the
+instance 88 of Korf, the hardest, the peak RSS of A$^*$ is 22.9 GiB with the
+default set, 38.7 GiB with `std` and 50.2 GiB with `boost`, whose RSS exceeds
+its counter by a third. HDA$^*$ ran out of the 64 GiB of address space given to
+each run on the instances 17 and 49 with all three sets and on 82 with the
+default one, and with `std` it did not solve 88 within the 2 hours given to a
+run; this is presumably because its search overhead depends on how its threads
+are scheduled on a loaded machine (e.g., on the instance 66 it expanded 546,
+251 and 97 million nodes with the default set, `std` and `boost`, against 72
+million of A$^*$), and hence its row is on the 96 instances that it solved with
+the three sets. Also, on searches of fewer than about $10^5$ nodes the counter
+of the default set exceeded those of the others, since its arena counted its
+chunks of $2^{16}$ nodes whole (e.g., 173 bytes per node against 91 with `std`
+on the last three scenarios of `den520d`, of about 14000 nodes each), whereas
+since the next release it counts the nodes allocated; the pages that the arena
+does not touch are not resident, and RSS is the same as with `std`.
+
+In Table 3.2, the default set has the fewest misses on all the rows: at the
+first level, from 1.3 to 1.9 times fewer than Boost and from 2.3 to 4.7 times
+fewer than the standard library, and at the last level from 13% (on
+`Berlin_0_512`, against Boost) to 2.2 times fewer. With the bucket queue on the
+15-puzzle it also executes 36% fewer instructions than Boost. It is fair to
+remark, however, that it does not execute fewer instructions everywhere: its
+4-ary heap executes about 6% more than that of Boost on the 15-puzzle, and
+A$^*$ executes about as many instructions as with Boost on the grids with 4
+moves, but 11% (random grids) to 23% (`Berlin_0_512`) more on those with 8
+moves (on `Berlin_0_512` even 11% more than with `std`); we have not broken
+this difference down by structure. Finally, the expansions differ between the
+sets only by the ties of OPEN: they are the same on the grids with 8 moves and
+on the maps, and the totals of A$^*$ on the 100 instances of Korf differ by
+less than 0.4%, although on a single instance they may differ by up to 9%
+(e.g., 81.7 to 89.4 million on the instance 17), while those of HDA$^*$ change
+from run to run with all the sets, since its order of expansion depends on the
+arrival of its messages. All the programs were built by g++ 13.3 in Release
+(`-O3`), with Boost 1.83 and the default data structures at the commit pinned
+by the build, and run on Linux on an AMD EPYC 9654 (the counts of cachegrind
+being those of its model of the caches, not of this processor).
 
 ## 3.14 Notes and references {#sec-3-14}
 
@@ -1400,5 +1499,6 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [OpenList.h:116]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h#L118
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
+[structures.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.py
 [structures.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.sh
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

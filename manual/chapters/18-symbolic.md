@@ -734,6 +734,9 @@ the partial assignment of the task. It takes the conditional effects of the
 operators of the task, and, if the task has axioms (members `axioms` and
 `axiom_layer`), it is a `SymbolicAxiomDomain` whose derived variables are those
 of the layers of the translator; the task must outlive the domain.
+`AStarBench` runs the searches of this chapter on the tiles and on the
+pancakes with `--algo sym-bfs`, `sym-dijkstra` or `sym-bdda`, and with
+`--symstats 1` it writes the counters of the search to stderr.
 
 ## 18.11 The library of BDDs and the limits {#sec-18-11}
 

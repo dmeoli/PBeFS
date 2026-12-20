@@ -15,9 +15,9 @@
 #   i.e., the gap between the two repetitions of the same run, each in a      #
 #   process of its own: on each row the median over its instances, and at the #
 #   end the median and the 90th percentile over all the pairs. With --html    #
-#   the table is HTML, a problem and a size spanning their rows, as in the    #
-#   README; otherwise it is Markdown. With --counts it gives instead the      #
-#   counts that do not depend on the load of the machine, on the instances    #
+#   the table is HTML, a problem and a size spanning their rows; otherwise    #
+#   it is Markdown. With --counts it gives instead the counts that do not     #
+#   depend on the load of the machine, on the instances                       #
 #   that every set solves: the instances solved by the set, the nodes that    #
 #   A* stores, the bytes per stored node of the counter bytes and of the peak #
 #   resident memory of the process, the largest peak, the nodes expanded and  #

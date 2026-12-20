@@ -1623,7 +1623,13 @@ wall-clock time of `solve()`, i.e., from the creation of the workers to the
 solution, the tracing of the path included. Since the benchmark gives no
 executor to the search, the start of the threads is included as well (over MPI,
 the time is that of the process of rank 0, the duplication of the communicator
-and the final gathering of the counters included). The time does not include
+and the final gathering of the counters included); with `--executor once`,
+instead, `AStarBench` and `BranchAndBoundBench` start the threads once, before
+the first run, lend them to every parallel search (`set_executor()`), and
+print the time of that start on stderr, so that the column `seconds` no longer
+holds it. The searches over MPI are run by `AStarBenchMPI` and
+`BranchAndBoundBenchMPI`, the counterparts of the two benchmarks, which are
+started by `mpirun`. The time does not include
 the start of the process, the reading of the instance, the construction of the
 `Domain` and of the tables of the distribution, nor the release of the memory
 of the search. We remark that the table is a placeholder until the campaign is

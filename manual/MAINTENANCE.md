@@ -21,7 +21,7 @@ companion to the API reference (Doxygen and Sphinx, published by
 
 Architecture: Part I (sequential search), Part II (parallel search),
 Part III (branch-and-bound), Part IV (problems), Part V (multi-objective
-search), Part VI (symbolic search), then a glossary and the bibliography. Each chapter on an algorithm follows the same
+search), Part VI (symbolic search), then appendix A (building, installing and testing), a glossary and the bibliography. Each chapter on an algorithm follows the same
 template, in the manner of a textbook of data structures:
 
 1. the problem and the concept of the library it uses;
@@ -180,8 +180,9 @@ Pieces of the pipeline and why they exist:
   is missing from `chapters/Z-bibliography.md`, or if a DOI or arXiv
   identifier of an entry is not in `bibcheck-verified.tsv` with the
   title its registry gives; `--verify` asks Crossref and arXiv for the
-  new ones. The README and the bibliography hold the same numbered
-  list: a new work gets the next number in both.
+  new ones. The bibliography is the one numbered list of the
+  repository, and the README lists only the works it cites, with the
+  same numbers and the same text: a new work gets the next number.
 - `refcheck.py` — fails if a link whose text names a numbered object
   (Lemma 3.6, Figure 9.2, ...) points to a missing anchor or to an object
   of another kind or number, which catches a renumbering that left a

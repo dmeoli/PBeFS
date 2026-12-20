@@ -2136,6 +2136,15 @@ domain on 1 core.
 In Table 8.3 the work is that of the collision checks of the domain, instead of
 an artificial one, and for one worker the counts of the edges evaluated do not
 depend on the machine. The table is a placeholder until the campaign is run.
+On the 2D navigation of [[122]](Z-bibliography.md#ref-122), with as many
+workers as the code of that paper, ePA$^*$SE evaluates as many edges as that
+code (within the variation between two runs) or fewer, while PA$^*$SE, which
+applies the successors of an expansion together where that code applies each
+one as soon as its edge is evaluated, evaluates up to about a quarter more.
+That code, however, returned paths longer than the optimum on up to 11 of 50
+instances with no weight, which the test of the end of PA$^*$SE and
+ePA$^*$SE avoids. Any domain can be given slow edges in `AStarBench` by
+`--edges`.
 
 ## 8.12 Notes and references {#sec-8-12}
 

@@ -9,7 +9,7 @@ its frontiers, lazy or not, and with NAMOA\*dr. It then proves the same for the
 two parallel searches of
 [ParallelMOAStar.h](../../include/PBeFS/astar/ParallelMOAStar.h), i.e., the
 searches on several orders of the objectives of Ahmadi et al.
-[[184]](../../README.md#ref-184), whose argument we write in full, and the
+[[184]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-184), whose argument we write in full, and the
 search distributed by the hash of the states, a label-correcting search of
 ours. The pseudocode of each search is in its header, and the notation of the
 single-objective searches is that of [Best-first search and
@@ -25,7 +25,7 @@ $u \leq_{lex} v$, and $u \prec v$ implies $u \lt_{lex} v$. A path to a goal is
 Pareto-optimal if no path to a goal dominates it, and the Pareto front
 $\mathcal{F}$ is the set of the costs of the Pareto-optimal paths. Our searches
 return a cost-unique Pareto-optimal set, i.e., one path for each vector of
-$\mathcal{F}$ [[180]](../../README.md#ref-180). Since the costs are
+$\mathcal{F}$ [[180]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-180). Since the costs are
 nonnegative, any path to a goal is weakly dominated by a simple one (drop its
 cycles), and hence by a vector of $\mathcal{F}$, which is finite. Finally, the
 truncation $\mathrm{Tr}(v) = (v_2, \ldots, v_K)$ drops the first component and
@@ -39,7 +39,7 @@ infinity marks a state from which no goal is reachable, and such states are
 never generated, which loses no path. On the road graphs the heuristic is the
 ideal point, $h_i(u) = d_i(u, t)$, the distance of $u$ from the target by the
 $i$-th objective only, computed by $K$ backward runs of Dijkstra's algorithm,
-as in [[181]](../../README.md#ref-181); it is consistent by the triangle
+as in [[181]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-181); it is consistent by the triangle
 inequality of each $d_i$. On the grids of
 [MultiObjectiveGrid.h](../../include/PBeFS/astar/MultiObjectiveGrid.h) the
 default is $h_i(u) = \ell\,\delta(u, t)$, $\ell$ being the least cost of a move
@@ -56,9 +56,9 @@ the search is lazy, when generated) if $\mathrm{Tr}(g(x))$ is weakly dominated
 by $G(s(x))$, $s(x)$ not being a goal, or if $\mathrm{Tr}(f(x))$ is weakly
 dominated by $S$; a label not pruned is a solution if $s(x)$ is a goal, and is
 expanded otherwise. This is Algorithm 1 of Ren et al.
-[[182]](../../README.md#ref-182), of which BOA*
-[[181]](../../README.md#ref-181), EMOA\* [[182]](../../README.md#ref-182) and
-LTMOA\* [[183]](../../README.md#ref-183) differ only in how the frontier
+[[182]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-182), of which BOA*
+[[181]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-181), EMOA\* [[182]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-182) and
+LTMOA\* [[183]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-183) differ only in how the frontier
 answers its two queries (whether a vector is dominated, and the addition of a
 vector, which removes those it dominates). In these three, the frontier is the
 minimum of the second components for $K = 2$, a balanced tree of the truncated
@@ -133,16 +133,16 @@ $\square$
 
 The traces of the examples of the papers are those of the searches, which the
 case `moa` checks. On the graph of figure 1 of
-[[181]](../../README.md#ref-181), BOA\* takes 10 labels from OPEN and prunes 2
+[[181]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-181), BOA\* takes 10 labels from OPEN and prunes 2
 of its 11 successors when it generates them (tables 1 and 2 there); on that of
-figure 1 of [[183]](../../README.md#ref-183), LTMOA\* takes 7 labels and
+figure 1 of [[183]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-183), LTMOA\* takes 7 labels and
 LazyLTMOA\* 9 (tables 1 and 2 there).
 
 For integer costs, OPEN may also be `MOBucketQueue`, a bucket for each value of
-$f_1$ on a ring that doubles as needed, as in [[184]](../../README.md#ref-184),
+$f_1$ on a ring that doubles as needed, as in [[184]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-184),
 each bucket a heap in the order of OPEN. Its labels leave it in the same order
 as from the heap, and the search, its expansions and its checks are those of
-the heap. The buckets of [[184]](../../README.md#ref-184), instead, keep the
+the heap. The buckets of [[184]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-184), instead, keep the
 ties of $f_1$ in the order of their pushes, which may expand a label that a
 later one of the same $f_1$ dominates at its state. There the solutions are
 kept correct by removing, when a solution arrives, those of the same $f_1$ that
@@ -156,11 +156,11 @@ $\leq_{lex} \mathrm{Tr}(v)$, since a dominating vector is lexicographically
 smaller. For $K = 3$ the keys have two components and form a staircase (the
 second decreasing as the first grows); the tree then answers with the largest
 key $\leq_{lex} \mathrm{Tr}(v)$ only, which has the least second component
-among them, in $O(\log n)$ (TOA\* of [[182]](../../README.md#ref-182)), and the
+among them, in $O(\log n)$ (TOA\* of [[182]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-182)), and the
 keys that $\mathrm{Tr}(v)$ dominates follow it in a run. In all the searches,
 the counter `checks` counts the comparisons of two vectors (or of two
 components, for the frontier of two objectives), the measure of
-[[183]](../../README.md#ref-183).
+[[183]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-183).
 
 ## NAMOA\* with dimensionality reduction
 
@@ -170,7 +170,7 @@ new label $y$ of $t$ is pruned if $\mathrm{Tr}(g(y))$ is weakly dominated by
 $G_{cl}(t)$, if $g(y)$ is weakly dominated by a label of $G_{op}(t)$, or if
 $\mathrm{Tr}(f(y))$ is weakly dominated by $S$; otherwise it removes from
 $G_{op}(t)$ and from OPEN the labels it dominates
-[[185]](../../README.md#ref-185) [[180]](../../README.md#ref-180). A label
+[[185]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-185) [[180]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-180). A label
 extracted is then not weakly dominated by a label expanded at its state, since
 a label $z$ expanded there after $y$ was generated was in $G_{op}$ with it, and
 the later of the two was checked against the earlier one. Hence only the check
@@ -186,7 +186,7 @@ of Theorem 1.
 ## Searches on several orders of the objectives
 
 `MOAStarPar` runs MOA\* on each of its workers with a different order of the
-objectives, the cyclic orders first, as in [[184]](../../README.md#ref-184),
+objectives, the cyclic orders first, as in [[184]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-184),
 then the other permutations. A worker of order $(i_1, \ldots, i_K)$ has the
 primary objective $i_1$, and it extracts its labels by nondecreasing $f_{i_1}$
 (Lemma 1 in its order). Each worker publishes, for its primary objective $i$,
@@ -250,7 +250,7 @@ pruned too. Within a worker no cost is found twice, by its $V_1$, and the merge
 removes the copies of the costs found by several workers. $\square$
 
 Two choices are ours: first, the sets $V_\lambda$ are updated, besides at each
-solution as in [[184]](../../README.md#ref-184), every `flush_period`
+solution as in [[184]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-184), every `flush_period`
 extractions when $F$ has grown, which justifies the truncations earlier. Also,
 the check of a label against the solutions starts from $V_{K-1}$, the smallest
 and strongest set, which saves comparisons and changes no outcome.
@@ -258,7 +258,7 @@ and strongest set, which saves comparisons and changes no outcome.
 ## Hash-distributed multi-objective search
 
 `HDMOAStar` assigns each state to the worker that owns it by a hash of the
-state, as HDA\* [[2]](../../README.md#ref-2). Thus, the paths generated by a
+state, as HDA\* [[2]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-2). Thus, the paths generated by a
 worker travel to the owner of their last state, which checks them and keeps
 them in its OPEN, ordered lexicographically by $f$; a solution is kept by the
 owner of the goal and sent to all the workers, each of which prunes with its
@@ -328,30 +328,30 @@ tree of EMOA\* of the vectors $(0, v)$, whose truncations are the vectors $v$
 and form a staircase, in $O(\log n)$. For three they are kept in a
 `LayerIndex`, i.e., the vectors by increasing first component in layers of a
 few of them and a Fenwick tree over the layers
-[[189]](../../README.md#ref-189), each node of which keeps the vectors of the
+[[189]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-189), each node of which keeps the vectors of the
 layers it covers truncated as in Lemma 4. A check of $x$ queries the
 $O(\log L)$ nodes that cover the layers before that of $x$, whose vectors have
 a first component at most $x_1$ (and therefore Lemma 4 makes each answer
 exact), and then compares $x$ with the vectors of its layer whose first
 component is not larger. These are the layers of $f_1$ of the indexed pruning
-of Xu et al. [[187]](../../README.md#ref-187), here on prefixes. For more
+of Xu et al. [[187]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-187), here on prefixes. For more
 objectives a node of the Fenwick tree costs too much to keep, and a
 `BlockIndex` keeps the vectors in blocks by increasing first component, with a
 segment tree of the minima of the blocks, component by component, into whose
 nodes a check descends only if the minimum weakly dominates $x$ (the
-block-minimum index of [[187]](../../README.md#ref-187)); an insertion compares
+block-minimum index of [[187]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-187)); an insertion compares
 no vector. Both keep all the vectors added, also those that a later one
 dominates, and the question of the search is whether some vector added weakly
 dominates $x$, which keeping them does not change.
 
 With a node limit the solutions found are mutually non-dominated, but they need
 not be Pareto-optimal, as in any label-correcting search. This design is close
-to that of SIP-MOSP of Xu et al. [[187]](../../README.md#ref-187), whose update
+to that of SIP-MOSP of Xu et al. [[187]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-187), whose update
 workers own the frontiers of the vertices assigned to them; here the owner of a
 state both keeps its frontier and expands its labels, as in HDA\*, and hence no
 frontier is written by two workers and no worker waits for another. In turn,
 the parallel label-setting search of Sanders and Mandow
-[[186]](../../README.md#ref-186) expands at once all the labels whose $f$ is
+[[186]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-186) expands at once all the labels whose $f$ is
 not dominated in OPEN, which keeps the label-setting property at the price of a
 global synchronization per round; the searches here have no such
 synchronization.

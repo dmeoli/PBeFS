@@ -9,20 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- docs/taxonomy.py, which reads the headers as text and draws the class
-  taxonomy in the palette of the notebooks, with the colours of the dark
-  mode: the concepts with their refinements, the searches by family with
-  the concepts they require (and the policies and the engine they
-  instantiate, where there is one), and the events of the models with
-  their effects and the incremental searches that observe them (a search
-  of one type of model from that type, a search of steps, such as
-  PortfolioSearch, from the concepts of the templates that build them);
-  pages.py calls it, the page Class taxonomy of the documentation shows
-  the three graphs, the README their overview (docs/images/taxonomy.svg),
-  and the workflow Docs fails if the overview committed differs from the
-  one drawn again; the API reference puts IncrementalBranchAndBound.h and
-  BBModifications.h in the group of the incremental searches of bnb, and
-  section 1.5 of the manual links the page
 - diversify() (CostPartitioning.h), the diverse orders of the saturated
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
@@ -1922,6 +1908,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   manual
 
 ### Changed
+
+- The README is short: what the library does, the animations of the
+  notebooks, the checks against the codes and the tables of the literature
+  with the memory per node of the three sets of data structures, how to
+  build it and use it, the links to the manual and to the API reference,
+  how to cite it, the license and the works it cites. What it said in
+  detail is in the manual, which gains appendix A (the build, the options,
+  the CMake package, the packages, the makefiles, a first program, the
+  documentation, the tests and the continuous integration, the protocol
+  of the measures and the style of the code), the tables of the memory and
+  of the caches of the three sets in section 3.13, the table of the random
+  walks of the 24-puzzle in section 5.18, the comparison with HOG2 in
+  section 4.15 and that with the code of GePA*SE in section 8.11, the scaling
+  campaign of the problems of the examples in section 14.17, and the options
+  of the benchmarks that it did not give. The site of the documentation
+  keeps the README as its home page and its references as a page, the pages
+  of the theory cite the bibliography of the manual, and bibcheck.py asks
+  the README to list exactly the works it cites. The API reference puts
+  IncrementalBranchAndBound.h and BBModifications.h in the group of the
+  incremental searches of bnb
 
 - CostPartitionStore stores no table whose entries are all 0 and stores
   once the tables equal to one already there for the same abstraction,

@@ -2099,6 +2099,34 @@ of the parallel searches on larger instances of the same domains in
 [Chapter 8](08-shared-memory.md#ch-8) and [Chapter
 9](09-hash-distributed.md#ch-9).
 
+The table F of the same campaign measures how each parallel search scales with
+the number of cores on each problem of the examples, at a size where the
+sequential search takes about 1 to 10 s on one core: the instances 1, 10 and 14
+of Korf, three random grids of $5000 \times 5000$ cells (25% of them blocked,
+the others costing 1 to 5) with 4 and with 8 moves, the vacuum world of 22
+cells with three starting cells, 28, 29 and 31 queens, 65535 missionaries and
+as many cannibals with boats of 100 and 200 seats, four jugs of 193 to 211
+units, and three sets of 32 random cities. However, the 8-puzzle and the road
+from Arad to Bucharest cannot grow, and they are solved in microseconds to
+milliseconds; hence, on them the table mostly measures the cost of starting and
+stopping the workers. A search is run with the options that its `Domain`
+supports: HDA$^*$ with each work distribution that the `Domain` gives (Z, AZ,
+A, P, H and R, the abstractions of AZ and A being given only by the
+sliding-tile puzzles, the grids and the vacuum world) on the threads, OpenMP
+and FastFlow, SPA$^*$ and Safe PBNF (the latter where the `Domain` has nblocks)
+on the threads and OpenMP, the farm of FastFlow with a master and one worker
+less than the cores, and HDA$^*$ over MPI with one process per core and each
+distribution but R (which needs a generator per worker). PA$^*$SE, which pays
+only when the expansions are slow, is run with HDA$^*$, SPA$^*$ and the farm on
+smaller instances whose expansions carry the work of `SlowDomain`. The cost of
+each run is checked against that of the sequential search, and a difference is
+written to the file F-mismatch.csv of the output.
+[`tools/bench/tables.py`][tools/bench/tables.py] gives, for each problem, the
+median over the instances of the speedup of each search over the sequential one
+on 1 core (with the smallest and the largest in parentheses, and `!` on a cell
+with a run whose cost differs); these tables are not yet in the manual, since
+the campaign has not been run on an idle machine.
+
 ## 14.18 Notes and references {#sec-14-18}
 
 The sliding-tile puzzles became the benchmark of heuristic search with
@@ -2357,6 +2385,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [SlowDomain.h:60]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L60
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py
 [toh20.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/hanoi/toh20.txt
+[tools/bench/tables.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/tables.py
 [TopSpin.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TopSpin.h
 [TowersOfHanoi.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TowersOfHanoi.h
 [TravelingSalesman.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h

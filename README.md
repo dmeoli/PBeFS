@@ -110,34 +110,44 @@ optimal solution.
 
 On counts that do not depend on the machine, the searches are checked against
 the codes and the tables of the literature. On instances of the 15-puzzle of
-Korf [[13]](#ref-13) and on random grids, A* and LSS-LRTA* agree with those of
-[HOG2](https://github.com/MovingAILab/hog2) up to the breaking of the ties. With the pattern
-databases 6-6-6-6 of Korf and Felner [[14]](#ref-14), IDA* generates on the
-problems 1, 3, 4 and 5 of Table 2 of [[15]](#ref-15) exactly the 2031102635,
-21148144928, 10991471966 and 2899007625 nodes of that table. On the 2D
-navigation of [[7]](#ref-7), with as many workers as the code of that
-paper, ePA*SE evaluates as many edges as that code (within the variation
-between two runs) or fewer.
+Korf [[13]](#ref-13) and on random grids, [A*](https://dmeoli.github.io/PBeFS/manual/chapters/02-best-first.html#sec-2-3)
+and [LSS-LRTA*](https://dmeoli.github.io/PBeFS/manual/chapters/04-memory-bounded.html#sec-4-12) agree with those of
+[HOG2](https://www.movingai.com/hog2/) up to the breaking of the ties. With the
+[pattern databases 6-6-6-6 of Korf and
+Felner](https://doi.org/10.1016/S0004-3702(01)00092-3) [[14]](#ref-14),
+[IDA*](https://dmeoli.github.io/PBeFS/manual/chapters/04-memory-bounded.html#ida) generates on the problems 1, 3, 4 and 5
+of Table 2 of [[15]](#ref-15) exactly the 2031102635, 21148144928, 10991471966
+and 2899007625 nodes of that table. On the 2D navigation of [[7]](#ref-7), with
+as many workers as the [code](https://github.com/shohinm/parallel_search) of
+that paper, [ePA*SE](https://dmeoli.github.io/PBeFS/manual/chapters/08-shared-memory.html#sec-8-9) evaluates as many edges
+as that code (within the variation between two runs) or fewer.
 
-At compile time, the default data structures of A* (those of ADS) can be
-replaced by those of the standard library or of Boost; the searches do not
-change, since the three sets have the same interface (cf. section 3.12 of the
-manual). Below are the bytes per stored node, by the counter of the search and
-by the peak resident memory (RSS) of the process (g++ 13.3 with `-O3`, Boost
+At compile time, the [default data structures](https://dmeoli.github.io/PBeFS/manual/chapters/03-data-structures.html#ch-3)
+of A* (those of ADS) can be replaced by those of the standard library
+([`unordered_map`](https://en.cppreference.com/w/cpp/container/unordered_map), [`deque`](https://en.cppreference.com/w/cpp/container/deque) and
+[`priority_queue`](https://en.cppreference.com/w/cpp/container/priority_queue)) or of Boost
+([`unordered_flat_map`](https://www.boost.org/doc/libs/1_83_0/libs/unordered/doc/html/unordered.html#unordered_flat_map),
+[`object_pool`](https://www.boost.org/doc/libs/1_83_0/libs/pool/doc/html/boost/object_pool.html) and
+[`d_ary_heap`](https://www.boost.org/doc/libs/1_83_0/doc/html/boost/heap/d_ary_heap.html)); the searches do not
+change, since the three sets have the same interface (cf.
+[section 3.12](https://dmeoli.github.io/PBeFS/manual/chapters/03-data-structures.html#sec-3-12) of the manual).
+Below are the bytes per stored node, by the counter of the search and by the
+peak resident memory (RSS) of the process (g++ 13.3 with `-O3`, Boost
 1.83, AMD EPYC 9654). The instances are the 100 of Korf, random grids of 10000
 by 10000 cells, and the map `Berlin_0_512` of Moving AI [[16]](#ref-16).
 
 | problem | search | counter: default | std | Boost | RSS: default | std | Boost |
 |---|---|--:|--:|--:|--:|--:|--:|
 | 15-puzzle, Korf | A* | 47.0 | 83.3 | 75.3 | 50.8 | 93.4 | 100.1 |
-| 15-puzzle, Korf | HDA*, 8 threads | 49.4 | 83.6 | 71.0 | 52.0 | 94.2 | 87.6 |
+| 15-puzzle, Korf | [HDA*](https://dmeoli.github.io/PBeFS/manual/chapters/09-hash-distributed.html#sec-9-2), 8 threads | 49.4 | 83.6 | 71.0 | 52.0 | 94.2 | 87.6 |
 | grid 10000, 4 moves | A* | 35.2 | 74.9 | 64.2 | 59.1 | 97.2 | 101.5 |
 | grid 10000, 8 moves | A* | 44.1 | 84.0 | 67.4 | 62.6 | 102.9 | 92.9 |
 | `Berlin_0_512` | A* | 62.9 | 94.0 | 87.2 | 175.8 | 214.9 | 214.9 |
 
 On the hardest instance of Korf (88), the peak RSS of A* is 22.9 GiB with the
 default structures, 38.7 GiB with the standard library and 50.2 GiB with
-Boost. Also, the misses of the caches are in section 3.13 of the manual, and the
+Boost. Also, the misses of the caches are in
+[section 3.13](https://dmeoli.github.io/PBeFS/manual/chapters/03-data-structures.html#sec-3-13) of the manual, and the
 timings of the searches go in the benchmark section of each of its chapters as
 they are measured on an idle machine.
 

@@ -476,12 +476,7 @@ adds what a particular search, or a particular work distribution,
 needs; hence, a problem implements only the methods required by the
 searches it is meant for, and a search that needs more than the problem
 gives is rejected at compile time. Both the concepts and the searches
-that use them are drawn in [Figure 1.5](#fig-1-5); the page
-[Class taxonomy](https://dmeoli.github.io/PBeFS/generated/taxonomy.html)
-of the documentation draws, from the headers at each build of the site,
-all the concepts with their refinements, all the searches by family with
-the concepts they require, and the events of the models with the
-incremental searches that observe them.
+that use them are drawn in [Figure 1.5](#fig-1-5).
 
 ### The concept Domain
 
@@ -1496,7 +1491,14 @@ sequential search is the same at every run, and the states are written by
 an id given by a function of the recorder (`TraceNoId` gives none).
 [`tools/TraceSearch`][TraceSearch] records the trace of a search chosen on the
 puzzles, a grid, the queens, Rubik's cube, the Towers of Hanoi, the pancakes,
-TopSpin or the knapsack. Since the OPEN lists of `AStar` and `HDAStar`
+TopSpin or the knapsack (with h1 or h2 on the 8-puzzle, the Manhattan
+distance or the tables 5-5-5 on the 15-puzzle, and the tables of Korf on
+Rubik's cube); it writes as themselves the states that fit in a word (the
+boards of the puzzles, the cells of a grid) and the others by their hash,
+and it closes the trace with a line that gives the result, the path, the
+counters and the instance, e.g., `TraceSearch --domain 15puzzle --algo hda
+--threads 4 --cap 100000 --out hda.jsonl`, where `--cap` bounds the events
+recorded. Since the OPEN lists of `AStar` and `HDAStar`
 are of the nodes of `search_node_t< D >`, a program that names the
 observer of one of them names its OPEN list too, `search_open_t< D >`.
 
@@ -1532,16 +1534,24 @@ each panel, a bar per search of the run so far, the legend, and a last
 frame that sums the run up in the same rows); they run in Jupyter with a native
 wheel, on Binder, on Colab, and in the browser through JupyterLite, where
 the library is compiled to WebAssembly and HDA$^*$ runs its workers on an
-`InterleavedExecutor` (the directory lite builds the site); the notebook
-hda-distributions draws the owners of the cells of a grid by five
+`InterleavedExecutor` (the directory lite builds the site). The widgets
+are those of ipywidgets. The notebook search-8puzzle compares A$^*$,
+IDA$^*$ and HDA$^*$ with 4 workers on the 8-puzzle of figure 3.28 of
+Russell and Norvig [[13]](Z-bibliography.md#ref-13), the notebook
+search-grid Dijkstra's algorithm, A$^*$, weighted A$^*$, GBFS and IDA$^*$
+on grid maps and on a maze, and the notebook search-15puzzle the
+heuristics of the 15-puzzle up to the pattern databases 5-5-5 and 6-6-3;
+the notebook hda-distributions draws the owners of the cells of a grid by five
 distributions, CZ among them, the cells that each worker expands, the
 nodes sent from each worker to each other one, and the communication
 overhead and the load balance of each distribution with 4 to 16 workers;
 the notebook search-fog walks a robot that sees only the cells near it, replanning
-with D$^*$ Lite and with A$^*$ from scratch, and lets one add walls by a
+with D$^*$ Lite (HD-D$^*$ Lite where threads can be started) and with
+A$^*$ from scratch, and lets one add walls by a
 click, which LPA$^*$ repairs, and the notebook search-traffic finds the
 route of a car again after each change of the traffic of a city, by
-LPA$^*$, by D$^*$ Lite for a car that drives and by A$^*$ from scratch
+LPA$^*$ (HD-LPA$^*$ where threads can be started), by D$^*$ Lite for a
+car that drives and by A$^*$ from scratch
 (see [§6.8](06-bounded-suboptimal.md#sec-6-8)), and the notebook
 search-knapsack draws the tree of the branch-and-bound of a knapsack by
 three selections, by three parallel schemes on 4 workers (only the

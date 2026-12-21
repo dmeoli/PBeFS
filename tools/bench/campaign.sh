@@ -1,7 +1,7 @@
 #!/bin/bash
 ###############################################################################
 #                                                                             #
-#   campaign.sh: the runs behind the tables of the README                     #
+#   campaign.sh: the runs behind the tables of the manual                     #
 #                                                                             #
 #   Usage:  campaign.sh <build> <out> [<first core> <NUMA node>] [<tables>]   #
 #                                                                             #

@@ -15,20 +15,12 @@ chapters.
    :caption: Getting started
 
    generated/index
-   generated/getting-started/installation
 
 .. toctree::
    :maxdepth: 1
    :caption: User guide
 
-   generated/user-guide/search-problem
-   generated/user-guide/algorithms
-   generated/user-guide/symbolic-search
-   generated/user-guide/branch-and-bound
    generated/user-guide/branch-and-bound-design
-   generated/user-guide/data-structures
-   generated/user-guide/examples
-   generated/user-guide/testing
    generated/user-guide/references
 
 .. toctree::
@@ -50,7 +42,6 @@ chapters.
    :maxdepth: 2
    :caption: API reference
 
-   generated/taxonomy
    api/index
 
 .. toctree::

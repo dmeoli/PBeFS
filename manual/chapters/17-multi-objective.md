@@ -794,7 +794,12 @@ The benchmark [`tools/MOABench.cpp`][MOABench.cpp] runs any of the searches of
 the chapter on these domains, i.e., on a road graph with its queries or on a
 grid with its points, and writes one line of CSV per run with the size of the
 front, the counters of `MOSearchStats` and, for the parallel searches, the
-labels sent, the messages and the most labels expanded by one worker.
+labels sent, the messages and the most labels expanded by one worker, e.g.,
+`MOABench --graph USA-road-d.NY.gr,USA-road-t.NY.gr --extra degree --queries
+pairs.txt --algo par --threads 3 --header`, where `--graph` gives the files of
+the objectives, `--extra` adds one computed from the graph, `--queries` the
+pairs of the start and the target, and `--header` prints the names of the
+columns.
 
 ## 17.8 Benchmark {#sec-17-8}
 

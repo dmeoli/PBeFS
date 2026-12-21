@@ -2,10 +2,10 @@
 
 We are concerned here with the searches of `SymbolicSearch.h`, which store sets
 of states instead of states, each set represented by the reduced ordered Binary
-Decision Diagram (BDD) [[163]](../../README.md#ref-163) of its characteristic
+Decision Diagram (BDD) [[163]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-163) of its characteristic
 function. A set is expanded as a whole, by a relational product with the
 transition relation, as in symbolic model checking
-[[190]](../../README.md#ref-190). We first fix the encoding of a
+[[190]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-190). We first fix the encoding of a
 `SymbolicDomain` and prove that the relations and the heuristics built by
 `SymbolicModel` are the intended ones. Then we prove the optimality of BDDA*
 and of the stopping rule of the bidirectional search, and we end with the
@@ -29,7 +29,7 @@ are excluded by the set $V$ of the valid states, those with $x_v < | D_v |$ for
 all $v$. The initial state is the minterm of its code, and the goal is $G = V
 \cap \bigcup_p \{ x : x_u = d \text{ for } ( u , d ) \in p \}$ over the partial
 assignments $p$ given by the domain (one for the puzzles, the goal of a SAS+
-task [[133]](../../README.md#ref-133) for `SymbolicSAS`).
+task [[133]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-133) for `SymbolicSAS`).
 
 An operator $o$ has a cost $c( o ) \geq 0$, a precondition $\mathrm{pre}_o$ (a
 set of facts $x_u = d$) and effects, each of which sets a variable $w$ either
@@ -94,7 +94,7 @@ their variables ($T_o^{R_P}$ is $T_o$ with the frames $x^\prime_v = x_v$ of
 $R_P \setminus R_o$ added). A partition is closed when the next operator would
 bring its diagram above `max_relation_nodes` nodes, and with 0 each partition
 holds one operator. This is the disjunctive partitioning bounded by size of the
-symbolic planners [[193]](../../README.md#ref-193): the image of a disjunction
+symbolic planners [[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193): the image of a disjunction
 is the union of the images, while the diagram of the disjunction of all the
 operators may be much larger (and usually is) than those of the parts together.
 By Lemma 1 applied to each $T_o^{R_P}$ (whose added frames repeat what the
@@ -110,7 +110,7 @@ $H_k = \{ x \in V : h( x ) = k \}$. A `SymbolicHeuristicDomain` gives $h$ as a
 sum of terms $h( x ) = \sum_{t = 1}^m h_t( x_{U_t} )$, each a table on the
 values of a few variables $U_t$ (one cell for the Manhattan distance of the
 sliding-tile puzzle, two pancakes of consecutive sizes for the gap heuristic of
-the pancakes [[60]](../../README.md#ref-60)), and a term equal to $\infty$
+the pancakes [[60]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-60)), and a term equal to $\infty$
 marks a dead end. `SymbolicModel` computes
 
 $$ P_0( 0 ) = \mathbf{1} , \qquad P_t( a ) = \bigvee_{b} \big( P_{t-1}( a - b )
@@ -118,7 +118,7 @@ $$ P_0( 0 ) = \mathbf{1} , \qquad P_t( a ) = \bigvee_{b} \big( P_{t-1}( a - b )
 
 and takes $H_k = P_m( k )$, the list of the sets of each value of $h$ that
 BDDA* takes as its heuristic (cf. section 3.3 of
-[[193]](../../README.md#ref-193)).
+[[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193)).
 
 *Lemma 2.* $P_m( k )$ is the set of the states whose terms are finite and add
 up to $k$; in particular, the sets $H_k$ are disjoint, and their union holds
@@ -175,7 +175,7 @@ The terms of a domain are not the only source of $H_k$:
 largest of itself and of heuristics computed by searches on sets, in the
 original space and in projections of it, which are the symbolic Pattern
 Databases (PDBs) and the perimeters of the symbolic planners
-[[196]](../../README.md#ref-196), [[198]](../../README.md#ref-198). A pattern
+[[196]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-196), [[198]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-198). A pattern
 is a set $P$ of variables, and the projection of a state keeps $x_P$. An
 operator is projected by dropping its facts and its effects outside $P$ (a copy
 into $P$ from a variable outside it leaves its variable free); an operator that
@@ -190,7 +190,7 @@ $$ h_P( x ) = \min_j \; \big( \gamma_j + d_P( x_P , ( Z_j )_P ) \big) , $$
 where $d_P$ is the distance in the projected space, found by preimages for the
 heuristic toward the goals and by images for that toward the initial state.
 With the targets as the single seed, at cost 0, this is the PDB of $P$ (cf.
-section 3.3 of [[193]](../../README.md#ref-193)). With `perimeter` $= m > 0$,
+section 3.3 of [[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193)). With `perimeter` $= m > 0$,
 Dijkstra's algorithm in the original space first expands $m$ sets from the
 targets. Let $C$ be the states it closes, each with its distance $d( x )$, and
 $F$ the states it has reached without closing them, each with the least $g$
@@ -203,9 +203,9 @@ u ) + d_P( x_P , u_P ) \big) & x \notin C \end{cases} , $$
 
 the latter being the projected search seeded by the sets of $F$ with their $g$,
 in the spirit of the perimeter abstractions of Felner and Ofek
-[[199]](../../README.md#ref-199) and of SymBA*, whose abstract searches start
+[[199]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-199) and of SymBA*, whose abstract searches start
 from the frontiers of the search in the original space
-[[198]](../../README.md#ref-198). The states from which no seed is reachable in
+[[198]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-198). The states from which no seed is reachable in
 the projection are in no $H_k$, i.e., they are taken as dead ends.
 
 *Lemma 4.* The PDB of a pattern is consistent and zero on the targets, and so
@@ -241,7 +241,7 @@ of BDDA* with them against A*. We remark that the PDBs of several patterns are
 combined by their largest, which needs no condition on the patterns, while
 their sum, which would be larger, is admissible only when no operator writes
 into two of them (as for the additive PDBs of the sliding-tile puzzle
-[[23]](../../README.md#ref-23)). With `additive`, the PDBs are added, provided
+[[23]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-23)). With `additive`, the PDBs are added, provided
 that the patterns are disjoint and that no operator writes into two of them
 (`strengthen()` checks both).
 
@@ -259,7 +259,7 @@ and that patterns written together by one operator are refused.
 
 *Abstractions chosen during the search.* With `abstraction_nodes` $= T$, the
 bidirectional search starts blind, as SymBA* does
-[[198]](../../README.md#ref-198), and it raises once the heuristic of each
+[[198]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-198), and it raises once the heuristic of each
 direction by the perimeter of the other, when the next step of both directions
 is estimated above $T$ nodes. A blind direction is Dijkstra's algorithm on
 sets. Hence its closed sets hold all the states at a distance below the least
@@ -270,7 +270,7 @@ the smallest projection of the frontier, until the projected search from the
 frontier keeps all its sets within $T$ nodes; the open sets of each direction
 are then split again by its new heuristic. This greedy relaxation by size is
 our choice; SymBA* relaxes the frontier with other abstraction strategies
-[[198]](../../README.md#ref-198). By Lemma 4 the new heuristics are consistent
+[[198]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-198). By Lemma 4 the new heuristics are consistent
 and admissible, with one remark. The bidirectional search does not insert the
 states with $f \geq U$, which may leave out of the frontier a state whose path
 to a target enters $C$ there; such a state has no path cheaper than $U$, while
@@ -280,7 +280,7 @@ the heuristic between two steps keeps the proof valid too, since it uses only
 the current heuristic and the fact that the closed states have their distances.
 We remark that the moves of the sliding-tile puzzle write two cells, and those
 of the pancakes up to $N$ positions, so that their encodings admit no additive
-patterns but trivial ones; the additive PDBs of [[23]](../../README.md#ref-23)
+patterns but trivial ones; the additive PDBs of [[23]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-23)
 are on the positions of the tiles, a different encoding.
 
 ## BDDA*
@@ -297,11 +297,11 @@ meets the target, (iii) computes $Y_c = \mathrm{img}( F , T_c ) \setminus C$
 for each cost $c$ ($T_c$ the partitions of cost $c$), and (iv) adds
 $Y_c \cap H_k$ to $O_{g+c+k,g+c}$ for each $k$, except $Y_0 \cap H_{f-g}$,
 which becomes the next $F$. These are the buckets of $g$ and $h$ of BDDA*
-[[191]](../../README.md#ref-191), close to the SetA* of Jensen, Veloso and
-Bryant [[192]](../../README.md#ref-192). With $h = 0$ (the option
+[[191]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-191), close to the SetA* of Jensen, Veloso and
+Bryant [[192]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-192). With $h = 0$ (the option
 `heuristic = false`, or a domain without terms) the search is the symbolic
 Dijkstra's algorithm of the planners with costs
-[[196]](../../README.md#ref-196), and with all costs set to 1 (`unit_costs`,
+[[196]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-196), and with all costs set to 1 (`unit_costs`,
 `symbolic_bfs()`) it is the breadth-first search, whose layers are the sets
 $O_{g,g}$. Note that the loop on the moves of cost 0 is the breadth-first
 search within a bucket that such moves require: by consistency they cannot
@@ -352,7 +352,7 @@ gives the path from the initial state to a goal directly.
 
 *List BDDA\*.* With the option `list`, the open list keeps one set $L_g$ per
 $g$, not split by $h$, as the List BDDA* of Torralba et al. (section 3.3 of
-[[193]](../../README.md#ref-193)). Before a step, the least $h$ of each $L_g$
+[[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193)). Before a step, the least $h$ of each $L_g$
 is found by intersecting it with $H_0 , H_1 , \ldots$ from a lower bound kept
 for it, by increasing $g$, until $g$ reaches the least $f$ found; the set
 $L_g \cap H_h$ of the least $( f , g )$ is then moved to the open sets
@@ -366,7 +366,7 @@ differs, since the states never expanded are never split.
 `SymbolicSearch::top_k( k )` returns the $k$ cheapest plans, i.e., paths from
 the initial state to a goal, by nondecreasing cost, a path being allowed to
 visit a state more than once, as in the top-*k* planning of Speck et al.
-[[195]](../../README.md#ref-195); two plans differ when their sequences of
+[[195]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-195); two plans differ when their sequences of
 states or their costs do. Let $W$ be the states from which a goal is reachable,
 computed first by preimages from the goals. The search keeps, for each $g$, the
 set $S_g$ of the states of $W$ reached from $s$ by a path of cost $g$, without
@@ -422,7 +422,7 @@ $X$ inserted in the open list of a direction with cost $g$ (the roots and the
 layers of cost 0 included) is intersected with the sets $R_{g'}$ of the other
 direction by increasing $g'$, and the first nonempty intersection lowers the
 incumbent $U$ to $g + g'$ if it is smaller. This is the immediate solution
-detection of the explicit searches [[94]](../../README.md#ref-94), done on
+detection of the explicit searches [[94]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-94), done on
 sets. A successor with $f \geq U$ is not inserted, since no path through it
 costs less than $U$. Let $f_D$ and $g_D$ be the least $f$ and the least $g$ of
 the nonempty sets in the open list of the direction $D$, and $\epsilon$ the
@@ -462,7 +462,7 @@ searches (sections 7.2 and 7.3 of the manual, cf. [Bidirectional
 search](bidirectional-search.md)), with sets in the place of nodes. Without the
 two bounds on $f$, the bound $g_F + g_B + \epsilon$ is the stopping rule of the
 bidirectional Dijkstra's algorithm, and of the bidirectional symbolic search of
-SymBA* [[193]](../../README.md#ref-193), whose heuristics are abstractions
+SymBA* [[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193), whose heuristics are abstractions
 computed during the search instead of the terms given by the domain.
 
 *The direction of a step.* Any interleaving of the two directions satisfies
@@ -471,7 +471,7 @@ whose next set is estimated cheaper to expand; the estimate is the nodes of the
 set times the ratio between the nodes of the image and those of the set at the
 last step of that direction. Torralba et al. estimate instead the time of the
 next step from the time of the previous one and from the sizes of the two sets
-(section 3.2 of [[193]](../../README.md#ref-193)); we use counts of nodes
+(section 3.2 of [[193]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-193)); we use counts of nodes
 instead, so that the search and its counters do not depend on the load of the
 machine or on the workers. The path is the forward walk from a state of the
 intersection that set $U$ (with its $g$ forward), reversed, followed by the
@@ -479,7 +479,7 @@ backward walk from the same state.
 
 ## The parallel images
 
-In Sylvan [[194]](../../README.md#ref-194) the operations are parallel inside:
+In Sylvan [[194]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-194) the operations are parallel inside:
 each recursive call of a relational product, a conjunction or a quantification
 spawns its two cofactors as tasks of the work-stealing scheduler Lace, so that
 one product of a large set can use all the workers. On top of that,
@@ -500,7 +500,7 @@ several threads at once.
 the executor or on the workers of Lace.
 
 *Proof.* A reduced ordered BDD is canonical for its function and its order of
-the variables [[163]](../../README.md#ref-163), and the order is fixed by the
+the variables [[163]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-163), and the order is fixed by the
 encoding. Each set computed by the search is a function of the sets before it,
 whatever way its parts were computed; hence so are its nodes, its states, the
 choice of the direction (which depends on nodes only) and the state taken from
@@ -572,8 +572,8 @@ whose sets reach 400000 nodes, are measured only by AStarBench
 (`--algo sym-bdda`). The patterns of the PDBs are given by the user, and the
 abstractions chosen during the search are chosen once per direction, greedily
 by size, while SymBA* refines its abstractions when a step is estimated too
-hard [[198]](../../README.md#ref-198); the search for the $k$ best plans of
-`top_k()` is blind, as that of symk [[195]](../../README.md#ref-195), and needs
+hard [[198]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-198); the search for the $k$ best plans of
+`top_k()` is blind, as that of symk [[195]](https://dmeoli.github.io/PBeFS/manual/chapters/Z-bibliography.html#ref-195), and needs
 positive costs. Our partitions follow the order of the operators. The order of
 the variables is that of the domain, or one given, or one found by
 `SymbolicLayout::optimize`, which moves one variable at a time to the place

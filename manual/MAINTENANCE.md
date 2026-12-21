@@ -68,8 +68,8 @@ a release yet are marked **Status — beta**.
 - **Cross-references are explicit-id Markdown links**: `{#ch-N}`,
   `{#sec-N-M}`, figures `{#fig-N-M}`, lemmas and theorems by an anchor
   `<a id="lem-N-M"></a>` at the start of their paragraph, citations
-  `[[N]](Z-bibliography.md#ref-N)` with the numbers of the README
-  (the bibliography has the same list, the same anchors). From a
+  `[[N]](Z-bibliography.md#ref-N)` with the numbers of the
+  bibliography (the README numbers its few works on its own). From a
   chapter the target is the bare sibling file name; from `index.md` it
   is prefixed with `chapters/`. `build/crossref-link.lua` turns them
   into `\hyperref` for the PDF, and the `<a id>` anchors into labels.
@@ -180,9 +180,10 @@ Pieces of the pipeline and why they exist:
   is missing from `chapters/Z-bibliography.md`, or if a DOI or arXiv
   identifier of an entry is not in `bibcheck-verified.tsv` with the
   title its registry gives; `--verify` asks Crossref and arXiv for the
-  new ones. The bibliography is the one numbered list of the
-  repository, and the README lists only the works it cites, with the
-  same numbers and the same text: a new work gets the next number.
+  new ones. The bibliography is the numbered list of the manual and
+  of the pages of docs (a new work gets the next number), and the
+  README lists only the works it cites, numbered on its own, each with
+  the text of its entry here.
 - `refcheck.py` — fails if a link whose text names a numbered object
   (Lemma 3.6, Figure 9.2, ...) points to a missing anchor or to an object
   of another kind or number, which catches a renumbering that left a

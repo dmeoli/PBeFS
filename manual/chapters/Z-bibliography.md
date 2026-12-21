@@ -1,8 +1,8 @@
 # Bibliography {#bib}
 
-The references are numbered once for the repository: the README, the
-pages of the documentation and the chapters cite a work by the same
-number [N]; each is given with its doi where it has one.
+The pages of the documentation and the chapters cite a work by its
+number [N] in this list, while the README numbers on its own the few
+works it cites; each is given with its doi where it has one.
 
 <a id="ref-1"></a>[1] A. Fukunaga, A. Botea, Y. Jinnai and A. Kishimoto, [*A Survey of Parallel A\**](https://arxiv.org/abs/1708.05296), arXiv:1708.05296, 2017.
 

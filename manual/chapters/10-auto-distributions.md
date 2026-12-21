@@ -124,7 +124,7 @@ of the table, `identity( n )` maps each feature to itself, and `table()`
 returns $R[x] = R'[A(x)]$ for each feature $x$, with $R'$ a table of random
 words drawn from the seed. For a feature that the projection ignores (whose
 abstract feature is the constant `no_abstract_feature` of
-[`Domain.h:467`][Domain.h:464]), $R[x] = 0$. Unlike the distributions of
+[`Domain.h:469`][Domain.h:466]), $R[x] = 0$. Unlike the distributions of
 [Chapter 9](09-hash-distributed.md#ch-9), whose name is a static method, a
 table distribution has its name as a member, since it depends on the
 construction.
@@ -180,12 +180,12 @@ Each construction reads the structure of the moves, and two refinements of the
 sample.
 
 <a id="def-10-2"></a>**Definition 10.2** (Feature groups and ground
-transitions). A `FeatureGroupDomain` ([`Domain.h:368`][Domain.h:368]) maps each
+transitions). A `FeatureGroupDomain` ([`Domain.h:370`][Domain.h:370]) maps each
 feature $i$ to a *group* `feature_group( i )` among the `num_feature_groups()`
 groups, the features of a group being mutually exclusive, as the values of a
 variable of SAS+ (an *atom group*): a move that deletes a feature of a group
 adds another one of the same group. A `FeatureTransitionDomain`
-([`Domain.h:385`][Domain.h:385]) lists its ground transitions:
+([`Domain.h:387`][Domain.h:387]) lists its ground transitions:
 `for_each_feature_transition( f )` calls `f( i , j )` for each ground operator
 and each feature $i$ that it deletes and $j$ that it adds in the same group. We
 call *domain transition graph* (DTG) of a group the undirected graph on its
@@ -2055,9 +2055,9 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Distribution.h:335-402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335-L402
 [distributions.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/distributions.cpp
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:368]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L368
-[Domain.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L385
-[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L467
+[Domain.h:370]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L370
+[Domain.h:387]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L387
+[Domain.h:466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L469
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:356-364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L356-L364

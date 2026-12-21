@@ -981,6 +981,9 @@ class PDBDomain {
  using state_type = state_t< D >;                 ///< the state type
  using cost_type = cost_t< D >;                   ///< the cost type
 
+ /// the code of D inlined in the searches, as D says [see flattens_search_v]
+ static constexpr bool flatten_search = flattens_search_v< D >;
+
  /// every edge costs 1 and has its inverse if it is so in D
  static constexpr bool unit_undirected = detail::UnitUndirected< D >;
  /// the graph is bipartite if it is so in D
@@ -1147,6 +1150,9 @@ class RelativePDBDomain {
  using inner_state = state_t< D >;                ///< a state of D
  using state_type = RelativeState< inner_state , K >;   ///< a state
  using cost_type = cost_t< D >;                   ///< the cost type
+
+ /// the code of D inlined in the searches, as D says [see flattens_search_v]
+ static constexpr bool flatten_search = flattens_search_v< D >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the Domain and the heuristic (which must outlive

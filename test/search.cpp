@@ -24,6 +24,8 @@
 
 #include "PBeFS/astar/Romania.h"
 
+#include "PBeFS/astar/SlowDomain.h"
+
 #include "PBeFS/astar/TowersOfHanoi.h"
 
 #include "PBeFS/astar/TravelingSalesman.h"
@@ -84,6 +86,62 @@ void test_models( const std::string & )
  static_assert( ObservableModel< ProblemModel< Flowshop > > );
  static_assert( ! ObservableModel< ProblemModel< const Knapsack > > );
  check( true , "the example domains and problems are models" );
+ }
+
+/*--------------------------------------------------------------------------*/
+// a type whose code the loop of the search does not inline [see
+// flattens_search_v]: the same searches, with the same counts
+
+namespace {
+
+struct OutOfLinePuzzle : FifteenPuzzle {
+ using FifteenPuzzle::FifteenPuzzle;
+ static constexpr bool flatten_search = false;
+ };
+
+struct OutOfLineKnapsack : Knapsack {
+ explicit OutOfLineKnapsack( const Knapsack & k ) : Knapsack( k ) {}
+ static constexpr bool flatten_search = false;
+ };
+
+}  // end( namespace )
+
+void test_flatten( const std::string & data )
+{
+ static_assert( flattens_search_v< FifteenPuzzle > );
+ static_assert( DomainModel< const FifteenPuzzle >::flatten );
+ static_assert( ! flattens_search_v< OutOfLinePuzzle > );
+ static_assert( ! DomainModel< const OutOfLinePuzzle >::flatten );
+ static_assert( ! flattens_search_v< SlowDomain< OutOfLinePuzzle > > );
+ static_assert( flattens_search_v< SlowDomain< FifteenPuzzle > > );
+ static_assert( ProblemModel< const Knapsack >::flatten );
+ static_assert( ! ProblemModel< const OutOfLineKnapsack >::flatten );
+
+ const auto inst = korf( data );
+ for( int id : easy_korf ) {
+  const auto & ki = inst[ id - 1 ];
+  const FifteenPuzzle d( ki.board );
+  const OutOfLinePuzzle od( ki.board );
+  for( OpenKind k : { OpenKind::buckets , OpenKind::heap } ) {
+   const auto a = astar( d , k );
+   const auto b = astar( od , k );
+   check( a.solved() && b.solved() && ( a.cost == b.cost ) &&
+          ( a.stats.expanded == b.stats.expanded ) &&
+          ( a.stats.generated == b.stats.generated ) ,
+          "A* " + std::string( k == OpenKind::heap ? "heap" : "buckets" ) +
+          " out of line, Korf #" + std::to_string( id ) );
+   }
+  }
+
+ for( std::uint64_t seed : { 1 , 2 , 3 } ) {
+  const Knapsack kp = Knapsack::random( 2 , 40 , 1000 , seed );
+  const OutOfLineKnapsack okp( kp );
+  const auto a = BranchAndBoundSearch< Knapsack >( kp ).solve();
+  const auto b = BranchAndBoundSearch< OutOfLineKnapsack >( okp ).solve();
+  check( ( a.status == b.status ) && ( a.value == b.value ) &&
+         ( a.stats.evaluated == b.stats.evaluated ) ,
+         "B&B out of line, knapsack " + std::to_string( seed ) );
+  }
  }
 
 /*--------------------------------------------------------------------------*/

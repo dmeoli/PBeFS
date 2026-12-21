@@ -1095,6 +1095,7 @@ using PBeFS_di_unipi_it::ModelEventsOf;
 using PBeFS_di_unipi_it::ObservableModel;
 using PBeFS_di_unipi_it::SearchModel;
 using PBeFS_di_unipi_it::TreeModel;
+using PBeFS_di_unipi_it::flattens_search_v;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;

@@ -271,7 +271,7 @@ $w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-19)).
 ### The interface
 
 A search of the library takes a type `D` that models the concept `Domain` of
-[`Domain.h:299`][Domain.h:299]. Such a type has the type `state_type` (a
+[`Domain.h:301`][Domain.h:301]. Such a type has the type `state_type` (a
 copyable value compared with `==`), the arithmetic type `cost_type` of $g$, $h$
 and the costs, and the members `initial_state()`, `is_goal( s )`, `heuristic( s
 )`, `hash( s )` (a well spread hash of 64 bits, used by CLOSED) and
@@ -433,7 +433,7 @@ As all the pseudocode of the book ([§1.4](01-introduction.md#sec-1-4)),
 Algorithm 2.2 leaves out the counters, the node limit and the prefetches. Since
 the claims of [§2.10](02-best-first.md#sec-2-10) are about the counters, we
 also give the loop that `AStar::solve()` runs (the step of
-[`Engine.h:212-252`][Engine.h:212-252] with the policies of
+[`Engine.h:245-285`][Engine.h:245-285] with the policies of
 [`GraphPolicies.h`][GraphPolicies.h]) with all of them. Its expansion is split in two passes. The first one obtains from the
 domain all the successors of $u$, computes the hash of each one and
 *prefetches* the slot of CLOSED where the lookup of that successor will start,
@@ -583,8 +583,19 @@ the searches of this chapter is unchanged. The loop of `run()` is compiled with
 every call of the step inlined (the attribute `flatten`), so that the choice of
 what to inline, which otherwise changes with the compiler and with the OPEN
 list, never leaves a call of the queue or of CLOSED out of line, and the
-search executes fewer instructions than the loop it replaces.
-The model of the search is `DomainModel< const D >`
+search executes fewer instructions than the loop it replaces (16 to 33% fewer
+than the same loop without `flatten`, on the 15-puzzle, the grids and the
+knapsack of [§13.3](13-branch-and-bound.md#sec-13-3)). The code of the
+domain is inlined too, which is what a small domain wants, but a domain (or a
+problem of the branch-and-bound) whose code is large, such as a heuristic made
+of many abstractions or an LP solved at each node, gains little from it and may
+exhaust the memory of the compiler, as many times over as the loop is
+instantiated: such a type declares
+`static constexpr bool flatten_search = false`, and the loop of a search on it
+keeps the choices of the compiler
+(`flattens_search_v` of [`SearchModel.h`][SearchModel.h]); a domain that
+wraps another, such as `DeadEndPruningDomain`, has the value of the one it
+wraps. The model of the search is `DomainModel< const D >`
 ([§1.5](01-introduction.md#sec-1-5)).
 
 ### A trace
@@ -1017,12 +1028,12 @@ generates the parent of the node it expands. Such a successor is a duplicate
 that CLOSED would drop, since it is reached with a $g$ larger than that of the
 parent; yet, detecting it costs a hash and a lookup, i.e., one of the about $b$
 lookups of each expansion. A domain that models the concept `OperatorDomain`
-([`Domain.h:489`][Domain.h:486]) avoids it. Its `for_each_successor( s , h_s ,
+([`Domain.h:491`][Domain.h:488]) avoids it. Its `for_each_successor( s , h_s ,
 op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1383`][Domain.h:1329]) calls this form when the
+`for_each_child` ([`Domain.h:1385`][Domain.h:1331]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -3494,12 +3505,12 @@ a path that is not optimal.
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1329]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1383
-[Domain.h:299]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L299
-[Domain.h:486]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L489
+[Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1385
+[Domain.h:301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L301
+[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L491
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
-[Engine.h:212-252]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L212-L252
+[Engine.h:245-285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L245-L285
 [examples]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [files.cpp:623]: https://github.com/dmeoli/PBeFS/blob/main/test/files.cpp#L623
@@ -3512,6 +3523,7 @@ a path that is not optimal.
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PortfolioSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PortfolioSearch.h
+[SearchModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchModel.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h

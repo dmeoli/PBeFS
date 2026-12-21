@@ -62,22 +62,22 @@ goal state $t$, for which a bidirectional search needs, besides a `Domain`, the
 goal (from which the backward search starts), the predecessors of a state
 (along which that search moves) and a heuristic toward $s$ (by which it is
 guided). These are the requirements of the concept `BidirectionalDomain`
-([`Domain.h:632`][Domain.h:629]): a `Domain` that also has `goal_state()`, the
+([`Domain.h:634`][Domain.h:631]): a `Domain` that also has `goal_state()`, the
 one state for which `is_goal()` holds, `backward_heuristic( s )`, an estimate
 of the cost of a path from the initial state to `s`, and `for_each_predecessor(
 s , hb_s , f )`. This function calls `f( t , c , hb_t )` for each state `t`
 with an edge $(t, s)$ of cost `c`, where `hb_t` is the backward heuristic of
 `t`, computed from that of `s` (incrementally, if the domain can do it). The
-refinement `BackwardOperatorDomain` ([`Domain.h:652`][Domain.h:649]) has,
+refinement `BackwardOperatorDomain` ([`Domain.h:654`][Domain.h:651]) has,
 moreover, `for_each_predecessor( s , hb , op , f )`, which skips the
 predecessor reached by the inverse of `op`, the operator by which the backward
 search generated `s`; this is the backward form of the skip by which an
 `OperatorDomain` avoids the move back to the parent of a successor ([Lemma
 1.8](01-introduction.md#lem-1-8)). The function template `for_each_parent`
-([`Domain.h:1579`][Domain.h:1511]) is the backward counterpart of
+([`Domain.h:1581`][Domain.h:1513]) is the backward counterpart of
 `for_each_child` (Algorithm 1.1): it calls the form with the operator when the
 domain has it, and the plain one otherwise. Finally, `MinCostDomain`
-([`Domain.h:668`][Domain.h:665]) is a `Domain` with `min_edge_cost()`, a lower
+([`Domain.h:670`][Domain.h:667]) is a `Domain` with `min_edge_cost()`, a lower
 bound $\varepsilon \ge 0$ on the cost of an edge, which several of the bounds
 below use. We remark that these concepts are satisfied by the sliding-tile
 puzzles (whose predecessors are their successors, since the moves are
@@ -112,7 +112,7 @@ A$^*$ on it is the *reverse A$^*$* (rA$^*$) of Siag et al.
 [[57]](Z-bibliography.md#ref-57), and a path found on it, reversed, is a path
 of `D`; also, the operators are kept when `D` is both an `OperatorDomain` and a
 `BackwardOperatorDomain`, and `min_edge_cost()` when `D` is a `MinCostDomain`.
-Second, `BlindDomain< D >` ([`Bidirectional.h:759`][Bidirectional.h:740])
+Second, `BlindDomain< D >` ([`Bidirectional.h:762`][Bidirectional.h:743])
 replaces both heuristics by 0: A$^*$ on it is Dijkstra's algorithm, and MM on
 it is the brute-force bidirectional search MM$_0$ of Holte et al.
 [[61]](Z-bibliography.md#ref-61). Both adapters hold a reference to `D` (which
@@ -1642,12 +1642,12 @@ consistent, but not on this graph.
 [Bidirectional.h:495]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L506
 [Bidirectional.h:525-529]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L541-L545
 [Bidirectional.h:671]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L690
-[Bidirectional.h:740]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L759
+[Bidirectional.h:743]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L762
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1511]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1579
-[Domain.h:629]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L632
-[Domain.h:649]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L652
-[Domain.h:665]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L668
+[Domain.h:1513]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1581
+[Domain.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L634
+[Domain.h:651]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L654
+[Domain.h:667]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L670
 [DVCBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h
 [DVCBS.h:123-134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L132-L143
 [DVCBS.h:199-232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L210-L243

@@ -2594,6 +2594,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the loop of BestFirstEngine::run() inlined the code of the model as well
+  (the attribute flatten), once per instantiation of the loop, so that a
+  model whose code is large exhausted the memory of the compiler (a
+  branch-and-bound that solves an LP at each node, an A* with a heuristic
+  of many abstractions, instantiated for each scheme and each type of
+  state); a Domain or a BranchAndBound problem that declares static
+  constexpr bool flatten_search = false (flattens_search_v of
+  SearchModel.h, flatten of DomainModel and ProblemModel) now gets the
+  loop with the choices of the compiler, and the domains that wrap another
+  (ReverseDomain, BlindDomain, SlowDomain, SlowEdgeDomain, PDBDomain and
+  RelativePDBDomain) have the value of the one they wrap; with no
+  declaration the loop is the same as before, every counter and
+  instruction unchanged. BBBatch::apply() visits the events by one
+  operator() per event instead of a generic lambda with a branch per
+  event. The case flatten of the tester; section 2.3 of the manual
+
 - the build with MSVC 14.44 (Visual Studio 2022): PBEFS_ADS_COMMIT pins
   the head of the main of ADS, whose headers that version compiles
 

@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If PBeFS is useful in a publication, please cite it as below."
+type: software
+title: "PBeFS: Parallel Best-First Search"
+abstract: >-
+  A C++20 library for the sequential and parallel best-first search of
+  implicit state-space graphs (A* and its variants) and of branch-and-bound
+  trees.
+authors:
+  - family-names: Meoli
+    given-names: Donato
+    orcid: "https://orcid.org/0009-0001-2500-2606"
+license: LGPL-3.0-only
+repository-code: "https://github.com/dmeoli/PBeFS"
+url: "https://dmeoli.github.io/PBeFS/"

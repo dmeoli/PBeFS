@@ -163,12 +163,12 @@ class BestFirstEngine {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the steps until the search is over, returning how it ended; every
- /// call made by the step is inlined into this loop (flatten), so that the
- /// choice of what to inline, which would otherwise differ from one
- /// family, compiler and OPEN list to the other, never puts a call of the
- /// queue or of the table out of line, unless the model says that its code
- /// is not to be inlined [see flattens_search_v], when the compiler chooses
+ /// the steps until the search is over, returning how it ended; if the
+ /// model asks for it [see flattens_search_v], every call made by the step
+ /// is inlined into this loop (flatten), so that the choice of what to
+ /// inline, which would otherwise differ from one family, compiler and
+ /// OPEN list to the other, never puts a call of the queue or of the table
+ /// out of line; otherwise the compiler chooses
 
  [[nodiscard]] Outcome run( void ) {
   if constexpr( flat )
@@ -210,13 +210,13 @@ class BestFirstEngine {
 
 /*--------------------------------------------------------------------------*/
  /// true if run() inlines every call of the step: the flatten of the
- /// model, true if it has none
+ /// model, flattens_search_v of the model if it has none
 
  static constexpr bool flat = [] {
   if constexpr( requires { { M::flatten } -> std::convertible_to< bool >; } )
    return( bool( M::flatten ) );
   else
-   return( true );
+   return( flattens_search_v< M > );
   }();
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -348,7 +348,7 @@ build_pbefs() {
   capped cmake -S "$src" -B "$b" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_COMPILER="$CXX" -DPBEFS_CXX_OPTIONS="$opts" \
     -DPBEFS_BUILD_TESTS=OFF -DPBEFS_BUILD_EXAMPLES=OFF \
-    -DPBEFS_WITH_SYLVAN=OFF
+    -DPBEFS_WITH_SYLVAN=OFF -DPBEFS_FLATTEN_SEARCH=ON
   local t=AStarBench
   cmake --build "$b" --target help > "$b/targets.txt"
   grep -q AStarBenchMPI "$b/targets.txt" &&

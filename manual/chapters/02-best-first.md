@@ -579,23 +579,24 @@ and every policy is built in place from a `GraphConfig` (the domain, the
 options, the rule, the observer, the structures, the clock, the stop flag
 and the worker); the engine expands the
 same nodes in the same order as the loop it replaces, and every counter of
-the searches of this chapter is unchanged. The loop of `run()` is compiled with
-every call of the step inlined (the attribute `flatten`), so that the choice of
-what to inline, which otherwise changes with the compiler and with the OPEN
-list, never leaves a call of the queue or of CLOSED out of line, and the
-search executes fewer instructions than the loop it replaces (16 to 33% fewer
-than the same loop without `flatten`, on the 15-puzzle, the grids and the
-knapsack of [§13.3](13-branch-and-bound.md#sec-13-3)). The code of the
-domain is inlined too, which is what a small domain wants, but a domain (or a
-problem of the branch-and-bound) whose code is large, such as a heuristic made
-of many abstractions or an LP solved at each node, gains little from it and may
-exhaust the memory of the compiler, as many times over as the loop is
-instantiated: such a type declares
-`static constexpr bool flatten_search = false`, and the loop of a search on it
-keeps the choices of the compiler
-(`flattens_search_v` of [`SearchModel.h`][SearchModel.h]); a domain that
-wraps another, such as `DeadEndPruningDomain`, has the value of the one it
-wraps. The model of the search is `DomainModel< const D >`
+the searches of this chapter is unchanged. The loop of `run()` may be compiled
+with every call of the step inlined (the attribute `flatten`), so that the
+choice of what to inline, which otherwise changes with the compiler and with
+the OPEN list, never leaves a call of the queue or of CLOSED out of line: on
+the 15-puzzle, the grids and the knapsack of
+[§13.3](13-branch-and-bound.md#sec-13-3) the step then executes 16 to 33% fewer
+instructions. The code of the domain is inlined too, and each instantiation of
+the loop then costs the compiler much more memory and time, the more so the
+larger that code (a heuristic made of many abstractions, an LP solved at each
+node, as in the branch-and-bound): a domain, or a problem of the
+branch-and-bound, asks for it by declaring
+`static constexpr bool flatten_search = true` (`flattens_search_v` of
+[`SearchModel.h`][SearchModel.h]), a domain that wraps another, such as
+`DeadEndPruningDomain`, has the value of the one it wraps, and the default is
+the choice of the compiler. The benchmarks of `tools` compiled with
+`PBEFS_FLATTEN_SEARCH` (an option of CMake, or `make FLATTEN=1`) ask for it
+for every domain, as their timed runs do; the tests and the examples do not.
+The model of the search is `DomainModel< const D >`
 ([§1.5](01-introduction.md#sec-1-5)).
 
 ### A trace

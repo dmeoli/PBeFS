@@ -59,6 +59,11 @@ where the following options apply.
 * `PBEFS_BUILD_TESTS`, `PBEFS_BUILD_EXAMPLES` and `PBEFS_BUILD_TOOLS` (`ON`
   only when PBeFS is the top-level project) build the tests, the examples and
   the benchmarks.
+* `PBEFS_FLATTEN_SEARCH` (`OFF`) compiles the benchmarks `AStarBench`,
+  `BranchAndBoundBench`, `PDBBench` and `MOABench` with every call of the
+  loops of their searches inlined ([§2.3](02-best-first.md#sec-2-3)), as their
+  timed runs want, at a much larger cost in memory and time of the compiler;
+  the makefile of `tools` does the same with `make FLATTEN=1`.
 * `BUILD_SHARED_LIBS` (`ON` when PBeFS is the top-level project, else that of
   the parent project) builds the libraries shared, and `OFF` static. The
   installed programs and libraries find the libraries of PBeFS by a run-time

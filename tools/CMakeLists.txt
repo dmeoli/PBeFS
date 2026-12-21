@@ -7,7 +7,10 @@
 #    Branch-and-Bound; PDBBench is the benchmark of the pattern databases,    #
 #    MOABench that of the multi-objective searches; BranchAndBoundCounts      #
 #    counts the B&B against a textbook search. AStarBench runs the symbolic   #
-#    searches too if Sylvan is there.                                         #
+#    searches too if Sylvan is there. With PBEFS_FLATTEN_SEARCH the four      #
+#    benchmarks are compiled with PBEFS_FLATTEN_SEARCH defined, i.e., with    #
+#    every call of the loops of their searches inlined [see                   #
+#    flattens_search_v of SearchModel.h].                                     #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -60,6 +63,13 @@ foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench
     endif ()
 endforeach ()
 
+# the loops of the searches of the benchmarks with every call inlined
+if (PBEFS_FLATTEN_SEARCH)
+    foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench)
+        target_compile_definitions(${bench} PRIVATE PBEFS_FLATTEN_SEARCH)
+    endforeach ()
+endif ()
+
 # the symbolic searches of AStarBench (--algo sym-*), with Sylvan
 if (TARGET ${modName}_Symbolic)
     target_link_libraries(AStarBench PRIVATE ${modNamespace}::Symbolic)
@@ -76,6 +86,9 @@ if (TARGET ${modName}_MPI)
             PBEFS_BENCH_MPI)
     foreach (bench AStarBenchMPI BranchAndBoundBenchMPI)
         target_compile_options(${bench} PRIVATE ${PBEFS_CXX_OPTIONS})
+        if (PBEFS_FLATTEN_SEARCH)
+            target_compile_definitions(${bench} PRIVATE PBEFS_FLATTEN_SEARCH)
+        endif ()
     endforeach ()
 endif ()
 

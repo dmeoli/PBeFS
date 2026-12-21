@@ -215,7 +215,8 @@ the pages of the theory, and each change is listed in the
 
 ## Citing
 
-If PBeFS is useful in a publication, one can cite it as
+If PBeFS is useful in a publication, one can cite it as below (or by the
+"Cite this repository" of GitHub, which reads `CITATION.cff`)
 
 ```bibtex
 @software{PBeFS,

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `CITATION.cff`, with which GitHub shows how to cite the repository
+  (APA and BibTeX); its `version` and `date-released` are those of the
+  last release [see the release in `packaging/README.md`]
+
 - diversify() (CostPartitioning.h), the diverse orders of the saturated
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state

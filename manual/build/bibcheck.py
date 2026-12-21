@@ -3,18 +3,19 @@
 #    bibcheck.py                                                              #
 #                                                                             #
 #    Checks that manual/chapters/Z-bibliography.md holds every work that the  #
-#    repository cites, and that each of its DOIs was verified: the            #
-#    references of the README (the same numbered list, with the same          #
-#    anchors), the citations [[N]](...#ref-N) of the chapters and of the      #
-#    pages of docs, the works that the headers cite by author and year,       #
-#    e.g., "Burns et al. (JAIR 2010)", or by a doi:, and the entries          #
-#    themselves (numbered 1, 2, ... without gaps, each with a DOI, an arXiv   #
-#    identifier, or else a URL). A DOI or arXiv identifier is verified when   #
-#    bibcheck-verified.tsv lists it with the title that Crossref (or arXiv)   #
-#    gives for it and that title matches the title of the entry (a work with  #
-#    none of them is listed there as none:ref-N with the reason); --verify    #
-#    asks Crossref and arXiv for the ones not listed yet and adds them. Any   #
-#    work missing or not verified is printed and the exit status is 1.        #
+#    repository cites, and that each of its DOIs was verified: the references #
+#    of the README (each work it cites, listed with the number, the anchor    #
+#    and the text of the bibliography), the citations [[N]](...#ref-N) of the #
+#    chapters and of the pages of docs, the works that the headers cite by    #
+#    author and year, e.g., "Burns et al. (JAIR 2010)", or by a doi:, and the #
+#    entries themselves (numbered 1, 2, ... without gaps, each with a DOI, an #
+#    arXiv identifier, or else a URL). A DOI or arXiv identifier is verified  #
+#    when bibcheck-verified.tsv lists it with the title that Crossref (or     #
+#    arXiv) gives for it and that title matches the title of the entry (a     #
+#    work with none of them is listed there as none:ref-N with the reason);   #
+#    --verify asks Crossref and arXiv for the ones not listed yet and adds    #
+#    them. Any work missing or not verified is printed and the exit status is #
+#    1.                                                                       #
 #                                                                             #
 #        python3 manual/build/bibcheck.py [--verify]                          #
 #                                                                             #
@@ -136,16 +137,21 @@ def main():
         bad.append('the entries are not numbered 1 to %d without gaps'
                    % len(nums))
 
-    # the README holds the same list
+    # the README lists the works it cites, as the bibliography does
     readme = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
+    listed = set()
     for m in ENTRY.finditer(readme):
         n = int(m.group(1))
+        listed.add(n)
         if n not in bib:
             bad.append('README [%d] is not in the bibliography' % n)
         elif m.group(3).strip() != bib[n][3].strip():
             bad.append('README [%d] differs from the bibliography' % n)
-    if set(int(m.group(1)) for m in ENTRY.finditer(readme)) != set(bib):
-        bad.append('the README and the bibliography list other works')
+    cited = set(int(n) for n in re.findall(r'\(#ref-(\d+)\)', readme))
+    for n in sorted(cited - listed):
+        bad.append('README cites [%d], which it does not list' % n)
+    for n in sorted(listed - cited):
+        bad.append('README lists [%d], which it does not cite' % n)
 
     # the citations by number of the manual and of the pages of docs
     sources = (glob.glob(os.path.join(MANUAL, 'chapters', '*.md'))

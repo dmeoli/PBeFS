@@ -2826,11 +2826,25 @@ The clock is the timer of the `Solution`. It covers `solve()`, i.e., for an
 incremental search, the repair (with the changes reported before it applied at
 its first barrier); it does not cover the changes made in the domain, the
 generation of the instances and the start of the process. We leave both tables
-as placeholders until the campaign is run on an idle machine. The counts that
-do not depend on the machine, and that the tests check, are given in the
-sections above (e.g., the factor 8 between the expansions of LPA$^*$ and of
-A$^*$ on the gridworlds of the paper, which reports 23.71 against 307.93 on
-figure 8).
+as placeholders until the campaign is run on an idle machine. The campaign is
+that of [`tools/bench/dynamic.sh`][dynamic.sh], which
+[`dynamic_tables.py`][dynamic_tables.py] sums up; it runs
+`AStarBench --domain lpaworld` on the gridworlds of
+[`DynamicGraph.h`][DynamicGraph.h], which can also be a map of Moving AI whose
+cells `--scale` multiplies
+([`tools/bench/fetch_movingai.sh`][fetch_movingai.sh] downloads the maps) or a
+random geometric digraph (`--rgraph`), changed by `--change`, `--flips`,
+`--square` or by `--changes` changes near the path or far from it (`--where`)
+for `--episodes` episodes, with the start fixed or with a robot that walks.
+Each line of its output, one per episode, carries the counters of the
+incremental searches and the critical path, and the path of A$^*$, HDA$^*$,
+LPA$^*$, HD-LPA$^*$, D$^*$ Lite, HD-D$^*$ Lite, GAA$^*$ (`--algo gaa`) and
+of LPA$^*$ and D$^*$ Lite with the policy and the ties of HD-LPA$^*$
+(`--algo lpa-same`, `dstarlite-same`) is checked against that of A$^*$ from
+scratch. The counts that do not depend on the machine, and that the
+tests check, are given in the sections above (e.g., the factor 8 between the
+expansions of LPA$^*$ and of A$^*$ on the gridworlds of the paper, which
+reports 23.71 against 307.93 on figure 8).
 
 ## 6.11 Notes and references {#sec-6-11}
 
@@ -3044,9 +3058,11 @@ heuristic is computed once per state stored.
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [dynamic.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dynamic.sh
+[dynamic_tables.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dynamic_tables.py
 [DynamicGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DynamicGraph.h
 [Engine.h:228-234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L228-L234
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
+[fetch_movingai.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/fetch_movingai.sh
 [FocalSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h
 [FocalSearch.h:410-420]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h#L419-L429
 [GAAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GAAStar.h

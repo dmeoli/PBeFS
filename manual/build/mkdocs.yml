@@ -120,5 +120,6 @@ nav:
   - Part VI — Symbolic search:
       - 18. Symbolic search: chapters/18-symbolic.md
   - Back matter:
+      - A. Building, installing and testing: chapters/X-installation.md
       - Glossary: chapters/Y-glossary.md
       - Bibliography: chapters/Z-bibliography.md

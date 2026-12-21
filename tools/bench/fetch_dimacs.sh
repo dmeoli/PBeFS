@@ -8,7 +8,7 @@
 #   Downloads into <dir> the files .gr (distances, USA-road-d) and .co        #
 #   (coordinates) of the graphs given (NY, BAY, COL, FLA, NW, NE, CAL, LKS,   #
 #   E, W, CTR, USA; NY by default) from the site of the challenge, and        #
-#   unpacks them; AStarBench reads them with --domain road (see the README).  #
+#   unpacks them; AStarBench reads them with --domain road (see the manual).  #
 #   With --times it downloads also the files .gr of the times (USA-road-t),   #
 #   the second objective of MOABench.                                         #
 #                                                                             #

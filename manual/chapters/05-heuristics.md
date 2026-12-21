@@ -2090,7 +2090,12 @@ two tables have the same values; `PDBBench --edges` and the notebook
 search-rubik take their tables from it. `PDBBench --puzzle rubik` looks up
 the second set at the conjugate with the exact encodings and builds its table
 with `min` (whose entries are not those of a conjugate), and `--lookups 6`
-takes the six rotations in every encoding.
+takes the six rotations in every encoding. On the ten instances of Korf in
+[`data/rubik`][rubik], it counts the nodes of IDA$^*$, or of each of its
+iterations, with the corners and two sets of up to eight edges stored by any of
+the encodings above, and `--algo pida` those of the parallel IDA$^*$ with the
+units and the load balance of each iteration (`--exact 1` making them those
+of IDA$^*$).
 
 ### The additive tables of the Towers of Hanoi
 
@@ -2926,9 +2931,8 @@ each instance the median of its repetitions.
 
 --8<-- "tables/heuristics-pdb.md"
 
-The numbers of expansions do not depend on the machine. Those of the
-README of the repository (section "Pattern databases", from the same
-script) are given in the following table, summed over the 100
+The numbers of expansions do not depend on the machine. Those of a run
+of the same script are given in Table 5.2, summed over the 100
 instances: "heuristic" is the partition (and how its tables are
 encoded or compressed), "blank" its rule of the blank, "entries" the encoding
 (4 bits for `NibbleEntries`, 1 bit for `ParityBitEntries`, min for
@@ -2936,6 +2940,9 @@ encoded or compressed), "blank" its rule of the blank, "entries" the encoding
 ([§5.11](05-heuristics.md#sec-5-11)), "expanded" the nodes expanded,
 and "ratio" the expansions of the Manhattan distance over those of the
 heuristic.
+
+**Table 5.2.** The expansions of A$^*$ on the 100 instances of Korf with
+each heuristic, summed over the instances.
 
 | heuristic | blank | entries | memory | expanded | ratio |
 |---|---|---|---|---|---|
@@ -2961,10 +2968,12 @@ minimized, against the 41.56, 42.92 and 45.63 that Felner, Korf and Hanan
 [[23]](Z-bibliography.md#ref-23) report on 1000 random instances (Table 1),
 and 38.80, 39.37 and 40.90 with the blank ignored. On the 24-puzzle the
 same script solves, with IDA$^*$ and the partition 6-6-6-6, the ends of
-50 random walks of 150 moves of the blank from the goal, with at most
-$10^{10}$ expansions each. The README reports 49 of them solved, with
-optimal costs from 50 to 84, while the 50 instances used by Jinnai and
-Fukunaga [[5]](Z-bibliography.md#ref-5) are beyond such a limit. These 50
+50 random walks of 150 moves of the blank from the goal
+(`PDBBench --walk 150`, the $i$-th walk seeded by $i$), with at most
+$10^{10}$ expansions each, while the 50 instances used by Jinnai and
+Fukunaga [[5]](Z-bibliography.md#ref-5) are beyond such a limit (with the
+blank ignored, IDA$^*$ solves only one of them within $10^9$ expansions, of
+cost 82 with $6.5 \cdot 10^8$ expansions). These 50
 are those of Korf and Felner [[22]](Z-bibliography.md#ref-22), and with the
 blank minimized and the reflection IDA$^*$ (`PDBBench --puzzle 24 --heur
 6666 --blank minimized --algo ida`) generates on the problems 1, 3, 4 and 5
@@ -2973,6 +2982,28 @@ of Table 2 of [[23]](Z-bibliography.md#ref-23) (lines 7, 9, 10 and 11 of
 98 and 100) exactly the 2031102635, 21148144928, 10991471966 and 2899007625
 nodes of that table, i.e., the same heuristic, the same order of the moves and
 the same count of the generated nodes as theirs.
+
+Of the 50 random walks, 49 are solved, with optimal costs from 50 to 84 and
+$4.7 \cdot 10^{10}$ expansions in all (the median being $3.5 \cdot 10^7$),
+while the walk 36 exceeds the limit. Table 5.3 groups the 49 by their optimal
+cost, and gives for each group the number of its instances and the least, the
+mean and the largest number of nodes that IDA$^*$ expands on one of them.
+
+**Table 5.3.** IDA$^*$ with the partition 6-6-6-6 on the ends of 49 random
+walks of the 24-puzzle, by optimal cost.
+
+| optimal cost | instances | least expanded | mean expanded | most expanded |
+|---|---|---|---|---|
+| 50-60 | 3 | $3.9 \cdot 10^5$ | $7.5 \cdot 10^5$ | $1.3 \cdot 10^6$ |
+| 62-66 | 12 | $2.6 \cdot 10^5$ | $1.3 \cdot 10^7$ | $7.2 \cdot 10^7$ |
+| 68-70 | 9 | $3.3 \cdot 10^6$ | $4.0 \cdot 10^7$ | $2.2 \cdot 10^8$ |
+| 72-74 | 11 | $2.8 \cdot 10^6$ | $4.9 \cdot 10^8$ | $2.2 \cdot 10^9$ |
+| 76-78 | 9 | $2.1 \cdot 10^8$ | $2.9 \cdot 10^9$ | $9.5 \cdot 10^9$ |
+| 80-84 | 5 | $2.3 \cdot 10^8$ | $3.1 \cdot 10^9$ | $5.5 \cdot 10^9$ |
+
+Thus, the mean grows by about one order of magnitude every 6 moves of the
+optimal cost up to 78; within a group of costs, however, the expansions of two
+instances may differ by up to 3 orders of magnitude.
 
 We measure the tables of [§5.13](05-heuristics.md#sec-5-13) to
 [§5.16](05-heuristics.md#sec-5-16) by `AStarBench` on the permutation puzzles
@@ -2983,7 +3014,7 @@ with the tables. As in Table 5.1, the clock of a search does not include the
 construction of the tables, which is measured apart, by the same program with
 an empty cache.
 
-**Table 5.2.** The pattern databases of the permutation puzzles and of
+**Table 5.4.** The pattern databases of the permutation puzzles and of
 the Towers of Hanoi: for each puzzle, search and heuristic, the
 instances, the entries and the bytes of the tables, the seconds of their
 construction, and the instances solved, the nodes expanded and the
@@ -3267,6 +3298,7 @@ reversible, and the least distance of each group of the compressed tables.
 [Permutation.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Permutation.h
 [PermutationPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h
 [PermutationPDB.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L467
+[rubik]: https://github.com/dmeoli/PBeFS/tree/main/data/rubik
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h

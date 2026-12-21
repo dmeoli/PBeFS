@@ -32,8 +32,8 @@ it, taken from the headers at build time, and the engineering that
 makes the implementation fast. Each chapter ends with the benchmark of
 its searches and with exercises, each of which is checked by a test of
 the library. The manual is a companion to the
-[API reference](https://dmeoli.github.io/PBeFS/) and to the README of
-the [repository](https://github.com/dmeoli/PBeFS), and it is
+[API reference](https://dmeoli.github.io/PBeFS/) and to the
+[repository](https://github.com/dmeoli/PBeFS), and it is
 available both as a web site and as a
 [PDF](PBeFS-manual.pdf).
 
@@ -134,8 +134,10 @@ repository at <https://github.com/dmeoli/PBeFS>, and the API reference.
   [Chapter 18](chapters/18-symbolic.md#ch-18) treats the searches on sets
   of states represented by binary decision diagrams, with their heuristics,
   abstractions and parallel images.
-* **Back matter.** The [Glossary](chapters/Y-glossary.md#glossary)
-  and the [Bibliography](chapters/Z-bibliography.md#bib).
+* **Back matter.** [Appendix A](chapters/X-installation.md#app-a) on
+  building, installing and testing the library, the
+  [Glossary](chapters/Y-glossary.md#glossary) and the
+  [Bibliography](chapters/Z-bibliography.md#bib).
 
 <!-- the links to the sources, written by srclinks.py -->
 

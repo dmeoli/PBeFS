@@ -2354,6 +2354,19 @@ millions of expansions per second.
 
 --8<-- "tables/memory-bounded-classic.md"
 
+On the 15-puzzle, EPEA$^*$ stores and generates about half of the nodes
+of A$^*$. Also, the searches of this chapter have been checked against
+those of HOG2 [[165]](Z-bibliography.md#ref-165) on counts that do not
+depend on the machine (the cost of the path, the expansions, the
+generated nodes and the trials of LSS-LRTA$^*$ up to convergence), on
+instances of Korf and on random grids of 4 and 8 moves. There A$^*$ and
+LSS-LRTA$^*$ agree with HOG2 up to the breaking of the ties, and PEA$^*$
+selects no more nodes on the grids, and as many on the 15-puzzle but on
+one instance, where it selects more. Our EPEA$^*$ also runs on the grids
+of 8 moves, where the one of HOG2 stops on an assertion; however, fringe
+search, RBFS and HPA$^*$ could not be compared, since those of HOG2 do
+not build in its current tree.
+
 ## 4.16 An example {#sec-4-16}
 
 The following example, a case of the tester, solves an instance of the
@@ -2405,40 +2418,36 @@ Schaeffer [[120]](Z-bibliography.md#ref-120). Finally, the
 moves that a tree search of Rubik's cube need not try are those of Korf
 [[59]](Z-bibliography.md#ref-59).
 
-We now place the library with respect to these works, from its code.
-`IDAStar` is the algorithm of [[7]](Z-bibliography.md#ref-7) with the
-test of the bound at the generation and the parent pruning of
-[§2.9](02-best-first.md#sec-2-9), and it runs with the pattern databases
-of [Chapter 5](05-heuristics.md#ch-5) on the 24-puzzle (the README
-reports, for 50 ends of random walks of 150 moves, 49 instances solved
-within $10^{10}$ expansions each, a count that does not depend on the
-machine). `DDDAStar` uses the hash-based detection rather than the
-sorting of [[39]](Z-bibliography.md#ref-39), but it keeps all the
-closed files and does not implement the frontier search, nor a parallel
-expansion of the files as in [[156]](Z-bibliography.md#ref-156); its
-order by increasing $g$ within a layer may cost many more expansions
-than A$^*$ in the last layer. `BeamSearch` keeps the dropped nodes in
-CLOSED, which bounds its memory only by the depth, and has no beam
-stack. `RBFS` and `FringeSearch` follow the methods of
-[[116]](Z-bibliography.md#ref-116) and
-[[115]](Z-bibliography.md#ref-115), the latter with the cache of $g$ and
-the insertion of the children after their parent that make it the
-depth-first order of IDA$^*$. `PEAStar` adds to
-[[42]](Z-bibliography.md#ref-42) the skip of the known successors of
-[Lemma 4.23](#lem-4-23) and the slack of the real costs, and `EPEAStar`
-relies on an operator selection function written for each domain, which
-the sliding-tile puzzles and the grids provide. `IDAStar` takes the
-bounds of IDA$^*$-CR from a histogram of binary exponents, adds the
-doubling of the step of [§4.11](#sec-4-11) for the iterations that grow
-slowly, and completes the iteration of the first goal as a
-branch-and-bound. `RealTimeSearch` runs the trials of LRTA$^*$ and
-LSS-LRTA$^*$ on any `Domain`, with the update by the algorithm of
-Dijkstra of [[119]](Z-bibliography.md#ref-119), and `HPAStar` has one
-level of abstraction and the smoothing of
-[[120]](Z-bibliography.md#ref-120), and works on the grids only. The
-depth-first branch-and-bound of a `Domain`, the transposition tables
-and the stochastic node caching of IDA$^*$, and the symbolic search are
-not in the library.
+We now place the library with respect to these works, from its code. `IDAStar`
+is the algorithm of [[7]](Z-bibliography.md#ref-7) with the test of the bound
+at the generation and the parent pruning of [§2.9](02-best-first.md#sec-2-9),
+and it runs with the pattern databases of [Chapter 5](05-heuristics.md#ch-5) on
+the 24-puzzle (for 50 ends of random walks of 150 moves, 49 instances solved
+within $10^{10}$ expansions each, a count that does not depend on the machine,
+cf. [Table 5.3](05-heuristics.md#sec-5-18)). `DDDAStar` uses the hash-based
+detection rather than the sorting of [[39]](Z-bibliography.md#ref-39), but it
+keeps all the closed files and does not implement the frontier search, nor a
+parallel expansion of the files as in [[156]](Z-bibliography.md#ref-156); its
+order by increasing $g$ within a layer may cost many more expansions than A$^*$
+in the last layer. `BeamSearch` keeps the dropped nodes in CLOSED, which bounds
+its memory only by the depth, and has no beam stack. `RBFS` and `FringeSearch`
+follow the methods of [[116]](Z-bibliography.md#ref-116) and
+[[115]](Z-bibliography.md#ref-115), the latter with the cache of $g$ and the
+insertion of the children after their parent that make it the depth-first order
+of IDA$^*$. `PEAStar` adds to [[42]](Z-bibliography.md#ref-42) the skip of the
+known successors of [Lemma 4.23](#lem-4-23) and the slack of the real costs,
+and `EPEAStar` relies on an operator selection function written for each
+domain, which the sliding-tile puzzles and the grids provide. `IDAStar` takes
+the bounds of IDA$^*$-CR from a histogram of binary exponents, adds the
+doubling of the step of [§4.11](#sec-4-11) for the iterations that grow slowly,
+and completes the iteration of the first goal as a branch-and-bound.
+`RealTimeSearch` runs the trials of LRTA$^*$ and LSS-LRTA$^*$ on any `Domain`,
+with the update by the algorithm of Dijkstra of
+[[119]](Z-bibliography.md#ref-119), and `HPAStar` has one level of abstraction
+and the smoothing of [[120]](Z-bibliography.md#ref-120), and works on the grids
+only. The depth-first branch-and-bound of a `Domain`, the transposition tables
+and the stochastic node caching of IDA$^*$, and the symbolic search are not in
+the library.
 
 ## 4.18 Exercises {#sec-4-18}
 

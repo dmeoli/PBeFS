@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 ###############################################################################
 #                                                                             #
-#   tables.py: the Markdown tables of the README from the CSV of campaign.sh  #
+#   tables.py: the Markdown tables of the manual from the CSV of campaign.sh  #
 #                                                                             #
 #   Usage:  tables.py <out of campaign.sh>                                    #
 #                                                                             #

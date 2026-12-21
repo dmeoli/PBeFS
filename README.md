@@ -13,7 +13,7 @@
 [![JupyterLite](https://jupyterlite.rtfd.io/en/latest/_static/badge.svg)](https://dmeoli.github.io/PBeFS/lite/lab/index.html?path=search-8puzzle.ipynb)
 
 PBeFS is a C++20 library for the sequential and parallel best-first search of
-two kinds of problems. The first is the A* search [[9]](#ref-9) of an implicit
+two kinds of problems. The first is the A* search [[1]](#ref-1) of an implicit
 state-space graph, i.e., one given by an initial state, a goal test and the
 successors of a state, and the second the branch-and-bound of a tree whose
 nodes have a bound and possibly a feasible value. In fact, A* is the special
@@ -21,13 +21,13 @@ case of branch-and-bound in which the bound of a node is $f = g + h$. Thus, the
 two searches share their parallel schemes and their runtimes, and they differ
 in that a graph has duplicates, which A* detects with a closed list, while a
 tree has an incumbent. The parallel A* searches follow the classification of
-the survey of Fukunaga et al. [[1]](#ref-1) (among them HDA* [[2]](#ref-2) with
+the survey of Fukunaga et al. [[2]](#ref-2) (among them HDA* [[3]](#ref-3) with
 its work distributions, from Zobrist hashing to Abstract Zobrist hashing
-[[141]](#ref-141) and those built from a sample of the search, Safe PBNF
-[[3]](#ref-3), PA*SE [[6]](#ref-6) and its edge-based variants
-[[122]](#ref-122)), and the parallel branch-and-bound searches that of Gendron
-and Crainic [[16]](#ref-16). All of them run on C++ threads,
-[OpenMP](https://www.openmp.org/), FastFlow [[12]](#ref-12) and
+[[4]](#ref-4) and those built from a sample of the search, Safe PBNF
+[[5]](#ref-5), PA*SE [[6]](#ref-6) and its edge-based variants
+[[7]](#ref-7)), and the parallel branch-and-bound searches that of Gendron
+and Crainic [[8]](#ref-8). All of them run on C++ threads,
+[OpenMP](https://www.openmp.org/), FastFlow [[9]](#ref-9) and
 [MPI](https://www.mpi-forum.org/), through the executors and the mailboxes of
 [ADS](https://github.com/dmeoli/ADS), and hence one can compare the same
 algorithm across runtimes and the same runtime across algorithms.
@@ -35,11 +35,11 @@ algorithm across runtimes and the same runtime across algorithms.
 Around these searches, the library also has the memory-bounded and
 external-memory searches (e.g., IDA*, RBFS and the delayed duplicate detection
 on disk), the bounded-suboptimal and anytime ones, and the incremental LPA*
-[[54]](#ref-54) and D* Lite [[143]](#ref-143) with their hash-distributed
+[[10]](#ref-10) and D* Lite [[11]](#ref-11) with their hash-distributed
 parallel versions (HD-LPA* and HD-D* Lite). It also has pattern databases and
 cost partitionings, the search of SAS+ planning tasks with the classical
 admissible heuristics, the multi-objective searches, and the symbolic searches
-on the decision diagrams of Sylvan [[194]](#ref-194). A problem is a type that
+on the decision diagrams of Sylvan [[12]](#ref-12). A problem is a type that
 models a C++20 concept, and each search is a template over it; hence, a search
 pays no virtual call in its inner loop, and a problem may implement only what
 the searches it is meant for require (the compiler rejects a search that needs
@@ -110,12 +110,12 @@ optimal solution.
 
 On counts that do not depend on the machine, the searches are checked against
 the codes and the tables of the literature. On instances of the 15-puzzle of
-Korf [[7]](#ref-7) and on random grids, A* and LSS-LRTA* agree with those of
-HOG2 [[165]](#ref-165) up to the breaking of the ties. With the pattern
-databases 6-6-6-6 of Korf and Felner [[22]](#ref-22), IDA* generates on the
-problems 1, 3, 4 and 5 of Table 2 of [[23]](#ref-23) exactly the 2031102635,
+Korf [[13]](#ref-13) and on random grids, A* and LSS-LRTA* agree with those of
+[HOG2](https://github.com/MovingAILab/hog2) up to the breaking of the ties. With the pattern
+databases 6-6-6-6 of Korf and Felner [[14]](#ref-14), IDA* generates on the
+problems 1, 3, 4 and 5 of Table 2 of [[15]](#ref-15) exactly the 2031102635,
 21148144928, 10991471966 and 2899007625 nodes of that table. On the 2D
-navigation of [[122]](#ref-122), with as many workers as the code of that
+navigation of [[7]](#ref-7), with as many workers as the code of that
 paper, ePA*SE evaluates as many edges as that code (within the variation
 between two runs) or fewer.
 
@@ -125,7 +125,7 @@ change, since the three sets have the same interface (cf. section 3.12 of the
 manual). Below are the bytes per stored node, by the counter of the search and
 by the peak resident memory (RSS) of the process (g++ 13.3 with `-O3`, Boost
 1.83, AMD EPYC 9654). The instances are the 100 of Korf, random grids of 10000
-by 10000 cells, and the map `Berlin_0_512` of Moving AI [[15]](#ref-15).
+by 10000 cells, and the map `Berlin_0_512` of Moving AI [[16]](#ref-16).
 
 | problem | search | counter: default | std | Boost | RSS: default | std | Boost |
 |---|---|--:|--:|--:|--:|--:|--:|
@@ -232,36 +232,34 @@ at the University of Pisa.
 
 ## References
 
-<a id="ref-1"></a>[1] A. Fukunaga, A. Botea, Y. Jinnai and A. Kishimoto, [*A Survey of Parallel A\**](https://arxiv.org/abs/1708.05296), arXiv:1708.05296, 2017.
+<a id="ref-1"></a>[1] P. E. Hart, N. J. Nilsson and B. Raphael, [*A formal basis for the heuristic determination of minimum cost paths*](https://doi.org/10.1109/TSSC.1968.300136), IEEE Transactions on Systems Science and Cybernetics 4(2), 100-107, 1968.
 
-<a id="ref-2"></a>[2] A. Kishimoto, A. Fukunaga and A. Botea, [*Evaluation of a simple, scalable, parallel best-first search strategy*](https://doi.org/10.1016/j.artint.2012.10.007), Artificial Intelligence 195, 222-248, 2013.
+<a id="ref-2"></a>[2] A. Fukunaga, A. Botea, Y. Jinnai and A. Kishimoto, [*A Survey of Parallel A\**](https://arxiv.org/abs/1708.05296), arXiv:1708.05296, 2017.
 
-<a id="ref-3"></a>[3] E. Burns, S. Lemons, W. Ruml and R. Zhou, [*Best-first heuristic search for multicore machines*](https://doi.org/10.1613/jair.3094), Journal of Artificial Intelligence Research 39, 689-743, 2010.
+<a id="ref-3"></a>[3] A. Kishimoto, A. Fukunaga and A. Botea, [*Evaluation of a simple, scalable, parallel best-first search strategy*](https://doi.org/10.1016/j.artint.2012.10.007), Artificial Intelligence 195, 222-248, 2013.
+
+<a id="ref-4"></a>[4] Y. Jinnai and A. Fukunaga, [*Abstract Zobrist hashing: an efficient work distribution method for parallel best-first search*](https://doi.org/10.1609/aaai.v30i1.10065), Proceedings of the AAAI Conference on Artificial Intelligence 30, 717-723, 2016.
+
+<a id="ref-5"></a>[5] E. Burns, S. Lemons, W. Ruml and R. Zhou, [*Best-first heuristic search for multicore machines*](https://doi.org/10.1613/jair.3094), Journal of Artificial Intelligence Research 39, 689-743, 2010.
 
 <a id="ref-6"></a>[6] M. Phillips, M. Likhachev and S. Koenig, [*PA\*SE: Parallel A\* for slow expansions*](https://doi.org/10.1609/icaps.v24i1.13652), Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS) 24, 208-216, 2014.
 
-<a id="ref-7"></a>[7] R. E. Korf, [*Depth-first iterative-deepening: an optimal admissible tree search*](https://doi.org/10.1016/0004-3702(85)90084-0), Artificial Intelligence 27, 97-109, 1985.
+<a id="ref-7"></a>[7] S. Mukherjee and M. Likhachev, [*GePA\*SE: Generalized edge-based parallel A\* for slow evaluations*](https://doi.org/10.1609/socs.v16i1.27295), Proceedings of the International Symposium on Combinatorial Search (SoCS) 16, 153-157, 2023.
 
-<a id="ref-9"></a>[9] P. E. Hart, N. J. Nilsson and B. Raphael, [*A formal basis for the heuristic determination of minimum cost paths*](https://doi.org/10.1109/TSSC.1968.300136), IEEE Transactions on Systems Science and Cybernetics 4(2), 100-107, 1968.
+<a id="ref-8"></a>[8] B. Gendron and T. G. Crainic, [*Parallel branch-and-bound algorithms: survey and synthesis*](https://doi.org/10.1287/opre.42.6.1042), Operations Research 42(6), 1042-1066, 1994.
 
-<a id="ref-12"></a>[12] M. Aldinucci, M. Danelutto, P. Kilpatrick and M. Torquati, [*FastFlow: high-level and efficient streaming on multicore*](https://doi.org/10.1002/9781119332015.ch13), in Programming Multi-core and Many-core Computing Systems, Wiley, 261-280, 2017.
+<a id="ref-9"></a>[9] M. Aldinucci, M. Danelutto, P. Kilpatrick and M. Torquati, [*FastFlow: high-level and efficient streaming on multicore*](https://doi.org/10.1002/9781119332015.ch13), in Programming Multi-core and Many-core Computing Systems, Wiley, 261-280, 2017.
 
-<a id="ref-15"></a>[15] N. R. Sturtevant, [*Benchmarks for grid-based pathfinding*](https://doi.org/10.1109/TCIAIG.2012.2197681), IEEE Transactions on Computational Intelligence and AI in Games 4(2), 144-148, 2012.
+<a id="ref-10"></a>[10] S. Koenig, M. Likhachev and D. Furcy, [*Lifelong Planning A\**](https://doi.org/10.1016/j.artint.2003.12.001), Artificial Intelligence 155(1-2), 93-146, 2004.
 
-<a id="ref-16"></a>[16] B. Gendron and T. G. Crainic, [*Parallel branch-and-bound algorithms: survey and synthesis*](https://doi.org/10.1287/opre.42.6.1042), Operations Research 42(6), 1042-1066, 1994.
+<a id="ref-11"></a>[11] S. Koenig and M. Likhachev, [*D\* Lite*](https://aaai.org/papers/00476-aaai02-072-d-lite/), Proceedings of the AAAI Conference on Artificial Intelligence (AAAI) 18, 476-483, 2002; and [*Fast replanning for navigation in unknown terrain*](https://doi.org/10.1109/TRO.2004.838026), IEEE Transactions on Robotics 21(3), 354-363, 2005.
 
-<a id="ref-22"></a>[22] R. E. Korf and A. Felner, [*Disjoint pattern database heuristics*](https://doi.org/10.1016/S0004-3702(01)00092-3), Artificial Intelligence 134(1-2), 9-22, 2002.
+<a id="ref-12"></a>[12] T. van Dijk and J. van de Pol, [*Sylvan: multi-core framework for decision diagrams*](https://doi.org/10.1007/s10009-016-0433-2), International Journal on Software Tools for Technology Transfer 19(6), 675-696, 2017.
 
-<a id="ref-23"></a>[23] A. Felner, R. E. Korf and S. Hanan, [*Additive pattern database heuristics*](https://doi.org/10.1613/jair.1480), Journal of Artificial Intelligence Research 22, 279-318, 2004.
+<a id="ref-13"></a>[13] R. E. Korf, [*Depth-first iterative-deepening: an optimal admissible tree search*](https://doi.org/10.1016/0004-3702(85)90084-0), Artificial Intelligence 27, 97-109, 1985.
 
-<a id="ref-54"></a>[54] S. Koenig, M. Likhachev and D. Furcy, [*Lifelong Planning A\**](https://doi.org/10.1016/j.artint.2003.12.001), Artificial Intelligence 155(1-2), 93-146, 2004.
+<a id="ref-14"></a>[14] R. E. Korf and A. Felner, [*Disjoint pattern database heuristics*](https://doi.org/10.1016/S0004-3702(01)00092-3), Artificial Intelligence 134(1-2), 9-22, 2002.
 
-<a id="ref-122"></a>[122] S. Mukherjee and M. Likhachev, [*GePA\*SE: Generalized edge-based parallel A\* for slow evaluations*](https://doi.org/10.1609/socs.v16i1.27295), Proceedings of the International Symposium on Combinatorial Search (SoCS) 16, 153-157, 2023.
+<a id="ref-15"></a>[15] A. Felner, R. E. Korf and S. Hanan, [*Additive pattern database heuristics*](https://doi.org/10.1613/jair.1480), Journal of Artificial Intelligence Research 22, 279-318, 2004.
 
-<a id="ref-141"></a>[141] Y. Jinnai and A. Fukunaga, [*Abstract Zobrist hashing: an efficient work distribution method for parallel best-first search*](https://doi.org/10.1609/aaai.v30i1.10065), Proceedings of the AAAI Conference on Artificial Intelligence 30, 717-723, 2016.
-
-<a id="ref-143"></a>[143] S. Koenig and M. Likhachev, [*D\* Lite*](https://aaai.org/papers/00476-aaai02-072-d-lite/), Proceedings of the AAAI Conference on Artificial Intelligence (AAAI) 18, 476-483, 2002; and [*Fast replanning for navigation in unknown terrain*](https://doi.org/10.1109/TRO.2004.838026), IEEE Transactions on Robotics 21(3), 354-363, 2005.
-
-<a id="ref-165"></a>[165] N. R. Sturtevant, [*HOG2: Hierarchical Open Graph*](https://github.com/MovingAILab/hog2), software, Moving AI Lab, University of Denver.
-
-<a id="ref-194"></a>[194] T. van Dijk and J. van de Pol, [*Sylvan: multi-core framework for decision diagrams*](https://doi.org/10.1007/s10009-016-0433-2), International Journal on Software Tools for Technology Transfer 19(6), 675-696, 2017.
+<a id="ref-16"></a>[16] N. R. Sturtevant, [*Benchmarks for grid-based pathfinding*](https://doi.org/10.1109/TCIAIG.2012.2197681), IEEE Transactions on Computational Intelligence and AI in Games 4(2), 144-148, 2012.

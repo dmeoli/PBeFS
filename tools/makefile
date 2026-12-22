@@ -133,16 +133,44 @@ $(DIR)/BranchAndBoundCounts: $(DIR)/BranchAndBoundCounts.cpp $(PBeFSH) \
                              $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
 
-$(DIR)/PDBBench: $(DIR)/PDBBench.cpp $(PBeFSH) $(PBeFSOBJ)
-	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
-	$(SW)
+# PDBBench and TraceSearch likewise, with PDBBenchPart.cpp and
+# TraceSearchPart.cpp compiled once for each Domain of PDBBenchDomains.h and
+# of TraceSearchDomains.h, the objects PDBBenchPart-<Domain>.o and
+# TraceSearchPart-<Domain>.o
+PDBBENCHH = $(DIR)/PDBBench.h $(DIR)/PDBBenchDomains.h $(DIR)/BenchSearch.h
+PDBBENCHN := $(shell seq $$(grep -c ^PBEFS_PDB_DOMAIN \
+             $(DIR)/PDBBenchDomains.h))
+PDBBENCHOBJ = $(DIR)/PDBBench.o $(PDBBENCHN:%=$(DIR)/PDBBenchPart-%.o)
+TRACESEARCHH = $(DIR)/TraceSearch.h $(DIR)/TraceSearchDomains.h
+TRACESEARCHN := $(shell seq $$(grep -c ^PBEFS_TRACE_DOMAIN \
+                $(DIR)/TraceSearchDomains.h))
+TRACESEARCHOBJ = $(DIR)/TraceSearch.o \
+                 $(TRACESEARCHN:%=$(DIR)/TraceSearchPart-%.o)
+
+$(DIR)/PDBBench.o: $(DIR)/PDBBench.cpp $(PDBBENCHH) $(PBeFSH)
+	$(CC) -c -o $@ $< $(PBeFSINC) $(PBeFSDEF) $(BENCHDEF) $(SW)
+
+$(DIR)/PDBBenchPart-%.o: $(DIR)/PDBBenchPart.cpp $(PDBBENCHH) $(PBeFSH)
+	$(CC) -c -o $@ $< -DPBEFS_PDB_DOMAIN_INDEX=$* $(PBeFSINC) $(PBeFSDEF) \
+	$(BENCHDEF) $(SW)
+
+$(DIR)/PDBBench: $(PDBBENCHOBJ) $(PBeFSOBJ)
+	$(CC) -o $@ $(PDBBENCHOBJ) $(PBeFSOBJ) $(PBeFSLIB) $(SW)
 
 $(DIR)/MOABench: $(DIR)/MOABench.cpp $(PBeFSH) $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
 	$(SW)
 
-$(DIR)/TraceSearch: $(DIR)/TraceSearch.cpp $(PBeFSH) $(PBeFSOBJ)
-	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
+$(DIR)/TraceSearch.o: $(DIR)/TraceSearch.cpp $(TRACESEARCHH) $(PBeFSH)
+	$(CC) -c -o $@ $< $(PBeFSINC) $(PBeFSDEF) $(SW)
+
+$(DIR)/TraceSearchPart-%.o: $(DIR)/TraceSearchPart.cpp $(TRACESEARCHH) \
+                            $(PBeFSH)
+	$(CC) -c -o $@ $< -DPBEFS_TRACE_DOMAIN_INDEX=$* $(PBeFSINC) \
+	$(PBeFSDEF) $(SW)
+
+$(DIR)/TraceSearch: $(TRACESEARCHOBJ) $(PBeFSOBJ)
+	$(CC) -o $@ $(TRACESEARCHOBJ) $(PBeFSOBJ) $(PBeFSLIB) $(SW)
 
 # distclean target- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 

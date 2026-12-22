@@ -37,18 +37,45 @@ foreach (i RANGE 1 ${benchDomainCount})
         list(APPEND PBEFS_ASTARBENCH_SOURCES ${unit})
     endforeach ()
 endforeach ()
+
+# TraceSearch and PDBBench likewise: TraceSearchPart.cpp and PDBBenchPart.cpp
+# compiled once for each Domain of TraceSearchDomains.h and of
+# PDBBenchDomains.h, so that no unit compiles the searches on more than one
+# Domain type
+foreach (tool TraceSearch PDBBench)
+    string(TOUPPER ${tool} TOOL)
+    if (tool STREQUAL "TraceSearch")
+        set(prefix PBEFS_TRACE)
+    else ()
+        set(prefix PBEFS_PDB)
+    endif ()
+    file(STRINGS ${tool}Domains.h toolDomains REGEX "^${prefix}_DOMAIN")
+    list(LENGTH toolDomains toolDomainCount)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            ${tool}Domains.h)
+    set(PBEFS_${TOOL}_SOURCES ${tool}.cpp)
+    foreach (i RANGE 1 ${toolDomainCount})
+        set(unit ${CMAKE_CURRENT_BINARY_DIR}/${tool}Part-${i}.cpp)
+        file(CONFIGURE OUTPUT ${unit} @ONLY CONTENT
+                "#define ${prefix}_DOMAIN_INDEX ${i}
+#include \"${CMAKE_CURRENT_SOURCE_DIR}/${tool}Part.cpp\"
+")
+        list(APPEND PBEFS_${TOOL}_SOURCES ${unit})
+    endforeach ()
+endforeach ()
+
 add_executable(AStarBench ${PBEFS_ASTARBENCH_SOURCES})
 target_link_libraries(AStarBench PRIVATE ${modNamespace}::${modName})
 add_executable(BranchAndBoundBench BranchAndBoundBench.cpp)
 target_link_libraries(BranchAndBoundBench PRIVATE ${modNamespace}::${modName})
-add_executable(PDBBench PDBBench.cpp)
+add_executable(PDBBench ${PBEFS_PDBBENCH_SOURCES})
 target_link_libraries(PDBBench PRIVATE ${modNamespace}::${modName})
 add_executable(MOABench MOABench.cpp)
 target_link_libraries(MOABench PRIVATE ${modNamespace}::${modName})
 add_executable(BranchAndBoundCounts BranchAndBoundCounts.cpp)
 target_link_libraries(BranchAndBoundCounts PRIVATE
         ${modNamespace}::${modName})
-add_executable(TraceSearch TraceSearch.cpp)
+add_executable(TraceSearch ${PBEFS_TRACESEARCH_SOURCES})
 target_link_libraries(TraceSearch PRIVATE ${modNamespace}::${modName})
 foreach (bench AStarBench BranchAndBoundBench PDBBench MOABench
         BranchAndBoundCounts TraceSearch)

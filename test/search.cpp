@@ -18,6 +18,8 @@
 
 #include "test.h"
 
+#include "PBeFS/Factory.h"
+
 #include "PBeFS/astar/DomainModel.h"
 
 #include "PBeFS/astar/MissionariesCannibals.h"
@@ -142,6 +144,38 @@ void test_flatten( const std::string & data )
          ( a.stats.evaluated == b.stats.evaluated ) ,
          "B&B inlined, knapsack " + std::to_string( seed ) );
   }
+ }
+
+/*--------------------------------------------------------------------------*/
+// the searches by name of a list given by the caller [see searches]: only
+// its names, with the counters of the class
+
+void test_factory_list( const std::string & )
+{
+ using L = searches< IDAStarEntry , SPAStarEntry >;
+ const auto names = search_names< EightPuzzle , L >();
+ check( ( names.size() == 2 ) && ( names[ 0 ] == "ida" ) &&
+        ( names[ 1 ] == "spa" ) , "search_names of a list" );
+ check( search_names< EightPuzzle >().size() ==
+        std::tuple_size_v< domain_searches > ,
+        "search_names of all the searches by default" );
+
+ const EightPuzzle e( EightPuzzle::parse( "7 2 4 5 0 6 8 3 1" ) );
+ const auto a = run_by_name< EightPuzzle , ADS::ThreadPool , L >( e , "IDA" );
+ const auto b = IDAStar< EightPuzzle >( e ).solve();
+ check( a.solved() && ( a.cost == b.cost ) &&
+        ( a.stats.expanded == b.stats.expanded ) ,
+        "run_by_name of a list gives the counters of the class" );
+ const auto c = run_by_name< EightPuzzle , ADS::ThreadPool , L >( e , "spa" ,
+                 ParamSource::pairs{ { "threads" , "2" } } );
+ check( c.solved() && ( c.cost == b.cost ) , "run_by_name of a list, SPA*" );
+
+ std::string what;
+ try { ( void ) run_by_name< EightPuzzle , ADS::ThreadPool , L >( e ,
+                                                                 "astar" ); }
+ catch( const std::invalid_argument & x ) { what = x.what(); }
+ check( what.find( "not among ida, spa" ) != std::string::npos ,
+        "a name out of the list is unknown, and the list is given" );
  }
 
 /*--------------------------------------------------------------------------*/

@@ -129,7 +129,7 @@ using namespace PBeFS_di_unipi_it;
 /*--------------------------------- TYPES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
 // a sliding-tile puzzle with h1, the number of the tiles out of their goal
-// cell (the same as in tools/TraceSearch.cpp)
+// cell (the same as in tools/TraceSearch.h)
 
 template< class P >
 class MisplacedTiles {

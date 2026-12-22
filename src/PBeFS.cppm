@@ -55,11 +55,23 @@ export namespace PBeFS_di_unipi_it
 {
 
 // Factory.h
+using PBeFS_di_unipi_it::AStarEntry;
+using PBeFS_di_unipi_it::BreadthFirstEntry;
+using PBeFS_di_unipi_it::FringeEntry;
+using PBeFS_di_unipi_it::HDAStarEntry;
+using PBeFS_di_unipi_it::IDAStarEntry;
+using PBeFS_di_unipi_it::MQAStarEntry;
+using PBeFS_di_unipi_it::RBFSEntry;
+using PBeFS_di_unipi_it::SPAStarEntry;
+using PBeFS_di_unipi_it::SafePBNFEntry;
 using PBeFS_di_unipi_it::SearchChoice;
+using PBeFS_di_unipi_it::TDSEntry;
+using PBeFS_di_unipi_it::domain_searches;
 using PBeFS_di_unipi_it::read_search_map;
 using PBeFS_di_unipi_it::run_by_name;
 using PBeFS_di_unipi_it::search_by_name;
 using PBeFS_di_unipi_it::search_names;
+using PBeFS_di_unipi_it::searches;
 
 // astar/AStar.h
 using PBeFS_di_unipi_it::AStar;

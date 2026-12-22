@@ -269,6 +269,11 @@ reports 0 defects.
    would cost the caption in the PDF); `build/figcaption.js` shows the
    alt text as the caption on the site, Pandoc in the PDF.
 4. Commit `NAME.tex`, `NAME.pdf` and `NAME.svg`.
+5. Draw it in black (or dark colors) on a transparent page, as for paper,
+   and leave the page of the `.svg` transparent: on the dark theme of the
+   site `extra.css` puts every `figure img` on a white rounded card, so
+   the same `.svg` reads on both themes and the `.pdf` is untouched. Do
+   not recolor a figure for the dark theme, nor add `currentColor`.
 
 ---
 

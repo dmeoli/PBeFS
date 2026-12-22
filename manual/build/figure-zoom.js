@@ -28,40 +28,65 @@
   document.head.appendChild(css);
 
   var bar = null, label = null;
-  /* scale: of the transform; base: the one that fits the screen */
-  var img = null, scale = 1, base = 1, tx = 0, ty = 0;
+  /* scale: of the transform; base: the one that fits the screen; (tx, ty):
+     the shift of the transform, (ax, ay) the one on the screen now */
+  var img = null, scale = 1, base = 1, tx = 0, ty = 0, ax = 0, ay = 0;
 
   function current() {
     return document.querySelector(
       ".glightbox-container .gslide.current .gslide-image img");
   }
 
+  /* the scale of the actual size, one pixel of the figure on one of the
+     screen */
+  function natural() {
+    return img.naturalWidth && img.offsetWidth ?
+      img.naturalWidth / img.offsetWidth : base;
+  }
+
+  /* a figure larger than the screen covers it, edge to edge, and one
+     smaller stays in the centre */
+  function clamp() {
+    var r = img.getBoundingClientRect();
+    var ox = r.left + r.width / 2 - ax, oy = r.top + r.height / 2 - ay;
+    var w = img.offsetWidth * scale, h = img.offsetHeight * scale;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (w <= vw) tx = vw / 2 - ox;
+    else tx = Math.min(w / 2 - ox, Math.max(vw - w / 2 - ox, tx));
+    if (h <= vh) ty = vh / 2 - oy;
+    else ty = Math.min(h / 2 - oy, Math.max(vh - h / 2 - oy, ty));
+  }
+
   function apply() {
     if (!img) return;
+    clamp();
+    ax = tx;
+    ay = ty;
     img.style.transform =
       "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
     img.style.cursor = scale > base * 1.001 ? "grab" : "";
     if (label && img.naturalWidth)
       label.textContent = Math.round(
-        scale * img.offsetWidth / img.naturalWidth * 100) + "%";
+        scale / natural() * 100) + "%";
   }
 
   /* zoom to s, keeping the point (cx, cy) of the screen where it is */
   function zoomTo(s, cx, cy) {
     if (!img) return;
-    s = Math.min(base * MAX, Math.max(base * MIN, s));
+    var a = natural();
+    s = Math.min(Math.max(base, a) * MAX,
+                 Math.max(Math.min(base, a) * MIN, s));
     var r = img.getBoundingClientRect();
     if (cx === undefined) {
       cx = r.left + r.width / 2;
       cy = r.top + r.height / 2;
     }
     /* centre of the untransformed image */
-    var ox = r.left + r.width / 2 - tx, oy = r.top + r.height / 2 - ty;
+    var ox = r.left + r.width / 2 - ax, oy = r.top + r.height / 2 - ay;
     var k = s / scale;
     tx = cx - ox - (cx - ox - tx) * k;
     ty = cy - oy - (cy - oy - ty) * k;
     scale = s;
-    if (scale <= base) { tx = 0; ty = 0; }
     apply();
   }
 
@@ -70,14 +95,12 @@
     base = Math.min(0.94 * window.innerWidth / img.offsetWidth,
                     0.82 * window.innerHeight / img.offsetHeight);
     scale = base;
-    tx = 0;
-    ty = 0;
     apply();
   }
 
   function actual() {
     if (!img || !img.offsetWidth) return;
-    zoomTo(img.naturalWidth / img.offsetWidth);
+    zoomTo(natural());
   }
 
   function button(text, title, act) {
@@ -116,6 +139,8 @@
     if (now !== img) {
       if (img) img.style.transform = "";
       img = now;
+      ax = 0;
+      ay = 0;
       if (img && !img.complete) img.addEventListener("load", fit);
       fit();
     }

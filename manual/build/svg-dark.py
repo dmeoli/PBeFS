@@ -19,8 +19,9 @@ import sys
 # lightness (OKLab) given to white and to black; a coloured tone is mapped
 # by the power GAMMA, which lifts the middle tones, a grey one (chroma under
 # C_GREY) by an S-curve that K sets in the middle at a quarter of the range,
-# which keeps grey text apart from the grey fill under it, and the tones in
-# between by a blend of the two
+# which keeps grey text apart from the grey fill under it, never below the
+# straight line, so that light tints stay apart from the page, and the tones
+# in between by a blend of the two
 L_WHITE = 0.27
 L_BLACK = 0.93
 GAMMA = 0.75
@@ -68,6 +69,7 @@ def dark(r, g, b):
     t = min(max(1.0 - L, 0.0), 1.0)
     f_col = t ** GAMMA
     f_grey = 0.0 if t <= 0.0 else 1.0 / (1.0 + ((1.0 - t) / t * K) ** A)
+    f_grey = max(f_grey, t)
     w = min(C / C_GREY, 1.0)
     L2 = L_WHITE + (L_BLACK - L_WHITE) * (w * f_col + (1.0 - w) * f_grey)
     # the largest chroma, up to the original one, that stays in sRGB

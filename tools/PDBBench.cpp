@@ -34,8 +34,7 @@
  *     --reflect  0 | 1                                     (1)
  *     --cache    <directory of the tables>                 (none)
  *     --build    <workers of the construction, 0 all>     (0)
- *     --algo     astar, ida, pida, hda, or spa, mqa and safepbnf of
- *                Factory.h;
+ *     --algo     a search of Factory.h (astar, ida, hda, ...), or pida;
  *                astar | astar-layers | ddd | pema | sddd in the mode
  *                layers                                    (astar)
  *     --threads  <workers of the parallel searches, pida, pema and

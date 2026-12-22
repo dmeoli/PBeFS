@@ -1428,10 +1428,9 @@ help. Finally, `read_search_map( file )` reads a file of lines `model search
 [parameters]`, i.e., the search and the file of parameters chosen for each
 kind of model (a `SearchChoice` per model), so that a program that solves models of several kinds takes
 both choices from a file rather than from its code. The tools use the same names:
-`TraceSearch` takes by `--algo` all the searches of the list (and the
-schemes, for the knapsack), `PDBBench` those of `searches< SPAStarEntry ,
-MQAStarEntry , SafePBNFEntry >` besides the ones it writes out, and in
-`AStarBench` and `BranchAndBoundBench` the flags of the options are aliases of their parameters (e.g., `--flush` of
+`TraceSearch` and `PDBBench` take by `--algo` the searches of the list (and
+the schemes, for the knapsack), and in `AStarBench` and `BranchAndBoundBench`
+the flags of the options are aliases of their parameters (e.g., `--flush` of
 `flush_period`), read after the file of `--params`, so that a run is described
 by a file of parameters and the flags that differ from it.
 

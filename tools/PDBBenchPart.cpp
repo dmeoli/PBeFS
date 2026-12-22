@@ -21,15 +21,6 @@
 #include "PDBBench.h"
 
 /*--------------------------------------------------------------------------*/
-/*--------------------------------- TYPES ----------------------------------*/
-/*--------------------------------------------------------------------------*/
-// the searches of Factory.h that --algo names besides astar, ida, pida and
-// hda, which solve() writes out: the parallel searches that the campaigns
-// of AStarBench time on the puzzles [see searches]
-
-using pdb_searches = searches< SPAStarEntry , MQAStarEntry , SafePBNFEntry >;
-
-/*--------------------------------------------------------------------------*/
 /*------------------------------- FUNCTIONS --------------------------------*/
 /*--------------------------------------------------------------------------*/
 // solves d by --algo, --repeat times
@@ -111,8 +102,7 @@ void solve( int id , const D & d )
      }
     }
    else  // the others by name [see Factory.h]
-    print( id , run_by_name< D , ADS::ThreadPool , pdb_searches >( d ,
-                                                   opt[ "algo" ] , ps ) );
+    print( id , run_by_name( d , opt[ "algo" ] , ps ) );
   }
  }
 

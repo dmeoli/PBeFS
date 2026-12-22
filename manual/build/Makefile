@@ -47,21 +47,12 @@ generated:
 
 # Each TikZ source NAME.tex (a standalone document that inputs the shared
 # styles of pbefs-tikz.tex) gives NAME.pdf for the PDF and NAME.svg for the
-# web; a figure shipped only as a .pdf gets its .svg as well. Each .svg
-# gets a white background, which pdftocairo leaves transparent, so that its
-# text and lines, drawn for paper, stay readable on a dark page (the dark
-# theme of the site, an image viewer, GitHub in dark mode).
-SVGBG := python3 -c 'import sys; p = sys.argv[1]; s = open(p).read(); \
-  b = "<rect width=\"100%\" height=\"100%\" fill=\"\#ffffff\"/>"; \
-  i = s.index(">", s.index("<svg")) + 1; \
-  b in s or open(p, "w").write(s[:i] + "\n" + b + s[i:])'
-
+# web; a figure shipped only as a .pdf gets its .svg as well.
 figures: $(FIGTEX:.tex=.svg)
 	@for pdf in $(FIGDIR)/*.pdf; do \
 	  [ -e "$$pdf" ] || continue; \
 	  svg="$${pdf%.pdf}.svg"; \
-	  if [ ! -f "$$svg" ]; then pdftocairo -svg "$$pdf" "$$svg" \
-	    && $(SVGBG) "$$svg"; fi; \
+	  if [ ! -f "$$svg" ]; then pdftocairo -svg "$$pdf" "$$svg"; fi; \
 	done
 
 $(FIGDIR)/%.pdf: $(FIGDIR)/%.tex $(FIGDIR)/tikz-pbefs.tex
@@ -71,7 +62,6 @@ $(FIGDIR)/%.pdf: $(FIGDIR)/%.tex $(FIGDIR)/tikz-pbefs.tex
 
 $(FIGDIR)/%.svg: $(FIGDIR)/%.pdf
 	pdftocairo -svg $< $@
-	$(SVGBG) $@
 
 clean:
 	rm -rf ../../manual-site ../generated

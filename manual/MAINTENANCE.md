@@ -135,7 +135,7 @@ manual/
     include.lua  figure-ext.lua  crossref-link.lua  break-code.lua
     figcaption.js  code-break.js  text-size.js  extra.css  lamalunga.sty
     snarf.py  tables.py  bibcheck.py  bibcheck-verified.tsv  coverage.py
-    refcheck.py  srclinks.py  hooks.py  svg-dark.py
+    refcheck.py  srclinks.py  hooks.py  svg-dark.py  figure-zoom.js
   generated/            # written by snarf.py and tables.py (not committed)
   results/              # the CSV of the benchmarks, when measured
 ```
@@ -273,12 +273,12 @@ reports 0 defects.
 5. Figures are drawn dark on a transparent page; the build derives the
    dark-theme variant with `build/svg-dark.py` (never recolour by hand,
    no `currentColor`), and the site shows the variant of the theme; a
-   click opens the figure enlarged (glightbox). The variant
-   `NAME-dark.svg` is written by `make dark`, on which `make html` and
-   `make serve` depend, and is not committed; `build/hooks.py` writes
-   each image twice, as `NAME.svg#only-light` and as
-   `NAME-dark.svg#only-dark`, and `build/figcaption.js` puts both in one
-   `<figure>` under one caption.
+   click opens the figure enlarged (glightbox), with a zoom menu
+   (`build/figure-zoom.js`). The variant `NAME-dark.svg` is written by
+   `make dark`, on which `make html` and `make serve` depend, and is not
+   committed; `build/hooks.py` writes each image twice, as
+   `NAME.svg#only-light` and as `NAME-dark.svg#only-dark`, and
+   `build/figcaption.js` puts both in one `<figure>` under one caption.
 
 ---
 

@@ -4,11 +4,14 @@
 // is wrapped in a <figure> with that text as its <figcaption>, whose
 // mathematics KaTeX renders. The image is that of the light scheme,
 // followed by the one of the dark scheme [see hooks.py], each in the link
-// of the lightbox: both go in the figure.
+// of the lightbox: both go in the figure, which takes the id, so that a
+// link #fig-N-M reaches it on both schemes.
 document$.subscribe(() => {
   document.querySelectorAll('img[id^="fig-"]').forEach((img) => {
     if (img.closest('figure')) return;
     const figure = document.createElement('figure');
+    figure.id = img.id;
+    img.removeAttribute('id');
     const caption = document.createElement('figcaption');
     caption.textContent = img.getAttribute('alt') || '';
     const box = img.closest('a.glightbox') || img;
@@ -29,4 +32,8 @@ document$.subscribe(() => {
       throwOnError: false
     });
   });
+  // the page was opened at a figure, whose id was on a hidden image
+  const target = location.hash && document.getElementById(
+    decodeURIComponent(location.hash.slice(1)));
+  if (target && target.tagName === 'FIGURE') target.scrollIntoView();
 });

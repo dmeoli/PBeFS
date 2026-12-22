@@ -21,6 +21,10 @@
 #    Windows the makefiles build without it, which checks that its absence    #
 #    leaves out the symbolic searches and their tests.                        #
 #                                                                             #
+#    A push or pull request that changes only the manual, the documentation   #
+#    site, the markdown files or CITATION.cff runs nothing, since no job      #
+#    builds from them; the night still runs on such a commit.                 #
+#                                                                             #
 #    A night whose commit has already passed this workflow on main runs no    #
 #    job but the check of it, since the cron fires also when main has not     #
 #    moved.                                                                   #
@@ -45,7 +49,9 @@ name: CI
 
 on:
   push:
+    paths-ignore: [ 'manual/**', 'docs/**', '**.md', 'CITATION.cff' ]
   pull_request:
+    paths-ignore: [ 'manual/**', 'docs/**', '**.md', 'CITATION.cff' ]
   schedule:
     - cron: '30 2 * * *'
 

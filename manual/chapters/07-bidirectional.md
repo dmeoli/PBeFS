@@ -806,7 +806,8 @@ cover.
 clusters of $g_F = a$ (rows) and the backward ones of $g_B = b$ (columns)
 carry their sizes, and each cell the bound $a + b + \varepsilon$ of the
 pairs of its two clusters, with $\varepsilon = 1$; with $\mathrm{LB} = 5$
-the cells within it (darker) are the edges of DGMX, a staircase since
+the cells within it (of value at most 5) are the edges of DGMX, a
+staircase since
 $N(a_i)$ is a prefix that shrinks as $i$ grows. Of the covers $K_0, \dots,
 K_4$ of Lemma 7.12, of weights 16, 18, 13, 14 and 20, the least is $K_2 =
 \{a_0, a_1, b_0, b_1, b_2\}$; both $a_0$ and $b_0$ lie in it, and DVCBS

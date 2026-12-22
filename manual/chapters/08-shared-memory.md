@@ -1248,7 +1248,8 @@ and more states independent.
 ![Figure 8.12. The independence (8.4) on a line of states, with
 $h(t, s) = |x_t - x_s|$ and $g$ on the vertical axis. The state $t$,
 being expanded, casts a cone of slope $\pm 1$ for $\varepsilon_p = 1$
-(solid, shaded above) and $\pm 2$ for $\varepsilon_p = 2$ (dashed); a
+(solid, with the region above it in rust) and $\pm 2$ for
+$\varepsilon_p = 2$ (dashed); a
 state above the cone of $t$ may still get a smaller $g$ through $t$
 and is not safe. $s_3$ depends on $t$ for both values, $s_1$ only for
 $\varepsilon_p = 1$, and $s_2$ is independent of

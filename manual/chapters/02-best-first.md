@@ -79,8 +79,8 @@ priority $f(u)$ and tests whether it is a goal; if it is not, the search
 *expands* it, i.e., it generates its successors by the domain (which are then
 *generated*) and puts them in OPEN. Thus, a state is at any time in one of
 three conditions: not generated yet, generated and waiting in OPEN, or expanded
-and in CLOSED (the faint, light and darker states of the figures of this
-chapter).
+and in CLOSED (the figures of this chapter tell the three apart by the fill of
+the state, and list the expanded ones under CLOSED).
 
 In its simplest form, a search of this kind does not look at what it has
 already seen, and it puts each successor in OPEN as a new node, even if its
@@ -604,8 +604,8 @@ are never popped.
 
 ![Figure 2.2. Algorithm 2.2 on a graph of five states, steps (1) to (3),
 the initial state $s_0$ being labeled $s$:
-the node being expanded is violet, the closed ones darker, those not
-generated yet faint; $g/h$ is written next to each state, in rust where
+the node being expanded is violet, the closed ones are listed under
+CLOSED, and $g/h$ is written next to each state generated, in rust where
 it changes. The entries $(f, g, u)$ of OPEN are in the order of the
 queue, the new ones in rust, the stale ones struck out.
 ](../figures/best-first-trace-a.svg){#fig-2-2}
@@ -936,7 +936,7 @@ expanded cells
 by $f^* = g^* + h$, with $h$ the Manhattan distance ($C^* = 12$): both
 runs of A$^*$ expand the 18 cells with $f^* < C^*$ and none with $f^* >
 C^*$, but (b) expands 8 of the 31 cells with $f^* = C^*$, and (c) all of
-them; the path returned is drawn as a dark line.
+them; the path returned is the line from $s_0$ to $t$.
 ](../figures/best-first-layers.svg){#fig-2-6}
 
 ## 2.7 Reopening with an inconsistent heuristic {#sec-2-7}

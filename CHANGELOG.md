@@ -1954,8 +1954,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type of a program compiled with PBEFS_FLATTEN_SEARCH defined, as the
   benchmarks AStarBench, BranchAndBoundBench, PDBBench and MOABench are
   with the new option PBEFS_FLATTEN_SEARCH of CMake (OFF by default; make
-  FLATTEN=1 for the makefile of tools; the campaigns of tools/bench/sota
-  turn it on): the counters are unchanged, the instructions of the
+  FLATTEN=1 for the makefile of tools; fetch.sh of tools/bench/sota turns
+  it on unless FLATTEN=0, as in the dry run of the CI, whose runner has
+  too little memory for it): the counters are unchanged, the instructions of the
   benchmarks so compiled are those of before, and those of a search
   without flatten are 19 to 48% more on the 15-puzzle, the grids and the
   knapsack. The case flatten of the tester; section 2.3 of the manual

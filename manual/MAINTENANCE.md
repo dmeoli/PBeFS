@@ -128,13 +128,14 @@ manual/
   chapters/             # 01-introduction.md … 18-symbolic.md,
                         # Y-glossary.md, Z-bibliography.md
   figures/              # NAME.tex (TikZ) + NAME.pdf (LaTeX) + NAME.svg (web)
+                        # + NAME-dark.svg (by make dark, not committed)
     tikz-pbefs.tex      # the shared styles and palette of every figure
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml  katex-init.js
     include.lua  figure-ext.lua  crossref-link.lua  break-code.lua
     figcaption.js  code-break.js  text-size.js  extra.css  lamalunga.sty
     snarf.py  tables.py  bibcheck.py  bibcheck-verified.tsv  coverage.py
-    refcheck.py  srclinks.py  hooks.py
+    refcheck.py  srclinks.py  hooks.py  svg-dark.py
   generated/            # written by snarf.py and tables.py (not committed)
   results/              # the CSV of the benchmarks, when measured
 ```
@@ -269,11 +270,15 @@ reports 0 defects.
    would cost the caption in the PDF); `build/figcaption.js` shows the
    alt text as the caption on the site, Pandoc in the PDF.
 4. Commit `NAME.tex`, `NAME.pdf` and `NAME.svg`.
-5. Draw it in black (or dark colors) on a transparent page, as for paper,
-   and leave the page of the `.svg` transparent: on the dark theme of the
-   site `extra.css` puts every `figure img` on a white rounded card, so
-   the same `.svg` reads on both themes and the `.pdf` is untouched. Do
-   not recolor a figure for the dark theme, nor add `currentColor`.
+5. Figures are drawn dark on a transparent page; the build derives the
+   dark-theme variant with `build/svg-dark.py` (never recolour by hand,
+   no `currentColor`), and the site shows the variant of the theme; a
+   click opens the figure enlarged (glightbox). The variant
+   `NAME-dark.svg` is written by `make dark`, on which `make html` and
+   `make serve` depend, and is not committed; `build/hooks.py` writes
+   each image twice, as `NAME.svg#only-light` and as
+   `NAME-dark.svg#only-dark`, and `build/figcaption.js` puts both in one
+   `<figure>` under one caption.
 
 ---
 

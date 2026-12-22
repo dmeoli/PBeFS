@@ -145,15 +145,6 @@ html { font-size: 125%; }
   --md-accent-fg-color: #b388d9;
 }
 
-/* the figures are drawn in black on a transparent page, as in the PDF: on
-   the dark theme each one sits on a white card, so that its text, its
-   lines and its colors read as on paper (also any figure added later) */
-[data-md-color-scheme="slate"] .md-typeset figure img {
-  background-color: #ffffff;
-  padding: 0.5rem;
-  border-radius: 0.3rem;
-}
-
 /* the two magnifiers of text-size.js in the header, the one at the end of
    its range dimmed */
 .md-header__button.text-size { margin: 0.2rem 0.1rem; }

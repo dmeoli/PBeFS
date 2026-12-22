@@ -61,6 +61,16 @@ theme:
         name: Switch to light mode
   font: false
 
+# the search of the theme, and each figure opened enlarged by a click, in the
+# variant of the current scheme [see hooks.py]
+plugins:
+  - search
+  - glightbox:
+      auto_themed: true
+      zoomable: true
+      draggable: false
+      skip_classes: [no-zoom]
+
 hooks:
   - hooks.py
 

@@ -9,7 +9,9 @@
 #   pattern databases, MOABench, that of the multi-objective searches,        #
 #   BranchAndBoundCounts, the counts of the B&B against a textbook search,    #
 #   and TraceSearch, the trace of a search; AStarBench runs the symbolic      #
-#   searches too if Sylvan is there                                           #
+#   searches too if Sylvan is there; with make FLATTEN=1 the four benchmarks  #
+#   are compiled with every call of the loops of their searches inlined       #
+#   [see flattens_search_v of SearchModel.h]                                  #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -27,6 +29,10 @@ COMMON_SW = -std=c++20 -Wall -Wextra
 SW_DEBUG = -g3 -O0 $(COMMON_SW)
 # production switches
 SW_RELEASE = -O3 $(COMMON_SW) -DNDEBUG
+
+# the loops of the searches of the benchmarks with every call inlined, with
+# make FLATTEN=1
+BENCHDEF = $(if $(FLATTEN),-DPBEFS_FLATTEN_SEARCH)
 
 # compilers
 CC = g++
@@ -87,23 +93,23 @@ ASTARBENCHPARTDEF = -DPBEFS_BENCH_DOMAIN_INDEX=$(word 1,$(subst -, ,$*)) \
                     -DPBEFS_BENCH_PART=$(word 2,$(subst -, ,$*))
 
 $(DIR)/AStarBench.o: $(DIR)/AStarBench.cpp $(ASTARBENCHH) $(PBeFSH)
-	$(CC) -c -o $@ $< $(PBeFSINC) $(PBeFSDEF) $(PBeFSSYLDEF) $(SW)
+	$(CC) -c -o $@ $< $(PBeFSINC) $(PBeFSDEF) $(PBeFSSYLDEF) $(BENCHDEF) $(SW)
 
 $(ASTARBENCHPARTOBJ): $(DIR)/AStarBenchPart-%.o: $(DIR)/AStarBenchPart.cpp \
                       $(ASTARBENCHH) $(PBeFSH)
 	$(CC) -c -o $@ $< $(ASTARBENCHPARTDEF) $(PBeFSINC) $(PBeFSDEF) \
-	$(PBeFSSYLDEF) $(SW)
+	$(PBeFSSYLDEF) $(BENCHDEF) $(SW)
 
 $(DIR)/AStarBench-mpi.o: $(DIR)/AStarBench.cpp $(ASTARBENCHH) $(PBeFSH) \
                          $(PBeFSMPIH)
 	$(MPICC) -c -o $@ $< $(PBeFSINC) $(PBeFSMPIDEF) -DPBEFS_BENCH_MPI \
-	-pthread $(SW)
+	-pthread $(BENCHDEF) $(SW)
 
 $(ASTARBENCHMPIPARTOBJ): $(DIR)/AStarBenchMPIPart-%.o: \
                          $(DIR)/AStarBenchPart.cpp $(ASTARBENCHH) \
                          $(PBeFSH) $(PBeFSMPIH)
 	$(MPICC) -c -o $@ $< $(ASTARBENCHPARTDEF) $(PBeFSINC) $(PBeFSMPIDEF) \
-	-DPBEFS_BENCH_MPI -pthread $(SW)
+	-DPBEFS_BENCH_MPI -pthread $(BENCHDEF) $(SW)
 
 $(DIR)/AStarBench: $(ASTARBENCHOBJ) $(PBeFSOBJ) $(PBeFSSYMOBJ)
 	$(CC) -o $@ $(ASTARBENCHOBJ) $(PBeFSOBJ) $(PBeFSSYMOBJ) $(PBeFSSYMLIB) \
@@ -115,22 +121,25 @@ $(DIR)/AStarBenchMPI: $(ASTARBENCHMPIOBJ) $(PBeFSOBJ)
 
 $(DIR)/BranchAndBoundBench: $(DIR)/BranchAndBoundBench.cpp $(PBeFSH) \
                             $(PBeFSOBJ)
-	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
+	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
+	$(SW)
 
 $(DIR)/BranchAndBoundBenchMPI: $(DIR)/BranchAndBoundBench.cpp $(PBeFSH) \
                                $(PBeFSMPIH) $(PBeFSOBJ)
 	$(MPICC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSMPIDEF) -DPBEFS_BENCH_MPI \
-	-pthread $(PBeFSADSLIB) $(SW)
+	-pthread $(PBeFSADSLIB) $(BENCHDEF) $(SW)
 
 $(DIR)/BranchAndBoundCounts: $(DIR)/BranchAndBoundCounts.cpp $(PBeFSH) \
                              $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
 
 $(DIR)/PDBBench: $(DIR)/PDBBench.cpp $(PBeFSH) $(PBeFSOBJ)
-	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
+	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
+	$(SW)
 
 $(DIR)/MOABench: $(DIR)/MOABench.cpp $(PBeFSH) $(PBeFSOBJ)
-	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)
+	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
+	$(SW)
 
 $(DIR)/TraceSearch: $(DIR)/TraceSearch.cpp $(PBeFSH) $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(SW)

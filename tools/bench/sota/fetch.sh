@@ -19,8 +19,9 @@
 #   release 5.3.0 in <work>/jemalloc. The log is <work>/build.log, and        #
 #   <work>/bin/VERSIONS lists the commits, the compilers and the flags. The   #
 #   name pbefs builds PBeFS from this source tree (AStarBench, AStarBenchMPI, #
-#   PDBBench and BranchAndBoundBench) with the same flags, installs its       #
-#   package for drivers/korf24pdb and writes with it the tables of the        #
+#   PDBBench and BranchAndBoundBench) with the same flags, and with           #
+#   PBEFS_FLATTEN_SEARCH as the timed runs want unless FLATTEN is 0, installs #
+#   its package for drivers/korf24pdb and writes with it the tables of the    #
 #   24-puzzle of hda in <work>/pdb/korf24, with the blank ignored, which      #
 #   drivers/pdbcheck24 checks through the heuristic of hda; the names dao-map #
 #   and dao-scen fetch the maps of Moving AI; dimacs-clique fetches the       #
@@ -69,6 +70,7 @@ CC=${CC:-gcc}
 MPICXX=${MPICXX:-mpicxx}
 FLAGS=${FLAGS:--O3 -march=native -DNDEBUG}
 JOBS=${JOBS:-4}
+FLATTEN=${FLATTEN:-1}
 BUILD_MEM=${BUILD_MEM:-8000000}
 BUILD_TIME=${BUILD_TIME:-30m}
 BIN=$WORK/bin
@@ -348,7 +350,8 @@ build_pbefs() {
   capped cmake -S "$src" -B "$b" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_COMPILER="$CXX" -DPBEFS_CXX_OPTIONS="$opts" \
     -DPBEFS_BUILD_TESTS=OFF -DPBEFS_BUILD_EXAMPLES=OFF \
-    -DPBEFS_WITH_SYLVAN=OFF
+    -DPBEFS_WITH_SYLVAN=OFF -DPBEFS_FLATTEN_SEARCH=$([ "$FLATTEN" = 0 ] &&
+                                                     echo OFF || echo ON)
   local t=AStarBench
   cmake --build "$b" --target help > "$b/targets.txt"
   grep -q AStarBenchMPI "$b/targets.txt" &&

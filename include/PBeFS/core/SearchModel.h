@@ -13,7 +13,8 @@
  * (its open nodes, its closed ones, its incumbent, its counters) lives in
  * the search, and a model is a view of the user type holding a reference to
  * it [see DomainModel and ProblemModel]. The cost of each member is said
- * with it.
+ * with it, and flattens_search_v tells whether the loop of a search inlines
+ * every call of its step.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -101,6 +102,37 @@ concept ObservableModel = SearchModel< M > && requires( M & m ) {
  typename M::modifications;
  m.subject();
  };
+
+/*--------------------------------------------------------------------------*/
+/*------------------------------- TRAITS -----------------------------------*/
+/*--------------------------------------------------------------------------*/
+/// false unless the user type T (a Domain or a BranchAndBound problem)
+/// declares static constexpr bool flatten_search = true: the loop of a
+/// search on T is then compiled with every call of its step inlined, the
+/// code of T included [see BestFirstEngine::run()], and otherwise with the
+/// choices of the compiler. A type whose code is small (a puzzle, a
+/// knapsack) runs faster inlined, since the step then executes fewer
+/// instructions, but each instantiation of the loop then costs the
+/// compiler much more memory and time, the more so the larger the code of
+/// T (an LP solved at each node, a heuristic of many abstractions): hence
+/// the choice is the type's, and the default is false. A type that wraps a
+/// Domain D has the value of D. Defining PBEFS_FLATTEN_SEARCH (as the
+/// benchmarks of tools/ do with the option PBEFS_FLATTEN_SEARCH of CMake,
+/// or with make FLATTEN=1) makes true the default of a whole program
+
+#ifdef PBEFS_FLATTEN_SEARCH
+template< class T >
+inline constexpr bool flattens_search_v = true;
+#else
+template< class T >
+inline constexpr bool flattens_search_v = false;
+#endif
+
+/// \cond
+template< class T >
+ requires requires { { T::flatten_search } -> std::convertible_to< bool >; }
+inline constexpr bool flattens_search_v< T > = bool( T::flatten_search );
+/// \endcond
 
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS ModelEventsOf -------------------------*/

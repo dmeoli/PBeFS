@@ -1945,6 +1945,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the loop of BestFirstEngine::run() inlines every call of its step only
+  for a Domain or a BranchAndBound problem that declares static constexpr
+  bool flatten_search = true (flattens_search_v of SearchModel.h, flatten
+  of DomainModel and ProblemModel), the domains that wrap another
+  (ReverseDomain, BlindDomain, SlowDomain, SlowEdgeDomain, PDBDomain and
+  RelativePDBDomain) having the value of the one they wrap, and for every
+  type of a program compiled with PBEFS_FLATTEN_SEARCH defined, as the
+  benchmarks AStarBench, BranchAndBoundBench, PDBBench and MOABench are
+  with the new option PBEFS_FLATTEN_SEARCH of CMake (OFF by default; make
+  FLATTEN=1 for the makefile of tools; fetch.sh of tools/bench/sota turns
+  it on unless FLATTEN=0, as in the dry run of the CI, whose runner has
+  too little memory for it): the counters are unchanged, the
+  instructions of the benchmarks so compiled are those of before, and
+  those of a search without flatten are 19 to 48% more on the 15-puzzle,
+  the grids and the knapsack. The case flatten of the tester; section 2.3 of the manual
+
 - The README is short: what the library does, the animations of the
   notebooks, the checks against the codes and the tables of the literature
   with the memory per node of the three sets of data structures, how to
@@ -2597,6 +2613,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the mask of the Arena of ADS instead of a division
 
 ### Fixed
+
+- the loop of BestFirstEngine::run() was compiled with every call of its
+  step inlined (the attribute flatten), the code of the model included,
+  once per instantiation of the loop, so that a model whose code is large
+  (a branch-and-bound that solves an LP at each node, an A* with a
+  heuristic of many abstractions, instantiated for each scheme and each
+  type of state) exhausted the memory of the compiler, as did the tests,
+  the tools and the sanitizers of the CI, which instantiate the loop for
+  many domains; the loop is now compiled with the choices of the compiler
+  unless the model asks for flatten [see Changed]. BBBatch::apply() visits
+  the events by one operator() per event instead of a generic lambda with
+  a branch per event
 
 - the build with MSVC 14.44 (Visual Studio 2022): PBEFS_ADS_COMMIT pins
   the head of the main of ADS, whose headers that version compiles

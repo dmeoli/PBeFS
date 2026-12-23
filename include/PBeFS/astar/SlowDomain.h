@@ -64,6 +64,9 @@ class SlowDomain {
  using state_type = state_t< D >;                  ///< the state type
  using cost_type = cost_t< D >;                    ///< the cost type
 
+ /// the code of D inlined in the searches, as D says [see flattens_search_v]
+ static constexpr bool flatten_search = flattens_search_v< D >;
+
  /// constructor, taking the Domain (which must outlive this) and the work
 
  SlowDomain( const D & d , unsigned long work ) : f_d( d ) , f_work( work ) {}
@@ -203,6 +206,9 @@ class SlowEdgeDomain {
 
  using state_type = state_t< D >;                  ///< the state type
  using cost_type = cost_t< D >;                    ///< the cost type
+
+ /// the code of D inlined in the searches, as D says [see flattens_search_v]
+ static constexpr bool flatten_search = flattens_search_v< D >;
 
  /// constructor, taking the Domain (which must outlive this) and the work
 

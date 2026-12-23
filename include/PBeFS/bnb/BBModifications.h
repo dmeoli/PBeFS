@@ -535,85 +535,9 @@ class BBBatch {
  /// applies the events to the leaf l (in the minimization)
 
  Effect apply( Leaf & l ) const {
-  using Tr = BBValueTraits< Value >;
-  const Value inf = Tr::infinity();
   Effect f;
   for( const auto & e : events() )
-   std::visit( [ & ]( const auto & x ) {
-    using E = std::decay_t< decltype( x ) >;
-    if constexpr( std::is_same_v< E , BBNodesUpdated< Node > > ) {
-     if( x.update )
-      x.update( l.node );
-     }
-    else
-     if constexpr( std::is_same_v< E , BBIncumbentInvalidated > ||
-                   std::is_same_v< E , BBIncumbentRevalued< Value > > )
-      return;
-     else
-      if constexpr( std::is_same_v< E , ADS::mod::Rebuilt > ) {
-       drop( l , f );                    // everything forgotten
-       if( l.kind == BBLeafKind::infeasible ) {
-        l.kind = BBLeafKind::open;
-        f.reopened = true;
-        }
-       l.bound = - inf;
-       f.lost = true;
-       }
-     else {
-      if( x.affects && ! x.affects( l.node ) )
-       return;
-      const bool infeasible = l.kind == BBLeafKind::infeasible;
-      if constexpr( std::is_same_v< E , BBRegionRestricted< Node ,
-                                                            Value > > )
-       drop( l , f );
-      else
-       if constexpr( std::is_same_v< E , BBRegionEnlarged< Node ,
-                                                           Value > > ) {
-        std::optional< Value > b;
-        if( x.bound && ( ! infeasible ) && Tr::finite( l.bound ) )
-         b = x.bound( l.node , detail::bb_signed< P >( l.bound ) );
-        if( infeasible ) {
-         l.kind = BBLeafKind::open;
-         f.reopened = true;
-         }
-        if( b )
-         l.bound = detail::bb_signed< P >( Value( *b ) );
-        else {
-         l.bound = - inf;
-         f.lost = true;
-         }
-        }
-       else
-        if constexpr( std::is_same_v< E , BBObjectiveChanged< Node ,
-                                                              Value > > ) {
-         drop( l , f );
-         if( infeasible || ( l.bound == - inf ) )
-          return;
-         std::optional< Value > c;
-         if( x.shift )
-          c = x.shift;
-         else if( x.correction )
-          c = x.correction( l.node );
-         if( c && Tr::finite( l.bound ) ) {
-          l.bound = l.bound + detail::bb_signed< P >( Value( *c ) );
-          f.corrected = true;
-          }
-         else {
-          l.bound = - inf;
-          f.lost = true;
-          }
-         }
-        else {                              // BoundsInvalidated
-         drop( l , f );
-         if( infeasible ) {
-          l.kind = BBLeafKind::open;
-          f.reopened = true;
-          }
-         l.bound = - inf;
-         f.lost = true;
-         }
-      }
-    } , e );
+   std::visit( LeafApplier{ l , f } , e );
   return( f );
   }
 
@@ -648,6 +572,100 @@ class BBBatch {
    f.dropped = true;
    }
   }
+
+ // what an event does to a leaf (in the minimization) [see apply()]: one
+ // operator() per event, rather than a generic lambda with a branch per
+ // event, so that each one is compiled once per problem
+ struct LeafApplier {
+  Leaf & l;                         // the leaf
+  Effect & f;                       // what the events did to it
+
+  using Tr = BBValueTraits< Value >;
+
+  void operator()( const BBNodesUpdated< Node > & x ) const {
+   if( x.update )
+    x.update( l.node );
+   }
+
+  void operator()( const BBIncumbentInvalidated & ) const {}
+
+  void operator()( const BBIncumbentRevalued< Value > & ) const {}
+
+  void operator()( const ADS::mod::Rebuilt & ) const {
+   drop( l , f );                   // everything forgotten
+   reopen();
+   lose();
+   }
+
+  void operator()( const BBRegionRestricted< Node , Value > & x ) const {
+   if( concerns( x ) )
+    drop( l , f );
+   }
+
+  void operator()( const BBRegionEnlarged< Node , Value > & x ) const {
+   if( ! concerns( x ) )
+    return;
+   const bool infeasible = l.kind == BBLeafKind::infeasible;
+   std::optional< Value > b;
+   if( x.bound && ( ! infeasible ) && Tr::finite( l.bound ) )
+    b = x.bound( l.node , detail::bb_signed< P >( l.bound ) );
+   reopen();
+   if( b )
+    l.bound = detail::bb_signed< P >( Value( *b ) );
+   else
+    lose();
+   }
+
+  void operator()( const BBObjectiveChanged< Node , Value > & x ) const {
+   if( ! concerns( x ) )
+    return;
+   drop( l , f );
+   if( ( l.kind == BBLeafKind::infeasible ) ||
+       ( l.bound == - Tr::infinity() ) )
+    return;
+   std::optional< Value > c;
+   if( x.shift )
+    c = x.shift;
+   else if( x.correction )
+    c = x.correction( l.node );
+   if( c && Tr::finite( l.bound ) ) {
+    l.bound = l.bound + detail::bb_signed< P >( Value( *c ) );
+    f.corrected = true;
+    }
+   else
+    lose();
+   }
+
+  void operator()( const BBBoundsInvalidated< Node , Value > & x ) const {
+   if( ! concerns( x ) )
+    return;
+   drop( l , f );
+   reopen();
+   lose();
+   }
+
+  // true if the event x concerns the leaf
+  template< class E >
+  bool concerns( const E & x ) const {
+   return( ( ! x.affects ) || x.affects( l.node ) );
+   }
+
+  // an infeasible leaf is open again
+  void reopen( void ) const {
+   if( l.kind == BBLeafKind::infeasible ) {
+    l.kind = BBLeafKind::open;
+    f.reopened = true;
+    }
+   }
+
+  // the bound of the leaf is unknown
+  void lose( void ) const {
+   l.bound = - Tr::infinity();
+   f.lost = true;
+   }
+  };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 
  // adds e to the batch
  void push( Modification && e ) {

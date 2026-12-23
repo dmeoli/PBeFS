@@ -64,6 +64,9 @@ struct DomainModel : ModelEventsOf< D > {
 
  static constexpr Sense sense = Sense::minimize;          ///< the sense
 
+ /// whether the loop of the search inlines the code of D
+ static constexpr bool flatten = flattens_search_v< domain_type >;
+
  D & d;                                                   ///< the Domain
 
  /// the evaluator of every worker: the Domain itself

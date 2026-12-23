@@ -55,6 +55,8 @@
 
 #include "PBeFS/core/ModelEvents.h"
 
+#include "PBeFS/core/SearchModel.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/

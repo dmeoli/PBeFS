@@ -279,6 +279,8 @@ reports 0 defects.
    committed; `build/hooks.py` writes each image twice, as
    `NAME.svg#only-light` and as `NAME-dark.svg#only-dark`, and
    `build/figcaption.js` puts both in one `<figure>` under one caption.
+   A figure and its caption name an element by its hue, its pattern or its
+   legend entry, never by its lightness, which the dark variant reverses.
 
 ---
 

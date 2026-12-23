@@ -1065,7 +1065,6 @@ using PBeFS_di_unipi_it::tell_edge;
 // core/Params.h
 using PBeFS_di_unipi_it::Param;
 using PBeFS_di_unipi_it::ParamSource;
-using PBeFS_di_unipi_it::enum_names;
 using PBeFS_di_unipi_it::for_each_param;
 using PBeFS_di_unipi_it::normalize_name;
 using PBeFS_di_unipi_it::param;
@@ -1088,6 +1087,7 @@ using PBeFS_di_unipi_it::Outcome;
 using PBeFS_di_unipi_it::Status;
 using PBeFS_di_unipi_it::proved;
 using PBeFS_di_unipi_it::resumable;
+using PBeFS_di_unipi_it::status_name;
 
 // core/SearchModel.h
 using PBeFS_di_unipi_it::GraphModel;
@@ -1095,6 +1095,7 @@ using PBeFS_di_unipi_it::ModelEventsOf;
 using PBeFS_di_unipi_it::ObservableModel;
 using PBeFS_di_unipi_it::SearchModel;
 using PBeFS_di_unipi_it::TreeModel;
+using PBeFS_di_unipi_it::flattens_search_v;
 
 // core/SearchObserver.h
 using PBeFS_di_unipi_it::NestedObserver;

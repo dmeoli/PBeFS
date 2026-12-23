@@ -5,3 +5,4 @@ myst-parser>=2.0
 sphinx-copybutton>=0.5
 mkdocs-material>=9.5
 pymdown-extensions>=10.7
+mkdocs-glightbox>=0.4

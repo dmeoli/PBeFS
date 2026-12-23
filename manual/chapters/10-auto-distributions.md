@@ -630,9 +630,10 @@ $7/8$), and (iii) on KZHDA$^*$. [Figure 10.1](#fig-10-1) shows the estimate on
 a small sample.
 
 ![Figure 10.1. The estimate of a distribution among $p = 2$ workers on a
-sample of 8 expanded states (the dark discs, the two colors being the two
-owners), stopped at the goal $h$, and of the 4 states generated but not
-expanded (the light discs). Of the 12 edges, the 4 in the rust color join
+sample of 8 expanded states (the labeled discs, violet for one owner and
+rust for the other), stopped at the goal $h$, and of the 4 states generated
+but not expanded (the discs without a label, as in the legend). Of the
+12 edges, the 4 in the rust color join
 two owners, so that $\mathrm{co} = 1/3$; one worker owns 5 expanded
 states against 3, so that $\mathrm{lb} = 5/4$, $\mathrm{so} = 1/4$ and,
 with $c = 1$, $\mathrm{eff} = 1 / ((4/3)(5/4)) = 3/5$. The states
@@ -765,8 +766,8 @@ any projection. [Figure 10.2](#fig-10-2) shows the key matrices of Z, of
 AZ and of a kernel table ([§10.8](#sec-10-8)) on six features.
 
 ![Figure 10.2. The key matrix $H$ of three tables on six features, with a
-key of 4 bits instead of 32 (a column is the high bits of an entry, a dark
-cell a bit 1). Left: Zobrist hashing, $V = \{0\}$. Middle: Abstract Zobrist
+key of 4 bits instead of 32 (a column is the high bits of an entry, a cell
+holds one bit). Left: Zobrist hashing, $V = \{0\}$. Middle: Abstract Zobrist
 hashing with $A(x_1) = A(x_2)$, $A(x_3) = A(x_4)$ and $x_5$ ignored, whose
 equal columns are framed together and whose column $x_5$ is 0, so that $V
 = \mathrm{span}(e_1 + e_2, e_3 + e_4, e_5)$. Right: the kernel table of $V

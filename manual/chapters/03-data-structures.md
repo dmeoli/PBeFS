@@ -432,9 +432,10 @@ entries at a time. Note that the sets `std` and `boost`, which have no bucket
 queue, use the heap for all the cost types.
 
 ![Figure 3.3. The two-level bucket queue: a layer per value of $f$,
-and in each layer a LIFO list per value of $g$ (the light places are
-empty lists). (a) The push of $(5, 4, x)$ puts $x$ on top of the list of
-$f = 5$ and $g = 4$. (b) The pop returns the entry of the least $f$,
+and in each layer a LIFO list per value of $g$ (the places without an
+entry are empty lists). (a) The push of $(5, 4, x)$ puts $x$ on top of
+the list of $f = 5$ and $g = 4$. (b) The pop returns the entry of the
+least $f$,
 then of the largest $g$, then the last pushed, i.e., $x$; the next pops
 return $c$, $b$, $a$ and then $y$, the top of the layer
 6.](../figures/data-structures-buckets.svg){#fig-3-3}

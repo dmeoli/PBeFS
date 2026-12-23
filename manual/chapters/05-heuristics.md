@@ -244,7 +244,7 @@ under two rules of the blank (`BlankRule`,
 ![Figure 5.3. The moves of the abstraction of
 $\pi = \{1, 2, 3\}$. (a) With the blank ignored, a tile of $\pi$ moves
 to any adjacent cell free of the other tiles of $\pi$. (b) With the
-blank minimized, the blank (top left) reaches its region (shaded) at no
+blank minimized, the blank (top left) reaches its region (rust) at no
 cost, and a tile of $\pi$ moves only into a cell of that region; the
 moves in rust would need the blank in the other region, which it cannot
 reach without moving a tile of
@@ -359,7 +359,8 @@ theorem).
 
 ![Figure 5.4. The rank of the placement $p = (4, 0, 7)$ of three
 tiles on 9 cells: each row is the board before the tile $i$ is placed,
-with the cells of the tiles before it shaded; the digit $d_i$ is the
+with $p_i$ in violet and the cells of the tiles before it marked; the
+digit $d_i$ is the
 number of the free cells below $p_i$, and the rank is accumulated in
 the mixed radix $(9, 8, 7)$, giving
 $(4 \cdot 8 + 0) \cdot 7 + 5 = 229$.](../figures/heuristics-rank.svg){#fig-5-4}
@@ -818,7 +819,7 @@ arrays $T$ and $\sigma$ once, in $O(n)$ time, and line 4 of
 Algorithm 5.4 builds the cells of $\phi(s)$ from them: the tile
 $\sigma(t)$ of $\phi(s)$ is in the cell $T(q_t)$.
 
-![Figure 5.7. The reflection about the main diagonal (the shaded cells)
+![Figure 5.7. The reflection about the main diagonal (top left to bottom right)
 on the 15-puzzle with the goal of Korf (right): the state $s$
 (left), two moves from the goal, has the tiles 1 and 5 out of place;
 its reflection $\phi(s)$ (middle) holds $\sigma(1) = 4$ in the cell
@@ -1586,8 +1587,8 @@ n - j)$ the position exchanged with $n - 1 - j$ at the step $j$. For $k
 
 ![Figure 5.10. UNRANK of Algorithm 5.9 for $r = 37$, $n = 5$ and $k = 3$:
 each row is the array $\pi$ before the step $j$, with the two places
-that the step exchanges in violet and the places already read in the
-darker tint; the digits $e_0 = 2$, $e_1 = 3$ and $e_2 = 1$ give $a = (2,
+that the step exchanges in violet and the places already read at the
+right end; the digits $e_0 = 2$, $e_1 = 3$ and $e_2 = 1$ give $a = (2,
 3, 1)$, and RANK of $(2, 3, 1)$ gives back $2 + 3 \cdot 5 + 1 \cdot 5
 \cdot 4 = 37$.](../figures/heuristics-myrvold.svg){#fig-5-10}
 

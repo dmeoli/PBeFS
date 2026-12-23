@@ -330,9 +330,9 @@ the meantime.
 (left), worker 0 takes $u$, the first node of its OPEN list; after
 (right), $u$ is closed, its successor $v_1$, which worker 0 owns, is in
 its OPEN list, and $v_2$ and $v_3$ wait in the outboxes of the workers
-1 and 2 (the color of a state is its owner, and the entries added by the
-step are in the darker rust
-color).](../figures/hash-distributed-step.svg){#fig-9-1}
+1 and 2 (the color of a state is its owner, as in the legend, except for
+the entries added by the step, those of $v_1$, $u$, $v_2$ and $v_3$, which
+are in rust).](../figures/hash-distributed-step.svg){#fig-9-1}
 
 We draw an expansion in [Figure 9.1](#fig-9-1). The code runs the loop of a
 worker as follows, with the operations SEND, FLUSH, POLL, QUIESCENT and STOP of
@@ -514,7 +514,7 @@ $\square$
 
 ![Figure 9.3. The three places of the node $u_3$ of an optimal path
 in [Lemma 9.3](#lem-9-3), when its predecessors are closed with their
-optimal $g$ (darker tint) and $z > C^*$: (a) in the OPEN list of its
+optimal $g$ and $z > C^*$: (a) in the OPEN list of its
 owner, (b) being expanded, (c) in a message of the worker that expanded
 $u_2$ to the owner of
 $u_3$.](../figures/hash-distributed-invariant.svg){#fig-9-3}

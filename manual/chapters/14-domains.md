@@ -958,7 +958,7 @@ $h(t, s) = |D_t \setminus D_s|$: each cell of $D_t \setminus D_s$ needs a
 
 ![Figure 14.10. The state space of the vacuum world of two cells of
 the book: each state is the row with the robot (R) and the dirt (dots),
-the edges are the actions, and the goals (dark violet) are the clean rows. The
+the edges are the actions, and the goals are the clean rows ($h = 0$). The
 path returned by A$^*$ (violet) is Suck, Right,
 Suck.](../figures/domains-vacuum.svg){#fig-14-10}
 

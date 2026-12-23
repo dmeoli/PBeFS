@@ -98,7 +98,8 @@ conditions hold for the domains of the library, and we check neither of them; a
 11.9).
 
 ![Figure 11.1. An abstraction of a $6 \times 6$ grid of states into
-nine nblocks of $2 \times 2$ states (left, the shaded squares) and the
+nine nblocks of $2 \times 2$ states (left, the squares around each group of
+four states) and the
 abstract graph of the nine nblocks (right). The edge of the state space
 from the
 state in the primary color to the state in the accent color crosses
@@ -278,9 +279,9 @@ $|I(b)| \le d^2$ for an abstract graph of largest degree $d$. Yet, the
 interference scope is usually a tiny part of the abstract graph, e.g.,
 24 nblocks out of the 62 500 of the benchmark of section 11.8.
 
-![Figure 11.2. The scopes of an nblock $b$ (dark) in the middle of a
+![Figure 11.2. The scopes of an nblock $b$ (labeled) in the middle of a
 grid of nblocks, with 4 moves (left) and with 8 moves (right): the other
-nblocks of the duplicate detection scope $S(b)$ (light violet), which
+nblocks of the duplicate detection scope $S(b)$ (violet), which
 belong to the interference scope $I(b)$ as well, and the rest of $I(b)$
 (accent color). While $b$ is in use, none of the colored nblocks can
 be acquired.](../figures/safepbnf-scopes.svg){#fig-11-2}

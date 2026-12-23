@@ -69,7 +69,7 @@ met (a *duplicate*) may do the same work many (possibly exponentially
 many) times.
 
 ![Figure 1.1. A small state-space graph: the initial state $s_0$, two
-goals $t$ and $t'$ (dark violet), the cost of each edge on it and the
+goals $t$ and $t'$, the cost of each edge on it and the
 estimate $h$ of the cost to the nearest goal above or below each state.
 The path of least cost, $s_0, a, b, c, t$ (violet), costs
 $2 + 1 + 2 + 3 = 8$, while the goal $t'$ is reached at best at cost

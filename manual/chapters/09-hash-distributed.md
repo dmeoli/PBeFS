@@ -171,22 +171,22 @@ Each distribution requires of the `Domain` the least that it uses, through a
 refinement of the concept `Domain` of [Chapter 1](01-introduction.md#ch-1) (all
 in [`Domain.h`][Domain.h]).
 
-* `FeatureDomain` ([`Domain.h:323`][Domain.h:323]): a state is a set of
+* `FeatureDomain` ([`Domain.h:325`][Domain.h:325]): a state is a set of
   propositions, the *features*, taken from a universe of `num_features()` of
   them, and `for_each_feature( s , f )` calls `f( i )` for each feature $i$
   that holds in $s$. Zobrist hashing needs it.
-* `IncrementalFeatureDomain` ([`Domain.h:339`][Domain.h:339]): moreover,
+* `IncrementalFeatureDomain` ([`Domain.h:341`][Domain.h:341]): moreover,
   `for_each_feature_change( s , t , f )` calls `f( i )` for each feature
   that holds in exactly one of $s$ and of its successor $t$, i.e., for
   the features of the symmetric difference of the two sets.
-* `AbstractFeatureDomain` ([`Domain.h:351`][Domain.h:351]): moreover, a
+* `AbstractFeatureDomain` ([`Domain.h:353`][Domain.h:353]): moreover, a
   projection `abstract_feature( i )` of the features onto
   `num_abstract_features()` abstract features, which is the projection
   $A$ of Abstract Zobrist hashing.
-* `AbstractStateDomain` ([`Domain.h:397`][Domain.h:397]): a map
+* `AbstractStateDomain` ([`Domain.h:399`][Domain.h:399]): a map
   `abstract_state( s )` of the states to the integers, i.e., a state
   abstraction.
-* `PerfectHashDomain` ([`Domain.h:561`][Domain.h:558]): an injective map
+* `PerfectHashDomain` ([`Domain.h:563`][Domain.h:560]): an injective map
   `perfect_hash( s )` of the states to the integers.
 
 On the sliding-tile puzzles ([`SlidingTile.h:418-503`][SlidingTile.h:418-503])
@@ -330,9 +330,9 @@ the meantime.
 (left), worker 0 takes $u$, the first node of its OPEN list; after
 (right), $u$ is closed, its successor $v_1$, which worker 0 owns, is in
 its OPEN list, and $v_2$ and $v_3$ wait in the outboxes of the workers
-1 and 2 (the color of a state is its owner, and the entries added by the
-step are in the darker rust
-color).](../figures/hash-distributed-step.svg){#fig-9-1}
+1 and 2 (the color of a state is its owner, as in the legend, except for
+the entries added by the step, those of $v_1$, $u$, $v_2$ and $v_3$, which
+are in rust).](../figures/hash-distributed-step.svg){#fig-9-1}
 
 We draw an expansion in [Figure 9.1](#fig-9-1). The code runs the loop of a
 worker as follows, with the operations SEND, FLUSH, POLL, QUIESCENT and STOP of
@@ -514,7 +514,7 @@ $\square$
 
 ![Figure 9.3. The three places of the node $u_3$ of an optimal path
 in [Lemma 9.3](#lem-9-3), when its predecessors are closed with their
-optimal $g$ (darker tint) and $z > C^*$: (a) in the OPEN list of its
+optimal $g$ and $z > C^*$: (a) in the OPEN list of its
 owner, (b) being expanded, (c) in a message of the worker that expanded
 $u_2$ to the owner of
 $u_3$.](../figures/hash-distributed-invariant.svg){#fig-9-3}
@@ -1170,7 +1170,7 @@ its key and its owner are computed and updated by the procedures of Algorithm
 projection written out as a `FeatureAbstraction`
 ([`Distribution.h:274`][Distribution.h:274]), i.e., the vector of the abstract
 feature of each feature (or
-`no_abstract_feature`, [`Domain.h:467`][Domain.h:464], for a feature that the
+`no_abstract_feature`, [`Domain.h:469`][Domain.h:466], for a feature that the
 projection ignores) and the number of the abstract features. Its
 `table( seed )` holds $R'[A(x)]$ at each feature $x$, with $R'$ drawn from the
 seed, and 0 at the ignored ones, while `of()` builds it from a vector and
@@ -1196,7 +1196,7 @@ construction.
 ### The hyperplanes of a levelled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
-for a `LevelDomain`, [`Domain.h:549`][Domain.h:546]) is the hyperplane work
+for a `LevelDomain`, [`Domain.h:551`][Domain.h:548]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
 $p$, the planes of consecutive levels of a levelled graph (e.g., the total
@@ -1826,13 +1826,13 @@ hand-made projection.
 [Distribution.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L631
 [Distribution.h:660]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L660
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:323]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L323
-[Domain.h:339]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L339
-[Domain.h:351]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L351
-[Domain.h:397]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L397
-[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L467
-[Domain.h:546]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L549
-[Domain.h:558]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L561
+[Domain.h:325]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L325
+[Domain.h:341]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L341
+[Domain.h:353]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L353
+[Domain.h:399]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L399
+[Domain.h:466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L469
+[Domain.h:548]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L551
+[Domain.h:560]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L563
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:18-46]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L18-L46
 [HDAStar.h:359-466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L359-L466

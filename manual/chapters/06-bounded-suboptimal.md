@@ -464,7 +464,7 @@ of line 14 is that of `Weight::improves()`. If one sets
 `SearchOptions::goal_at_generation`, the search also keeps the goal $\hat u$ of
 least $g$ among those generated with $h = 0$, and it stops at line 4' as soon
 as no entry of OPEN has a key below $g(\hat u)$ on the scale of the keys
-([`Engine.h:228-234`][Engine.h:228-234] with the incumbent of
+([`Engine.h:261-267`][Engine.h:261-267] with the incumbent of
 [`GraphPolicies.h:347-406`][GraphPolicies.h:347-406]). The pseudocode is that
 of [`AStar.h`][AStar.h], with the keys $f'$:
 
@@ -3060,7 +3060,7 @@ heuristic is computed once per state stored.
 [dynamic.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dynamic.sh
 [dynamic_tables.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dynamic_tables.py
 [DynamicGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DynamicGraph.h
-[Engine.h:228-234]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L228-L234
+[Engine.h:261-267]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L261-L267
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [fetch_movingai.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/fetch_movingai.sh
 [FocalSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FocalSearch.h

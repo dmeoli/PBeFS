@@ -457,9 +457,10 @@ fixes, e.g., 10 for "item 1 taken, item 2 left out".
 example (a maximization): under each node its bound $\beta$ (its
 inherited bound for 1100, which is never evaluated) and the value $v$
 of its greedy completion, and above it the order of the evaluations.
-Violet nodes are evaluated; the dark violet node is the node of the optimum,
+Violet nodes are evaluated; the node 10 is the node of the optimum,
 which its bound prunes, the rust node is pruned without evaluation,
-and the faint nodes are not generated, since their item
+and the nodes 111 and 1101, marked $w = 13 > C$, are not generated,
+since their item
 does not fit.](../figures/branch-and-bound-tree.svg){#fig-13-1}
 
 ## 13.3 The sequential search {#sec-13-3}
@@ -814,9 +815,10 @@ breadth-first). [Figure 13.4](#fig-13-4) shows the five rules on
 the example.
 
 ![Figure 13.4. The five selections on the example: in each tree
-the number is the order of evaluation, the dark violet node is the node of
-the optimum, a rust node is pruned without evaluation and a faint one
-is not generated. In the plunging tree the thick violet edges are the
+the number is the order of evaluation, the node 10 of the first tree is the
+node of the optimum, a rust node is pruned without evaluation and a node
+without a number is not generated. In the plunging tree the thick violet
+edges are the
 dive
 from the root to 110; its child 1100 is not dived into, since its bound
 13.71 is farther than $\gamma = 0.5$ of the gap from the least open

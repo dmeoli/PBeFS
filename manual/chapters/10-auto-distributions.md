@@ -124,7 +124,7 @@ of the table, `identity( n )` maps each feature to itself, and `table()`
 returns $R[x] = R'[A(x)]$ for each feature $x$, with $R'$ a table of random
 words drawn from the seed. For a feature that the projection ignores (whose
 abstract feature is the constant `no_abstract_feature` of
-[`Domain.h:467`][Domain.h:464]), $R[x] = 0$. Unlike the distributions of
+[`Domain.h:469`][Domain.h:466]), $R[x] = 0$. Unlike the distributions of
 [Chapter 9](09-hash-distributed.md#ch-9), whose name is a static method, a
 table distribution has its name as a member, since it depends on the
 construction.
@@ -180,12 +180,12 @@ Each construction reads the structure of the moves, and two refinements of the
 sample.
 
 <a id="def-10-2"></a>**Definition 10.2** (Feature groups and ground
-transitions). A `FeatureGroupDomain` ([`Domain.h:368`][Domain.h:368]) maps each
+transitions). A `FeatureGroupDomain` ([`Domain.h:370`][Domain.h:370]) maps each
 feature $i$ to a *group* `feature_group( i )` among the `num_feature_groups()`
 groups, the features of a group being mutually exclusive, as the values of a
 variable of SAS+ (an *atom group*): a move that deletes a feature of a group
 adds another one of the same group. A `FeatureTransitionDomain`
-([`Domain.h:385`][Domain.h:385]) lists its ground transitions:
+([`Domain.h:387`][Domain.h:387]) lists its ground transitions:
 `for_each_feature_transition( f )` calls `f( i , j )` for each ground operator
 and each feature $i$ that it deletes and $j$ that it adds in the same group. We
 call *domain transition graph* (DTG) of a group the undirected graph on its
@@ -630,9 +630,10 @@ $7/8$), and (iii) on KZHDA$^*$. [Figure 10.1](#fig-10-1) shows the estimate on
 a small sample.
 
 ![Figure 10.1. The estimate of a distribution among $p = 2$ workers on a
-sample of 8 expanded states (the dark discs, the two colors being the two
-owners), stopped at the goal $h$, and of the 4 states generated but not
-expanded (the light discs). Of the 12 edges, the 4 in the rust color join
+sample of 8 expanded states (the labeled discs, violet for one owner and
+rust for the other), stopped at the goal $h$, and of the 4 states generated
+but not expanded (the discs without a label, as in the legend). Of the
+12 edges, the 4 in the rust color join
 two owners, so that $\mathrm{co} = 1/3$; one worker owns 5 expanded
 states against 3, so that $\mathrm{lb} = 5/4$, $\mathrm{so} = 1/4$ and,
 with $c = 1$, $\mathrm{eff} = 1 / ((4/3)(5/4)) = 3/5$. The states
@@ -765,8 +766,8 @@ any projection. [Figure 10.2](#fig-10-2) shows the key matrices of Z, of
 AZ and of a kernel table ([§10.8](#sec-10-8)) on six features.
 
 ![Figure 10.2. The key matrix $H$ of three tables on six features, with a
-key of 4 bits instead of 32 (a column is the high bits of an entry, a dark
-cell a bit 1). Left: Zobrist hashing, $V = \{0\}$. Middle: Abstract Zobrist
+key of 4 bits instead of 32 (a column is the high bits of an entry, a cell
+holds one bit). Left: Zobrist hashing, $V = \{0\}$. Middle: Abstract Zobrist
 hashing with $A(x_1) = A(x_2)$, $A(x_3) = A(x_4)$ and $x_5$ ignored, whose
 equal columns are framed together and whose column $x_5$ is 0, so that $V
 = \mathrm{span}(e_1 + e_2, e_3 + e_4, e_5)$. Right: the kernel table of $V
@@ -2055,9 +2056,9 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Distribution.h:335-402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335-L402
 [distributions.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/distributions.cpp
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:368]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L368
-[Domain.h:385]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L385
-[Domain.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L467
+[Domain.h:370]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L370
+[Domain.h:387]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L387
+[Domain.h:466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L469
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:356-364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L356-L364

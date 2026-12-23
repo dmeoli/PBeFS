@@ -17,6 +17,7 @@
 astar               -         both OPEN lists on the 8-puzzle and the 15-puzzle
 layout              -         compact and wide nodes and CLOSED, same counts
 models              -         the example domains and problems are models
+flatten             -         A* and the B&B of a type inlined, same counts
 headroom            -         bytes of nodes, CLOSED, OPEN; growth of CLOSED
 headroom-limit      -         CLOSED of 0.7 2^27 + 1 nodes in 1 GiB, ulimit -v
 closed-sizing       -         CLOSED for n nodes; expected_nodes, same counts

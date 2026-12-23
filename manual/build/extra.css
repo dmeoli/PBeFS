@@ -145,6 +145,12 @@ html { font-size: 125%; }
   --md-accent-fg-color: #b388d9;
 }
 
+/* a figure enlarged by glightbox lies on the page colour of the theme,
+   since on the dark theme it is shown in its dark variant [see hooks.py] */
+[data-md-color-scheme="slate"] .gslide-image img {
+  background: var(--md-default-bg-color);
+}
+
 /* the two magnifiers of text-size.js in the header, the one at the end of
    its range dimmed */
 .md-header__button.text-size { margin: 0.2rem 0.1rem; }

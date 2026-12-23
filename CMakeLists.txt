@@ -25,7 +25,11 @@
 #    is found by find_package(sylvan), or else downloaded at a fixed commit   #
 #    (with CMake 3.23 or later, which it needs), and without it the library   #
 #    PBeFS::Symbolic and its tests are left out. PBEFS_BUILD_MODULE (OFF by   #
-#    default) builds the C++20 module pbefs too.                              #
+#    default) builds the C++20 module pbefs too. PBEFS_FLATTEN_SEARCH (OFF by #
+#    default) compiles the searches of the benchmarks AStarBench,             #
+#    BranchAndBoundBench, PDBBench and MOABench with every call of their      #
+#    loop inlined, which their timed runs want and which costs the compiler   #
+#    much more memory and time.                                               #
 #                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
@@ -60,6 +64,8 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 option(PBEFS_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(PBEFS_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(PBEFS_BUILD_TOOLS "Build the benchmark tools" ${PROJECT_IS_TOP_LEVEL})
+option(PBEFS_FLATTEN_SEARCH
+       "Inline every call of the loops of the searches of the benchmarks" OFF)
 
 # The libraries are shared by default when PBeFS is the top-level project,
 # while a parent project keeps its own BUILD_SHARED_LIBS (static if unset).

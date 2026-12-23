@@ -62,6 +62,9 @@ struct ProblemModel : ModelEventsOf< P > {
 
  static constexpr Sense sense = problem_type::sense;      ///< the sense
 
+ /// whether the loop of the search inlines the code of P
+ static constexpr bool flatten = flattens_search_v< problem_type >;
+
  P & p;                                                   ///< the problem
 
  /// the evaluator of the worker i [see make_worker()]

@@ -72,7 +72,8 @@ In the recipes, the tarball of the release has a placeholder checksum, which is
 filled once the tarball exists, as follows.
 
 1. The section `[Unreleased]` of `CHANGELOG.md` becomes `## [X.Y.Z] - <date>`,
-   and the commit is tagged `vX.Y.Z` and pushed. Then `release.yml` checks that
+   the `version` and `date-released` of `CITATION.cff` take `X.Y.Z` and the
+   same date, and the commit is tagged `vX.Y.Z` and pushed. Then `release.yml` checks that
    the `VERSION.txt` of the tarball holds the tag, and publishes the release,
    with the notes taken from that section, with `PBeFS-X.Y.Z.tar.gz` and
    `PBeFS-X.Y.Z.tar.gz.sha256` attached.

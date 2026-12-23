@@ -958,7 +958,7 @@ $h(t, s) = |D_t \setminus D_s|$: each cell of $D_t \setminus D_s$ needs a
 
 ![Figure 14.10. The state space of the vacuum world of two cells of
 the book: each state is the row with the robot (R) and the dirt (dots),
-the edges are the actions, and the goals (dark violet) are the clean rows. The
+the edges are the actions, and the goals are the clean rows ($h = 0$). The
 path returned by A$^*$ (violet) is Suck, Right,
 Suck.](../figures/domains-vacuum.svg){#fig-14-10}
 
@@ -1272,7 +1272,7 @@ Our wrapper `SlowDomain< D >` ([`SlowDomain.h:60`][SlowDomain.h:60]) takes a
 domain `D` and adds to each expansion (both versions of `for_each_successor`,
 i.e., also the one with an operator) a given number $w$ of iterations of the
 computation $i \leftarrow 11 i \bmod 9999943$, from $i = 7$
-([`SlowDomain.h:151`][SlowDomain.h:151]). This keeps a core busy with no access
+([`SlowDomain.h:154`][SlowDomain.h:154]). This keeps a core busy with no access
 to memory, as in the experiment of Jinnai and Fukunaga on the effect of slow
 expansions (cf. section 3.1.1 of [[5]](Z-bibliography.md#ref-5)). It models the
 problems in which the expansion dominates the cost of a search (e.g., planning
@@ -2381,7 +2381,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [SlidingTile.h:77]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L77
 [SlidingTile.h:989]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L989
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
-[SlowDomain.h:151]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L151
+[SlowDomain.h:154]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L154
 [SlowDomain.h:60]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h#L60
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py
 [toh20.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/hanoi/toh20.txt

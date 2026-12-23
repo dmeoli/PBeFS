@@ -61,6 +61,17 @@ theme:
         name: Switch to light mode
   font: false
 
+# the search of the theme, and each figure opened enlarged by a click, in the
+# variant of the current scheme [see hooks.py], with the zoom menu of
+# figure-zoom.js in place of the zoom of glightbox
+plugins:
+  - search
+  - glightbox:
+      auto_themed: true
+      zoomable: false
+      draggable: false
+      skip_classes: [no-zoom]
+
 hooks:
   - hooks.py
 
@@ -86,6 +97,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js
   - build/katex-init.js
   - build/figcaption.js
+  - build/figure-zoom.js
   - build/code-break.js
   - build/text-size.js
 

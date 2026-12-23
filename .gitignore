@@ -54,3 +54,5 @@ __pycache__/
 !/manual/build/
 /manual/generated/
 /manual-site/
+# the figures of the dark scheme of the site [see manual/build/Makefile]
+/manual/figures/*-dark.svg

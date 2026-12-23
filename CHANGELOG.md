@@ -32,6 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change; section 6.8 of the manual describes it and argues its
   consistency
 
+- searches< E ... > (Factory.h), the list of the searches that
+  search_by_name(), run_by_name() and search_names() take for a Domain,
+  as their new template parameter (domain_searches, all of them, by
+  default), so that a program compiles only the searches it names: the
+  entries AStarEntry, BreadthFirstEntry, IDAStarEntry, RBFSEntry,
+  FringeEntry, HDAStarEntry, SPAStarEntry, MQAStarEntry, SafePBNFEntry
+  and TDSEntry are no longer in the namespace detail. TraceSearch and
+  PDBBench compile their searches once per Domain, in the units
+  TraceSearchPart.cpp and PDBBenchPart.cpp over the lists
+  TraceSearchDomains.h and PDBBenchDomains.h, as AStarBench does. The
+  case factory-list of the tester; section 1.6 of
+  the manual
+
 - `CITATION.cff`, with which GitHub shows how to cite the repository
   (APA and BibTeX); its `version` and `date-released` are those of the
   last release [see the release in `packaging/README.md`]

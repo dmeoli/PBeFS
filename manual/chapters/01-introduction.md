@@ -1400,20 +1400,28 @@ must; the names are compared in lower case and without spaces, hyphens and
 underscores (`normalize_name()`), so that `node-limit`, `NodeLimit` and
 `node_limit` are the same.
 
-The searches are in one list of types, each with its name and its options
-type: `astar`, `bfs`, `ida`, `rbfs`, `fringe`, `hda`, `spa`, `mqa`,
-`safepbnf` and `tds` for a `Domain` (`safepbnf` only for an `NBlockDomain`),
-and the schemes of [§13.10](13-branch-and-bound.md#sec-13-10) for a
-`BranchAndBound` problem. `search_by_name< M , X , Observer >( m , name , params ,
-k )` builds the search of the given name on the model `m`, on the executor type
-`X` and with the observer type `Observer` (the searches whose class takes no
-observer are built without it), and calls `k( s )` on it, since the type of
-the search depends on the name: `k` may give it an observer or an executor
-before it calls `s.solve()`. The options come from a `ParamSource`, i.e., a
+The searches of a `Domain` are entries, each with its name and its options
+type (`AStarEntry`, `BreadthFirstEntry`, `IDAStarEntry`, `RBFSEntry`,
+`FringeEntry`, `HDAStarEntry`, `SPAStarEntry`, `MQAStarEntry`,
+`SafePBNFEntry` and `TDSEntry`, named `astar`, `bfs`, `ida`, `rbfs`,
+`fringe`, `hda`, `spa`, `mqa`, `safepbnf` and `tds`, `safepbnf` only for an
+`NBlockDomain`), and those of a `BranchAndBound` problem are the schemes of
+[§13.10](13-branch-and-bound.md#sec-13-10).
+`search_by_name< M , X , Observer , L >( m , name , params , k )` builds the
+search of the given name on the model `m`, on the executor type `X` and with
+the observer type `Observer` (the searches whose class takes no observer are
+built without it), and calls `k( s )` on it, since the type of the search
+depends on the name: `k` may give it an observer or an executor before it
+calls `s.solve()`. Since every search of the list `L` is compiled for the
+type `M`, a program that names only a few of them gives the list of those,
+e.g., `searches< IDAStarEntry , SPAStarEntry >`, and compiles no other; the
+default is `domain_searches`, all of them, and the schemes of a problem do
+not depend on `L`. The options come from a `ParamSource`, i.e., a
 file of parameters, read onto the defaults, and then a list of pairs (name,
 value) set in their order, which is how a tool passes its flags, each under
 the name of the parameter of which it is an alias. `run_by_name( m , name ,
-params )` is the call whose continuation only solves, and returns a `Solution`
+params )` (with the list as its third template argument) is the call whose
+continuation only solves, and returns a `Solution`
 for a `Domain` and a `BBSolution` for a problem; `search_names< M >()` lists the names, which
 are also in the message of an unknown name, and the tools print them in their
 help. Finally, `read_search_map( file )` reads a file of lines `model search

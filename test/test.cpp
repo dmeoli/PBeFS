@@ -229,6 +229,7 @@ static const std::vector< Case > cases = {
  { "layout" , "-" , test_layout } ,
  { "models" , "-" , test_models } ,
  { "flatten" , "-" , test_flatten } ,
+ { "factory-list" , "-" , test_factory_list } ,
  { "headroom" , "-" , test_headroom } ,
  { "headroom-limit" , "-" , test_headroom_limit } ,
  { "closed-sizing" , "-" , test_closed_sizing } ,

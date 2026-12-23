@@ -1426,6 +1426,7 @@ void test_astar( const std::string & );
 void test_layout( const std::string & );
 void test_models( const std::string & );
 void test_flatten( const std::string & );
+void test_factory_list( const std::string & );
 void test_headroom( const std::string & );
 void test_headroom_limit( const std::string & );
 void test_node_memory( const std::string & );

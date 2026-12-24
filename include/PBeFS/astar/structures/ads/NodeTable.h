@@ -4,8 +4,9 @@
 /** @file
  * Header file for the class templates NodeTable and IndexNodeTable of the
  * set of data structures of ADS [see Structures.h], the closed list of A*
- * on the PointerTable of ADS, with places of 16 bytes on huge pages and of
- * 8 bytes on pages of 0s (ExactSize of ADS): slots_for( n ) is
+ * on the PointerTable of ADS, with places of 16 bytes aligned to huge pages
+ * (2 MB, which the system is not asked for [see NodePool.h]) and of 8
+ * bytes on pages of 0s (ExactSize of ADS): slots_for( n ) is
  * \f$ \max\{ 16 , \lceil 10 n / 7 \rceil \} \f$, so that a table built
  * with it holds the n nodes at the load \f$ 7 / 10 \f$, and a table grows
  * to the least power of 2 at least \f$ 3 / 2 \f$ of its places, i.e.,
@@ -63,7 +64,7 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*---------------------------- CLASS NodeTable -----------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the closed list, on the PointerTable of ADS, on huge pages
+/// the closed list, on the PointerTable of ADS, aligned to huge pages
 /** The interface is the one described in NodeTable.h. */
 template< class NodeT >
 class NodeTable

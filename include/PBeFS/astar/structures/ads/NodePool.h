@@ -4,12 +4,16 @@
 /** @file
  * Header file for the class template NodePool of the set of data structures
  * of ADS [see Structures.h], the arena the nodes of A* are allocated from,
- * on the Arena of ADS, on huge pages; Node.h includes it in place of its
- * own. The arena grows by chunks that never move, so that a growth copies
- * no node. A chunk of at least a huge page (2 MB) is aligned to a huge
- * page and rounded up to whole ones by the allocator of huge pages, which
- * may add up to 2 MB more of address space to align it, untouched but
- * counted by a limit on it (ulimit -v), and a smaller one is taken from
+ * on the Arena of ADS, its chunks aligned to huge pages; Node.h includes it
+ * in place of its own. The arena grows by chunks that never move, so that
+ * a growth copies no node. A chunk of at least a huge page (2 MB) is
+ * aligned to 2 MB and rounded up to whole huge pages by the
+ * HugePageAllocator of ADS, which does not ask the system for huge pages:
+ * they back the chunk under the policy always of the transparent huge
+ * pages of Linux, or under madvise when the C library asks for them
+ * (GLIBC_TUNABLES=glibc.malloc.hugetlb=1) [see the manual, section 3.7].
+ * The alignment may add up to 2 MB more of address space, untouched but
+ * counted by a limit on it (ulimit -v), and a smaller chunk is taken from
  * the C library as it is. A chunk thus has \f$ 2^{16} \f$ nodes by
  * default if they take less than a huge page, with no such waste, and
  * otherwise as many as take 16 MB at least, so that the waste is at most a
@@ -61,7 +65,7 @@ namespace PBeFS_di_unipi_it
 /*--------------------------------------------------------------------------*/
 /*----------------------------- CLASS NodePool -----------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the arena of the nodes, on the Arena of ADS, on huge pages
+/// the arena of the nodes, on the Arena of ADS, aligned to huge pages
 /** The interface is the one described in Node.h. */
 template< class NodeT >
 class NodePool : public ADS::Arena< NodeT , ADS::HugePageAllocator< NodeT > > {

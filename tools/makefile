@@ -80,7 +80,8 @@ include $(PBeFSSDR)/makefile-c
 # AStarBenchPart-<Domain>-<variant>.o, so that no unit compiles the searches
 # of more than one Domain type
 ASTARBENCHH = $(DIR)/AStarBench.h $(DIR)/AStarBenchSolve.h \
-              $(DIR)/AStarBenchDomains.h
+              $(DIR)/AStarBenchDomains.h $(DIR)/BenchSearch.h \
+              $(DIR)/BenchMeasure.h
 ASTARBENCHN := $(shell seq $$(grep -c ^PBEFS_BENCH_DOMAIN \
                $(DIR)/AStarBenchDomains.h))
 ASTARBENCHPARTS = $(foreach i,$(ASTARBENCHN),$(foreach p,0 1 2,$(i)-$(p)))
@@ -120,12 +121,13 @@ $(DIR)/AStarBenchMPI: $(ASTARBENCHMPIOBJ) $(PBeFSOBJ)
 	$(SW)
 
 $(DIR)/BranchAndBoundBench: $(DIR)/BranchAndBoundBench.cpp $(PBeFSH) \
-                            $(PBeFSOBJ)
+                            $(DIR)/BenchMeasure.h $(PBeFSOBJ)
 	$(CC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSDEF) $(PBeFSLIB) $(BENCHDEF) \
 	$(SW)
 
 $(DIR)/BranchAndBoundBenchMPI: $(DIR)/BranchAndBoundBench.cpp $(PBeFSH) \
-                               $(PBeFSMPIH) $(PBeFSOBJ)
+                               $(PBeFSMPIH) $(DIR)/BenchMeasure.h \
+                               $(PBeFSOBJ)
 	$(MPICC) -o $@ $< $(PBeFSOBJ) $(PBeFSINC) $(PBeFSMPIDEF) -DPBEFS_BENCH_MPI \
 	-pthread $(PBeFSADSLIB) $(BENCHDEF) $(SW)
 

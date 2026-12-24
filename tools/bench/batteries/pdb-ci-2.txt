@@ -1,0 +1,6 @@
+# the front of the pattern databases, in the CI: TopSpin (12,4), tables of
+# 4 objects
+tool     AStarBench
+instance --domain topspin --size 12 --pdb 4 --ids 1
+search   astar       --algo astar
+aa       astar

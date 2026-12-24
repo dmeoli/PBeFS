@@ -1,0 +1,12 @@
+# the front of the incremental paths, in the CI: the Changer of lpaworld
+# (--changes near the path), counted in the region of the search (lpa) and
+# in the whole process (lpa-all), with the inclusive instructions of the
+# Changer and of the search [U112]
+tool      AStarBench
+parser    lpaworld
+instance  --domain lpaworld --size 41:0.1 --changes 4 --where near:3
+instance  --episodes 10 --ids 1
+functions Changer::change bench::measured
+search    lpa                --algo lpa
+search    lpa-all region=all --algo lpa
+aa        lpa

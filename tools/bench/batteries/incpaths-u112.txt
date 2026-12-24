@@ -1,0 +1,13 @@
+# the Changer of lpaworld [U112]: a gridworld of 101 x 101 cells, 100
+# episodes of 10 changes near the path, LPA* counted in the region of the
+# search (lpa) and in the whole process (lpa-all), with the inclusive
+# instructions of the Changer and of the search
+tool      AStarBench
+parser    lpaworld
+instance  --domain lpaworld --size 101:0.2 --changes 10 --where near:5
+instance  --episodes 100 --ids 1
+functions Changer::change bench::measured
+timeout   3600
+search    lpa                --algo lpa
+search    lpa-all region=all --algo lpa
+aa        lpa

@@ -1,0 +1,9 @@
+# the front of the incremental B&B, in the CI: a random clique of 60
+# vertices, 3 batches of 2 changes
+tool     BranchAndBoundBench
+parser   bbchanges
+instance --domain clique --size 60:50 --ids 1 --changes 3:2
+region   all
+rows     repair=leaf
+search   inc         --algo sequential
+aa       inc

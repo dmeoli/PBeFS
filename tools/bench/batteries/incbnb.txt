@@ -1,0 +1,13 @@
+# the front of the incremental B&B, the baseline on fenchel: the sequences
+# of tab:incbb, i.e., 20 batches of 5 changes on knapsacks of 90 items;
+# the counters of the repair leaf by leaf, the instructions of the whole
+# process
+tool     BranchAndBoundBench
+parser   bbchanges
+instance --domain knapsack --size 2:90:1000 --changes 20:5
+ids      1-10
+region   all
+rows     repair=leaf
+timeout  3600
+search   inc         --algo sequential
+aa       inc

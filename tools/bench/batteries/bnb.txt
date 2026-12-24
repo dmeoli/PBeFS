@@ -1,0 +1,10 @@
+# the front of the B&B, the baseline on fenchel: the flowshops of Taillard
+# ta001-ta010, with the nodes evaluated beyond the optimum counted
+tool     BranchAndBoundBench
+instance --domain flowshop --bound 2 --optimum opt
+ids      1-10
+timeout  7200
+search   best        --algo sequential
+search   shared-16   --algo shared --threads 16
+search   stealing-16 --algo stealing --threads 16
+aa       best

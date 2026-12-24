@@ -1,0 +1,9 @@
+# the front parallel A*, the baseline on fenchel: the BAliBASE alignments
+# of data/msa/balibase, sequentially and by HDA* on 16 workers
+tool     AStarBench
+instance --domain msa
+files    {data}/msa/balibase/*.tfa
+timeout  7200
+search   astar       --algo astar
+search   hda-16      --algo hda --threads 16
+aa       astar

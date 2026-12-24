@@ -1,0 +1,11 @@
+# the front of the incremental B&B, the baseline on fenchel: 20 batches of
+# 5 changes on random graphs of 150 vertices, half the edges
+tool     BranchAndBoundBench
+parser   bbchanges
+instance --domain clique --size 150:50 --changes 20:5
+ids      1-10
+region   all
+rows     repair=leaf
+timeout  3600
+search   inc         --algo sequential
+aa       inc

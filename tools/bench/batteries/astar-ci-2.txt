@@ -1,0 +1,6 @@
+# the front A* and memory, in the CI: a random grid of 8 moves
+tool     AStarBench
+instance --domain grid8 --random 200x200:0.2:1
+search   astar       --algo astar
+search   astar-heap  --algo astar --open heap
+aa       astar

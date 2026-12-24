@@ -1,0 +1,9 @@
+# the front of planning, the baseline on fenchel: the 28 small tasks of
+# data/planning (tab:astarsets) with LM-cut and with the PDB of a pattern
+tool     AStarBench
+instance --domain planning
+files    {data}/planning/*.sas
+timeout  3600
+search   lmcut       --algo astar --heur lmcut
+search   pdb         --algo astar --heur pdb
+aa       lmcut

@@ -1,0 +1,7 @@
+# the front A* and memory, in the CI: the 15-puzzle, instance 12 of Korf
+tool     AStarBench
+instance --domain tiles15 --file {data}/15-puzzle/korf100.txt --ids 12
+search   astar       --algo astar
+search   astar-heap  --algo astar --open heap
+search   ida         --algo ida
+aa       astar

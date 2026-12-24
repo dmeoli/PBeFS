@@ -1004,6 +1004,20 @@ standard allocator does not have: on the instances of Korf of the 15-puzzle,
 whose nodes take 24 bytes, it raised the peak of the address space by about
 4%.
 
+Since the allocator does not ask for huge pages, whether a structure gets
+them depends on the machine, and so do its misses of the translation lookaside
+buffer and its time. Under the policy `madvise`, the C library can ask for
+them: with `GLIBC_TUNABLES=glibc.malloc.hugetlb=1` (glibc 2.35 and later)
+`malloc` advises the kernel (`madvise( MADV_HUGEPAGE )`) on the blocks that it
+maps, among which are the aligned blocks above, with no change to the code; the
+price is up to a huge page more of resident memory per block partly used, and
+the blocks of 0s of CLOSED ([§3.6](03-data-structures.md#sec-3-6)) are then
+faulted in 2 MB at a time. A measure of time is therefore stated with the mode
+of the transparent huge pages (`/sys/kernel/mm/transparent_hugepage/enabled`)
+and with `GLIBC_TUNABLES`, which [`tools/bench/counts.py`][counts.py] records
+with every run (since the next release, [§2.17](02-best-first.md#sec-2-17)), and
+two runs are compared only under the same ones.
+
 ![Figure 3.6. The arena of the nodes, in chunks: each node points to
 its parent (the arcs above), the places of CLOSED and the entries of
 OPEN point to the nodes, and no node ever moves; a chunk that is full is
@@ -1484,6 +1498,7 @@ would a power of 2 of places add to the $\lceil 10 n / 7 \rceil$ of
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
+[counts.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/counts.py
 [Domain.h:1156]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1210
 [Domain.h:560]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L563
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h

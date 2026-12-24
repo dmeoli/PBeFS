@@ -1,0 +1,14 @@
+# the front of the incremental paths, the baseline on fenchel: the maps
+# den520d, brc202d and ost003d of Moving AI (fetch_movingai.sh into
+# {work}/movingai), 10 changes per episode near the path and far from it
+# (the near and far classes of tab:ratios)
+tool     AStarBench
+parser   lpaworld
+instance --domain lpaworld --changes 10 --episodes 100
+files    {work}/movingai/dao/den520d.map {work}/movingai/dao/brc202d.map
+files    {work}/movingai/dao/ost003d.map
+timeout  7200
+search   lpa-near    --algo lpa --where near:5
+search   lpa-far     --algo lpa --where far:5
+search   hdlpa-near  --algo hdlpa --threads 8 --where near:5
+aa       lpa-near

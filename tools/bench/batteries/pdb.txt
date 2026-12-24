@@ -1,0 +1,10 @@
+# the front of the pattern databases, the baseline on fenchel: TopSpin
+# (17,4) with tables of 6 objects, the first 100 seeds (the 1000 instances
+# of FZHS11 by ids 1-1000)
+tool     AStarBench
+instance --domain topspin --size 17 --pdb 6
+ids      1-100
+timeout  3600
+search   astar       --algo astar
+search   ida         --algo ida
+aa       astar

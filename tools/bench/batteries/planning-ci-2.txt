@@ -1,0 +1,5 @@
+# the front of planning, in the CI: gripper 01 with LM-cut
+tool     AStarBench
+instance --domain planning --file {data}/planning/gripper-01.sas
+search   lmcut       --algo astar --heur lmcut
+aa       lmcut

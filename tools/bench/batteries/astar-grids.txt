@@ -1,0 +1,8 @@
+# the front A* and memory, the baseline on fenchel: random grids of 10000 x
+# 10000 cells, 35% blocked, with 8 moves, and the boards of data/grid
+tool     AStarBench
+instance --domain grid8 --random 10000x10000:0.35:1
+timeout  7200
+search   astar       --algo astar
+search   astar-heap  --algo astar --open heap
+aa       astar

@@ -1679,6 +1679,11 @@ def command(args, r, perf_file=None):
                   'RANK:-${PMI_RANK:-0}}]} %s "$@"'
                   % (' '.join(str(c) for c in r.cpus), bind),
                   'rank'] + r.argv
+    elif r.cpus is None:
+        # no CPUs named: the node of r.mem, by numactl, or no placement at
+        # all if r.mem is empty (the runs of tools/bench/counts.py)
+        inner = (['numactl', '-N', r.mem, '-m', r.mem] if r.mem else
+                 []) + r.argv
     else:
         inner = ['numactl', '--physcpubind=' + cpulist(r.cpus),
                  bind] + r.argv

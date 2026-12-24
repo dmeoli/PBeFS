@@ -1,0 +1,7 @@
+# the front parallel A*, in the CI: the 15-puzzle, instance 79 of Korf, on
+# 2 workers (counts of the whole process, which depend on the schedule)
+tool     AStarBench
+instance --domain tiles15 --file {data}/15-puzzle/korf100.txt --ids 79
+search   astar       --algo astar
+search   hda         --algo hda --threads 2
+aa       hda

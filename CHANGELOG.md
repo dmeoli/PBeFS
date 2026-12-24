@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- tools/bench/counts.py, the runner of the counts that every change is
+  measured by before and after: a battery file of tools/bench/batteries
+  names a tool, one instance (or a list of ids or files) and n searches
+  with their options, the parameters of Params.h through --params, and the
+  A/A rows (aa), and each search runs in a process of its own, alone (its
+  peak resident set) and under callgrind or cachegrind (instructions,
+  simulated misses of the caches, branches and their mispredictions),
+  writing one row of counts.csv per run with the build (type, commits of
+  PBeFS and of ADS, compiler, flags), the mode of the transparent huge
+  pages, GLIBC_TUNABLES (--hugetlb sets glibc.malloc.hugetlb=1) and
+  whether the prefetch was issued, and the counters of the library summed
+  over the lines of the tool; the report lists the counts of every A/A row
+  and repetition that differ, none allowed for a search of one worker. The
+  batteries *-ci-* are two small instances per front of the measurement
+  protocol (A* and memory, parallel A*, pattern databases, incremental
+  paths, B&B, incremental B&B, planning), run by the CI with the A/A check,
+  and the others the baseline sets. Under callgrind the instructions of a
+  search of one worker are those of the region of bench::measured()
+  (tools/BenchMeasure.h), which AStarBench and BranchAndBoundBench call
+  around the search, so that the Changer of lpaworld, the A* from scratch
+  that checks each episode and the building of the instance and of its
+  tables are not counted; section 2.17 of the manual says what the counts
+  exclude
+
 - SearchStats::prefetch and prefetch_live (SearchUtils.h): whether the
   prefetches of a search were issued, i.e., whether ADS was built with
   Highway, printed by AStarBench with --prefetchstats 1
@@ -2659,6 +2683,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the mask of the Arena of ADS instead of a division
 
 ### Fixed
+
+- the documentation of NodePool.h and NodeTable.h said that their blocks
+  were on huge pages: they are aligned to 2 MB, and the system is not asked
+  for huge pages, which back them under the policy always of the
+  transparent huge pages, or under madvise with glibc.malloc.hugetlb=1
+  (section 3.7 of the manual)
 
 - the loop of BestFirstEngine::run() was compiled with every call of its
   step inlined (the attribute flatten), the code of the model included,

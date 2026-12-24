@@ -1,0 +1,9 @@
+# the front A* and memory, the baseline on fenchel: the 100 instances of
+# Korf of the 15-puzzle, each in a process of its own
+tool     AStarBench
+instance --domain tiles15 --file {data}/15-puzzle/korf100.txt
+ids      1-100
+timeout  7200
+search   astar       --algo astar
+search   astar-heap  --algo astar --open heap
+aa       astar

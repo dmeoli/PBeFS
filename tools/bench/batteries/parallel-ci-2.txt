@@ -1,0 +1,6 @@
+# the front parallel A*, in the CI: a random grid of 4 moves on 2 workers
+tool     AStarBench
+instance --domain grid4 --random 200x200:0.2:2
+search   astar       --algo astar
+search   hda         --algo hda --threads 2
+aa       hda

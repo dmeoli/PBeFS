@@ -388,7 +388,7 @@ static void run_tiles( void )
  for( int id : parse_ids( opt[ "ids" ] , int( boards.size() ) ) ) {
   const D d( boards.at( std::size_t( id - 1 ) ) );
   for( int r = 0 ; r < repeat ; ++r )
-   print( std::to_string( id ) , solve_maybe_slow( d ) );
+   print( std::to_string( id ) , measured_solve( d ) );
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -450,7 +450,7 @@ static void run_grid( void )
   }
  #endif
  for( int r = 0 ; r < repeat ; ++r )
-  print( name , solve_maybe_slow( g ) );
+  print( name , measured_solve( g ) );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // runs the planning task of --file, its state in 2 words if they hold it
@@ -512,7 +512,7 @@ static void run_planning( void )
    }
   else
    for( int r = 0 ; r < repeat ; ++r )
-    print( opt[ "file" ] , solve_maybe_slow( d ) );
+    print( opt[ "file" ] , measured_solve( d ) );
   if( d.stubborn_sets() ) {
    const auto s = d.stubborn_stats();
    std::cerr << "# stubborn sets: " << s.kept << " of " << s.applicable
@@ -599,7 +599,7 @@ static void run_nav2d( void )
   const auto & q = pts.at( std::size_t( id - 1 ) );
   const RobotNav2D d( m , q[ 0 ] , q[ 1 ] , q[ 2 ] , q[ 3 ] , no );
   for( int r = 0 ; r < repeat ; ++r )
-   print( std::to_string( id ) , solve_maybe_slow( d ) );
+   print( std::to_string( id ) , measured_solve( d ) );
   }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1221,7 +1221,7 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
   Solution< std::uint32_t , int > a;
   if( check )
    a = astar( g );
-  const auto s = run( e );
+  const auto s = bench::measured( [ & ] { return( run( e ) ); } );
   print_episode( instance , e , s , ! check ? -1.0 : a.solved() ?
                  double( a.cost ) : HUGE_VAL );
   const auto & path = check ? a.path : s.path;

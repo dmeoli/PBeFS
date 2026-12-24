@@ -1,0 +1,13 @@
+# the front parallel A*, the baseline on fenchel: 14 instances of Korf (the
+# 12 of table B of campaign.sh, and 79 and 88), on 8 and 16 workers; the
+# counts of a parallel run depend on the schedule, and their A/A rows give
+# the noise band
+tool     AStarBench
+instance --domain tiles15 --file {data}/15-puzzle/korf100.txt
+ids      1,3,10,14,15,22,26,27,32,33,37,52,79,88
+timeout  3600
+search   astar       --algo astar
+search   hda-8       --algo hda --threads 8
+search   hda-16      --algo hda --threads 16
+search   pbnf-16     --algo pbnf --threads 16
+aa       hda-16

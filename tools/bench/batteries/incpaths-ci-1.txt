@@ -1,0 +1,8 @@
+# the front of the incremental paths, in the CI: a gridworld of Koenig,
+# Likhachev and Furcy (AIJ 2004) of 21 x 21 cells, 10 episodes of 8 flips
+tool     AStarBench
+parser   lpaworld
+instance --domain lpaworld --size 21:0.2 --flips 8 --episodes 10 --ids 1
+search   lpa         --algo lpa
+search   dstarlite   --algo dstarlite
+aa       lpa

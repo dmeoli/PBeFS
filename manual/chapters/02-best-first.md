@@ -3256,6 +3256,55 @@ of the last two.
 
 --8<-- "tables/best-first-korf.md"
 
+### The counts
+
+Since the next release, the counts that a change of the library is measured
+by, before and after it, are taken by [`tools/bench/counts.py`][counts.py] on
+the battery files of `tools/bench/batteries`: a battery names a tool, one
+instance (or a list of ids or of files, each run as an instance of its own)
+and $n$ searches with their options (and, through `--params`, a file of
+parameters, [§1.6](01-introduction.md#sec-1-6)), and marks some of them to be
+run once more as their A/A rows. Each search runs in a process of its own,
+alone and under `valgrind --tool=callgrind` (or `cachegrind`), with the
+simulation of the caches and of the branches, and each run is a row of
+`counts.csv` with the build (its type, the commits of PBeFS and of ADS, the
+compiler and its flags), the mode of the transparent huge pages of the machine
+and `GLIBC_TUNABLES` ([§3.7](03-data-structures.md#sec-3-7)), `prefetch`, the
+peak resident set of the process (read by `getrusage`, as `/usr/bin/time -v`
+reads it), the events of valgrind and the counters of `SearchStats` or
+`BBStats` summed over the lines of the tool (the episodes of `lpaworld`, the
+batches of `--changes`). These counts, unlike the times, do not depend on the
+load of the machine: the instructions (with the loads, the stores and the
+branches) and the counters of a search of one worker are the same in every run
+of the same build, the addresses being fixed by `setarch -R`, so that the
+report of `counts.py` requires that an A/A row and every repetition agree on
+all of them. The simulated misses of the caches and of the branch predictors
+are not required to agree: they depend on the state of the simulation when
+the search enters the region counted, which the code outside it changes (the
+printing of the times of the episodes of `lpaworld` moved the mispredictions
+of LPA$^*$ by 3 in 4386), and they are given with the spread of their A/A
+rows; so are all the counts of a search of several workers, which depend on
+the schedule.
+
+What the counts exclude is the following. Under callgrind, the instructions
+of a search of one worker are counted in the region of `bench::measured()`
+([`BenchMeasure.h`][BenchMeasure.h]), a function never inlined that
+`tools/AStarBench` and `tools/BranchAndBoundBench` call around the search
+(callgrind counts it alone by `--toggle-collect`); hence, they do not include
+the start of the process, the reading of the instance, the construction of the
+domain and of its tables (the pattern databases; the distribution that a
+parallel search builds on a sample is inside the region), the changes that the benchmark applies to
+an incremental search between two episodes (the `Changer` of `lpaworld`, which
+costs several times the repair itself) together with the delivery of their
+events, nor the A$^*$ from scratch that checks each episode; they include the
+first search of an incremental run, and the release of the structures of the
+search that happens before `solve()` returns. The search of several workers
+is counted in its whole process, since the region is counted on the thread that
+enters it, and so is a battery that says `region all` (the incremental B&B,
+whose repairs and checking searches from the root alternate in one loop). The
+counters of the library are those that the search itself writes, the same in
+the run alone and under valgrind.
+
 ### The satisficing searches
 We compare the satisficing searches on the 100 instances of the 15-puzzle of
 Korf [[7]](Z-bibliography.md#ref-7), with the Manhattan distance as $h_0$, the
@@ -3509,7 +3558,9 @@ a path that is not optimal.
 [AStar.h:959]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L959
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
+[BenchMeasure.h]: https://github.com/dmeoli/PBeFS/blob/main/tools/BenchMeasure.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
+[counts.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/counts.py
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1385
 [Domain.h:301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L301

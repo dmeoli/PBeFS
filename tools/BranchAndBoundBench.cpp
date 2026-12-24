@@ -222,6 +222,8 @@
 
 #include "PBeFS/bnb/UTS.h"
 
+#include "BenchMeasure.h"
+
 #ifdef PBEFS_BENCH_MPI
  #include "PBeFS/bnb/MPIHubBranchAndBound.h"
 #else
@@ -851,13 +853,15 @@ static void run( const std::string & instance , const Q & q ,
  const unsigned long work = std::stoul( opt[ "slow" ] );
  for( int r = 0 ; r < repeat ; ++r )
   if( work == 0 )
-   print( instance , solve( q , best ) );
+   print( instance , bench::measured( [ & ] {
+    return( solve( q , best ) ); } ) );
   else
    if constexpr( requires( const Q & x , typename Q::node_type & n ) {
                   x.branch( n , detail::bb_sink< typename Q::node_type ,
                                                  bb_value_t< Q > >{} );
                   x.hash( n ); x.estimate( n ); } )
-    print( instance , solve( SlowProblem< Q >{ q , work } , best ) );
+    print( instance , bench::measured( [ & ] {
+     return( solve( SlowProblem< Q >{ q , work } , best ) ); } ) );
    else
     throw( std::invalid_argument( "--slow is for knapsack and tsp" ) );
  }

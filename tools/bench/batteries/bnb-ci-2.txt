@@ -1,0 +1,7 @@
+# the front of the B&B, in the CI: a random traveling salesperson of 10
+# cities
+tool     BranchAndBoundBench
+instance --domain tsp --size 10 --ids 1
+search   best        --algo sequential
+search   shared      --algo shared --threads 2
+aa       best

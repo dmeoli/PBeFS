@@ -1,0 +1,7 @@
+# the front of the B&B, in the CI: a strongly correlated knapsack of 30
+# items, with the nodes evaluated beyond its optimum counted [BB4.5.3e]
+tool     BranchAndBoundBench
+instance --domain knapsack --size 2:30:1000 --ids 1 --optimum 9929
+search   best        --algo sequential
+search   depth       --algo sequential --select depth_first
+aa       best

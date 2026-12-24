@@ -118,6 +118,8 @@
 
 #include "PBeFS/astar/WaterJugs.h"
 
+#include "BenchMeasure.h"
+
 #include "BenchSearch.h"
 
 #ifdef PBEFS_BENCH_MPI
@@ -485,6 +487,16 @@ template< class D >
 Solution< state_t< D > , cost_t< D > > solve_maybe_slow( const D & d );
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// solve_maybe_slow( d ) in the region measured by the counts [see
+// bench::measured()]
+
+template< class D >
+Solution< state_t< D > , cost_t< D > > measured_solve( const D & d )
+{
+ return( bench::measured( [ & ] { return( solve_maybe_slow( d ) ); } ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // runs the Domain d --repeat times, the line labeled by instance
 
 template< class D >
@@ -492,7 +504,7 @@ void run_domain( const std::string & instance , const D & d )
 {
  const int repeat = std::stoi( opt[ "repeat" ] );
  for( int r = 0 ; r < repeat ; ++r )
-  print( instance , solve_maybe_slow( d ) );
+  print( instance , measured_solve( d ) );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the fields of --size separated by ':', at least one

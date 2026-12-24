@@ -1,0 +1,7 @@
+# the front of the pattern databases, in the CI: the pancakes of 12, tables
+# of 4 objects (built outside the region counted)
+tool     AStarBench
+instance --domain pancake --size 12 --pdb 4 --ids 1
+search   astar       --algo astar
+search   ida         --algo ida
+aa       astar

@@ -1,0 +1,6 @@
+# the front of planning, in the CI: blocks 4-0 with LM-cut
+tool     AStarBench
+instance --domain planning --file {data}/planning/blocks-4-0.sas
+search   lmcut       --algo astar --heur lmcut
+search   hmax        --algo astar --heur hmax
+aa       lmcut

@@ -1,0 +1,9 @@
+# the front of the pattern databases, the baseline on fenchel: the pancakes
+# of 16 with tables of 8 objects, the first 100 seeds
+tool     AStarBench
+instance --domain pancake --size 16 --pdb 8
+ids      1-100
+timeout  3600
+search   astar       --algo astar
+search   ida         --algo ida
+aa       astar

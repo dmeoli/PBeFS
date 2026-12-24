@@ -1,0 +1,12 @@
+# the front of the incremental paths, the baseline on fenchel: the
+# gridworlds of Koenig, Likhachev and Furcy (AIJ 2004) of 51 x 51 cells,
+# 100 episodes of 8 flips, 100 worlds
+tool     AStarBench
+parser   lpaworld
+instance --domain lpaworld --size 51:0.2 --flips 8 --episodes 100
+ids      1-100
+timeout  3600
+search   lpa         --algo lpa
+search   dstarlite   --algo dstarlite
+search   hdlpa-8     --algo hdlpa --threads 8
+aa       lpa

@@ -38,7 +38,8 @@
  * FactoredDomain and a Domain at once [see Domain.h], with the same
  * state_type, or be a view of a Domain that it does not search. The
  * conditional effects are an extension [see ConditionalFactoredDomain],
- * which a component that does not handle them refuses.
+ * which the projections read and a component that does not handle them
+ * refuses.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -238,11 +239,18 @@ concept NamedFactoredDomain = FactoredDomain< D > &&
  * conditional effect of o, which sets v to d in the state s where o is
  * applied if s satisfies the partial assignment c, and leaves v as it is
  * otherwise; for_each_effect( o , f ) gives the effects without a
- * condition. has_conditional_effects() tells whether some operator has
- * one: a component that does not handle them [e.g., the projections of
- * CostPartitioning.h] throws std::invalid_argument on a D for which it is
- * true, so that a type with the extension serves it as long as its
- * problem has no such effect. */
+ * condition. Every condition is read in s, before any change; if several
+ * effects of o that hold in s set one variable, the last of them counts,
+ * the effects of for_each_effect() coming before the conditional ones,
+ * which come in the order of for_each_conditional_effect() (an effect
+ * without a condition that must follow a conditional one is given as a
+ * conditional effect with an empty c). has_conditional_effects() tells
+ * whether some operator has one: the projections and the causal graph of
+ * CostPartitioning.h read them, whereas a component that does not handle
+ * them [e.g., the Cartesian abstractions of CartesianAbstraction.h]
+ * throws std::invalid_argument on a D for which it is true, so that a
+ * type with the extension serves it as long as its problem has no such
+ * effect. */
 
 template< class D >
 concept ConditionalFactoredDomain = FactoredDomain< D > &&

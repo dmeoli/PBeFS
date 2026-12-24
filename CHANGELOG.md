@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- projection() and causal_graph() (CostPartitioning.h) on a
+  ConditionalFactoredDomain, which projection() refused: at an abstract
+  state a conditional effect on the pattern is false, sure or open (a fact
+  of its condition outside the pattern and outside the precondition), the
+  effects on a variable are taken in their order, the unconditional ones
+  first and the last that holds counting, and the operator has a
+  transition to each abstract state of the product of the values that they
+  leave, so that a move of the domain is always one of its transitions and
+  an operator may have several from one abstract state; the saturated
+  costs, the maximum over all the transitions of a label, and the cost
+  partitionings need no change. The condition variables of an effect are
+  precondition arcs of the causal graph, and so give the interesting
+  patterns that join them to the variable of the effect. The concept
+  ConditionalFactoredDomain states the order of the effects; the Cartesian
+  abstractions still refuse such a domain. The case cond-projection checks
+  a task of lamps with h* = 7 by hand, and on it and on 300 random tasks
+  every projection against a reference written apart, every move among
+  its transitions, and the saturated cost partitionings of 4 orders
+  admissible and consistent against h*; section 5.17 of the manual
+  (Proposition 5.30) proves it
+
 - GAAStar (GAAStar.h), the Generalized Adaptive A* of Sun, Koenig and Yeoh
   (AAMAS 2008): each solve() is a search of AStar, kept with its structures,
   from the initial state that the Domain has then, with the heuristic
@@ -406,7 +427,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   store proves dead ends dropped at the generation by its bits alone (also
   among those of the operators kept by the pruning), so that the h of D is
   computed only where the search asks for it, at the selection with the lazy
-  A*. Proposition 5.32 of the manual
+  A*. Proposition 5.33 of the manual
   proves that a strongly safe pruning stays exact with the dead ends dropped.
   The cases planning (stubborn sets and dead ends on a task with traps: the
   optimal cost, the expansions with both not above those with either, also
@@ -670,7 +691,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   puzzles with labelled moves and the puzzle as a FactoredDomain; the
   options --cp none | scp | max, --order and --orders of PDBBench and
   --blank included; the case cost-partition; section 5.17 of the manual
-  (Proposition 5.27, Theorems 5.28 and 5.30, Proposition 5.29) and the
+  (Proposition 5.27, Theorems 5.28 and 5.31, Proposition 5.29) and the
   references [223]-[225].
 
 - The orbit space search of Planning (PlanningOptions::symmetries and

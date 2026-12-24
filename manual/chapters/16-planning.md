@@ -1168,6 +1168,12 @@ before ranging over all its values. Abstract states that reach no abstract goal
 keep the distance `dead_end`. Finally, `operator()( s )` looks the distance up
 in $O(|P|)$, `pattern()` returns the pattern and `size()` the number of the
 abstract states.
+The tasks of the reader have no conditional effects; a `FactoredDomain` that
+has them (a `ConditionalFactoredDomain`) is projected by `projection()` of
+[§5.17](05-heuristics.md#sec-5-17), whose transitions take every outcome of
+the effects that the pattern does not decide, and whose saturated cost
+partitionings stay admissible by [Proposition 5.30](05-heuristics.md#prop-5-30)
+(since the next release).
 
 When the options give no pattern, `greedy_pattern( task , max_size )`
 ([`src/SASHeuristics.cpp:642`][SASHeuristics.cpp:642]) chooses one. It first

@@ -8,13 +8,14 @@
  * ExplicitAbstraction, the goal distances of an abstraction under a cost
  * function with general costs, its saturated cost function, the saturated
  * cost partitioning of an order, the greedy and the random orders, the
- * projections of a FactoredDomain and their maps (ProjectionMap,
- * ProjectionMaps), the interesting patterns of a FactoredDomain, the
- * store CostPartitionStore of the tables of many orders, the random walks
- * that draw the sample states, DiverseOrders, which adds to a store only
- * the orders that raise its value on some sample state, the search of
- * such orders by hill climbing (hill_climb_order(), diversify()), and the
- * Domain CostPartitionDomain, which searches with their maximum.
+ * projections of a FactoredDomain, with its conditional effects if any,
+ * and their maps (ProjectionMap, ProjectionMaps), the interesting
+ * patterns of a FactoredDomain, the store CostPartitionStore of the
+ * tables of many orders, the random walks that draw the sample states,
+ * DiverseOrders, which adds to a store only the orders that raise its
+ * value on some sample state, the search of such orders by hill climbing
+ * (hill_climb_order(), diversify()), and the Domain CostPartitionDomain,
+ * which searches with their maximum.
  *
  * An abstraction \f$ \alpha \f$ of a Domain maps each state s to an
  * abstract state \f$ \alpha( s ) \in [ 0 , N ) \f$; each move of the
@@ -607,10 +608,29 @@ class ProjectionMaps {
  * operator with no effect on the pattern is irrelevant; one with an
  * effect has a transition from each abstract state that satisfies its
  * precondition restricted to the pattern, to the state that its effects
- * restricted to the pattern give,
- * a self-loop if they change nothing; an effect on v with no precondition
- * on v gives a transition from every value of v. The goals are the
- * abstract states that satisfy the goal restricted to the pattern.
+ * restricted to the pattern give, a self-loop if they change nothing; an
+ * effect on v with no precondition on v gives a transition from every
+ * value of v. The goals are the abstract states that satisfy the goal
+ * restricted to the pattern.
+ *
+ * If d is a ConditionalFactoredDomain, a conditional effect on a variable
+ * of the pattern is, at an abstract state a, false if a fact of its
+ * condition on the pattern disagrees with a or one outside the pattern
+ * disagrees with pre( o ), sure if every fact of its condition is on the
+ * pattern and agrees with a or is outside and in pre( o ), and open
+ * otherwise; the effects without a condition are sure. The values that a
+ * variable v of the pattern may take after o are then those of the
+ * effects on v taken in their order [see ConditionalFactoredDomain]: from
+ * \f$ \{ a[ v ] \} \f$, a sure effect leaves its value alone, an open
+ * one adds it, and a false one changes nothing. The operator has a
+ * transition from a to each abstract state of the product of these sets,
+ * so that each move of d from s to t of label o is a transition
+ * \f$ \alpha( s ) \xrightarrow{o} \alpha( t ) \f$ of the projection:
+ * an operator may have several transitions from one abstract state, the
+ * goal distances, the saturated costs (the maximum over all the
+ * transitions of a label) and the cost partitionings of this file need
+ * nothing else, and the product, which ignores that the conditions of two
+ * open effects may exclude each other, may only lower the distances.
  *
  * With options.mutexes, and if d is a MutexFactoredDomain, the abstract
  * states that satisfy both facts of a mutex lose their transitions and are
@@ -622,8 +642,8 @@ class ProjectionMaps {
  *
  * The map refers to d, which must outlive the abstraction. Throws
  * std::invalid_argument if a variable of pattern is out of range or
- * twice, if d has conditional effects, or if the abstract states would be
- * more than options.max_states. */
+ * twice, or if the abstract states would be more than
+ * options.max_states. */
 
 template< FactoredDomain D >
 [[nodiscard]] ExplicitAbstraction< typename D::state_type > projection(
@@ -631,8 +651,6 @@ template< FactoredDomain D >
  const ProjectionOptions & options = {} )
 {
  using State = typename D::state_type;
- if( has_conditional_effects( d ) )
-  throw( std::invalid_argument( "projection: conditional effects" ) );
  const ProjectionMap< D > map( d , pattern , options.max_states );
  const std::size_t nv = d.num_variables() , k = pattern.size();
  const std::vector< std::uint64_t > & mult = map.multipliers();
@@ -658,42 +676,134 @@ template< FactoredDomain D >
      if( ( digit( a , jp ) == p.value ) && ( digit( a , jq ) == q.value ) )
       keep[ a ] = 0;
     } );
- // the transitions of each operator with an effect on the pattern
+ // the transitions of each operator with an effect on the pattern: the
+ // effects on it in their order, the unconditional ones first, each with
+ // its condition facts on the pattern (cond[ c0 , c1 ), by position) and
+ // open if a fact outside the pattern and outside pre( o ) conditions it;
+ // the values that the position j may take after o are then out[ j ]
+ struct Effect {
+  std::uint32_t j , value , c0 , c1;
+  bool open;
+  };
  std::vector< typename ExplicitAbstraction< State >::Transition > tr;
  std::vector< std::uint32_t > irrelevant;
  const std::size_t no = d.num_operators();
- std::vector< std::int64_t > pre( k ) , eff( k );
+ const bool conditional = has_conditional_effects( d );
+ std::vector< std::int64_t > pre( k ) , known;
+ std::vector< Effect > eff;
+ std::vector< FactoredFact > cond;
+ std::vector< std::uint32_t > touched , out , start( k + 1 ) , pick( k );
+ if( conditional )
+  known.assign( nv , -1 );
  for( std::uint32_t o = 0 ; o < no ; ++o ) {
   std::fill( pre.begin() , pre.end() , -1 );
-  std::fill( eff.begin() , eff.end() , -1 );
-  bool touches = false;
+  eff.clear();
+  cond.clear();
   for_each_pre( d , o , [ & ]( std::uint32_t v , std::uint32_t x ) {
-   if( ( v < nv ) && ( where[ v ] >= 0 ) )
+   if( v >= nv )
+    return;
+   if( where[ v ] >= 0 )
     pre[ std::size_t( where[ v ] ) ] = x;
+   if( conditional )
+    known[ v ] = x;
    } );
   for_each_eff( d , o , [ & ]( std::uint32_t v , std::uint32_t x ) {
-   if( ( v < nv ) && ( where[ v ] >= 0 ) ) {
-    eff[ std::size_t( where[ v ] ) ] = x;
-    touches = true;
-    }
+   if( ( v < nv ) && ( where[ v ] >= 0 ) )
+    eff.push_back( { std::uint32_t( where[ v ] ) , x , 0 , 0 , false } );
    } );
-  if( ! touches ) {
+  if constexpr( ConditionalFactoredDomain< D > )
+   if( conditional ) {
+    d.for_each_conditional_effect( o , [ & ]( std::uint32_t v ,
+                                              std::uint32_t x ,
+                                              std::span< const FactoredFact >
+                                               c ) {
+     if( ( v >= nv ) || ( where[ v ] < 0 ) )
+      return;
+     Effect e{ std::uint32_t( where[ v ] ) , x ,
+               std::uint32_t( cond.size() ) , 0 , false };
+     for( const FactoredFact & f : c )
+      if( ( f.var < nv ) && ( where[ f.var ] >= 0 ) )
+       cond.push_back( { std::uint32_t( where[ f.var ] ) , f.value } );
+      else
+       if( ( f.var < nv ) && ( known[ f.var ] >= 0 ) ) {
+        if( std::uint32_t( known[ f.var ] ) != f.value ) {
+         cond.resize( e.c0 );                 // pre( o ) excludes it
+         return;
+         }
+        }
+       else
+        e.open = true;
+     e.c1 = std::uint32_t( cond.size() );
+     eff.push_back( e );
+     } );
+    for_each_pre( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
+     if( v < nv )
+      known[ v ] = -1;
+     } );
+    }
+  if( eff.empty() ) {
    irrelevant.push_back( o );
    continue;
    }
+  std::stable_sort( eff.begin() , eff.end() ,
+                    []( const Effect & e , const Effect & f ) {
+                     return( e.j < f.j );
+                     } );
+  touched.clear();
+  for( const Effect & e : eff )
+   if( touched.empty() || ( touched.back() != e.j ) )
+    touched.push_back( e.j );
   for( std::uint64_t a = 0 ; a < n ; ++a ) {
    if( ! keep[ a ] )
     continue;
    bool ok = true;
-   std::uint64_t b = a;
-   for( std::size_t j = 0 ; ok && ( j < k ) ; ++j ) {
-    const std::uint32_t x = digit( a , j );
-    ok = ( pre[ j ] < 0 ) || ( std::uint32_t( pre[ j ] ) == x );
-    if( eff[ j ] >= 0 )
-     b = b - x * mult[ j ] + std::uint64_t( eff[ j ] ) * mult[ j ];
+   for( std::size_t j = 0 ; ok && ( j < k ) ; ++j )
+    ok = ( pre[ j ] < 0 ) || ( std::uint32_t( pre[ j ] ) == digit( a , j ) );
+   if( ! ok )
+    continue;
+   // out[ start[ i ] , start[ i + 1 ] ): the values of touched[ i ], by
+   // the effects in their order: a sure one leaves its value alone, an
+   // open one adds it, a false one changes nothing
+   out.clear();
+   std::uint64_t base = a;
+   std::size_t e = 0;
+   for( std::size_t i = 0 ; i < touched.size() ; ++i ) {
+    const std::uint32_t j = touched[ i ] , x = digit( a , j );
+    base -= x * mult[ j ];
+    start[ i ] = std::uint32_t( out.size() );
+    out.push_back( x );
+    for( ; ( e < eff.size() ) && ( eff[ e ].j == j ) ; ++e ) {
+     bool holds = true;
+     for( std::uint32_t c = eff[ e ].c0 ; holds && ( c < eff[ e ].c1 ) ; ++c )
+      holds = digit( a , cond[ c ].var ) == cond[ c ].value;
+     if( ! holds )
+      continue;
+     if( ! eff[ e ].open )
+      out.resize( start[ i ] );
+     if( std::find( out.begin() + start[ i ] , out.end() ,
+                    eff[ e ].value ) == out.end() )
+      out.push_back( eff[ e ].value );
+     }
     }
-   if( ok && keep[ b ] )
-    tr.push_back( { std::uint32_t( a ) , o , std::uint32_t( b ) } );
+   start[ touched.size() ] = std::uint32_t( out.size() );
+   // a transition to each state of the product of the out[ j ]
+   std::fill( pick.begin() , pick.end() , 0 );
+   for( ; ; ) {
+    std::uint64_t b = base;
+    for( std::size_t i = 0 ; i < touched.size() ; ++i )
+     b += std::uint64_t( out[ start[ i ] + pick[ i ] ] ) *
+          mult[ touched[ i ] ];
+    if( keep[ b ] )
+     tr.push_back( { std::uint32_t( a ) , o , std::uint32_t( b ) } );
+    std::size_t i = 0;
+    for( ; i < touched.size() ; ++i )
+     if( ++pick[ i ] < start[ i + 1 ] - start[ i ] )
+      break;
+     else
+      pick[ i ] = 0;
+    if( i == touched.size() )
+     break;
+    }
    }
   }
  // the goals
@@ -749,10 +859,12 @@ template< FactoredDomain D >
 
 struct CausalGraph {
  /// pre[ v ]: the variables u with a precondition arc u -> v, i.e., in
- /// \f$ pre( o ) \f$ of an operator o with an effect on v, u \f$ \neq \f$ v
+ /// \f$ pre( o ) \f$ of an operator o with an effect on v, or in the
+ /// condition of a conditional effect on v, u \f$ \neq \f$ v
  std::vector< std::vector< std::uint32_t > > pre;
- /// eff[ v ]: the variables w with an effect arc to v, i.e., in
- /// \f$ eff( o ) \f$ of an operator o with an effect on v, w \f$ \neq \f$ v
+ /// eff[ v ]: the variables w with an effect arc to v, i.e., with an
+ /// effect, possibly conditional, of an operator o with an effect on v,
+ /// w \f$ \neq \f$ v
  std::vector< std::vector< std::uint32_t > > eff;
  };
 
@@ -788,6 +900,17 @@ template< FactoredDomain D >
   for_each_eff( d , o , [ & ]( std::uint32_t v , std::uint32_t ) {
    eff.push_back( v );
    } );
+  if constexpr( ConditionalFactoredDomain< D > )
+   if( d.has_conditional_effects() )
+    d.for_each_conditional_effect( o , [ & ]( std::uint32_t v ,
+                                              std::uint32_t ,
+                                              std::span< const FactoredFact >
+                                               c ) {
+     eff.push_back( v );
+     for( const FactoredFact & f : c )
+      if( f.var != v )
+       g.pre[ v ].push_back( f.var );
+     } );
   for( std::uint32_t v : eff ) {
    for( std::uint32_t u : pre )
     if( u != v )

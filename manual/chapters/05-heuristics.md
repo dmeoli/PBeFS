@@ -2382,8 +2382,8 @@ partial assignments as spans of `FactoredFact` (which `for_each_pre` and
 `for_each_mutex( f )`, the pairs of facts that no reachable state
 satisfies together, `NamedFactoredDomain` the names of the operators
 (for the plans only), and `ConditionalFactoredDomain` the conditional
-effects, which the projections refuse when `has_conditional_effects` is
-true.
+effects, which the projections read (see below) and the Cartesian
+abstractions refuse when `has_conditional_effects` is true.
 
 With `ProjectionOptions::mutexes` the projection drops the abstract states
 that satisfy both facts of a mutex, and with `reachable_only` those that
@@ -2402,13 +2402,41 @@ another tile of the pattern, and it is weaker. With them, it is
 it is `TileAbstraction` with the blank included (the case
 `cost-partition` checks both on the 8-puzzle).
 
+A conditional effect $e$ of $o$ sets $v_e$ to $q_e$ in the state $s$
+where $o$ is applied if $s$ satisfies its condition $C_e$, a partial
+assignment, and leaves $v_e$ as it is otherwise. Every condition is
+read in $s$, and if several effects that hold in $s$ set one variable,
+the last of them counts (the unconditional effects coming first, the
+conditional ones in the order of `for_each_conditional_effect`); the
+projections read them since the next release. At an abstract state $a$ of the projection on $P$, an
+effect on a variable of $P$ is *false* if a fact of $C_e$ on $P$
+disagrees with $a$ or a fact outside $P$ disagrees with $pre(o)$, *sure*
+if every fact of $C_e$ either is on $P$ and agrees with $a$ or lies
+outside $P$ and in $pre(o)$, and *open* otherwise; an unconditional
+effect is sure. The values that $v \in P$ may take after $o$ form the
+set $Q_v(a)$ obtained from $\{a(v)\}$ by taking the effects on $v$ in
+their order, a sure effect replacing the set by $\{q_e\}$, an open one
+adding $q_e$ to it and a false one changing nothing. Then $o$ has a
+transition from $a$ to every abstract state of the product of the sets
+$Q_v(a)$ over the variables of $P$ with an effect of $o$, the other
+variables keeping their values, and an operator is irrelevant if each
+of its effects on $P$, if any, is false by $pre(o)$ alone. Thus, an operator
+may have several transitions from one abstract state, one for each
+outcome of its open effects, and [Proposition 5.30](#prop-5-30) shows
+that the cost partitionings below are admissible on these projections
+as they stand. The product ignores that the conditions of two open
+effects may exclude each other (e.g., $u = 0$ and $u = 1$ for some $u
+\notin P$), which adds transitions and can only lower the distances.
+
 Which patterns to project is left to the caller, and the library gives
 the *interesting patterns* of Pommerening, Röger and Helmert
 [[234]](Z-bibliography.md#ref-234) (since the next release). The *causal
 graph* of a factored domain has a precondition arc $u \to v$ when some
-operator has a precondition on $u$ and an effect on $v \ne u$, and an
-effect arc between $v$ and $w \ne v$ when some operator has an effect on
-both; `causal_graph( d )` gives both kinds of arcs (a `CausalGraph`), but
+operator has a precondition on $u$ and an effect on $v \ne u$, or a
+conditional effect on $v$ whose condition has a fact on $u$, and an
+effect arc between $v$ and $w \ne v$ when some operator has an effect,
+possibly conditional, on both [[234]](Z-bibliography.md#ref-234);
+`causal_graph( d )` gives both kinds of arcs (a `CausalGraph`), but
 `interesting_patterns( d , cg , goals , options )` takes the graph and the
 goal variables as arguments, so that the caller may give its own, and the
 concept `FactoredDomain` does not gain a causal graph. The patterns of one
@@ -2535,13 +2563,67 @@ every $i \ne j$, and therefore $r_{j-1}(l) = c(l)$. Since the goal
 distances of $\alpha_j$ read only the costs of its relevant labels,
 $h_j = h^c_{\alpha_j}$. $\square$
 
+None of these results assumes that a label has at most one transition
+from an abstract state, and the projections of conditional effects have
+several.
+
+<a id="prop-5-30"></a>**Proposition 5.30** (Projections with
+conditional effects). Let $\alpha$ be the projection on $P$ of a
+`ConditionalFactoredDomain`, without the options `mutexes` and
+`reachable_only`. Every move of the domain from $s$ to $t$ of label $o$
+is a transition $\alpha(s) \xrightarrow{o} \alpha(t)$ of $\alpha$, or
+$\alpha(s) = \alpha(t)$ with $o$ irrelevant, and every goal state maps
+to an abstract goal. Hence $\alpha$ is an abstraction in the sense of
+[Definition 5.1](05-heuristics.md#def-5-1). Moreover, Proposition 5.27
+and Theorems 5.28 and 5.31 hold for any abstractions some of which are
+such projections, the saturated cost of a label being the maximum of
+$h(a) - h(b)$ over all its transitions. With the two options, the same
+holds on the reachable states.
+
+*Proof.* Let $a = \alpha(s)$; since $s$ satisfies $pre(o)$, $a$
+satisfies its facts on $P$. Fix $v \in P$ with an effect of $o$, let
+$e_1, \ldots, e_m$ be the effects of $o$ on $v$ in their order, $t_i$
+the value of $v$ after the first $i$ of them have been applied to $s$
+(so that $t_0 = s(v)$ and $t_m = t(v)$), and $Q_i$ the set of the
+construction after $i$ of them. We show $t_i \in Q_i$ by induction on
+$i$, the case $i = 0$ being $Q_0 = \{s(v)\}$. If $e_i$ is false at $a$,
+a fact of $C_{e_i}$ disagrees with $s$ on $P$, or with $pre(o)$, which
+$s$ satisfies, so that $e_i$ does not hold in $s$ and $t_i = t_{i-1}
+\in Q_{i-1} = Q_i$. If it is sure, every fact of $C_{e_i}$ holds in $s$
+(on $P$ because $s$ agrees with $a$, outside $P$ because it is a fact
+of $pre(o)$), so that $t_i = q_{e_i}$ and $Q_i = \{q_{e_i}\}$. If it is
+open, $t_i \in \{t_{i-1}, q_{e_i}\} \subseteq Q_{i-1} \cup
+\{q_{e_i}\} = Q_i$. Hence $t(v) \in Q_m$ for every such $v$, while the
+other variables of $P$ keep their values; thus $\alpha(t)$ belongs to
+the product, and the transition exists. If $o$ is irrelevant, each of
+its effects on $P$ is false by $pre(o)$, and $\alpha(t) = \alpha(s)$ by
+the same argument. A goal state satisfies the goal on $P$. Finally, the
+proofs of Proposition 5.27 and of Theorems 5.28 and 5.31 use of each
+abstraction only that the image of a path of the domain is a path of it
+with the same labels, and they bound $h(a) - h(b)$ on the one transition
+to which a move maps by the maximum over all the transitions of its
+label; neither step depends on how many transitions a label has from
+an abstract state. With the options, the states dropped are not images
+of reachable states, which reach only reachable states, and the
+argument holds on these as for the projections without conditional
+effects. $\square$
+
+The case `cond-projection` builds a task of a position and 3 lamps,
+with an operator that lights the lamp of the position, one that swaps
+two lamps, and one that copies a lamp into another by an effect followed
+by a conditional one on the same variable. On it and on 300 random tasks
+of up to 4 variables, it checks every projection against a reference
+that enumerates the choices of the open effects, every move among the
+transitions, and the saturated cost partitionings of 4 orders against
+$h^*$ on all the states.
+
 ### General cost partitionings and the store
 
 An order may also come from elsewhere, e.g., from the duals of a linear
 program over the abstractions, whose costs may be negative and real
 [[224]](Z-bibliography.md#ref-224).
 
-<a id="thm-5-30"></a>**Theorem 5.30** (General cost partitionings). Let
+<a id="thm-5-31"></a>**Theorem 5.31** (General cost partitionings). Let
 $c_1, \ldots, c_n$ be cost functions with values in $\mathbb{Z} \cup
 \{-\infty\}$ such that $\sum_i c_i(l) \le c(l)$ for every label, and
 $h_i = h^{c_i}_{\alpha_i}$. For every state $s$, either some
@@ -2555,7 +2637,7 @@ $\sum_j c_i(l_j)$. Hence $h_i(\alpha_i(s)) \le \sum_j c_i(l_j) <
 c_i(l_j) \le \sum_j c(l_j)$, with the convention $-\infty + x =
 -\infty$. $\square$
 
-The heuristic of Theorem 5.30 need not be consistent, and a term
+The heuristic of Theorem 5.31 need not be consistent, and a term
 $-\infty$ makes its order useless at that state. The class
 `CostPartitionStore< State >` holds the maps of $m$ abstractions and the
 orders appended by `add_order( tables , scale )`. An order has one table
@@ -2731,7 +2813,7 @@ tested variable by variable.
 --8<-- "snippets/heuristics-sig-cartesian.cpp"
 ```
 
-<a id="prop-5-31"></a>**Proposition 5.31** (Cartesian abstractions of a
+<a id="prop-5-32"></a>**Proposition 5.32** (Cartesian abstractions of a
 factored domain). The transition system of Cartesian sets above, with the
 operators as labels, is an abstraction of the domain in the sense of
 [Definition 5.1](05-heuristics.md#def-5-1), and each goal state maps to an
@@ -2775,7 +2857,7 @@ from the initial state of the domain is unchanged. When the trace reaches
 the goal, some state of $I$ has a plan of cost `init_distance()`, the least
 distance of the abstract states that intersect $I$, and `exact_init()` is
 true. We remark that $I$ only steers the refinement: no abstract state is
-pruned, whether $I$ reaches it or not, and therefore Proposition 5.31
+pruned, whether $I$ reaches it or not, and therefore Proposition 5.32
 holds on every state of the domain. This matters when the heuristic is
 evaluated on states that $I$ does not reach, e.g., in a backward search or
 on the representatives of the orbits of a symmetry, where a pruned state
@@ -2875,7 +2957,7 @@ never see the pruning: a pruning of the successors of an abstract space would
 not be safe, since the abstract transitions are not those of the operators
 of $D$.
 
-<a id="prop-5-32"></a>**Proposition 5.32** (Strongly safe pruning and dead
+<a id="prop-5-33"></a>**Proposition 5.33** (Strongly safe pruning and dead
 ends). Let a pruning be strongly safe, and let every successor that a set
 $X$ of dead ends (states from which no goal is reachable) contains be dropped
 as well. Then every state $s$ from which a goal is reachable keeps its
@@ -2889,8 +2971,7 @@ decreases. Let $s$ be a state that is not a goal and from which a goal is
 reachable, and let $o$ be the operator kept by the pruning that starts a
 strongly optimal plan $\pi$ from $s$, i.e., an optimal plan with the fewest
 operators of cost 0. Its successor $t = o(s)$ has $h^*(t) = h^*(s) - c(o)$,
-and a goal is reachable from $t$, so that $t 
-otin X$ and the edge
+and a goal is reachable from $t$, so that $t \notin X$ and the edge
 $(s, t)$ is kept; the rest of $\pi$ is a strongly optimal plan from $t$ with
 either a smaller cost or the same cost and one operator of cost 0 fewer. By
 induction on $h^*(s)$ and then on the number of operators of cost 0 of a
@@ -2901,7 +2982,7 @@ argument of Theorem 1 of Wehrle and Helmert
 Since $X$ may grow while a search runs (a source published meanwhile), the
 graph kept may lose edges during the search; it loses only edges to states
 of $X$, which lie on no plan, and every graph between the two keeps the
-distances of [Proposition 5.32](#prop-5-32), as the switch-off of the
+distances of [Proposition 5.33](#prop-5-33), as the switch-off of the
 pruning does when it turns from pruned to all.
 
 ## 5.18 Benchmark {#sec-5-18}

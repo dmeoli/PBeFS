@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- tools/spelling.py, run by the job spelling of the CI, which fails on a
+  British spelling in any file tracked by git, the exceptions (the names of
+  the public interface, of other codes and the titles of the bibliography)
+  being in tools/spelling-allow.txt; the README, the manual, the comments of
+  the headers, the Python package and the notebooks are in American spelling
+  again, while the concepts LabelledSpace and LabelledTransitions, the
+  method for_each_labelled_predecessor() and labelled_transitions() of
+  CartesianAbstraction keep their names.
+
 - GAAStar (GAAStar.h), the Generalized Adaptive A* of Sun, Koenig and Yeoh
   (AAMAS 2008): each solve() is a search of AStar, kept with its structures,
   from the initial state that the Domain has then, with the heuristic
@@ -53,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cost partitionings of the abstractions of a store, already built, under
   a cost function (Seipp, Keller and Helmert, JAIR 2020): for each state
   drawn, the greedy order at its abstract states improved by
-  hill_climb_order(), whose neighbours swap two positions, the first
+  hill_climb_order(), whose neighbors swap two positions, the first
   better one taken and the costs left by the positions before the swap
   carried along the scan; the first order is that of the initial state,
   then the order of each further state is added only if it raises the
@@ -62,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   DiverseOrdersOptions bounds the samples (1000), the orders kept, the
   candidates (100), the seconds, the bytes of the tables and each climb,
   with no time limit by default, so that a seed gives the same orders;
-  DiverseOrdersReport counts the orders tried and kept, the neighbours,
+  DiverseOrdersReport counts the orders tried and kept, the neighbors,
   the bytes and the seconds. The test diverse-orders checks the climb
   against the greedy order and the best of the 6 orders of the 8-puzzle
   3-3-2, the seeds, the budgets, the admissibility and the consistency on
@@ -642,7 +651,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   restarts of a stopped repair, AStarBench takes --ties, --predictor and
   --kappa, and its lpaworld CSV ends with the column aborted.
 - The cost partitionings over abstractions (CostPartitioning.h), for any
-  Domain whose abstractions are explicit transition systems with labelled
+  Domain whose abstractions are explicit transition systems with labeled
   transitions: the concepts LabelledSpace and Abstraction,
   ExplicitAbstraction (the transitions by target, built from a list or from
   LabelledTransitions), goal_distances() under a cost function with
@@ -667,7 +676,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MutexFactoredDomain, NamedFactoredDomain and ConditionalFactoredDomain,
   and scaled_cost() for the problems with real costs; TileAbstraction and
   TileFactoredView (PatternDatabase.h), the patterns of the sliding-tile
-  puzzles with labelled moves and the puzzle as a FactoredDomain; the
+  puzzles with labeled moves and the puzzle as a FactoredDomain; the
   options --cp none | scp | max, --order and --orders of PDBBench and
   --blank included; the case cost-partition; section 5.17 of the manual
   (Proposition 5.27, Theorems 5.28 and 5.30, Proposition 5.29) and the
@@ -1033,7 +1042,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   three closed buckets of the same h and g - 2 , g - 1 , g (g - 2 and g on a
   bipartite graph) where, with unit costs, opposite edges and a consistent
   heuristic, an earlier copy can be; CLOSED as sorted runs of hashes in the
-  Elias-Fano code of ADS, the path traced back by looking up neighbours, the
+  Elias-Fano code of ADS, the path traced back by looking up neighbors, the
   bucket of largest g taken first in its layer (SortedDDDOptions::dive, the
   runs of a bucket taken again merged as a binary counter), the expansions
   of each layer and the bytes of OPEN and CLOSED in a SortedDDDReport, and
@@ -1235,7 +1244,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of Kobayashi et al. (IJCAI 2011) and of Jinnai and Fukunaga
 - the concept LevelDomain and HyperplaneDistribution, the hyperplane work
   distribution of Kobayashi, Kishimoto and Watanabe (IJCAI 2011) for the
-  levelled graphs, with integer and fractional thickness and their rule
+  leveled graphs, with integer and fractional thickness and their rule
   for it; AStarBench --dist HWD and --plane, and the tests of its bound on
   the workers that the successors of a worker reach and of HDA* with it
 - GridBoard, the boards of Burns et al. (unit or life costs, 4 or 8 moves,
@@ -2678,7 +2687,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - DDDAStar, PEMSearch and IDDAStar wrote to their files the padding of
   their records as the memory left it (Valgrind reported a write of
-  uninitialised bytes in the case planning of the tester), the results
+  uninitialized bytes in the case planning of the tester), the results
   unchanged: the records are zeroed byte by byte before their fields are
   set, in the storage from which they are written (in the buffer of the
   writer by RecordWriter::emplace() of ADS, which PBEFS_ADS_COMMIT now

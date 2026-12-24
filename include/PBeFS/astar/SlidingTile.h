@@ -226,7 +226,7 @@ class SlidingTile {
 
  /// the moves cost 1 and are undone by the opposite ones
  static constexpr bool unit_undirected = true;
- /// the blank changes the colour of its cell, on a chessboard, at each
+ /// the blank changes the color of its cell, on a chessboard, at each
  /// move, so that every cycle of moves is even
  static constexpr bool bipartite = true;
 

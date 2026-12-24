@@ -34,6 +34,9 @@
 #    and the determinism of the sequential runs; PBeFS is built there without #
 #    PBEFS_FLATTEN_SEARCH, which needs more memory than a runner has.         #
 #                                                                             #
+#    The job spelling checks that every file is written in American spelling #
+#    [see tools/spelling.py].                                                 #
+#                                                                             #
 #    On a pull request, the lines that it changes are checked in the style of #
 #    the repository code-style, whose action posts the changes that put them  #
 #    there as suggestions on them.                                            #
@@ -88,6 +91,14 @@ jobs:
         with:
           fetch-depth: 0
       - uses: dmeoli/code-style@v1
+
+  # the American spelling of every file, with the exceptions of
+  # tools/spelling-allow.txt
+  spelling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/spelling.py
 
   # CMake with g++ and clang++ on the three systems: on macOS Apple clang
   # with the OpenMP runtime of LLVM, and the g++ of Homebrew; on Windows the

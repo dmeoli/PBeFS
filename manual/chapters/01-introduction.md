@@ -1694,7 +1694,7 @@ A$^*$ on it by hand, with the ties broken in favor of the larger $g$, and
 show that $v_2$ is expanded twice, the second time with $g(v_2) = 2$. The
 test checks that the cost found is 4 and that `reexpanded` is positive.
 
-**Exercise 1.2** (`ctest -R PBeFS.hda-thread`). Prove the analogue of
+**Exercise 1.2** (`ctest -R PBeFS.hda-thread`). Prove the analog of
 the identity of [Proposition 9.15](09-hash-distributed.md#prop-9-15) for
 the Abstract Zobrist key, in which the words are indexed by the abstract
 features, $z_A(s) = \bigoplus_{i \in F(s)} R_{A(i)}$: show that the key

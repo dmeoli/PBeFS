@@ -1381,7 +1381,7 @@ $\varepsilon_p = 1$, each state is expanded with its optimal $g$, and hence at
 most once.
 
 *Proof.* By induction on the selections (cf. the proof of Theorem 8.6, of which
-this is the analogue for BE). Suppose that the states selected before have been
+this is the analog for BE). Suppose that the states selected before have been
 selected with $g \le \varepsilon_p g^*$, and that $s$ is found safe with
 $g(s) > \varepsilon_p g^*(s)$. Let $P$ be an optimal path from $s_0$ to $s$,
 and let $t$ be the first state of $P$ that is not done; it exists, since $s$ is

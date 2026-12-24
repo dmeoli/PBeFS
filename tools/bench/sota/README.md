@@ -156,7 +156,7 @@ cores over that of the variant, above 1 when PBeFS is faster):
   reference is the LPA* and the D* Lite of the library `vss2sn/path_planning`
   (BSD-3), which `drivers/pathplanning.cpp` drives on those episodes,
   calling the procedures of the papers (`Initialize`, `UpdateVertex` on the
-  changed cells and their neighbours, `ComputeShortestPath`, and for D* Lite
+  changed cells and their neighbors, `ComputeShortestPath`, and for D* Lite
   the move of the robot with the increase of k_m) and not its `Plan`, which
   prints the grid at every step, adds obstacles only, moves the robot by its
   own path and, in D* Lite, takes the last start from its argument instead

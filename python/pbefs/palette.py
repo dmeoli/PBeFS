@@ -10,7 +10,7 @@ The roles in the figures: the tints of the primary for sequential data
 node, the solution path, the incumbent); for categories, the place of
 their marks decides: things side by side (the segments of a bar, the bars
 at one abscissa, the workers of a parallel search) alternate the primary
-and its complement, the ochre, so that neighbours differ
+and its complement, the ochre, so that neighbors differ
 [see side_by_side()], while things stacked one above the other (the bars
 of a list, the layers of a stacked bar) are a scale of the primary
 [see stacked()]; categorical() gives the rotations of the primary, for
@@ -225,7 +225,7 @@ def side_by_side(
     """n colors for things that sit side by side (the segments of a bar,
     the workers of a search, the groups of bars at one abscissa): the
     primary and its complement on the artist's wheel alternate, so that
-    neighbours differ, and their tints tell apart the ones beyond the
+    neighbors differ, and their tints tell apart the ones beyond the
     first two (primary, complement, light primary, light complement, and
     so on). The complement is the ochre of the palette, not the gold,
     which stays the counter-color of the details."""

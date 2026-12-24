@@ -133,7 +133,7 @@
  * AbstractionPDB.h and PermutationPDB.h [see Permutation.h for the
  * rankings], and DimacsGraph.h reads the road graphs of DIMACS into an
  * ExplicitGraph. CostPartitioning.h sums the tables of abstractions that
- * share moves by cost partitionings, over labelled abstractions such as
+ * share moves by cost partitionings, over labeled abstractions such as
  * the projections of a FactoredDomain [see FactoredDomain.h] and its
  * Cartesian abstractions refined by counterexamples [see
  * CartesianAbstraction.h]; DeadEndStore.h keeps the dead ends that any

@@ -390,7 +390,7 @@ of "speculative" expansions, i.e., of nodes that may be worse than the
 best node of another nblock (section 3, p. 697). Their tuning on twenty
 $5000 \times 5000$ grids with 62 500 nblocks found that the time spent
 on the lock decreased as $m$ grew from 1 to 64, and that the benefit
-levelled off at about $m = 8$, while the number of expanded nodes grew
+leveled off at about $m = 8$, while the number of expanded nodes grew
 with $m$ and with the number of threads (section 4.1 and Figure 4, pp.
 702-703). In their implementation without instruments, somewhat larger
 values of $m$ gave the best times, and $m = 32$, the default of the

@@ -55,7 +55,7 @@
  * in \f$ \mathrm{CLOSED}( g' , h ) \f$ for some
  * \f$ g' \in \{ g - 2 , g - 1 , g \} \f$, and nowhere else. If the graph is
  * bipartite (every cycle even, as the boards of the sliding-tile puzzle,
- * whose blank changes the colour of its cell at each move), \f$ g^*( u ) \f$
+ * whose blank changes the color of its cell at each move), \f$ g^*( u ) \f$
  * and \f$ g^*( v ) \f$ have different parities, every copy has
  * \f$ g \in \{ g^*( v ) , g^*( v ) + 2 \} \f$, and \f$ g' = g - 1 \f$ is
  * not looked at. The closed buckets of smaller \f$ g \f$ are never read
@@ -79,9 +79,9 @@
  *
  * The path is traced back from the goal without any record of the
  * parents: the parent of a state \f$ v \f$ with \f$ g^*( v ) = g \f$ is
- * any neighbour \f$ u \f$ of \f$ v \f$ in \f$ \mathrm{CLOSED}( g - 1 ,
+ * any neighbor \f$ u \f$ of \f$ v \f$ in \f$ \mathrm{CLOSED}( g - 1 ,
  * h( u ) ) \f$, which is looked up by ADS::EliasFano::nextGEQ() on the
- * hash of each neighbour in turn (at most the degree of \f$ v \f$ look-ups
+ * hash of each neighbor in turn (at most the degree of \f$ v \f$ look-ups
  * per step, in \f$ O( 1 ) \f$ expected time each). A state therefore costs
  * its Elias-Fano code in CLOSED and the record of its hash and operator
  * while it waits in OPEN.
@@ -770,7 +770,7 @@ class SortedDDDAStar {
    }
 
   // the path from s0 to the goal x of cost g: the parent of a state of g
-  // is a neighbour in CLOSED( g - 1 , h ), h its heuristic
+  // is a neighbor in CLOSED( g - 1 , h ), h its heuristic
   std::vector< State > trace( State x , Cost g ) const {
    std::vector< State > path{ x };
    while( g > Cost( 0 ) ) {

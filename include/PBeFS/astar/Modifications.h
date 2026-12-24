@@ -165,7 +165,7 @@ namespace ADS::mod
 /// Modifications.h], by a Pending of ADS in \f$ O( |B| ) \f$ expected
 /// time: within each maximal run of events that commute [see
 /// domain_commutes], one change per edge, typed by its net direction, the
-/// states blocked and freed and the goals added and removed cancelling in
+/// states blocked and freed and the goals added and removed canceling in
 /// pairs, one move of the target, the no-ops dropped, in the order of the
 /// first event of each, and the runs in their order; a Rebuilt drops the
 /// events before it and comes first

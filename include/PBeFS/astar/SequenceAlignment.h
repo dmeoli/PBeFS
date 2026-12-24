@@ -213,7 +213,7 @@ inline constexpr ScoreMatrix pam250 = { {
  * of AHDA* of that paper keeps the position in the longest sequence only,
  * i.e., slices of the lattice instead of boxes). The
  * level of a state is \f$ \sum_i p_i \f$, which a move raises by the
- * number of the sequences it advances: the lattice is a levelled graph,
+ * number of the sequences it advances: the lattice is a leveled graph,
  * and HyperplaneDistribution gives it the hyperplane work distribution of
  * Kobayashi, Kishimoto and Watanabe (IJCAI 2011), whose planes
  * \f$ \sum_i p_i = c \f$ (or slabs of them) go to the workers in turn,

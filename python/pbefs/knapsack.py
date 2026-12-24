@@ -212,7 +212,7 @@ def bnb_svg(results, j: int, k: int, count: int) -> str:
     y0 = 52 + depth * dy + 78
     top = max(1, max(len(t.ids) for t in trees))
     if many:
-        # the evaluations of each worker so far, as the nodes are coloured
+        # the evaluations of each worker so far, as the nodes are colored
         vals = [[sum(1 for w in t.workers[: upto[s]] if w == k)
                  for k in range(len(wcol))]
                 for s, t in enumerate(trees)]

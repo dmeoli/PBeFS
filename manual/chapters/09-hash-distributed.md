@@ -1193,13 +1193,13 @@ describe both in [Chapter 10](10-auto-distributions.md#ch-10). Unlike the other
 classes, whose name is a static method, its `name()` is the member given at the
 construction.
 
-### The hyperplanes of a levelled graph
+### The hyperplanes of a leveled graph
 
 The class `HyperplaneDistribution` ([`Distribution.h:531`][Distribution.h:531],
 for a `LevelDomain`, [`Domain.h:551`][Domain.h:548]) is the hyperplane work
 distribution HDA$^*$[Hyperplane] of Kobayashi, Kishimoto and
 Watanabe [[43]](Z-bibliography.md#ref-43). It assigns to the workers, modulo
-$p$, the planes of consecutive levels of a levelled graph (e.g., the total
+$p$, the planes of consecutive levels of a leveled graph (e.g., the total
 length of the prefixes aligned in the multiple sequence alignment), and thus
 the states reached by several paths meet on fewer workers. Note that its owner
 is a function of the level and of the hash of the state, it is not incremental,
@@ -1221,7 +1221,7 @@ measurements (cf. [§9.8](#sec-9-8)) decide among them on a given domain.
 | H | `Domain` | no | yes | about $1 - 1/p$ | balanced |
 | R | `Domain` | no | no | about $1 - 1/p$ | balanced |
 | T | `FeatureDomain` and a table | yes | yes | that of the table | that of the table |
-| Hyperplane | `LevelDomain` | no | yes | low on a levelled graph | by planes |
+| Hyperplane | `LevelDomain` | no | yes | low on a leveled graph | by planes |
 
 In the table, the column Name is the short name of the distribution in this
 section (Z, AZ, A and P as in [[5]](Z-bibliography.md#ref-5), T for

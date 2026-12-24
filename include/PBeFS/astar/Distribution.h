@@ -28,7 +28,7 @@
  * - StateHashDistribution uses the hash of the closed list;
  *
  * - HyperplaneDistribution is HDA*[Hyperplane], the hyperplanes of the
- *   levels of a levelled graph modulo p (Kobayashi, Kishimoto and
+ *   levels of a leveled graph modulo p (Kobayashi, Kishimoto and
  *   Watanabe);
  *
  * - RandomDistribution sends a state to a random worker, so that the
@@ -499,7 +499,7 @@ class StateHashDistribution {
 /*--------------------------------------------------------------------------*/
 /// HDA*[Hyperplane]: the hyperplanes of the levels, modulo p
 /** The hyperplane work distribution of Kobayashi, Kishimoto and Watanabe
- * (IJCAI 2011, section 4.2) for a levelled graph [see LevelDomain]: with
+ * (IJCAI 2011, section 4.2) for a leveled graph [see LevelDomain]: with
  * \f$ \ell( s ) \f$ the level of s and the thickness \f$ d \f$ either a
  * positive integer or the inverse of one, the owner of s among p workers
  * is \f$ \mathit{Plane}( s ) \bmod p \f$, where

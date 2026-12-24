@@ -8,7 +8,7 @@ beforehand from the traces of the searches, which run in the C++ of PBeFS.
     Player          Play, Step, Reset, a slider and the speed, over frames
     path_player     the solution path of a search, the tiles sliding
     race_player     the expansions of several searches side by side, a
-                    frame per k expansions, the workers of HDA* coloured
+                    frame per k expansions, the workers of HDA* colored
     depth_chart     the nodes expanded per depth (g), per search
     growth_chart    the size of OPEN and of CLOSED along the expansions
 

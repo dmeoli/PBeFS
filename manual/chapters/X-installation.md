@@ -268,6 +268,13 @@ repository cloned in `~/code-style`, the command `~/code-style/code-format
 --since origin/main FILE...` does the same before a commit (clang-format 22 is
 needed, e.g., `pip install clang-format==22.1.5`).
 
+Every file is written in American spelling (color, neighbor, labeled): the
+continuous integration runs [`tools/spelling.py`][spelling.py], which prints
+each British form with its file and line and fails if there is any, and whose
+exceptions (the names of the public interface, those of other codes and the
+titles quoted in the bibliography) are in
+[`tools/spelling-allow.txt`][spelling-allow.txt].
+
 <!-- the links to the sources, written by srclinks.py -->
 
 [ads-backends.cpp]: https://github.com/dmeoli/PBeFS/blob/main/extlib/ads-backends.cpp
@@ -282,6 +289,8 @@ needed, e.g., `pip install clang-format==22.1.5`).
 [PBeFS.cppm]: https://github.com/dmeoli/PBeFS/blob/main/src/PBeFS.cppm
 [pbefs_module_exports.py]: https://github.com/dmeoli/PBeFS/blob/main/cmake/pbefs_module_exports.py
 [README.md]: https://github.com/dmeoli/PBeFS/blob/main/packaging/README.md
+[spelling-allow.txt]: https://github.com/dmeoli/PBeFS/blob/main/tools/spelling-allow.txt
+[spelling.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/spelling.py
 [structures.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/structures.sh
 [test]: https://github.com/dmeoli/PBeFS/tree/main/test
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp

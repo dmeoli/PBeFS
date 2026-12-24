@@ -1,0 +1,35 @@
+# --------------------------------------------------------------------------- #
+#    spelling-allow.txt                                                       #
+#                                                                             #
+#    The exceptions of tools/spelling.py, one per line as a glob of the       #
+#    paths and a regular expression: a British word is allowed in a file      #
+#    that the glob matches if a match of the expression on its line covers    #
+#    it.                                                                      #
+# --------------------------------------------------------------------------- #
+
+# names of the public interface, kept so as not to break the codes using them
+*  \bLabelledSpace\b
+*  \bLabelledTransitions\b
+*  \blabelled_transitions\b
+*  \bfor_each_labelled_predecessor\b
+*  heuristics-sig-labelledspace
+
+# names of other codes: the functions of bliss, the planner of the benchmarks
+*  \bsplit_neighbourhood_of(_unit)?_cell\b
+tools/bench/sota/*  \bGetNeighbours\b
+
+# copies of the files common to the manuals of the family, kept identical
+manual/build/extra.css  .*
+manual/build/figure-zoom.js  .*
+manual/build/svg-dark.py  .*
+
+# titles quoted in the bibliography
+manual/chapters/Z-bibliography.md  Understanding the search behaviour
+manual/build/bibcheck-verified.tsv  Understanding the Search Behaviour
+
+# a former name, in the release that renamed it
+CHANGELOG.md  \(formerly `colour`\)
+
+# the check itself, which lists the British forms
+tools/spelling.py  .*
+tools/spelling-allow.txt  .*

@@ -3,7 +3,7 @@
 /*--------------------------------------------------------------------------*/
 /** @file
  * Header file for the cost partitionings over abstractions of any Domain
- * whose abstractions are explicit transition systems with labelled
+ * whose abstractions are explicit transition systems with labeled
  * transitions: the concepts LabelledSpace and Abstraction, the class
  * ExplicitAbstraction, the goal distances of an abstraction under a cost
  * function with general costs, its saturated cost function, the saturated
@@ -183,7 +183,7 @@ namespace detail {
  }  // end( namespace detail )
 
 /*--------------------------------------------------------------------------*/
-/// an abstract space whose transitions are labelled
+/// an abstract space whose transitions are labeled
 /** A type S is a LabelledSpace if it provides:
  *
  * - size(), the number N of the abstract states, which are
@@ -353,7 +353,7 @@ class ExplicitAbstraction {
                          std::uint32_t( x.tr.size() ) , irrelevant_of( x ) ,
                          std::move( map ) ) {}
 
-/*------------------------ THE LABELLED SPACE ------------------------------*/
+/*------------------------ THE LABELED SPACE -------------------------------*/
 
  [[nodiscard]] std::uint64_t size( void ) const noexcept { return( f_n ); }
 
@@ -1889,14 +1889,14 @@ namespace detail {
 /// the order of the spaces s that hill climbing reaches from order, on the
 /// value of its saturated cost partitioning at the abstract states at
 /// under cost
-/** The neighbours of an order are those obtained by swapping two positions
- * i < j, scanned by increasing i and then j; the first neighbour of a
+/** The neighbors of an order are those obtained by swapping two positions
+ * i < j, scanned by increasing i and then j; the first neighbor of a
  * strictly larger value replaces the order, and the scan goes on from the
  * same pair, until a whole scan finds none, the value is \f$ +\infty \f$
- * (a dead end), steps neighbours are evaluated or seconds pass (0 for no
+ * (a dead end), steps neighbors are evaluated or seconds pass (0 for no
  * limit). The costs left by the positions before i are carried along the
- * scan, so that a neighbour costs the searches of the positions from i
- * on. The neighbours evaluated are added to *evaluated if not null. Throws
+ * scan, so that a neighbor costs the searches of the positions from i
+ * on. The neighbors evaluated are added to *evaluated if not null. Throws
  * std::invalid_argument as saturated_partition() does. */
 
 template< LabelledSpace S >
@@ -1967,7 +1967,7 @@ struct DiverseOrdersOptions {
  std::size_t max_candidates = 100;  ///< the orders tried after the first
  double max_time = 0;               ///< the seconds, 0 for no limit
  std::size_t max_bytes = 0;         ///< the bytes of the tables, 0 none
- std::size_t climb_steps = 0;       ///< neighbours per climb, 0 none
+ std::size_t climb_steps = 0;       ///< neighbors per climb, 0 none
  double climb_time = 0;             ///< seconds per climb, 0 for none
  double scale = 1;                  ///< of the tables [see add_order()]
  std::uint64_t seed = 1;            ///< of the generator of the samples
@@ -1979,7 +1979,7 @@ struct DiverseOrdersOptions {
 struct DiverseOrdersReport {
  std::size_t candidates = 0;        ///< the orders tried, the first too
  std::size_t kept = 0;              ///< the orders added to the store
- std::size_t climb_steps = 0;       ///< the neighbours evaluated
+ std::size_t climb_steps = 0;       ///< the neighbors evaluated
  std::size_t bytes = 0;             ///< the bytes that the store gained
  double seconds = 0;                ///< the time taken
  };

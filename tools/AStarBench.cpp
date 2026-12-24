@@ -194,7 +194,7 @@
  *               ends of the Cartesian abstraction of --cegarsize and
  *               --cegartime in its store>                  (0)
  *     --gengoal 0 | 1  <the goal test of A* at the generation [see
- *               SearchOptions], honoured by astar>  (1 for planning, 0)
+ *               SearchOptions], honored by astar>  (1 for planning, 0)
  *     --slow    <iterations of busy work per expansion>    (0)
  *     --edges   <cheap>:<expensive>:<share>[:<missing>[:<seed>]]
  *                                      edges made slow instead [see
@@ -330,7 +330,7 @@
  * learned by the episodes before [see GAAStar.h], its column relaxes
  * being the h lowered by its consistency procedure. With --rgraph <n>:<k>
  * the world is a random geometric digraph of n nodes, each with arcs to
- * and from k of its neighbours on a jittered lattice, of cost the
+ * and from k of its neighbors on a jittered lattice, of cost the
  * Manhattan distance of the ends times 1 or 2, the goal the farthest from
  * a start drawn uniformly. With --changes k each
  * episode makes k changes instead of --change and --flips, at nodes drawn

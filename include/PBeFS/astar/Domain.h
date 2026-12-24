@@ -542,7 +542,7 @@ concept TreeOperatorDomain = OperatorDomain< D > &&
 /// a Domain whose moves all raise a level
 /** level( s ) is a nonnegative integer that every move raises, and
  * max_level() the largest one, that of the goals: the state space is a
- * levelled graph, as the lattice of the alignment of several sequences,
+ * leveled graph, as the lattice of the alignment of several sequences,
  * whose level is the number of residues aligned. This is what the
  * hyperplane work distribution of Kobayashi, Kishimoto and Watanabe
  * (IJCAI 2011) needs [see HyperplaneDistribution]. */

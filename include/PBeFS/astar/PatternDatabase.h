@@ -11,7 +11,7 @@
  * tiles, with the reflection about the main diagonal), SlidingTilePDB,
  * the domain SlidingTile with the additive heuristic in place of the
  * Manhattan distance, TileAbstraction, the abstraction of a pattern with
- * labelled moves that the cost partitionings read [see
+ * labeled moves that the cost partitionings read [see
  * CostPartitioning.h], and TileFactoredView, the puzzle as a
  * FactoredDomain [see FactoredDomain.h]. The theory (the abstraction, the
  * admissibility of the additive sum and of the reflection, the
@@ -2075,7 +2075,7 @@ class SlidingTilePDB : public SlidingTile< W , H > {
 /*--------------------------------------------------------------------------*/
 /*-------------------------- CLASS TileAbstraction -------------------------*/
 /*--------------------------------------------------------------------------*/
-/// the abstraction of a pattern of the sliding-tile puzzle with labelled
+/// the abstraction of a pattern of the sliding-tile puzzle with labeled
 /// moves, for the cost partitionings [see CostPartitioning.h]
 /** The label of the move of the tile t from the cell x to the adjacent
  * cell y, where the blank was, is \f$ ( ( t - 1 ) n + x ) 4 + j \f$, j
@@ -2140,7 +2140,7 @@ class TileAbstraction {
   return( std::uint32_t( ( ( t - 1 ) * cells + x ) * 4 + j ) );
   }
 
-/*------------------------- THE LABELLED SPACE -----------------------------*/
+/*------------------------- THE LABELED SPACE ------------------------------*/
 
  [[nodiscard]] std::uint64_t size( void ) const noexcept {
   return( f_pattern.entries() );

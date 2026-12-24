@@ -2316,7 +2316,7 @@ of each move among the abstractions, so that each table counts only its
 share and the tables may be summed whatever moves they share. The header
 [`CostPartitioning.h`][CostPartitioning.h] gives this component, and the
 domain that searches with the maximum of the orders in its store, for any
-domain whose abstractions are explicit transition systems with labelled
+domain whose abstractions are explicit transition systems with labeled
 transitions. It holds the concepts and the goal distances under a cost
 function with general (possibly negative) costs, the saturated cost
 partitioning of Seipp, Keller and Helmert
@@ -2324,7 +2324,7 @@ partitioning of Seipp, Keller and Helmert
 partitionings of Pommerening et al. [[224]](Z-bibliography.md#ref-224)
 computed elsewhere.
 
-### Labelled abstractions
+### Labeled abstractions
 
 Each move of the domain has a *label* $l \in [0, L)$ (the operator of a
 factored domain, or the tile and the cells of a move of the puzzle), and
@@ -2637,14 +2637,14 @@ a state $t$, takes the greedy order of `greedy_order` at the abstract
 states of $t$ under the whole costs, and improves it by hill climbing on
 the value at $t$ of its saturated cost partitioning
 (`hill_climb_order( spaces , order , at , cost , steps , seconds )`). The
-neighbours of an order are those obtained by swapping two positions $i <
-j$, scanned by increasing $i$ and then $j$; the first neighbour of a
+neighbors of an order are those obtained by swapping two positions $i <
+j$, scanned by increasing $i$ and then $j$; the first neighbor of a
 strictly larger value takes the place of the order, and the climb stops
 when a whole scan finds none, or at its own limits. Since a swap of $i$
 and $j$ leaves the positions before $i$ as they are, the costs $r_{i-1}$
 that they leave in Algorithm 5.11 are carried along the scan, and a
-neighbour costs only the searches of the positions from $i$ on; a scan
-still costs $O(n^2)$ neighbours of up to $n$ searches each, hence the
+neighbor costs only the searches of the positions from $i$ on; a scan
+still costs $O(n^2)$ neighbors of up to $n$ searches each, hence the
 limits. The first order is that of the initial state, added to the store
 if this is empty, and its value $h_0$ there gives the length of the walks
 below. Then `options.samples` states (1000 by default) are drawn once by
@@ -2664,14 +2664,14 @@ bound each climb (0 stands for no limit in all of them but
 bound counts only, so that the orders added depend only on the seed and
 the counts and are the same on every machine; a time limit makes them
 depend on the machine, and the report (`DiverseOrdersReport`: the orders
-tried and kept, the neighbours evaluated, the bytes and the seconds) then
+tried and kept, the neighbors evaluated, the bytes and the seconds) then
 tells what the search did. The tables enter the store with
 `options.scale`, for costs given in units of $2^{-k}$ (cf. `scaled_cost`),
 and an order whose distances do not fit 32 bits is dropped. We remark that
-the neighbourhood of the swaps and the 1000 samples are our reading of
+the neighborhood of the swaps and the 1000 samples are our reading of
 [[223]](Z-bibliography.md#ref-223), whose public abstract confirms the
 hill climbing and the search of diverse orders but not these two details;
-moving one abstraction to another position is a larger neighbourhood that
+moving one abstraction to another position is a larger neighborhood that
 we have not tried. The case `diverse-orders` checks on the 8-puzzle 3-3-2
 with the blank that the climb never falls below the greedy order nor
 above the best of the 6 orders, that a seed gives the same orders, the

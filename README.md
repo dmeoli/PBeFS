@@ -56,7 +56,7 @@ animations below come from them.
 <img src="docs/images/8puzzle-race.gif" width="760"
      alt="A*, IDA* and HDA* on the 8-puzzle">
 
-A*, IDA* and HDA* on the 8-puzzle, each board of HDA* coloured by the worker
+A*, IDA* and HDA* on the 8-puzzle, each board of HDA* colored by the worker
 that expands it.
 
 <img src="docs/images/grid-race.gif" width="760"
@@ -68,7 +68,7 @@ cells shaded by g.
 <img src="docs/images/hda-distributions.gif" width="760"
      alt="The distributions of HDA* on a grid">
 
-HDA* with 4 workers and five work distributions, each cell coloured by the
+HDA* with 4 workers and five work distributions, each cell colored by the
 worker that expands it, with the nodes sent between the workers and the load
 balance of each distribution.
 

@@ -7,7 +7,7 @@
  * AStarBench --dump writes them (the side, the start, the goal and the
  * blocked cells, then for each episode the start and the cells blocked and
  * freed; the last world of the file): the first search, then after each
- * episode the vertices of the changed cells and of their neighbours updated
+ * episode the vertices of the changed cells and of their neighbors updated
  * (UpdateVertex) and the search repaired (ComputeShortestPath); with D*
  * Lite, the robot moved to the start of the episode, k_m increased by the
  * heuristic between the last start and the new one. The procedures of the
@@ -120,7 +120,7 @@ Node node( int v , int side )
  return( Node( v % side , v / side ) );
  }
 
-// the cells and their neighbours of the changes of an episode, updated on
+// the cells and their neighbors of the changes of an episode, updated on
 // the grid of the planner p, and the vertices updated
 template< class P >
 void apply( P & p , const Episode & e , int side )

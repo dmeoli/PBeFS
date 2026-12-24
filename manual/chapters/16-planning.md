@@ -814,7 +814,7 @@ orbit, since two objects of one block with the same signature that point to
 the same object have isomorphic subtrees, whose exchange leaves the result
 as it is. The forest cannot be dropped: with two references in a row a state
 is a general graph, three objects that reference each other in a cycle defeat
-any sort, and the canonical state would need the canonical labelling of a
+any sort, and the canonical state would need the canonical labeling of a
 graph; such tasks keep the generators.
 
 The domain checks with `is_symmetry` the exchange of every two adjacent

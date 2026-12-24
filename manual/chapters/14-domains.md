@@ -483,7 +483,7 @@ $25! < 2^{84}$ for the 24-puzzle), which does not make the puzzle a
 `PerfectHashDomain`. Its inverse `perfect_unhash( r )` rebuilds the board from
 the rank, and with the static members `unit_undirected` and `bipartite` (every
 move costs 1 and is undone by the opposite one, and the blank changes the
-colour of its cell, on a chessboard, at each move) the puzzle is a
+color of its cell, on a chessboard, at each move) the puzzle is a
 `SortedDDDDomain`, as are the Towers of Hanoi (the state is its own perfect
 hash, and the graph is not bipartite), the domains of the search with delayed
 duplicate detection by sorting of [§4.6](04-memory-bounded.md#sec-4-6). Burns

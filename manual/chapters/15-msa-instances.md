@@ -20,7 +20,7 @@ a large branching factor ($2^n - 1$ successors of a state) and nonuniform
 costs. On it, Kobayashi, Kishimoto and Watanabe
 [[43]](Z-bibliography.md#ref-43) evaluated HDA$^*$ and proposed the hyperplane
 work distribution, which we describe here together with the concept of a
-levelled graph on which it rests. Our second subject is the collection of the
+leveled graph on which it rests. Our second subject is the collection of the
 instance sets of [`data/`][data] (where each set comes from, in which format it
 is written, which reader of the library parses it, and under which license it
 is redistributed), together with the options of `AStarBench` that select them.
@@ -35,7 +35,7 @@ the interface of the domain, section 15.2 the costs of a column and their
 relation with the score of an alignment, and section 15.3 the pairwise
 heuristic, with its proof of admissibility and consistency, and the cost of an
 expansion. Section 15.4 gives the features and the abstractions of the domain
-for the parallel searches; section 15.5 introduces the levelled graphs and the
+for the parallel searches; section 15.5 introduces the leveled graphs and the
 hyperplane work distribution, and bounds the number of workers that the
 successors of the states of a worker reach. Sections 15.6, 15.7 and 15.8
 describe the instance sets, the readers of their files and the options of
@@ -382,12 +382,12 @@ the interference scope of an nblock from its successors and needs the relation
 symmetric ([§11.1](11-safepbnf.md#sec-11-1)). In the case `msa`, we check both
 conditions on all the moves of the instance `test3` with boxes of side 4.
 
-## 15.5 Levelled graphs and the hyperplane work distribution {#sec-15-5}
+## 15.5 Leveled graphs and the hyperplane work distribution {#sec-15-5}
 
 The level of a point $p$ is $\ell(p) = \sum_i p_i$ (`level( p )`), the number
 of the residues aligned, and `max_level()` is $\sum_i L_i$, the level of the
 goal. Each move raises the level by $|M| \in \{1, \ldots, n\}$, and therefore
-the lattice is a *levelled graph*, the structure stated by the concept
+the lattice is a *leveled graph*, the structure stated by the concept
 `LevelDomain` of [`Domain.h`][Domain.h]: a nonnegative integer `level( s )`
 that each move raises, and the largest one, `max_level()`, that of the goals.
 
@@ -406,7 +406,7 @@ the same worker in the order of their $f$, and (hopefully) fewer states are
 reopened.
 
 <a id="def-15-7"></a>**Definition 15.7** (The hyperplane distribution). Let
-$\ell$ be the level of a levelled graph, $p$ the number of workers, $Z$ a hash
+$\ell$ be the level of a leveled graph, $p$ the number of workers, $Z$ a hash
 of the states, and the thickness $d$ either a positive integer or the inverse
 $1/k$ of one. The plane of a state $s$ is
 $$\mathit{Plane}(s) = \lfloor \ell(s) / d \rfloor \quad (d \ge 1), \qquad

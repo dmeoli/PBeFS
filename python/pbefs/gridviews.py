@@ -5,7 +5,7 @@
                         cells expanded shaded by g, the frontier, the path
     owners_svg          the worker that owns each cell, by a distribution
     hda_race_player     HDA* with several distributions side by side, the
-                        cells coloured by the worker that expands them,
+                        cells colored by the worker that expands them,
                         the nodes sent between the workers, and a last
                         frame with the expansions, the communication
                         overhead and the load balance of each
@@ -360,7 +360,7 @@ def _messages(out, p, m, top, cs, cx, cy, r):
 
 def hda_race_svg(reps, j, k, count):
     """Frame j of HDA* with several distributions on one grid: a panel per
-    distribution, the cells expanded coloured by the worker that expands
+    distribution, the cells expanded colored by the worker that expands
     them, under each panel the nodes sent so far between the workers
     (those of the worker i to the worker j drawn from i in its color, as
     wide as their number) and their share of the nodes generated, and a

@@ -630,7 +630,7 @@ void test_diverse_orders( const std::string & data )
          "bytes stored at most theirs" );
   std::cout << "  diverse orders on the 8-puzzle: " << r.kept << " of "
             << r.candidates << " kept, " << r.climb_steps
-            << " neighbours; sum of h over 9!/2 states, first order " << s1
+            << " neighbors; sum of h over 9!/2 states, first order " << s1
             << ", all " << sn << std::endl;
   }
  // the budgets

@@ -1319,10 +1319,10 @@ never in a layer $f$. A goal generated with $g + 1 = f$ at line 10 is
 optimal, since no record has a smaller $f$ and $h$ is 0 on it, and so is a
 goal taken at line 5, which has $g = f$. The termination and the case
 without a goal follow as in [Theorem 4.15](#thm-4-15). The path is traced
-back from the goal: a state $v$ with $g^*(v) = g > 0$ has a neighbour in
+back from the goal: a state $v$ with $g^*(v) = g > 0$ has a neighbor in
 $\mathrm{CLOSED}(g - 1, h(u))$ (its predecessor on an optimal path, expanded
-with $g - 1$), and any neighbour found there is a predecessor at the cost 1;
-since the graph is undirected the neighbours are the successors, each looked
+with $g - 1$), and any neighbor found there is a predecessor at the cost 1;
+since the graph is undirected the neighbors are the successors, each looked
 up by `nextGEQ` on its hash. $\square$
 
 The last layer is where the order of line 5 matters. The A$^*$ of the

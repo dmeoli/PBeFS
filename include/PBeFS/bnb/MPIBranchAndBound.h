@@ -234,6 +234,7 @@ class MPIBranchAndBoundSearch {
                                    const Options & options = {} ,
                                    MPI_Comm comm = MPI_COMM_WORLD )
   : f_p( problem ) , f_options( options ) , f_comm( comm ) {
+  detail::bb_check_options( f_options , "MPIBranchAndBoundSearch" );
   f_options.normalize();
   }
 

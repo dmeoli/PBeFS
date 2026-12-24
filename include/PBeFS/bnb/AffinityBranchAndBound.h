@@ -206,6 +206,7 @@ class AffinityBranchAndBound {
  explicit AffinityBranchAndBound( const P & problem ,
                                   const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "AffinityBranchAndBound" );
   f_options.normalize();
   }
 

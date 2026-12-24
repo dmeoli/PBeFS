@@ -171,6 +171,7 @@ class MPIHubBranchAndBoundSearch {
                                       const BBHubParams & hub = {} ,
                                       MPI_Comm comm = MPI_COMM_WORLD )
   : f_p( problem ) , f_options( options ) , f_hub( hub ) , f_comm( comm ) {
+  detail::bb_check_options( f_options , "MPIHubBranchAndBoundSearch" );
   f_options.normalize();
   if( f_hub.cluster == 0 )
    f_hub.cluster = 1;

@@ -114,6 +114,10 @@
 
 #include <optional>
 
+#include <stdexcept>
+
+#include <string>
+
 #include <type_traits>
 
 #include <unordered_map>
@@ -529,7 +533,9 @@ struct BBLocalOptions {
 /** A node is pruned when its bound cannot improve the incumbent \f$ z \f$
  * by more than the tolerance \f$ \max \{ \tau_a , \tau_r |z| \} \f$,
  * \f$ \tau_a \f$ being abs_gap and \f$ \tau_r \f$ rel_gap, and the search
- * ends when no open node can. With Selection::plunging, the best child of
+ * ends when no open node can; rel_gap is at most 1, which every search
+ * checks when it is built [see detail::bb_check_options()]. With
+ * Selection::plunging, the best child of
  * the node just branched is extracted next (a dive) if its bound is at most
  * \f$ \underline{\beta} + \gamma ( z - \underline{\beta} ) \f$,
  * \f$ \gamma \f$ being plunge_gap and \f$ \underline{\beta} \f$ the least
@@ -1202,6 +1208,20 @@ bool bb_met( const V & inc , const BasicBBOptions< V > & o )
 {
  return( BBValueTraits< V >::finite( inc ) &&
          ( ( ! o.target ) || ( inc <= bb_signed< P >( *o.target ) ) ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// throws std::invalid_argument, naming who, if the options o have
+/// \f$ \tau_r > 1 \f$ (rel_gap), with which the threshold
+/// \f$ z - \max \{ \tau_a , \tau_r |z| \} \f$ of a positive incumbent falls
+/// when the incumbent rises, so that the invariant of the search (Lemma
+/// 13.4 of the manual) fails; every search checks it when it is built
+
+template< class V >
+void bb_check_options( const BasicBBOptions< V > & o , const char * who )
+{
+ if( ! ( o.rel_gap <= 1 ) )
+  throw( std::invalid_argument( std::string( who ) + ": rel_gap above 1" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -2348,7 +2368,9 @@ class BranchAndBoundSearch {
  explicit BranchAndBoundSearch( const P & problem ,
                                 const Options & options = {} ,
                                 unsigned worker = 0 )
-  : f_p( problem ) , f_options( options ) , f_worker( worker ) {}
+  : f_p( problem ) , f_options( options ) , f_worker( worker ) {
+  detail::bb_check_options( f_options , "BranchAndBoundSearch" );
+  }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/
  /// sets the feed whose nodes the searches take while they run, nullptr

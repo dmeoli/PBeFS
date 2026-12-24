@@ -126,6 +126,7 @@ class FarmBranchAndBound {
  explicit FarmBranchAndBound( const P & problem ,
                               const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "FarmBranchAndBound" );
   f_options.normalize();
   }
 

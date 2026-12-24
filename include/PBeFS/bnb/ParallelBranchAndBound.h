@@ -687,6 +687,7 @@ class SharedBranchAndBound {
  explicit SharedBranchAndBound( const P & problem ,
                                 const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "SharedBranchAndBound" );
   f_options.normalize();
   }
 
@@ -1234,6 +1235,7 @@ class DistributedBranchAndBound {
  explicit DistributedBranchAndBound( const P & problem ,
                                      const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "DistributedBranchAndBound" );
   f_options.normalize();
   }
 

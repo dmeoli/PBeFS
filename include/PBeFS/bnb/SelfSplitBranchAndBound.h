@@ -154,6 +154,7 @@ class SelfSplitBranchAndBound {
  explicit SelfSplitBranchAndBound( const P & problem ,
                                    const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "SelfSplitBranchAndBound" );
   f_options.normalize();
   if( f_options.split == 0 )
    f_options.split = 4;

@@ -162,6 +162,7 @@ class DeterministicBranchAndBound {
  explicit DeterministicBranchAndBound( const P & problem ,
                                        const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "DeterministicBranchAndBound" );
   f_options.normalize();
   }
 

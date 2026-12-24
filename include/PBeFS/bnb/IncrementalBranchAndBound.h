@@ -216,7 +216,8 @@ class IncrementalBranchAndBound {
 
  /// constructor, taking the problem (which must outlive the object), the
  /// options, the scheme of the searches and the repair; throws
- /// std::invalid_argument if the mode of the options is not optimize
+ /// std::invalid_argument if the mode of the options is not optimize, or
+ /// if rel_gap is above 1
 
  explicit IncrementalBranchAndBound( const P & problem ,
                                      const Options & options = {} ,
@@ -227,6 +228,7 @@ class IncrementalBranchAndBound {
   if( f_options.mode != BBMode::optimize )
    throw( std::invalid_argument( "IncrementalBranchAndBound: only the mode "
                                  "optimize" ) );
+  detail::bb_check_options( f_options , "IncrementalBranchAndBound" );
   f_options.normalize();
   f_options.keep_frontier = true;
   f_options.keep_open_only = false;

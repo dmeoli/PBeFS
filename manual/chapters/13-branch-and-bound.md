@@ -693,10 +693,12 @@ version, a unit increase of $z$ changes $\lfloor \tau_r |z| \rfloor$ by at most
 $\lceil \tau_r \rceil \le 1$, and therefore $z - \lfloor \tau_r |z| \rfloor$
 does not decrease and the same argument applies. $\square$
 
-The condition $\tau_r \le 1$, which is rather natural, is not checked by the
-library, although with a "large" relative tolerance (above 1) the threshold of
-a positive incumbent falls when the incumbent rises, which one hardly wants (a
-relative gap of more than 100% accepts any value of the same sign). We call
+The condition $\tau_r \le 1$ is rather natural, since with a "large" relative
+tolerance (above 1) the threshold of a positive incumbent falls when the
+incumbent rises, which one hardly wants (a relative gap of more than 100%
+accepts any value of the same sign); every search checks it when it is built,
+and throws `std::invalid_argument` otherwise (since the next release; before,
+it was not checked). We call
 *open*, at a given moment of Algorithm 13.3, the nodes of Q and the node $d$ of
 the dive.
 

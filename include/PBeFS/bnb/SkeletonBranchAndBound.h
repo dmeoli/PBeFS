@@ -195,6 +195,7 @@ class SkeletonBranchAndBound {
                                   BBRule rule = BBRule::stack_stealing ,
                                   const Options & options = {} )
   : f_p( problem ) , f_rule( rule ) , f_options( options ) {
+  detail::bb_check_options( f_options , "SkeletonBranchAndBound" );
   f_options.normalize();
   }
 

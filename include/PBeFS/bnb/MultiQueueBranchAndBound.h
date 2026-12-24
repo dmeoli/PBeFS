@@ -162,6 +162,7 @@ class MultiQueueBranchAndBound {
  explicit MultiQueueBranchAndBound( const P & problem ,
                                     const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "MultiQueueBranchAndBound" );
   f_options.normalize();
   }
 

@@ -2693,6 +2693,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the searches of the B&B accepted rel_gap above 1, with which the
+  threshold of pruning of a positive incumbent falls when the incumbent
+  rises and the invariant of the search (Lemma 13.4 of the manual) fails:
+  each of them, and IncrementalBranchAndBound, now throws
+  std::invalid_argument when it is built with such options. The case bb
+  checks it; section 13.4 of the manual
+
 - PermutationHeuristic summed its tables when additive, without checking
   that they may be summed. An additive heuristic now checks the condition
   of Proposition 5.20 of the manual on the moves of the Domain, whatever

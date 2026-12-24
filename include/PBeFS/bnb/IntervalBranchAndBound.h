@@ -154,6 +154,7 @@ class IntervalBranchAndBound {
  explicit IntervalBranchAndBound( const P & problem ,
                                   const Options & options = {} )
   : f_p( problem ) , f_options( options ) {
+  detail::bb_check_options( f_options , "IntervalBranchAndBound" );
   f_options.normalize();
   for( unsigned d = 0 ; problem.arity( d ) > 0 ; ++d )
    v_radix.push_back( std::uint64_t( problem.arity( d ) ) );

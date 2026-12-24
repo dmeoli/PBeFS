@@ -564,6 +564,31 @@ void test_bb( const std::string & )
                  []( const auto & q , const BBOptions & x ) {
                   return( branch_and_bound( q , x ) );
                   } , "B&B" );
+
+ // a relative tolerance above 1 refused by the searches when built, 1
+ // accepted
+ const auto refused = []( const auto & f ) {
+  try {
+   f();
+   }
+  catch( const std::invalid_argument & ) {
+   return( true );
+   }
+  return( false );
+  };
+ const Knapsack k0 = knapsacks().front();
+ BBOptions g;
+ g.rel_gap = 1.5;
+ ParallelBBOptions pg;
+ pg.rel_gap = 1.5;
+ BBOptions g1;
+ g1.rel_gap = 1;
+ check( refused( [ & ] { BranchAndBoundSearch< Knapsack > b( k0 , g ); } ) &&
+        refused( [ & ] { SharedBranchAndBound< Knapsack > b( k0 , pg ); } ) &&
+        refused( [ & ] { StealingBranchAndBound< Knapsack > b( k0 , pg ); } )
+        && ! refused( [ & ] {
+         BranchAndBoundSearch< Knapsack > b( k0 , g1 ); } ) ,
+        "B&B: rel_gap above 1 refused" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

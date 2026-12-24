@@ -331,6 +331,12 @@ PlanningBase::PlanningBase( SASTask task , const PlanningOptions & o ,
     throw( std::invalid_argument( "PlanningBase: the operator " +
                                   t.ops[ a ].name + " asks two values of "
                                   "a variable" ) );
+  for( std::size_t k = 0 ; k < t.ops[ a ].effects.size() ; ++k )
+   for( std::size_t i = 0 ; i < k ; ++i )
+    if( t.ops[ a ].effects[ i ].var == t.ops[ a ].effects[ k ].var )
+     throw( std::invalid_argument( "PlanningBase: the operator " +
+                                   t.ops[ a ].name + " writes a variable "
+                                   "twice" ) );
   for( const auto & e : t.ops[ a ].effects ) {
    v_eff_var.push_back( std::uint32_t( e.var ) );
    v_eff_post.push_back( std::uint64_t( e.post ) );

@@ -190,6 +190,9 @@ SASTask SASTask::read( std::istream & in )
    if( ( e[ 2 ] < -1 ) || ( e[ 2 ] >= r ) || ( e[ 3 ] < 0 ) ||
        ( e[ 3 ] >= r ) )
     l.fail( "a value out of range" );
+   for( const auto & f : op.effects )
+    if( f.var == e[ 1 ] )
+     l.fail( "two effects on a variable" );
    op.effects.push_back( { e[ 1 ] , e[ 2 ] , e[ 3 ] } );
    }
   const int c = l.number( -( 1 << 30 ) , 1 << 30 );

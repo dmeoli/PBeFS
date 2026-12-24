@@ -191,6 +191,12 @@ void test_planning( const std::string & data )
  check( sas_refused( "1" , { "1" , "begin_operator" , "n" , "0" , "1" ,
                              "0 0 0 3" , "1" , "end_operator" , "0" } ) ,
         "a value out of range is refused" );
+ check( sas_refused( "1" , { "1" , "begin_operator" , "w" , "0" , "2" ,
+                             "0 0 0 1" , "0 0 0 2" , "1" , "end_operator" ,
+                             "0" } ) &&
+        ! sas_refused( "1" , { "1" , "begin_operator" , "w" , "0" , "1" ,
+                               "0 0 0 1" , "1" , "end_operator" , "0" } ) ,
+        "two effects on a variable are refused" );
  bool axiom_var = false , version = false;
  try {
   ( void ) sas( { "begin_version" , "3" , "end_version" , "begin_metric" ,

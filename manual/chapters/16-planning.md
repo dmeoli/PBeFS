@@ -165,7 +165,11 @@ then $F(o(s)) = (F(s) \setminus \mathrm{del}(o)) \cup \mathrm{add}(o)$.
 
 *Proof.* The first statement is the definition of applicability. For the
 second, a variable that no effect of $o$ sets keeps its fact, which is in no
-delete list of $o$. For a variable $v$ set by the effect $(v, p, q)$, $F(s)$
+delete list of $o$. Each variable is set by at most one effect of $o$, which
+`SASTask::read` and `PlanningBase` check (`std::invalid_argument`): with two
+effects $(v, p, q_1)$ and $(v, p, q_2)$ the state would take the last one and
+the add list both, and the lemma would fail. For a variable $v$ set by the
+effect $(v, p, q)$, $F(s)$
 holds the single fact $v = s_v$: if $p \ge 0$, then $s_v = p$, and $v = p$ is
 deleted unless $p = q$, in which case it is added back; if $p = -1$, each $v =
 d$ with $d \ne q$ is deleted, and $v = q$ is added. In both cases the facts of

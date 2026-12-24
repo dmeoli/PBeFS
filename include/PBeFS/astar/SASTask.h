@@ -59,7 +59,8 @@ namespace PBeFS_di_unipi_it
  * read() parses the version 3 of the format output.sas of the translator
  * of Fast Downward; it throws std::invalid_argument on a malformed file and
  * on what the searches of the library do not support: the axioms (derived
- * variables), the conditional effects and the negative costs. */
+ * variables), the conditional effects, the negative costs and two
+ * effects of an operator on one variable. */
 
 class SASTask {
 

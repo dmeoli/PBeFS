@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SASTask::read() and PlanningBase refuse an operator with two effects on
+  one variable (std::invalid_argument): the state took the last one and
+  the STRIPS view both, and the pattern databases and the Cartesian
+  abstractions could then overestimate (manual, section 16.1, Lemma 16.3).
 - packed_fg() and the key of MQAStar check, with the contracts of ADS,
   that g and h are not negative and that g + h (the key of the weight in
   MQAStar) and g fit in their 32 bits: a key that overflowed its half gave

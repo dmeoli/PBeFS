@@ -1205,6 +1205,40 @@ void test_idastar( const std::string & data )
  check( idastar( dag ).status == Status::unsolvable ,
         "IDA* proves an acyclic graph unsolvable" );
 
+ // BPMX on a directed graph: s0 -> a (1), a -> t (10), a -> x (1), x a
+ // dead end of h 100, s0 -> b (1), b -> t (50), h( a ) = 10, h( b ) = 50,
+ // h( s0 ) = 11, C* = 11; the lift of a to 99 would cut it at every bound
+ // below 100 and return the path through b, of cost 51. The search refuses
+ // bpmx there, and keeps it on the same graph with edges (and h( x ) = 0)
+ const auto bpmx_graph = []( bool directed ) {
+  ExplicitGraph< int > g( 6 , 0 , 3 );         // s0 0, a 1, b 2, t 3, x 4
+  g.add_edge( 0 , 1 , 1 , directed );
+  g.add_edge( 1 , 3 , 10 , directed );
+  g.add_edge( 1 , 4 , 1 , directed );
+  g.add_edge( 0 , 2 , 1 , directed );
+  g.add_edge( 2 , 3 , 50 , directed );
+  g.set_heuristic( 0 , 11 );
+  g.set_heuristic( 1 , 10 );
+  g.set_heuristic( 2 , 50 );
+  g.set_heuristic( 4 , directed ? 100 : 0 );   // admissible in both
+  return( g );
+  };
+ IDAOptions lift;
+ lift.bpmx = true;
+ const auto arcs = bpmx_graph( true );
+ bool refused = false;
+ try {
+  static_cast< void >( idastar( arcs , lift ) );
+  }
+ catch( const std::invalid_argument & ) {
+  refused = true;
+  }
+ const auto edges = bpmx_graph( false );
+ check( refused && ( idastar( arcs ).cost == 11 ) &&
+        ( idastar( edges , lift ).cost == 11 ) ,
+        "IDA* refuses BPMX on a directed graph, where it would return 51 "
+        "for C* = 11" );
+
  SearchOptions o;
  o.node_limit = 1000;
  const FifteenPuzzle d( inst[ 0 ].board );

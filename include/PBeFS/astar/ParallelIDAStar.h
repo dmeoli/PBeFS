@@ -179,8 +179,8 @@ enum class UnitOrder : std::uint8_t {
  * deterministic needs the synchronous scheme and no splitting,
  * table_depth a frontier rule with a table, exact_counts the rule depth,
  * the synchronous scheme, deterministic, no splitting, no unit bounds and
- * no bpmx, and the constructor of ParallelIDAStar throws
- * std::invalid_argument otherwise. */
+ * no bpmx, bpmx an undirected Domain [see IDAOptions::bpmx], and the
+ * constructor of ParallelIDAStar throws std::invalid_argument otherwise. */
 
 //! [more-parallel-schemes-sig-pida-options]
 struct PIDAOptions : public ParallelOptions {
@@ -304,6 +304,9 @@ class ParallelIDAStar {
    throw( std::invalid_argument( "ParallelIDAStar: exact_counts needs the "
                                  "rule depth, deterministic, no unit "
                                  "bounds and no bpmx" ) );
+  if( f_options.bpmx && ! is_undirected( f_domain ) )
+   throw( std::invalid_argument( "ParallelIDAStar: bpmx needs an "
+                                 "undirected Domain" ) );
   if( f_options.order == UnitOrder::automatic )
    f_options.order = f_options.deterministic ? UnitOrder::index
                                              : UnitOrder::lpt;

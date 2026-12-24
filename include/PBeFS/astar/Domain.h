@@ -270,6 +270,12 @@ namespace detail {
  template< class D >
  concept UnitUndirected = requires { requires D::unit_undirected; };
 
+ /// D declares, by its static member undirected or unit_undirected, that
+ /// every edge has its opposite of the same cost
+ template< class D >
+ concept Undirected = UnitUndirected< D > ||
+                      requires { requires bool( D::undirected ); };
+
  /// D declares, by its static member bipartite, that every cycle is even
  template< class D >
  concept Bipartite = requires { requires bool( D::bipartite ); };
@@ -514,6 +520,25 @@ concept ReversibleDomain = OperatorDomain< D > &&
   { d.predecessor( s , op ) }
    -> std::convertible_to< typename D::state_type >;
   };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if every edge of the Domain d has its opposite of the same cost,
+/// as D declares by its static member undirected (or unit_undirected), or
+/// as d says by is_undirected() when it knows it only at run time (an
+/// ExplicitGraph whose arcs are all edges); false if neither says so
+
+template< class D >
+[[nodiscard]] bool is_undirected( const D & d )
+{
+ if constexpr( detail::Undirected< D > )
+  return( true );
+ else
+  if constexpr( requires { { d.is_undirected() }
+                            -> std::convertible_to< bool >; } )
+   return( bool( d.is_undirected() ) );
+  else
+   return( false );
+ }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// an OperatorDomain that prunes the moves a tree search need not try

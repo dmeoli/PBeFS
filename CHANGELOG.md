@@ -2693,6 +2693,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- IDAStar and ParallelIDAStar refuse bpmx (std::invalid_argument) on a
+  Domain that does not declare every edge to have its opposite of the same
+  cost: on a directed graph the lift h( u ) <- h( v ) - c( u , v ) is not
+  a lower bound, and IDA* returned a path of cost 51 where C* is 11. A
+  Domain says so by its static member undirected (or unit_undirected), or
+  by is_undirected() at run time, as ExplicitGraph does when no arc was
+  added directed; the pancakes, TopSpin, Rubik's cube and the wrappers of
+  the pattern databases declare it (manual, section 4.4).
 - SymbolicModel did not check the layers of the derived variables of a
   SymbolicAxiomDomain: a negative layer, or an axiom that read a derived
   variable of a higher layer, or of its own at the default value, gave

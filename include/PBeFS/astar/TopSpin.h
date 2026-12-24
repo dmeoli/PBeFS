@@ -95,6 +95,9 @@ class TopSpin {
  using cost_type = int;                               ///< the cost type
  using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
+ /// a turn is undone by itself, at the same cost
+ static constexpr bool undirected = true;
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the start ring; throws std::invalid_argument if it
  /// is not a permutation

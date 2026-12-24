@@ -107,6 +107,9 @@ class PancakePuzzle {
  using cost_type = int;                               ///< the cost type
  using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
+ /// a flip is undone by itself, at the same cost
+ static constexpr bool undirected = true;
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the start stack and the x of GAP-x (0: all the
  /// gaps); throws std::invalid_argument if start is not a permutation
@@ -336,6 +339,9 @@ class BurnedPancakePuzzle {
  using state_type = std::array< std::uint8_t , N >;   ///< a stack
  using cost_type = int;                               ///< the cost type
  using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
+
+ /// a flip is undone by itself, at the same cost
+ static constexpr bool undirected = true;
 
  static constexpr std::uint8_t turned = 0x80;  ///< the bit of a turned one
 

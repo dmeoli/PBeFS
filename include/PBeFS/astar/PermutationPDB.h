@@ -1047,6 +1047,8 @@ class PDBDomain {
 
  /// every edge costs 1 and has its inverse if it is so in D
  static constexpr bool unit_undirected = detail::UnitUndirected< D >;
+ /// every edge has its opposite of the same cost if it is so in D
+ static constexpr bool undirected = detail::Undirected< D >;
  /// the graph is bipartite if it is so in D
  static constexpr bool bipartite = detail::Bipartite< D >;
 
@@ -1214,6 +1216,9 @@ class RelativePDBDomain {
 
  /// the code of D inlined in the searches, as D says [see flattens_search_v]
  static constexpr bool flatten_search = flattens_search_v< D >;
+
+ /// every edge has its opposite of the same cost if it is so in D
+ static constexpr bool undirected = detail::Undirected< D >;
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// constructor, taking the Domain and the heuristic (which must outlive

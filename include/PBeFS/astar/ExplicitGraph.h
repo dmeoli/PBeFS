@@ -179,6 +179,8 @@ class ExplicitGraph {
    }
   if( ( u != v ) && ( c < f_min ) )
    f_min = c;
+  if( directed && ( u != v ) )
+   f_directed = true;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -270,6 +272,12 @@ class ExplicitGraph {
  /// while there is none)
  [[nodiscard]] Cost min_edge_cost( void ) const noexcept { return( f_min ); }
 
+ /// true if every arc added is an edge (with its opposite of the same
+ /// cost), loops aside [see is_undirected() in Domain.h]
+ [[nodiscard]] bool is_undirected( void ) const noexcept {
+  return( ! f_directed );
+  }
+
 /*---------------------- FEATURES FOR ZOBRIST HASHING ----------------------*/
 
  [[nodiscard]] std::size_t num_features( void ) const noexcept {
@@ -306,6 +314,7 @@ class ExplicitGraph {
  std::vector< Cost > v_h;                     ///< the heuristic, by node
  std::vector< Cost > v_hb;           ///< the backward heuristic, by node
  Cost f_min = std::numeric_limits< Cost >::max();  ///< the cheapest arc
+ bool f_directed = false;                       ///< an arc added directed
 
  };  // end( class( ExplicitGraph ) )
 

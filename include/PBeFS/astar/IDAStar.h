@@ -118,8 +118,11 @@ struct IDAOptions : public SearchOptions , public DeepeningOptions {
  /// node u takes \f$ h( u ) \leftarrow \max( h( u ) , \max_v h( v ) -
  /// c( u , v ) ) \f$ over its successors v, and is cut if then
  /// \f$ g + h( u ) > \beta \f$; each successor takes
- /// \f$ h( v ) \leftarrow \max( h( v ) , h( u ) - c( u , v ) ) \f$. A
- /// no-op with a consistent heuristic; false keeps the heuristic as it is
+ /// \f$ h( v ) \leftarrow \max( h( v ) , h( u ) - c( u , v ) ) \f$. Both
+ /// are lower bounds on \f$ h^* \f$ only if every edge has its opposite of
+ /// the same cost (an undirected graph), and the search refuses bpmx on a
+ /// Domain that does not say so [see is_undirected() in Domain.h]. A no-op
+ /// with a consistent heuristic; false keeps the heuristic as it is
  bool bpmx = false;
 
  };  // end( struct( IDAOptions ) )
@@ -175,13 +178,18 @@ class IDAStar {
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
- /// constructor, taking the Domain (which must outlive the IDAStar)
+ /// constructor, taking the Domain (which must outlive the IDAStar);
+ /// throws std::invalid_argument for an anytime search with a weight, or
+ /// for bpmx on a Domain that is not undirected [see IDAOptions::bpmx]
 
  explicit IDAStar( const D & domain , const IDAOptions & options = {} )
   : f_domain( domain ) , f_options( options ) ,
     f_w( options.weight ) {
   if( options.anytime && ! f_w.unit() )
    throw( std::invalid_argument( "IDAStar: no anytime search" ) );
+  if( options.bpmx && ! is_undirected( domain ) )
+   throw( std::invalid_argument( "IDAStar: bpmx needs an undirected "
+                                 "Domain" ) );
   }
 
 /*------------------------- OTHER INITIALIZATIONS --------------------------*/

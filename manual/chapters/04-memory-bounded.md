@@ -374,9 +374,18 @@ each expanded node $u$ generates all its successors first, takes
 $h(u) \leftarrow \max(h(u), \max_v (h(v) - c(u,v)))$ and is cut if then
 $g + h(u) > \beta$, the least such $f$ being a candidate bound; each
 successor is then searched with $h(v) \leftarrow \max(h(v), h(u) -
-c(u,v))$. Both values are lower bounds on $h^*$ when $h$ is admissible,
-so that the search keeps the optimality of
-[Theorem 4.5](#thm-4-5); with a consistent $h$ nothing changes, and with
+c(u,v))$. Both values are lower bounds on $h^*$ when $h$ is admissible
+and every edge $(u,v)$ has its opposite $(v,u)$ of the same cost, i.e.,
+on an undirected graph, as Felner et al. assume: then
+$h^*(v) \leq c(u,v) + h^*(u)$, so that the search keeps the optimality
+of [Theorem 4.5](#thm-4-5). On a directed graph the first lift is not a
+lower bound (with $s_0 \to a$, $a \to t$ of cost 10, $a \to x$, $x$ a
+dead end of $h(x) = 100$, $a$ is lifted to 99 although $h^*(a) = 10$),
+and IDA$^*$ and PIDA$^*$ refuse `bpmx` on a Domain that does not declare
+itself undirected, by its static member `undirected` (or
+`unit_undirected`), or by `is_undirected()` when it knows it only at
+run time, as an `ExplicitGraph` whose arcs are all edges. With a
+consistent $h$ on an undirected graph nothing changes, and with
 an inconsistent one (the tables with the blank minimized, the dual
 lookups) fewer nodes are expanded, in exchange for a frame of successors
 held at each level of the path.

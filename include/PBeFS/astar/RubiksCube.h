@@ -101,6 +101,9 @@ class RubiksCube {
  using cost_type = int;                               ///< the cost type
  using stored_cost_type = std::uint16_t;              ///< g and h in the nodes
 
+ /// a turn is undone by the opposite one, at the same cost
+ static constexpr bool undirected = true;
+
  static constexpr int moves = 18;                    ///< the moves
 
 /*------------------------------ CONSTRUCTOR -------------------------------*/

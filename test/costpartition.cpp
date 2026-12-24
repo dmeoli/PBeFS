@@ -106,6 +106,20 @@ void test_cost_partition( const std::string & )
   const auto he = goal_distances( x , std::span< const std::int64_t >( e ) );
   check( ( he[ 0 ] == 3 ) && ( he[ 1 ] == -2 ) ,
          "a negative edge: the label-correcting search" );
+  // no cycle at all, a state lowered more times than the states but in
+  // fewer passes: its distance, not -inf
+  {
+   const Explicit y( 5 , { 0 } , { { 4 , 0 , 2 } , { 4 , 1 , 1 } ,
+                                   { 2 , 2 , 0 } , { 3 , 3 , 2 } ,
+                                   { 4 , 4 , 3 } , { 1 , 5 , 0 } ,
+                                   { 2 , 6 , 1 } , { 4 , 7 , 0 } } , 8 , {} ,
+                     none );
+   const std::vector< std::int64_t > a{ -2 , 0 , 3 , -2 , -3 , 0 , -1 , 6 };
+   const auto hy = goal_distances( y , std::span< const std::int64_t >( a ) );
+   check( ( hy[ 0 ] == 0 ) && ( hy[ 1 ] == 0 ) && ( hy[ 2 ] == -1 ) &&
+          ( hy[ 3 ] == -3 ) && ( hy[ 4 ] == -6 ) ,
+          "no cycle: a state lowered 6 times in fewer than 5 passes" );
+   }
   bool negative = false;
   try {
    static_cast< void >( saturated_partition(

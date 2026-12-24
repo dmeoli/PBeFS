@@ -2452,9 +2452,18 @@ transition; `saturated_costs( space , h )` computes it in one pass over
 the transitions. In turn, `goal_distances( space , cost )` computes $h$
 by a search of Dijkstra backward from the goals when the costs are
 nonnegative, and otherwise by a search that corrects the labels in the
-order of a queue. In the latter, a state lowered more than $N$ times lies
-on a path to a negative cycle and gets $-\infty$, as do the states that
-reach it; both skip the self-loops, which never shorten a path.
+order of a queue. In the latter, a state put in the queue more than $N$
+times lies on a path to a negative cycle and gets $-\infty$, as do the
+states that reach it; both skip the self-loops, which never shorten a path.
+Since the queue is first in, first out, a state enters it at most once per
+pass, and with no negative cycle no state is lowered after the pass $N - 1$
+(after the pass $k$ every distance is at most the least cost of the paths
+of $k + 1$ arcs at most); hence a state that enters it $N + 1$ times is
+lowered to the cost of a walk shorter than all the simple paths to a goal,
+which contains a negative cycle. A count of the lowerings would not do,
+since a state may be lowered once per successor within a pass: on the
+acyclic system of 5 states of the test `cost-partition`, the state 4 is
+lowered 6 times, and such a count gave it $-\infty$ instead of $-6$.
 
 <a id="prop-5-27"></a>**Proposition 5.27** (Saturation). For every
 transition $a \xrightarrow{l} b$ with $h(a)$ and $h(b)$ finite,

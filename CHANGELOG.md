@@ -2693,6 +2693,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `goal_distances()` with negative costs gives minus infinity to a state put in
+  the queue more than N times, instead of one lowered more than N times,
+  which may happen with no negative cycle (one lowering per successor in a
+  pass) and gave minus infinity to states of finite distance, hence weaker
+  saturated cost partitionings (section 5.17).
 - manual: section 13.20 proves that the order of Johnson restricted to the
   jobs left solves the two-machine bound with its start times and tails, by
   the rule of Mitten for the time lags (added to the bibliography); section

@@ -963,10 +963,12 @@ interesting_patterns( const D & d , const PatternOptions & options = {} )
  * that reach no goal and -cp_infinity for those that reach a cycle of
  * negative cost on a path to a goal. With all the costs \f$ \geq 0 \f$ it
  * is a search of Dijkstra backward from the goals; otherwise the search
- * corrects the labels in the order of a queue, and a state lowered more
- * than N times lies on a path to a negative cycle and gets \f$ -\infty
- * \f$, as all the states that reach it. Throws std::invalid_argument if
- * cost has not num_labels() entries. */
+ * corrects the labels in the order of a queue, and a state put in the
+ * queue more than N times, i.e., lowered in more than N passes over the
+ * queue, lies on a path to a negative cycle and gets \f$ -\infty \f$, as
+ * all the states that reach it (a state may be lowered several times in a
+ * pass, once per successor, with no negative cycle). Throws
+ * std::invalid_argument if cost has not num_labels() entries. */
 
 template< LabelledSpace S >
 [[nodiscard]] std::vector< std::int64_t > goal_distances(
@@ -1006,13 +1008,14 @@ template< LabelledSpace S >
   return( d );
   }
  // label correcting, then -infinity spread backward
- std::vector< std::uint32_t > lowered( n , 0 );
+ std::vector< std::uint64_t > passes( n , 0 );
  std::vector< char > queued( n , 0 );
  std::deque< std::uint64_t > q , minus;
  s.for_each_goal( [ & ]( std::uint64_t g ) {
   d[ g ] = 0;
   q.push_back( g );
   queued[ g ] = 1;
+  passes[ g ] = 1;
   } );
  while( ! q.empty() ) {
   const std::uint64_t b = q.front();
@@ -1028,7 +1031,7 @@ template< LabelledSpace S >
                                                     : d[ b ] + cost[ l ];
    if( v >= d[ a ] )
     return;
-   if( ( v == -cp_infinity ) || ( ++lowered[ a ] > n ) ) {
+   if( ( v == -cp_infinity ) || ( ! queued[ a ] && ( ++passes[ a ] > n ) ) ) {
     d[ a ] = -cp_infinity;
     minus.push_back( a );
     return;

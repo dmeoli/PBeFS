@@ -294,7 +294,10 @@ namespace detail {
  *
  * - is_goal( s ), the goal predicate;
  *
- * - heuristic( s ), the estimate h( s ) of the cost from s to a goal;
+ * - heuristic( s ), the estimate h( s ) of the cost from s to a goal,
+ *   never negative (A* refuses a negative h at the initial state with
+ *   std::invalid_argument, and with the contracts of ADS checks every h
+ *   of a successor), 0 at a goal, infinite_cost() on a dead end;
  *
  * - hash( s ), a well spread 64-bit hash of s, used by the closed list;
  *

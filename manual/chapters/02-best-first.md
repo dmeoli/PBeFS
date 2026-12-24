@@ -501,6 +501,13 @@ same point of the search; what changes is the number of evaluations, which
 matters when the heuristic costs far more than a move (e.g., LM-cut on the
 planning tasks of [Chapter 16](16-planning.md#ch-16)).
 
+The results of this chapter assume $h \ge 0$, which `AStar` checks at the
+initial state (`std::invalid_argument`) and, with the contracts of ADS on,
+at every successor; `ExplicitGraph` refuses a negative value when it is
+set. A successor of $h = \infty$ given by `for_each_successor` with an
+integer cost type is generated and not stored, as on the narrow nodes,
+since its key $g + h$ would overflow.
+
 The *lazy* A$^*$ of Tolpin et al. [[216]](Z-bibliography.md#ref-216)
 (`SearchOptions::lazy_heuristic`, since the next release) goes one step
 further on a `DeferredDomain`: line 19 stores a new state $v$ with the lower

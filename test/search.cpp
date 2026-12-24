@@ -1082,6 +1082,41 @@ void test_graph( void )
   check_solution( gc , astar( gc ) , romania_distance( City( c ) ) ,
                   "Romania, city " + std::to_string( c ) );
   }
+
+ // the hypotheses on h: never negative, and a dead end of integer costs
+ // generated but not stored, whose key g + h would overflow
+ ExplicitGraph< int > neg( 2 , 0 , 1 );
+ neg.add_edge( 0 , 1 , 1 );
+ bool refused = false;
+ try {
+  neg.set_heuristic( 0 , -1 );
+  }
+ catch( const std::invalid_argument & ) {
+  refused = true;
+  }
+ struct Negative : ExplicitGraph< int > {
+  using ExplicitGraph< int >::ExplicitGraph;
+  [[nodiscard]] int heuristic( std::uint32_t ) const noexcept {
+   return( -1 );
+   }
+  };
+ Negative nh( 2 , 0 , 1 );
+ nh.add_edge( 0 , 1 , 1 );
+ bool root = false;
+ try {
+  static_cast< void >( astar( nh ) );
+  }
+ catch( const std::invalid_argument & ) {
+  root = true;
+  }
+ ExplicitGraph< int > dead( 3 , 0 , 2 );        // s 0, x 1, t 2
+ dead.add_edge( 0 , 1 , 1 , true );
+ dead.add_edge( 0 , 2 , 5 , true );
+ dead.set_heuristic( 1 , infinite_cost< int >() );
+ const auto d = astar( dead );
+ check( refused && root && d.solved() && ( d.cost == 5 ) &&
+        ( d.stats.stored == 2 ) , "A* refuses a negative heuristic, and "
+        "does not store a dead end of integer costs" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -51,11 +51,15 @@
 
 #include <cstdint>
 
+#include <limits>
+
 #include <optional>
 
 #include <type_traits>
 
 #include <vector>
+
+#include "ADS/Contract.h"
 
 #include "PBeFS/astar/Domain.h"
 
@@ -589,10 +593,14 @@ class GraphChildren {
      kids[ i ].h = f_hb[ f_at[ i ] ];
    }
   for( const Kid & k : kids ) {
+   // a dead end, generated but not stored: always with an integer Cost,
+   // whose g + h would overflow
    if constexpr( ! DeferredDomain< D > )
-    if( ( narrow_node< NodeT > || f_bat ) &&
+    if( ( narrow_node< NodeT > || f_bat ||
+          ! std::numeric_limits< Cost >::has_infinity ) &&
         ( k.h == infinite_cost< Cost >() ) )
-     continue;           // a dead end, generated but not stored
+     continue;
+   ADS_PRE( k.h >= Cost( 0 ) );
    const Cost g = n->g + k.c;
    Cost hk = k.h;
    bool exact = false;    // the cheap heuristic is h [see CheapEstimate]

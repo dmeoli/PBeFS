@@ -876,6 +876,9 @@ class AStar {
 
   const State s0 = dom.initial_state();
   const Cost h0 = Cost( dom.heuristic( s0 ) );
+  if( ! ( h0 >= Cost( 0 ) ) )
+   throw( std::invalid_argument( "AStar: a negative heuristic at the "
+                                 "initial state" ) );
   NodeT * root = e.closed.find_or_insert( s0 , dom.hash( s0 ) , [ & ] {
    return( make_node< NodeT >( s0 , Cost( 0 ) , h0 , nullptr ) );
    } ).first;

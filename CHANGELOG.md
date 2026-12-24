@@ -2693,6 +2693,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- AStar refuses a negative heuristic at the initial state, and
+  ExplicitGraph a negative value of set_heuristic() and
+  set_backward_heuristic() (std::invalid_argument); with the contracts of
+  ADS every h of a successor is checked against 0. A successor of an
+  infinite h given with an integer cost type is generated and not stored,
+  as on the narrow nodes, instead of being pushed with the key g + h,
+  which overflowed (manual, section 2.3).
 - SymbolicModel::consistent() also checks that every state reached from
   which a target is reachable lies in a set H_k of the heuristic: a table
   that marked a goal as a dead end passed the check, and BDDA* then

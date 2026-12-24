@@ -184,15 +184,27 @@ class ExplicitGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// sets the heuristic value of the node u
+ /// sets the heuristic value of the node u, which must not be negative
+ /// (std::invalid_argument otherwise)
 
- void set_heuristic( state_type u , Cost h ) { v_h.at( u ) = h; }
+ void set_heuristic( state_type u , Cost h ) {
+  if( ! ( h >= Cost( 0 ) ) )
+   throw( std::invalid_argument( "ExplicitGraph::set_heuristic: a "
+                                 "negative value" ) );
+  v_h.at( u ) = h;
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// sets the backward heuristic value of the node u, an estimate of the
- /// cost of a path from the source to u (0 by default)
+ /// cost of a path from the source to u (0 by default), which must not be
+ /// negative (std::invalid_argument otherwise)
 
- void set_backward_heuristic( state_type u , Cost h ) { v_hb.at( u ) = h; }
+ void set_backward_heuristic( state_type u , Cost h ) {
+  if( ! ( h >= Cost( 0 ) ) )
+   throw( std::invalid_argument( "ExplicitGraph::set_backward_heuristic: "
+                                 "a negative value" ) );
+  v_hb.at( u ) = h;
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// sets the source of the search

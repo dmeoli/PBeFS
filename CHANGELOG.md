@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: Theorem 13.6, and the statements that rest on it, hold for every
+  status but aborted, whose bound covers only the nodes the search still
+  held (BBSolution::bound_proven()).
 - FocalSearch checks with the contracts of ADS that the distance of a
   DistanceDomain is not negative, which the bound of EES assumes
   (section 6.6).

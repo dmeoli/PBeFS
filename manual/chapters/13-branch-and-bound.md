@@ -232,8 +232,9 @@ Each search returns a `BBSolution< Node , V >`
 (`optimal` within the tolerance, `infeasible`, `node_limit`, `time_limit` or,
 since the next release, `aborted` by a failed evaluation, with the failure in
 `error`, [§13.7](#sec-13-7)), the incumbent node, its value, a bound on the
-optimum and the gap between the two, valid whatever the status
-([Theorem 13.6](#thm-13-6)). It also holds the
+optimum and the gap between the two, valid whatever the status but
+`aborted` ([Theorem 13.6](#thm-13-6); `bound_proven()` tells which). It also
+holds the
 counters of `BBStats`: the nodes evaluated, branched, generated, found
 infeasible and pruned at each of the three tests of [§13.3](#sec-13-3), those
 discarded as dominated (`dominated`, [§13.25](#sec-13-25)), the
@@ -638,7 +639,8 @@ loop it replaces, and every counter is unchanged.
 
 We now prove that Algorithm 13.3 returns a value within the tolerance of the
 optimum when no limit stops it, and that the bound it reports is a bound on the
-optimum whatever the status. We need four assumptions on the problem, which the
+optimum whatever the status but `aborted`. We need four assumptions on the
+problem, which the
 concept cannot check:
 
 * (A1) the children of a node cover its subset:
@@ -764,7 +766,7 @@ infeasible ones and those with no child), but it keeps the leaves themselves
 only with `keep_frontier`.
 
 <a id="thm-13-6"></a>**Theorem 13.6** (The reported bound). Under (A1)
-to (A3), whatever the status of the search,
+to (A3), whatever the status of the search but `aborted`,
 
 $$
 z^*_R \ge L = \min \{ \, z, \; \min \{ \beta(l) : l
@@ -775,7 +777,10 @@ and therefore the gap $z - L$ reported by `BBSolution` bounds
 $z - z^*_R$.
 
 *Proof.* If $X(R)$ is empty there is nothing to prove. Otherwise, we let $x^*$
-be optimal over $X(R)$. By (A1), the subsets of the leaves cover $X(R)$; the
+be optimal over $X(R)$. By (A1), the subsets of the leaves cover $X(R)$ (a
+search that is `aborted` reports only the nodes it still held when it
+stopped, without the node whose evaluation failed, so that its leaves need not
+cover $X(R)$); the
 argument is that of [Lemma 13.4](#lem-13-4) with no threshold, since each node
 of the tree is either branched (and then covered by its children) or a leaf,
 the nodes still open when the search ends being leaves of kind `open`. Let $l$
@@ -3710,7 +3715,7 @@ racers.
 <a id="prop-13-34"></a>**Proposition 13.34** (The race). Under (A1) to
 (A4) and with $\tau_r \le 1$, the value returned by Algorithm 13.17 with
 no limit satisfies [Theorem 13.5](#thm-13-5) over $X(R)$, and its bound
-satisfies [Theorem 13.6](#thm-13-6) whatever the status.
+satisfies [Theorem 13.6](#thm-13-6) whatever the status but `aborted`.
 
 *Proof.* Let $c$ be the value of the shared `BBIncumbent` at the end of the
 race; it is the least of the initial incumbent and of the values found by the
@@ -5029,7 +5034,8 @@ sampling once instead of in each worker. On the other hand, each scheme runs,
 with no change of the program, on any problem that models the concept and on
 the three executors. Furthermore, the deterministic rounds and the SelfSplit
 give repeatable runs under the stated conditions, the bound reported is valid
-whatever the status, and the leaves of a search can seed the next one. These
+whatever the status but `aborted`, and the leaves of a search can seed the next
+one. These
 properties are checked by the tests of the library; however, we have not
 measured their cost against a specific solver.
 
@@ -5586,7 +5592,8 @@ is at most the bound of every node pushed after it. Then a search with the
 feed ends only after the feed is closed, or at a limit, or when every open
 node and the pending bound can be pruned; [Theorem 13.5](#thm-13-5) holds with
 $X(R)$ the union of the subsets of $F$ and of the nodes given, and [Theorem
-13.6](#thm-13-6) holds whatever the status, the pending bound counting as the
+13.6](#thm-13-6) holds whatever the status but `aborted`, the pending bound
+counting as the
 bound of a leaf while the feed is open.
 
 *Proof.* While the feed is open the termination test of line 6 is made on
@@ -5841,7 +5848,8 @@ where it started.
 exact). Under (A1) to (A4) and (D1) to (D3), and with $\tau_r \le 1$,
 Algorithm 13.3 with the option `dominance` performs a finite number of
 iterations. If no limit stops it, the conclusion of [Theorem
-13.5](#thm-13-5) holds, and whatever the status, so does that of [Theorem
+13.5](#thm-13-5) holds, and whatever the status but `aborted`, so does that of
+[Theorem
 13.6](#thm-13-6), the leaves discarded not being in $L$.
 
 *Proof.* Each iteration still removes one node from the open ones and adds

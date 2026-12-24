@@ -7,12 +7,16 @@
 #    it.                                                                      #
 # --------------------------------------------------------------------------- #
 
-# names of the public interface, kept so as not to break the codes using them
-*  \bLabelledSpace\b
-*  \bLabelledTransitions\b
-*  \blabelled_transitions\b
-*  \bfor_each_labelled_predecessor\b
-*  heuristics-sig-labelledspace
+# the former names of the public interface, deprecated and removed in 0.2.0
+include/PBeFS/astar/*.h  \bLabelledSpace\b
+include/PBeFS/astar/*.h  \bLabelledTransitions\b
+include/PBeFS/astar/*.h  \blabelled_transitions\b
+include/PBeFS/astar/*.h  \bfor_each_labelled_predecessor\b
+src/PBeFS.cppm  \bLabelled(Space|Transitions)\b
+CHANGELOG.md  \bLabelled(Space|Transitions)\b
+manual/chapters/05-heuristics.md  `(LabelledSpace|LabelledTransitions)`
+manual/chapters/05-heuristics.md  `(for_each_)?labelled_\w+\(\)`
+CHANGELOG.md  \b(for_each_)?labelled_(predecessor|transitions)\b
 
 # names of other codes: the functions of bliss, the planner of the benchmarks
 *  \bsplit_neighbourhood_of(_unit)?_cell\b

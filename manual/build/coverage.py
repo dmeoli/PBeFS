@@ -40,9 +40,10 @@ KEYWORDS = {'if', 'for', 'while', 'switch', 'return', 'operator', 'sizeof',
 
 
 def strip(text):
-    """the text without its comments and without the bodies of the
+    """the text without its comments, its attributes and the bodies of the
     namespaces detail"""
     text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    text = re.sub(r'\[\[.*?\]\]', '', text, flags=re.S)
     text = re.sub(r'//[^\n]*', '', text)
     out, depth, skip = [], 0, None
     for line in text.split('\n'):

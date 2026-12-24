@@ -901,7 +901,7 @@ namespace detail {
  * are dead ends of the domain whatever the costs.
  *
  * The abstraction is exported as an ExplicitAbstraction (or as a
- * LabelledTransitions), whose labels are the operators and whose map is a
+ * LabeledTransitions), whose labels are the operators and whose map is a
  * CartesianMap: an operator whose transitions are all self-loops is
  * irrelevant, one with no transition is listed with none. Its tables then
  * enter a CostPartitionStore, and saturated_costs() and
@@ -1068,13 +1068,13 @@ class CartesianAbstraction {
            typename ExplicitAbstraction< state_type >::map_type( map() ) ) );
   }
 
- /// the abstraction as a LabelledTransitions, init the abstract state of
+ /// the abstraction as a LabeledTransitions, init the abstract state of
  /// the initial state of d
  /** Throws std::logic_error as explicit_abstraction(). */
 
- [[nodiscard]] LabelledTransitions labelled_transitions( void ) const {
+ [[nodiscard]] LabeledTransitions labeled_transitions( void ) const {
   check_kept();
-  LabelledTransitions x;
+  LabeledTransitions x;
   x.n = int( size() );
   x.init = int( abstract_state( p_d->initial_state() ) );
   x.goal = v_goal;
@@ -1083,6 +1083,13 @@ class CartesianAbstraction {
   for( const Transition & e : v_tr )
    x.tr[ e.label ].emplace_back( int( e.a ) , int( e.b ) );
   return( x );
+  }
+
+ /// the former name of labeled_transitions(), removed in 0.2.0
+
+ [[nodiscard , deprecated( "use labeled_transitions()" )]]
+ LabeledTransitions labelled_transitions( void ) const {
+  return( labeled_transitions() );
   }
 
  /// frees the transitions, keeping the distances and the map

@@ -2336,8 +2336,8 @@ the move from $s$ to $t$ of label $l$ to the transition $\alpha(s)
 $h^c_\alpha(a)$ is the least cost under $c$ of a path from $a$ to an
 abstract goal, with $+\infty$ if there is none and $-\infty$ if such a
 path goes through a cycle of negative cost. A type satisfies the concept
-`LabelledSpace` if it has `size()`, `num_labels()`, `for_each_goal( f )`
-and `for_each_labelled_predecessor( b , f )`, which calls `f( a , l )` for
+`LabeledSpace` if it has `size()`, `num_labels()`, `for_each_goal( f )`
+and `for_each_labeled_predecessor( b , f )`, which calls `f( a , l )` for
 each transition $a \xrightarrow{l} b$. It also has `is_irrelevant( l )`,
 true if all the transitions of $l$ are self-loops and one of them is at a
 state with a finite distance: such a label leaves the
@@ -2345,13 +2345,17 @@ abstraction unchanged, and its loops are not listed, while the concept
 `Abstraction< A , State >` adds `abstract_state( s )`.
 
 ```cpp
---8<-- "snippets/heuristics-sig-labelledspace.cpp"
+--8<-- "snippets/heuristics-sig-labeledspace.cpp"
 ```
+
+The former names `LabelledSpace`, `LabelledTransitions`,
+`for_each_labelled_predecessor()` and `labelled_transitions()` remain until
+release 0.2.0, deprecated, as aliases of the new ones.
 
 Of the three abstractions given by the library, `ExplicitAbstraction<
 State >` stores the transitions by target, in rows of 8 bytes, with the
 map as a callable; it is built from a list of transitions or from a
-`LabelledTransitions`, the transition systems of merge and shrink
+`LabeledTransitions`, the transition systems of merge and shrink
 ([§16.6](16-planning.md#sec-16-6)), whose `goal_distances` it shares.
 In `TileAbstraction< W , H >`, the pattern of a sliding-tile puzzle, the
 label of a move is the tile with its two cells; with the blank ignored it
@@ -2802,7 +2806,7 @@ no abstract goal by any operator, dead ends of the domain whatever the costs),
 `saturated_costs()`, the largest $h(a) - h(b)$, and at least 0, over the
 transitions between distinct states of finite distance, and `exact_init()`. It
 is exported as an `ExplicitAbstraction` (`explicit_abstraction()`) or as a
-`LabelledTransitions`, with the operators whose transitions are all self-loops
+`LabeledTransitions`, with the operators whose transitions are all self-loops
 as irrelevant labels; hence, `saturated_costs`, `saturated_partition`, the
 orders and `CostPartitionStore` work on it unchanged, and the transitions may
 be freed (`release_transitions()`, or `keep_transitions = false`) once the

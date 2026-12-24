@@ -2158,7 +2158,7 @@ class TileAbstraction {
  void for_each_goal( F && f ) const { f( f_goal ); }
 
  template< class F >
- void for_each_labelled_predecessor( std::uint64_t r , F && f ) const {
+ void for_each_labeled_predecessor( std::uint64_t r , F && f ) const {
   const int k = int( v_tiles.size() );
   std::uint8_t p[ cells ];
   f_pattern.unrank( r , p );
@@ -2200,6 +2200,14 @@ class TileAbstraction {
     }
    p[ k ] = std::uint8_t( b );
    }
+  }
+
+ /// the former name of for_each_labeled_predecessor(), removed in 0.2.0
+
+ template< class F >
+ [[deprecated( "use for_each_labeled_predecessor()" )]]
+ void for_each_labelled_predecessor( std::uint64_t b , F && f ) const {
+  for_each_labeled_predecessor( b , std::forward< F >( f ) );
   }
 
  [[nodiscard]] std::uint64_t abstract_state( state_type s ) const noexcept {

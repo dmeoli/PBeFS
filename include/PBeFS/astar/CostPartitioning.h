@@ -4,7 +4,7 @@
 /** @file
  * Header file for the cost partitionings over abstractions of any Domain
  * whose abstractions are explicit transition systems with labeled
- * transitions: the concepts LabelledSpace and Abstraction, the class
+ * transitions: the concepts LabeledSpace and Abstraction, the class
  * ExplicitAbstraction, the goal distances of an abstraction under a cost
  * function with general costs, its saturated cost function, the saturated
  * cost partitioning of an order, the greedy and the random orders, the
@@ -184,14 +184,14 @@ namespace detail {
 
 /*--------------------------------------------------------------------------*/
 /// an abstract space whose transitions are labeled
-/** A type S is a LabelledSpace if it provides:
+/** A type S is a LabeledSpace if it provides:
  *
  * - size(), the number N of the abstract states, which are
  *   \f$ [ 0 , N ) \f$, and num_labels(), the number L of the labels;
  *
  * - for_each_goal( f ), which calls f( a ) for each abstract goal a;
  *
- * - for_each_labelled_predecessor( b , f ), which calls f( a , l ) for each
+ * - for_each_labeled_predecessor( b , f ), which calls f( a , l ) for each
  *   transition \f$ a \xrightarrow{l} b \f$, self-loops included, but those
  *   of the irrelevant labels;
  *
@@ -202,33 +202,39 @@ namespace detail {
  *
  * All of them are const and may be called by many threads at once. */
 
-//! [heuristics-sig-labelledspace]
+//! [heuristics-sig-labeledspace]
 template< class S >
-concept LabelledSpace = requires( const S & s , std::uint64_t r ,
-                                  std::uint32_t l ) {
+concept LabeledSpace = requires( const S & s , std::uint64_t r ,
+                                 std::uint32_t l ) {
  { s.size() } -> std::convertible_to< std::uint64_t >;
  { s.num_labels() } -> std::convertible_to< std::size_t >;
  { s.is_irrelevant( l ) } -> std::convertible_to< bool >;
  s.for_each_goal( detail::cp_state_sink{} );
- s.for_each_labelled_predecessor( r , detail::cp_label_sink{} );
+ s.for_each_labeled_predecessor( r , detail::cp_label_sink{} );
  };
-//! [heuristics-sig-labelledspace]
+//! [heuristics-sig-labeledspace]
+
+/// the former name of LabeledSpace, removed in 0.2.0 (a concept cannot be
+/// marked [[deprecated]])
+
+template< class S >
+concept LabelledSpace = LabeledSpace< S >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// a LabelledSpace that is the abstraction of the states of type State
+/// a LabeledSpace that is the abstraction of the states of type State
 /** abstract_state( s ) is \f$ \alpha( s ) \f$; each move of the Domain from
  * s to t of label l must be the transition \f$ \alpha( s ) \xrightarrow{l}
  * \alpha( t ) \f$ of the space, and each goal of the Domain must map to an
  * abstract goal. */
 
 template< class A , class State >
-concept Abstraction = LabelledSpace< A > &&
+concept Abstraction = LabeledSpace< A > &&
  requires( const A & a , const State & s ) {
   { a.abstract_state( s ) } -> std::convertible_to< std::uint64_t >;
   };
 
 /*--------------------------------------------------------------------------*/
-/*----------------------- STRUCT LabelledTransitions -----------------------*/
+/*------------------------ STRUCT LabeledTransitions -----------------------*/
 /*--------------------------------------------------------------------------*/
 /// a transition system given by the list of the transitions of each label
 /** The states are \f$ [ 0 , n ) \f$, init the initial one (-1 if none),
@@ -236,9 +242,9 @@ concept Abstraction = LabelledSpace< A > &&
  * ( a , b ) of the label l, and irrelevant[ l ] tells that l has a
  * self-loop at every state and nothing else (its transitions are then not
  * listed). This is the form of the transition systems that merge and
- * shrink combines; ExplicitAbstraction is the LabelledSpace of one. */
+ * shrink combines; ExplicitAbstraction is the LabeledSpace of one. */
 
-struct LabelledTransitions {
+struct LabeledTransitions {
  int n = 0;                                          ///< the states
  int init = 0;                                       ///< the initial one
  std::vector< char > goal;                           ///< the goal states
@@ -246,13 +252,18 @@ struct LabelledTransitions {
  std::vector< char > irrelevant;                     ///< by label
  };
 
+/// the former name of LabeledTransitions, removed in 0.2.0
+
+using LabelledTransitions [[deprecated( "use LabeledTransitions" )]] =
+ LabeledTransitions;
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the distances of the states of x to its goal states under cost, a
 /// cost \f$ \geq 0 \f$ for each label, by a search of Dijkstra backward;
 /// std::numeric_limits< int >::max() for the states that reach none
 
 [[nodiscard]] inline std::vector< int > goal_distances(
- const LabelledTransitions & x , const std::vector< int > & cost )
+ const LabeledTransitions & x , const std::vector< int > & cost )
 {
  using Item = std::pair< int , int >;
  std::priority_queue< Item , std::vector< Item > , std::greater< Item > > q;
@@ -312,7 +323,7 @@ class ExplicitAbstraction {
 /*------------------------------ CONSTRUCTORS ------------------------------*/
  /// the abstraction with n states, the goals, the transitions, the labels
  /// in [ 0 , labels ), those of irrelevant being irrelevant [see
- /// LabelledSpace], and the map
+ /// LabeledSpace], and the map
  /** Throws std::invalid_argument if a state or a label is out of range. */
 
  ExplicitAbstraction( std::uint32_t n , std::vector< std::uint32_t > goals ,
@@ -344,10 +355,10 @@ class ExplicitAbstraction {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the abstraction of a transition system [see LabelledTransitions],
+ /// the abstraction of a transition system [see LabeledTransitions],
  /// with the map
 
- ExplicitAbstraction( const LabelledTransitions & x , map_type map )
+ ExplicitAbstraction( const LabeledTransitions & x , map_type map )
   : ExplicitAbstraction( std::uint32_t( x.n ) , goals_of( x ) ,
                          transitions_of( x ) ,
                          std::uint32_t( x.tr.size() ) , irrelevant_of( x ) ,
@@ -372,9 +383,17 @@ class ExplicitAbstraction {
   }
 
  template< class F >
- void for_each_labelled_predecessor( std::uint64_t b , F && f ) const {
+ void for_each_labeled_predecessor( std::uint64_t b , F && f ) const {
   for( std::uint64_t i = v_start[ b ] ; i < v_start[ b + 1 ] ; ++i )
    f( std::uint64_t( v_pred[ i ].first ) , v_pred[ i ].second );
+  }
+
+ /// the former name of for_each_labeled_predecessor(), removed in 0.2.0
+
+ template< class F >
+ [[deprecated( "use for_each_labeled_predecessor()" )]]
+ void for_each_labelled_predecessor( std::uint64_t b , F && f ) const {
+  for_each_labeled_predecessor( b , std::forward< F >( f ) );
   }
 
  [[nodiscard]] std::uint64_t abstract_state( const State & s ) const {
@@ -393,7 +412,7 @@ class ExplicitAbstraction {
  private:
 
  static std::vector< std::uint32_t > goals_of(
-  const LabelledTransitions & x ) {
+  const LabeledTransitions & x ) {
   std::vector< std::uint32_t > g;
   for( int a = 0 ; a < x.n ; ++a )
    if( x.goal[ std::size_t( a ) ] )
@@ -402,7 +421,7 @@ class ExplicitAbstraction {
   }
 
  static std::vector< Transition > transitions_of(
-  const LabelledTransitions & x ) {
+  const LabeledTransitions & x ) {
   std::vector< Transition > t;
   for( std::size_t l = 0 ; l < x.tr.size() ; ++l )
    if( ! x.irrelevant[ l ] )
@@ -413,7 +432,7 @@ class ExplicitAbstraction {
   }
 
  static std::vector< std::uint32_t > irrelevant_of(
-  const LabelledTransitions & x ) {
+  const LabeledTransitions & x ) {
   std::vector< std::uint32_t > v;
   for( std::size_t l = 0 ; l < x.irrelevant.size() ; ++l )
    if( x.irrelevant[ l ] && ( x.n > 0 ) )
@@ -966,7 +985,7 @@ interesting_patterns( const D & d , const PatternOptions & options = {} )
  * \f$, as all the states that reach it. Throws std::invalid_argument if
  * cost has not num_labels() entries. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< std::int64_t > goal_distances(
  const S & s , std::span< const std::int64_t > cost )
 {
@@ -993,7 +1012,7 @@ template< LabelledSpace S >
    q.pop();
    if( c > d[ b ] )
     continue;
-   s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+   s.for_each_labeled_predecessor( b , [ & ]( std::uint64_t a ,
                                                std::uint32_t l ) {
     if( usable( a , b , l ) && ( c + cost[ l ] < d[ a ] ) ) {
      d[ a ] = c + cost[ l ];
@@ -1018,7 +1037,7 @@ template< LabelledSpace S >
   queued[ b ] = 0;
   if( d[ b ] == -cp_infinity )
    continue;
-  s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+  s.for_each_labeled_predecessor( b , [ & ]( std::uint64_t a ,
                                               std::uint32_t l ) {
    if( ! usable( a , b , l ) || ( d[ a ] == -cp_infinity ) )
     return;
@@ -1041,7 +1060,7 @@ template< LabelledSpace S >
  while( ! minus.empty() ) {
   const std::uint64_t b = minus.front();
   minus.pop_front();
-  s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+  s.for_each_labeled_predecessor( b , [ & ]( std::uint64_t a ,
                                               std::uint32_t l ) {
    if( usable( a , b , l ) && ( d[ a ] != -cp_infinity ) ) {
     d[ a ] = -cp_infinity;
@@ -1058,7 +1077,7 @@ template< LabelledSpace S >
  * -cp_infinity for a label of no transition between two states of finite
  * distance. Throws std::invalid_argument if h has not size() entries. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< std::int64_t > saturated_costs(
  const S & s , std::span< const std::int64_t > h )
 {
@@ -1074,7 +1093,7 @@ template< LabelledSpace S >
    scf[ l ] = 0;
  for( std::uint64_t b = 0 ; b < s.size() ; ++b )
   if( finite( h[ b ] ) )
-   s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+   s.for_each_labeled_predecessor( b , [ & ]( std::uint64_t a ,
                                                std::uint32_t l ) {
     if( finite( h[ a ] ) && ! s.is_irrelevant( l ) )
      scf[ l ] = std::max( scf[ l ] , h[ a ] - h[ b ] );
@@ -1113,7 +1132,7 @@ template< LabelledSpace S >
  * index out of range or twice, or if cost has not the labels of a
  * space. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< std::vector< std::int32_t > > saturated_partition(
  std::span< const S > s , std::span< const std::uint32_t > order ,
  std::span< const std::int64_t > cost )
@@ -1217,7 +1236,7 @@ template< LabelledSpace S >
 /** The order above, with the distances and the saturated costs of each
  * space under cost computed here. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< std::uint32_t > greedy_order(
  std::span< const S > s , std::span< const std::uint64_t > at ,
  std::span< const std::int64_t > cost )
@@ -1835,7 +1854,7 @@ namespace detail {
 
  /// the goal distance at a of s under the costs r, which then lose the
  /// saturated costs of s [see saturated_partition()]
- template< LabelledSpace S >
+ template< LabeledSpace S >
  [[nodiscard]] std::int64_t cp_saturate( const S & s ,
                                          std::vector< std::int64_t > & r ,
                                          std::uint64_t a )
@@ -1868,7 +1887,7 @@ namespace detail {
  /// the value at the abstract states at of the saturated cost partitioning
  /// of the positions from, from + 1, ... of order under the costs r, which
  /// it consumes; it stops at the first dead end
- template< LabelledSpace S >
+ template< LabeledSpace S >
  [[nodiscard]] std::int64_t cp_suffix_value(
   std::span< const S > s , std::span< const std::uint32_t > order ,
   std::size_t from , std::vector< std::int64_t > & r ,
@@ -1899,7 +1918,7 @@ namespace detail {
  * on. The neighbors evaluated are added to *evaluated if not null. Throws
  * std::invalid_argument as saturated_partition() does. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< std::uint32_t > hill_climb_order(
  std::span< const S > s , std::vector< std::uint32_t > order ,
  std::span< const std::uint64_t > at , std::span< const std::int64_t > cost ,
@@ -2011,7 +2030,7 @@ struct DiverseOrdersReport {
  * only on the seed and the counts. Throws std::invalid_argument if s has
  * not the abstractions of the store, or cost not the labels of a space. */
 
-template< class State , LabelledSpace S , class Sample >
+template< class State , LabeledSpace S , class Sample >
 DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
                                std::span< const S > s ,
                                std::span< const std::int64_t > cost ,

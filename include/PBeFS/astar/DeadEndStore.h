@@ -83,7 +83,7 @@ namespace PBeFS_di_unipi_it
 /** A backward search from the goals over all the transitions: the states
  * whose distance is \f$ +\infty \f$ under every finite cost function. */
 
-template< LabelledSpace S >
+template< LabeledSpace S >
 [[nodiscard]] std::vector< char > dead_ends( const S & s )
 {
  std::vector< char > dead( s.size() , 1 );
@@ -97,7 +97,7 @@ template< LabelledSpace S >
  while( ! stack.empty() ) {
   const std::uint64_t b = stack.back();
   stack.pop_back();
-  s.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+  s.for_each_labeled_predecessor( b , [ & ]( std::uint64_t a ,
                                               std::uint32_t ) {
    if( dead[ a ] ) {
     dead[ a ] = 0;

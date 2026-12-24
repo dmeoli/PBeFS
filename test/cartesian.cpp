@@ -194,7 +194,7 @@ void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
  const auto hx = goal_distances( x , std::span< const std::int64_t >(
                                       cost ) );
  check( ( hx == a.distances() ) && ( dead_ends( x ) == a.dead_ends() ) &&
-        ( a.labelled_transitions().n == int( a.size() ) ) ,
+        ( a.labeled_transitions().n == int( a.size() ) ) ,
         what + ": the export has the same distances and dead ends" );
  }
 

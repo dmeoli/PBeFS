@@ -188,6 +188,8 @@ using PBeFS_di_unipi_it::DiverseOrders;
 using PBeFS_di_unipi_it::DiverseOrdersOptions;
 using PBeFS_di_unipi_it::DiverseOrdersReport;
 using PBeFS_di_unipi_it::ExplicitAbstraction;
+using PBeFS_di_unipi_it::LabeledSpace;
+using PBeFS_di_unipi_it::LabeledTransitions;
 using PBeFS_di_unipi_it::LabelledSpace;
 using PBeFS_di_unipi_it::LabelledTransitions;
 using PBeFS_di_unipi_it::PatternOptions;

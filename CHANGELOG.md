@@ -14,9 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the public interface, of other codes and the titles of the bibliography)
   being in tools/spelling-allow.txt; the README, the manual, the comments of
   the headers, the Python package and the notebooks are in American spelling
-  again, while the concepts LabelledSpace and LabelledTransitions, the
-  method for_each_labelled_predecessor() and labelled_transitions() of
-  CartesianAbstraction keep their names.
+  again.
 
 - GAAStar (GAAStar.h), the Generalized Adaptive A* of Sun, Koenig and Yeoh
   (AAMAS 2008): each solve() is a search of AStar, kept with its structures,
@@ -1990,6 +1988,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The names in American spelling: the concept LabelledSpace is
+  LabeledSpace, the struct LabelledTransitions is LabeledTransitions, the
+  member for_each_labelled_predecessor() of ExplicitAbstraction, of the
+  abstractions of PatternDatabase.h and of the concept is
+  for_each_labeled_predecessor(), and labelled_transitions() of
+  CartesianAbstraction is labeled_transitions(); a type written for the
+  concept must now provide for_each_labeled_predecessor().
+
 - the loop of BestFirstEngine::run() inlines every call of its step only
   for a Domain or a BranchAndBound problem that declares static constexpr
   bool flatten_search = true (flattens_search_v of SearchModel.h, flatten
@@ -2656,6 +2662,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of 8 bytes instead of the pointer in 16, with the same order of the
   entries and the same counts; NodePool::at() reads a node by the shift
   and the mask of the Arena of ADS instead of a division
+
+### Deprecated
+
+- The former names LabelledTransitions, for_each_labelled_predecessor() and
+  labelled_transitions(), kept as aliases marked [[deprecated]] that forward
+  to the new ones, and the concept LabelledSpace, kept as a concept equal to
+  LabeledSpace (a concept cannot be marked [[deprecated]]): all of them are
+  removed in 0.2.0.
 
 ### Fixed
 

@@ -686,9 +686,9 @@ std::vector< int > SASPatternDatabase::greedy_pattern( const SASTask & task ,
 
 namespace {
 
-/// a transition system [see LabelledTransitions], whose goal distances are
+/// a transition system [see LabeledTransitions], whose goal distances are
 /// those of goal_distances() of CostPartitioning.h
-using TransitionSystem = LabelledTransitions;
+using TransitionSystem = LabeledTransitions;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// x with its states renamed by m (-1 dropping a state) into nb states

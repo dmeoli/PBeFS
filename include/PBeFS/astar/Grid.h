@@ -631,10 +631,15 @@ class Grid {
  /// costs of the free cells must not go below for it to stay admissible;
  /// the observers of the subject that want it are told ADS::mod::Rebuilt,
  /// since any cost may have changed. Throws std::invalid_argument if the
- /// start or the goal is blocked
+ /// start or the goal is blocked, or if a free cell costs less than that
+ /// smallest cost (but with the life costs, whose heuristic does not read
+ /// it), the Grid being then left as it was
 
  void refresh( void ) {
   check_ends( "Grid::refresh" );
+  if( ! f_life && ( f_map.min_cost() < f_min ) )
+   throw( std::invalid_argument( "Grid::refresh: a cost below the "
+                                 "smallest of the map at the build" ) );
   f_adj.emplace( f_map , f_cut );
   if( f_sub.template wants< ADS::mod::Rebuilt >() )
    f_sub.tell( ADS::mod::Rebuilt{} );
@@ -657,10 +662,16 @@ class Grid {
  /// that cut it), with no record of them kept by the Grid [see EventLog],
  /// all told once the moves are patched; the heuristic must stay
  /// admissible as for refresh(). Throws std::invalid_argument if the start
- /// or the goal is blocked
+ /// or the goal is blocked, or if the new cost of the cell is below the
+ /// smallest cost of the map when the Grid was built (but with the life
+ /// costs), the Grid being then left as it was
 
  void cell_changed( int x , int y , int old ) {
   check_ends( "Grid::cell_changed" );
+  if( const int c = f_map.cost( x , y ) ;
+      ! f_life && ( c != 0 ) && ( c < f_min ) )
+   throw( std::invalid_argument( "Grid::cell_changed: a cost below the "
+                                 "smallest of the map at the build" ) );
   f_adj->cell_changed( x , y );
   const auto before = [ & ]( int a , int b ) {
    return( ( a == x ) && ( b == y ) ? old : f_map.cost( a , b ) );

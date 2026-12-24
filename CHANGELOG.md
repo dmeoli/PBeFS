@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Grid::cell_changed() and Grid::refresh() refuse a cost below the smallest
+  of the map when the Grid was built, which made the heuristic overestimate
+  in silence (std::invalid_argument; section 6.8).
 - PASE with integer costs checks with the contracts of ADS that the key
   b g + a h is below 2^32, which was otherwise cut to its low 32 bits when
   packed (section 8.8).

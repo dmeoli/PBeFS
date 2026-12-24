@@ -1472,7 +1472,10 @@ are the only moves that the cell can change (the moves out of the cell, those
 into it and, unless the corners may be cut, the diagonals that cut it), at the
 costs that `for_each_successor` gives. The heuristic must stay admissible as
 for `Grid::refresh()`, i.e., the new costs of the free cells must not go below
-the smallest cost of the map when the grid was built.
+the smallest cost of the map when the grid was built, by which the heuristic
+multiplies its distance; both refuse a lower cost (`std::invalid_argument`,
+the grid left as it was), but with the life costs, whose heuristic does not
+read it.
 
 ### The typed modifications
 

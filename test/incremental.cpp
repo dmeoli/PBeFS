@@ -650,6 +650,36 @@ static void check_observers( void )
          std::to_string( c.up ) + ")" );
   }
 
+ // a cost below the smallest of the map at the build, which the Manhattan
+ // distance times it would overestimate, refused by both changes
+ {
+  GridMap m( 4 , 4 );
+  for( int y = 0 ; y < 4 ; ++y )
+   for( int x = 0 ; x < 4 ; ++x )
+    m.set_cost( x , y , 2 );
+  Grid< 4 > g( m , 0 , 0 , 3 , 3 );
+  const int old = m.cost( 1 , 1 );
+  m.set_cost( 1 , 1 , 1 );
+  int refused = 0;
+  try {
+   g.cell_changed( 1 , 1 , old );
+   }
+  catch( const std::invalid_argument & ) {
+   ++refused;
+   }
+  try {
+   g.refresh();
+   }
+  catch( const std::invalid_argument & ) {
+   ++refused;
+   }
+  m.set_cost( 1 , 1 , 3 );
+  g.cell_changed( 1 , 1 , 1 );
+  g.refresh();
+  check( refused == 2 , "Grid refuses a cost below the smallest of the map "
+                        "at the build, by cell_changed() and refresh()" );
+  }
+
  // LPA* and D* Lite attached to gridworlds, changes one by one or in a
  // batch, the robot of D* Lite moved by the start of the graph
  int bad = 0 , steps = 0;

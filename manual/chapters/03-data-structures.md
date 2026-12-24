@@ -793,8 +793,15 @@ $7/10$ of its places, as the default one. We remark that ADS built with the
 headers of Boost (`ADS_WITH_BOOST`) would put the places of the table of the
 set `ads` in a `boost::unordered_flat_set`, which cannot be prefetched. PBeFS
 defines `ADS_POINTERTABLE_BOOST=0`, and the table is the one above with any
-build of ADS, since it is the faster of the two on "large" searches, where most
-of the lookups miss the cache ([§3.8](03-data-structures.md#sec-3-8)).
+build of ADS. The two measurements do not contradict each other: on the
+benchmark of the dictionaries of ADS, with no prefetch, the places of Boost
+insert and find 2 to 3 times faster than the linear probing, while on the
+"large" searches, where most of the lookups miss the cache and the table above
+is prefetched ([§3.8](03-data-structures.md#sec-3-8)), A$^*$ took 1.15 to 1.35
+times as long with the places of Boost, which cannot be prefetched. Note also
+that the default table of `AStar` and `HDAStar`, `IndexNodeTable`, never takes
+the places of Boost, which ADS uses only for the places of 16 bytes as many as
+a power of 2 on an allocator that does not give zeros.
 
 A search repeated on the same structures (`AStar::search()`,
 [§2.3](02-best-first.md#sec-2-3); since the next release) empties CLOSED by
@@ -1319,7 +1326,12 @@ and divided by the stored nodes. Note that RSS also includes the program, the
 instance and, on the grids, the map, which weigh on the small searches of
 `Berlin_0_512`; also, with `std` the counter is an estimate (a node of a list
 per entry and a pointer per bucket of `std::unordered_map`), while with the
-other two sets it is the memory allocated.
+other two sets it is the memory allocated. We remark that the table was
+measured before the nodes of 16 bytes and the places of 8 bytes of
+[§3.6](#sec-3-6) and [§3.7](#sec-3-7), i.e., with the nodes of 32 bytes and
+the places of 16 that `NodeLayout::wide` still gives; with the default layout
+of now a node of the 15-puzzle takes 16 bytes and its place 8, whence about
+half of the default column, and the table is to be measured again.
 
 **Table 3.1.** The bytes per stored node of the three sets, by the counter
 `bytes` and by the peak resident memory (RSS).

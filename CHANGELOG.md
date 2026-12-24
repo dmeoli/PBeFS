@@ -2693,6 +2693,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: section 13.20 proves that the order of Johnson restricted to the
+  jobs left solves the two-machine bound with its start times and tails, by
+  the rule of Mitten for the time lags (added to the bibliography); section
+  4.4 gives the node of 16 bytes and the place of 8 of now (sections 3.6
+  and 3.7); Table 3.1, and the table of the README, say that they were
+  measured with the nodes of 32 bytes and the places of 16 of before;
+  section 3.6 reconciles the speed of the places of Boost on the benchmark
+  of the dictionaries of ADS with their slowdown on the large searches.
 - manual: Lemma 1.8 and Proposition 2.16 need no equal cost of the inverse
   operator, only that it leads back to the parent (Exercise 1.3 rewritten);
   Theorem 2.29 (i) is on the costs of the phases, not of the paths returned;

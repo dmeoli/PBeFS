@@ -135,6 +135,9 @@ Below are the bytes per stored node, by the counter of the search and by the
 peak resident memory (RSS) of the process (g++ 13.3 with `-O3`, Boost
 1.83, AMD EPYC 9654). The instances are the 100 of Korf, random grids of 10000
 by 10000 cells, and the map `Berlin_0_512` of Moving AI [[16]](#ref-16).
+The default column was measured with the nodes of 32 bytes and the places of
+16 of before; the default nodes of the 15-puzzle now take 16 bytes and their
+places 8, and the table is to be measured again.
 
 | problem | search | counter: default | std | Boost | RSS: default | std | Boost |
 |---|---|--:|--:|--:|--:|--:|--:|

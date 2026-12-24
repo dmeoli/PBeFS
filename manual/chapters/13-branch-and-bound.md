@@ -4792,9 +4792,17 @@ induction $T_k \ge t_k$. $\square$
 For the two-machine bound we rely on [[79]](Z-bibliography.md#ref-79): it is
 the optimal makespan of a relaxation in which only the machines $k$ and $l$ are
 capacitated (the machines between them being delays), which the order of
-Johnson solves exactly. We remark that we have not proved here that the order
-computed once on all the jobs, and restricted to $U$, is optimal with the
-release times $f_k$ and $f_l$ (in general it may not be). The test `bb-domains`
+Johnson solves exactly, by the rule of Mitten
+[[236]](Z-bibliography.md#ref-236) for the time lags (Johnson's rule on the
+times $p_{kj} + \lambda_j$ and $p_{lj} + \lambda_j$, $\lambda_j$ being the lag
+of
+the job $j$). The order computed once on all the jobs and restricted to $U$ is
+that of the rule on $U$, since the rule compares each job by its own times
+only; the start times $f_k$, $f_l$ and the tails $b_k$, $b_l$ do not change
+it, since the makespan is the largest of $f_l + \sum_{j \in U} p_{lj} + b_l$,
+of $f_k + r_k + b_k$, both constant, and of $f_k$ plus the makespan from 0 of
+the two-machine problem plus $b_l$, which the order minimizes. The test
+`bb-domains`
 checks four random flowshops of 7 jobs on 4 machines, solved by the shared
 queue with both bounds and the four branchings, against the enumeration of all
 the permutations. It also checks the instance `ta001`, solved by the stack

@@ -473,3 +473,5 @@ works it cites; each is given with its doi where it has one.
 <a id="ref-234"></a>[234] F. Pommerening, G. Röger and M. Helmert, [*Getting the most out of pattern databases for classical planning*](https://www.ijcai.org/proceedings/2013/347), Proceedings of the International Joint Conference on Artificial Intelligence (IJCAI) 23, 2357-2363, 2013.
 
 <a id="ref-235"></a>[235] X. Sun, S. Koenig and W. Yeoh, [*Generalized Adaptive A\**](https://doi.org/10.65109/bksv3913), Proceedings of the International Conference on Autonomous Agents and Multiagent Systems (AAMAS) 7, 469-476, 2008.
+
+<a id="ref-236"></a>[236] L. G. Mitten, [*Sequencing n jobs on two machines with arbitrary time lags*](https://doi.org/10.1287/mnsc.5.3.293), Management Science 5(3), 293-298, 1959.

@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- HDLPAStar stores the mark of a raise before the release store of g =
+  infinity, so that a worker that acquires that value of g, or a later one,
+  sees the mark.
 - B&B with prune_level: with ADS_CONTRACTS at least 1, a child cut after
   the first pruned one that its own bound would not prune throws
   ADS::contract_violation, since the children do not come by their

@@ -1292,8 +1292,10 @@ class HDLPAStar {
      u->raises = 0;
      }
     f_raises = std::max( f_raises , ++u->raises );
-    set_g( u , infinite_cost< Cost >() );
+    // the mark before the release store of g = inf, so that whoever
+    // acquires that value of g, or a later one, sees the mark
     u->raised.store( f_a.f_episode , std::memory_order_relaxed );
+    set_g( u , infinite_cost< Cost >() );
     f_a.f_domain.for_each_successor( u->state , heur( u ) ,
                                      [ & ]( const State & t , Cost ,
                                             Cost ht ) {

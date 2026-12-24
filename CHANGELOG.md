@@ -2693,6 +2693,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BBBatch merged two consecutive BBObjectiveChanged of every node into an
+  event with the correction of the first one: a change with a shift and a
+  correction followed by one with neither left the leaves the first
+  correction, although the second change has no bound, so that a leaf of
+  the kept tree could stay closed with a bound that is no longer valid. The
+  merge is now valid for the composition (Proposition 13.26 of the
+  manual): the shift is the sum of the two when both have one, otherwise
+  the correction of a node is the sum of the two values that the events
+  give it, none if either gives none. The case bb-inc checks both orders;
+  section 13.12 of the manual
+
 - the loop of BestFirstEngine::run() was compiled with every call of its
   step inlined (the attribute flatten), the code of the model included,
   once per instantiation of the loop, so that a model whose code is large

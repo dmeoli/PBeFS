@@ -307,6 +307,30 @@ void check_batch( void )
         "two changes of the whole objective with a correction of each node "
         "kept apart, both applied" );
 
+ // a shift with a correction, then a change with neither: one event, and
+ // the bound lost, since the second change has no bound
+ b.clear();
+ b.told( BBObjectiveChanged< N >{ nullptr , add( 5 ) , all , 1 } );
+ b.told( BBObjectiveChanged< N >{ nullptr , add( 5 ) , all , 2 } );
+ b.told( BBObjectiveChanged< N >{} );
+ Leaf l3{ kp.root() , -10 , 0 , BBLeafKind::pruned , -7 };
+ const auto f3 = b.apply( l3 );
+ check( ( b.events().size() == 1 ) && f3.lost && ! f3.corrected &&
+        ( l3.bound == - BBValueTraits< double >::infinity() ) ,
+        "a change of the whole objective with no bound merged into the "
+        "shifts before it, the bound lost" );
+
+ // the other way round: neither, then a shift with a correction
+ b.clear();
+ b.told( BBObjectiveChanged< N >{} );
+ b.told( BBObjectiveChanged< N >{ nullptr , add( 5 ) , all , 1 } );
+ Leaf l4{ kp.root() , -10 , 0 , BBLeafKind::pruned , -7 };
+ const auto f4 = b.apply( l4 );
+ check( ( b.events().size() == 1 ) && f4.lost && ! f4.corrected &&
+        ( l4.bound == - BBValueTraits< double >::infinity() ) ,
+        "a shift merged into a change of the whole objective with no "
+        "bound, the bound lost" );
+
  b.clear();
  b.set_incumbent( -7 , kp.root() );
  b.told( BBIncumbentRevalued<>{ 9 } );

@@ -2569,12 +2569,18 @@ starts. Before that, as in the combining of Ramalingam and
 Reps [[144]](Z-bibliography.md#ref-144), it drops the events that a later one
 makes useless and merges those that compose into one, consolidating them as
 they arrive in a holder of ADS (`ADS::mod::Pending`, the key of a
-`BBObjectiveChanged` of all the nodes with a constant `shift` being the run of
-such events it belongs to, their shifts summed with no allocation, and a
+`BBObjectiveChanged` of all the nodes with a constant `shift`, or with neither
+a shift nor a correction, being the run of such events it belongs to, and a
 `BBBoundsInvalidated` of all the nodes dropping, when it arrives, the
 restrictions, enlargements, changes of the objective and invalidations told
-before it); a change of the objective with a correction of each node (the
-knapsack) is kept as it is. The events act on a leaf in the order in which
+before it); a change of the objective with a correction of each node and no
+shift (the knapsack) is kept as it is. The event merged from a run is valid
+for their composition, as Proposition 13.26 below requires: its shift is the
+sum of theirs, with no allocation, when all of them have one, and otherwise it
+has no bound on the change, as the event of the run that has none (since the
+next release; before, it kept the correction of the first event of the run,
+so that a leaf could keep a bound raised by a change that has no bound). The
+events act on a leaf in the order in which
 they were told, since some pairs do not commute under the rules of `BBBatch`:
 a change of the objective and an enlargement (the correction $\delta$ holds on
 the region for which it was given, and the bound of the enlarged region is

@@ -100,9 +100,12 @@
  * the events that a later one makes useless: a BoundsInvalidated of every
  * node drops the RegionRestricted, RegionEnlarged, ObjectiveChanged and
  * BoundsInvalidated told before it, and two ObjectiveChanged of every
- * node with a constant shift (or none) told one after the other become
- * one, whose shift is the sum of theirs, by the coalescing by key of ADS;
- * one with a correction of each node is kept as it is. The incumbent, a
+ * node with a constant shift (or neither a shift nor a correction) told
+ * one after the other become one by the coalescing by key of ADS, valid
+ * for their composition since the \f$ \delta \f$ of two changes add up:
+ * its shift is the sum of theirs when both have one, and otherwise it has
+ * no bound on the change, as the one of the two that has none; one with a
+ * correction of each node and no shift is kept as it is. The incumbent, a
  * single item, is updated as each event is told; for this reason a batch
  * of ADS hands the events of a problem over as they were told, and
  * BBBatch coalesces them.
@@ -210,7 +213,8 @@ struct BBRegionEnlarged {
  * subset of n (\f$ v'( x ) \le v( x ) + \delta \f$ for a maximization), or
  * nothing if it knows none; shift, if given, is a constant such
  * \f$ \delta \f$ of every node concerned, used instead of correction, which
- * two events of every node merge by a sum with no allocation. dir is the
+ * two events of every node merge by a sum with no allocation (an event of
+ * every node with neither makes the merge have neither). dir is the
  * direction of the change of the values, ADS::mod::effect::up if none
  * falls, down if none rises, both (the default) if unknown, which
  * direction() gives to the summary of the effects of a batch, so that the
@@ -315,8 +319,8 @@ namespace detail {
   }
 
  /// the key of an event of a batch for ADS::mod::Pending: the number of
- /// its run for an ObjectiveChanged of every node with no correction of
- /// each node, so that each run of consecutive ones is merged into one,
+ /// its run for an ObjectiveChanged of every node with a shift or with no
+ /// correction, so that each run of consecutive ones is merged into one,
  /// and none for the others, which are kept as they are and end the run;
  /// called once for each event, in their order
 
@@ -335,8 +339,13 @@ namespace detail {
   };
 
  /// the merge of two ObjectiveChanged of every node of the same run, y
- /// before x, for ADS::mod::Pending: the shift is the sum of theirs, none
- /// if either has none
+ /// before x, for ADS::mod::Pending, valid for their composition: since
+ /// \f$ v' \ge v + \delta_y \f$ and \f$ v'' \ge v' + \delta_x \f$ give
+ /// \f$ v'' \ge v + \delta_y + \delta_x \f$ (\f$ \le \f$ for a
+ /// maximization), the shift is the sum of theirs when both have one, and
+ /// otherwise the correction of a node is the sum of the \f$ \delta \f$
+ /// that each of them gives to it (its shift, or else its correction),
+ /// none if either gives none; an event with neither gives none
 
  template< class Node , class V >
  struct bb_merge_objective {
@@ -344,14 +353,25 @@ namespace detail {
    const BBModification< Node , V > & y ,
    const BBModification< Node , V > & x ) const {
    using Obj = BBObjectiveChanged< Node , V >;
-   Obj a = std::get< Obj >( y );
+   const Obj & a = std::get< Obj >( y );
    const Obj & b = std::get< Obj >( x );
+   Obj m{ nullptr , nullptr , a.dir | b.dir };
    if( a.shift && b.shift )
-    a.shift = V( *a.shift + *b.shift );
+    m.shift = V( *a.shift + *b.shift );
    else
-    a.shift.reset();
-   a.dir |= b.dir;
-   return( BBModification< Node , V >( std::move( a ) ) );
+    if( ( a.shift || a.correction ) && ( b.shift || b.correction ) )
+     m.correction = [ sa = a.shift , ca = a.correction ,
+                      sb = b.shift , cb = b.correction ]( const Node & n )
+      -> std::optional< V > {
+      const std::optional< V > da = sa ? sa : ca( n );
+      if( ! da )
+       return( std::nullopt );
+      const std::optional< V > db = sb ? sb : cb( n );
+      if( ! db )
+       return( std::nullopt );
+      return( V( *da + *db ) );
+      };
+   return( BBModification< Node , V >( std::move( m ) ) );
    }
   };
 

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchStats::prefetch and prefetch_live (SearchUtils.h): whether the
+  prefetches of a search were issued, i.e., whether ADS was built with
+  Highway, printed by AStarBench with --prefetchstats 1
+
 - BasicBBOptions::optimum (the parameter optimum) and the counters
   BBStats::above_optimum and BBStats::at_optimum: with the optimal value
   known, the nodes evaluated with a bound beyond it, which a B&B that knew

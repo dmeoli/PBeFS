@@ -162,6 +162,8 @@
  *                                                          (search)
  *     --syncstats 0 | 1  the locks of the nblock graph of pbnf and the
  *               sleeps of the idle workers on stderr      (0)
+ *     --prefetchstats 0 | 1  whether the prefetches of the search were
+ *               issued, on stderr as prefetch,<instance>,<0|1>   (0)
  *     --growth  <growth of the bounds of IDA*-CR, ida, idpsdd, tds> (0)
  *     --optimal 0 | 1: the iteration of the goal completed     (1)
  *     --nblock  <side of the nblocks of PBNF>        (20, msa 16), or for a
@@ -933,6 +935,9 @@ static void print_episode( const std::string & instance , int episode ,
            << st.waits << ',' << st.seconds << ',' << st.merged << ','
            << crit << ',' << ref << ',' << ( ok ? 1 : 0 ) << ','
            << st.aborts << std::endl;
+ if( opt[ "prefetchstats" ] == "1" )
+  std::cerr << "prefetch," << instance << ',' << int( st.prefetch )
+            << std::endl;
  if( ! ok )
   throw( std::logic_error( "episode " + std::to_string( episode ) +
                            ": a cost other than that of A*" ) );

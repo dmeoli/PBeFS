@@ -1104,7 +1104,12 @@ an entry taking the bytes that `open_entry_bytes` gives for the OPEN list
 (those of an `OpenEntry` unless the list states its own), and gives the three
 apart in `bytes_nodes`, `bytes_closed` and `bytes_open` (since the next
 release), and `sent_bytes`, written by `HDAStar`, adds the bytes of the nodes
-sent to another worker ([Chapter 9](09-hash-distributed.md#ch-9)). For
+sent to another worker ([Chapter 9](09-hash-distributed.md#ch-9)). Finally,
+`prefetch` (since the next release) says whether the prefetches of the search
+were issued, i.e., whether ADS was built with Google Highway, without which
+`ADS::prefetch` does nothing ([§3.8](03-data-structures.md#sec-3-8)): it is the
+constant `prefetch_live` of `SearchUtils.h`, and a comparison of times holds
+only between runs with the same value. For
 `AStar`, `sent` and `messages` are 0, and the two vectors have the single
 entries `expanded` and `stored`. We first prove that Algorithm 2.3, from
 which these counters are read, is Algorithm 2.2, and then the relations

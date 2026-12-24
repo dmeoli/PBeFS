@@ -238,7 +238,8 @@ inline std::map< std::string , std::string > opt = {
  { "symdir" , "f" } , { "images" , "seq" } , { "lace" , "1" } ,
  { "bddmem" , "2048" } , { "perimeter" , "0" } , { "list" , "0" } ,
  { "symstats" , "0" } , { "idle" , "yield" } , { "syncstats" , "0" } ,
- { "stickiness" , "1" } , { "pending" , "1" } , { "executor" , "search" } ,
+ { "prefetchstats" , "0" } , { "stickiness" , "1" } , { "pending" , "1" } ,
+ { "executor" , "search" } ,
  { "params" , "" } };
 
 // the flags that are aliases of the parameters of ParallelOptions [see
@@ -465,6 +466,9 @@ inline void print( const std::string & instance , const S & s )
            << ',' << st.bytes_closed << ',' << st.bytes_open << std::endl;
  if( opt[ "syncstats" ] == "1" )
   std::cerr << "sync," << instance << ',' << st.locks << ',' << st.sleeps
+            << std::endl;
+ if( opt[ "prefetchstats" ] == "1" )
+  std::cerr << "prefetch," << instance << ',' << int( st.prefetch )
             << std::endl;
  if( opt[ "paths" ] == "1" )
   for( const auto & x : s.improvements )

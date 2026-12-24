@@ -9,7 +9,8 @@
  * numbers of the workers, and the zeroing of all the bytes of a record
  * that goes to a file; the mixing of the bits of a word,
  * the backoff of the waiting workers, the placement on the CPUs, the
- * allocator of huge pages and the prefetch are those of ADS.
+ * allocator aligned to huge pages and the prefetch are those of ADS, and
+ * prefetch_live says whether the prefetch is issued.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -85,6 +86,17 @@ namespace PBeFS_di_unipi_it
 
 /// the size of a cache line, used to keep the data of the workers apart
 inline constexpr std::size_t cache_line = 64;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if ADS::prefetch issues a prefetch, i.e., if ADS was built with
+/// Google Highway (ADS_WITH_HIGHWAY); without it the prefetches of the
+/// searches do nothing, which changes their time and never their result
+
+#if defined( ADS_WITH_HIGHWAY )
+inline constexpr bool prefetch_live = true;
+#else
+inline constexpr bool prefetch_live = false;
+#endif
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// pins the calling thread to the i-th CPU it may run on, if PBEFS_PIN is set

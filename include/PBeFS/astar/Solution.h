@@ -173,6 +173,8 @@ struct SearchStats {
  std::uint64_t bytes_open = 0;    ///< of them, those of OPEN at its largest
  std::uint64_t sent_bytes = 0;    ///< bytes of the nodes sent, counted by
                                   ///< HDAStar
+ bool prefetch = prefetch_live;   ///< true if the prefetches of the search
+                                  ///< were issued [see prefetch_live]
  std::vector< BoundStats > by_bound;  ///< the iterations of IDAStar and
                                      ///< ParallelIDAStar, in order
 

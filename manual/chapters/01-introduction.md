@@ -711,7 +711,12 @@ cost with which $v$ generated $u$. No hypothesis on the cost of the
 inverse is needed, but the inverse must lead back to the state that
 generated $u$: the concept does not check it, and the searches keep it true
 by storing the operator together with each $g$ they set
-(cf. [Exercise 1.3](#sec-1-9)). Among the domains of the library, the
+(cf. [Exercise 1.3](#sec-1-9)). A domain can be tested for it state by state
+with `inverse_leads_back( d , s )`, which expands each successor $t$ of $s$
+with and without the operator of $t$ and is true if what the operator skips
+is $s$ alone; the test `domains` runs it on all the states of the 8-puzzle,
+and on a line whose operators skip the wrong neighbor, where it fails.
+Among the domains of the library, the
 sliding-tile puzzles have operators (the operator is the cell left by
 the blank, [Figure 1.7](#fig-1-7)), and so do the grids, the pancakes,
 Rubik's cube, Top Spin, the Towers of Hanoi, the permutation puzzles and

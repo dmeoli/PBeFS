@@ -31,6 +31,8 @@
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
 
+#include <algorithm>
+
 #include <atomic>
 
 #include <concepts>
@@ -1469,6 +1471,60 @@ void for_each_child( const D & d , const state_t< D > & s , cost_t< D > h ,
                        std::numeric_limits< Cost >::max();
  for_each_child( d , s , h , op , w , SuccessorBudget< Cost >{ none } ,
                  std::forward< F >( f ) );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if the inverse of the operator of each successor of s leads back
+/// to s, which the skip of the parent assumes [see OperatorDomain]
+/** For each successor t of s, of operator op_t other than no_op, the
+ * successors of t given op_t must be those of t given no_op but for
+ * copies of s, i.e., what is skipped is the parent and nothing else; true
+ * for a Domain that is not an OperatorDomain, which skips nothing. A
+ * test of a Domain, of the cost of two expansions of each successor: the
+ * searches do not call it. */
+
+template< Domain D >
+[[nodiscard]] bool inverse_leads_back( const D & d , const state_t< D > & s )
+{
+ if constexpr( OperatorDomain< D > ) {
+  using S = state_t< D >;
+  using C = cost_t< D >;
+  std::vector< std::pair< S , C > > kids;
+  std::vector< std::uint8_t > ops;
+  d.for_each_successor( s , C( d.heuristic( s ) ) , no_op ,
+                        [ & ]( const S & t , C , C ht , std::uint8_t ot ) {
+   kids.emplace_back( t , ht );
+   ops.push_back( ot );
+   } );
+  for( std::size_t i = 0 ; i < kids.size() ; ++i ) {
+   if( ops[ i ] == no_op )
+    continue;
+   std::vector< S > all , kept;
+   const auto & [ t , ht ] = kids[ i ];
+   d.for_each_successor( t , ht , no_op ,
+                         [ & ]( const S & u , C , C , std::uint8_t ) {
+    all.push_back( u );
+    } );
+   d.for_each_successor( t , ht , ops[ i ] ,
+                         [ & ]( const S & u , C , C , std::uint8_t ) {
+    kept.push_back( u );
+    } );
+   for( const S & u : kept ) {     // kept within all, as a multiset
+    const auto it = std::find( all.begin() , all.end() , u );
+    if( it == all.end() )
+     return( false );
+    all.erase( it );
+    }
+   for( const S & u : all )        // what is skipped is the parent
+    if( ! ( u == s ) )
+     return( false );
+   }
+  }
+ else {
+  static_cast< void >( d );
+  static_cast< void >( s );
+  }
+ return( true );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

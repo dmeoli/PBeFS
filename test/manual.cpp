@@ -105,10 +105,51 @@ void test_weighted_wrapper( const std::string & )
                   "states of the 8-puzzle" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the states 0 ... n of a line, the moves - 1 (operator 0) and + 1
+// (operator 1) of cost 1, the goal n; given the operator of s, the
+// successors skip the parent, or, if wrong, the other neighbor
+
+struct WalkLine {
+
+ using state_type = int;
+ using cost_type = int;
+
+ int n;                                        // the goal
+ bool wrong;                                   // the wrong one skipped
+
+ int initial_state( void ) const { return( 0 ); }
+ bool is_goal( int s ) const { return( s == n ); }
+ int heuristic( int s ) const { return( n - s ); }
+ std::uint64_t hash( int s ) const { return( std::uint64_t( s ) ); }
+
+ template< class F >
+ void for_each_successor( int s , int h , F && f ) const {
+  for_each_successor( s , h , no_op , [ & ]( int t , int c , int ht ,
+                                             std::uint8_t ) {
+   f( t , c , ht );
+   } );
+  }
+
+ template< class F >
+ void for_each_successor( int s , int , std::uint8_t op , F && f ) const {
+  // the move that op, if any, forbids: its inverse, or op itself if wrong
+  const int no = op == no_op ? -1 : ( wrong ? op : 1 - op );
+  if( ( s > 0 ) && ( no != 0 ) )
+   f( s - 1 , 1 , heuristic( s - 1 ) , std::uint8_t( 0 ) );
+  if( ( s < n ) && ( no != 1 ) )
+   f( s + 1 , 1 , heuristic( s + 1 ) , std::uint8_t( 1 ) );
+  }
+
+ };
+
+static_assert( OperatorDomain< WalkLine > );
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // what a breadth-first scan of the states reachable from the initial state
 // of a Domain finds: the states, the edges, the goals, the edges on which
 // h( u ) > c( u , v ) + h( v ), and the successors whose h passed by the
-// expansion differs from heuristic()
+// expansion differs from heuristic(), and the states at which the inverse
+// of the operator of a successor does not lead back [see
+// inverse_leads_back()]
 
 struct DomainScan {
  std::size_t states = 0;
@@ -116,6 +157,7 @@ struct DomainScan {
  std::size_t goals = 0;
  std::size_t inconsistent = 0;
  std::size_t wrong_h = 0;
+ std::size_t bad_inverse = 0;
  };
 
 template< class D >
@@ -140,6 +182,8 @@ static DomainScan scan_domain( const D & d )
   const C hs = d.heuristic( s );
   if( d.is_goal( s ) )
    ++r.goals;
+  if( ! inverse_leads_back( d , s ) )
+   ++r.bad_inverse;
   d.for_each_successor( s , hs , [ & ]( const S & t , C c , C ht ) {
    ++r.edges;
    if( std::abs( double( ht ) - double( d.heuristic( t ) ) ) > 1e-9 )
@@ -165,6 +209,12 @@ void test_domains( void )
  check( ( se.states == 181440 ) && ( 3 * se.edges == 8 * se.states ) &&
         ! se.inconsistent && ! se.wrong_h ,
         "8-puzzle: 9!/2 states, 8/3 moves per state, consistent h" );
+ check( se.bad_inverse == 0 , "8-puzzle: the inverse of each move leads "
+                              "back to the parent" );
+ check( ( scan_domain( WalkLine{ 6 , false } ).bad_inverse == 0 ) &&
+        ( scan_domain( WalkLine{ 6 , true } ).bad_inverse == 7 ) ,
+        "a line whose operators skip the wrong successor found at all "
+        "its 7 states" );
 
  // the sequence score overestimates one move away from the goal
  const SequenceScore< 3 , 3 > sq( EightPuzzle::korf_goal() );

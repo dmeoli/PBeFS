@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- inverse_leads_back( d , s ) tests a Domain for the hypothesis of the skip
+  of the parent, that the inverse of the operator of each successor leads
+  back to s, which the concept OperatorDomain cannot check (section 1.5).
 - BBFeed::pending() marks the feed ready and wakes a search that waits, as
   push() does, so that the search reads the bound at once (section 13.24);
   the 54 bare [[no_unique_address]] of the headers are

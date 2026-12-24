@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- packed_fg() and the key of MQAStar check, with the contracts of ADS,
+  that g and h are not negative and that g + h (the key of the weight in
+  MQAStar) and g fit in their 32 bits: a key that overflowed its half gave
+  a wrong f, with no warning, to MQA* and PA*SE (manual, section 8.6).
 - AStar refuses a negative heuristic at the initial state, and
   ExplicitGraph a negative value of set_heuristic() and
   set_backward_heuristic() (std::invalid_argument); with the contracts of

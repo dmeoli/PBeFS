@@ -51,6 +51,8 @@
 
 #include <vector>
 
+#include "ADS/Contract.h"
+
 #include "PBeFS/astar/Domain.h"
 
 #include "PBeFS/astar/Solution.h"
@@ -323,12 +325,18 @@ template< class Cost >
 /// with integer costs, f = g + h in the high half of a word and the
 /// complement of g in the low one, so that the smaller word has the smaller
 /// f and, on the ties of f, the larger g, as the OPEN of AStar
-/** \pre \f$ 0 \leq g \f$ and \f$ 0 \leq g + h < 2^{32} \f$ */
+/** \pre \f$ 0 \leq g \f$, \f$ 0 \leq h \f$ and \f$ g + h < 2^{32}
+ * \f$, checked with the contracts of ADS */
 
 template< class Cost >
  requires std::is_integral_v< Cost >
-[[nodiscard]] constexpr std::uint64_t packed_fg( Cost g , Cost h ) noexcept
+[[nodiscard]] constexpr std::uint64_t packed_fg( Cost g , Cost h )
+ noexcept( ADS_CONTRACTS == 0 )
 {
+ ADS_PRE( std::cmp_greater_equal( g , 0 ) &&
+          std::cmp_greater_equal( h , 0 ) &&
+          std::cmp_less( std::uint64_t( g ) + std::uint64_t( h ) ,
+                         std::uint64_t( 1 ) << 32 ) );
  return( ( std::uint64_t( g + h ) << 32 ) |
          ( ~std::uint64_t( g ) & 0xFFFFFFFFu ) );
  }

@@ -989,9 +989,12 @@ i.e., $f$ in the high half and the complement of $g$ in the low half ([Figure
 8.9](08-shared-memory.md#fig-8-9)). The comparison of two keys is then one
 comparison of integers, and it gives the order of [Lemma
 3.6](03-data-structures.md#lem-3-6) (by increasing $f$ and, for equal $f$, by
-decreasing $g$), provided that $g, h \ge 0$ and $g + h < 2^{32}$, which the
-integer costs of the domains of the library satisfy by a wide margin. With real
-costs the key is $f = g + h$, and the queues break the ties. Line 12 of
+decreasing $g$), provided that $g, h \ge 0$ and $g + h < 2^{32}$ (with a
+weight, $g$ and the key of the weight below $2^{32}$), which the integer costs
+of the domains of the library satisfy by a wide margin; with the contracts of
+ADS on, `packed_fg()` and the key of MQA$^*$ check it, since a key that
+overflows its half gives a wrong $f$ and the search is no longer optimal. With
+real costs the key is $f = g + h$, and the queues break the ties. Line 12 of
 Algorithm 8.5 reads $f$ from the key by the shift above.
 
 The preference of the deeper node within a layer of equal $f$ matters for a

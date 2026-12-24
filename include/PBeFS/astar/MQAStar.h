@@ -85,7 +85,11 @@
 
 #include <type_traits>
 
+#include <utility>
+
 #include <vector>
+
+#include "ADS/Contract.h"
 
 #include "PBeFS/astar/ConcurrentClosed.h"
 
@@ -237,9 +241,15 @@ class MQAStar {
 
  template< class W >
  static Key key( const W & w , Cost g , Cost h ) {
-  if constexpr( kPacked )
+  if constexpr( kPacked ) {
+   // the key and g must fit in the halves [see packed_fg()]
+   ADS_PRE( std::cmp_greater_equal( g , 0 ) &&
+            std::cmp_greater_equal( w.key( g , h ) , 0 ) &&
+            std::cmp_less( w.key( g , h ) , std::uint64_t( 1 ) << 32 ) &&
+            std::cmp_less( g , std::uint64_t( 1 ) << 32 ) );
    return( ( std::uint64_t( w.key( g , h ) ) << 32 ) |
            ( ~std::uint64_t( g ) & 0xFFFFFFFFu ) );
+   }
   else
    return( w.key( g , h ) );
   }

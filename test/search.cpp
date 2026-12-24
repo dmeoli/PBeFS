@@ -939,6 +939,26 @@ void test_open( void )
   "the buckets with an offset against an ordered set" );
  check_offset_order();
 
+ // the packed key: g and h not negative and g + h below 2^32, checked
+ // with the contracts of ADS
+ check( packed_fg( 3 , 4 ) < packed_fg( 2 , 6 ) , "the packed key by f" );
+ if constexpr( ADS_CONTRACTS >= 1 ) {
+  int refused = 0;
+  const auto refuses = [ & ]( long long g , long long h ) {
+   try {
+    static_cast< void >( packed_fg( g , h ) );
+    }
+   catch( const ADS::contract_violation & ) {
+    ++refused;
+    }
+   };
+  refuses( 1 , -1 );
+  refuses( -1 , 2 );
+  refuses( 1 , ( 1LL << 32 ) - 1 );
+  refuses( 1LL << 33 , 0 );
+  check( refused == 4 , "the packed key refuses what does not fit" );
+  }
+
  // real keys: 0.2 + 0.1 and 0.0 + 0.3 differ in the last bit, which the
  // exact heap follows and the rounded one takes for a tie, won by the
  // larger g

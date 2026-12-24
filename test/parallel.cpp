@@ -497,10 +497,9 @@ void test_pbnf( const std::string & data )
 template< class Executor >
 void test_pase( const std::string & )
 {
- // a key b g + a h of 2^32 + 2, with the weight 3, refused with the
- // contracts instead of being cut to 2 (without them the key wraps and
- // the search does not end, hence it runs only with the contracts)
- if constexpr( ADS_CONTRACTS >= 1 ) {
+ // a key b g + a h of 2^32 + 2, with the weight 3, refused in every
+ // build instead of being cut to 2
+ {
   struct Huge : Grid< 4 > {
    using Grid< 4 >::Grid;
    [[nodiscard]] int heuristic( std::uint32_t ) const noexcept {
@@ -515,7 +514,7 @@ void test_pase( const std::string & )
   try {
    static_cast< void >( PASE< Huge , Executor >( hg , w3 ).solve() );
    }
-  catch( const ADS::contract_violation & ) {
+  catch( const std::overflow_error & ) {
    refused = true;
    }
   check( refused , "PA*SE refuses a key b g + a h above 2^32" );

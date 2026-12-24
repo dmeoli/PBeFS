@@ -2709,9 +2709,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Grid::cell_changed() and Grid::refresh() refuse a cost below the smallest
   of the map when the Grid was built, which made the heuristic overestimate
   in silence (std::invalid_argument; section 6.8).
-- PASE with integer costs checks with the contracts of ADS that the key
-  b g + a h is below 2^32, which was otherwise cut to its low 32 bits when
-  packed (section 8.8).
+- PASE with integer costs throws std::overflow_error, in every build, at
+  the first state whose key b g + a h is not below 2^32, which was
+  otherwise cut to its low 32 bits when packed, so that OPEN and BE lost
+  the order of f' that the safety test scans assume and the search did
+  not end (section 8.8).
 - MOBucketQueue lowers its least f_1 at a push below it (e.g., with an
   inconsistent heuristic), where the difference wrapped around and the ring
   doubled without end (section 17.3).

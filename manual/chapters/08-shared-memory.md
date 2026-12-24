@@ -107,7 +107,7 @@ task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
 $\varepsilon_p \ge 1$ of PA$^*$SE, `eps` (1 by default), which the constructor
 raises to the weight $w$ of the options when smaller
-([`PASE.h:243`][PASE.h:238]), the number `candidates` of the states of OPEN
+([`PASE.h:242`][PASE.h:238]), the number `candidates` of the states of OPEN
 that a selection examines (64, and 0 for all of them), and `prune` (true), with
 which the workers do not expand the states through which no goal can be cheaper
 than the bound allows. The field `expected_nodes` of the options presizes,
@@ -1218,7 +1218,7 @@ count of the moves that remain, for which the triangle inequality holds. OPEN
 is ordered by $f' = g + w h$, with $w \ge 1$ the weight of the options (1 for
 PA$^*$SE), and the inflation $\varepsilon_p$ of the test below is at least $w$
 (the constructor raises it to $w$ when it is
-smaller, [`PASE.h:232-249`][PASE.h:227-244]).
+smaller, [`PASE.h:231-248`][PASE.h:227-244]).
 
 <a id="def-8-20"></a>**Definition 8.20** (Independence and safety). For
 $\varepsilon_p \ge 1$, a state $s$ is *independent* of a state $t$ if
@@ -1318,7 +1318,7 @@ line 19, a closed state is never improved and never reopened, which is sound
 only because of Lemma 8.21 below. We give the selection as the code makes it,
 with the options `candidates` ($K$, 64 by default) and `prune` (true by
 default) and with $z$ the least $g$ of a goal in OPEN ($\infty$ if none), which
-the insertions of lines 18 and 20 keep ([`PASE.h:402-471`][PASE.h:392-461] and
+the insertions of lines 18 and 20 keep ([`PASE.h:403-472`][PASE.h:392-461] and
 `453-476`).
 
 **Algorithm 8.9** (The selection of PA$^*$SE, under $L$).
@@ -1364,11 +1364,14 @@ the tolerance, and the rounding of $g$ along a path, weaken their bounds. With
 integer costs the weight is the fraction $w = a / b$, with $b = 1$ if $w$ is an
 integer and $b = 256$ otherwise ($a$ rounded up, so that the weight is not
 smaller than the one given), and the key is $b g + a h$, exact, packed with $g$
-in one word, which needs $b g + a h < 2^{32}$ (checked with `ADS_CONTRACTS` at
-least 1, since a larger key would otherwise be cut to its low 32 bits).
+in one word, which needs $b g + a h < 2^{32}$: a larger key would be cut to
+its low 32 bits, and OPEN and BE would no longer be ordered by the $f'$ that
+the scans of the safety test assume, so that `solve()` throws
+`std::overflow_error` at the first state whose key does not fit, in every
+build.
 The `Solution` of a goal of cost
 $c$ carries the lower bound $\lceil c / \varepsilon_p \rceil$ ($c /
-\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:232-249`][PASE.h:227-244]
+\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:231-248`][PASE.h:227-244]
 and `287-295`).
 
 ![Figure 8.13. A selection of PA$^*$SE. (a) $w_0$ expands $t$;
@@ -1505,7 +1508,7 @@ were all added at line 18) and no goal was selected; hence none is reachable.
 $\square$
 
 We remark that the proposition relies on two choices of the code
-([`PASE.h:429-446`][PASE.h:419-436] and `456-461`), i.e., the states skipped at
+([`PASE.h:430-447`][PASE.h:419-436] and `456-461`), i.e., the states skipped at
 line 3 do not count among the $K$ states examined, and SAFE does not check the
 pruned states of OPEN. Were they counted, with `prune` and $K > 0$ the first
 $K$ states of OPEN could all be skipped while BE is empty (which is possible
@@ -1587,7 +1590,7 @@ per successor. $\square$
 
 We now turn to the implementation, which we have kept close to the pseudocode.
 OPEN and BE are ordered sets (B-trees of the default data
-structures, [`PASE.h:404-405`][PASE.h:394-395]). The scan of line 6 is bounded
+structures, [`PASE.h:405-406`][PASE.h:394-395]). The scan of line 6 is bounded
 by $K$ states, which bounds the time under $L$ (a state further down would have
 to be checked against a longer and longer prefix of OPEN), and by Proposition
 8.23 the bound costs no progress under its condition. Also, the hashes of the
@@ -2352,11 +2355,11 @@ and whose bounds do not exceed $C^*$.
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PASE.h:18]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L18
-[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L232-L249
-[PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L243
-[PASE.h:392-461]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L402-L471
-[PASE.h:394-395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L404-L405
-[PASE.h:419-436]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L429-L446
+[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L231-L248
+[PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L242
+[PASE.h:392-461]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L403-L472
+[PASE.h:394-395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L405-L406
+[PASE.h:419-436]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L430-L447
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
 [PWAStar.h:220-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L220-L371

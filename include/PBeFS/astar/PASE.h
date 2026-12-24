@@ -88,8 +88,9 @@
  * \f$ w \f$ is an integer and 256 otherwise (\f$ a \f$ rounded up, so that
  * the weight is not smaller than the one given), and the key of a state is
  * \f$ b g + a h \f$, exact, packed with \f$ g \f$ in one word [see
- * packed_fg]; then \f$ b g + a h < 2^{32} \f$ is required, which is
- * checked with ADS_CONTRACTS at least 1 (ADS::contract_violation).
+ * packed_fg]; then \f$ b g + a h < 2^{32} \f$ is required, and solve()
+ * throws std::overflow_error at the first state whose key does not fit, in
+ * every build.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -136,8 +137,6 @@
 #include <utility>
 
 #include <vector>
-
-#include "ADS/Contract.h"
 
 #include "ADS/Portable.h"
 
@@ -381,7 +380,9 @@ class PASE {
     // b g + a h must fit in the 32 bits of the key, or its difference
     // with g would be cut to a smaller one [see packed_fg()]
     const std::uint64_t f = a.fw( x );
-    ADS_PRE( f < ( std::uint64_t( 1 ) << 32 ) );
+    if( f >= ( std::uint64_t( 1 ) << 32 ) )
+     throw( std::overflow_error( "PASE::solve: the key b g + a h of a "
+                                 "state is not below 2^32" ) );
     fg = packed_fg( x->g , Cost( f - std::uint64_t( x->g ) ) );
     }
    else

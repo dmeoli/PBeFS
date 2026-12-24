@@ -71,6 +71,10 @@
 
 #include "PBeFS/core/Params.h"
 
+// the executor on oneTBB, declared so that ConcurrentExecutor refuses it
+// without the headers of oneTBB
+namespace ADS { class TBBExecutor; }
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -227,13 +231,31 @@ struct params< ParallelParams > {
  };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// an Executor whose run( p , f ) runs the p calls at the same time
+/** The workers of a parallel search wait for each other (for the nodes
+ * that another worker sends, at a barrier, for the termination), so the
+ * p calls of run( p , f ) must all be running at once, or a worker waits
+ * for one that never starts. ADS::TBBExecutor does not promise it: its
+ * run() is a parallel loop over the p calls in an arena, which may have
+ * fewer threads than p (e.g., when built for more workers than the cores,
+ * or with other arenas or a limit on the threads of the process), and it
+ * is refused. ADS::ThreadPool, ADS::OpenMPExecutor and
+ * ADS::FastFlowExecutor start a thread for each call. The check comes
+ * first, so that an ADS::TBBExecutor only declared is refused too. */
+
+template< class Executor >
+concept ConcurrentExecutor =
+ ( ! std::is_same_v< std::remove_cv_t< Executor > , ADS::TBBExecutor > ) &&
+ ADS::WorkerExecutor< Executor >;
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers f( 0 ) , ... , f( p - 1 ) at once on an Executor
 /** Calls f( i ) for i = 0 , ... , p - 1 by the run() of *ex, or, if ex is
  * nullptr, of an Executor of p threads built for the purpose, each call on
  * a thread of its own after pin_worker( i ) but on the thread of the caller,
  * which stays where it is, and returns when all the calls have returned. */
 
-template< ADS::WorkerExecutor Executor , class F >
+template< ConcurrentExecutor Executor , class F >
 void run_workers( Executor * ex , unsigned p , F && f )
 {
  const auto body = [ & f ]( std::size_t i ) {
@@ -259,7 +281,7 @@ void run_workers( Executor * ex , unsigned p , F && f )
  * The searches whose workers wait for each other must give a stop() that
  * wakes them, or a worker that throws leaves the others waiting. */
 
-template< ADS::WorkerExecutor Executor , class F , class Stop >
+template< ConcurrentExecutor Executor , class F , class Stop >
 void run_workers( Executor * ex , unsigned p , F && f , Stop && stop )
 {
  std::exception_ptr error;
@@ -361,7 +383,7 @@ concept InterleavesTurns = Executor::interleaves;
  * calls turn( i ) until it returns false, on a thread of its own [see
  * run_workers()]. */
 
-template< ADS::WorkerExecutor Executor , class T >
+template< ConcurrentExecutor Executor , class T >
 void run_turns( Executor * ex , unsigned p , T && turn )
 {
  if constexpr( InterleavesTurns< Executor > ) {
@@ -388,7 +410,7 @@ void run_turns( Executor * ex , unsigned p , T && turn )
 /// run_workers( ex , p , f , stop )]; on an InterleavedExecutor the
 /// exception leaves at once, since no other worker runs
 
-template< ADS::WorkerExecutor Executor , class T , class Stop >
+template< ConcurrentExecutor Executor , class T , class Stop >
 void run_turns( Executor * ex , unsigned p , T && turn , Stop && stop )
 {
  if constexpr( InterleavesTurns< Executor > )

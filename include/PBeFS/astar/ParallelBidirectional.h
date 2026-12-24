@@ -106,7 +106,7 @@ enum class ParallelBiKind {
  * index (0 forward, 1 backward), and a solution at each fall of U. */
 
 template< BidirectionalDomain D , ParallelBiKind K ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class ParallelBidirectional {
 
@@ -165,7 +165,8 @@ class ParallelBidirectional {
                     Worker( sh , backward_side , clock ) };
   sh.start( w );
   if( sh.U.load() > Cost( 0 ) )
-   run_workers( f_ex , 2 , [ & ]( unsigned i ) { w[ i ].run(); } );
+   run_workers( f_ex , 2 , [ & ]( unsigned i ) { w[ i ].run(); } ,
+                [ & ] { sh.stop.store( true ); } );  // ends the other
   SolutionT sol;
   SearchStats & st = sol.stats;
   for( const Worker & x : w ) {

@@ -210,7 +210,7 @@ struct PASEOptions : public ParallelOptions {
  * a push, and the goal that ends the search its solution, which is not an
  * expansion; the root is inserted by the worker 0. */
 
-template< PairwiseDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< PairwiseDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class PASE {
 

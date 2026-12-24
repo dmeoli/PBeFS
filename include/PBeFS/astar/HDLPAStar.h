@@ -127,9 +127,13 @@
 
 #include <cstdint>
 
+#include <exception>
+
 #include <functional>
 
 #include <memory>
+
+#include <mutex>
 
 #include <optional>
 
@@ -140,6 +144,8 @@
 #include <type_traits>
 
 #include <unordered_map>
+
+#include <utility>
 
 #include <vector>
 
@@ -291,10 +297,14 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * Observer is called at the events of each solve() as by LPAStar [see
  * SearchObserver.h], with the index of the worker, and at the messages to
  * another worker; the right-hand sides set are those of the rescans and of
- * the messages that lower them. */
+ * the messages that lower them. A callback that throws in a worker ends
+ * the episode at the next barrier, or at once in the inline start, and
+ * solve() throws the first exception again once all the workers have
+ * returned; the repair being cut halfway, the search is then to be built
+ * again. */
 
 template< PredecessorDomain D , class Dist = StateHashDistribution< D > ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           template< class , class > class Queue = LPADefaultQueue ,
           class Observer = NullObserver >
 class HDLPAStar {
@@ -394,13 +404,24 @@ class HDLPAStar {
    f_run->on_start( f_p );
    }
   f_stage = Stage::events;
+  f_error = nullptr;
+  f_failed.store( false , std::memory_order_relaxed );
   if( f_options.inline_work > 0 ) {
-   f_next = start_inline();
+   // on this thread, under the guard of the workers: an exception of a
+   // callback is kept and the episode ends here
+   v_w[ 0 ]->guarded( [ & ] { f_next = start_inline(); } );
+   if( f_error ) {
+    f_inline = false;
+    for( auto & w : v_w )
+     w->f_phase = 0;
+    f_failed.store( false , std::memory_order_relaxed );
+    f_next = Stage::done;
+    }
    f_stage = f_next == Stage::done ? Stage::done : Stage::handover;
    }
   if( f_stage == Stage::done ) {                // ended in the inline start
    f_B_end = f_B.load( std::memory_order_relaxed );
-   if( f_options.audit )
+   if( f_options.audit && ! f_error )
     audit( false );
    }
   else {
@@ -413,6 +434,8 @@ class HDLPAStar {
    f_run->on_finish();
    f_run = nullptr;
    }
+  if( f_error )
+   std::rethrow_exception( std::exchange( f_error , nullptr ) );
   if( ! f_audit_error.empty() )
    throw( std::logic_error( "HDLPAStar::solve: " + f_audit_error ) );
 
@@ -721,32 +744,41 @@ class HDLPAStar {
      ++f_st.beyond;
    }
 
-  // the episode, in the stages that the barriers choose
+  // the episode, in the stages that the barriers choose; an exception of
+  // a stage is kept, stops the mailbox, so that the others end their
+  // stage, and makes the next barrier end the episode, so that no worker
+  // is left at a barrier
   void episode( void ) {
    if( f_a.f_stage == Stage::events )
-    apply_events();
+    guarded( [ & ] { apply_events(); } );
    for( ; ; ) {
     f_a.f_sync->arrive_and_wait();
     switch( f_a.f_stage ) {
      case( Stage::restart ):
-      f_phase = 2;
-      if( f_id == f_a.f_s0_owner )
-       seed();
-      run_phase( 2 , false );
+      guarded( [ & ] {
+       f_phase = 2;
+       if( f_id == f_a.f_s0_owner )
+        seed();
+       run_phase( 2 , false );
+       } );
       break;
      case( Stage::rest ):
-      f_phase = 2;
-      run_phase( 2 , false );
+      guarded( [ & ] {
+       f_phase = 2;
+       run_phase( 2 , false );
+       } );
       break;
      case( Stage::phase1 ):
-      run_phase( 1 , true );
+      guarded( [ & ] { run_phase( 1 , true ); } );
       break;
      case( Stage::phase2 ):
-      f_phase = 2;
-      for( LNode * n : v_frozen )
-       requeue( n );
-      v_frozen.clear();
-      run_phase( 2 , true );
+      guarded( [ & ] {
+       f_phase = 2;
+       for( LNode * n : v_frozen )
+        requeue( n );
+       v_frozen.clear();
+       run_phase( 2 , true );
+       } );
       break;
      default:
       return;
@@ -760,6 +792,23 @@ class HDLPAStar {
                      distribution_key< D >( f_dist , f_a.f_s0 ) );
    s->rhs = Cost( 0 );
    requeue( s );
+   }
+
+  // runs the stage f, keeping its exception, if it is the first one
+  template< class F >
+  void guarded( F && f ) {
+   try {
+    f();
+    }
+   catch( ... ) {
+    {
+     const std::lock_guard< std::mutex > guard( f_a.f_error_m );
+     if( ! f_a.f_error )
+      f_a.f_error = std::current_exception();
+     }
+    f_a.f_failed.store( true , std::memory_order_relaxed );
+    f_a.f_mail->stop();
+    }
    }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1469,7 +1518,8 @@ class HDLPAStar {
    default:
     next = Stage::done;
    }
-  if( ! f_audit_error.empty() )
+  if( ( ! f_audit_error.empty() ) ||
+      f_failed.exchange( false , std::memory_order_relaxed ) )
    next = Stage::done;
   if( f_mail->stopped() )
    static_cast< void >( f_mail->leftovers( []( Msg && ) {} ) );
@@ -1893,6 +1943,9 @@ class HDLPAStar {
  std::uint64_t v_heads[ c_buckets ] = {};     ///< heads by bucket
  bool v_seen[ c_buckets ] = {};               ///< buckets fitted
  std::string f_audit_error;                   ///< the first failure
+ std::exception_ptr f_error;                  ///< of a worker, the first
+ std::mutex f_error_m;                        ///< guards f_error
+ std::atomic< bool > f_failed{ false };       ///< a worker has thrown
 
  };  // end( class( HDLPAStar ) )
 
@@ -1910,7 +1963,7 @@ class HDLPAStar {
  * well. */
 
 template< class D , class Dist = StateHashDistribution< D > ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           template< class , class > class Queue = LPADefaultQueue ,
           class Observer = NullObserver >
  requires PredecessorDomain< D > && PairwiseDomain< D >

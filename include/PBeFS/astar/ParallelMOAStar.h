@@ -194,7 +194,7 @@ template< std::size_t K >
 
 template< MultiObjectiveDomain D ,
           template< class , std::size_t > class F = AutoFrontier ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           template< class , class > class Q = MOHeap >
 class MOAStarPar {
 
@@ -253,7 +253,9 @@ class MOAStarPar {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned j = 0 ; j < p ; ++j )
    w[ j ] = std::make_unique< Worker >( *this , sh , orders[ j ] , clock );
-  run_workers( f_ex , p , [ & ]( unsigned j ) { w[ j ]->run(); } );
+  // the first exception of a worker ends the others and is thrown again
+  run_workers( f_ex , p , [ & ]( unsigned j ) { w[ j ]->run(); } ,
+               [ & ] { sh.done.store( true ); } );
 
   SolutionT sol;
   MOSearchStats & st = sol.stats;
@@ -588,7 +590,7 @@ class MOAStarPar {
  * only after all the workers have finished. */
 
 template< MultiObjectiveDomain D ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ConcurrentExecutor Executor = ADS::ThreadPool >
 class HDMOAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -642,7 +644,9 @@ class HDMOAStar {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
-  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
+  // the first exception of a worker ends the others and is thrown again
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+               [ & ] { sh.mail.stop(); } );
 
   SolutionT sol;
   MOSearchStats & st = sol.stats;

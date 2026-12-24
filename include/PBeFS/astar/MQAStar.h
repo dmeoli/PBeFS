@@ -140,7 +140,7 @@ namespace PBeFS_di_unipi_it
  *      on Principles and Practice of Parallel Programming (PPoPP),
  *      353-367, 2022, doi:10.1145/3503221.3508432 */
 
-template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< Domain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 class MQAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/

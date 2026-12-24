@@ -182,7 +182,7 @@ struct PEMOptions {
  * constructor is the number of workers. */
 
 template< DiskDomain D , PEMKind K ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ConcurrentExecutor Executor = ADS::ThreadPool >
  requires( ( K == PEMKind::astar ) || BidirectionalDomain< D > )
 class PEMSearch {
 

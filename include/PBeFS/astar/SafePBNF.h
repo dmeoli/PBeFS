@@ -271,7 +271,7 @@ struct params< PBNFOptions > {
  * drops while it orders the free list, and the rebuilding of the OPEN
  * lists between the iterations of ARPBNF, are not reported. */
 
-template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< NBlockDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > ,
           class Observer = NullObserver >
 class SafePBNF {

@@ -240,7 +240,7 @@ struct EPASEOptions : public ParallelOptions {
  * how many workers have run. The constructor raises \f$ \varepsilon \f$ to
  * \f$ w \f$; the anytime search sets it to the weight of each iteration. */
 
-template< PairwiseDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< PairwiseDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
  requires EdgeDomain< D >
 class EPASE {
 

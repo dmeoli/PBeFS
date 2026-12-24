@@ -65,7 +65,7 @@ namespace PBeFS_di_unipi_it
  * of all the workers summed, expanded_by and stored_by holding those of
  * each; the node_limit and the time_limit hold for each worker. */
 
-template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< Domain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = std::conditional_t<
            std::is_integral_v< cost_t< D > > ,
            BucketOpenList< Node< state_t< D > , cost_t< D > > > ,

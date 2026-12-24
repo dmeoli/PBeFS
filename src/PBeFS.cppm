@@ -1120,6 +1120,7 @@ using PBeFS_di_unipi_it::observer_ref;
 using PBeFS_di_unipi_it::observes;
 
 // core/SearchUtils.h
+using PBeFS_di_unipi_it::ConcurrentExecutor;
 using PBeFS_di_unipi_it::InterleavedExecutor;
 using PBeFS_di_unipi_it::InterleavesTurns;
 using PBeFS_di_unipi_it::OutboxHold;

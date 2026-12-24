@@ -314,7 +314,7 @@ template< class M , class L = domain_searches >
 /// on a search that does not take m (e.g., SafePBNF on a Domain with no
 /// abstraction) and on parameters that read_params() refuses.
 
-template< class M , ADS::WorkerExecutor X = ADS::ThreadPool ,
+template< class M , ConcurrentExecutor X = ADS::ThreadPool ,
           class Observer = NullObserver , class L = domain_searches ,
           class K >
 decltype( auto ) search_by_name( const M & m , std::string_view name ,
@@ -365,7 +365,7 @@ decltype( auto ) search_by_name( const M & m , std::string_view name ,
 /// of the list L for a Domain [see search_by_name()]: a Solution for a
 /// Domain, a BBSolution for a problem
 
-template< class M , ADS::WorkerExecutor X = ADS::ThreadPool ,
+template< class M , ConcurrentExecutor X = ADS::ThreadPool ,
           class L = domain_searches >
 [[nodiscard]] auto run_by_name( const M & m , std::string_view name ,
                                 const ParamSource & params = {} )

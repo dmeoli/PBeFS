@@ -1601,7 +1601,7 @@ node processed, no atomic operation is needed). With the option `pending_batch`
 $k$ of `ParallelParams` (since the next release, 1 by default) a worker keeps
 back up to $k$ decrements of $m$, i.e., its net decrease since its last change
 of $m$, and applies them before it reads $m$ at line 10 (the class
-`PendingShare`, [`SearchUtils.h:162`][SearchUtils.h:162]); an increase is
+`PendingShare`, [`SearchUtils.h:166`][SearchUtils.h:162]); an increase is
 applied at once, net of what the worker keeps back, before the pushes of line
 16. Then $m$ is the true count plus the decrements kept back, never less, and
 the proof of Proposition 13.16 holds unchanged, while a node with one child or
@@ -1615,7 +1615,7 @@ time.
 ### The master-worker farm
 
 The farm (`FarmBranchAndBound`,
-[`FarmBranchAndBound.h:107`][FarmBranchAndBound.h:107]) is the master-worker
+[`FarmBranchAndBound.h:110`][FarmBranchAndBound.h:107]) is the master-worker
 form of the shared queue, which we have written as a farm with feedback (the
 pattern of FastFlow [[12]](Z-bibliography.md#ref-12)) on the executor of the
 search; the tests run it on the three executors, i.e., the threads of C++,
@@ -1623,7 +1623,10 @@ OpenMP and FastFlow. Its master holds Q, extracts the nodes by the selection
 and sends them in tasks of `batch` nodes to the free workers. A worker
 evaluates and branches each node of its task (going on with the child of a dive
 in the same task), and sends the task back with the children that survive the
-pruning, which the master pushes in Q.
+pruning, which the master pushes in Q. Since the master and the workers wait
+for each other's tasks, the farm, as every parallel scheme, refuses at compile
+time the executor on oneTBB, which may run fewer of them at once than asked
+([§1.6](01-introduction.md#sec-1-6)).
 
 **Algorithm 13.9** (The master-worker farm).
 
@@ -5750,7 +5753,7 @@ its frame) and the code that calls it.
 | ordered | each task made by the worker 0 | child | [`SkeletonBranchAndBound.h:923`][SkeletonBranchAndBound.h:920] |
 | stack stealing, budget | each frame of depth less than `share_depth`, before its children are built | parent | [`SkeletonBranchAndBound.h:656`][SkeletonBranchAndBound.h:653] |
 | SelfSplit | each open node of the sampling that goes to a worker other than 0 | node | [`SelfSplitBranchAndBound.h:338`][SelfSplitBranchAndBound.h:330] |
-| farm | each child that a worker returns to the master, but the dive | child | [`FarmBranchAndBound.h:380`][FarmBranchAndBound.h:361] |
+| farm | each child that a worker returns to the master, but the dive | child | [`FarmBranchAndBound.h:383`][FarmBranchAndBound.h:361] |
 | deterministic, with `share_deterministic` | each node of a round that goes to a worker other than its producer, before the round | node | [`DeterministicBranchAndBound.h:345`][DeterministicBranchAndBound.h:341] |
 | sequential, deterministic, intervals, MPI, MPI hubs | never | | |
 
@@ -5996,8 +5999,8 @@ do not compare with it here.
 [DeterministicBranchAndBound.h:341]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/DeterministicBranchAndBound.h#L345
 [Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
 [FarmBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h
-[FarmBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L107
-[FarmBranchAndBound.h:361]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L380
+[FarmBranchAndBound.h:107]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L110
+[FarmBranchAndBound.h:361]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/FarmBranchAndBound.h#L383
 [Flowshop.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/Flowshop.h
 [incbnb.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/incbnb.cpp
 [IncrementalBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/IncrementalBranchAndBound.h
@@ -6034,7 +6037,7 @@ do not compare with it here.
 [RacingBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h
 [RacingBranchAndBound.h:199-201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RacingBranchAndBound.h#L213-L215
 [RandomTree.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/RandomTree.h
-[SearchUtils.h:162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L162
+[SearchUtils.h:162]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L166
 [SelfSplitBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h
 [SelfSplitBranchAndBound.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L138
 [SelfSplitBranchAndBound.h:330]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/SelfSplitBranchAndBound.h#L338

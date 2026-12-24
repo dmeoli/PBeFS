@@ -101,9 +101,12 @@ namespace PBeFS_di_unipi_it
  * The farm runs threads + 1 threads, those of an Executor of ADS [see
  * ADS::feedbackFarm()]: with PBEFS_PIN the master takes the first CPU of the
  * affinity mask and the worker \f$ i \f$ the CPU \f$ i + 1 \f$ of it,
- * counting from 0 [see pin_worker()], but for the thread of the caller. */
+ * counting from 0 [see pin_worker()], but for the thread of the caller.
+ * Since the master and the workers wait for each other, they must all run
+ * at once, and ADS::TBBExecutor, which does not promise it, is refused at
+ * compile time [see ConcurrentExecutor]. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool >
 class FarmBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/

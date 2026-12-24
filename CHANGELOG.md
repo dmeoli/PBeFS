@@ -2693,6 +2693,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Every parallel scheme takes its executor by the new concept
+  ConcurrentExecutor, which refuses ADS::TBBExecutor at compile time: its
+  run( p , f ) is a parallel loop over the p calls in an arena that may
+  have fewer threads, so that the workers that wait for each other (the
+  farms of FarmAStar and FarmBranchAndBound, the mailboxes, the barriers)
+  could wait for one that never started (section 1.6).
+- A callback of the Domain, of the problem or of the observer that throws
+  in a worker makes solve() throw it again once every worker has returned
+  in every parallel search: TDS, HDGBFS, the parallel GBFS, MPLP, PSDD,
+  ParallelBidirectional and the parallel multi-objective searches left the
+  other workers waiting, and HD-LPA* left them at a barrier, which now ends
+  the episode; TDS and HDGBFS hash the states they receive after the poll
+  of the mailbox instead of inside its handler (section 1.6).
 - Grid::cell_changed() and Grid::refresh() refuse a cost below the smallest
   of the map when the Grid was built, which made the heuristic overestimate
   in silence (std::invalid_argument; section 6.8).

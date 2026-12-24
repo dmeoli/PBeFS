@@ -141,7 +141,7 @@ namespace PBeFS_di_unipi_it
  * the incumbents of the slots [see SearchObserver.h], with the index of the
  * worker that evaluates the slot; the queue is not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class DeterministicBranchAndBound {
 

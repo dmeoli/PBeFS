@@ -133,7 +133,7 @@ concept RadixBranchAndBound = BranchAndBound< P > &&
  * taken. The selection of the options is not used. */
 
 template< RadixBranchAndBound P ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ConcurrentExecutor Executor = ADS::ThreadPool >
 class IntervalBranchAndBound {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/

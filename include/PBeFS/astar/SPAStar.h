@@ -126,7 +126,7 @@ namespace PBeFS_di_unipi_it
  * events of the search [see SearchObserver.h], those of OPEN under its
  * lock, the root being pushed by the worker 0. */
 
-template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< Domain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = std::conditional_t<
            std::is_integral_v< cost_t< D > > ,
            BucketOpenList< Node< state_t< D > , cost_t< D > > > ,

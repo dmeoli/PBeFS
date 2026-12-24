@@ -140,7 +140,7 @@ concept MultiQueueValue = std::numeric_limits< V >::is_specialized &&
  * the incumbents [see SearchObserver.h], with the index of the worker; the
  * queues are not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
  requires MultiQueueValue< bb_value_t< P > >
 class MultiQueueBranchAndBound {

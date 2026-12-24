@@ -1293,6 +1293,16 @@ std::string throw_name( const Throw & t )
 template< class Executor >
 void test_bb_throw( const std::string & )
 {
+ // the schemes whose workers wait for each other refuse an executor that
+ // may run fewer of them at once than asked [see ConcurrentExecutor]
+ static_assert( ConcurrentExecutor< Executor > );
+ static_assert( ! ConcurrentExecutor< ADS::TBBExecutor > );
+ static_assert( ! requires {
+  typename FarmBranchAndBound< Knapsack , ADS::TBBExecutor >; } );
+ static_assert( ! requires {
+  typename StealingBranchAndBound< Knapsack , ADS::TBBExecutor >; } );
+ static_assert( ! requires {
+  typename SharedBranchAndBound< Knapsack , ADS::TBBExecutor >; } );
  const std::string ex = ex_name< Executor >();
  const Knapsack kp = small_knapsacks().at( 2 );
  const Flowshop f = Flowshop::random( 7 , 4 , 3 );

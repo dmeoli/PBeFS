@@ -259,7 +259,7 @@ struct params< HDAOptions > {
 /// ADS::LockedChannels]
 
 //! [more-parallel-schemes-sig-locked-channels]
-template< ADS::WorkerExecutor Executor >
+template< ConcurrentExecutor Executor >
 struct LockedChannelsOf {
  /// the family for the messages Msg
  template< class Msg >
@@ -388,7 +388,7 @@ namespace detail {
  * with a message for each node sent. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = search_open_t< D > ,
           class ChannelsOf = ADS::ChannelsOf< Executor > ,
           ClosedSlots S = ClosedSlots::index ,

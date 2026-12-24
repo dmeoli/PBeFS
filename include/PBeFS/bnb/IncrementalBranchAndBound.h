@@ -188,7 +188,7 @@ struct BBRestartPolicy {
  * SearchObserver.h and parallel_branch_and_bound()]: those of a search
  * after a repair start from the subtrees that it reopens. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver ,
           ADS::ReoptPolicy Policy = ADS::EffectsPolicy< BBRestartPolicy > >
 class IncrementalBranchAndBound {

@@ -183,7 +183,7 @@ struct PSDDOptions : public ParallelOptions {
  * nodes have f not above the bound given to solve(). */
 
 template< bool BestFirst , NBlockDomain D ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+          ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > >
 class LayeredNBlockSearch {
 
@@ -294,7 +294,12 @@ class LayeredNBlockSearch {
      }
     g.free.push_back( b );
 
-    run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
+    // the first exception of a worker ends the others, thrown again
+    run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } , [ & ] {
+     const std::lock_guard< Lock > guard( g.lock );
+     g.done = true;
+     g.wake.notify_all();
+     } );
 
     if( g.limit_hit.load() )
      sol.status = g.limit_status.load();
@@ -658,13 +663,13 @@ class LayeredNBlockSearch {
 /*--------------------------------------------------------------------------*/
 /// Parallel Structured Duplicate Detection, by breadth-first layers
 
-template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< NBlockDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > >
 using PSDD = LayeredNBlockSearch< false , D , Executor , Open >;
 
 /// Best-First Parallel Structured Duplicate Detection
 
-template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< NBlockDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > >
 using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
 
@@ -682,7 +687,7 @@ using BFPSDD = LayeredNBlockSearch< true , D , Executor , Open >;
  * f between the two. The counters of the Solution are summed over the
  * iterations, but stored, the largest number of nodes of an iteration. */
 
-template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< NBlockDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > >
 class IDPSDD {
 
@@ -786,7 +791,7 @@ class IDPSDD {
  * and the counters of the Solution are those of the two searches summed,
  * but stored, the largest. */
 
-template< NBlockDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< NBlockDomain D , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Open = nblock_open_t< D > >
 class DynamicBoundedPSDD {
 

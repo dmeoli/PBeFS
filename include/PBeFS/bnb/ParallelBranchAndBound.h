@@ -299,7 +299,7 @@ using bb_lock_free = lock_free_value< V >;
 /// throws std::invalid_argument, naming who, if the Executor ex is given
 /// and has fewer threads than the p workers that a search runs on it at
 /// once (with no Executor, the search builds one of p threads)
-template< ADS::WorkerExecutor Executor >
+template< ConcurrentExecutor Executor >
 void bb_check_executor( const Executor * ex , std::size_t p ,
                         const char * who ) {
  if( ex && ( ex->concurrency() < p ) )
@@ -665,7 +665,7 @@ class BBBoundBoard {
  * next one from the cursor, outside of the lock, and the dive is not
  * used. The option is ignored with the selection by locality. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class SharedBranchAndBound {
 
@@ -1206,7 +1206,7 @@ class SharedBranchAndBound {
  * node sent; the nodes dropped at once from a queue are not reported as
  * pruned. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class DistributedBranchAndBound {
 

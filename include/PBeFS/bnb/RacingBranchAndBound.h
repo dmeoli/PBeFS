@@ -108,7 +108,7 @@ namespace PBeFS_di_unipi_it
  * first racer that had one, the incumbent of all the racers and the bound
  * of that racer, which is not proven. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Search >
 [[nodiscard]] BBSolution< typename P::node_type , bb_value_t< P > >
  racing_branch_and_bound( const P & problem ,

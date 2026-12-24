@@ -141,7 +141,7 @@ namespace PBeFS_di_unipi_it
  * changes which queue is tried, never what a steal takes nor the test of
  * the end. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class StealingBranchAndBound {
 

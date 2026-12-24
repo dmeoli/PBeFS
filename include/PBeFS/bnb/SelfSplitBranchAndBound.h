@@ -133,7 +133,7 @@ namespace PBeFS_di_unipi_it
  * those of the search of each worker on its part, with its index [see
  * SearchObserver.h and NestedObserver]. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class SelfSplitBranchAndBound {
 

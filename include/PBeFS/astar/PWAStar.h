@@ -96,7 +96,7 @@ struct PWAStarOptions : public ParallelOptions {
  * once all are in. The statistics count in evaluated the edges evaluated,
  * and in expanded_by the edges evaluated by each worker. */
 
-template< EdgeDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< EdgeDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 class PWAStar {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/

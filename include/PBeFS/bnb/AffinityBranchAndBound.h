@@ -184,7 +184,7 @@ struct bb_affinity_mq< true , V , E > {
  * BasicParallelBBOptions::locked_pool, a feed or on_bound asks for the
  * pool under one lock [see the pseudocode above]. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class AffinityBranchAndBound {
 

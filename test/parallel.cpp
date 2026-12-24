@@ -619,9 +619,12 @@ void test_pase( const std::string & )
  }
 
 /*--------------------------------------------------------------------------*/
-// the Domain D whose k-th expansion, counted over all the workers, throws
-// std::domain_error; if D is an EdgeDomain, also its k-th evaluation of an
-// edge
+// the Domain D whose k-th call of the callback where, counted over all
+// the workers, throws std::domain_error: an expansion (and, if D is an
+// EdgeDomain, an evaluation of an edge), a heuristic, which then gives the
+// h of each successor, or a goal test
+
+enum class ThrowIn { successors , heuristic , goal };
 
 template< class D >
 class ThrowingDomain {
@@ -632,25 +635,38 @@ class ThrowingDomain {
  using cost_type = cost_t< D >;
 
  ThrowingDomain( const D & d , std::atomic< std::uint64_t > & calls ,
-                 std::uint64_t k ) : f_d( d ) , f_calls( calls ) , f_k( k ) {}
+                 std::uint64_t k , ThrowIn where = ThrowIn::successors )
+  : f_d( d ) , f_calls( calls ) , f_k( k ) , f_where( where ) {}
 
  [[nodiscard]] state_type initial_state( void ) const {
   return( f_d.initial_state() );
   }
  [[nodiscard]] bool is_goal( const state_type & s ) const {
+  if( f_where == ThrowIn::goal )
+   tick();
   return( f_d.is_goal( s ) );
   }
  [[nodiscard]] std::uint64_t hash( const state_type & s ) const {
   return( f_d.hash( s ) );
   }
  [[nodiscard]] cost_type heuristic( const state_type & s ) const {
+  if( f_where == ThrowIn::heuristic )
+   tick();
   return( f_d.heuristic( s ) );
   }
  template< class F >
  void for_each_successor( const state_type & s , cost_type h , F && f ) const
  {
-  tick();
-  f_d.for_each_successor( s , h , std::forward< F >( f ) );
+  if( f_where == ThrowIn::successors )
+   tick();
+  if( f_where != ThrowIn::heuristic ) {
+   f_d.for_each_successor( s , h , std::forward< F >( f ) );
+   return;
+   }
+  f_d.for_each_successor( s , h , [ & ]( const state_type & t , cost_type c ,
+                                         cost_type ) {
+   f( t , c , heuristic( t ) );
+   } );
   }
  template< class F >
  void for_each_action( const state_type & s , F && f ) const
@@ -660,7 +676,8 @@ class ThrowingDomain {
  template< class F >
  void evaluate_edge( const state_type & s , cost_type h , std::size_t a ,
                      F && f ) const requires EdgeDomain< D > {
-  tick();
+  if( f_where == ThrowIn::successors )
+   tick();
   f_d.evaluate_edge( s , h , a , std::forward< F >( f ) );
   }
  [[nodiscard]] std::size_t num_nblocks( void ) const {
@@ -682,32 +699,70 @@ class ThrowingDomain {
 
  void tick( void ) const {
   if( ++f_calls == f_k )
-   throw( std::domain_error( "ThrowingDomain::for_each_successor: call " +
+   throw( std::domain_error( "ThrowingDomain: call " +
                              std::to_string( f_k ) ) );
   }
 
  const D & f_d;
  std::atomic< std::uint64_t > & f_calls;
  std::uint64_t f_k;
+ ThrowIn f_where;
+
+ };
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// an observer whose k-th expansion, counted over all the workers, throws
+// std::domain_error
+
+struct ThrowingObserver : NullObserver {
+
+ std::atomic< std::uint64_t > * calls = nullptr;
+ std::uint64_t k = 0;
+
+ template< class S , class C >
+ void on_expand( unsigned , const S & , C , C , C ) {
+  if( ++*calls == k )
+   throw( std::domain_error( "ThrowingObserver::on_expand" ) );
+  }
+
+ template< class S , class C >
+ void on_expand( unsigned w , const S & s , C g , C h , C f , const S * ) {
+  on_expand( w , s , g , h , f );
+  }
 
  };
 
 /*--------------------------------------------------------------------------*/
-// an expansion that throws in a worker of the parallel searches of a
-// Domain: the search ends, the other workers too, and solve() throws the
-// exception again
+// an expansion, a heuristic or a goal test that throws in a worker of the
+// parallel searches of a Domain, or an observer that throws: the search
+// ends, the other workers too, and solve() throws the exception again
 
 template< class Executor >
 void test_astar_throw( const std::string & )
 {
+ // the searches whose workers wait for each other refuse an executor that
+ // may run fewer of them at once than asked [see ConcurrentExecutor]
+ static_assert( ! requires {
+  typename FarmAStar< Grid< 8 > , ADS::TBBExecutor >; } );
+ static_assert( ! requires {
+  typename HDAStar< Grid< 8 > , StateHashDistribution< Grid< 8 > > ,
+                    ADS::TBBExecutor >; } );
+ static_assert( ! requires {
+  typename SPAStar< Grid< 8 > , ADS::TBBExecutor >; } );
  const auto m = GridMap::random( 100 , 60 , 0.25 , 3 );
  const Grid< 8 > g( m , 0 , 59 , 99 , 59 );
  using T = ThrowingDomain< Grid< 8 > >;
+ for( const ThrowIn where : { ThrowIn::successors , ThrowIn::heuristic ,
+                              ThrowIn::goal } )
  for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 40 ) } )
   for( const unsigned p : { 2u , 4u } ) {
    std::atomic< std::uint64_t > calls{ 0 };
-   const T d( g , calls , k );
-   const std::string tag = ", expansion " + std::to_string( k ) + ", p " +
+   const T d( g , calls , k , where );
+   const std::string tag = std::string( where == ThrowIn::successors
+                                        ? ", expansion " :
+                                        where == ThrowIn::heuristic
+                                        ? ", heuristic " : ", goal test " ) +
+                           std::to_string( k ) + ", p " +
                            std::to_string( p );
    ParallelOptions o;
    o.threads = p;
@@ -739,6 +794,73 @@ void test_astar_throw( const std::string & )
     bo.threads = p;
     return( SafePBNF< T , Executor >( d , bo ).solve() );
     } );
+   run( "FarmA*" , [ & ] {
+    FarmOptions fo;
+    fo.threads = p;
+    return( FarmAStar< T , Executor >( d , fo ).solve() );
+    } );
+   run( "HD-LPA*" , [ & ] {
+    HDLPAOptions lo;
+    lo.threads = p;
+    const StateHashDistribution< T > z( d );
+    return( HDLPAStar< T , decltype( z ) , Executor >( d , z , lo )
+            .solve() );
+    } );
+   run( "TDS" , [ & ] {
+    TDSOptions to;
+    to.threads = p;
+    const StateHashDistribution< T > z( d );
+    return( TDS< T , decltype( z ) , Executor >( d , z , to ).solve() );
+    } );
+   run( "parallel GBFS" , [ & ] {
+    ParallelGreedyOptions go;
+    go.threads = p;
+    return( ParallelGreedy< T , Executor >( d , go ).solve() );
+    } );
+   run( "HDGBFS" , [ & ] {
+    ParallelGreedyOptions go;
+    go.threads = p;
+    const StateHashDistribution< T > z( d );
+    return( HDGBFS< T , decltype( z ) , Executor >( d , z , go ).solve() );
+    } );
+   run( "PSDD" , [ & ] {
+    PSDDOptions so;
+    so.threads = p;
+    return( PSDD< T , Executor >( d , so ).solve() );
+    } );
+   }
+
+ // an observer that throws at the k-th expansion of the workers
+ for( const std::uint64_t k : { std::uint64_t( 1 ) , std::uint64_t( 40 ) } )
+  for( const unsigned p : { 2u , 4u } ) {
+   std::atomic< std::uint64_t > calls{ 0 };
+   ThrowingObserver ob;
+   ob.calls = & calls;
+   ob.k = k;
+   ParallelOptions o;
+   o.threads = p;
+   const std::string tag = ", observer " + std::to_string( k ) + ", p " +
+                           std::to_string( p );
+   const auto run = [ & ]( const std::string & name , auto && solve ) {
+    calls = 0;
+    check( throws_domain_error( solve , name + tag ) ,
+           "the exception of " + name + tag );
+    };
+   using G = Grid< 8 >;
+   run( "HDA*" , [ & ] {
+    const StateHashDistribution< G > z( g );
+    HDAStar< G , StateHashDistribution< G > , Executor , search_open_t< G > ,
+             ADS::ChannelsOf< Executor > , ClosedSlots::index ,
+             ThrowingObserver > a( g , z , o );
+    a.set_observer( ob );
+    return( a.solve() );
+    } );
+   run( "SPA*" , [ & ] {
+    SPAStar< G , Executor , HeapOpenList< Node< std::uint32_t , double > > ,
+             ThrowingObserver > a( g , o );
+    a.set_observer( ob );
+    return( a.solve() );
+    } );
    }
 
  // the searches that evaluate the edges of an expansion in parallel: an
@@ -768,6 +890,12 @@ void test_astar_throw( const std::string & )
     eo.threads = p;
     return( EPASE< E , Executor >( d , eo ).solve() );
     } );
+   if constexpr( LazyEdgeDomain< E > )
+    run( "MPLP" , [ & ] {
+     MPLPOptions mo;
+     mo.threads = p;
+     return( MPLP< E , Executor >( d , mo ).solve() );
+     } );
    }
  }
 

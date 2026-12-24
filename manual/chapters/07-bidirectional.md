@@ -998,14 +998,14 @@ the operator and the flag closed$_D$), and reads those of the other direction.
 The values of $g$ and the flags closed are accessed through atomic references,
 with sequentially consistent operations, and both workers lower $U$, with its
 meeting node, under a lock
-([`ParallelBidirectional.h:293`][ParallelBidirectional.h:276]). After each
+([`ParallelBidirectional.h:294`][ParallelBidirectional.h:276]). After each
 expansion, a worker publishes the least key of its open list and, for MM, its
 least $f$ and its least $g$, each as the maximum of the value published before
 and the present one
-([`ParallelBidirectional.h:428`][ParallelBidirectional.h:408]). It stops both
+([`ParallelBidirectional.h:429`][ParallelBidirectional.h:408]). It stops both
 workers when its open list is empty, or when $U$ is not larger than the bound
 of the algorithm computed from the two published records
-([`ParallelBidirectional.h:509-513`][ParallelBidirectional.h:489-493]); for
+([`ParallelBidirectional.h:510-514`][ParallelBidirectional.h:489-493]); for
 Dijkstra's algorithm, MM and BAE$^*$ this is the bound of `BiBestFirst`, and
 for NBA$^*$ it is $\max\{f_{\min F}, f_{\min B}\}$. Three facts, which we now prove, make
 the scheme exact.
@@ -1016,7 +1016,7 @@ the two workers reads the value set by the other, and offers their sum to $U$.
 
 *Proof.* When the worker of $D$ sets $g_D(m)$ it then reads $g_{\bar D}(m)$,
 and the worker of $\bar D$ does the converse
-([`ParallelBidirectional.h:489-492`][ParallelBidirectional.h:469-472]). With
+([`ParallelBidirectional.h:490-493`][ParallelBidirectional.h:469-472]). With
 sequentially consistent accesses, there is a total order of the four operations
 compatible with the order of each worker, and the worker whose write comes
 second in that order reads after both writes, and hence reads the value of the
@@ -1053,7 +1053,7 @@ since $f_{\bar D}(y) \ge F_{\bar D}$ by Lemma 7.17. $\square$
 NBA$^*$ closes unexpanded the node $x$ popped in $D$ when $f_D(x) \ge U$, or
 when $g_D(x) + F_{\bar D} - h_{\bar D}(x) \ge U$ (section 3 of
 [[92]](Z-bibliography.md#ref-92)). The second test is the *rejection* of Lemma
-7.18 ([`ParallelBidirectional.h:516-520`][ParallelBidirectional.h:496-500]).
+7.18 ([`ParallelBidirectional.h:517-521`][ParallelBidirectional.h:496-500]).
 
 <a id="thm-7-19"></a>**Theorem 7.19** (Correctness of the parallel
 searches). With consistent heuristics, `ParallelBidirectional` returns $C^*$
@@ -1678,11 +1678,11 @@ consistent, but not on this graph.
 [NBS.h:234-246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L247-L259
 [NBS.h:35-45]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L35-L45
 [ParallelBidirectional.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h
-[ParallelBidirectional.h:276]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L293
-[ParallelBidirectional.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L428
-[ParallelBidirectional.h:469-472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L489-L492
-[ParallelBidirectional.h:489-493]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L509-L513
-[ParallelBidirectional.h:496-500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L516-L520
+[ParallelBidirectional.h:276]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L294
+[ParallelBidirectional.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L429
+[ParallelBidirectional.h:469-472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L490-L493
+[ParallelBidirectional.h:489-493]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L510-L514
+[ParallelBidirectional.h:496-500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L517-L521
 [pbidirectional.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pbidirectional.cpp
 [pem.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pem.cpp
 [PEMSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h

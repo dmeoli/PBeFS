@@ -131,7 +131,7 @@ struct MPLPOptions : public ParallelOptions {
  * generated the edges discovered, in evaluated the edges evaluated, and in
  * expanded_by the edges evaluated by each worker. */
 
-template< LazyEdgeDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< LazyEdgeDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 class MPLP {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -182,11 +182,15 @@ class MPLP {
              ? NodeTable< MNode >::slots_for( f_options.expected_nodes )
              : 1024 );
   std::vector< SearchStats > st( p );
+  // the first exception of a worker ends the others and is thrown again
   run_workers( f_ex , p , [ & ]( unsigned i ) {
    if( i == 0 )
     search( sh , st[ 0 ] , clock );
    else
     evaluator( sh , st[ i ] );
+   } , [ & ] {
+   const std::lock_guard< Lock > guard( sh.lock );
+   stop( sh );
    } );
   SolutionT sol;
   SearchStats & t = sol.stats;

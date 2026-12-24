@@ -202,7 +202,7 @@ struct GreedyTrace {
  * evaluated the states evaluated, sent 0. trace(), after solve(), gives
  * what GreedyTrace records, the states only if set_record( true ). */
 
-template< Domain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< Domain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 class ParallelGreedy {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -298,8 +298,13 @@ class ParallelGreedy {
      sh.done = true;                          // nothing more to do
     }
    }
-  else
-   run_workers( f_ex , p , [ & ]( unsigned i ) { run( sh , w[ i ] ); } );
+  else  // the first exception of a worker ends the others, thrown again
+   run_workers( f_ex , p , [ & ]( unsigned i ) { run( sh , w[ i ] ); } ,
+                [ & ] {
+                 const std::lock_guard< std::mutex > lock( sh.m );
+                 sh.done = true;
+                 sh.over.store( true , std::memory_order_release );
+                 } );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -987,7 +992,7 @@ class ParallelGreedy {
  * whose receiver has a full channel waits for it [see OutboxHold]. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ConcurrentExecutor Executor = ADS::ThreadPool >
 class HDGBFS {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -1051,7 +1056,9 @@ class HDGBFS {
   std::vector< std::unique_ptr< Worker > > w( p );
   for( unsigned i = 0 ; i < p ; ++i )
    w[ i ] = std::make_unique< Worker >( *this , sh , i , clock );
-  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } );
+  // the first exception of a worker ends the others and is thrown again
+  run_workers( f_ex , p , [ & ]( unsigned i ) { w[ i ]->run(); } ,
+               [ & ] { sh.mail.stop(); } );
 
   SolutionT sol;
   SearchStats & st = sol.stats;
@@ -1126,9 +1133,12 @@ class HDGBFS {
    unsigned since_flush = 0;
    ADS::Backoff backoff;
    while( ! f_sh.mail.stopped() ) {
-    f_sh.mail.poll( f_id , [ & ]( Msg && m ) {
+    // the hashes out of the handler, so that one that throws leaves the
+    // mailbox as it is
+    v_in.clear();
+    f_sh.mail.poll( f_id , [ & ]( Msg && m ) { v_in.push_back( m ); } );
+    for( const Msg & m : v_in )
      insert( m , f_a.f_domain.hash( m.s ) );
-     } );
     if( f_hold.held() ) {          // the channel of a receiver is full
      backoff.pause();
      continue;
@@ -1205,6 +1215,7 @@ class HDGBFS {
   unsigned f_id;
   Dist f_dist;
   OutboxHold< Mailbox > f_hold;
+  std::vector< Msg > v_in;                         // the messages polled
   NodePool< NodeT > f_pool;
   // its CLOSED list, sized for the expected nodes of a worker, if any
   NodeTable< NodeT > f_table{

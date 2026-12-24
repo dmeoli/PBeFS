@@ -244,7 +244,7 @@ struct SymbolicReachable {
  *
  * A BddRuntime must be alive while the search exists. */
 
-template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< SymbolicDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 class SymbolicSearch {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -1159,7 +1159,7 @@ class SymbolicSearch {
 /*--------------------------------------------------------------------------*/
 /// the symbolic search of d with the options o (a BddRuntime alive)
 
-template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< SymbolicDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] SymbolicSolution< typename D::cost_type > symbolic_search(
  const D & d , const SymbolicOptions & o = {} )
 {
@@ -1170,7 +1170,7 @@ template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the symbolic breadth-first search of d, every move costing 1
 
-template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< SymbolicDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] SymbolicSolution< typename D::cost_type > symbolic_bfs(
  const D & d , SymbolicOptions o = {} )
 {
@@ -1182,7 +1182,7 @@ template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
 /// the states of d reachable from the initial state (from the goals if
 /// backward), by layers
 
-template< SymbolicDomain D , ADS::WorkerExecutor Executor = ADS::ThreadPool >
+template< SymbolicDomain D , ConcurrentExecutor Executor = ADS::ThreadPool >
 [[nodiscard]] SymbolicReachable symbolic_reachable(
  const D & d , bool backward = false , const SymbolicOptions & o = {} )
 {

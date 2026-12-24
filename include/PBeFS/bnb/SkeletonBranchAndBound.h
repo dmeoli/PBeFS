@@ -172,7 +172,7 @@ enum class BBRule {
  * [see SearchObserver.h], with the index of the worker; the branchings,
  * whose children are taken one at a time, and the tasks are not seen. */
 
-template< BranchAndBound P , ADS::WorkerExecutor Executor = ADS::ThreadPool ,
+template< BranchAndBound P , ConcurrentExecutor Executor = ADS::ThreadPool ,
           class Observer = NullObserver >
 class SkeletonBranchAndBound {
 

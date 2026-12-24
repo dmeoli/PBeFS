@@ -150,7 +150,7 @@ struct params< TDSOptions > {
  * worker has work, with an optimal path [see Deepening.h]. */
 
 template< Domain D , class Dist = StateHashDistribution< D > ,
-          ADS::WorkerExecutor Executor = ADS::ThreadPool >
+          ConcurrentExecutor Executor = ADS::ThreadPool >
 class TDS {
 
 /*------------------------ PUBLIC PART OF THE CLASS ------------------------*/
@@ -222,9 +222,10 @@ class TDS {
    sh.mail = & mail;
    const Msg r{ s0 , Cost( 0 ) , h0 , nullptr , no_op ,
                 distribution_key< D >( f_dist , s0 ) };
+   // the first exception of a worker ends the others and is thrown again
    run_workers( ex , p , [ & ]( unsigned i ) {
     w[ i ]->run( sh , i == root ? & r : nullptr );
-    } );
+    } , [ & ] { mail.stop(); } );
    std::uint64_t all = 0;
    for( auto & x : w ) {
     cut.merge( x->f_cut );
@@ -314,9 +315,12 @@ class TDS {
    unsigned since_flush = 0;
    ADS::Backoff backoff;
    while( ! mail.stopped() ) {
-    mail.poll( f_id , [ & ]( Msg && m ) {
+    // the hashes out of the handler, so that one that throws leaves the
+    // mailbox as it is
+    v_in.clear();
+    mail.poll( f_id , [ & ]( Msg && m ) { v_in.push_back( m ); } );
+    for( const Msg & m : v_in )
      insert( m , f_a.f_domain.hash( m.s ) );
-     } );
     if( f_hold->held() ) {         // the channel of a receiver is full
      backoff.pause();
      continue;
@@ -440,6 +444,7 @@ class TDS {
   unsigned f_id;                                // the index of the worker
   Dist f_dist;                                  // its distribution
   std::optional< OutboxHold< Mailbox > > f_hold;  // its flow control
+  std::vector< Msg > v_in;                         // the messages polled
   Shared * f_sh = nullptr;                      // the iteration
   NodePool< TNode > f_pool;                     // its entries
   // its part of the table, sized for the expected nodes of a worker, if

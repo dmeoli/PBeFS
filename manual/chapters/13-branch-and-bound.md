@@ -2475,9 +2475,10 @@ which the caller guarantees:
 * (M3) `BBObjectiveChanged`: $X' = X$, $v' = v$ on $X(n)$ where `affects(n)`
   is false, and its optional `correction(n)` returns a $\delta$ with $v'(x)
   \ge v(x) + \delta$ for each $x \in X(n)$ (in the minimization), or nothing;
-* (M4) `BBBoundsInvalidated`: no hypothesis; what was learned of the affected
-  subtrees is to be forgotten (e.g., because the caller changed its
-  relaxation, or does not know what changed there);
+* (M4) `BBBoundsInvalidated`: $X'(n) = X(n)$ and $v' = v$ on $X(n)$ where
+  `affects(n)` is false; what was learned of the affected subtrees is to be
+  forgotten (e.g., because the caller changed its relaxation, or does not
+  know what changed there);
 * `BBIncumbentInvalidated` and `BBIncumbentRevalued`: the incumbent is no
   longer feasible, or it is still feasible with the value given;
 * `BBNodesUpdated`: the data that the nodes store changed, and `update(n)`
@@ -2509,7 +2510,9 @@ with no child keeps its value as its bound, which (A3) makes valid. [Table
 the minimization and with $-\infty$ as the unknown bound; a leaf that is not
 affected keeps its bound, its kind and its value. The incumbent $z$, with the
 node at which it was found, is dropped by (M1) and (M3) if they affect that
-node and by `BBIncumbentInvalidated`, and `BBIncumbentRevalued` sets it again.
+node, by (M4) if it affects that node, and by `BBIncumbentInvalidated`, and
+`BBIncumbentRevalued` sets it again (e.g., after an (M4) that only changed the
+relaxation, which leaves the incumbent feasible with its value).
 
 **Table 13.2.** The rule of each event on an affected leaf $l$: its bound,
 whether an infeasible leaf stays closed, and its feasible value.
@@ -2538,9 +2541,9 @@ $-\infty$, and the infeasible leaf is reopened; hence, (i) and (ii) hold
 trivially. Also, the element $x$ of (iii) is in $X(l) \subseteq X'(l)$, and
 $v'(x) = v(x)$. Under (M3), $X'(l) = X(l)$ keeps (ii), and $v'(x) \ge v(x) +
 \delta(l) \ge \beta(l) + \delta(l)$ for each $x \in X(l)$ gives (i). Under
-(M4), (i) and (ii) hold trivially and the value is dropped. Finally, (M1) and
-(M3) keep the incumbent only if they do not affect its node $n$, and then its
-element is in $X'(n) = X(n)$ with the same value; (M2) and (M4) keep it since
+(M4), (i) and (ii) hold trivially and the value is dropped. Finally, (M1),
+(M3) and (M4) keep the incumbent only if they do not affect its node $n$, and
+then its element is in $X'(n) = X(n)$ with the same value; (M2) keeps it since
 its element stays feasible with the same value, and `BBIncumbentRevalued` is a
 statement of the caller. $\square$
 

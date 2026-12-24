@@ -2693,6 +2693,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BBBatch: a BBBoundsInvalidated that affects the node of the incumbent
+  drops it, as BBRegionRestricted and BBObjectiveChanged do, and the event
+  states its hypothesis, X' = X and v' = v where affects( n ) is false: a
+  caller that forgot a subtree because it did not know what changed there
+  kept a stale incumbent, which could prune the new optimum; a
+  BBIncumbentRevalued after it keeps the incumbent when only the
+  relaxation changed (manual, section 13.12, Proposition 13.25).
 - IDAStar and ParallelIDAStar refuse bpmx (std::invalid_argument) on a
   Domain that does not declare every edge to have its opposite of the same
   cost: on a directed graph the lift h( u ) <- h( v ) - c( u , v ) is not

@@ -32,10 +32,12 @@
  *   each coefficient over the node, and shift, if given, is such a
  *   \f$ \delta \f$ valid on every node concerned, used instead of
  *   correction;
- * - BBBoundsInvalidated: what was learned of the affected subtrees (their
- *   bounds, their infeasibility, their feasible values) is to be forgotten,
- *   e.g., because the caller changed its relaxation or does not know what
- *   changed there;
+ * - BBBoundsInvalidated: \f$ X'( n ) = X( n ) \f$ and \f$ v' = v \f$ on
+ *   \f$ X( n ) \f$ where affects( n ) is false; what was learned of the
+ *   affected subtrees (their bounds, their infeasibility, their feasible
+ *   values, and the incumbent if it was found in one of them) is to be
+ *   forgotten, e.g., because the caller changed its relaxation or does not
+ *   know what changed there;
  * - BBIncumbentInvalidated: the incumbent is no longer feasible;
  * - BBIncumbentRevalued: the incumbent is still feasible, of the value
  *   given (after a change of the objective, say);
@@ -238,7 +240,9 @@ struct BBObjectiveChanged {
   }
  };
 
-/// what was learned of the subtrees where affects is true is forgotten
+/// what was learned of the subtrees where affects is true is forgotten, the
+/// incumbent included if its node is among them (a BBIncumbentRevalued
+/// after it keeps the incumbent when the change left it feasible)
 
 template< class Node , class V = double >
 struct BBBoundsInvalidated {
@@ -476,7 +480,9 @@ class BBBatch {
       if constexpr( std::is_same_v< E , BBRegionRestricted< Node ,
                                                             Value > > ||
                     std::is_same_v< E , BBObjectiveChanged< Node ,
-                                                            Value > > ) {
+                                                            Value > > ||
+                    std::is_same_v< E , BBBoundsInvalidated< Node ,
+                                                             Value > > ) {
        if( Tr::finite( f_z ) && ( ( ! f_node ) || ( ! x.affects ) ||
                                   x.affects( *f_node ) ) )
         f_z = Tr::infinity();

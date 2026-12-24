@@ -342,11 +342,24 @@ void check_batch( void )
          BBLeafKind::infeasible };
  const auto g = b.apply( i );
  check( restricting && ! b.restricting() && ( b.events().size() == 2 ) &&
-        ( b.incumbent() == -9 ) && g.reopened &&
+        ! BBValueTraits< double >::finite( b.incumbent() ) && g.reopened &&
         ( i.kind == BBLeafKind::open ) &&
         ( i.bound == - BBValueTraits< double >::infinity() ) ,
-        "a forgetting of every bound drops the events before it, and "
-        "reopens an infeasible leaf" );
+        "a forgetting of every bound drops the events before it and the "
+        "incumbent, and reopens an infeasible leaf" );
+
+ b.clear();
+ b.set_incumbent( -7 , kp.root() );
+ b.told( BBBoundsInvalidated< N >{ []( const N & n ) {
+                                     return( n.k > 0 ); } } );
+ const bool kept = b.incumbent() == -7;
+ b.told( BBBoundsInvalidated< N >{ []( const N & n ) {
+                                     return( n.k == 0 ); } } );
+ const bool forgot = ! BBValueTraits< double >::finite( b.incumbent() );
+ b.told( BBIncumbentRevalued<>{ 7 } );
+ check( kept && forgot && ( b.incumbent() == -7 ) ,
+        "a forgetting drops the incumbent only if it affects its node, and "
+        "BBIncumbentRevalued sets it again" );
 
  b.clear();
  b.told( BBRegionRestricted< N >{} );

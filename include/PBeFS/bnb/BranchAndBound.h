@@ -533,8 +533,9 @@ struct BBLocalOptions {
 /** A node is pruned when its bound cannot improve the incumbent \f$ z \f$
  * by more than the tolerance \f$ \max \{ \tau_a , \tau_r |z| \} \f$,
  * \f$ \tau_a \f$ being abs_gap and \f$ \tau_r \f$ rel_gap, and the search
- * ends when no open node can; rel_gap is at most 1, which every search
- * checks when it is built [see detail::bb_check_options()]. With
+ * ends when no open node can; abs_gap and rel_gap are not negative, and
+ * rel_gap is at most 1, which every search checks when it is built [see
+ * detail::bb_check_options()]. With
  * Selection::plunging, the best child of
  * the node just branched is extracted next (a dive) if its bound is at most
  * \f$ \underline{\beta} + \gamma ( z - \underline{\beta} ) \f$,
@@ -1215,13 +1216,18 @@ bool bb_met( const V & inc , const BasicBBOptions< V > & o )
 /// \f$ \tau_r > 1 \f$ (rel_gap), with which the threshold
 /// \f$ z - \max \{ \tau_a , \tau_r |z| \} \f$ of a positive incumbent falls
 /// when the incumbent rises, so that the invariant of the search (Lemma
-/// 13.4 of the manual) fails; every search checks it when it is built
+/// 13.4 of the manual) fails, or a negative tolerance (abs_gap or
+/// rel_gap), with which a node of a bound equal to the incumbent is not
+/// pruned and the proofs of the tolerances fail; every search checks it
+/// when it is built
 
 template< class V >
 void bb_check_options( const BasicBBOptions< V > & o , const char * who )
 {
  if( ! ( o.rel_gap <= 1 ) )
   throw( std::invalid_argument( std::string( who ) + ": rel_gap above 1" ) );
+ if( ! ( o.rel_gap >= 0 ) || ! ( o.abs_gap >= V( 0 ) ) )
+  throw( std::invalid_argument( std::string( who ) + ": a negative gap" ) );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

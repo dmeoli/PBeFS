@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- B&B: every search, and IncrementalBranchAndBound, refuses a negative
+  abs_gap or rel_gap when it is built (std::invalid_argument), which the
+  proofs of the tolerances assume (manual, section 13.4); the tie gaps of
+  the best-first searches were already checked by TieGapLimit.
 - SASTask::read() and PlanningBase refuse an operator with two effects on
   one variable (std::invalid_argument): the state took the last one and
   the STRIPS view both, and the pattern databases and the Cartesian

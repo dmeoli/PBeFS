@@ -583,12 +583,19 @@ void test_bb( const std::string & )
  pg.rel_gap = 1.5;
  BBOptions g1;
  g1.rel_gap = 1;
+ BBOptions ga;
+ ga.abs_gap = -1;
+ ParallelBBOptions pr;
+ pr.rel_gap = -0.5;
  check( refused( [ & ] { BranchAndBoundSearch< Knapsack > b( k0 , g ); } ) &&
         refused( [ & ] { SharedBranchAndBound< Knapsack > b( k0 , pg ); } ) &&
         refused( [ & ] { StealingBranchAndBound< Knapsack > b( k0 , pg ); } )
         && ! refused( [ & ] {
          BranchAndBoundSearch< Knapsack > b( k0 , g1 ); } ) ,
         "B&B: rel_gap above 1 refused" );
+ check( refused( [ & ] { BranchAndBoundSearch< Knapsack > b( k0 , ga ); } ) &&
+        refused( [ & ] { SharedBranchAndBound< Knapsack > b( k0 , pr ); } ) ,
+        "B&B: a negative abs_gap or rel_gap refused" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -698,7 +698,9 @@ tolerance (above 1) the threshold of a positive incumbent falls when the
 incumbent rises, which one hardly wants (a relative gap of more than 100%
 accepts any value of the same sign); every search checks it when it is built,
 and throws `std::invalid_argument` otherwise (since the next release; before,
-it was not checked). We call
+it was not checked). The same holds for $\tau_a, \tau_r \ge 0$, which the
+lemmas of this section assume as well: with a negative tolerance a node whose
+bound equals the incumbent is not pruned. We call
 *open*, at a given moment of Algorithm 13.3, the nodes of Q and the node $d$ of
 the dive.
 

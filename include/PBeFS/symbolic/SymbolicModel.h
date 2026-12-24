@@ -495,9 +495,11 @@ class SymbolicModel {
  /** For every partition of cost c and every k, the image of \f$ H_k \f$
   * (its preimage if backward) must not meet \f$ H_j \f$ for any \f$ j < k
   * - c \f$, i.e., \f$ h( x ) \leq c + h( y ) \f$ along every move from x to
-  * y, and the target must lie in \f$ H_0 \f$ (or have no level, a dead
-  * end being no target): together these give the admissibility [see
-  * docs/theory/symbolic-search.md]. The states reachable are found first,
+  * y, the target must lie in \f$ H_0 \f$, and every state reached from
+  * which a target is reachable (by images, preimages if backward) must lie
+  * in some \f$ H_k \f$, so that the heuristic marks no such state as a
+  * dead end: together these give the admissibility [see manual, Lemma
+  * 18.3]. The states reachable are found first,
   * by a breadth-first search of the sets; the encodings that are not
   * states of the domain (two pancakes in one position, say) are left out,
   * since no search reaches them. */
@@ -514,9 +516,23 @@ class SymbolicModel {
    reached |= frontier;
    }
   const Bdd target = ( backward ? f_init : f_goal ) & reached;
-  for( const auto & [ k , Hk ] : H )
+  Bdd levelled;
+  for( const auto & [ k , Hk ] : H ) {
    if( ( k > 0 ) && ! target.disjoint( Hk ) )
     return( false );
+   levelled |= Hk;
+   }
+  Bdd alive = target;                    // the states reaching a target
+  for( Bdd front = target ; ! front.empty() ; ) {
+   Bdd prev;
+   for( const auto & p : v_part )
+    prev |= backward ? image( front , p.relation , p.vars )
+                     : preimage( front , p.relation , p.vars );
+   front = ( prev & reached ) - alive;
+   alive |= front;
+   }
+  if( ! ( alive - levelled ).empty() )
+   return( false );
   for( const auto & p : v_part )
    for( const auto & [ k , Hk ] : H ) {
     const Bdd X = Hk & reached;

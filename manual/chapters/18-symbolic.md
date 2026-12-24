@@ -317,21 +317,26 @@ the states expanded, as an explicit search may do. One can, however, check it
 on all the reachable states at once, by images.
 
 <a id="lem-18-3"></a>**Lemma 18.3** (The check of consistency).
-Let $Q$ be the states reachable from the initial state. Then `consistent( false
-)` returns true if and only if (i) no goal in $Q$ has $h > 0$ and (ii) for each
-partition $T_P$ of cost $c$ and each $k$, $\mathrm{img}(H_k \cap Q, T_P) \cap
-H_j = \emptyset$ for all $j < k - c$. Under (i) and (ii), $h$ is consistent
-along the moves between states of $Q$ that are not dead ends, and it is
-admissible on $Q$.
+Let $Q$ be the states reachable from the initial state, and $A \subseteq Q$
+those from which a goal is reachable. Then `consistent( false )` returns true
+if and only if (i) no goal in $Q$ has $h > 0$, (ii) for each partition $T_P$
+of cost $c$ and each $k$, $\mathrm{img}(H_k \cap Q, T_P) \cap H_j =
+\emptyset$ for all $j < k - c$, and (iii) every state of $A$ lies in some
+$H_k$, i.e., $h$ marks as a dead end no state from which a goal is reachable.
+Under (i) to (iii), $h$ is consistent along the moves between states of $Q$
+that are not dead ends, and it is admissible on $Q$.
 
 *Proof.* The first claim is the code, which finds $Q$ first by a breadth-first
-search of the sets. By [Lemma 18.1](#lem-18-1) and [Lemma 18.2](#lem-18-2),
+search of the sets, and then $A$ by preimages of the goals within $Q$. By [Lemma 18.1](#lem-18-1) and [Lemma 18.2](#lem-18-2),
 condition (ii) means that no move of cost $c$ from a state of $Q$ leads from $h
 = k$ to $h < k - c$, i.e., $h(x) \leq c + h(y)$ for any move $(x, y)$ between
-states with finite $h$, $x \in Q$ (and hence $y \in Q$). Take a cheapest path
-from $x \in Q$ to a goal $y$, whose states reach a goal and are therefore not
-dead ends; summing along it gives $h(x) \leq d(x, y) + h(y) = d(x, y)$ by (i).
-$\square$
+states with finite $h$, $x \in Q$ (and hence $y \in Q$). A state of $Q
+\setminus A$ has $h^* = \infty$, and any $h$ is admissible there. Take a
+cheapest path from $x \in A$ to a goal $y$: its states are in $A$, and hence
+have a finite $h$ by (iii), so that summing along it gives $h(x) \leq d(x, y)
++ h(y) = d(x, y)$ by (i). Without (iii) the sum breaks at a state that $h$
+marks as a dead end, e.g., a table that gives no value to the only goal,
+and BDDA$^*$ reports the task unsolvable. $\square$
 
 We restrict the check to $Q$ because the encoding has codes that are no state
 of the domain (for instance, two pancakes in one position, on which the gap

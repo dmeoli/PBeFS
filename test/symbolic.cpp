@@ -439,6 +439,29 @@ struct DoubledTile : SymbolicSlidingTile< W , H > {
   }
  };
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a SymbolicSlidingTile whose first term marks as dead ends the states
+// where it is 0, the goal among them: admissible nowhere a goal is
+// reachable, although it passes the conditions on the levels
+
+template< int W , int H >
+struct DeadGoalTile : SymbolicSlidingTile< W , H > {
+ using SymbolicSlidingTile< W , H >::SymbolicSlidingTile;
+ template< class F >
+ void for_each_heuristic_term( F && f ) const {
+  bool first = true;
+  SymbolicSlidingTile< W , H >::for_each_heuristic_term(
+   [ & ]( SymbolicTerm< int > t ) {
+    if( first )
+     for( auto & x : t.table )
+      if( x == 0 )
+       x = infinite_term< int >();
+    first = false;
+    f( t );
+    } );
+  }
+ };
+
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- HELPERS ---------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -747,6 +770,10 @@ void test_sym_astar( const std::string & data )
  const SymbolicModel< DoubledTile< 3 , 3 > > mx( x8 );
  check( ! mx.consistent( false ) ,
         "8-puzzle, twice the Manhattan distance found inconsistent" );
+ const DeadGoalTile< 3 , 3 > d8( eight_boards().back() );
+ const SymbolicModel< DeadGoalTile< 3 , 3 > > md( d8 );
+ check( ! md.consistent( false ) ,
+        "8-puzzle, a heuristic that marks the goal a dead end refused" );
  const SymbolicPancake< 8 > p8( PancakePuzzle< 8 >::random( 7 ) );
  const SymbolicModel< SymbolicPancake< 8 > > mp( p8 );
  check( mp.consistent( false ) && mp.consistent( true ) ,

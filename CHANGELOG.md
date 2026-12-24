@@ -2693,6 +2693,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SymbolicModel::consistent() also checks that every state reached from
+  which a target is reachable lies in a set H_k of the heuristic: a table
+  that marked a goal as a dead end passed the check, and BDDA* then
+  reported the task unsolvable; Lemma 18.3 states the third condition
+  (manual, section 18.4).
 - manual: Proposition 4.27 bounds the expansions of IDA*-CR by
   E_K + E_{K-1} r / ( r - 1 ), the last iteration being free to stop at
   its first goal, and E_K r / ( r - 1 ) only if also E_K >= r E_{K-1};

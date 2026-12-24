@@ -339,6 +339,41 @@ void test_bb_modes( const std::string & )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the counters of BasicBBOptions::optimum with every scheme: none without
+// it, none beyond it in the sequential best-first search, and at most the
+// nodes evaluated in every scheme, which finds the same optimum
+
+void test_bb_optimum( const std::string & )
+{
+ for( const Knapsack & kp : small_knapsacks( 14 ) ) {
+  const long opt = kp.optimum();
+  BBOptions o;
+  const auto n = branch_and_bound( kp , o );
+  check( ( n.stats.above_optimum == 0 ) && ( n.stats.at_optimum == 0 ) ,
+         "optimum: no count without the optimum" );
+  o.optimum = double( opt );
+  const auto s = branch_and_bound( kp , o );
+  check( ( long( s.value ) == opt ) && ( s.stats.above_optimum == 0 ) &&
+         ( s.stats.at_optimum <= s.stats.evaluated ) ,
+         "optimum: best first evaluates no node beyond the optimum, " +
+         std::to_string( s.stats.above_optimum ) );
+  for( std::size_t k = 0 ; k < detail::bb_scheme_names.size() ; ++k )
+   for( const unsigned p : { 1u , 3u } ) {
+    ParallelBBOptions q;
+    q.threads = p;
+    q.optimum = double( opt );
+    const auto d = parallel_branch_and_bound( kp , BBScheme( k ) , q );
+    check( ( long( d.value ) == opt ) &&
+           ( d.stats.above_optimum + d.stats.at_optimum <=
+             d.stats.evaluated ) ,
+           "optimum: the counts of " +
+           std::string( bb_scheme_name( BBScheme( k ) ) ) + " with " +
+           std::to_string( p ) + " workers" );
+    }
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the racing ramp-up before every scheme
 
 void test_bb_race( const std::string & )

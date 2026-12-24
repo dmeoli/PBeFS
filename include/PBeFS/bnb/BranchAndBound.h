@@ -564,6 +564,10 @@ struct BasicBBOptions {
  double rel_gap = 0;           ///< the relative tolerance on the gap
  double plunge_gap = 0.5;      ///< how far from the best bound a dive goes
  std::optional< V > incumbent;  ///< a known feasible value, if any
+ /// the optimal value, if known, which the search does not use but to
+ /// count the nodes it evaluates with a bound beyond it and at it [see
+ /// BBStats::above_optimum]
+ std::optional< V > optimum;
  /// a value that the search reads at each extraction and prunes by when it
  /// is better than its incumbent, e.g., the incumbent of other searches
  /// running at the same time; the Solution has only the feasible values
@@ -645,6 +649,8 @@ struct params< BasicBBOptions< V > > {
   param( "plunge_gap" , &O::plunge_gap ,
          "how far from the best bound a dive goes" ) ,
   param( "incumbent" , &O::incumbent , "a known feasible value" ) ,
+  param( "optimum" , &O::optimum ,
+         "the optimal value, to count the nodes evaluated beyond it" ) ,
   param( "node_limit" , &O::node_limit , "the most evaluated nodes" ) ,
   param( "time_limit" , &O::time_limit , "the most seconds" ) ,
   param( "keep_frontier" , &O::keep_frontier ,
@@ -697,6 +703,14 @@ struct BBStats {
  std::uint64_t recomputed = 0;        ///< evaluations that rebuild nodes
  std::uint64_t sent = 0;              ///< nodes sent to another worker
  std::uint64_t messages = 0;          ///< batches of nodes sent
+ /// with BasicBBOptions::optimum, the nodes evaluated with a bound worse
+ /// than the optimum z*, which a search that knew z* would have pruned,
+ /// and those with the bound z*, which it would have evaluated only until
+ /// it found an optimal value: the excess of a scheme over the nodes of
+ /// bound better than z*, which every B&B evaluates (the processes of MPI
+ /// and the checkpoints do not gather them)
+ std::uint64_t above_optimum = 0;
+ std::uint64_t at_optimum = 0;   ///< [see above_optimum]
  /// the move costs between the nodes evaluated one after the other by
  /// each worker, summed, with BBLocalOptions::count or select
  double moved = 0;
@@ -728,6 +742,8 @@ struct BBStats {
   recomputed += o.recomputed;
   sent += o.sent;
   messages += o.messages;
+  above_optimum += o.above_optimum;
+  at_optimum += o.at_optimum;
   moved += o.moved;
   scanned += o.scanned;
   max_open = std::max( max_open , o.max_open );
@@ -1134,6 +1150,8 @@ inline void bb_add_counters( BBStats & a , const BBStats & b )
  a.recomputed += b.recomputed;
  a.sent += b.sent;
  a.messages += b.messages;
+ a.above_optimum += b.above_optimum;
+ a.at_optimum += b.at_optimum;
  a.moved += b.moved;
  }
 
@@ -1644,6 +1662,14 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
  bb_cutoff< P >( w , inc() , o );
  const BasicEvaluation< V > e = w.evaluate( n );
  ++st.evaluated;
+ if( o.optimum ) {
+  const V z = bb_signed< P >( *o.optimum );
+  if( z < bound )
+   ++st.above_optimum;
+  else
+   if( ! ( bound < z ) )
+    ++st.at_optimum;
+  }
  if( e.error ) [[unlikely]] {
   BBError< typename P::node_type > x{ n , depth , e.error_code , i };
   fr.add( std::move( n ) , bound , depth , BBLeafKind::open );

@@ -187,6 +187,14 @@ i.e.,
 * `plunge_gap`, the fraction $\gamma$ of the dive of the plunging
   selection (0.5 by default);
 * `incumbent`, a known feasible value, if any;
+* `optimum` (since the next release), the optimal value, if known, which the
+  search does not use but to count the nodes that it evaluates with a bound
+  worse than it (`BBStats::above_optimum`), which a search that knew it would
+  have pruned, and with a bound equal to it (`BBStats::at_optimum`), which it
+  would have evaluated only until it found an optimal value: the excess of a
+  scheme over the nodes of bound better than the optimum, which every B&B
+  evaluates, measured instead of guessed (the processes of MPI and the
+  checkpoints do not gather the two counters);
 * `shared_incumbent`, a function that the search reads at each
   extraction and prunes by when it is better than the incumbent of
   the search (e.g., the incumbent of other searches running at the
@@ -3754,8 +3762,9 @@ checkpointed_branch_and_bound( const P & problem ,
 A file written by `bb_write_checkpoint()` holds, in this order, a signature of
 eight bytes, the size of a value, the incumbent value and its node (each
 preceded by a byte that marks whether it is present), the bound `closed` of the
-region closed so far. Then come the twelve counters of `BBStats` (all but
-`max_open`, `seconds` and `evaluated_by`), the number of the open nodes and the
+region closed so far. Then come twelve counters of `BBStats`, from `evaluated`
+to `messages` but `dominated` (not `max_open`, `seconds`, `evaluated_by` and
+the counters after `messages`), the number of the open nodes and the
 open nodes, with their bounds and depths. We write it first under a temporary
 name (the name with `.tmp` appended), and then renamed; hence, a run stopped
 while writing leaves the previous checkpoint whole. If the file cannot be

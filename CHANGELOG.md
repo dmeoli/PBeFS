@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- BasicBBOptions::optimum (the parameter optimum) and the counters
+  BBStats::above_optimum and BBStats::at_optimum: with the optimal value
+  known, the nodes evaluated with a bound beyond it, which a B&B that knew
+  it would have pruned, and at it; BranchAndBoundBench takes --optimum
+  <value> | opt and prints them on stderr
+
 - GAAStar (GAAStar.h), the Generalized Adaptive A* of Sun, Koenig and Yeoh
   (AAMAS 2008): each solve() is a search of AStar, kept with its structures,
   from the initial state that the Domain has then, with the heuristic

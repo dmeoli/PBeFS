@@ -125,6 +125,7 @@ void test_bb_skeleton_thread( const std::string & );
 void test_bb_interval_thread( const std::string & );
 void test_bb_throw_thread( const std::string & );
 void test_bb_modes( const std::string & );
+void test_bb_optimum( const std::string & );
 void test_bb_race( const std::string & );
 void test_bb_checkpoint( const std::string & );
 void test_bb_domains( const std::string & );
@@ -342,6 +343,7 @@ static const std::vector< Case > cases = {
  { "bb-executor-thread" , "-" , test_bb_executor_thread } ,
  { "bb-grain-thread" , "-" , test_bb_grain_thread } ,
  { "bb-modes" , "-" , test_bb_modes } ,
+ { "bb-optimum" , "-" , test_bb_optimum } ,
  { "bb-race" , "-" , test_bb_race } ,
  { "bb-local" , "-" , test_bb_local } ,
  { "bb-share" , "-" , test_bb_share } ,

@@ -396,6 +396,8 @@ class DeterministicBranchAndBound {
   a.incumbents += b.incumbents;
   a.solutions += b.solutions;
   a.recomputed += b.recomputed;
+  a.above_optimum += b.above_optimum;
+  a.at_optimum += b.at_optimum;
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

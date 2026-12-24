@@ -56,6 +56,9 @@
  *     --mode    optimize | decide | enumerate              (optimize)
  *     --target  <value sought by decide>                   (none)
  *     --incumbent <value> | opt: the initial incumbent     (none)
+ *     --optimum <value> | opt: the optimal value, by which the nodes
+ *               evaluated beyond it and at it are counted, printed on
+ *               stderr as optimum,<instance>,<beyond>,<at>  (none)
  *     --prune   0 | 1: prune_level                         (0)
  *     --lazy    0 | 1: lazy_children                       (0)
  *     --dominance 0 | 1: the dominated nodes discarded     (0)
@@ -286,6 +289,9 @@ static const char * const c_usage = R"(Usage:
     --mode    optimize | decide | enumerate              (optimize)
     --target  <value sought by decide>                   (none)
     --incumbent <value> | opt: the initial incumbent     (none)
+    --optimum <value> | opt: the optimal value, by which the nodes
+              evaluated beyond it and at it are counted, printed on
+              stderr as optimum,<instance>,<beyond>,<at>  (none)
     --prune   0 | 1: prune_level                         (0)
     --lazy    0 | 1: lazy_children                       (0)
     --dominance 0 | 1: the dominated nodes discarded     (0)
@@ -346,7 +352,8 @@ static std::map< std::string , std::string > opt = {
  { "budget" , "10000" } , { "stealall" , "0" } , { "discrepancy" , "1" } ,
  { "indexed" , "0" } , { "race" , "" } , { "racenodes" , "0" } ,
  { "mode" , "optimize" } , { "target" , "" } , { "incumbent" , "" } ,
- { "prune" , "0" } , { "lazy" , "0" } , { "dominance" , "0" } ,
+ { "optimum" , "" } , { "prune" , "0" } , { "lazy" , "0" } ,
+ { "dominance" , "0" } ,
  { "bound" , "2" } , { "branch" , "forward" } ,
  { "sort" , "0" } , { "checkpoint" , "" } , { "every" , "100000" } ,
  { "cluster" , "4" } , { "unit" , "32" } , { "changes" , "" } ,
@@ -374,7 +381,8 @@ static const std::pair< std::string , std::string > c_alias[] = {
  { "racenodes" , "race_nodes" } , { "stickiness" , "stickiness" } ,
  { "pending" , "pending_batch" } , { "locked-pool" , "locked_pool" } ,
  { "steal-group" , "steal_group" } , { "mode" , "mode" } ,
- { "target" , "target" } , { "incumbent" , "incumbent" } };
+ { "target" , "target" } , { "incumbent" , "incumbent" } ,
+ { "optimum" , "optimum" } };
 
 static int rank = 0;                   // the MPI rank (0 without MPI)
 
@@ -531,8 +539,7 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
  BasicParallelBBOptions< V > o;
  ParamSource ps{ std::filesystem::path( opt[ "params" ] ) };
  for( const auto & [ flag , name ] : c_alias )
-  if( ( ! opt[ flag ].empty() ) &&
-      ( ( flag != "incumbent" ) || ( opt[ flag ] != "opt" ) ) )
+  if( ( ! opt[ flag ].empty() ) && ( opt[ flag ] != "opt" ) )
    ps.values.emplace_back( name , opt[ flag ] );
  read_params( o , ps );
  o.locality.select = opt[ "locality-select" ] != "0";
@@ -550,11 +557,13 @@ static BasicParallelBBOptions< V > bb_options( std::optional< V > best =
    o.race.push_back( r );
    }
   }
- if( opt[ "incumbent" ] == "opt" ) {
-  if( ! best )
-   throw( std::invalid_argument( "no known optimum" ) );
-  o.incumbent = *best;
-  }
+ for( auto [ flag , v ] : { std::pair( "incumbent" , & o.incumbent ) ,
+                             std::pair( "optimum" , & o.optimum ) } )
+  if( opt[ flag ] == "opt" ) {
+   if( ! best )
+    throw( std::invalid_argument( "no known optimum" ) );
+   *v = *best;
+   }
  return( o );
  }
 
@@ -602,6 +611,9 @@ static void print( const std::string & instance , const S & s )
            << ',' << st.sent << ',' << st.messages << ',' << st.max_open
            << ',' << lb << ',' << co << ',' << st.seconds << ','
            << st.recomputed << std::endl;
+ if( ! opt[ "optimum" ].empty() )
+  std::cerr << "optimum," << instance << ',' << st.above_optimum << ','
+            << st.at_optimum << std::endl;
  }
 
 #ifndef PBEFS_BENCH_MPI

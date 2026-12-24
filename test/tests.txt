@@ -115,6 +115,7 @@ bb-abort-thread     -         a failed evaluation stops every scheme and search
 bb-executor-thread  -         one Executor lent to races and incremental B&Bs
 bb-grain-thread     -         the grain of the tasks of the skeletons adapts
 bb-modes            -         the modes decide and enumerate, every scheme
+bb-optimum          -         the nodes beyond the optimum, every scheme
 bb-race             -         the racing ramp-up before every scheme
 bb-local            -         child values, locality, shared bound, sequential
 bb-share            -         the hand-offs given to share() of the evaluator

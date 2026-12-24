@@ -2693,6 +2693,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SymbolicModel did not check the layers of the derived variables of a
+  SymbolicAxiomDomain: a negative layer, or an axiom that read a derived
+  variable of a higher layer, or of its own at the default value, gave
+  sets of the derived variables computed before the sets they read. It
+  now throws std::invalid_argument for them. The case sym-sas checks
+  it; section 18.3 of the manual
+
 - the bidirectional searches accepted an epsilon of BidirectionalOptions
   above the least cost of an edge, with which the bound
   g_F + g_B + epsilon is not a lower bound and the cost returned may be

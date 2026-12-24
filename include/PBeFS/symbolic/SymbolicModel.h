@@ -137,7 +137,10 @@ class SymbolicModel {
  /// terms the heuristic terms of d are left out (h = 0)
  /** Throws std::invalid_argument if the domain is malformed: a value out
   * of its range, a negative cost, a variable written twice by one
-  * operator, a copy into a variable of fewer bits. Needs a BddRuntime. */
+  * operator, a copy into a variable of fewer bits, a derived variable of a
+  * negative layer, an axiom that reads a derived variable of a higher
+  * layer, or of its own at the default value [see SymbolicAxiomDomain].
+  * Needs a BddRuntime. */
 
  explicit SymbolicModel( const D & d , std::size_t max_nodes = 100000 ,
                          bool unit_costs = false , bool terms = true ,
@@ -172,14 +175,25 @@ class SymbolicModel {
      v_default[ v ] = d.default_value( std::uint32_t( v ) );
      check( std::uint32_t( v ) , v_default[ v ] );
      v_layer[ v ] = d.layer( std::uint32_t( v ) );
+     if( v_layer[ v ] < 0 )
+      throw( std::invalid_argument( "SymbolicModel: a derived variable of "
+                                    "a negative layer" ) );
      }
    d.for_each_axiom( [ & ]( const SymbolicAxiom & a ) {
     check( a.var , a.value );
     if( ! v_derived[ a.var ] || ( a.value == v_default[ a.var ] ) )
      throw( std::invalid_argument( "SymbolicModel: an axiom of a variable "
                                    "not derived, or to its default" ) );
-    for( const auto & f : a.cond )
+    for( const auto & f : a.cond ) {
      check( f.var , f.value );
+     if( v_derived[ f.var ] &&
+         ( ( v_layer[ f.var ] > v_layer[ a.var ] ) ||
+           ( ( v_layer[ f.var ] == v_layer[ a.var ] ) &&
+             ( f.value == v_default[ f.var ] ) ) ) )
+      throw( std::invalid_argument( "SymbolicModel: an axiom reads a "
+                                    "derived variable of a higher layer, "
+                                    "or of its own at the default value" ) );
+     }
     v_axioms.push_back( a );
     } );
    // the dependencies, to their closure

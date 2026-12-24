@@ -866,6 +866,27 @@ void test_sym_sas( const std::string & )
 
  // the axioms: a derived goal and a derived precondition
  const AxiomTask at = axiom_task();
+ // the layers swapped, so that near (now of the layer 0) reads done, of
+ // the layer 1: refused, as a done read at its default in its own layer
+ {
+  const auto refused = []( const AxiomTask & bad ) {
+   try {
+    static_cast< void >( symbolic_search( SymbolicSAS< AxiomTask >( bad ) ,
+                                          SymbolicOptions{} ) );
+    }
+   catch( const std::invalid_argument & ) {
+    return( true );
+    }
+   return( false );
+   };
+  AxiomTask up = at , same = at;
+  up.axiom_layer = { -1 , -1 , -1 , -1 , 1 , 0 };
+  same.axiom_layer = { -1 , -1 , -1 , -1 , 0 , 0 };
+  same.axioms[ 2 ].cond = { { 4 , 0 } };
+  check( refused( up ) && refused( same ) ,
+         "axioms that read a derived variable of a higher layer, or of "
+         "their own at its default, refused" );
+  }
  const ExplicitAxiomTask ae{ at };
  const int ca = astar( ae ).cost;
  const SymbolicSAS< AxiomTask > sa( at );

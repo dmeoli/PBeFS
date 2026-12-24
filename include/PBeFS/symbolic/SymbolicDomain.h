@@ -221,7 +221,8 @@ concept SymbolicDomain = requires( const D & d , std::uint32_t v ) {
  * until no axiom changes a variable, a condition reading the derived
  * variables of the lower layers, or those of its own layer with their
  * values that are not the default ones, as the axioms of the planning tasks
- * of the translator of Fast Downward [see Helmert, JAIR 2006]. */
+ * of the translator of Fast Downward [see Helmert, JAIR 2006]; the layers
+ * are \f$ \geq 0 \f$, and SymbolicModel refuses the other conditions. */
 
 template< class D >
 concept SymbolicAxiomDomain = SymbolicDomain< D > &&

@@ -251,7 +251,11 @@ $v$ does not have its default value; it is the least fixed point of $D_v =
 variable (of a lower layer, or of the same layer with the value that is not the
 default) is read from its set. A fact on a derived variable is then the set
 $D_v$ or its complement, and an operator that reads it reads the variables of
-the state on which $D_v$ depends.
+the state on which $D_v$ depends. The model therefore refuses, with
+`std::invalid_argument`, a derived variable of a negative layer and an axiom
+whose condition reads a derived variable of a higher layer, or of its own layer
+at the default value, whose set is not yet computed (since the next release;
+before, such domains were not checked).
 
 We merge the operators of equal cost, in the order in which the domain gives
 them, into partitions $T_P = \bigvee_{o \in P} T_o^{R_P}$ on the union $R_P$ of

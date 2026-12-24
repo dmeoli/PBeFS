@@ -58,6 +58,8 @@
 
 #include <cstdint>
 
+#include <limits>
+
 #include <stdexcept>
 
 #include <vector>
@@ -182,6 +184,10 @@ class FringeSearch {
                     [ & ]( const State & t , Cost c , Cost ht ,
                            std::uint8_t op ) {
      ++st.generated;
+     // a dead end, not kept: with an integer Cost, g + h would overflow
+     if constexpr( ! std::numeric_limits< Cost >::has_infinity )
+      if( ht == infinite_cost< Cost >() )
+       return;
      const Cost g = n->g + c;
      bool fresh = false;
      FNode * m = table.find_or_insert( t , f_domain.hash( t ) , [ & ] {

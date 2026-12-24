@@ -1830,12 +1830,11 @@ parents: with an admissible $h$ both are $C^*$, since the path rebuilt
 costs at most $g(t)$ and at least $C^*$. The test `classic` checks the
 costs on 200 states of the 8-puzzle, on instances of the 15-puzzle of
 Korf and on grids of $50 \times 50$ cells with 8 moves, the node limit,
-and a graph with no path. We remark that the code, besides the proof,
-needs a finite
-$h$: a dead end whose $h$ is `infinite_cost()` makes $g + h$ overflow
-with integer costs ([`FringeSearch.h:165`][FringeSearch.h:155]),
-whereas `BeamSearch` and `RBFS` drop such a successor when it is
-generated.
+and a graph with no path. We remark that with integer costs a dead end,
+whose $h$ is `infinite_cost()`, would make $g + h$ overflow; hence, the fringe
+search drops such a successor when it is generated, as do `BeamSearch`,
+`RBFS`, IDA$^*$ (which never descends into it) and DDD-A$^*$ (which does not
+write it).
 
 ## 4.11 The bounds of iterative deepening {#sec-4-11}
 

@@ -71,6 +71,8 @@
 
 #include <cstdint>
 
+#include <limits>
+
 #include <optional>
 
 #include <stdexcept>
@@ -353,6 +355,10 @@ class IDAStar {
     // u, so as not to capture it
     if constexpr( observes< Observer > )
      obs.on_generate( 0 , v , & path.back() , g + c , hv );
+    // a dead end, cut for good: with an integer Cost, g + h would overflow
+    if constexpr( ! std::numeric_limits< Cost >::has_infinity )
+     if( hv == infinite_cost< Cost >() )
+      return;
     const Cost k = w.key( g + c , hv );
     if( k > bound ) {                            // cut: a candidate bound
      cut.add( k );

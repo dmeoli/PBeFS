@@ -89,6 +89,8 @@
 
 #include <filesystem>
 
+#include <limits>
+
 #include <map>
 
 #include <memory>
@@ -378,6 +380,11 @@ class DDDAStar {
        if( c <= Cost( 0 ) )
         throw( std::logic_error( "DDDAStar: an edge of a cost that is not"
                                  " positive" ) );
+       // a dead end, not written: with an integer Cost, g + h would
+       // overflow
+       if constexpr( ! std::numeric_limits< Cost >::has_infinity )
+        if( hv == infinite_cost< Cost >() )
+         return;
        if( g + c + hv < k.f )
         throw( std::logic_error( "DDDAStar: the heuristic is not"
                                  " consistent" ) );

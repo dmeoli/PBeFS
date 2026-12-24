@@ -1137,6 +1137,26 @@ void test_graph( void )
  check( refused && root && d.solved() && ( d.cost == 5 ) &&
         ( d.stats.stored == 2 ) , "A* refuses a negative heuristic, and "
         "does not store a dead end of integer costs" );
+ // IDA* cuts the dead end for good, and DDD-A* does not write it (its
+ // g + h overflowed into a key below the parent's, an inconsistency)
+ const auto di = idastar( dead );
+ bool written = false;
+ try {
+  ADS::TempDirectory dir;
+  DDDOptions x;
+  x.directory = dir.path();
+  const auto dd = ddd_astar( dead , SearchOptions{} , x );
+  written = dd.solved() && ( dd.cost == 5 );
+  }
+ catch( const std::logic_error & ) {
+  written = false;
+  }
+ const auto df = fringe_search( dead );
+ check( di.solved() && ( di.cost == 5 ) && ( di.stats.expanded == 2 ) &&
+        written && df.solved() && ( df.cost == 5 ) &&
+        ( df.stats.expanded == 1 ) ,
+        "IDA*, DDD-A* and the fringe search skip a dead end of integer "
+        "costs" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

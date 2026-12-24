@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- IDAStar, DDDAStar and FringeSearch with integer costs drop a successor
+  whose h is infinite_cost(), a dead end, whose g + h overflowed: IDA*
+  descended into it, DDD-A* threw that the heuristic is not consistent and
+  the fringe search expanded it (sections 4.4, 4.6 and 4.10).
 - inverse_leads_back( d , s ) tests a Domain for the hypothesis of the skip
   of the parent, that the inverse of the operator of each successor leads
   back to s, which the concept OperatorDomain cannot check (section 1.5).

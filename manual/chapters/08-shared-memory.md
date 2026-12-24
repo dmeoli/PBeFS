@@ -107,7 +107,7 @@ task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
 $\varepsilon_p \ge 1$ of PA$^*$SE, `eps` (1 by default), which the constructor
 raises to the weight $w$ of the options when smaller
-([`PASE.h:238`][PASE.h:238]), the number `candidates` of the states of OPEN
+([`PASE.h:243`][PASE.h:238]), the number `candidates` of the states of OPEN
 that a selection examines (64, and 0 for all of them), and `prune` (true), with
 which the workers do not expand the states through which no goal can be cheaper
 than the bound allows. The field `expected_nodes` of the options presizes,
@@ -115,7 +115,7 @@ since the next release, the table of the states of PwA$^*$, PA$^*$SE,
 ePA$^*$SE, MPLP and of the farm, as it does the closed list of the sequential
 A$^*$ ([§3.6](03-data-structures.md#sec-3-6)), and is not read by SPA$^*$ and
 MQA$^*$, whose closed list is concurrent. PA$^*$SE needs a `PairwiseDomain`
-([`Domain.h:436`][Domain.h:427]), i.e., a `Domain` with a function
+([`Domain.h:438`][Domain.h:427]), i.e., a `Domain` with a function
 `pairwise_heuristic( s , t )` that estimates the cost of a path from $s$ to
 $t$ (we state its requirements
 in [§8.8](08-shared-memory.md#sec-8-8)), and the searches by edges
@@ -406,7 +406,7 @@ in [Chapter 9](09-hash-distributed.md#ch-9).
 Finally, as the sequential A$^*$ does ([§2.9](02-best-first.md#sec-2-9)
 and [[4]](Z-bibliography.md#ref-4)), all the parallel searches of the library
 skip the move back to the parent in an `OperatorDomain`
-([`Domain.h:500`][Domain.h:488]): the inverse of a move costs as much as the
+([`Domain.h:503`][Domain.h:488]): the inverse of a move costs as much as the
 move, and therefore the parent is never reached more cheaply through its child,
 while the lookup of about one successor in three of the sliding-tile puzzles is
 saved. This keeps the searches well-formed, as in the proof of [Proposition
@@ -536,10 +536,10 @@ of [§8.3](08-shared-memory.md#sec-8-3) allows. The incumbent is a
 recorded under its mutex, taken only when a goal selected is cheaper than the
 value read. Furthermore, the lock of OPEN starts a cache line, followed by
 OPEN and busy, which it protects
-([`SPAStar.h:230`][SPAStar.h:230]), and the incumbent starts another one
-([`SPAStar.h:235`][SPAStar.h:235]), and therefore the reads of $z$ at line 11
+([`SPAStar.h:232`][SPAStar.h:230]), and the incumbent starts another one
+([`SPAStar.h:237`][SPAStar.h:235]), and therefore the reads of $z$ at line 11
 do not share a line with the lock. Also, each worker starts a new line with its
-counters ([`SPAStar.h:248`][SPAStar.h:248]), and thus the counters of two
+counters ([`SPAStar.h:250`][SPAStar.h:248]), and thus the counters of two
 workers never share a line.
 
 ### Invariants and correctness
@@ -1173,7 +1173,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:238`][FarmAStar.h:206]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:240`][FarmAStar.h:206]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -1203,7 +1203,7 @@ admissible, and (H3) $h(t) \le h(t, s) + h(s)$ for all $t$ and $s$. Condition
 triangle inequality that the paper states for $h(\cdot, \cdot)$, written in the
 form that the proofs below use; it holds when $h(t)$ is the pairwise heuristic
 to the nearest goal. The library leaves (H) to the `Domain`
-([`Domain.h:436`][Domain.h:427]). The library has three pairwise heuristics,
+([`Domain.h:438`][Domain.h:427]). The library has three pairwise heuristics,
 each with the matching heuristic $h$: the distance between two cells of a grid
 (with the distance to the goal cell), the sum of the displacements of the tiles
 of a sliding-tile puzzle (with the Manhattan distance) and the number of the
@@ -1213,7 +1213,7 @@ count of the moves that remain, for which the triangle inequality holds. OPEN
 is ordered by $f' = g + w h$, with $w \ge 1$ the weight of the options (1 for
 PA$^*$SE), and the inflation $\varepsilon_p$ of the test below is at least $w$
 (the constructor raises it to $w$ when it is
-smaller, [`PASE.h:227-244`][PASE.h:227-244]).
+smaller, [`PASE.h:232-249`][PASE.h:227-244]).
 
 <a id="def-8-20"></a>**Definition 8.20** (Independence and safety). For
 $\varepsilon_p \ge 1$, a state $s$ is *independent* of a state $t$ if
@@ -1313,7 +1313,7 @@ line 19, a closed state is never improved and never reopened, which is sound
 only because of Lemma 8.21 below. We give the selection as the code makes it,
 with the options `candidates` ($K$, 64 by default) and `prune` (true by
 default) and with $z$ the least $g$ of a goal in OPEN ($\infty$ if none), which
-the insertions of lines 18 and 20 keep ([`PASE.h:392-461`][PASE.h:392-461] and
+the insertions of lines 18 and 20 keep ([`PASE.h:402-471`][PASE.h:392-461] and
 `453-476`).
 
 **Algorithm 8.9** (The selection of PA$^*$SE, under $L$).
@@ -1363,7 +1363,7 @@ in one word, which needs $b g + a h < 2^{32}$ (checked with `ADS_CONTRACTS` at
 least 1, since a larger key would otherwise be cut to its low 32 bits).
 The `Solution` of a goal of cost
 $c$ carries the lower bound $\lceil c / \varepsilon_p \rceil$ ($c /
-\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:227-244`][PASE.h:227-244]
+\varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:232-249`][PASE.h:227-244]
 and `287-295`).
 
 ![Figure 8.13. A selection of PA$^*$SE. (a) $w_0$ expands $t$;
@@ -1500,7 +1500,7 @@ were all added at line 18) and no goal was selected; hence none is reachable.
 $\square$
 
 We remark that the proposition relies on two choices of the code
-([`PASE.h:419-436`][PASE.h:419-436] and `456-461`), i.e., the states skipped at
+([`PASE.h:429-446`][PASE.h:419-436] and `456-461`), i.e., the states skipped at
 line 3 do not count among the $K$ states examined, and SAFE does not check the
 pruned states of OPEN. Were they counted, with `prune` and $K > 0$ the first
 $K$ states of OPEN could all be skipped while BE is empty (which is possible
@@ -1582,7 +1582,7 @@ per successor. $\square$
 
 We now turn to the implementation, which we have kept close to the pseudocode.
 OPEN and BE are ordered sets (B-trees of the default data
-structures, [`PASE.h:394-395`][PASE.h:394-395]). The scan of line 6 is bounded
+structures, [`PASE.h:404-405`][PASE.h:394-395]). The scan of line 6 is bounded
 by $K$ states, which bounds the time under $L$ (a state further down would have
 to be checked against a longer and longer prefix of OPEN), and by Proposition
 8.23 the bound costs no progress under its condition. Also, the hashes of the
@@ -1636,7 +1636,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:1159`][Domain.h:1077]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:1162`][Domain.h:1077]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1646,11 +1646,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:1175`][Domain.h:1093]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:1178`][Domain.h:1093]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:1191`][Domain.h:1109]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:1194`][Domain.h:1109]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2319,11 +2319,11 @@ and whose bounds do not exceed $C^*$.
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
 [ConcurrentClosed.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/structures/std/ConcurrentClosed.h#L134
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1077]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1159
-[Domain.h:1093]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1175
-[Domain.h:1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1191
-[Domain.h:427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L436
-[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L500
+[Domain.h:1077]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1162
+[Domain.h:1093]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1178
+[Domain.h:1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1194
+[Domain.h:427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L438
+[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L503
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
 [EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L245
 [EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L261-L270
@@ -2333,7 +2333,7 @@ and whose bounds do not exceed $C^*$.
 [EPASE.h:866-908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L866-L908
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L238
+[FarmAStar.h:206]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L240
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L319-L479
@@ -2347,11 +2347,11 @@ and whose bounds do not exceed $C^*$.
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h
 [PASE.h:18]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L18
-[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L227-L244
-[PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L238
-[PASE.h:392-461]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L392-L461
-[PASE.h:394-395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L394-L395
-[PASE.h:419-436]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L419-L436
+[PASE.h:227-244]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L232-L249
+[PASE.h:238]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L243
+[PASE.h:392-461]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L402-L471
+[PASE.h:394-395]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L404-L405
+[PASE.h:419-436]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h#L429-L446
 [PWAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h
 [PWAStar.h:100]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L100
 [PWAStar.h:220-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L220-L371
@@ -2366,9 +2366,9 @@ and whose bounds do not exceed $C^*$.
 [Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117
 [SPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h
 [SPAStar.h:16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L16
-[SPAStar.h:230]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L230
-[SPAStar.h:235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L235
-[SPAStar.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L248
+[SPAStar.h:230]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L232
+[SPAStar.h:235]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L237
+[SPAStar.h:248]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SPAStar.h#L250
 [structures]: https://github.com/dmeoli/PBeFS/tree/main/include/PBeFS/astar/structures
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py

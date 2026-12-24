@@ -108,7 +108,7 @@ edge between them, as condition (i) of Definition 11.1
 requires.](../figures/safepbnf-abstraction.svg){#fig-11-1}
 
 In the library, a `Domain` provides an abstraction by modeling the concept
-`NBlockDomain` ([`Domain.h:422`][Domain.h:413]), i.e., by three members:
+`NBlockDomain` ([`Domain.h:424`][Domain.h:413]), i.e., by three members:
 `num_nblocks()`, the number $N$ of nblocks; `nblock( s )`, the nblock
 $\phi(s) \in \{0, \ldots, N - 1\}$ of a state; and
 `for_each_nblock_successor( b , f )`, which calls `f(a)` for each
@@ -117,7 +117,7 @@ below). Figure 11.1 gives the picture on a grid; in the library, three domains
 model the concept, as follows (one can of course add the three members to any
 other `Domain` that has a "natural" abstraction).
 
-* `Grid< Moves >` ([`Grid.h:747-773`][Grid.h:747-773]): the nblocks are the
+* `Grid< Moves >` ([`Grid.h:758-784`][Grid.h:747-773]): the nblocks are the
   rectangles of `nblock_width()` $\times$ `nblock_height()` cells given by the
   `GridNBlocks` of the constructor (squares of $s \times s$ cells, $s = 20$, by
   default, and 20 in `AStarBench`; `GridNBlocks::coarse` gives a number of
@@ -142,7 +142,7 @@ the figures of this chapter from Figure 11.3 on (where, for
 readability, the nblocks are numbered from 1).
 
 In the library, the search is the class template `SafePBNF`
-([`SafePBNF.h:266-271`][SafePBNF.h:266-271]), whose parameters are the `Domain`
+([`SafePBNF.h:268-273`][SafePBNF.h:266-271]), whose parameters are the `Domain`
 (a model of `NBlockDomain`), the executor that runs the workers (the default
 thread pool unless another one is given; the executors are described in
 [§1.6](01-introduction.md#sec-1-6) and
@@ -166,7 +166,7 @@ void set_executor( Executor & ex ) noexcept;
 [[nodiscard]] SolutionT solve( void ) const;
 ```
 
-`PBNFOptions` ([`SafePBNF.h:195-212`][SafePBNF.h:195-212]) derives from the
+`PBNFOptions` ([`SafePBNF.h:197-214`][SafePBNF.h:195-212]) derives from the
 `ParallelOptions` of the other parallel searches
 ([§8.1](08-shared-memory.md#sec-8-1)) and adds three fields,
 
@@ -178,14 +178,14 @@ whose meaning, with that of the inherited fields, is the following:
 
 * `min_expansions`, the number $m$ of expansions that a worker makes in
   an nblock before it may switch to another one (32 by default; 0 is
-  taken as 1, [`SafePBNF.h:290-291`][SafePBNF.h:290-291]);
+  taken as 1, [`SafePBNF.h:292-293`][SafePBNF.h:290-291]);
 * `safe`, true by default for Safe PBNF, and false for plain PBNF, in which
   no nblock is ever hot and a worker leaves its nblock only for a better
   free one (section 11.4);
 * `schedule`, the decreasing weights, not below 1, of the iterations of
   Anytime Restarting PBNF (ARPBNF), empty by default; the constructor throws
   `std::invalid_argument` if they do not decrease or fall below 1
-  ([`SafePBNF.h:292-297`][SafePBNF.h:292-297]);
+  ([`SafePBNF.h:294-299`][SafePBNF.h:292-297]);
 * of the inherited fields, `threads` is the number $p$ of workers (0 is
   taken as 1), and `node_limit` stops the search with the status
   `node_limit` when a worker has allocated that many nodes; the fields
@@ -545,7 +545,7 @@ worker publishes after each expansion.
 ```
 
 Before the first call, the root $s_0$ is inserted in OPEN($\phi(s_0)$) and its
-nblock is put in the free list ([`SafePBNF.h:328-335`][SafePBNF.h:328-335]).
+nblock is put in the free list ([`SafePBNF.h:330-337`][SafePBNF.h:328-335]).
 Line 7 drops the stale entries of OPEN, i.e., those whose node has been closed
 or has received a smaller $g$ since the entry was pushed (the lazy deletion of
 [§3.1](03-data-structures.md#sec-3-1)). Line 8 empties OPEN($b$) when its first
@@ -629,7 +629,7 @@ With `safe` false (plain PBNF), line 18 reads no scope, the test of line 19
 becomes $f(\text{free list}) < f(b)$, lines 20 and 22 are not executed, and
 the test of line 28 drops $f(b) \le f(b')$; a worker therefore never sets
 an nblock hot, $\sigma_h \equiv 0$, and it keeps its nblock unless a free
-one is better ([`SafePBNF.h:742-834`][SafePBNF.h:742-834]). The check
+one is better ([`SafePBNF.h:744-836`][SafePBNF.h:742-834]). The check
 reads no interference scope, and takes the lock of the graph only when a
 free nblock is better.
 
@@ -650,7 +650,7 @@ and the iteration ends at line 32. Then the worker that finds no nblock in use,
 with the graph locked, orders OPEN $\cup$ INCONS of each nblock by the next
 weight, empties CLOSED, records the incumbent with the bound $\min(z, \min f)$
 over OPEN $\cup$ INCONS, and frees the nblocks again, until the bound reaches
-$z$ ([`SafePBNF.h:585-633`][SafePBNF.h:585-633]). Burns et al. re-sort at each
+$z$ ([`SafePBNF.h:587-635`][SafePBNF.h:585-633]). Burns et al. re-sort at each
 new incumbent, in parallel, whereas the library re-sorts at the end of each
 iteration, when no worker holds an nblock, which needs no protocol. These
 searches, their bounds and their proofs belong with the bounded-suboptimal and
@@ -1074,7 +1074,7 @@ since a livelock needs an infinite state space.
 It remains to state how the workers learn that the search is over. The flag
 `done` of the nblock graph is the only signal: it is set at line 32, or by a
 worker that reaches the node limit (under the lock of the graph,
-[`SafePBNF.h:707-714`][SafePBNF.h:707-714]), and a worker returns only when it
+[`SafePBNF.h:709-716`][SafePBNF.h:707-714]), and a worker returns only when it
 has read it, or at line 32. The following proposition shows that the detection
 is both sound (the flag is never set too early) and live (once it is set, all
 the workers return).
@@ -1100,12 +1100,12 @@ places: asleep at line 33, in a check or a call of NEXTNBLOCK, or in
 the expansions of lines 7 to 13. The flag is set under the lock and
 followed by a notification of all the sleepers under the same lock
 (`wake all`); a sleeper wakes, takes the lock and returns at its next
-test of `done` ([`SafePBNF.h:810-811`][SafePBNF.h:810-811]), and a worker that
+test of `done` ([`SafePBNF.h:812-813`][SafePBNF.h:810-811]), and a worker that
 waits for the lock does the same once it has it. A worker in its expansions
 reaches a check in finite time by (A1); there, either OPEN($b$) is empty and
 NEXTNBLOCK takes the lock, or SHOULDSWITCH takes it after $m$
 expansions and returns true on reading `done`
-([`SafePBNF.h:732-733`][SafePBNF.h:732-733]). Then NEXTNBLOCK takes the lock (a
+([`SafePBNF.h:734-735`][SafePBNF.h:732-733]). Then NEXTNBLOCK takes the lock (a
 try-lock that fails only returns to the expansions, which reach the next check,
 and by (A2) it does not fail forever), does not keep $b$ (its test reads
 `done`), releases it and returns at the test of `done`. (iii) The waits and the
@@ -1127,7 +1127,7 @@ Note that the node limit leaves the worker that reaches it holding its nblock
 (it returns at once), and therefore the counter of the nblocks in use does not
 reach 0 afterwards. This is harmless, since each other worker returns on
 reading `done`, and the status is then `node_limit` whatever the incumbent
-([`SafePBNF.h:371-371`][SafePBNF.h:371-371]; cf. Exercise 11.5).
+([`SafePBNF.h:373-373`][SafePBNF.h:371-371]; cf. Exercise 11.5).
 
 The results of this section hold for plain PBNF (`safe` false) as well,
 but those on the hot nblocks. With no nblock ever hot, $\sigma_h \equiv 0$,
@@ -1143,7 +1143,7 @@ cases of `check_astar_edges`.
 
 ## 11.7 The implementation {#sec-11-7}
 
-`SafePBNF::solve()` ([`SafePBNF.h:310-375`][SafePBNF.h:310-375]) builds the
+`SafePBNF::solve()` ([`SafePBNF.h:312-377`][SafePBNF.h:310-375]) builds the
 nblock graph and the workers, inserts the root, runs the workers on the
 executor, and then collects their counters and rebuilds the path. The timer of
 the `Solution` starts at the beginning of `solve()` and stops at its end. We
@@ -1157,7 +1157,7 @@ Algorithms 11.1 to 11.3.
 
 ### The nblocks
 
-An nblock ([`SafePBNF.h:387-404`][SafePBNF.h:387-404]), which typically groups
+An nblock ([`SafePBNF.h:389-406`][SafePBNF.h:387-404]), which typically groups
 many states (400 cells on the grids of the benchmark), holds its OPEN list (the
 bucket queue for integer costs, its keys stored less an offset, and the binary
 heap otherwise) and its table of
@@ -1261,7 +1261,7 @@ hence $|I(b)| \le 16$, a bound that we have not checked to be tight.
 
 ACQUIRE and RELEASE are lines 35 to 45 of the pseudocode, and SETHOT and
 SETCOLD are lines 46 to 58, with the same names in lowercase in the code
-([`SafePBNF.h:518-582`][SafePBNF.h:518-582]); SETHOT reads the published values
+([`SafePBNF.h:520-584`][SafePBNF.h:518-582]); SETHOT reads the published values
 of the hot nblocks of $I(b)$ to apply case 2 of Burns et al. We keep the free
 list $F$ in an ordered map (a B-tree of the default data structures) keyed by
 the pairs $(f(b), b)$. Hence, the first entry is the best nblock, the ties go
@@ -1269,7 +1269,7 @@ to the smaller id, the removal of a given nblock is exact, and line 30 is a
 single scan from the first key not below $z$. An nblock knows whether it is in
 $F$ and with which key, and the operations of the pseudocode that touch $F$ are
 the following (`make_free`, `make_busy`, `prune_free`, `best_free` and
-`best_scope`, [`SafePBNF.h:443-484`][SafePBNF.h:443-484] and `514-522`).
+`best_scope`, [`SafePBNF.h:445-486`][SafePBNF.h:443-484] and `514-522`).
 
 **Algorithm 11.5** (Safe PBNF: the free list, under the lock of the
 graph).
@@ -1349,7 +1349,7 @@ scheduling; the try-lock of line 25 is there to keep that time "small".
 
 The check and the choice of the next nblock follow Algorithm 11.2
 (`should_switch` and `next_nblock`,
-[`SafePBNF.h:742-834`][SafePBNF.h:742-834]). The lock of the graph is the one
+[`SafePBNF.h:744-836`][SafePBNF.h:742-834]). The lock of the graph is the one
 of the executor (`Executor::lock_type`), so that the same code runs on the
 threads of C++ and on OpenMP, and a worker waits on a
 `std::condition_variable_any`, which works with any lock. The expansion is that
@@ -1360,7 +1360,7 @@ First, the successors are generated (without the move back to the parent, in a
 table computed and prefetched, i.e., requested from memory without waiting for
 it. In the second phase the lookups follow, and therefore the cache misses of
 the tables overlap. Lines 9 to 12 of Algorithm 11.1 are thus the following
-(`expand` and `insert`, [`SafePBNF.h:809-886`][SafePBNF.h:809-886]).
+(`expand` and `insert`, [`SafePBNF.h:811-888`][SafePBNF.h:809-886]).
 
 **Algorithm 11.6** (Safe PBNF: the expansion of $u$, in the nblock $b$
 held by the worker, with no lock but that of the incumbent).
@@ -1395,14 +1395,14 @@ where pruning by a past value of $z$ is shown to be sound). The insertion into
 a neighboring nblock lowers its published value with a relaxed atomic store at
 line 96, which is safe since only the worker that holds the scope writes it (a
 reader may see a "stale" value, as discussed below). Each worker allocates its
-nodes from a private arena (`f_pool`, [`SafePBNF.h:934`][SafePBNF.h:934]),
+nodes from a private arena (`f_pool`, [`SafePBNF.h:936`][SafePBNF.h:934]),
 whose nodes are never moved; hence, the parent pointers that cross the workers
 stay valid until the end, and they are followed only after all the workers have
 returned. The worker object is aligned to a cache line
-([`SafePBNF.h:661`][SafePBNF.h:661]), and the counters of two workers never
+([`SafePBNF.h:663`][SafePBNF.h:661]), and the counters of two workers never
 share a line. After each expansion, a worker publishes the least $f$ of its
 OPEN list (line 13) and compares the size of its arena with `node_limit`
-([`SafePBNF.h:704-714`][SafePBNF.h:704-714]).
+([`SafePBNF.h:706-716`][SafePBNF.h:704-714]).
 
 The cost of an expansion is thus that of the sequential A$^*$ with the same
 lists. It consists of the generation of the successors, one call of BLOCK per
@@ -1645,33 +1645,33 @@ called under the lock of the graph, as SETHOT does?
 
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:413]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L422
+[Domain.h:413]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L424
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
-[Grid.h:747-773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L747-L773
+[Grid.h:747-773]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L758-L784
 [NBlockMap.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h
 [NBlockMap.h:114-142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L114-L142
 [NBlockMap.h:15-16]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L15-L16
 [NBlockMap.h:88-92]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBlockMap.h#L88-L92
 [SafePBNF.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h
-[SafePBNF.h:195-212]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L195-L212
-[SafePBNF.h:266-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L266-L271
-[SafePBNF.h:290-291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L290-L291
-[SafePBNF.h:292-297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L292-L297
-[SafePBNF.h:310-375]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L310-L375
-[SafePBNF.h:328-335]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L328-L335
-[SafePBNF.h:371-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L371-L371
-[SafePBNF.h:387-404]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L387-L404
-[SafePBNF.h:443-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L443-L484
-[SafePBNF.h:518-582]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L518-L582
-[SafePBNF.h:585-633]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L585-L633
-[SafePBNF.h:661]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L661
-[SafePBNF.h:704-714]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L704-L714
-[SafePBNF.h:707-714]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L707-L714
-[SafePBNF.h:732-733]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L732-L733
-[SafePBNF.h:742-834]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L742-L834
-[SafePBNF.h:809-886]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L809-L886
-[SafePBNF.h:810-811]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L810-L811
-[SafePBNF.h:934]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L934
+[SafePBNF.h:195-212]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L197-L214
+[SafePBNF.h:266-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L268-L273
+[SafePBNF.h:290-291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L292-L293
+[SafePBNF.h:292-297]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L294-L299
+[SafePBNF.h:310-375]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L312-L377
+[SafePBNF.h:328-335]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L330-L337
+[SafePBNF.h:371-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L373-L373
+[SafePBNF.h:387-404]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L389-L406
+[SafePBNF.h:443-484]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L445-L486
+[SafePBNF.h:518-582]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L520-L584
+[SafePBNF.h:585-633]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L587-L635
+[SafePBNF.h:661]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L663
+[SafePBNF.h:704-714]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L706-L716
+[SafePBNF.h:707-714]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L709-L716
+[SafePBNF.h:732-733]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L734-L735
+[SafePBNF.h:742-834]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L744-L836
+[SafePBNF.h:809-886]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L811-L888
+[SafePBNF.h:810-811]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L812-L813
+[SafePBNF.h:934]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SafePBNF.h#L936
 [SlidingTile.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h
 [SlidingTile.h:550-586]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L550-L586
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h

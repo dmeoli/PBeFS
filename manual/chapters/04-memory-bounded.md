@@ -885,7 +885,7 @@ uses it to build the pattern databases
 `DDDAStar` is the External A$^*$ of Edelkamp, Jabbar and Schrödl
 [[39]](Z-bibliography.md#ref-39), with the hash-based DDD of Korf
 [[40]](Z-bibliography.md#ref-40) in place of the external sorts. It
-requires a `DiskDomain` ([`DDDAStar.h:138`][DDDAStar.h:138]), i.e., a
+requires a `DiskDomain` ([`DDDAStar.h:142`][DDDAStar.h:138]), i.e., a
 `Domain` with integer costs, since a bucket is a pair of values, and
 with trivially copyable states, since they are written to the files as
 their bytes. Its declarations, without the bodies, are
@@ -1997,7 +1997,7 @@ code returns the incumbent of the branch-and-bound also when the node
 limit stops the iteration before its end, which (ii) does not cover:
 the cost of the incumbent is then only an upper bound on $C^*$, and
 `Solution::bound` is $\min(z, \ell_k)$, i.e., the lower bound of (i)
-([`IDAStar.h:248-259`][IDAStar.h:240-251]). The test `idastar` checks
+([`IDAStar.h:252-263`][IDAStar.h:240-251]). The test `idastar` checks
 IDA$^*$-CR with $r = 2$ on grids with 8 moves and costs from 1 to 3,
 where the classical bounds are many, and on two instances of the
 15-puzzle of Korf, against A$^*$; it also checks that the first path of
@@ -2622,15 +2622,14 @@ first two depths of the tree that the test checks.
 [BeamSearch.h:198-200]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BeamSearch.h#L208-L210
 [BreadthFirst.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BreadthFirst.h
 [DDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h
-[DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L138
+[DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L142
 [DDDAStar.h:23-36]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L23-L36
 [Deepening.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [FringeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h
-[FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L165
 [HPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HPAStar.h
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L248-L259
+[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L252-L263
 [Layers.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Layers.h
 [PartialExpansion.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PartialExpansion.h
 [RBFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RBFS.h

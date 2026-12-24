@@ -271,7 +271,7 @@ $w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-19)).
 ### The interface
 
 A search of the library takes a type `D` that models the concept `Domain` of
-[`Domain.h:310`][Domain.h:301]. Such a type has the type `state_type` (a
+[`Domain.h:312`][Domain.h:301]. Such a type has the type `state_type` (a
 copyable value compared with `==`), the arithmetic type `cost_type` of $g$, $h$
 and the costs, and the members `initial_state()`, `is_goal( s )`, `heuristic( s
 )`, `hash( s )` (a well spread hash of 64 bits, used by CLOSED) and
@@ -281,7 +281,7 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:694`][AStar.h:694]) is
+The class template `AStar< D , Open >` ([`AStar.h:696`][AStar.h:694]) is
 constructed from the domain, which must outlive it, and from the
 `SearchOptions` of [`Solution.h:332`][Solution.h:321]. The three options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
@@ -316,7 +316,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:962`][AStar.h:959]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:964`][AStar.h:959]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -1036,12 +1036,12 @@ generates the parent of the node it expands. Such a successor is a duplicate
 that CLOSED would drop, since it is reached with a $g$ larger than that of the
 parent; yet, detecting it costs a hash and a lookup, i.e., one of the about $b$
 lookups of each expansion. A domain that models the concept `OperatorDomain`
-([`Domain.h:500`][Domain.h:488]) avoids it. Its `for_each_successor( s , h_s ,
+([`Domain.h:503`][Domain.h:488]) avoids it. Its `for_each_successor( s , h_s ,
 op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1413`][Domain.h:1331]) calls this form when the
+`for_each_child` ([`Domain.h:1416`][Domain.h:1331]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -3246,8 +3246,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:851`][AStar.h:851]) and read before it
-returns ([`AStar.h:926`][AStar.h:923]). Hence, it does not include the start
+`AStar::solve()` calls ([`AStar.h:853`][AStar.h:851]) and read before it
+returns ([`AStar.h:928`][AStar.h:923]). Hence, it does not include the start
 of the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -3509,17 +3509,17 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L694
-[AStar.h:851]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L851
-[AStar.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L926
-[AStar.h:959]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L962
+[AStar.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L696
+[AStar.h:851]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L853
+[AStar.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L928
+[AStar.h:959]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L964
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1413
-[Domain.h:301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L310
-[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L500
+[Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1416
+[Domain.h:301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L312
+[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L503
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
 [Engine.h:245-285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L245-L285

@@ -337,7 +337,7 @@ from the root down as in the check of [[182]](Z-bibliography.md#ref-182),
 while the sets of the standard library and of Boost visit them in order.
 
 By default OPEN is `MOHeap`, and for integer costs it may be `MOBucketQueue`
-([`MultiObjective.h:578`][MultiObjective.h:570]), i.e., a bucket for each
+([`MultiObjective.h:579`][MultiObjective.h:570]), i.e., a bucket for each
 value of $f_1$ on a ring that doubles as needed, with each bucket a heap in
 the order of OPEN. A queue of this kind is suggested by Ahmadi et al.
 [[184]](Z-bibliography.md#ref-184), whose buckets, however, keep the ties of
@@ -703,7 +703,7 @@ window makes the common case (cf. line 9 of Algorithm 17.4). In full, it
 answers the others. For two objectives we keep the full vectors in the tree of
 EMOA$^*$ of the vectors $(0, v)$, whose truncations are the vectors $v$ and
 form a staircase, and a check takes $O(\log n)$. For three, we keep them in a
-`LayerIndex` ([`MultiObjective.h:664`][MultiObjective.h:656]), which keeps the
+`LayerIndex` ([`MultiObjective.h:673`][MultiObjective.h:656]), which keeps the
 vectors by increasing first component in layers of a few of them, with a
 Fenwick tree [[189]](Z-bibliography.md#ref-189) over the layers; each node of
 the tree keeps the vectors of the layers it covers truncated as in [Lemma
@@ -714,7 +714,7 @@ compares $x$ with the vectors of its own layer whose first component is not
 larger; these are the layers of $f_1$ of the indexed pruning of Xu et al.
 [[187]](Z-bibliography.md#ref-187), here on prefixes. For more objectives a
 node of the Fenwick tree costs too much to keep, and a `BlockIndex`
-([`MultiObjective.h:796`][MultiObjective.h:788]) keeps the vectors in blocks by
+([`MultiObjective.h:805`][MultiObjective.h:788]) keeps the vectors in blocks by
 increasing first component, with a segment tree of the minima of the blocks,
 component by component. A check descends into a node of this tree only if its
 minimum weakly dominates $x$ (the block-minimum index of
@@ -929,9 +929,9 @@ front by hand; then check it with the example.
 [MultiObjective.h:410]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L418
 [MultiObjective.h:449]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L457
 [MultiObjective.h:511]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L519
-[MultiObjective.h:570]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L578
-[MultiObjective.h:656]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L664
-[MultiObjective.h:788]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L796
+[MultiObjective.h:570]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L579
+[MultiObjective.h:656]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L673
+[MultiObjective.h:788]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjective.h#L805
 [MultiObjectiveGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h
 [MultiObjectiveGraph.h:106]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L106
 [MultiObjectiveGraph.h:152]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L152

@@ -90,6 +90,8 @@
 
 #include <vector>
 
+#include "ADS/Contract.h"
+
 #include "ADS/priority/DaryHeap.h"
 
 #include "PBeFS/astar/Domain.h"
@@ -212,7 +214,8 @@ class LazyQueue {
  * of the options, and bound is the least \f$ f \f$ of OPEN when the goal is
  * selected. The order of the options chooses the focal search (with
  * \f$ d \f$, \f$ h \f$ or \f$ g + ( 2 w - 1 ) h \f$ as the second order) or
- * EES; \f$ d \f$ is the distance of a DistanceDomain, \f$ h \f$ otherwise.
+ * EES; \f$ d \f$ is the distance of a DistanceDomain, \f$ h \f$ otherwise,
+ * never negative (checked with ADS_CONTRACTS at least 1).
  * The closed nodes reached through a cheaper path are reopened, and the
  * goal is tested when it is selected. anytime and drop_duplicates of the
  * options are not read; the constructor throws std::invalid_argument if the
@@ -294,11 +297,14 @@ class FocalSearch {
     } ).first;
    }
 
-  // the distance d of the state s, whose heuristic is h
+  // the distance d of the state s, whose heuristic is h; never negative,
+  // or the corrections of EES would lower f-hat below f
   Cost dist( const State & s , Cost h ) const {
    if constexpr( DistanceDomain< D > ) {
     static_cast< void >( h );
-    return( Cost( d.distance( s ) ) );
+    const Cost x = Cost( d.distance( s ) );
+    ADS_PRE( x >= Cost( 0 ) );
+    return( x );
     }
    else
     return( h );

@@ -388,6 +388,28 @@ void test_focal( const std::string & data )
    p.node_limit = limit;
    return( FocalSearch< std::decay_t< decltype( e ) > >( e , p ).solve() );
    } , k == FocalOrder::distance ? "A*eps" : "EES" );
+ // a negative distance refused by EES, with the contracts
+ {
+  struct Negative : ExplicitGraph< int > {
+   using ExplicitGraph< int >::ExplicitGraph;
+   [[nodiscard]] int distance( std::uint32_t ) const noexcept {
+    return( -1 );
+    }
+   };
+  Negative g( 2 , 0 , 1 );
+  g.add_edge( 0 , 1 , 1 );
+  FocalOptions p;
+  p.weight = 2;
+  p.order = FocalOrder::explicit_estimation;
+  bool refused = ADS_CONTRACTS == 0;
+  try {
+   static_cast< void >( FocalSearch< Negative >( g , p ).solve() );
+   }
+  catch( const ADS::contract_violation & ) {
+   refused = true;
+   }
+  check( refused , "EES refuses a negative distance with the contracts" );
+  }
  bounded_edges( []( const auto & e , std::size_t limit ) {
   SearchOptions p;
   p.weight = 2;

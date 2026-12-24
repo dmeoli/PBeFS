@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- FocalSearch checks with the contracts of ADS that the distance of a
+  DistanceDomain is not negative, which the bound of EES assumes
+  (section 6.6).
 - IDAStar, DDDAStar and FringeSearch with integer costs drop a successor
   whose h is infinite_cost(), a dead end, whose g + h overflowed: IDA*
   descended into it, DDD-A* threw that the heuristic is not consistent and

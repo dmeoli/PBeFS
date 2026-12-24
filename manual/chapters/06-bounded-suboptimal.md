@@ -1191,8 +1191,10 @@ below $B$ when $B$ rises, and line 8 puts back only those above it when $B$
 falls). Hence FOCAL is not empty at line 7, and a node expanded at line 9 has
 $f \le B = w f_{\min}$; a goal $t$ has $h(t) = 0$, hence $g(t) = f(t) \le w
 f_{\min} \le w C^*$. In EES the corrections are nonnegative ($\bar\epsilon_h$
-is taken as 0 when negative, and $\hat d \ge 0$), and hence $\hat f \ge f \ge
-g$ for any node, whatever the errors. A goal returned at line 3 or 4 has $g \le
+is taken as 0 when negative, and $\hat d \ge 0$, since the distance of a
+`DistanceDomain` is never negative, which `FocalSearch` checks with
+`ADS_CONTRACTS` at least 1), and hence $\hat f \ge f \ge g$ for any node,
+whatever the errors. A goal returned at line 3 or 4 has $g \le
 \hat f \le w f(b_f) \le w C^*$, and one returned at line 5 has the least $f$ of
 CLEANUP, i.e., it is optimal. The search ends, since each iteration closes a
 node with a new value of $g$ or moves an entry between the lists a bounded

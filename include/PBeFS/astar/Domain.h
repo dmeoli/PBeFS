@@ -446,7 +446,8 @@ concept PairwiseDomain = Domain< D > &&
 /** distance( s ) estimates the number of edges of a cheapest path from s
  * to a goal, the \f$ d \f$ of the searches that prefer the nodes closer to
  * a goal in edges rather than in cost [see Thayer and Ruml, IJCAI 2011];
- * it need not be admissible, and it is \f$ h \f$ when every edge costs 1. */
+ * it need not be admissible, but it is never negative, and it is
+ * \f$ h \f$ when every edge costs 1. */
 
 template< class D >
 concept DistanceDomain = Domain< D > &&

@@ -58,6 +58,7 @@ cost-partition      -         saturated and general cost partitionings, stores
 cartesian           -         Cartesian abstractions by CEGAR, dead-end store
 random-walk         -         random walks from a state, for the samples
 patterns            -         the interesting patterns of factored tasks
+cond-projection     -         projections of conditional effects, SCP and h*
 diverse-orders      -         diverse orders by hill climbing on the samples
 cp-store            -         shared tables of the store, values with a bound
 permutation         -         the lex, tree and Myrvold-Ruskey rankings

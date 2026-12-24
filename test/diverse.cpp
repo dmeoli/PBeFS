@@ -7,7 +7,10 @@
  * walks of random_walk_state() on a chain, whose last state is the length,
  * and on the 8-puzzle; patterns, the interesting patterns of a
  * small factored task and, against a reference written here, of the SAS+
- * tasks of the data, read as factored domains; diverse-orders, the orders
+ * tasks of the data, read as factored domains; cond-projection, the
+ * projections of a small task with conditional effects and of random ones
+ * against a reference written here, with their saturated cost
+ * partitionings against h*; diverse-orders, the orders
  * of hill_climb_order() and diversify() on the 8-puzzle, on the 15-puzzle
  * and on small abstractions of Rubik's cube; cp-store, the tables shared
  * by CostPartitionStore and its values cut above a bound.
@@ -318,6 +321,386 @@ std::map< Cube , int > cube_ball( int depth )
  return( dist );
  }
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a factored task with conditional effects: the lists of ListTask, the
+// conditional effects of each operator, after its effects, and the costs
+struct CondTask {
+ using state_type = Values;
+ using cost_type = int;
+ struct Effect {
+  std::uint32_t var , value;
+  std::vector< FactoredFact > cond;
+  };
+ struct Op {
+  std::vector< FactoredFact > pre , eff;
+  std::vector< Effect > cond;
+  int cost = 1;
+  };
+ std::vector< std::uint32_t > ranges;
+ std::vector< Op > ops;
+ std::vector< FactoredFact > goal;
+ Values init;
+
+ std::size_t num_variables( void ) const { return( ranges.size() ); }
+ Values initial_state( void ) const { return( init ); }
+ std::size_t range( std::uint32_t v ) const { return( ranges[ v ] ); }
+ std::uint32_t value( const Values & s , std::uint32_t v ) const {
+  return( s[ v ] );
+  }
+ std::size_t num_operators( void ) const { return( ops.size() ); }
+ int operator_cost( std::uint32_t o ) const { return( ops[ o ].cost ); }
+ template< class F >
+ void for_each_precondition( std::uint32_t o , F && f ) const {
+  for( const auto & x : ops[ o ].pre )
+   f( x.var , x.value );
+  }
+ template< class F >
+ void for_each_effect( std::uint32_t o , F && f ) const {
+  for( const auto & x : ops[ o ].eff )
+   f( x.var , x.value );
+  }
+ template< class F >
+ void for_each_goal_fact( F && f ) const {
+  for( const auto & x : goal )
+   f( x.var , x.value );
+  }
+ bool has_conditional_effects( void ) const {
+  return( std::ranges::any_of( ops , []( const Op & o ) {
+           return( ! o.cond.empty() );
+           } ) );
+  }
+ template< class F >
+ void for_each_conditional_effect( std::uint32_t o , F && f ) const {
+  for( const auto & e : ops[ o ].cond )
+   f( e.var , e.value , std::span< const FactoredFact >( e.cond ) );
+  }
+
+ // the successor of s by o, none if o is not applicable: the conditions
+ // read in s, the last effect that holds on a variable counting
+ std::optional< Values > apply( std::uint32_t o , const Values & s ) const {
+  const auto holds = [ & ]( const std::vector< FactoredFact > & p ) {
+   return( std::ranges::all_of( p , [ & ]( const FactoredFact & f ) {
+            return( s[ f.var ] == f.value );
+            } ) );
+   };
+  if( ! holds( ops[ o ].pre ) )
+   return( std::nullopt );
+  Values t = s;
+  for( const auto & e : ops[ o ].eff )
+   t[ e.var ] = e.value;
+  for( const auto & e : ops[ o ].cond )
+   if( holds( e.cond ) )
+    t[ e.var ] = e.value;
+  return( t );
+  }
+
+ // the states of the task, by their number in mixed radix
+ std::size_t num_states( void ) const {
+  std::size_t n = 1;
+  for( auto r : ranges )
+   n *= r;
+  return( n );
+  }
+ Values state( std::size_t i ) const {
+  Values s( ranges.size() );
+  for( std::size_t v = 0 ; v < ranges.size() ; ++v ) {
+   s[ v ] = std::uint32_t( i % ranges[ v ] );
+   i /= ranges[ v ];
+   }
+  return( s );
+  }
+ std::size_t index( const Values & s ) const {
+  std::size_t i = 0 , m = 1;
+  for( std::size_t v = 0 ; v < ranges.size() ; ++v ) {
+   i += s[ v ] * m;
+   m *= ranges[ v ];
+   }
+  return( i );
+  }
+ };
+
+static_assert( ConditionalFactoredDomain< CondTask > );
+
+// the distances to the goals of the graph of n states whose arcs are
+// ( a , cost , b ), by Bellman and Ford; cp_infinity where no goal is
+// reached
+std::vector< std::int64_t > reference_distances(
+ std::size_t n , const std::vector< char > & goal ,
+ const std::vector< std::tuple< std::size_t , int , std::size_t > > & arcs )
+{
+ std::vector< std::int64_t > h( n , cp_infinity );
+ for( std::size_t a = 0 ; a < n ; ++a )
+  if( goal[ a ] )
+   h[ a ] = 0;
+ for( bool changed = true ; changed ; ) {
+  changed = false;
+  for( const auto & [ a , c , b ] : arcs )
+   if( ( h[ b ] < cp_infinity ) && ( h[ b ] + c < h[ a ] ) ) {
+    h[ a ] = h[ b ] + c;
+    changed = true;
+    }
+  }
+ return( h );
+ }
+
+// h* of every state of d, by the moves of apply()
+std::vector< std::int64_t > reference_hstar( const CondTask & d )
+{
+ const std::size_t n = d.num_states();
+ std::vector< char > goal( n , 0 );
+ std::vector< std::tuple< std::size_t , int , std::size_t > > arcs;
+ for( std::size_t i = 0 ; i < n ; ++i ) {
+  const Values s = d.state( i );
+  goal[ i ] = std::ranges::all_of( d.goal , [ & ]( const FactoredFact & f ) {
+               return( s[ f.var ] == f.value );
+               } );
+  for( std::uint32_t o = 0 ; o < d.ops.size() ; ++o )
+   if( const auto t = d.apply( o , s ) )
+    arcs.emplace_back( i , d.ops[ o ].cost , d.index( *t ) );
+  }
+ return( reference_distances( n , goal , arcs ) );
+ }
+
+// the transitions ( a , o , b ) of the projection of d on p, written apart
+// from the library: at the values y of p, each effect on p holds, fails or
+// is undecided by y and pre( o ), and every choice of the undecided ones
+// is applied, the effects in their order
+std::set< std::tuple< std::uint64_t , std::uint32_t , std::uint64_t > >
+reference_projection( const CondTask & d , const Values & p )
+{
+ std::vector< std::uint64_t > mult( p.size() );
+ std::uint64_t n = 1;
+ for( std::size_t j = 0 ; j < p.size() ; ++j ) {
+  mult[ j ] = n;
+  n *= d.ranges[ p[ j ] ];
+  }
+ const auto pos = [ & ]( std::uint32_t v ) {
+  const auto it = std::ranges::find( p , v );
+  return( it == p.end() ? -1 : int( it - p.begin() ) );
+  };
+ std::set< std::tuple< std::uint64_t , std::uint32_t , std::uint64_t > > tr;
+ for( std::uint64_t a = 0 ; a < n ; ++a ) {
+  Values y( p.size() );
+  for( std::size_t j = 0 ; j < p.size() ; ++j )
+   y[ j ] = std::uint32_t( ( a / mult[ j ] ) % d.ranges[ p[ j ] ] );
+  for( std::uint32_t o = 0 ; o < d.ops.size() ; ++o ) {
+   const auto & op = d.ops[ o ];
+   const auto in_pre = [ & ]( std::uint32_t v ) -> std::int64_t {
+    for( const auto & f : op.pre )
+     if( f.var == v )
+      return( f.value );
+    return( -1 );
+    };
+   bool ok = true;
+   for( const auto & f : op.pre )
+    if( ( pos( f.var ) >= 0 ) && ( y[ std::size_t( pos( f.var ) ) ] !=
+                                   f.value ) )
+     ok = false;
+   if( ! ok )
+    continue;
+   // the effects on p: position, value, 1 if sure, 2 if undecided
+   std::vector< std::tuple< int , std::uint32_t , int > > e;
+   for( const auto & f : op.eff )
+    if( pos( f.var ) >= 0 )
+     e.emplace_back( pos( f.var ) , f.value , 1 );
+   for( const auto & c : op.cond ) {
+    if( pos( c.var ) < 0 )
+     continue;
+    int status = 1;
+    for( const auto & f : c.cond )
+     if( pos( f.var ) >= 0 ) {
+      if( y[ std::size_t( pos( f.var ) ) ] != f.value )
+       status = 0;
+      }
+     else
+      if( in_pre( f.var ) >= 0 ) {
+       if( in_pre( f.var ) != std::int64_t( f.value ) )
+        status = 0;
+       }
+      else
+       if( status == 1 )
+        status = 2;
+    if( status > 0 )
+     e.emplace_back( pos( c.var ) , c.value , status );
+    }
+   if( e.empty() )
+    continue;
+   std::vector< std::size_t > open;
+   for( std::size_t i = 0 ; i < e.size() ; ++i )
+    if( std::get< 2 >( e[ i ] ) == 2 )
+     open.push_back( i );
+   for( std::uint64_t m = 0 ; m < ( std::uint64_t( 1 ) << open.size() ) ;
+        ++m ) {
+    Values z = y;
+    for( std::size_t i = 0 , k = 0 ; i < e.size() ; ++i ) {
+     bool fires = std::get< 2 >( e[ i ] ) == 1;
+     if( ( k < open.size() ) && ( open[ k ] == i ) )
+      fires = ( m >> k++ ) & 1;
+     if( fires )
+      z[ std::size_t( std::get< 0 >( e[ i ] ) ) ] = std::get< 1 >( e[ i ] );
+     }
+    std::uint64_t b = 0;
+    for( std::size_t j = 0 ; j < p.size() ; ++j )
+     b += z[ j ] * mult[ j ];
+    tr.emplace( a , o , b );
+    }
+   }
+  }
+ return( tr );
+ }
+
+// the transitions ( a , o , b ) of x, the self-loops left out
+template< class X >
+std::set< std::tuple< std::uint64_t , std::uint32_t , std::uint64_t > >
+moves_of( const X & x )
+{
+ std::set< std::tuple< std::uint64_t , std::uint32_t , std::uint64_t > > tr;
+ for( std::uint64_t b = 0 ; b < x.size() ; ++b )
+  x.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                              std::uint32_t l ) {
+   if( a != b )
+    tr.emplace( a , l , b );
+   } );
+ return( tr );
+ }
+
+// a random task of 2 to 4 variables of 2 or 3 values, with 3 to 6
+// operators of costs 0 to 3, each with some preconditions, effects and
+// up to 3 conditional effects of up to 2 facts, and a goal of 1 or 2 facts
+CondTask random_cond_task( std::mt19937_64 & g )
+{
+ const auto u = [ & ]( std::uint32_t lo , std::uint32_t hi ) {
+  return( std::uint32_t( std::uniform_int_distribution< std::uint32_t >(
+                          lo , hi )( g ) ) );
+  };
+ CondTask d;
+ const std::uint32_t nv = u( 2 , 4 );
+ for( std::uint32_t v = 0 ; v < nv ; ++v )
+  d.ranges.push_back( u( 2 , 3 ) );
+ const auto fact = [ & ]( std::uint32_t v ) {
+  return( FactoredFact{ v , u( 0 , d.ranges[ v ] - 1 ) } );
+  };
+ const std::uint32_t no = u( 3 , 6 );
+ for( std::uint32_t o = 0 ; o < no ; ++o ) {
+  CondTask::Op op;
+  op.cost = int( u( 0 , 3 ) );
+  for( std::uint32_t v = 0 ; v < nv ; ++v ) {
+   if( u( 0 , 2 ) == 0 )
+    op.pre.push_back( fact( v ) );
+   if( u( 0 , 2 ) == 0 )
+    op.eff.push_back( fact( v ) );
+   }
+  for( std::uint32_t e = u( 0 , 3 ) ; e > 0 ; --e ) {
+   CondTask::Effect c{ 0 , 0 , {} };
+   const FactoredFact f = fact( u( 0 , nv - 1 ) );
+   c.var = f.var;
+   c.value = f.value;
+   for( std::uint32_t k = u( 0 , 2 ) ; k > 0 ; --k )
+    c.cond.push_back( fact( u( 0 , nv - 1 ) ) );
+   op.cond.push_back( std::move( c ) );
+   }
+  d.ops.push_back( std::move( op ) );
+  }
+ const std::uint32_t g0 = u( 0 , nv - 1 );
+ d.goal.push_back( fact( g0 ) );
+ if( u( 0 , 1 ) == 1 )
+  d.goal.push_back( fact( ( g0 + 1 ) % nv ) );
+ d.init = d.state( 0 );
+ return( d );
+ }
+
+// the projections of d on every nonempty set of its variables against the
+// reference, the moves of d among their transitions, and the saturated
+// cost partitionings of the identity order and of 3 random ones admissible
+// and consistent on every state: false at the first failure, which what
+// names
+bool check_cond_task( const CondTask & d , std::uint64_t seed ,
+                      std::string & what )
+{
+ using Space = ExplicitAbstraction< Values >;
+ const std::size_t nv = d.num_variables() , n = d.num_states();
+ std::vector< std::int64_t > cost;
+ for( const auto & op : d.ops )
+  cost.push_back( op.cost );
+ const std::span< const std::int64_t > c( cost );
+ std::vector< Space > spaces;
+ for( std::uint32_t m = 1 ; m < ( 1u << nv ) ; ++m ) {
+  Values p;
+  for( std::uint32_t v = 0 ; v < nv ; ++v )
+   if( ( m >> v ) & 1 )
+    p.push_back( v );
+  const Space x = projection( d , p );
+  const auto ref = reference_projection( d , p );
+  std::set< std::tuple< std::uint64_t , std::uint32_t , std::uint64_t > >
+   loopless;
+  std::vector< std::tuple< std::size_t , int , std::size_t > > arcs;
+  for( const auto & [ a , o , b ] : ref ) {
+   if( a != b )
+    loopless.emplace( a , o , b );
+   arcs.emplace_back( a , d.ops[ o ].cost , b );
+   }
+  if( moves_of( x ) != loopless ) {
+   what = "the transitions";
+   return( false );
+   }
+  std::vector< char > goal( x.size() , 0 );
+  x.for_each_goal( [ & ]( std::uint64_t a ) { goal[ a ] = 1; } );
+  if( goal_distances( x , c ) !=
+      reference_distances( x.size() , goal , arcs ) ) {
+   what = "the distances";
+   return( false );
+   }
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const Values s = d.state( i );
+   for( std::uint32_t o = 0 ; o < d.ops.size() ; ++o )
+    if( const auto t = d.apply( o , s ) ) {
+     const std::uint64_t a = x.abstract_state( s ) ,
+                         b = x.abstract_state( *t );
+     if( ( a != b ) && ! loopless.contains( { a , o , b } ) ) {
+      what = "a move of the task";
+      return( false );
+      }
+     }
+   }
+  spaces.push_back( x );
+  }
+ const auto hstar = reference_hstar( d );
+ std::vector< std::vector< std::uint32_t > > orders( 1 ,
+  std::vector< std::uint32_t >( spaces.size() ) );
+ std::iota( orders[ 0 ].begin() , orders[ 0 ].end() , 0u );
+ for( std::uint64_t k = 1 ; k <= 3 ; ++k )
+  orders.push_back( random_order( spaces.size() , seed + k ) );
+ for( const auto & order : orders ) {
+  const auto tables = saturated_partition(
+   std::span< const Space >( spaces ) ,
+   std::span< const std::uint32_t >( order ) , c );
+  std::vector< std::int64_t > h( n , 0 );
+  for( std::size_t i = 0 ; i < n ; ++i ) {
+   const Values s = d.state( i );
+   for( std::size_t j = 0 ; j < spaces.size() ; ++j ) {
+    const std::int32_t x = tables[ j ][ spaces[ j ].abstract_state( s ) ];
+    h[ i ] = ( ( h[ i ] >= cp_infinity ) || ( x == cp_dead_end ) )
+              ? cp_infinity : h[ i ] + x;
+    }
+   if( ( hstar[ i ] < cp_infinity ) && ! ( h[ i ] <= hstar[ i ] ) ) {
+    what = "admissibility";
+    return( false );
+    }
+   }
+  for( std::size_t i = 0 ; i < n ; ++i )
+   for( std::uint32_t o = 0 ; o < d.ops.size() ; ++o )
+    if( const auto t = d.apply( o , d.state( i ) ) ) {
+     const std::size_t j = d.index( *t );
+     if( ( hstar[ j ] < cp_infinity ) &&
+         ! ( h[ i ] <= d.ops[ o ].cost + h[ j ] ) ) {
+      what = "consistency";
+      return( false );
+      }
+     }
+  }
+ return( true );
+ }
+
  }  // end( anonymous namespace )
 
 /*--------------------------------------------------------------------------*/
@@ -526,6 +909,121 @@ void test_interesting_patterns( const std::string & data )
         "of 1 to 3 variables, with and without small caps" );
  std::cout << "  interesting patterns: " << patterns << " in all on "
            << tasks << " tasks" << std::endl;
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the projections of conditional effects: on a task of a position (0, 3
+// places) and 3 lamps (1, 2 and 3, all to be lit), with the moves of cost
+// 1, an operator of cost 2 that lights the lamp of the position, one of
+// cost 1 that swaps the lamps 1 and 2, and one of cost 1 at the place 2
+// that copies the lamp 1 into the lamp 3 (an effect and a conditional one
+// on it, the last counting), h* = 7 by hand; the transitions of a decided
+// effect and of two undecided ones; the causal graph with the arcs of the
+// conditions, and the interesting patterns that they give; every
+// projection against a reference written apart, the moves among its
+// transitions and the saturated cost partitionings admissible and
+// consistent, on this task and on 300 random ones
+
+void test_cond_projection( const std::string & )
+{
+ using Space = ExplicitAbstraction< Values >;
+ using Pair = std::pair< std::uint64_t , std::uint64_t >;
+ CondTask d;
+ d.ranges = { 3 , 2 , 2 , 2 };
+ d.init = { 0 , 0 , 0 , 0 };
+ d.goal = { { 1 , 1 } , { 2 , 1 } , { 3 , 1 } };
+ for( std::uint32_t a = 0 ; a < 3 ; ++a )
+  for( std::uint32_t b = 0 ; b < 3 ; ++b )
+   if( ( a + 1 == b ) || ( b + 1 == a ) )
+    d.ops.push_back( { { { 0 , a } } , { { 0 , b } } , {} , 1 } );
+ CondTask::Op press{ {} , {} , {} , 2 } , swap{ {} , {} , {} , 1 };
+ for( std::uint32_t i = 0 ; i < 3 ; ++i )
+  press.cond.push_back( { 1 + i , 1 , { { 0 , i } } } );
+ for( std::uint32_t x = 0 ; x < 2 ; ++x ) {
+  swap.cond.push_back( { 2 , x , { { 1 , x } } } );
+  swap.cond.push_back( { 1 , x , { { 2 , x } } } );
+  }
+ d.ops.push_back( press );                                     // 4
+ d.ops.push_back( swap );                                      // 5
+ d.ops.push_back( { { { 0 , 2 } } , { { 3 , 0 } } ,
+                    { { 3 , 1 , { { 1 , 1 } } } } , 1 } );    // 6
+ const auto hstar = reference_hstar( d );
+ check( d.has_conditional_effects() && has_conditional_effects( d ) &&
+        ( hstar[ d.index( d.init ) ] == 7 ) ,
+        "the lamps: conditional effects, h* = 7" );
+ const auto label = [ & ]( const Space & x , std::uint32_t l ) {
+  std::set< Pair > t;
+  for( std::uint64_t b = 0 ; b < x.size() ; ++b )
+   x.for_each_labelled_predecessor( b , [ & ]( std::uint64_t a ,
+                                               std::uint32_t m ) {
+    if( m == l )
+     t.emplace( a , b );
+    } );
+  return( t );
+  };
+ const Space p13 = projection( d , { 1 , 3 } ) , p2 = projection( d , { 2 } );
+ check( label( p13 , 6 ) == std::set< Pair >{ { 0 , 0 } , { 1 , 3 } ,
+                                              { 2 , 0 } , { 3 , 3 } } ,
+        "projection on the lamps 1 and 3: the copy decided, the last "
+        "effect counting" );
+ const std::vector< std::int64_t > cost{ 1 , 1 , 1 , 1 , 2 , 1 , 1 };
+ check( ( label( p2 , 5 ) == std::set< Pair >{ { 0 , 0 } , { 0 , 1 } ,
+                                               { 1 , 0 } , { 1 , 1 } } ) &&
+        ( label( p2 , 4 ) == std::set< Pair >{ { 0 , 0 } , { 0 , 1 } ,
+                                               { 1 , 1 } } ) &&
+        p2.is_irrelevant( 0 ) && p2.is_irrelevant( 6 ) &&
+        ( goal_distances( p2 , std::span< const std::int64_t >( cost ) ) ==
+          std::vector< std::int64_t >{ 1 , 0 } ) ,
+        "projection on the lamp 2: every outcome of the undecided effects" );
+ const CausalGraph cg = causal_graph( d );
+ check( ( cg.pre[ 1 ] == Values{ 0 , 2 } ) &&
+        ( cg.pre[ 2 ] == Values{ 0 , 1 } ) &&
+        ( cg.pre[ 3 ] == Values{ 0 , 1 } ) && cg.pre[ 0 ].empty() &&
+        ( cg.eff[ 1 ] == Values{ 2 , 3 } ) ,
+        "causal_graph: the arcs of the conditions" );
+ const std::vector< Values > two{ { 1 } , { 2 } , { 3 } , { 0 , 1 } ,
+                                  { 1 , 2 } , { 1 , 3 } , { 0 , 2 } ,
+                                  { 2 , 3 } , { 0 , 3 } };
+ CondTask plain = d;
+ for( auto & op : plain.ops )
+  op.cond.clear();
+ check( ( interesting_patterns( d ) == two ) &&
+        ( std::ranges::count( interesting_patterns( plain ) ,
+                              Values{ 0 , 1 } ) == 0 ) ,
+        "interesting patterns: the position with each lamp, by the "
+        "conditions only" );
+ std::string what;
+ check( check_cond_task( d , 1 , what ) ,
+        "the lamps: the projections, the moves and the saturated cost "
+        "partitionings" + ( what.empty() ? "" : " (" + what + ")" ) );
+ std::vector< Space > spaces;
+ for( const auto & p : two )
+  spaces.push_back( projection( d , p ) );
+ std::vector< std::uint64_t > at;
+ for( const auto & x : spaces )
+  at.push_back( x.abstract_state( d.init ) );
+ Values id( spaces.size() );
+ std::iota( id.begin() , id.end() , 0u );
+ const double h0 = scp_value( std::span< const Space >( spaces ) , id ,
+                              std::span< const std::uint64_t >( at ) ,
+                              std::span< const std::int64_t >( cost ) );
+ check( ( h0 > 0 ) && ( h0 <= 7 ) , "the lamps: the saturated cost "
+        "partitioning of the interesting patterns in ( 0 , h* ]" );
+ std::cout << "  the lamps: h = " << h0 << " of h* = 7 at the start"
+           << std::endl;
+
+ // the random tasks
+ std::mt19937_64 g( 2027 );
+ std::size_t tasks = 0 , failed = 0;
+ for( ; tasks < 300 ; ++tasks ) {
+  const CondTask t = random_cond_task( g );
+  if( ! check_cond_task( t , tasks , what ) ) {
+   if( failed++ == 0 )
+    std::cout << "  random task " << tasks << ": " << what << std::endl;
+   }
+  }
+ check( failed == 0 , "300 random tasks: the projections, the moves and "
+                      "the saturated cost partitionings" );
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

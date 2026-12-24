@@ -1459,6 +1459,7 @@ void test_cartesian( const std::string & );
 // [see diverse.cpp]
 void test_random_walk( const std::string & );
 void test_interesting_patterns( const std::string & );
+void test_cond_projection( const std::string & );
 void test_diverse_orders( const std::string & );
 void test_cp_store( const std::string & );
 

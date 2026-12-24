@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   peak resident set) and under callgrind or cachegrind (instructions,
   simulated misses of the caches, branches and their mispredictions),
   writing one row of counts.csv per run with the build (type, commits of
-  PBeFS and of ADS, compiler, flags), the mode of the transparent huge
+  PBeFS and of ADS, compiler, flags, whether the tool was compiled with
+  Highway, which the report names when it was not), the mode of the transparent huge
   pages, GLIBC_TUNABLES (--hugetlb sets glibc.malloc.hugetlb=1) and
   whether the prefetch was issued, and the counters of the library summed
   over the lines of the tool; the report lists the counts of every A/A row

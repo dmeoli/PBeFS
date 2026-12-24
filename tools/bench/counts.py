@@ -20,13 +20,14 @@
 #   when the search has one worker, and in the whole process otherwise, which #
 #   the column region says. Every run is one row of <out>/counts.csv: the     #
 #   run, the build (its directory and type, the commits of PBeFS and of ADS,  #
-#   the compiler and its flags), the machine (the mode of the transparent     #
-#   huge pages, GLIBC_TUNABLES, whether the prefetch was issued), the         #
-#   process, the events of valgrind and the counters of the library summed    #
-#   over the lines of the tool (the episodes of lpaworld, the batches of      #
-#   --changes); a row already in counts.csv is not made again. Before every   #
-#   run the marker ~/TIMED-RUN-IN-PROGRESS is looked for, and run stops if it #
-#   is there.                                                                 #
+#   the compiler and its flags, whether the tool was compiled with Highway),  #
+#   the machine (the mode of the transparent huge pages, GLIBC_TUNABLES,      #
+#   whether the prefetch was issued), the process, the events of valgrind     #
+#   and the counters of the library summed over the lines of the tool (the    #
+#   episodes of lpaworld, the batches of --changes); a row already in         #
+#   counts.csv is not made again. Before every run the marker                 #
+#   ~/TIMED-RUN-IN-PROGRESS is looked for, and run stops if it is there. The  #
+#   report names the batteries of a build without Highway.                    #
 #                                                                             #
 #   report prints, for every A/A row and every repetition after the first,    #
 #   the counts that differ from those of the run it repeats: none may differ  #
@@ -67,7 +68,7 @@ SRC = campaign.SRC
 META = ('id,battery,inst,search,aa_of,mode,region,rep,host,date,build,'
         'build_type,'
         'commit,ads_commit,compiler,flags,thp,thp_defrag,glibc_tunables,'
-        'prefetch,valgrind,threads,argv').split(',')
+        'highway,prefetch,valgrind,threads,argv').split(',')
 PROC = 'exit,status,cost,wall,user,sys,maxrss_kb'.split(',')
 EVENTS = 'Ir,Dr,Dw,I1mr,D1mr,D1mw,ILmr,DLmr,DLmw,Bc,Bcm,Bi,Bim'.split(',')
 COUNTERS = ('lines,expanded,reexpanded,under,generated,duplicates,sent,'
@@ -217,6 +218,19 @@ def bracketed(path):
         with open(path) as f:
             m = re.search(r'\[(\w+)\]', f.read())
             return m.group(1) if m else ''
+    except OSError:
+        return ''
+
+
+def highway_of(build, tool):
+    """1 if the tool of the build was compiled with ADS_WITH_HIGHWAY (the
+    flags of its target in CMake), 0 if without it, empty if the build is
+    not one of CMake"""
+    path = os.path.join(build, 'tools', 'CMakeFiles', tool + '.dir',
+                        'flags.make')
+    try:
+        with open(path) as f:
+            return '1' if '-DADS_WITH_HIGHWAY' in f.read() else '0'
     except OSError:
         return ''
 
@@ -414,6 +428,7 @@ def make(args, meta, b, k, s, mode, rep, done):
                 'rep': rep,
                 'date': datetime.datetime.now().isoformat(timespec='seconds'),
                 'glibc_tunables': tun, 'prefetch': prefetch_of(text),
+                'highway': highway_of(args.build, b.tool),
                 'threads': p, 'argv': shlex.join(r.argv)})
     for k in PROC:
         res[k] = row.get(k, '')
@@ -516,6 +531,17 @@ def report(path):
         for c in diff:
             print('    %-14s %s -> %s' % (c, base[c], r[c]))
         if one and exact:
+            bad += 1
+    for h, what in (('0', 'WITHOUT Highway: its prefetches do nothing'),
+                    ('', 'of unknown Highway (not a build of CMake)')):
+        tools = sorted({r['battery'] for r in rows if r['highway'] == h})
+        if tools:
+            print('build %s, in %s' % (what, ', '.join(tools)))
+    for r in rows:
+        if r['prefetch'] and r['highway'] and r['prefetch'] != r['highway']:
+            print('%s/%s %s: prefetch %s but highway %s' % (
+                r['battery'], r['inst'], r['search'], r['prefetch'],
+                r['highway']))
             bad += 1
     print('A/A: %d pairs, %d of one worker with differences or runs not '
           'solved%s' % (pairs, bad, '' if not spread else

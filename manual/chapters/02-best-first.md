@@ -3268,7 +3268,9 @@ run once more as their A/A rows. Each search runs in a process of its own,
 alone and under `valgrind --tool=callgrind` (or `cachegrind`), with the
 simulation of the caches and of the branches, and each run is a row of
 `counts.csv` with the build (its type, the commits of PBeFS and of ADS, the
-compiler and its flags), the mode of the transparent huge pages of the machine
+compiler and its flags, whether the tool was compiled with Google Highway,
+whose absence makes the prefetches do nothing and which the report of
+`counts.py` names), the mode of the transparent huge pages of the machine
 and `GLIBC_TUNABLES` ([§3.7](03-data-structures.md#sec-3-7)), `prefetch`, the
 peak resident set of the process (read by `getrusage`, as `/usr/bin/time -v`
 reads it), the events of valgrind and the counters of `SearchStats` or

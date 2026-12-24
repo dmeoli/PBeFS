@@ -86,6 +86,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/ConcurrentClosed.h"
 
 #include "PBeFS/astar/HDAStar.h"
@@ -378,7 +380,7 @@ class SPAStar {
   typename Closed::Local f_local;               // the nodes it allocated
   std::vector< typename Closed::Successor > f_succ;  // of the expansion
   SearchStats f_st;                             // its counters
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
   const NodeT * v_parent = nullptr;             // the node expanded
   detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
@@ -391,7 +393,7 @@ class SPAStar {
  ParallelOptions f_options;                            ///< the options
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( SPAStar ) )

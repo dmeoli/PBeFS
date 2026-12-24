@@ -81,6 +81,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Deepening.h"
 
 #include "PBeFS/astar/HDAStar.h"
@@ -272,7 +274,7 @@ class TDS {
   Cost g;
   Cost h;
   TNode * parent;
-  [[no_unique_address]] OperatorOf< D > o;        // the operator of s
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;        // the operator of s
   std::uint32_t key;                               // the key of s
   };
 

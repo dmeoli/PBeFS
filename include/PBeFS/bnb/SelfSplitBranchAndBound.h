@@ -89,6 +89,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/bnb/ParallelBranchAndBound.h"
 
 /*--------------------------------------------------------------------------*/
@@ -447,7 +449,7 @@ class SelfSplitBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( SelfSplitBranchAndBound ) )
 

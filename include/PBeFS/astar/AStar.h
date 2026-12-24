@@ -172,6 +172,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Domain.h"
 
 #include "PBeFS/astar/DomainModel.h"
@@ -931,7 +933,7 @@ class AStar {
  const D * f_domain;                                 ///< the Domain
  SearchOptions f_options;                            ///< the options
  Weight< Cost > f_w;                                 ///< the weight
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  std::unique_ptr< Work > f_work;          ///< the structures of search()
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 

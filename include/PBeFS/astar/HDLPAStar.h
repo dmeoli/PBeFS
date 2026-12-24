@@ -143,6 +143,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/concurrent/MinBoard.h"
 
 #include "ADS/concurrent/SingleWriterFlatTable.h"
@@ -1842,7 +1844,7 @@ class HDLPAStar {
  const Dist & f_dist;                    ///< the work distribution
  HDLPAOptions f_options;                               ///< the options
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
  Observer * f_run = nullptr;               ///< the observer of a solve()
  unsigned f_p = 1;                                     ///< the workers

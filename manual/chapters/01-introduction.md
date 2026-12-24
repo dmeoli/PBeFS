@@ -650,8 +650,10 @@ pairwise heuristic proves independent. In the order of
 In the searches, the operator is stored in each node, and in each
 message of HDA$^*$, through the type `OperatorOf< D >`
 ([`Domain.h:1246`][Domain.h:1164]), which is an empty type when `D` is not
-an `OperatorDomain`. With `[[no_unique_address]]` on it, a node or a
-message of a problem without operators does not grow by a single byte.
+an `OperatorDomain`. With `ADS_NO_UNIQUE_ADDRESS` on it (the attribute
+`[[no_unique_address]]`, or `[[msvc::no_unique_address]]` where the standard
+one has no effect, as under the ABI of MSVC), a node or a message of a problem
+without operators does not grow by a single byte.
 
 Next, the incremental Zobrist key of `IncrementalFeatureDomain` rests on an
 identity of the exclusive or, which [Proposition

@@ -163,6 +163,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/AStar.h"
 
 #include "PBeFS/astar/Distribution.h"
@@ -421,8 +423,8 @@ class HDAStar {
   SCost g;
   SCost h;
   NodeT * parent;
-  [[no_unique_address]] OperatorOf< D > o;        // the operator of s
-  [[no_unique_address]] MsgKey key;                // the key of s
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;        // the operator of s
+  ADS_NO_UNIQUE_ADDRESS MsgKey key;                // the key of s
   bool lent = false;            // s is lent, parent being its own node
   };
 
@@ -431,8 +433,8 @@ class HDAStar {
   State s;
   SCost g;
   SCost h;
-  [[no_unique_address]] MsgKey key;                // the key of s
-  [[no_unique_address]] OperatorOf< D > o;        // the operator of s
+  ADS_NO_UNIQUE_ADDRESS MsgKey key;                // the key of s
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;        // the operator of s
   bool lent = false;                               // s is lent
   };
 
@@ -1358,7 +1360,7 @@ class HDAStar {
   Cost f_seen = infinite_cost< Cost >();        // the incumbent of f_lim
   detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
                                  f_sh.clock };  // its limits
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1369,7 +1371,7 @@ class HDAStar {
  Weight< Cost > f_w;                                   ///< the weight
  TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( HDAStar ) )

@@ -123,6 +123,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/bnb/MultiQueueBranchAndBound.h"
 
 /*--------------------------------------------------------------------------*/
@@ -1127,7 +1129,7 @@ class AffinityBranchAndBound {
   std::vector< Entry > v_keep;                  // the nodes kept by hand()
   // the move costs of the local nodes, with their indices, in hand()
   std::vector< std::pair< double , std::size_t > > v_far;
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1136,7 +1138,7 @@ class AffinityBranchAndBound {
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
  Feed * f_feed = nullptr;                     ///< the feed, if any
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( AffinityBranchAndBound ) )
 

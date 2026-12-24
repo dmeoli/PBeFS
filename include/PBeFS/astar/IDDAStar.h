@@ -94,6 +94,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/dictionary/FlatHashTable.h"
 
 #include "ADS/external/RecordFile.h"
@@ -215,14 +217,14 @@ class IDDAStar {
   State s;
   State parent;
   Cost g;
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   };
 
  /// what a buffer keeps of a state
  struct Val {
   State parent;
   Cost g;
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   };
 
  struct Hash {

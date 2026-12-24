@@ -126,6 +126,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/core/ModelEvents.h"
 
 #include "PBeFS/core/Result.h"
@@ -2488,7 +2490,7 @@ class BranchAndBoundSearch {
  unsigned f_worker;                                   ///< the worker
  Feed * f_feed = nullptr;                             ///< the feed, if any
  const std::atomic< bool > * f_stop = nullptr;        ///< the stop, if any
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( BranchAndBoundSearch ) )
 

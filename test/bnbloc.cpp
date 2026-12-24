@@ -618,6 +618,13 @@ void test_bb_feed( void )
            ( std::min( s.value , rv ) == opt ) ,
            "feed of the root's children to " + scheme + " with " +
            std::to_string( p ) + " workers" + ex );
+    // a bound stated alone is something to take, as a push
+    BBFeed< RandomTree::node_type , long > q;
+    q.pending( r.bound );
+    const bool told = q.ready();
+    const auto [ qover , qb ] = q.take( []( auto && ) {} );
+    check( told && ! q.ready() && ! qover && qb && ( *qb == r.bound ) ,
+           "a feed is ready after pending() alone" + ex );
     BBFeed< RandomTree::node_type , long > e;
     e.close();
     const auto z = solve_by< Executor >( scheme , t , o , & e );

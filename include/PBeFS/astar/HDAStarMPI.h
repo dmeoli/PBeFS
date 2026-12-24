@@ -78,6 +78,8 @@
 
 #include <mpi.h>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/HDAStar.h"
 
 #include "PBeFS/core/SearchUtils.h"
@@ -201,10 +203,10 @@ class HDAStarMPI {
   State state;
   Cost g;
   Cost h;
-  [[no_unique_address]] ParentOf p;                // its parent
+  ADS_NO_UNIQUE_ADDRESS ParentOf p;                // its parent
   bool closed;
   bool expanded;
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   std::uint32_t key;                                // the key of state
   };
 
@@ -213,8 +215,8 @@ class HDAStarMPI {
   State s;
   Cost g;
   Cost h;
-  [[no_unique_address]] ParentOf p;                // its parent
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS ParentOf p;                // its parent
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   std::uint32_t key;                                // the key of s
   };
 

@@ -102,6 +102,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/bnb/BBModifications.h"
 
 #include "PBeFS/bnb/BranchAndBoundScheme.h"
@@ -565,7 +567,7 @@ class IncrementalBranchAndBound {
  BBScheme f_scheme;                             ///< the scheme
  BBRepair f_repair;                             ///< the repair
  Executor * f_ex = nullptr;                     ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  Policy f_policy;                                ///< of the restart
  std::uint64_t f_root = 1;    ///< evaluated by the last search from the root
  bool f_solved = false;                         ///< a tree is kept

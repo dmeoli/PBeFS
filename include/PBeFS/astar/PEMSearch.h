@@ -112,6 +112,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/dictionary/FlatHashTable.h"
 
 #include "ADS/external/RecordFile.h"
@@ -250,13 +252,13 @@ class PEMSearch {
  struct Rec {
   State s;
   std::uint64_t parent;
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   };
 
  /// what the table of a partition keeps of a state
  struct Val {
   std::uint64_t parent;
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   };
 
  struct Hash {

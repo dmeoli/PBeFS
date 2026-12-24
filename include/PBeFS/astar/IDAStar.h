@@ -79,6 +79,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Deepening.h"
 
 #include "PBeFS/astar/Domain.h"
@@ -304,7 +306,7 @@ class IDAStar {
   bool stop = false;                              ///< a limit is reached
   SearchStats st;                                 ///< the counters
   const Weight< Cost > & w;                       ///< the weight
-  [[no_unique_address]] observer_ref< Observer > obs;  ///< the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > obs;  ///< the observer
   bool bpmx;                                      ///< BPMX on the successors
   struct Kid {                                    ///< a successor (BPMX)
    State s;
@@ -447,7 +449,7 @@ class IDAStar {
  const D & f_domain;                                 ///< the Domain
  IDAOptions f_options;                               ///< the options
  Weight< Cost > f_w;                                 ///< the weight
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( IDAStar ) )

@@ -66,6 +66,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/concurrent/ConcurrentFlatTable.h"
 
 #include "PBeFS/astar/BiBestFirst.h"
@@ -537,7 +539,7 @@ class ParallelBidirectional {
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
  Executor * f_ex = nullptr;                          ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( ParallelBidirectional ) )

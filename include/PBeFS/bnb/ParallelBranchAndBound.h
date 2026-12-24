@@ -118,6 +118,8 @@
 
 #include <type_traits>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/bnb/BranchAndBound.h"
 
 #include "PBeFS/core/Incumbent.h"
@@ -1175,7 +1177,7 @@ class SharedBranchAndBound {
   BBTrailPtr f_last;                            // its last node
   Value f_own{};                                // the own bound of its node
   std::unique_ptr< Parent > f_up;               // ... its parent, if any
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1184,7 +1186,7 @@ class SharedBranchAndBound {
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
  Feed * f_feed = nullptr;                     ///< the feed, if any
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( SharedBranchAndBound ) )
 
@@ -1565,7 +1567,7 @@ class DistributedBranchAndBound {
   std::uint64_t f_sent[ 2 ] = { 0 , 0 };
   std::vector< std::uint64_t > v_got;           // received, by tag
   std::vector< unsigned > v_tags;               // the tags received
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -1573,7 +1575,7 @@ class DistributedBranchAndBound {
  const P & f_p;                                       ///< the problem
  Options f_options;                           ///< the options
  Executor * f_ex = nullptr;                   ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
 
  };  // end( class( DistributedBranchAndBound ) )
 

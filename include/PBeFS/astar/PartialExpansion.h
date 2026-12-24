@@ -89,6 +89,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Domain.h"
 
 #include "PBeFS/astar/Node.h"
@@ -183,7 +185,7 @@ class PartialExpansionBase {
   bool expanded;
   std::uint8_t op;
   Cost F;
-  [[no_unique_address]] Extra extra;
+  ADS_NO_UNIQUE_ADDRESS Extra extra;
   };
 
  /// an entry of OPEN

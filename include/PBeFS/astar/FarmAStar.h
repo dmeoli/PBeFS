@@ -114,6 +114,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/HDAStar.h"
 
 #include "ADS/parallel/Farm.h"
@@ -322,7 +324,7 @@ class FarmAStar {
           // per successor: its node, state, edge cost, h and operator
   std::uint64_t goals = 0;                  // the goals that lowered z
   // the worker of the farm that expanded it, + 1, if observed
-  [[no_unique_address]] std::conditional_t< observes< Observer > , unsigned ,
+  ADS_NO_UNIQUE_ADDRESS std::conditional_t< observes< Observer > , unsigned ,
                                             NullObserver > worker{};
   };
 
@@ -630,7 +632,7 @@ class FarmAStar {
   Cost f_h0{};                                  // the h of the root
   // the incumbents of an anytime search
   std::vector< typename SolutionT::Improvement > v_impr;
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   };
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -693,7 +695,7 @@ class FarmAStar {
  Weight< Cost > f_w;                                   ///< the weight
  TieGapLimit< Cost > f_lim;            ///< L of the exhaustive termination
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( FarmAStar ) )

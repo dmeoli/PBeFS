@@ -116,6 +116,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/priority/BucketQueue.h"
 
 #include "ADS/priority/DaryHeap.h"
@@ -1278,7 +1280,7 @@ class LPAStar {
  std::uint64_t f_place = 0;                          ///< buckets of the heads
  std::optional< detail::SearchBudget > f_budget;     ///< the limits
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  Observer * f_run = nullptr;               ///< the observer of a solve()
 
  };  // end( class( LPAStar ) )

@@ -106,6 +106,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/GreedySearch.h"
 
 #include "PBeFS/astar/HDAStar.h"
@@ -1005,7 +1007,7 @@ class HDGBFS {
   Cost g;
   Cost h;
   NodeT * parent;
-  [[no_unique_address]] OperatorOf< D > o;        // the operator of s
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;        // the operator of s
   std::uint32_t key;                               // the key of s
   };
 

@@ -99,6 +99,8 @@
 
 #include <type_traits>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Bidirectional.h"
 
 /*--------------------------------------------------------------------------*/
@@ -388,7 +390,7 @@ class BiBestFirst {
 
  const D & f_domain;                                 ///< the Domain
  BidirectionalOptions f_options;                     ///< the options
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 
  };  // end( class( BiBestFirst ) )

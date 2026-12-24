@@ -173,6 +173,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/HDAStar.h"
 
 #include "PBeFS/astar/NBlockMap.h"
@@ -933,7 +935,7 @@ class SafePBNF {
   Graph & f_g;                                  // the nblock graph
   NodePool< NodeT > f_pool;                     // the nodes it allocated
   SearchStats f_st;                             // its counters
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
   detail::SearchBudget f_budget{ f_a.f_options , f_a.f_stop ,
                                  f_g.clock };   // its limits
@@ -945,7 +947,7 @@ class SafePBNF {
  PBNFOptions f_options;                                ///< the options
  Weight< Cost > f_w;                                   ///< the weight
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( SafePBNF ) )

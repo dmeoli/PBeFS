@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BBFeed::pending() marks the feed ready and wakes a search that waits, as
+  push() does, so that the search reads the bound at once (section 13.24);
+  the 54 bare [[no_unique_address]] of the headers are
+  ADS_NO_UNIQUE_ADDRESS, which takes effect under the ABI of MSVC too.
 - BBRegionEnlarged and BBObjectiveChanged state that their callables run
   at the next search, after the later changes of the batch, and so must read
   only values captured when the event is built (section 13.12).

@@ -5575,7 +5575,9 @@ feed when no more will come. The sequential search, the shared queue and the
 affinity take the feed by `set_feed()`, or `parallel_branch_and_bound()` with
 its last argument; a search with a feed starts from its nodes (and from the
 nodes given, but not from the root), takes the new ones at each extraction,
-and waits for them when it has none.
+and waits for them when it has none. A call of `pending( b )` wakes a search
+that waits, as a push does, so that it reads a pending bound that prunes at
+once instead of at its next push or at the end of its wait.
 
 <a id="prop-13-50"></a>**Proposition 13.50** (The feed). Let $F$ be the nodes
 pushed in the feed before it is closed, and assume that their subsets, with

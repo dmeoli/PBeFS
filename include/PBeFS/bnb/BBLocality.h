@@ -257,11 +257,15 @@ class BBFeed {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// states the bound b (in the sense of the problem) of the nodes still to
- /// come
+ /// come, waking a search that waits, so that it reads b at once
 
  void pending( V b ) {
-  std::lock_guard< std::mutex > guard( f_m );
-  f_pending = b;
+  {
+   std::lock_guard< std::mutex > guard( f_m );
+   f_pending = b;
+   f_ready.store( true , std::memory_order_release );
+   }
+  f_cv.notify_all();
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
@@ -285,8 +289,8 @@ class BBFeed {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// true if nodes were pushed or the feed was closed since the last take(),
- /// read without the lock
+ /// true if nodes were pushed, a bound stated by pending() or the feed
+ /// closed since the last take(), read without the lock
 
  [[nodiscard]] bool ready( void ) const noexcept {
   return( f_ready.load( std::memory_order_acquire ) );
@@ -316,7 +320,7 @@ class BBFeed {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// waits at most the given time for a push or the close
+ /// waits at most the given time for a push, a pending() or the close
 
  void wait( std::chrono::microseconds t ) const {
   std::unique_lock< std::mutex > lock( f_m );

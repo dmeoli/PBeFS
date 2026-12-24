@@ -133,6 +133,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/Domain.h"
 
 #include "PBeFS/astar/Node.h"
@@ -1215,7 +1217,7 @@ class GreedySearch {
  std::size_t f_m;                                    ///< the heuristics
  HeuristicCache< D > * f_cache = nullptr;            ///< the cache, if any
  bool f_preferred = false;                           ///< the preferred
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
                                                      ///< successors matter
  const std::atomic< bool > * f_stop = nullptr;       ///< the stop, if any
 

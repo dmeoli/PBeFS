@@ -43,6 +43,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/core/SearchUtils.h"
 
 /*--------------------------------------------------------------------------*/
@@ -235,7 +237,7 @@ class SharedIncumbent {
  Line f_line;                                   ///< the value
  alignas( cache_line ) mutable std::mutex f_m;  ///< protects the rest
  Payload f_payload{};                           ///< what goes with it
- [[no_unique_address]] Less f_less;             ///< the order
+ ADS_NO_UNIQUE_ADDRESS Less f_less;             ///< the order
 
  };  // end( class( SharedIncumbent ) )
 

@@ -136,6 +136,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "PBeFS/astar/HDAStar.h"
 
 #include "ADS/tree/BTreeMap.h"
@@ -602,7 +604,7 @@ class PASE {
   Shared & f_sh;                                // the shared data
   NodePool< NodeT > f_pool;                     // the nodes it allocated
   SearchStats f_st;                             // its counters
-  [[no_unique_address]] observer_ref< Observer > f_obs;  // the observer
+  ADS_NO_UNIQUE_ADDRESS observer_ref< Observer > f_obs;  // the observer
   unsigned f_id;                                // the index of the worker
   detail::SearchBudget f_budget;                // its limits
   };
@@ -614,7 +616,7 @@ class PASE {
  std::uint64_t f_wa = 1;                               ///< w = a / b, the a
  std::uint64_t f_wb = 1;                               ///< w = a / b, the b
  Executor * f_ex = nullptr;                            ///< given, or nullptr
- [[no_unique_address]] ObserverSlot< Observer > f_obs;  ///< the observer
+ ADS_NO_UNIQUE_ADDRESS ObserverSlot< Observer > f_obs;  ///< the observer
  const std::atomic< bool > * f_stop = nullptr;         ///< the stop, if any
 
  };  // end( class( PASE ) )

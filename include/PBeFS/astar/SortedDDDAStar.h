@@ -149,6 +149,8 @@
 
 #include <vector>
 
+#include "ADS/Portable.h"
+
 #include "ADS/parallel/ParallelSort.h"
 
 #include "ADS/sort/RadixSort.h"
@@ -334,7 +336,7 @@ class SortedDDDAStar {
  /// that generated the state, of no size when D is not an OperatorDomain
  struct Rec {
   unsigned char b[ sizeof( Hash ) ];
-  [[no_unique_address]] OperatorOf< D > o;
+  ADS_NO_UNIQUE_ADDRESS OperatorOf< D > o;
   };
 
  /// the hash of a record and its two words (hi is 0 for one word)

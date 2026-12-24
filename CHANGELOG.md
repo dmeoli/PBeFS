@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MOBucketQueue lowers its least f_1 at a push below it (e.g., with an
+  inconsistent heuristic), where the difference wrapped around and the ring
+  doubled without end (section 17.3).
 - manual: Lemma 13.41 states that the children of the clique leave out the
   clique of their parent, so that (A1) holds with strict_children only, and
   otherwise in the weaker form that a search from the root tolerates.

@@ -346,14 +346,16 @@ one of the same $f_1$ dominates at its state, which their search repairs at
 the solutions; the buckets of the library keep the order of the heap instead.
 
 <a id="prop-17-4"></a>**Proposition 17.4** (The bucket queue). With integer
-costs and a consistent heuristic, `MOBucketQueue` returns the labels in the
-same order as `MOHeap`, and Algorithm 17.1 then makes the same extractions,
-expansions and checks with either.
+costs, `MOBucketQueue` returns the labels in the same order as `MOHeap`, and
+Algorithm 17.1 then makes the same extractions, expansions and checks with
+either.
 
-*Proof.* By [Lemma 17.1](#lem-17-1) no label pushed has an $f_1$ smaller than
-that of the last label extracted; hence, the least nonempty bucket holds the
-labels of least $f_1$, and its heap returns the least of them in the order of
-OPEN, i.e., the lexicographic order of $f$ with the ties to the first pushed.
+*Proof.* A push below the least $f_1$ of the ring lowers it to the $f_1$
+pushed (the ring doubling until it covers the values from there to the
+largest $f_1$ pushed), which with a consistent heuristic never happens, by
+[Lemma 17.1](#lem-17-1); hence, the least nonempty bucket holds the labels of
+least $f_1$, and its heap returns the least of them in the order of OPEN,
+i.e., the lexicographic order of $f$ with the ties to the first pushed.
 This is also the label that the heap returns, and since the rest of the search
 depends on OPEN only through the order of its extractions, the two runs
 coincide. $\square$

@@ -31,6 +31,8 @@
 
 #include <iostream>
 
+#include <new>
+
 #include <numeric>
 
 #include <random>
@@ -613,8 +615,45 @@ void check_dimacs( Executor * ex , const std::string & data )
 /*--------------------------------------------------------------------------*/
 // the sequential searches
 
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// MOBucketQueue with pushes below its least f_1, as with an inconsistent
+// heuristic: the floor lowered, the items in the order of f_1
+
+static void check_bucket_floor( void )
+{
+ struct Item {
+  std::array< int , 2 > f;
+  };
+ struct Better {
+  bool operator()( const Item & a , const Item & b ) const noexcept {
+   return( a.f < b.f );
+   }
+  };
+ MOBucketQueue< Item , Better > q;
+ std::vector< int > out;
+ bool ok = true;
+ try {
+  for( int k : { 10 , 20 , 5 , 200 } )
+   q.push( Item{ { k , 0 } } );
+  for( int i = 0 ; i < 2 ; ++i )
+   out.push_back( q.pop().f[ 0 ] );
+  q.push( Item{ { 3 , 1 } } );           // below the last extracted
+  q.push( Item{ { 300 , 0 } } );
+  while( ! q.empty() )
+   out.push_back( q.pop().f[ 0 ] );
+  }
+ catch( const std::bad_alloc & ) {
+  ok = false;
+  }
+ check( ok && ( out == std::vector< int >{ 5 , 10 , 3 , 20 , 200 , 300 } ) ,
+        "MOBucketQueue: pushes below its floor lower it" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
 void test_moa( const std::string & data )
 {
+ check_bucket_floor();
  check_examples();
  check_edge_cases();
  check_index< 3 , LayerIndex< long , 3 > >( "LayerIndex" );

@@ -569,10 +569,11 @@ class TreeFrontier {
  * \f$ f_1 \f$, each an MOHeap by Better, on a ring that doubles when a
  * value too far from the least one arrives, as the bucket queues of Ahmadi
  * et al. (ICAPS 2025) but with the ties of \f$ f_1 \f$ kept in the order
- * Better, which keeps the dimensionality reduction exact. The pushes must
- * not go below the first one nor below the last \f$ f_1 \f$ extracted, as
- * in the searches with a consistent heuristic; the items come out in the
- * order of Better if Better orders first by \f$ f_1 \f$. */
+ * Better, which keeps the dimensionality reduction exact. A push below the
+ * least \f$ f_1 \f$ of the ring (e.g., with an inconsistent heuristic)
+ * lowers it, the ring doubling until it covers the values from the new
+ * one to the largest pushed; the items come out in the order of Better if
+ * Better orders first by \f$ f_1 \f$. */
 
 template< class Item , class Better >
 class MOBucketQueue {
@@ -588,8 +589,15 @@ class MOBucketQueue {
   const Cost k = x.f[ 0 ];
   if( v_ring.empty() ) {                 // the first push: the least f_1
    v_ring.resize( 64 );
+   f_low = f_high = k;
+   }
+  if( k < f_low ) {                      // below the floor: lowered to k
+   while( std::size_t( f_high - k ) >= v_ring.size() )
+    grow();
+   f_at = ( f_at - std::size_t( f_low - k ) ) & ( v_ring.size() - 1 );
    f_low = k;
    }
+  f_high = std::max( f_high , k );
   while( std::size_t( k - f_low ) >= v_ring.size() )
    grow();
   v_ring[ ( f_at + std::size_t( k - f_low ) ) & ( v_ring.size() - 1 ) ]
@@ -634,6 +642,7 @@ class MOBucketQueue {
  std::vector< MOHeap< Item , Better > > v_ring;   ///< the buckets
  std::size_t f_at = 0;                             ///< the bucket of f_low
  Cost f_low{};                                     ///< the least f_1
+ Cost f_high{};                                    ///< the largest pushed
  std::size_t f_size = 0;                           ///< the items
 
  };  // end( class( MOBucketQueue ) )

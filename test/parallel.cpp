@@ -670,6 +670,11 @@ class ThrowingDomain {
    } );
   }
  template< class F >
+ void for_each_predecessor( const state_type & s , F && f ) const
+  requires PredecessorDomain< D > {
+  f_d.for_each_predecessor( s , std::forward< F >( f ) );
+  }
+ template< class F >
  void for_each_action( const state_type & s , F && f ) const
   requires EdgeDomain< D > {
   f_d.for_each_action( s , std::forward< F >( f ) );
@@ -738,18 +743,23 @@ struct ThrowingObserver : NullObserver {
 // parallel searches of a Domain, or an observer that throws: the search
 // ends, the other workers too, and solve() throws the exception again
 
+// the searches that can be named on the executor X
+template< class X >
+concept farm_on = requires { typename FarmAStar< Grid< 8 > , X >; };
+template< class X >
+concept hda_on = requires {
+ typename HDAStar< Grid< 8 > , StateHashDistribution< Grid< 8 > > , X >; };
+template< class X >
+concept spa_on = requires { typename SPAStar< Grid< 8 > , X >; };
+
 template< class Executor >
 void test_astar_throw( const std::string & )
 {
  // the searches whose workers wait for each other refuse an executor that
  // may run fewer of them at once than asked [see ConcurrentExecutor]
- static_assert( ! requires {
-  typename FarmAStar< Grid< 8 > , ADS::TBBExecutor >; } );
- static_assert( ! requires {
-  typename HDAStar< Grid< 8 > , StateHashDistribution< Grid< 8 > > ,
-                    ADS::TBBExecutor >; } );
- static_assert( ! requires {
-  typename SPAStar< Grid< 8 > , ADS::TBBExecutor >; } );
+ static_assert( farm_on< Executor > && ! farm_on< ADS::TBBExecutor > );
+ static_assert( hda_on< Executor > && ! hda_on< ADS::TBBExecutor > );
+ static_assert( spa_on< Executor > && ! spa_on< ADS::TBBExecutor > );
  const auto m = GridMap::random( 100 , 60 , 0.25 , 3 );
  const Grid< 8 > g( m , 0 , 59 , 99 , 59 );
  using T = ThrowingDomain< Grid< 8 > >;

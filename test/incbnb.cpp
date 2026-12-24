@@ -289,6 +289,26 @@ void check_batch( void )
   return( [ c ]( const N & ) { return( std::optional< double >( c ) ); } );
   };
 
+ // the enlarged bound with the bound U2: one free item of weight and
+ // profit 10 in the capacity 9 has U2 = 0, and 10 with the capacity 10
+ {
+  Knapsack one;
+  one.p = { 10 };
+  one.w = { 10 };
+  one.cap = 9;
+  one.explicit_children = true;
+  one.martello_toth = true;
+  N r = one.root();
+  const double u2 = one.evaluate( r ).bound;
+  const auto ev = one.set_capacity( 10 );
+  const auto * en = ev.empty() ? nullptr :
+                    std::get_if< BBRegionEnlarged< N > >( & ev.front() );
+  const std::optional< double > b = ( en && en->bound ) ?
+                                    en->bound( r , u2 ) : std::nullopt;
+  check( ( u2 == 0 ) && ( ( ! b ) || ( *b >= 10 ) ) , "the enlarged "
+         "capacity with U2 gives a bound not below the new optimum" );
+  }
+
  const unsigned all = BBObjectiveChanged< N >::effects;
 
  BBBatch< Knapsack > b;

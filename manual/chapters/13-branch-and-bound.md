@@ -2562,7 +2562,15 @@ ancestor (e.g., a child pruned before its evaluation), which may be below the
 profit of the node itself; hence, since the next release, the bound of such a
 node is $-\infty$, and its leaf is searched again (before, such a leaf could
 stay closed with a bound below the optimum, and the search could end at a
-worse value as if it were optimal).
+worse value as if it were optimal). The argument holds for the fractional
+bound of Dantzig, which is concave in the capacity with slope at most the
+ratio of the first free item, and not for the bound U2 of Martello and Toth
+(`martello_toth`), which may rise by more: a node with one free item of weight
+and profit 10 in a residual capacity 9 has U2 equal to its profit, and the
+optimum of its subtree rises by 10 with one unit more. With `martello_toth`,
+the bound of an enlarged node is therefore its fractional bound in the new
+capacity (since the next release; before, it was raised as above, and the
+leaf could stay closed below the new optimum).
 
 The rules hold as well for a node that the dominance of a
 `DominatingBranchAndBound` discarded ([§13.25](#sec-13-25)): it is kept as a

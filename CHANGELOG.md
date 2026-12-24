@@ -2693,6 +2693,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BasicKnapsack::set_capacity(): with martello_toth, the bound of a node
+  of an enlarged capacity is its fractional bound in the new capacity,
+  since U2 may rise by more than the extra capacity times the ratio of the
+  first free item (a free item of weight and profit 10 in the residual
+  capacity 9 has U2 0, and 10 with one unit more), and a leaf could stay
+  closed below the new optimum (manual, section 13.12).
 - manual: section 13.12 states how IncrementalBranchAndBound treats the
   leaves that the dominance discarded, kept with their own bound and tested
   by it alone at the repair, and a test runs the incremental knapsack with

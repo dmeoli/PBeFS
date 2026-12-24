@@ -437,9 +437,12 @@ struct BasicKnapsack {
  /// fractional bound of the node or of an ancestor, or of a child itself
  /// with explicit_children), and the bound of each node that did not fit
  /// unknown, since the bound held for it is that of an ancestor, which may
- /// be below its own profit; throws std::logic_error for an enlargement
- /// without explicit_children, whose children that did not fit were never
- /// generated. The event is built only if returned or if an observer of
+ /// be below its own profit; with martello_toth the bound of a node is
+ /// instead its fractional bound in c, since U2 may rise by more than that
+ /// (one free item of weight and profit 10 in a residual capacity 9 has
+ /// U2 = 0 above the profit of the node, and 10 with one unit more);
+ /// throws std::logic_error for an enlargement without explicit_children,
+ /// whose children that did not fit were never generated. The event is built only if returned or if an observer of
  /// subject() wants it, and the vector is empty unless returned
  std::vector< Modification > set_capacity( long c , bool returned = true ) {
   std::vector< Modification > ev;
@@ -469,8 +472,24 @@ struct BasicKnapsack {
                    return( ( n.weight <= c ) && ( n.weight + rest[ n.k ] >
                                                   old ) );
                    } ,
-                  [ pp = p , ww = w , d , old ]( const node_type & n , V b )
+                  [ pp = p , ww = w , d , old , c ,
+                    mt = martello_toth ]( const node_type & n , V b )
                   -> std::optional< V > {
+                   if( mt ) {    // U2 may rise more: the LP bound in c
+                    long r = c - n.weight;
+                    double u = double( n.profit );
+                    std::size_t j = n.k;
+                    for( ; ( j < pp.size() ) && ( ww[ j ] <= r ) ; ++j ) {
+                     r -= ww[ j ];
+                     u += double( pp[ j ] );
+                     }
+                    if( j < pp.size() )
+                     u += double( pp[ j ] ) * double( r ) / double( ww[ j ] );
+                    if constexpr( std::is_integral_v< V > )
+                     return( V( std::floor( u ) ) );
+                    else
+                     return( V( u ) );
+                    }
                    if( n.weight > old )        // b is not its own bound
                     return( std::nullopt );
                    if( n.k == pp.size() )

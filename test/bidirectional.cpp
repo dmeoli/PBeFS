@@ -182,6 +182,24 @@ void test_bidirectional( const std::string & data )
  check( same , "the predecessors of the grids are the reversed moves" );
 
  const EightPuzzle any( EightPuzzle::korf_goal() );
+
+ // an epsilon above the least cost of an edge refused, one equal to it
+ // accepted
+ {
+  BidirectionalOptions big , one;
+  big.epsilon = 2;
+  one.epsilon = 1;
+  bool refused = false;
+  try {
+   static_cast< void >( nbs( any , big ) );
+   }
+  catch( const std::invalid_argument & ) {
+   refused = true;
+   }
+  check( refused && ( nbs( any , one ).status == Status::solved ) ,
+         "an epsilon above min_edge_cost() refused" );
+  }
+
  const auto dist = eight_distances( any );
  const auto variants = bidirectional_variants();
  std::size_t k = 0;

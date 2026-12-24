@@ -274,8 +274,13 @@ class ParallelBidirectional {
      table( 0 , ByState{ &search.f_domain } ) {}
 
   Cost epsilon_of( void ) const {
-   if( s.f_options.epsilon >= 0 )
+   if( s.f_options.epsilon >= 0 ) {
+    if constexpr( MinCostDomain< D > )
+     if( Cost( s.f_options.epsilon ) > Cost( s.f_domain.min_edge_cost() ) )
+      throw( std::invalid_argument( "ParallelBidirectional: epsilon above "
+                                    "min_edge_cost()" ) );
     return( Cost( s.f_options.epsilon ) );
+    }
    if constexpr( MinCostDomain< D > )
     return( Cost( s.f_domain.min_edge_cost() ) );
    else

@@ -86,6 +86,8 @@
 
 #include <vector>
 
+#include "ADS/Contract.h"
+
 #include "ADS/priority/BucketQueue.h"
 
 #include "ADS/priority/DaryHeap.h"
@@ -146,7 +148,9 @@ struct BidirectionalOptions : public SearchOptions {
 
  /// the least cost \f$ \epsilon \f$ of an edge, by which the bound
  /// \f$ g_F + g_B + \epsilon \f$ is raised; negative to take
- /// min_edge_cost() of a MinCostDomain, and 0 for any other Domain
+ /// min_edge_cost() of a MinCostDomain, and 0 for any other Domain; a
+ /// search refuses one above min_edge_cost() (std::invalid_argument), and
+ /// with ADS_CONTRACTS checks every edge against it
  double epsilon = -1;
 
  /// true if both heuristics are consistent: a search then does not open a
@@ -435,6 +439,7 @@ class BiFronts {
   st.generated += f_kids.size();
   const Cost gn = n->g[ d ];
   for( const Kid & k : f_kids ) {
+   ADS_PRE( k.c >= f_eps );                 // epsilon a least edge cost
    const Cost g = gn + k.c;
    observe( [ & ]( Observer & o ) {
     o.on_generate( d , k.s , & n->state , g , k.h );
@@ -612,10 +617,16 @@ class BiFronts {
   std::uint8_t op;
   };
 
- // the epsilon of the options or of the Domain
+ // the epsilon of the options or of the Domain; throws
+ // std::invalid_argument if that of the options exceeds min_edge_cost()
  static Cost epsilon_of( const D & d , const BidirectionalOptions & o ) {
-  if( o.epsilon >= 0 )
+  if( o.epsilon >= 0 ) {
+   if constexpr( MinCostDomain< D > )
+    if( Cost( o.epsilon ) > Cost( d.min_edge_cost() ) )
+     throw( std::invalid_argument( "BiFronts: epsilon above "
+                                   "min_edge_cost()" ) );
    return( Cost( o.epsilon ) );
+   }
   if constexpr( MinCostDomain< D > )
    return( Cost( d.min_edge_cost() ) );
   else

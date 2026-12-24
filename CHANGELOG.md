@@ -2693,6 +2693,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the bidirectional searches accepted an epsilon of BidirectionalOptions
+  above the least cost of an edge, with which the bound
+  g_F + g_B + epsilon is not a lower bound and the cost returned may be
+  wrong: BiFronts, on which the in-memory searches rest, and
+  ParallelBidirectional now throw std::invalid_argument for an epsilon
+  above min_edge_cost() of a MinCostDomain, and with ADS_CONTRACTS at
+  least 1 BiFronts checks the cost of every edge against epsilon (a
+  precondition of ADS, on the expansion, for any Domain). The case bidir
+  checks it; section 7.1 of the manual
+
 - saturated_partition(), hill_climb_order() and diversify()
   (CostPartitioning.h) accepted negative costs, under which the saturated
   cost partitioning is not proven admissible (Theorem 5.28 of the manual

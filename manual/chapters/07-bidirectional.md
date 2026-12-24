@@ -130,7 +130,14 @@ i.e., those of all the searches and the following ones; of the `SearchOptions`,
 other than 1 is refused with `std::invalid_argument`. Among the others,
 `epsilon` is the $\varepsilon$ of Definition 7.1: a negative value (the
 default) takes `min_edge_cost()` of a `MinCostDomain`, and 0 for any other
-domain. With `consistent` (true by default) one asserts that both heuristics
+domain. Since the bounds of [§7.3](#sec-7-3) need $\varepsilon$ to be at
+most the cost of every edge, a search refuses with `std::invalid_argument` an
+`epsilon` above `min_edge_cost()` of a `MinCostDomain` (the in-memory searches
+when they are built, the parallel ones when they start), and with the
+contracts of ADS on (`ADS_CONTRACTS` at least 1) the in-memory searches check
+every edge against it, which no other domain allows to check beforehand
+(since the next release). With `consistent` (true by default) one asserts
+that both heuristics
 are consistent, which lets a search drop a node that the other direction has
 closed ([Lemma 7.4](#lem-7-4)), and which BAE$^*$ and the parallel searches
 require; it is an assumption on the domain, which the in-memory searches do not

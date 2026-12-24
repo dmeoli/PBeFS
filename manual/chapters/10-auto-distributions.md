@@ -124,7 +124,7 @@ of the table, `identity( n )` maps each feature to itself, and `table()`
 returns $R[x] = R'[A(x)]$ for each feature $x$, with $R'$ a table of random
 words drawn from the seed. For a feature that the projection ignores (whose
 abstract feature is the constant `no_abstract_feature` of
-[`Domain.h:481`][Domain.h:466]), $R[x] = 0$. Unlike the distributions of
+[`Domain.h:481`][Domain.h:481]), $R[x] = 0$. Unlike the distributions of
 [Chapter 9](09-hash-distributed.md#ch-9), whose name is a static method, a
 table distribution has its name as a member, since it depends on the
 construction.
@@ -180,12 +180,12 @@ Each construction reads the structure of the moves, and two refinements of the
 sample.
 
 <a id="def-10-2"></a>**Definition 10.2** (Feature groups and ground
-transitions). A `FeatureGroupDomain` ([`Domain.h:381`][Domain.h:370]) maps each
+transitions). A `FeatureGroupDomain` ([`Domain.h:381`][Domain.h:381]) maps each
 feature $i$ to a *group* `feature_group( i )` among the `num_feature_groups()`
 groups, the features of a group being mutually exclusive, as the values of a
 variable of SAS+ (an *atom group*): a move that deletes a feature of a group
 adds another one of the same group. A `FeatureTransitionDomain`
-([`Domain.h:398`][Domain.h:387]) lists its ground transitions:
+([`Domain.h:398`][Domain.h:398]) lists its ground transitions:
 `for_each_feature_transition( f )` calls `f( i , j )` for each ground operator
 and each feature $i$ that it deletes and $j$ that it adds in the same group. We
 call *domain transition graph* (DTG) of a group the undirected graph on its
@@ -644,12 +644,12 @@ The estimates have measured counterparts in the `SearchStats` of a run
 ([§8.2](08-shared-memory.md#sec-8-2)). Here `communication_overhead()` is the
 CO of [Definition 8.2](08-shared-memory.md#def-8-2), and `load_balance()` the
 LB of [Definition 8.3](08-shared-memory.md#def-8-3) on the expansions of each
-worker. Also, `storage_balance()` ([`Solution.h:201`][Solution.h:190]) is the
+worker. Also, `storage_balance()` ([`Solution.h:201`][Solution.h:201]) is the
 same ratio on the nodes stored by each worker at the end (`stored_by`, the
 states that it owns and has received), which is the LB of equation (3) of
 [[5]](Z-bibliography.md#ref-5), measured on all the states generated instead of
 those of $f < C^*$. Finally, `search_overhead( sequential )`
-([`Solution.h:214`][Solution.h:203]) is the SO of [Definition
+([`Solution.h:214`][Solution.h:214]) is the SO of [Definition
 8.1](08-shared-memory.md#def-8-1), $\mathrm{expanded} / \mathrm{sequential} -
 1$, given the expansions of a sequential run (and 0 if they are 0). Like
 `load_balance()`, the storage balance returns 1 when the vector is empty or all
@@ -2057,9 +2057,9 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [Distribution.h:335-402]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Distribution.h#L335-L402
 [distributions.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/distributions.cpp
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:370]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L381
-[Domain.h:387]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L398
-[Domain.h:466]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L481
+[Domain.h:381]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L381
+[Domain.h:398]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L398
+[Domain.h:481]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L481
 [PDBBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/PDBBench.cpp
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.h:356-364]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L356-L364
@@ -2069,5 +2069,5 @@ variance of $\sigma^2$ over the draws grows with $\kappa(V)^2$).
 [SlidingTile.h:933-964]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L933-L964
 [Solution.cpp:42-65]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L42-L65
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
-[Solution.h:190]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L201
-[Solution.h:203]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L214
+[Solution.h:201]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L201
+[Solution.h:214]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L214

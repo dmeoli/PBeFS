@@ -553,7 +553,7 @@ sets, with the blind heuristic and LM-cut, on a task whose optimal plan
 flips a variable twice by inverse operators of cost 0.
 
 `PlanningBase::stubborn( x , out )`, in
-[`src/Planning.cpp:611`][Planning.cpp:605], computes the set from the facts
+[`src/Planning.cpp:611`][Planning.cpp:611], computes the set from the facts
 rather than from the operators, as Röger et al. do
 [[220]](Z-bibliography.md#ref-220) (their Algorithm 2): the constructor
 lists the achievers and the dependers (the operators with the fact as a
@@ -907,10 +907,10 @@ In the library, the class `RelaxedHeuristic` computes the three:
 Its constructor splits each operator into its *unary operators*
 $\mathrm{pre}(o) \to q$, one for each $q \in \mathrm{add}(o)$, and indexes them
 by their preconditions. Then `operator()( s )`
-([`src/SASHeuristics.cpp:158`][SASHeuristics.cpp:158]) evaluates the values `s`,
-one per variable, by the generalized Dijkstra algorithm of Bonet and Geffner
-[[135]](Z-bibliography.md#ref-135), which we transcribe in the following
-procedure (the header has no pseudocode of it).
+([`src/SASHeuristics.cpp:158`][SASHeuristics.cpp:158]) evaluates the values
+`s`, one per variable, by the generalized Dijkstra algorithm of Bonet and
+Geffner [[135]](Z-bibliography.md#ref-135), which we transcribe in the
+following procedure (the header has no pseudocode of it).
 
 **Algorithm 16.2** (The heuristics of the relaxation).
 
@@ -1561,7 +1561,7 @@ The nblocks of Safe PBNF, which are also the abstract states of AHDA$^*$
 onto a set of variables chosen by the greedy abstraction of the structured
 duplicate detection of Zhou and Hansen [[139]](Z-bibliography.md#ref-139)
 (described also in section 2.4 of [[3]](Z-bibliography.md#ref-3)). The member
-`PlanningBase::build_nblocks` ([`src/Planning.cpp:1170`][Planning.cpp:1164])
+`PlanningBase::build_nblocks` ([`src/Planning.cpp:1170`][Planning.cpp:1170])
 starts from the empty set of variables and adds one at each step. The
 candidates are the variables $v$ not yet taken with $|D_v| \ge 2$ such that the
 projection onto the set with $v$ has at most `max_nblocks` states and, if
@@ -1862,11 +1862,11 @@ the value `dead_end` of its initial state, as the case checks.
 [pddl2sas.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/pddl2sas.py
 [planning]: https://github.com/dmeoli/PBeFS/tree/main/data/planning
 [Planning.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp
-[Planning.cpp:1164]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L1170
+[Planning.cpp:1170]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L1170
 [Planning.cpp:217]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L217
 [Planning.cpp:240]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L240
 [Planning.cpp:293]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L293
-[Planning.cpp:605]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L611
+[Planning.cpp:611]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L611
 [Planning.cpp:97]: https://github.com/dmeoli/PBeFS/blob/main/src/Planning.cpp#L97
 [Planning.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h
 [Planning.h:269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Planning.h#L269

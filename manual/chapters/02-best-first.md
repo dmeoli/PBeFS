@@ -146,7 +146,7 @@ flag that records whether it has been expanded (line 7); the closed list of the
 textbooks is the subset of CLOSED with the flag set, and OPEN is a queue of the
 others. At line 6 the path is rebuilt by following the pointers `parent` from
 the goal back to $s_0$ (the function `trace_path` of
-[`Node.h:348`][Node.h:334]). Note that the goal test is done when a node is
+[`Node.h:348`][Node.h:348]). Note that the goal test is done when a node is
 *selected* at line 5, and not when it is generated at line 10. Indeed, a goal
 generated through a path of cost $g$ is not necessarily reached optimally,
 since a node of OPEN of smaller priority may still lead to a cheaper one; only
@@ -271,7 +271,7 @@ $w\,h$ gives it too, cf. [Exercise 2.7](02-best-first.md#sec-2-19)).
 ### The interface
 
 A search of the library takes a type `D` that models the concept `Domain` of
-[`Domain.h:312`][Domain.h:301]. Such a type has the type `state_type` (a
+[`Domain.h:312`][Domain.h:312]. Such a type has the type `state_type` (a
 copyable value compared with `==`), the arithmetic type `cost_type` of $g$, $h$
 and the costs, and the members `initial_state()`, `is_goal( s )`, `heuristic( s
 )`, `hash( s )` (a well spread hash of 64 bits, used by CLOSED) and
@@ -281,9 +281,9 @@ $h(s)$ is passed in, the domain can (often) compute $h(t)$ incrementally, as
 the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 1](01-introduction.md#ch-1) and [Chapter 14](14-domains.md#ch-14)).
 
-The class template `AStar< D , Open >` ([`AStar.h:696`][AStar.h:694]) is
+The class template `AStar< D , Open >` ([`AStar.h:696`][AStar.h:696]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:332`][Solution.h:321]. The three options that
+`SearchOptions` of [`Solution.h:332`][Solution.h:332]. The three options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -300,7 +300,7 @@ exhaustive (since the next release), are those of
 [§2.16](02-best-first.md#sec-2-16), with the status `bound_held`, as is
 `bound_mode`, whose proving mode ends with the status `bound_optimal` (since
 the next release). Then `solve()` runs the search and returns a `Solution`
-([`Solution.h:291`][Solution.h:280]), i.e., the `Status` (`solved`,
+([`Solution.h:291`][Solution.h:291]), i.e., the `Status` (`solved`,
 `unsolvable`, `node_limit` or `time_limit`), the `cost` of the path, the `path`
 itself as the sequence of its states from $s_0$ to the goal (empty unless the
 status is `solved`), and the counters `stats` of
@@ -316,7 +316,7 @@ integer costs and to the heap (`HeapOpenList`) otherwise, whose keys are then
 rounded to the multiples of $2^{-24}$ so that the ties of $f$ up to the rounding
 go to the larger $g$ (`QuantizedOpenList`, [§3.5](03-data-structures.md#sec-3-5);
 since the next release). The function `astar( domain , open , options )`
-([`AStar.h:964`][AStar.h:959]) chooses it at run time by an `OpenKind`, i.e.,
+([`AStar.h:964`][AStar.h:964]) chooses it at run time by an `OpenKind`, i.e.,
 `automatic` (the default of the class), `heap` (with real costs, the keys
 compared as they are), `buckets`, `heap_low_g` (the heap whose ties go to the
 smaller $g$, of [Chapter 6](06-bounded-suboptimal.md#ch-6)) or `heap_qkey` (the
@@ -425,7 +425,7 @@ has been expanded *with its current $g$*, and line 15 clears it when a cheaper
 path is found, whether the node was waiting in OPEN or already expanded (this
 is the reopening of [§2.7](02-best-first.md#sec-2-7)). Also, the node keeps a
 second flag, *expanded*, which is never cleared and by which the expansions of
-a node already expanded are counted ([`Node.h:101`][Node.h:93]). With a
+a node already expanded are counted ([`Node.h:101`][Node.h:101]). With a
 consistent heuristic, the branch at lines 14 to 16 is taken only for nodes
 still in OPEN ([Theorem 2.13](02-best-first.md#thm-2-13)).
 
@@ -480,9 +480,9 @@ operators, skips the move back to the parent
 `no_op` for $s_0$. Line 19 is the lookup and the insertion of CLOSED
 (`find_or_insert` of `NodeTable`, which builds the node only when the state is
 new), and `stored` is $|$CLOSED$|$ when the search ends, since CLOSED keeps one
-node per state. Line 7 sets the flag *closed* of [`Node.h:101`][Node.h:93] and
-line 9 the flag *expanded* of [`Node.h:101`][Node.h:93]; the path of line 10 is
-rebuilt by `trace_path` ([`Node.h:348`][Node.h:334]). [Proposition
+node per state. Line 7 sets the flag *closed* of [`Node.h:101`][Node.h:101] and
+line 9 the flag *expanded* of [`Node.h:101`][Node.h:101]; the path of line 10
+is rebuilt by `trace_path` ([`Node.h:348`][Node.h:348]). [Proposition
 2.17](02-best-first.md#prop-2-17) proves that Algorithm 2.3 does what Algorithm
 2.2 does, and what the node limit changes.
 
@@ -1036,12 +1036,12 @@ generates the parent of the node it expands. Such a successor is a duplicate
 that CLOSED would drop, since it is reached with a $g$ larger than that of the
 parent; yet, detecting it costs a hash and a lookup, i.e., one of the about $b$
 lookups of each expansion. A domain that models the concept `OperatorDomain`
-([`Domain.h:503`][Domain.h:488]) avoids it. Its `for_each_successor( s , h_s ,
+([`Domain.h:503`][Domain.h:503]) avoids it. Its `for_each_successor( s , h_s ,
 op , f )` receives the operator `op` that generated $s$ (`no_op` at the root),
 skips the successor that the inverse of `op` leads to, and passes to `f` the
 operator of each successor it generates, which the node stores in its field
 `op` ([Figure 2.8](02-best-first.md#fig-2-8), left). The function
-`for_each_child` ([`Domain.h:1416`][Domain.h:1331]) calls this form when the
+`for_each_child` ([`Domain.h:1416`][Domain.h:1416]) calls this form when the
 domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
@@ -3246,8 +3246,8 @@ Costs are integers and the search is exact, i.e., each instance is solved to
 its optimal cost, which is known from [[7]](Z-bibliography.md#ref-7). We state
 the machine and the compiler in the note of the table. The clock is the
 `Stopwatch` started at the first line of the private method `run` that
-`AStar::solve()` calls ([`AStar.h:853`][AStar.h:851]) and read before it
-returns ([`AStar.h:928`][AStar.h:923]). Hence, it does not include the start
+`AStar::solve()` calls ([`AStar.h:853`][AStar.h:853]) and read before it
+returns ([`AStar.h:928`][AStar.h:928]). Hence, it does not include the start
 of the process, the reading of the instance and the construction of the domain;
 nor does it include the release of CLOSED and of the arena of the nodes, which
 happens when the local objects of `solve()` are destroyed, after the clock has
@@ -3509,17 +3509,17 @@ a path that is not optimal.
 <!-- the links to the sources, written by srclinks.py -->
 
 [AStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h
-[AStar.h:694]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L696
-[AStar.h:851]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L853
-[AStar.h:923]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L928
-[AStar.h:959]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L964
+[AStar.h:696]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L696
+[AStar.h:853]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L853
+[AStar.h:928]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L928
+[AStar.h:964]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L964
 [AStarBench]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [AStarScheme.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStarScheme.h
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1331]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1416
-[Domain.h:301]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L312
-[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L503
+[Domain.h:1416]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1416
+[Domain.h:312]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L312
+[Domain.h:503]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L503
 [EnforcedHillClimbing.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EnforcedHillClimbing.h
 [Engine.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h
 [Engine.h:245-285]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Engine.h#L245-L285
@@ -3530,8 +3530,8 @@ a path that is not optimal.
 [GreedySearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/GreedySearch.h
 [IteratedSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IteratedSearch.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
-[Node.h:334]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L348
-[Node.h:93]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L101
+[Node.h:101]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L101
+[Node.h:348]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h#L348
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h
 [OpenList.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/OpenList.h
 [PortfolioSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PortfolioSearch.h
@@ -3540,8 +3540,8 @@ a path that is not optimal.
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117
-[Solution.h:280]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L291
-[Solution.h:321]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L332
+[Solution.h:291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L291
+[Solution.h:332]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L332
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:445]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L445

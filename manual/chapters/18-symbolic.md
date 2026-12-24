@@ -121,16 +121,16 @@ each reading the values before the move, and a variable is written by one
 effect at most.
 
 Four concepts refine `SymbolicDomain`. A `SymbolicHeuristicDomain`
-([`SymbolicDomain.h:243`][SymbolicDomain.h:242]) gives the terms of an additive
+([`SymbolicDomain.h:243`][SymbolicDomain.h:243]) gives the terms of an additive
 heuristic toward the goals by `for_each_heuristic_term( f )`, while a
 `SymbolicBackwardHeuristicDomain`
-([`SymbolicDomain.h:256`][SymbolicDomain.h:255]) gives the terms of an estimate
+([`SymbolicDomain.h:256`][SymbolicDomain.h:256]) gives the terms of an estimate
 of the cost from the initial state, by `for_each_backward_heuristic_term( f )`.
 A term is a `SymbolicTerm` ([`SymbolicDomain.h:138`][SymbolicDomain.h:138]),
 i.e., a table of values on the values of a few variables (the first variable
 varying fastest); a value equal to `infinite_term< Cost >()` marks the states
 from which no goal is reachable. A `SymbolicAxiomDomain`
-([`SymbolicDomain.h:228`][SymbolicDomain.h:227]) has derived variables, i.e.,
+([`SymbolicDomain.h:228`][SymbolicDomain.h:228]) has derived variables, i.e.,
 two-valued functions of the other variables that no operator writes and that
 are not part of the state, given by `is_derived( v )`, `default_value( v )`,
 `layer( v )` and `for_each_axiom( f )`. Its axioms are `SymbolicAxiom`s
@@ -138,7 +138,7 @@ are not part of the state, given by `is_derived( v )`, `default_value( v )`,
 variable to its value where its condition holds, as the axioms of the planning
 tasks of the translator of Fast Downward [[134]](Z-bibliography.md#ref-134).
 Finally, a `DecodableSymbolicDomain`
-([`SymbolicDomain.h:269`][SymbolicDomain.h:268]) has the type `state_type` and
+([`SymbolicDomain.h:269`][SymbolicDomain.h:269]) has the type `state_type` and
 the method `decode( x )`, which gives the state of an explicit `Domain`
 ([§1.5](01-introduction.md#sec-1-5)) whose variables have the values `x`: one
 can thus check (or use) on the explicit domain a path found symbolically, and
@@ -852,10 +852,10 @@ the choice of the direction would not be reproducible if it were made by times.
 [SymbolicDomain.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L122
 [SymbolicDomain.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L138
 [SymbolicDomain.h:202]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L202
-[SymbolicDomain.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L228
-[SymbolicDomain.h:242]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L243
-[SymbolicDomain.h:255]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L256
-[SymbolicDomain.h:268]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L269
+[SymbolicDomain.h:228]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L228
+[SymbolicDomain.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L243
+[SymbolicDomain.h:256]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L256
+[SymbolicDomain.h:269]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L269
 [SymbolicDomain.h:65]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L65
 [SymbolicDomain.h:75]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicDomain.h#L75
 [SymbolicModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/symbolic/SymbolicModel.h

@@ -58,7 +58,7 @@ refinements where the code forwards them (`SequenceScore` forwards none,
 `SlowDomain` those of the table but `IncrementalFeatureDomain`). In the
 last column we give the concept `DiskDomain` of the search with delayed
 duplicate detection of [Chapter 4](04-memory-bounded.md#ch-4), i.e., integer
-costs and trivially copyable states ([`DDDAStar.h:142`][DDDAStar.h:138]).
+costs and trivially copyable states ([`DDDAStar.h:142`][DDDAStar.h:142]).
 
 **Table 14.1.** The refinements of `Domain` modeled by each domain: F
 feature, IF incremental feature, AF abstract feature, AS abstract state,
@@ -649,7 +649,7 @@ $$
 
 with 8 moves, where $\Delta x$ and $\Delta y$ are the absolute differences
 of the coordinates of $u$ and of the goal $t$
-([`Grid.h:892-895`][Grid.h:881-884]). We base the proof of consistency on the
+([`Grid.h:892-895`][Grid.h:892-895]). We base the proof of consistency on the
 fact that $d_4$ and $d_8$ are the costs of the shortest paths on the grid
 with no blocked cell and unit cell costs. For $d_4$ this is immediate (a
 move changes $\Delta x + \Delta y$ by at most 1, and the straight path
@@ -1095,7 +1095,7 @@ states when needed ([Theorem 2.9](02-best-first.md#thm-2-9)), whereas the
 searches that assume consistency are not. For instance, the search with
 delayed duplicate detection of [Chapter 4](04-memory-bounded.md#ch-4)
 refuses with an exception a successor of a smaller $f$ than its parent
-([`DDDAStar.h:388`][DDDAStar.h:379]); on this domain, it does so at the
+([`DDDAStar.h:388`][DDDAStar.h:388]); on this domain, it does so at the
 first expansion of the start.
 
 ![Figure 14.12. The 11 crossings of an optimal solution with 3
@@ -1117,7 +1117,7 @@ set $S$ of the visited cities and the current one $c$: we pack $S$ in the bits
 back to the city 0. This word is also the perfect hash, and the features of
 Zobrist hashing are the visited cities, the current one and the closing of the
 tour. We start from $S = \{0\}$, $c = 0$, and the expansion is Algorithm 14.10
-([`TravelingSalesman.h:241`][TravelingSalesman.h:227]).
+([`TravelingSalesman.h:241`][TravelingSalesman.h:241]).
 
 **Algorithm 14.10** (The successors of a partial tour).
 
@@ -1137,7 +1137,7 @@ unvisited cities together with the current and the first one (cf. exercise
 3.30 of [[13]](Z-bibliography.md#ref-13)), and 0 at the goal. We compute it
 by the algorithm of Prim on the complete graph of these $m$ cities, in
 $O(m^2)$ time (Algorithm 14.11,
-[`TravelingSalesman.h:204`][TravelingSalesman.h:190]).
+[`TravelingSalesman.h:204`][TravelingSalesman.h:204]).
 
 **Algorithm 14.11** (The algorithm of Prim).
 
@@ -1233,7 +1233,7 @@ the move ([Proposition 14.23](#prop-14-23)).
 
 The header also gives the dynamic program of Held and Karp
 [[14]](Z-bibliography.md#ref-14), as `held_karp()`
-([`TravelingSalesman.h:314`][TravelingSalesman.h:300]), by which the test
+([`TravelingSalesman.h:314`][TravelingSalesman.h:314]), by which the test
 `domains` and the example `TravelingSalesman` (the latter up to 20 cities)
 check the cost found by A$^*$. Let $C(S, j)$ be the least cost of a path
 that starts at the city 0, visits exactly the cities of the set $S \ni 0$
@@ -2093,7 +2093,7 @@ the number of expansions, which does not depend on the machine, and the
 median of the 10 wall-clock times in milliseconds. Note that the time is
 the field `seconds` of the `Solution`, measured by the `Stopwatch`
 started at the beginning of `run()`, which `solve()` calls
-([`AStar.h:856`][AStar.h:854]), and read after the path has been traced;
+([`AStar.h:856`][AStar.h:856]), and read after the path has been traced;
 it does not include the start of the process, the construction of the
 domain (the reading or the drawing of the map, the precomputed tables of
 the puzzle), nor the printing of the path. Its note gives
@@ -2330,12 +2330,12 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 
 [*.cpp]: https://github.com/dmeoli/PBeFS/tree/main/examples
 [24-puzzle]: https://github.com/dmeoli/PBeFS/tree/main/data/24-puzzle
-[AStar.h:854]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L856
+[AStar.h:856]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/AStar.h#L856
 [AStarBench.cpp]: https://github.com/dmeoli/PBeFS/blob/main/tools/AStarBench.cpp
 [campaign.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/campaign.sh
 [data]: https://github.com/dmeoli/PBeFS/tree/main/data
-[DDDAStar.h:138]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L142
-[DDDAStar.h:379]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L388
+[DDDAStar.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L142
+[DDDAStar.h:388]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DDDAStar.h#L388
 [dimacs]: https://github.com/dmeoli/PBeFS/tree/main/data/dimacs
 [dimacs_sample.py]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/dimacs_sample.py
 [DimacsGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DimacsGraph.h
@@ -2350,7 +2350,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [Grid.h:240]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L240
 [Grid.h:415]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L415
 [Grid.h:82]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L82
-[Grid.h:881-884]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L892-L895
+[Grid.h:892-895]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L892-L895
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [korf10.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/rubik/korf10.txt
 [korf100.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/15-puzzle/korf100.txt
@@ -2393,9 +2393,9 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [TopSpin.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TopSpin.h
 [TowersOfHanoi.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TowersOfHanoi.h
 [TravelingSalesman.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h
-[TravelingSalesman.h:190]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L204
-[TravelingSalesman.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L241
-[TravelingSalesman.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L314
+[TravelingSalesman.h:204]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L204
+[TravelingSalesman.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L241
+[TravelingSalesman.h:314]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L314
 [TravelingSalesman.h:78]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L78
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h
 [VacuumWorld.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h#L128

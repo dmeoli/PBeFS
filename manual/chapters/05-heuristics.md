@@ -119,7 +119,7 @@ following heuristics, most of which are the exact costs of a relaxation.
   the cell and the goal; with 8 moves, the *octile* distance $\max(\Delta x,
   \Delta y) + (\sqrt{2} - 1)\min(\Delta x, \Delta y)$, the cost of the
   path with as many diagonal moves as possible. Both are multiplied by
-  the least cost of a cell ([`Grid.h:892-895`][Grid.h:881-884]), since a move
+  the least cost of a cell ([`Grid.h:892-895`][Grid.h:892-895]), since a move
   pays the cost of the cell it leaves, times $\sqrt{2}$ on a diagonal. Both are
   consistent by [Proposition 5.2](05-heuristics.md#prop-5-2), being the
   exact distances of the relaxation in which no cell is a wall, each
@@ -1756,7 +1756,7 @@ B >`, see the end of [§5.16](05-heuristics.md#sec-5-16) for the others). Its
 constructor takes the domain, the group, the objects of the pattern, the number
 of workers and a cache directory, builds the `PermutationSpace` from the
 domain, and obtains the table by `T::cached` with `abstract_distances` on the
-workers of an executor ([`PermutationPDB.h:468`][PermutationPDB.h:467]). The
+workers of an executor ([`PermutationPDB.h:468`][PermutationPDB.h:468]). The
 key of the file is the checksum of the groups of the puzzle, of the costs,
 permutations and turns of its moves in the group, of the goals of the group, of
 the group, of the objects of the pattern, of the name of the ranking and of
@@ -3292,7 +3292,7 @@ reversible, and the least distance of each group of the compressed tables.
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
 [FactoredDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FactoredDomain.h
 [Grid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h
-[Grid.h:881-884]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L892-L895
+[Grid.h:892-895]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Grid.h#L892-L895
 [instances50.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/24-puzzle/instances50.txt
 [Pancake.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Pancake.h
 [PatternDatabase.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PatternDatabase.h
@@ -3319,7 +3319,7 @@ reversible, and the least distance of each group of the compressed tables.
 [permutation.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/permutation.cpp
 [Permutation.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Permutation.h
 [PermutationPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h
-[PermutationPDB.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L468
+[PermutationPDB.h:468]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L468
 [rubik]: https://github.com/dmeoli/PBeFS/tree/main/data/rubik
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h

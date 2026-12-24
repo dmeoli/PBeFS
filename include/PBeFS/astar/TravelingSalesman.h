@@ -68,8 +68,8 @@ namespace PBeFS_di_unipi_it
  * back to the city 0; the word is also its perfect hash. The heuristic is
  * the cost of a minimum spanning tree (by the algorithm of Prim) of the
  * unvisited cities together with the current and the first one, which is
- * admissible because the rest of the tour is a path through all of them,
- * and consistent when the distances are symmetric.
+ * admissible and consistent, since the rest of the tour is a path through
+ * all of them and the distances are symmetric (the constructor checks it).
  *
  * The features of Zobrist hashing are the visit of the city \f$ k \f$
  * (numbered \f$ k < n \f$), the current city \f$ c \f$ (numbered
@@ -98,12 +98,26 @@ class TravelingSalesman {
 
  /// constructor, taking the \f$ n \times n \f$ distances,
  /// \f$ 2 \leq n \leq 32 \f$
+ /** Throws std::invalid_argument if a row has not \f$ n \f$ entries
+  * (the heuristic would read past it), or if the distances are not
+  * symmetric, nonnegative and not NaN (the heuristic would not be
+  * admissible); an infinite distance is a missing road. */
 
  explicit TravelingSalesman( matrix_type dist )
   : v_d( std::move( dist ) ) , f_n( int( v_d.size() ) ) {
   if( ( f_n < 2 ) || ( f_n > 32 ) )
    throw( std::invalid_argument(
                    "TravelingSalesman::TravelingSalesman: 2 to 32 cities" ) );
+  for( const auto & r : v_d )
+   if( r.size() != v_d.size() )
+    throw( std::invalid_argument(
+                  "TravelingSalesman::TravelingSalesman: not n by n" ) );
+  for( int a = 0 ; a < f_n ; ++a )
+   for( int b = 0 ; b < f_n ; ++b )
+    if( std::isnan( v_d[ a ][ b ] ) || ( v_d[ a ][ b ] < 0 ) ||
+        ( v_d[ a ][ b ] != v_d[ b ][ a ] ) )
+     throw( std::invalid_argument( "TravelingSalesman::TravelingSalesman: "
+                                   "distances not symmetric and >= 0" ) );
   f_all = ( std::uint64_t( 1 ) << f_n ) - 1;
   }
 

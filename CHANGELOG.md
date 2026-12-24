@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `TravelingSalesman` refuses a row that has not n entries, which the
+  heuristic read past, and a matrix that is not symmetric or has a negative
+  or NaN distance, on which the heuristic is not admissible
+  (std::invalid_argument; section 14.7).
 - `goal_distances()` with negative costs gives minus infinity to a state put in
   the queue more than N times, instead of one lowered more than N times,
   which may happen with no negative cycle (one lowering per successor in a

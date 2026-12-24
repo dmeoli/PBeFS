@@ -253,6 +253,25 @@ void test_domains( void )
          "TSP of " + std::to_string( n ) + " cities: Held and Karp, "
          "consistent h, all the states" );
   }
+ // a short row, an asymmetric matrix, a negative and a NaN distance
+ // refused
+ {
+  using M = TravelingSalesman::matrix_type;
+  const double nan = std::numeric_limits< double >::quiet_NaN();
+  int refused = 0;
+  for( const M & m : { M{ { 0 , 1 , 2 } , { 1 , 0 } , { 2 , 3 , 0 } } ,
+                       M{ { 0 , 1 , 2 } , { 1 , 0 , 3 } , { 2 , 4 , 0 } } ,
+                       M{ { 0 , -1 } , { -1 , 0 } } ,
+                       M{ { 0 , nan } , { nan , 0 } } } )
+   try {
+    static_cast< void >( TravelingSalesman( m ) );
+    }
+   catch( const std::invalid_argument & ) {
+    ++refused;
+    }
+  check( refused == 4 , "TSP: a short row, an asymmetric matrix, a "
+                        "negative and a NaN distance refused" );
+  }
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // SafePBNF with min_expansions 0 (taken as 1), 1, 7 and 100000 and 1, 3

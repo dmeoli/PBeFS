@@ -1208,9 +1208,13 @@ are those of a minimum spanning tree by [Lemma 14.21](#lem-14-21).
 $\square$
 
 We remark that the proof needs the symmetry, since a spanning tree is a
-set of undirected edges; on an asymmetric matrix Algorithm 14.11 still
-returns a number (it reads $d$ from the tree toward the other cities),
-but the proposition no longer applies. Admissibility can also be seen
+set of undirected edges; on an asymmetric matrix Algorithm 14.11 would
+still return a number (it reads $d$ from the tree toward the other cities),
+which may exceed the cost of the rest of the tour. Hence, the constructor
+refuses a matrix that is not symmetric, a negative or NaN distance, and a
+row that has not $n$ entries, which the heuristic would read past
+(`std::invalid_argument`); an infinite distance is a missing road.
+Admissibility can also be seen
 directly. In fact, the rest of a tour from $u$ is a path from $c$ through
 all the cities of $U$ to 0, i.e., a spanning tree of $U \cup \{c, 0\}$,
 which costs at least as much as the minimum one. An expansion costs $O(n^3)$

@@ -497,6 +497,28 @@ void test_pbnf( const std::string & data )
 template< class Executor >
 void test_pase( const std::string & )
 {
+ // a key b g + a h of 2^32 + 2, with the weight 3, refused with the
+ // contracts instead of being cut to 2
+ {
+  struct Huge : Grid< 4 > {
+   using Grid< 4 >::Grid;
+   [[nodiscard]] int heuristic( std::uint32_t ) const noexcept {
+    return( 1431655766 );
+    }
+   };
+  const GridMap open3( 3 , 3 );
+  const Huge hg( open3 , 0 , 0 , 2 , 2 );
+  PASEOptions w3;
+  w3.weight = 3;
+  bool refused = ADS_CONTRACTS == 0;
+  try {
+   static_cast< void >( PASE< Huge , Executor >( hg , w3 ).solve() );
+   }
+  catch( const ADS::contract_violation & ) {
+   refused = true;
+   }
+  check( refused , "PA*SE refuses a key b g + a h above 2^32" );
+  }
  const FifteenPuzzle d( random_walk< FifteenPuzzle >( 50 , 3 ) );
  const int cost = astar( d ).cost;
  const EightPuzzle e8( random_walk< EightPuzzle >( 40 , 3 ) );

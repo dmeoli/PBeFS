@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- PASE with integer costs checks with the contracts of ADS that the key
+  b g + a h is below 2^32, which was otherwise cut to its low 32 bits when
+  packed (section 8.8).
 - MOBucketQueue lowers its least f_1 at a push below it (e.g., with an
   inconsistent heuristic), where the difference wrapped around and the ring
   doubled without end (section 17.3).

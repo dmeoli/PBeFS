@@ -1359,7 +1359,9 @@ the tolerance, and the rounding of $g$ along a path, weaken their bounds. With
 integer costs the weight is the fraction $w = a / b$, with $b = 1$ if $w$ is an
 integer and $b = 256$ otherwise ($a$ rounded up, so that the weight is not
 smaller than the one given), and the key is $b g + a h$, exact, packed with $g$
-in one word, which needs $b g + a h < 2^{32}$. The `Solution` of a goal of cost
+in one word, which needs $b g + a h < 2^{32}$ (checked with `ADS_CONTRACTS` at
+least 1, since a larger key would otherwise be cut to its low 32 bits).
+The `Solution` of a goal of cost
 $c$ carries the lower bound $\lceil c / \varepsilon_p \rceil$ ($c /
 \varepsilon_p$ with real costs) on $C^*$ ([`PASE.h:227-244`][PASE.h:227-244]
 and `287-295`).

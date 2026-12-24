@@ -1920,11 +1920,14 @@ The bounds chosen by `CutoffHistogram::next` satisfy $\beta_k < \ell_k
 \le \beta_{k+1}$; hence they increase strictly, and every iteration
 enters, as long as no goal is entered, the nodes of the iteration before
 and at least one node more. If
-$r > 1$, an iteration $k + 1$ that enters no goal, whose bound was chosen
-with at least $(r - 1) E_k$ pruned nodes in the buckets taken, makes at
-least $r E_k$ expansions; if all the iterations but the last are of this
-kind, the expansions of the $K$ iterations sum to at most
-$E_K\, r / (r - 1)$.
+$r > 1$ and `bpmx` is off, an iteration $k + 1$ that enters no goal, whose
+bound was chosen with at least $(r - 1) E_k$ pruned nodes in the buckets
+taken, makes at least $r E_k$ expansions; if all the iterations from the
+second to the $(K - 1)$-th are of this kind, the expansions of the $K$
+iterations sum to at most $E_K + E_{K-1}\, r / (r - 1)$, and to at most
+$E_K\, r / (r - 1)$ if also $E_K \ge r E_{K-1}$. The last iteration,
+which may stop at the first goal it enters, need not satisfy that
+inequality.
 
 *Proof.* A pruned node has $f > \beta_k$; hence, $\ell_k > \beta_k$,
 and $\beta_{k+1} = \max(\ell_k, e) \ge \ell_k$. An iteration that enters
@@ -1939,8 +1942,12 @@ the nodes counted in the buckets up to $x^*$ have $f \le e \le
 \beta_{k+1}$, and there are at least $(r - 1) E_k$ of them, counted once
 per generation, i.e., once per node of the tree. Each of them is
 entered, and expanded since it is not a goal, besides the $E_k$ nodes of
-the iteration $k$; thus, $E_{k+1} \ge r E_k$. The sum follows from
-[Proposition 4.9](#prop-4-9) with $b' = r$. $\square$
+the iteration $k$ (with `bpmx`, a node of the iteration $k$ may be
+expanded and then cut by its successors, and be counted among both); thus,
+$E_{k+1} \ge r E_k$. [Proposition 4.9](#prop-4-9) with $b' = r$, applied
+to the first $K - 1$ iterations, bounds their sum by $E_{K-1}\, r / (r -
+1)$, to which the last iteration adds $E_K$; with $E_K \ge r E_{K-1}$ it
+applies to all the $K$. $\square$
 
 <a id="prop-4-28"></a>**Proposition 4.28** (No bound above $C^*$
 without a reason). If $h$ is admissible and a goal is reachable, then

@@ -2693,6 +2693,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: Proposition 4.27 bounds the expansions of IDA*-CR by
+  E_K + E_{K-1} r / ( r - 1 ), the last iteration being free to stop at
+  its first goal, and E_K r / ( r - 1 ) only if also E_K >= r E_{K-1};
+  it holds with bpmx off, which may count a node among both the expanded
+  and the pruned ones (section 4.4).
 - BBBatch: a BBBoundsInvalidated that affects the node of the incumbent
   drops it, as BBRegionRestricted and BBObjectiveChanged do, and the event
   states its hypothesis, X' = X and v' = v where affects( n ) is false: a

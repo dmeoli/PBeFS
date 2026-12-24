@@ -2995,9 +2995,13 @@ bound `low` of the record of the leaves (Algorithm 13.4) by its bound, which is
 at least the bound of the child that started the cut; hence, `low` is unchanged
 as well. $\square$
 
-We do not check the assumption in the library; with `prune_level`, a problem
-whose children do not come by their estimates may therefore get a search that
-misses its optimum. In the work stealing of intervals ([§13.19](#sec-13-19))
+With `prune_level`, a problem whose children do not come by their estimates
+may therefore get a search that misses its optimum. The library checks the
+assumption only where it can, i.e., when the children of a node are built
+together: with `ADS_CONTRACTS` at least 1, a child cut after the first pruned
+one whose own bound would not prune it throws `ADS::contract_violation`. With
+`lazy_children` the children after the cut are not built, and nothing is
+checked. In the work stealing of intervals ([§13.19](#sec-13-19))
 each child is built separately by `child( n , k )`, and the option has no
 effect there.
 

@@ -293,6 +293,41 @@ struct Fork {
  };  // end( struct( Fork ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// a root of bound 0 whose children do not come by their estimates: the
+// first of estimate 5, infeasible, the second of estimate 1 and feasible
+// value 2, so that with the incumbent 3 and prune_level the first prunes
+// the second, the optimum
+
+struct Unsorted {
+
+ using node_type = int;
+
+ static constexpr Sense sense = Sense::minimize;
+
+ node_type root( void ) const { return( 0 ); }
+
+ Evaluation evaluate( node_type & n ) const {
+  Evaluation e;
+  if( n == 1 )
+   e.infeasible = true;
+  if( n == 2 ) {
+   e.bound = 1;
+   e.feasible = 2;
+   }
+  return( e );
+  }
+
+ template< class F >
+ void branch( const node_type & n , F && f ) const {
+  if( n == 0 ) {
+   f( 1 , 5.0 );
+   f( 2 , 1.0 );
+   }
+  }
+
+ };  // end( struct( Unsorted ) )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // a root that is infeasible
 
 struct NoRoot {
@@ -545,6 +580,24 @@ void test_bb( const std::string & )
                            return( branch_and_bound( q , x ) );
                            } , "B&B" + tag ) ,
          "B&B gives bounds to on_bound before the end" + tag );
+  }
+
+ // prune_level on children that do not come by their estimates: the
+ // optimum 2 without it, a contract violation with the contracts on
+ {
+  BBOptions u;
+  u.incumbent = 3;
+  const auto r = branch_and_bound( Unsorted{} , u );
+  bool refused = ADS_CONTRACTS == 0;
+  u.prune_level = true;
+  try {
+   static_cast< void >( branch_and_bound( Unsorted{} , u ) );
+   }
+  catch( const ADS::contract_violation & ) {
+   refused = true;
+   }
+  check( ( r.value == 2 ) && refused , "B&B: prune_level on children "
+         "that do not come by their estimates refused with the contracts" );
   }
 
  BBOptions o;

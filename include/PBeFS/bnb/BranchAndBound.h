@@ -138,6 +138,8 @@
 
 #include "PBeFS/bnb/BBLocality.h"
 
+#include "ADS/Contract.h"
+
 #include "ADS/priority/IndexedHeapPair.h"
 
 /*--------------------------------------------------------------------------*/
@@ -582,7 +584,9 @@ struct BasicBBOptions {
  double time_limit = 0;        ///< seconds (0 = no limit)
  bool keep_frontier = false;   ///< keep the leaves of the tree explored
  bool keep_open_only = false;  ///< ... only those left open by a limit
- bool prune_level = false;     ///< the children come by their estimates
+ /// the children come by their estimates, so that the first child pruned
+ /// prunes those after it [see bb_child_bound()]
+ bool prune_level = false;
  bool lazy_children = false;   ///< the children taken one at a time
  bool dominance = false;       ///< the dominated nodes discarded
  /// the ties of the key of the selection broken by the depth, the deeper
@@ -1713,7 +1717,10 @@ std::optional< bb_value_t< P > > bb_evaluate( typename P::node_type & n ,
 /// sense of P) of a node of bound b, if the child survives, nothing if it
 /// is pruned, its bound lowering then the bounds of fr unless fr keeps it,
 /// which is left to the caller; cut is set when the child is pruned with
-/// prune_level, and then all the children after it are pruned too
+/// prune_level, and then all the children after it are pruned too; with
+/// ADS_CONTRACTS >= 1, a child so cut that its own bound would not prune
+/// violates the precondition of prune_level that the children come by
+/// their estimates (ADS::contract_violation)
 
 template< BranchAndBound P >
 std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
@@ -1726,6 +1733,7 @@ std::optional< bb_value_t< P > > bb_child_bound( bb_value_t< P > b ,
  ++st.generated;
  const bb_value_t< P > cb = std::max( b , bb_signed< P >( est ) );
  if( cut || bb_prunable< P >( cb , inc , o ) ) {
+  ADS_PRE( ! cut || bb_prunable< P >( cb , inc , o ) );
   ++st.pruned_generated;
   cut = cut || o.prune_level;
   if( ! fr.kept( BBLeafKind::pruned ) )

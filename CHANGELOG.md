@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- B&B with prune_level: with ADS_CONTRACTS at least 1, a child cut after
+  the first pruned one that its own bound would not prune throws
+  ADS::contract_violation, since the children do not come by their
+  estimates and the search may miss its optimum (section 13.14).
 - `TravelingSalesman` refuses a row that has not n entries, which the
   heuristic read past, and a matrix that is not symmetric or has a negative
   or NaN distance, on which the heuristic is not admissible

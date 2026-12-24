@@ -205,8 +205,14 @@ $10^{-9}$), or $\lfloor 10^4 w \rfloor / 10^4$ if there is none
 ([`Weight.h:125-135`][Weight.h:119-129]), and the key of a node is the integer
 $b g + a h$. The weight that the search uses, `value()` $= a / b$, is the given
 one when the latter is a fraction with a denominator up to $10^4$ (e.g., 1.5 is
-$3 / 2$ and 1.1 is $11 / 10$), and otherwise slightly smaller than it; in both
-cases the bound $w C^*$ of the given weight still holds. The keys have to fit
+$3 / 2$ and 1.1 is $11 / 10$), and otherwise slightly smaller than it, in
+which case the bound $w C^*$ of the given weight still holds. We remark that
+the tolerance may also round the weight up, by a relative $10^{-9}$ at most:
+it has to, since the double nearest to 1.3 is just below $13 / 10$, and the
+weight 1.4999999999 becomes $3 / 2$ as well; the bound is then that of
+$a / b$, i.e., at most $(1 + 10^{-9})\, w C^*$ for the given $w$, which with
+integer costs and $w C^* < 10^9$ is again $\lfloor w C^* \rfloor$. The keys
+have to fit
 in the cost type, which the library does not check.
 
 <a id="lem-6-2"></a>**Lemma 6.2** (The integer keys). Let the costs be

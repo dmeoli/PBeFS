@@ -477,9 +477,14 @@ $\square$
 By default each search uses the bound of its algorithm, and with `all_bounds`
 the largest of those that hold under its assumptions: the bounds 1 and 2
 always, the bound 3 for MMe (whose key is never smaller than that of MM) and,
-with `consistent`, the bounds 4 and 5. Of course, all of them are dominated by
+with `consistent`, the bounds 4 and 5. The bounds 1 to 3 are dominated by
 the bound of the pairs of NBS of [§7.5](#sec-7-5), which, however, needs a
-search over the pairs of open nodes. We remark that the bounds of Theorem 7.5
+search over the pairs of open nodes; the bounds 4 and 5 are not, since they
+use the consistency, which the bound of the pairs does not, and they may
+exceed it (on the path $s - u - v - t$ of costs 1, 10, 1, with $u$ open forward
+and $v$ backward, each with $g = 1$, $h_F(s) = 11$, $h_F(u) = h_B(v) = 10$ and
+the other values 0, the pair gives 11 and BAE$^*$ gives $C^* = 12$). We remark
+that the bounds of Theorem 7.5
 are lower bounds on $C^*$ only while $U > C^*$: once $U = C^*$ they may exceed
 $C^*$; this is harmless, since they then only stop the search.
 

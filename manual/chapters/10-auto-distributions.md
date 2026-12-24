@@ -1107,8 +1107,9 @@ DAHDA$^*$ returns false at its first call, and then true if and only if the
 members of the union would exceed $\rho$ times the total. (iii) The rule of
 AHDA$^*$ stops before any addition that would give more than $N_{\max}$ values
 of the abstract key on the states of the sample, which are its abstract states
-(the words of distinct sets of features being distinct, with probability 1 in
-the model of random words). If the first candidate exceeds the bound, no group
+(the words of two distinct sets of features being distinct, in the model of
+random words of 64 bits, with probability $1 - 2^{-64}$). If the first
+candidate exceeds the bound, no group
 is added, and the features that remain are those that no move changes; these
 are the same in all the states of the sample, since each state of the sample is
 reached from the root by moves. (iv) A candidate costs a pass over the states

@@ -2693,6 +2693,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: Lemma 1.8 and Proposition 2.16 need no equal cost of the inverse
+  operator, only that it leads back to the parent (Exercise 1.3 rewritten);
+  Theorem 2.29 (i) is on the costs of the phases, not of the paths returned;
+  section 6.2 says that the integer weight may be rounded up by a relative
+  1e-9; section 7.3 that the bounds 4 and 5 are not dominated by the bound
+  of the pairs of NBS; Corollary 11.15 takes the least f over the nodes in
+  expansion too; Lemma 10.18 gives the probability 1 - 2^-64; Lemma 16.7
+  restricts the preconditions of o to the variables that o does not change;
+  section 16.6 bounds the merge-and-shrink product by max(N, |D_v|).
 - BasicKnapsack::set_capacity(): with martello_toth, the bound of a node
   of an enlarged capacity is its fractional bound in the new capacity,
   since U2 may rise by more than the extra capacity times the ratio of the

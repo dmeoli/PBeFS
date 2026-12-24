@@ -469,7 +469,8 @@ two operators such that (i) $o'$ has an effect on exactly the variables of the
 effects of $o$, (ii) each effect $(v, p, q)$ of $o$ has $p \ge 0$, and the
 effect of $o'$ on $v$ sets $v$ to $p$, and (iii) each precondition $v = d$ of
 $o'$ is either on a variable of an effect $(v, p, q)$ of $o$, with $d = q$, or
-a precondition of $o$. Then, for each state $s$ in which $o$ is applicable,
+a precondition of $o$ on a variable that $o$ does not change. Then, for each
+state $s$ in which $o$ is applicable,
 $o'$ is applicable in $o(s)$ and $o'(o(s)) = s$.
 
 *Proof.* Let $t = o(s)$. A precondition $v = d$ of $o'$ of the first kind holds
@@ -1232,7 +1233,10 @@ constructor proceeds as follows.
 2. For each variable $v$ of the order, it shrinks the current system to at
    most $\lfloor N / |D_v| \rfloor$ states (at least 1) if it has more ($N$
    being `max_states`, clamped to $[1, 2^{24}]$), and multiplies it by the
-   atomic system of $v$, whence the product has at most $N$ states. Then it
+   atomic system of $v$, whence the product has at most $N$ states unless
+   $|D_v| > N$, when it has $|D_v|$ states (the system shrunk to one state;
+   the first variable is not shrunk at all, its system being the atomic one,
+   of $|D_v|$ states). Then it
    prunes from the product the states that reach no goal state (they are
    dead ends) and, if `prune_unreachable` is true (the default; since the
    next release, before which they were always pruned), those not

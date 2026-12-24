@@ -1046,7 +1046,8 @@ domain has it and the plain one otherwise, and all the searches of the library
 go through it.
 
 <a id="prop-2-16"></a>**Proposition 2.16** (Parent pruning changes no
-outcome). If the inverse of each operator has the same cost, skipping
+outcome). If the inverse of each operator leads back to the state that
+the operator was applied to, at any nonnegative cost, skipping
 the successor that the inverse of the operator of $u$ leads to changes
 neither the path returned by Algorithm 2.2 nor the order of its
 expansions; it changes only the counters `generated` and `duplicates`
@@ -1055,8 +1056,9 @@ successors skipped.
 
 *Proof.* Let $p = \mathrm{parent}(u)$ be the state skipped, and hence $g(u) \ge
 g(p) + c(p, u)$ by [Lemma 2.10](02-best-first.md#lem-2-10). The skipped
-successor would have $g' = g(u) + c(u, p) \ge g(p) + 2\,c(p, u) \ge g(p)$, and
-$p$ is in CLOSED; hence, line 14 would not hold, and the successor would only
+successor would have $g' = g(u) + c(u, p) \ge g(p) + c(p, u) + c(u, p)
+\ge g(p)$, and $p$ is in CLOSED; hence, line 14 would not hold, and the
+successor would only
 be counted as a duplicate, without any push. $\square$
 
 This is the instance for A$^*$ of [Lemma 1.8](01-introduction.md#lem-1-8). A
@@ -2081,8 +2083,10 @@ a queue of the preferred successors on each heuristic, boosted by 1000, with
 the preferred successors entering OPEN first.
 
 <a id="thm-2-29"></a>**Theorem 2.29** (The iterated searches). (i) With
-`pass_bound`, the costs of the paths found by the successive phases
-decrease strictly. (ii) Let the graph be finite, $h_0 = \infty$ only on
+`pass_bound`, the costs of the successive phases, i.e., the $g$ of the goals
+they find, which are the bounds they pass on, decrease strictly (the costs of
+the paths returned need not, see the note after the proof). (ii) Let the graph
+be finite, $h_0 = \infty$ only on
 the states from which no goal is reachable, and $h_0$ admissible if
 `prune_by_f`; let the last phase reopen the closed nodes (with eager
 evaluation, also `improve_open`), have a queue that is not of the

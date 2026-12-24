@@ -1013,8 +1013,11 @@ designed.
 
 <a id="cor-11-15"></a>**Corollary 11.15** (Progress with a unique best
 nblock). Assume (A1) to (A3) and a consistent $h$. Let $\varphi < z$ be
-the least $f$ of the nodes in the OPEN lists at some instant, and let
-all the nodes with $f = \varphi$ lie in one nblock $B$, not in use. Then
+the least $f$ of the nodes in the OPEN lists and of those in expansion at
+some instant, and let all the nodes with $f = \varphi$ lie in one nblock $B$,
+not in use (a node in expansion is outside OPEN, and taking only the OPEN
+lists would let a goal of $f < \varphi$ in expansion lower $z$ below
+$\varphi$, or its children of $f \le \varphi$ fall outside $B$). Then
 the following hold.
 
 * (a) If $B$ is free, a worker acquires $B$ at the next acquisition, and

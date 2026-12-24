@@ -684,8 +684,8 @@ the searches of the library, sequential and parallel, and
 A$^*$.
 
 <a id="lem-1-8"></a>**Lemma 1.8** (Skipping the parent). Let an operator
-generate $u$ from $v$, and let its inverse lead from $u$ back to $v$ at
-the same cost, $c(u, v) = c(v, u)$. In a search where the cost $g$ of a
+generate $u$ from $v$, and let its inverse lead from $u$ back to $v$, at
+any nonnegative cost $c(u, v)$. In a search where the cost $g$ of a
 stored state never increases, and where $v$ stays stored once it has
 been expanded, assume that the current $g(u)$, and the operator stored
 with it, were set when $u$ was generated from $v$, i.e., that $g(u) =
@@ -695,8 +695,8 @@ i.e., it would be a duplicate that the search drops.
 
 *Proof.* At the expansion of $u$, the current cost $g'(v)$ of $v$ is not
 larger than the value $g(v)$ it had when $u$ was generated, since $g$
-never increases; hence, $g(u) + c(u, v) = g(v) + 2\, c(v, u) \ge g(v)
-\ge g'(v)$, the costs being nonnegative. A generated state whose cost is
+never increases; hence, $g(u) + c(u, v) = g(v) + c(v, u) + c(u, v) \ge
+g(v) \ge g'(v)$, the costs being nonnegative. A generated state whose cost is
 not smaller than the known one is a duplicate: the search only counts
 it, and changes neither OPEN nor CLOSED. Hence, not generating it changes
 neither the outcome nor the order of the expansions. $\square$
@@ -705,10 +705,11 @@ The searches of the library that keep CLOSED never increase a $g$ (a
 node is reopened only with a smaller one) and never drop an expanded
 state; therefore, the lemma applies to all of them, including the
 parallel ones, where the cost of $v$ known at its owner is at most the
-cost with which $v$ generated $u$. The hypothesis on the cost of the
-inverse is not checked by the concept (cf. [Exercise 1.3](#sec-1-9),
-which
-shows what is lost without it). Among the domains of the library, the
+cost with which $v$ generated $u$. No hypothesis on the cost of the
+inverse is needed, but the inverse must lead back to the state that
+generated $u$: the concept does not check it, and the searches keep it true
+by storing the operator together with each $g$ they set
+(cf. [Exercise 1.3](#sec-1-9)). Among the domains of the library, the
 sliding-tile puzzles have operators (the operator is the cell left by
 the blank, [Figure 1.7](#fig-1-7)), and so do the grids, the pancakes,
 Rubik's cube, Top Spin, the Towers of Hanoi, the permutation puzzles and
@@ -1703,10 +1704,12 @@ $\Delta$, and that two features of $\Delta$ with the same abstract
 feature cancel. The test checks both keys against those computed from
 scratch on random walks of the 8-, 15- and 24-puzzle.
 
-**Exercise 1.3** (`ctest -R PBeFS.idastar`). [Lemma 1.8](#lem-1-8) needs
-the inverse operator to cost as much as the operator. Give a graph with
-an operator whose inverse is cheaper, on which skipping the parent loses
-the optimal path; then explain why comparing a successor with the state
+**Exercise 1.3** (`ctest -R PBeFS.idastar`). Show that [Lemma
+1.8](#lem-1-8) holds whatever the costs of an operator and of its inverse,
+as long as they are nonnegative, and give a graph on which skipping a
+successor that is not the state that generated $u$ (an operator stored
+without the $g$ it came with) loses the optimal path; then explain why
+comparing a successor with the state
 two places back on the path (as IDA$^*$ does on the domains without
 operators) is safe on any graph with nonnegative costs. The test runs
 IDA$^*$ on the grids and on the map of Romania, which has no operators,

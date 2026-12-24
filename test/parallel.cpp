@@ -816,6 +816,16 @@ void test_astar_throw( const std::string & )
     return( HDLPAStar< T , decltype( z ) , Executor >( d , z , lo )
             .solve() );
     } );
+   // with 30 inline expansions, the k-th expansion throws in the inline
+   // start for k = 1 and in the workers after it for k = 40
+   run( "HD-LPA* inline" , [ & ] {
+    HDLPAOptions lo;
+    lo.threads = p;
+    lo.inline_work = 30;
+    const StateHashDistribution< T > z( d );
+    return( HDLPAStar< T , decltype( z ) , Executor >( d , z , lo )
+            .solve() );
+    } );
    run( "TDS" , [ & ] {
     TDSOptions to;
     to.threads = p;

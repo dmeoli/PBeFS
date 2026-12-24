@@ -347,6 +347,29 @@ void test_pancake( const std::string & )
  check( admissible_consistent( any , dist , [ & ]( const P7::state_type & s ) {
          return( pd.heuristic( s ) ); } ) ,
         "the maximum of the gap and of a table is consistent" );
+ // the sum refused for patterns that a flip moves together and for
+ // patterns that are not disjoint, and accepted for one table
+ PermutationPDB< LexRanking , 8 > p2( any , 0 , { 4 , 5 , 6 } , 2 );
+ PermutationPDB< LexRanking , 8 > p3( any , 0 , { 3 , 4 } , 2 );
+ const auto refused = [ & ]< class F >( F && f ) {
+  try {
+   f();
+   }
+  catch( std::invalid_argument & ) {
+   return( true );
+   }
+  return( false );
+  };
+ check( refused( [ & ] {
+         const PermutationHeuristic< P7 > x( any , { p , p2 } , true );
+         } ) && refused( [ & ] {
+         const PermutationHeuristic< P7 > x( any , { p , p3 } , true );
+         } ) && ! refused( [ & ] {
+         const PermutationHeuristic< P7 > x( any , { p , p2 } );
+         } ) && ! refused( [ & ] {
+         const PermutationHeuristic< P7 > x( any , { p } , true );
+         } ) , "the sum of the tables of pancakes refused, a flip moving "
+        "two patterns" );
  PermutationPDB< TreeRanking , 4 > b( bany , 0 , { 0 , 1 , 2 } , 1 );
  ok = b.table().size() == 60 * 8;
  for( const auto & [ s , ds ] : bdist )

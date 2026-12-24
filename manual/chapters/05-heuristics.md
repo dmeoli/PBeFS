@@ -1767,9 +1767,19 @@ file, up to the collisions of the checksum. `value( loc , ori )` looks up the
 abstract state whose object $x$ is at `loc[x]` with the orientation `ori[x]`,
 and `value( d , s )` that of a state of the domain, by `permutation_of`.
 `PermutationHeuristic< D , R , B , T >` is the maximum of several tables, or
-their sum when `additive` is true, which the constructor does not check against
-Proposition 5.20; it reads the state once per group and looks up each table of
-that group. A table may also be looked up at a conjugate of the state (since
+their sum when `additive` is true; it reads the state once per group and looks
+up each table of that group. Since each table counts the cost of every move
+that moves an object of its pattern, an additive heuristic checks the
+condition of Proposition 5.20 on the moves of the domain, whatever the
+positions of the objects, and throws `std::invalid_argument` otherwise (since
+the next release; before, it summed the tables unchecked): the patterns of its
+tables are disjoint, and no move changes (the position or the orientation of)
+the objects of two groups that hold a pattern, or of two positions of a group
+that holds two patterns. The check is thus stronger than Proposition 5.20,
+which looks at the states that occur; the Towers of Hanoi, the only puzzle of
+[Chapter 14](14-domains.md#ch-14) that meets the latter, have tables of their
+own ([§5.16](05-heuristics.md#sec-5-16)). A table may also be looked up at a
+conjugate of the state (since
 the next release): a `PermutationLookup` names a table and a symmetry $S$ of
 the puzzle, given as a `PermutationMove` whose cost is not used, and its value
 is that of the table at $S^{-1} s S$, the products being those of the moves (a

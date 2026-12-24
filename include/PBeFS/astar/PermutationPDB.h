@@ -45,9 +45,10 @@
  * \f$ o_j - \mathrm{turn}[ p_j ] \f$. The distance of the image of a state
  * is thus at most the cost of any of its paths, and the maximum of the
  * tables of several patterns is admissible and consistent; their sum is
- * admissible when no move moves objects of two patterns, which holds for
- * no puzzle of this header but holds for the Towers of Hanoi [see
- * TowersOfHanoi.h], whose moves move one disk.
+ * admissible when no move moves objects of two patterns (which an additive
+ * PermutationHeuristic checks), which holds for no puzzle of this header
+ * but holds for the Towers of Hanoi [see TowersOfHanoi.h], whose moves
+ * move one disk.
  *
  * A table stores the distances in 4 or 8 bits each, or the least distance
  * of each group of C consecutive ranks, which keeps the maximum admissible
@@ -619,7 +620,12 @@ class PermutationPDB {
 /// the maximum, or the sum, of pattern databases of a permutation puzzle
 /** The state is read once per group, and each table is looked up. The sum
  * is admissible only if no move moves objects of two patterns [see the
- * file header]; the constructor does not check it. With a relative T the
+ * file header], since each table counts the cost of every move that moves
+ * an object of its pattern; an additive heuristic checks it on the moves of
+ * the Domain, whatever the positions of the objects: the patterns of its
+ * tables are disjoint, and no move changes the objects of two groups that
+ * hold a pattern, or two positions of a group that holds two patterns. With
+ * a relative T the
  * value of a state is found by a descent in each table, and
  * RelativePDBDomain finds that of a successor from the values of its
  * parent, table by table, by values() and next().
@@ -654,6 +660,8 @@ class PermutationHeuristic {
 /*------------------------------ CONSTRUCTOR -------------------------------*/
  /// the heuristic of the tables pdbs of the Domain d (which must outlive
  /// it), their maximum or, if additive, their sum
+ /** Throws std::invalid_argument if the heuristic is additive and the
+  * tables may not be summed [see the class]. */
 
  PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
                        bool additive = false )
@@ -665,7 +673,9 @@ class PermutationHeuristic {
  /** Throws std::invalid_argument if a lookup names no table, if its
   * symmetry does not fit the groups or is not a symmetry of the puzzle
   * [see the class], or if the heuristic is additive and a table is looked
-  * up twice or at a conjugate. */
+  * up twice or at a conjugate, or the tables may not be summed (their
+  * patterns not disjoint, or a move that may move objects of two of them;
+  * see the class). */
 
  PermutationHeuristic( const D & d , std::vector< PDB > pdbs ,
                        std::vector< PermutationLookup > lookups ,
@@ -680,7 +690,8 @@ class PermutationHeuristic {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the heuristic of the tables of h, each stored by T [see the
- /// conversion of PermutationPDB], with the lookups of h
+ /// conversion of PermutationPDB], with the lookups of h; throws
+ /// std::invalid_argument as the constructor above
 
  template< unsigned B2 >
  explicit PermutationHeuristic( const PermutationHeuristic< D , R , B2 > & h )
@@ -805,7 +816,57 @@ class PermutationHeuristic {
     }
    v_conj.push_back( std::move( c ) );
    }
+  if( f_additive )
+   check_additive( groups , moves , l );
   v_lookups = std::move( l );
+  }
+
+ // throws std::invalid_argument unless the tables of the lookups l may be
+ // summed [see the class]: their patterns are disjoint, and no move may
+ // move the objects of two of them whatever their positions, i.e., changes
+ // (the position or the orientation of) the objects of two groups that hold
+ // a pattern, or of two positions of a group that holds two patterns
+ void check_additive( const std::vector< PermutationGroup > & groups ,
+                      const std::vector< PermutationMove > & moves ,
+                      const std::vector< PermutationLookup > & l ) const {
+  std::vector< std::vector< bool > > in( groups.size() );
+  std::vector< unsigned > held( groups.size() , 0 );
+  for( const PermutationLookup & x : l ) {
+   const PDB & p = v_pdbs[ x.table ];
+   const unsigned g = p.group();
+   in[ g ].resize( groups[ g ].size , false );
+   for( std::uint8_t o : p.space().objects() ) {
+    if( in[ g ][ o ] )
+     throw( std::invalid_argument( "PermutationHeuristic: the sum of tables "
+                                   "of patterns that are not disjoint" ) );
+    in[ g ][ o ] = true;
+    }
+   ++held[ g ];
+   }
+  for( const PermutationMove & a : moves ) {
+   unsigned touched = 0;
+   bool shared = false;
+   for( std::size_t g = 0 ; g < groups.size() ; ++g ) {
+    if( held[ g ] == 0 )
+     continue;
+    const unsigned n = groups[ g ].size , m = groups[ g ].modulus;
+    const bool turns = ( a.turn.size() > g ) && ! a.turn[ g ].empty();
+    if( ( a.from.size() <= g ) || ( a.from[ g ].size() != n ) ||
+        ( turns && ( a.turn[ g ].size() != n ) ) )
+     throw( std::invalid_argument( "PermutationHeuristic: a move does not "
+                                   "fit the groups" ) );
+    unsigned moved = 0;
+    for( unsigned i = 0 ; i < n ; ++i )
+     moved += ( a.from[ g ][ i ] != i ) ||
+              ( turns && ( a.turn[ g ][ i ] % m != 0 ) );
+    touched += moved > 0;
+    shared = shared || ( ( held[ g ] > 1 ) && ( moved > 1 ) );
+    }
+   if( shared || ( touched > 1 ) )
+    throw( std::invalid_argument( "PermutationHeuristic: the sum of tables "
+                                  "of patterns that a move may move "
+                                  "together" ) );
+   }
   }
 
  // the conjugation of the symmetry s on each group; throws

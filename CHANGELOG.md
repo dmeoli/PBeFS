@@ -2693,6 +2693,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- PermutationHeuristic summed its tables when additive, without checking
+  that they may be summed. An additive heuristic now checks the condition
+  of Proposition 5.20 of the manual on the moves of the Domain, whatever
+  the positions of the objects, and throws std::invalid_argument otherwise:
+  the patterns of its tables are disjoint, and no move moves the objects of
+  two groups that hold a pattern, or two positions of a group that holds
+  two patterns. The case pancake checks it; section 5.15 of the manual
+
 - BBBatch merged two consecutive BBObjectiveChanged of every node into an
   event with the correction of the first one: a change with a shift and a
   correction followed by one with neither left the leaves the first

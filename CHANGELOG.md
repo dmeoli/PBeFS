@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: Lemma 13.41 states that the children of the clique leave out the
+  clique of their parent, so that (A1) holds with strict_children only, and
+  otherwise in the weaker form that a search from the root tolerates.
 - manual: Theorem 13.6, and the statements that rest on it, hold for every
   status but aborted, whose bound covers only the nodes the search still
   held (BBSolution::bound_proven()).

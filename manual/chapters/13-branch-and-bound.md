@@ -4354,8 +4354,13 @@ file (from 0), and `check( n )` tests that it is a clique.
 k$ bounds the size of every clique of the node, the estimate $|C| + c$ bounds
 the cliques of the child of a vertex of color $c$, the estimates of the
 children are nonincreasing in the order of the cursor, and the children cover
-the cliques of the node. Hence, the assumptions (A1) to (A4) hold, and so does
-the assumption of [Proposition 13.28](#prop-13-28), in the maximization.
+the cliques of the node but $C$, which is its feasible value (and $C$ too with
+`strict_children`, whose last child is $C$ alone). Hence, the assumptions (A2)
+to (A4) hold, and so does the assumption of [Proposition
+13.28](#prop-13-28), in the maximization; (A1) holds with `strict_children`,
+and otherwise in the weaker form that a search from the root tolerates, the
+clique left out by the children being offered to the incumbent
+([§13.12](#sec-13-12)).
 
 *Proof.* A color class is an independent set, and a clique has at most one
 vertex in each; hence, a clique $C \cup K$ with $K \subseteq P$ has $|K| \le
@@ -4367,7 +4372,8 @@ the cursor takes the vertices from the last colored, their colors do not
 increase. A clique of the node that contains some vertex of $P$ contains a last
 one, $v$, in the order of the coloring, and its other vertices of $P$ come
 before $v$ and are adjacent to it; hence, it is a clique of the child of $v$,
-while the clique $C$ is the feasible value of the node. Each child adds a
+while the clique $C$ is the feasible value of the node, and with
+`strict_children` the subset of its last child. Each child adds a
 vertex and $P$ shrinks, which gives (A4); a node with no child has $P =
 \emptyset$ and is solved by its feasible value. $\square$
 

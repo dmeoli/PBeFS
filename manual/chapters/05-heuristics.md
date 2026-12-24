@@ -1756,7 +1756,7 @@ B >`, see the end of [§5.16](05-heuristics.md#sec-5-16) for the others). Its
 constructor takes the domain, the group, the objects of the pattern, the number
 of workers and a cache directory, builds the `PermutationSpace` from the
 domain, and obtains the table by `T::cached` with `abstract_distances` on the
-workers of an executor ([`PermutationPDB.h:467`][PermutationPDB.h:467]). The
+workers of an executor ([`PermutationPDB.h:468`][PermutationPDB.h:467]). The
 key of the file is the checksum of the groups of the puzzle, of the costs,
 permutations and turns of its moves in the group, of the goals of the group, of
 the group, of the objects of the pattern, of the name of the ranking and of
@@ -3319,7 +3319,7 @@ reversible, and the least distance of each group of the compressed tables.
 [permutation.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/permutation.cpp
 [Permutation.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Permutation.h
 [PermutationPDB.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h
-[PermutationPDB.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L467
+[PermutationPDB.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PermutationPDB.h#L468
 [rubik]: https://github.com/dmeoli/PBeFS/tree/main/data/rubik
 [RubiksCube.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RubiksCube.h
 [SequenceScore.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h

@@ -1117,7 +1117,7 @@ set $S$ of the visited cities and the current one $c$: we pack $S$ in the bits
 back to the city 0. This word is also the perfect hash, and the features of
 Zobrist hashing are the visited cities, the current one and the closing of the
 tour. We start from $S = \{0\}$, $c = 0$, and the expansion is Algorithm 14.10
-([`TravelingSalesman.h:227`][TravelingSalesman.h:227]).
+([`TravelingSalesman.h:241`][TravelingSalesman.h:227]).
 
 **Algorithm 14.10** (The successors of a partial tour).
 
@@ -1137,7 +1137,7 @@ unvisited cities together with the current and the first one (cf. exercise
 3.30 of [[13]](Z-bibliography.md#ref-13)), and 0 at the goal. We compute it
 by the algorithm of Prim on the complete graph of these $m$ cities, in
 $O(m^2)$ time (Algorithm 14.11,
-[`TravelingSalesman.h:190`][TravelingSalesman.h:190]).
+[`TravelingSalesman.h:204`][TravelingSalesman.h:190]).
 
 **Algorithm 14.11** (The algorithm of Prim).
 
@@ -1233,7 +1233,7 @@ the move ([Proposition 14.23](#prop-14-23)).
 
 The header also gives the dynamic program of Held and Karp
 [[14]](Z-bibliography.md#ref-14), as `held_karp()`
-([`TravelingSalesman.h:300`][TravelingSalesman.h:300]), by which the test
+([`TravelingSalesman.h:314`][TravelingSalesman.h:300]), by which the test
 `domains` and the example `TravelingSalesman` (the latter up to 20 cities)
 check the cost found by A$^*$. Let $C(S, j)$ be the least cost of a path
 that starts at the city 0, visits exactly the cities of the set $S \ni 0$
@@ -2393,9 +2393,9 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [TopSpin.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TopSpin.h
 [TowersOfHanoi.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TowersOfHanoi.h
 [TravelingSalesman.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h
-[TravelingSalesman.h:190]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L190
-[TravelingSalesman.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L227
-[TravelingSalesman.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L300
+[TravelingSalesman.h:190]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L204
+[TravelingSalesman.h:227]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L241
+[TravelingSalesman.h:300]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L314
 [TravelingSalesman.h:78]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L78
 [VacuumWorld.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h
 [VacuumWorld.h:128]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/VacuumWorld.h#L128

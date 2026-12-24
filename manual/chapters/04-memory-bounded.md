@@ -1998,7 +1998,7 @@ code returns the incumbent of the branch-and-bound also when the node
 limit stops the iteration before its end, which (ii) does not cover:
 the cost of the incumbent is then only an upper bound on $C^*$, and
 `Solution::bound` is $\min(z, \ell_k)$, i.e., the lower bound of (i)
-([`IDAStar.h:240-251`][IDAStar.h:240-251]). The test `idastar` checks
+([`IDAStar.h:248-259`][IDAStar.h:240-251]). The test `idastar` checks
 IDA$^*$-CR with $r = 2$ on grids with 8 moves and costs from 1 to 3,
 where the classical bounds are many, and on two instances of the
 15-puzzle of Korf, against A$^*$; it also checks that the first path of
@@ -2631,7 +2631,7 @@ first two depths of the tree that the test checks.
 [FringeSearch.h:155]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FringeSearch.h#L165
 [HPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HPAStar.h
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L240-L251
+[IDAStar.h:240-251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L248-L259
 [Layers.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Layers.h
 [PartialExpansion.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PartialExpansion.h
 [RBFS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RBFS.h

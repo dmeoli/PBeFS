@@ -62,22 +62,22 @@ goal state $t$, for which a bidirectional search needs, besides a `Domain`, the
 goal (from which the backward search starts), the predecessors of a state
 (along which that search moves) and a heuristic toward $s$ (by which it is
 guided). These are the requirements of the concept `BidirectionalDomain`
-([`Domain.h:634`][Domain.h:631]): a `Domain` that also has `goal_state()`, the
+([`Domain.h:662`][Domain.h:631]): a `Domain` that also has `goal_state()`, the
 one state for which `is_goal()` holds, `backward_heuristic( s )`, an estimate
 of the cost of a path from the initial state to `s`, and `for_each_predecessor(
 s , hb_s , f )`. This function calls `f( t , c , hb_t )` for each state `t`
 with an edge $(t, s)$ of cost `c`, where `hb_t` is the backward heuristic of
 `t`, computed from that of `s` (incrementally, if the domain can do it). The
-refinement `BackwardOperatorDomain` ([`Domain.h:654`][Domain.h:651]) has,
+refinement `BackwardOperatorDomain` ([`Domain.h:682`][Domain.h:651]) has,
 moreover, `for_each_predecessor( s , hb , op , f )`, which skips the
 predecessor reached by the inverse of `op`, the operator by which the backward
 search generated `s`; this is the backward form of the skip by which an
 `OperatorDomain` avoids the move back to the parent of a successor ([Lemma
 1.8](01-introduction.md#lem-1-8)). The function template `for_each_parent`
-([`Domain.h:1581`][Domain.h:1513]) is the backward counterpart of
+([`Domain.h:1609`][Domain.h:1513]) is the backward counterpart of
 `for_each_child` (Algorithm 1.1): it calls the form with the operator when the
 domain has it, and the plain one otherwise. Finally, `MinCostDomain`
-([`Domain.h:670`][Domain.h:667]) is a `Domain` with `min_edge_cost()`, a lower
+([`Domain.h:698`][Domain.h:667]) is a `Domain` with `min_edge_cost()`, a lower
 bound $\varepsilon \ge 0$ on the cost of an edge, which several of the bounds
 below use. We remark that these concepts are satisfied by the sliding-tile
 puzzles (whose predecessors are their successors, since the moves are
@@ -105,14 +105,14 @@ $\varepsilon \ge 0$ is a lower bound on the cost of each edge, and we call
 headers and the literature on bidirectional search do.
 
 We provide two adapters that change a `BidirectionalDomain` without copying it.
-First, `ReverseDomain< D >` ([`Bidirectional.h:690`][Bidirectional.h:671])
+First, `ReverseDomain< D >` ([`Bidirectional.h:701`][Bidirectional.h:671])
 swaps the initial and the goal state: its successors are the predecessors of
 `D`, its heuristic is the backward heuristic of `D`, and vice versa. Thus,
 A$^*$ on it is the *reverse A$^*$* (rA$^*$) of Siag et al.
 [[57]](Z-bibliography.md#ref-57), and a path found on it, reversed, is a path
 of `D`; also, the operators are kept when `D` is both an `OperatorDomain` and a
 `BackwardOperatorDomain`, and `min_edge_cost()` when `D` is a `MinCostDomain`.
-Second, `BlindDomain< D >` ([`Bidirectional.h:762`][Bidirectional.h:743])
+Second, `BlindDomain< D >` ([`Bidirectional.h:773`][Bidirectional.h:743])
 replaces both heuristics by 0: A$^*$ on it is Dijkstra's algorithm, and MM on
 it is the brute-force bidirectional search MM$_0$ of Holte et al.
 [[61]](Z-bibliography.md#ref-61). Both adapters hold a reference to `D` (which
@@ -171,14 +171,14 @@ search, builds it and calls `solve()`, e.g., `mm( domain , options )`.
 
 We now describe the table of the nodes that the searches of sections 7.4 to 7.7
 share, built by the class template `BiFronts`
-([`Bidirectional.h:338`][Bidirectional.h:336]), since these searches differ
+([`Bidirectional.h:342`][Bidirectional.h:336]), since these searches differ
 only in the order in which they expand its nodes and in the bound at which they
 stop.
 
 ### The node, the table and the queues
 
 A node of the table is a `BiNode`
-([`Bidirectional.h:195`][Bidirectional.h:193]), which holds the state and, for
+([`Bidirectional.h:199`][Bidirectional.h:193]), which holds the state and, for
 each direction $D$ (the index 0 for $F$ and 1 for $B$), $g_D$, $h_D$, the
 parent on the path of $D$ and the operator by which $D$ generated the node,
 with a byte of flags. For each direction, these flags record whether the node
@@ -201,9 +201,9 @@ The open lists are lazy, as that of A$^*$ ([Lemma
 closed in that direction or reached again with a smaller $g$ since the entry
 was pushed, or, with `consistent`, when its node has been closed in the other
 direction. A stale entry is dropped when it reaches the top
-([`Bidirectional.h:506`][Bidirectional.h:495]), and the entries that are not
+([`Bidirectional.h:511`][Bidirectional.h:495]), and the entries that are not
 stale are *fresh*. Such a list is the class template `BiQueue`
-([`Bidirectional.h:243`][Bidirectional.h:241]), ordered by the key and then by
+([`Bidirectional.h:247`][Bidirectional.h:241]), ordered by the key and then by
 the larger $g$. It is the two-level bucket queue of
 [§3.3](03-data-structures.md#sec-3-3) when the key and the cost are the same
 integer type (the keys being nonnegative), and the $d$-ary heap of
@@ -216,7 +216,7 @@ again).
 At the start, `BiFronts::start` creates the two roots and opens $s$ forward and
 $t$ backward; when they are the same state, the incumbent is $U = 0$ at once.
 Then `BiFronts::expand( d , n , push )`
-([`Bidirectional.h:411`][Bidirectional.h:400]) closes $n$ in the direction $d$
+([`Bidirectional.h:415`][Bidirectional.h:400]) closes $n$ in the direction $d$
 and enumerates its successors (forward) or its predecessors (backward) by
 `for_each_child` or `for_each_parent`, prefetching the place of each in the
 table ([§3.8](03-data-structures.md#sec-3-8)), and then, for each state $m$ so
@@ -240,7 +240,7 @@ does the following.
 When the search ends, the path is the chain of the forward parents from the
 meeting node back to $s$, reversed, followed by the chain of the backward
 parents from it to $t$
-([`Bidirectional.h:541-545`][Bidirectional.h:525-529]). Figure 7.1 shows the
+([`Bidirectional.h:546-550`][Bidirectional.h:525-529]). Figure 7.1 shows the
 two fronts of the bidirectional Dijkstra's algorithm on a grid, before and
 after they meet.
 
@@ -998,14 +998,14 @@ the operator and the flag closed$_D$), and reads those of the other direction.
 The values of $g$ and the flags closed are accessed through atomic references,
 with sequentially consistent operations, and both workers lower $U$, with its
 meeting node, under a lock
-([`ParallelBidirectional.h:286`][ParallelBidirectional.h:276]). After each
+([`ParallelBidirectional.h:291`][ParallelBidirectional.h:276]). After each
 expansion, a worker publishes the least key of its open list and, for MM, its
 least $f$ and its least $g$, each as the maximum of the value published before
 and the present one
-([`ParallelBidirectional.h:421`][ParallelBidirectional.h:408]). It stops both
+([`ParallelBidirectional.h:426`][ParallelBidirectional.h:408]). It stops both
 workers when its open list is empty, or when $U$ is not larger than the bound
 of the algorithm computed from the two published records
-([`ParallelBidirectional.h:502-506`][ParallelBidirectional.h:489-493]); for
+([`ParallelBidirectional.h:507-511`][ParallelBidirectional.h:489-493]); for
 Dijkstra's algorithm, MM and BAE$^*$ this is the bound of `BiBestFirst`, and
 for NBA$^*$ it is $\max\{f_{\min F}, f_{\min B}\}$. Three facts, which we now prove, make
 the scheme exact.
@@ -1016,7 +1016,7 @@ the two workers reads the value set by the other, and offers their sum to $U$.
 
 *Proof.* When the worker of $D$ sets $g_D(m)$ it then reads $g_{\bar D}(m)$,
 and the worker of $\bar D$ does the converse
-([`ParallelBidirectional.h:482-485`][ParallelBidirectional.h:469-472]). With
+([`ParallelBidirectional.h:487-490`][ParallelBidirectional.h:469-472]). With
 sequentially consistent accesses, there is a total order of the four operations
 compatible with the order of each worker, and the worker whose write comes
 second in that order reads after both writes, and hence reads the value of the
@@ -1053,7 +1053,7 @@ since $f_{\bar D}(y) \ge F_{\bar D}$ by Lemma 7.17. $\square$
 NBA$^*$ closes unexpanded the node $x$ popped in $D$ when $f_D(x) \ge U$, or
 when $g_D(x) + F_{\bar D} - h_{\bar D}(x) \ge U$ (section 3 of
 [[92]](Z-bibliography.md#ref-92)). The second test is the *rejection* of Lemma
-7.18 ([`ParallelBidirectional.h:509-513`][ParallelBidirectional.h:496-500]).
+7.18 ([`ParallelBidirectional.h:514-518`][ParallelBidirectional.h:496-500]).
 
 <a id="thm-7-19"></a>**Theorem 7.19** (Correctness of the parallel
 searches). With consistent heuristics, `ParallelBidirectional` returns $C^*$
@@ -1648,19 +1648,19 @@ consistent, but not on this graph.
 [BiBestFirst.h:357]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/BiBestFirst.h#L367
 [bidirectional.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/bidirectional.cpp
 [Bidirectional.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h
-[Bidirectional.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L195
-[Bidirectional.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L243
-[Bidirectional.h:336]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L338
-[Bidirectional.h:400]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L411
-[Bidirectional.h:495]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L506
-[Bidirectional.h:525-529]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L541-L545
-[Bidirectional.h:671]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L690
-[Bidirectional.h:743]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L762
+[Bidirectional.h:193]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L199
+[Bidirectional.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L247
+[Bidirectional.h:336]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L342
+[Bidirectional.h:400]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L415
+[Bidirectional.h:495]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L511
+[Bidirectional.h:525-529]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L546-L550
+[Bidirectional.h:671]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L701
+[Bidirectional.h:743]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Bidirectional.h#L773
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1513]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1581
-[Domain.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L634
-[Domain.h:651]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L654
-[Domain.h:667]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L670
+[Domain.h:1513]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1609
+[Domain.h:631]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L662
+[Domain.h:651]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L682
+[Domain.h:667]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L698
 [DVCBS.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h
 [DVCBS.h:123-134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L132-L143
 [DVCBS.h:199-232]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DVCBS.h#L210-L243
@@ -1678,11 +1678,11 @@ consistent, but not on this graph.
 [NBS.h:234-246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L245-L257
 [NBS.h:35-45]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NBS.h#L35-L45
 [ParallelBidirectional.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h
-[ParallelBidirectional.h:276]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L286
-[ParallelBidirectional.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L421
-[ParallelBidirectional.h:469-472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L482-L485
-[ParallelBidirectional.h:489-493]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L502-L506
-[ParallelBidirectional.h:496-500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L509-L513
+[ParallelBidirectional.h:276]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L291
+[ParallelBidirectional.h:408]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L426
+[ParallelBidirectional.h:469-472]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L487-L490
+[ParallelBidirectional.h:489-493]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L507-L511
+[ParallelBidirectional.h:496-500]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelBidirectional.h#L514-L518
 [pbidirectional.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pbidirectional.cpp
 [pem.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/pem.cpp
 [PEMSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PEMSearch.h

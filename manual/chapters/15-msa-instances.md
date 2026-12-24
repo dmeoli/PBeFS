@@ -789,7 +789,7 @@ five boards of the data.
 ### The cities
 
 `TravelingSalesman::read_cities( in , metric , first )`
-([`TravelingSalesman.h:142`][TravelingSalesman.h:142]) reads the number $n$ of
+([`TravelingSalesman.h:156`][TravelingSalesman.h:142]) reads the number $n$ of
 the cities and their coordinates, the format of the random instances of the
 unit square of Jinnai and Fukunaga, and keeps the first `first` cities if it is
 positive. It returns the matrix of the distances, Euclidean
@@ -1020,5 +1020,5 @@ the sample.
 [SlidingTile.h:785]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlidingTile.h#L785
 [tables.py]: https://github.com/dmeoli/PBeFS/blob/main/manual/build/tables.py
 [toh20.txt]: https://github.com/dmeoli/PBeFS/blob/main/data/hanoi/toh20.txt
-[TravelingSalesman.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L142
+[TravelingSalesman.h:142]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/TravelingSalesman.h#L156
 [tsp]: https://github.com/dmeoli/PBeFS/tree/main/data/tsp

@@ -115,7 +115,7 @@ since the next release, the table of the states of PwA$^*$, PA$^*$SE,
 ePA$^*$SE, MPLP and of the farm, as it does the closed list of the sequential
 A$^*$ ([§3.6](03-data-structures.md#sec-3-6)), and is not read by SPA$^*$ and
 MQA$^*$, whose closed list is concurrent. PA$^*$SE needs a `PairwiseDomain`
-([`Domain.h:427`][Domain.h:427]), i.e., a `Domain` with a function
+([`Domain.h:436`][Domain.h:427]), i.e., a `Domain` with a function
 `pairwise_heuristic( s , t )` that estimates the cost of a path from $s$ to
 $t$ (we state its requirements
 in [§8.8](08-shared-memory.md#sec-8-8)), and the searches by edges
@@ -406,7 +406,7 @@ in [Chapter 9](09-hash-distributed.md#ch-9).
 Finally, as the sequential A$^*$ does ([§2.9](02-best-first.md#sec-2-9)
 and [[4]](Z-bibliography.md#ref-4)), all the parallel searches of the library
 skip the move back to the parent in an `OperatorDomain`
-([`Domain.h:491`][Domain.h:488]): the inverse of a move costs as much as the
+([`Domain.h:500`][Domain.h:488]): the inverse of a move costs as much as the
 move, and therefore the parent is never reached more cheaply through its child,
 while the lookup of about one successor in three of the sliding-tile puzzles is
 saved. This keeps the searches well-formed, as in the proof of [Proposition
@@ -773,7 +773,7 @@ Each queue $j$ keeps the key of its minimum in an atomic word $\mathit{top}_j$
 ($\infty$ when the queue is empty), which the other workers read without its
 lock. A *try-lock* takes a lock only if it is free, and returns at once
 otherwise. MQA$^*$ uses the MultiQueue with a *stickiness* of 1 by default
-([`MQAStar.h:126`][MQAStar.h:126]), i.e., each operation draws its queues anew,
+([`MQAStar.h:130`][MQAStar.h:126]), i.e., each operation draws its queues anew,
 and with the successors of a node pushed together, as follows.
 
 **Algorithm 8.4** (The MultiQueue of MQA$^*$, with $n$ queues).
@@ -843,7 +843,7 @@ sets $s$, for the throughput that Williams, Sanders and Dementiev obtain with
 $s > 1$ on many threads.
 Second, a worker that has several entries to push at once, e.g., the successors
 of a node, may push them all into one queue under one lock
-(PUSHALL, [`MQAStar.h:316`][MQAStar.h:316]). This takes one lock per expansion
+(PUSHALL, [`MQAStar.h:326`][MQAStar.h:316]). This takes one lock per expansion
 instead of one per successor, and relaxes the order as a stickiness of $|F|$
 would, since the successors of a node then sit in the same queue; MQA$^*$ does
 so, and the bounds of the model then no longer apply as stated.
@@ -911,11 +911,11 @@ they are pushed, and therefore $m$ never misses an entry. Had they been counted
 after the pushes, another worker could pop one of them, expand it and subtract
 its 1 before it was added, and read $m = 0$ while entries were still in flight.
 Also, the code makes one atomic addition per expansion
-([`MQAStar.h:308`][MQAStar.h:308], an addition of $|F| - 1$ modulo $2^{64}$,
+([`MQAStar.h:318`][MQAStar.h:308], an addition of $|F| - 1$ modulo $2^{64}$,
 which is a subtraction of 1 when $F = \emptyset$), and none when $|F| = 1$,
 instead of one before and one after the pushes, which halves the traffic on the
 cache line of $m$. All the workers share that line, on which $m$ comes first
-([`MQAStar.h:266`][MQAStar.h:266]); we remark that the line is not padded after
+([`MQAStar.h:276`][MQAStar.h:266]); we remark that the line is not padded after
 $m$, and the first fields of CLOSED, which follow $m$ in memory, may therefore
 share it.
 
@@ -1203,7 +1203,7 @@ admissible, and (H3) $h(t) \le h(t, s) + h(s)$ for all $t$ and $s$. Condition
 triangle inequality that the paper states for $h(\cdot, \cdot)$, written in the
 form that the proofs below use; it holds when $h(t)$ is the pairwise heuristic
 to the nearest goal. The library leaves (H) to the `Domain`
-([`Domain.h:427`][Domain.h:427]). The library has three pairwise heuristics,
+([`Domain.h:436`][Domain.h:427]). The library has three pairwise heuristics,
 each with the matching heuristic $h$: the distance between two cells of a grid
 (with the distance to the goal cell), the sum of the displacements of the tiles
 of a sliding-tile puzzle (with the Manhattan distance) and the number of the
@@ -1634,7 +1634,7 @@ Likhachev [[124]](Z-bibliography.md#ref-124) ([`MPLP.h`][MPLP.h]).
 A search by edges needs a `Domain` that evaluates one edge at a time, which the
 library states with three concepts of [`Domain.h`][Domain.h]:
 
-* `EdgeDomain` ([`Domain.h:1131`][Domain.h:1077]): `for_each_action( s , f
+* `EdgeDomain` ([`Domain.h:1159`][Domain.h:1077]): `for_each_action( s , f
   )` calls `f( a )` for each action $a$ of $s$, an index below $2^{32} -
   1$, without evaluating the edge $(s, a)$, which is quite cheap;
   `evaluate_edge( s , h_s , a , f )` evaluates it, which may be
@@ -1644,11 +1644,11 @@ library states with three concepts of [`Domain.h`][Domain.h]:
   successors given by `for_each_successor` are those that `evaluate_edge`
   gives on the actions of $s$, and hence a search by edges and one by
   states search the same graph.
-* `HeterogeneousEdgeDomain` ([`Domain.h:1147`][Domain.h:1093]): an
+* `HeterogeneousEdgeDomain` ([`Domain.h:1175`][Domain.h:1093]): an
   `EdgeDomain` whose `expensive_edge( s , a )` returns, without evaluating
   the edge, whether it is expensive; GePA$^*$SE evaluates the cheap edges
   of a state together, and each expensive one apart.
-* `LazyEdgeDomain` ([`Domain.h:1163`][Domain.h:1109]): an `EdgeDomain` whose
+* `LazyEdgeDomain` ([`Domain.h:1191`][Domain.h:1109]): an `EdgeDomain` whose
   `lazy_edge( s , h_s , a , f )` calls `f( t , c , h_t )`, at little cost,
   if the edge may exist, $c$ being a lower bound on its cost, and nothing if
   it surely does not; `evaluate_edge` then gives the same $t$ and a cost not
@@ -2317,11 +2317,11 @@ and whose bounds do not exceed $C^*$.
 [ConcurrentClosed.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ConcurrentClosed.h
 [ConcurrentClosed.h:134]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/structures/std/ConcurrentClosed.h#L134
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
-[Domain.h:1077]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1131
-[Domain.h:1093]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1147
-[Domain.h:1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1163
-[Domain.h:427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L427
-[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L491
+[Domain.h:1077]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1159
+[Domain.h:1093]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1175
+[Domain.h:1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L1191
+[Domain.h:427]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L436
+[Domain.h:488]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h#L500
 [EPASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h
 [EPASE.h:246]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L245
 [EPASE.h:262-271]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L261-L270
@@ -2336,11 +2336,11 @@ and whose bounds do not exceed $C^*$.
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:305-465]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L319-L479
 [MQAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h
-[MQAStar.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L126
+[MQAStar.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L130
 [MQAStar.h:19]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L19
-[MQAStar.h:266]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L266
-[MQAStar.h:308]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L308
-[MQAStar.h:316]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L316
+[MQAStar.h:266]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L276
+[MQAStar.h:308]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L318
+[MQAStar.h:316]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MQAStar.h#L326
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [parallel-astar.md]: https://github.com/dmeoli/PBeFS/blob/main/docs/theory/parallel-astar.md
 [PASE.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PASE.h

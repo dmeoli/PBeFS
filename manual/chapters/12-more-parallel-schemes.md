@@ -1063,7 +1063,7 @@ which becomes $t_u$. The frontier is built by one of three rules
 
 If the first two rules expand a goal, or empty OPEN, the frontier ends the
 search with the optimal path or with the status `unsolvable`
-([`ParallelIDAStar.h:450-550`][ParallelIDAStar.h:438-538]), since A$^*$
+([`ParallelIDAStar.h:453-553`][ParallelIDAStar.h:438-538]), since A$^*$
 with reopening and an admissible $h$, and uniform-cost search with
 positive costs, select a goal only with its optimal cost. Two schemes
 share the units.
@@ -1095,14 +1095,14 @@ scheme and the asynchronous one).
 
 In the synchronous scheme each iteration ends at a barrier, whose last
 worker computes the thresholds, the next bound and the units of the next
-iteration ([`ParallelIDAStar.h:766-913`][ParallelIDAStar.h:747-894]). In
+iteration ([`ParallelIDAStar.h:769-916`][ParallelIDAStar.h:747-894]). In
 the asynchronous one there is no barrier: the workers take the units by
 increasing threshold, each unit is searched with its threshold, and a goal
 of cost $z$ prunes each node with $f \ge z$. For each unit, the DFS is that of
 IDA$^*$ ([§4.4](04-memory-bounded.md#sec-4-4)) with an explicit stack of
 the successors not yet tried, and with the goal test when a node is
 reached within the bound
-([`ParallelIDAStar.h:1137-1280`][ParallelIDAStar.h:1118-1259]). The moves
+([`ParallelIDAStar.h:1140-1283`][ParallelIDAStar.h:1118-1259]). The moves
 back to the parent are skipped by the operator in an `OperatorDomain`,
 with the redundant pairs of moves of a `TreeOperatorDomain`, and otherwise
 by comparing the successor with the state two places back on the path.
@@ -1133,7 +1133,7 @@ a weight other than 1, for `deterministic` with the asynchronous scheme or
 with splitting, for a table with the rule `depth`, which has no table, for
 a negative `split`, and for `exact_counts` without the rule `depth`,
 `deterministic` and `unit_bounds` false, or with `bpmx`
-([`ParallelIDAStar.h:282-310`][ParallelIDAStar.h:279-307]). The function
+([`ParallelIDAStar.h:282-313`][ParallelIDAStar.h:279-307]). The function
 `parallel_idastar( d , o )` runs the search on the default executor, and
 `iterations()` and `units()` give the iterations (in the asynchronous
 scheme, the searches of units) and the units of the last `solve()`.
@@ -1271,7 +1271,7 @@ contiguous range of units each), and each worker takes first from its range
 (the units that it searched before, in the order of the deal) and, when its
 range is empty, steals the upper half of the range of another worker by a
 compare-and-swap on a word that packs the two ends of the range
-([`ParallelIDAStar.h:1036-1061`][ParallelIDAStar.h:1017-1042]); with `shared`,
+([`ParallelIDAStar.h:1039-1064`][ParallelIDAStar.h:1017-1042]); with `shared`,
 one cursor over the sorted units is taken by a fetch-and-add. However, a single
 unit may still hold most of an iteration, and with `split` $= \sigma > 0$ the
 splitting of the stacks of Rao and Kumar [[58]](Z-bibliography.md#ref-58)
@@ -1280,12 +1280,12 @@ work, above the number of the pieces queued) gives it, as *pieces*, half of the
 successors not yet tried at the shallowest level of its stack that has some,
 namely those whose $f$ is at least $\sigma$ below the bound, each with the
 states from the unit to it
-([`ParallelIDAStar.h:1325-1364`][ParallelIDAStar.h:1304-1343]). A piece is
+([`ParallelIDAStar.h:1328-1367`][ParallelIDAStar.h:1304-1343]). A piece is
 searched as a unit, with the bound of the unit, and reports its least cut $f$
 to the unit, whose threshold is the least over its pieces; a counter of the
 searches of the unit not ended identifies the last one, which in the
 asynchronous scheme puts the unit back in $Q$
-([`ParallelIDAStar.h:1114-1128`][ParallelIDAStar.h:1095-1109]). The proofs
+([`ParallelIDAStar.h:1117-1131`][ParallelIDAStar.h:1095-1109]). The proofs
 above hold with splitting, since a piece searches a part of the tree of its
 unit with the same bound, and the threshold is the least $f$ cut over all the
 parts (Lemma 12.15 (ii)). Note that the slack $\sigma$ keeps a worker from
@@ -1932,7 +1932,7 @@ path of fewest edges on the map of Romania (Arad, Sibiu, Fagaras,
 Bucharest, of cost 450 against the optimum 418), and the status
 `unsolvable` on a grid split by a wall.
 
-Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:464`][IDAStar.h:464])
+Similarly, `cost_bounded_dfs( d , β , o )` ([`IDAStar.h:472`][IDAStar.h:464])
 is `IDAStar< D >( d , o ).solve( β )`, i.e., the first call of the depth-first
 search of IDA$^*$ with the bound $\beta$ and no other
 ([§4.4](04-memory-bounded.md#sec-4-4)). It returns a path whose nodes all have
@@ -2174,7 +2174,7 @@ BTS and the order of the commits under the three executors.
 [HDAStar.h:587]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L587
 [HDAStar.h:909-938]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L909-L938
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
-[IDAStar.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L464
+[IDAStar.h:464]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L472
 [MultiAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h
 [MultiAStar.h:157]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L157
 [MultiAStar.h:73]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiAStar.h#L73
@@ -2186,14 +2186,14 @@ BTS and the order of the commits under the three executors.
 [ParallelGreedy.h:898-914]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L907-L923
 [ParallelGreedy.h:979]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelGreedy.h#L989
 [ParallelIDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h
-[ParallelIDAStar.h:1017-1042]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1036-L1061
-[ParallelIDAStar.h:1095-1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1114-L1128
-[ParallelIDAStar.h:1118-1259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1137-L1280
-[ParallelIDAStar.h:1304-1343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1325-L1364
-[ParallelIDAStar.h:279-307]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L282-L310
+[ParallelIDAStar.h:1017-1042]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1039-L1064
+[ParallelIDAStar.h:1095-1109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1117-L1131
+[ParallelIDAStar.h:1118-1259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1140-L1283
+[ParallelIDAStar.h:1304-1343]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L1328-L1367
+[ParallelIDAStar.h:279-307]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L282-L313
 [ParallelIDAStar.h:284]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L287
-[ParallelIDAStar.h:438-538]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L450-L550
-[ParallelIDAStar.h:747-894]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L766-L913
+[ParallelIDAStar.h:438-538]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L453-L553
+[ParallelIDAStar.h:747-894]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStar.h#L769-L916
 [ParallelIDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelIDAStarMPI.h
 [PSDD.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h
 [PSDD.h:188]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PSDD.h#L188

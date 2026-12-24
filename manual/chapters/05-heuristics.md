@@ -2488,7 +2488,9 @@ dead end if some term is $+\infty$. By Proposition 5.27, $s_i \le
 r_{i-1}$ and therefore $r_i \ge 0$ for every $i$, so that line 4 is
 always a search of Dijkstra. The function `saturated_partition( spaces ,
 order , cost )` returns the tables of the $h_i$, with 32 bits per entry
-(empty for the spaces left out of the order).
+(empty for the spaces left out of the order); since Theorem 5.28 below needs
+$c \ge 0$, it throws `std::invalid_argument` if a cost is negative, as do
+`hill_climb_order` and `diversify` (since the next release).
 
 <a id="thm-5-28"></a>**Theorem 5.28** (The saturated cost partitioning
 is admissible and consistent). Let $c \ge 0$ and $h_1, \ldots, h_n$ be

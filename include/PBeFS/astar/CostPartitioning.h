@@ -117,6 +117,8 @@
 
 #include <stdexcept>
 
+#include <string>
+
 #include <unordered_map>
 
 #include <utility>
@@ -1106,18 +1108,37 @@ template< LabelledSpace S >
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+
+namespace detail {
+
+ /// throws std::invalid_argument, naming who, if a cost is negative: the
+ /// saturated cost partitioning is admissible under costs \f$ \geq 0 \f$
+ /// (Theorem 5.28 of the manual), which keep every cost left \f$ \geq 0
+ /// \f$
+ inline void cp_check_costs( std::span< const std::int64_t > cost ,
+                             const char * who ) {
+  if( std::any_of( cost.begin() , cost.end() ,
+                   []( std::int64_t c ) { return( c < 0 ); } ) )
+   throw( std::invalid_argument( std::string( who ) + ": a negative "
+                                 "cost" ) );
+  }
+
+ }  // end( namespace detail )
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the tables of the saturated cost partitioning of the spaces s in the
 /// order given, under the costs cost
 /** One table per space [see the file header], empty for those not in
- * order, which then count 0. Throws std::invalid_argument if order has an
- * index out of range or twice, or if cost has not the labels of a
- * space. */
+ * order, which then count 0. Throws std::invalid_argument if a cost is
+ * negative, if order has an index out of range or twice, or if cost has
+ * not the labels of a space. */
 
 template< LabelledSpace S >
 [[nodiscard]] std::vector< std::vector< std::int32_t > > saturated_partition(
  std::span< const S > s , std::span< const std::uint32_t > order ,
  std::span< const std::int64_t > cost )
 {
+ detail::cp_check_costs( cost , "saturated_partition" );
  std::vector< std::vector< std::int32_t > > tables( s.size() );
  std::vector< char > seen( s.size() , 0 );
  std::vector< std::int64_t > r( cost.begin() , cost.end() );
@@ -1906,6 +1927,7 @@ template< LabelledSpace S >
  std::size_t steps = 0 , double seconds = 0 ,
  std::size_t * evaluated = nullptr )
 {
+ detail::cp_check_costs( cost , "hill_climb_order" );
  std::vector< char > seen( s.size() , 0 );
  for( std::uint32_t i : order ) {
   if( ( i >= s.size() ) || seen[ i ] )
@@ -2009,7 +2031,8 @@ struct DiverseOrdersReport {
  * the store with options.scale, the costs being the real ones times it.
  * With options.max_time and options.climb_time 0 the orders added depend
  * only on the seed and the counts. Throws std::invalid_argument if s has
- * not the abstractions of the store, or cost not the labels of a space. */
+ * not the abstractions of the store, if a cost is negative, or if cost has
+ * not the labels of a space. */
 
 template< class State , LabelledSpace S , class Sample >
 DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
@@ -2022,6 +2045,7 @@ DiverseOrdersReport diversify( CostPartitionStore< State > & store ,
  const std::size_t m = s.size();
  if( store.num_abstractions() != m )
   throw( std::invalid_argument( "diversify: one space per abstraction" ) );
+ detail::cp_check_costs( cost , "diversify" );
  const Stopwatch clock;
  DiverseOrdersReport report;
  const std::size_t bytes0 = store.bytes();

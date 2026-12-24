@@ -106,6 +106,18 @@ void test_cost_partition( const std::string & )
   const auto he = goal_distances( x , std::span< const std::int64_t >( e ) );
   check( ( he[ 0 ] == 3 ) && ( he[ 1 ] == -2 ) ,
          "a negative edge: the label-correcting search" );
+  bool negative = false;
+  try {
+   static_cast< void >( saturated_partition(
+    std::span< const Explicit >( two ) ,
+    std::span< const std::uint32_t >( order ) ,
+    std::span< const std::int64_t >( e ) ) );
+   }
+  catch( const std::invalid_argument & ) {
+   negative = true;
+   }
+  check( negative , "a negative cost: the saturated partitioning refuses "
+         "it" );
   }
 
  // the tables of the tiles with the blank ignored are those of

@@ -2693,6 +2693,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- saturated_partition(), hill_climb_order() and diversify()
+  (CostPartitioning.h) accepted negative costs, under which the saturated
+  cost partitioning is not proven admissible (Theorem 5.28 of the manual
+  needs costs >= 0): they now throw std::invalid_argument. The case
+  cost-partition checks it; section 5.17 of the manual
+
 - the searches of the B&B accepted rel_gap above 1, with which the
   threshold of pruning of a positive incumbent falls when the incumbent
   rises and the invariant of the search (Lemma 13.4 of the manual) fails:

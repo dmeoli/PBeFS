@@ -2564,6 +2564,20 @@ node is $-\infty$, and its leaf is searched again (before, such a leaf could
 stay closed with a bound below the optimum, and the search could end at a
 worse value as if it were optimal).
 
+The rules hold as well for a node that the dominance of a
+`DominatingBranchAndBound` discarded ([§13.25](#sec-13-25)): it is kept as a
+pruned leaf with its own bound, which satisfies (i), although that bound may
+beat the incumbent, since the node was cut because another one covers it and
+not because of its bound. The dominance is a property of the problem, which
+an event may break (the dominating subtree may lose its elements under (M1),
+or another objective may favor the dominated one under (M3)); hence, the
+repair never relies on it, and tests each leaf by its bound alone against the
+new incumbent, so that a dominated leaf whose bound may still beat it is
+searched again, and the new search applies the dominance only among its own
+nodes, under (D1) to (D3) for the new problem. Of course, such a leaf is
+searched again at every repair, even after a batch with no event, which is the
+price of not relying on the dominance across a change.
+
 ### The batch
 
 The events reported between two searches form a *batch*, which acts on each

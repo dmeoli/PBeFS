@@ -151,10 +151,11 @@ void check_sequence( Q & q , const BasicParallelBBOptions< bb_value_t< Q > >
     good = good && r && ( std::abs( sol.value - *r ) <= o.abs_gap ) &&
            ( Q::sense == Sense::minimize ? sol.bound <= *r
                                          : sol.bound >= *r );
-   // the leaves kept, none of which can beat an optimal incumbent
+   // the leaves kept, none of which can beat an optimal incumbent but
+   // those that the dominance discarded
    const auto & leaves = inc[ i ].leaves();
    good = good && ( leaves.size() == inc[ i ].size() );
-   if( exact && sol.feasible() )
+   if( exact && sol.feasible() && ! o.dominance )
     for( const auto & l : leaves )
      if( BBValueTraits< V >::finite( l.bound ) &&
          ( l.bound < detail::bb_signed< Q >( sol.value ) ) )
@@ -180,12 +181,13 @@ void check_sequence( Q & q , const BasicParallelBBOptions< bb_value_t< Q > >
    }
   }
 
- // a batch with no event closes every leaf
+ // a batch with no event closes every leaf, but those that the dominance
+ // discarded with a bound that beats the incumbent
  bool still = true;
  for( auto & x : inc ) {
   const auto sol = x.solve();
-  still = still && ( sol.stats.evaluated == 0 ) &&
-          ( x.repair_stats().seeds == 0 );
+  still = still && ( o.dominance || ( ( sol.stats.evaluated == 0 ) &&
+                                      ( x.repair_stats().seeds == 0 ) ) );
   }
  check( ok && still , name + ", " + std::to_string( batches ) +
         " batches of " + std::to_string( per ) + ", " +
@@ -225,6 +227,10 @@ void check_problems( BBScheme s , unsigned p , Selection sel ,
   t.abs_gap = 3;
   check_sequence< Executor >( kp , t , s , 3 , 2 , seed ,
                               "knapsack, tolerance 3" + tag , dp , nothing );
+  ParallelBBOptions od = o;            // the dominated leaves repaired
+  od.dominance = true;
+  check_sequence< Executor >( kp , od , s , 6 , 2 , seed ,
+                              "knapsack, dominance" + tag , dp , nothing );
   Knapsack kr = Knapsack::random( 2 , 30 , 100 , seed + 1 );
   check_sequence< Executor >( kr , o , s , 4 , 3 , seed ,
                               "knapsack, restrictions" + tag , dp ,

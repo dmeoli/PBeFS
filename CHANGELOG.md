@@ -2693,6 +2693,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- manual: section 13.12 states how IncrementalBranchAndBound treats the
+  leaves that the dominance discarded, kept with their own bound and tested
+  by it alone at the repair, and a test runs the incremental knapsack with
+  the dominance against the optimum.
 - B&B: every search, and IncrementalBranchAndBound, refuses a negative
   abs_gap or rel_gap when it is built (std::invalid_argument), which the
   proofs of the tolerances assume (manual, section 13.4); the tie gaps of

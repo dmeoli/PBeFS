@@ -196,7 +196,9 @@ struct BBRegionRestricted {
  * the sense of the problem) of the new subset of n, b being the bound that
  * the tree holds for n (always a finite one, possibly that of an ancestor,
  * e.g., for a child pruned before its evaluation), or nothing if it knows
- * none. */
+ * none. affects and bound are called at the next search, after the later
+ * changes of the batch: they must read only values captured when the
+ * event is built, not the data of the problem at the search. */
 
 template< class Node , class V = double >
 struct BBRegionEnlarged {
@@ -222,7 +224,10 @@ struct BBRegionEnlarged {
  * direction() gives to the summary of the effects of a batch, so that the
  * class of the event for a search follows from it and from the sense [see
  * search_effects_of()]: a rise keeps the bounds of a minimization, a fall
- * those of a maximization. */
+ * those of a maximization. affects and correction are called at the next
+ * search, after the later changes of the batch: they must read only
+ * values captured when the event is built, not the data of the problem at
+ * the search, or the corrections of two events would see both changes. */
 
 template< class Node , class V = double >
 struct BBObjectiveChanged {

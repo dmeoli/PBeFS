@@ -2693,6 +2693,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BBRegionEnlarged and BBObjectiveChanged state that their callables run
+  at the next search, after the later changes of the batch, and so must read
+  only values captured when the event is built (section 13.12).
 - HDLPAStar stores the mark of a raise before the release store of g =
   infinity, so that a worker that acquires that value of g, or a later one,
   sees the mark.

@@ -66,6 +66,11 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', 'branch-and-bound.md',
 breathe_projects = {'PBeFS': os.path.join(ROOT, 'build-docs', 'xml')}
 breathe_default_project = 'PBeFS'
 
+# the portable attributes of ADS, which Doxygen leaves unexpanded in the
+# declarations
+cpp_id_attributes = ['ADS_NO_UNIQUE_ADDRESS', 'ADS_ALWAYS_INLINE',
+                     'ADS_NOINLINE', 'ADS_COLD_PATH']
+
 
 def mend_xml():
     """the XML of Doxygen made fit for Breathe, in place (it is a product of

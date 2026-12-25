@@ -285,10 +285,15 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * restarted, aborts 1 if a repair stopped by its budget restarted and
  * aborted_work the expansions of that repair, beyond the expansions of a
  * first key above \f$ B + k_m \f$ with the B of the end of the episode,
- * heads the changes that matter and head_place the mean of the buckets of
- * their heads [see IncrementalOptions], inlined the expansions of the
- * inline start [see HDLPAOptions::inline_work], which expanded_by leaves
- * out, delta the states whose g changed.
+ * frozen the first expansions of a state, underconsistent and of a first
+ * key not above that, whose g at the end of the episode is not above the
+ * one of its start, i.e., the raises undone (LPA* raises a state only if
+ * its g rises, its rhs being exact when it is expanded), as phase 1 makes
+ * them below a state whose lowering is frozen, heads the changes that
+ * matter and head_place the mean of the buckets of their heads [see
+ * IncrementalOptions], inlined the expansions of the inline start [see
+ * HDLPAOptions::inline_work], which expanded_by leaves out, delta the
+ * states whose g changed.
  * As the observer of an observable Domain [see Modifications.h] it takes
  * its typed modifications as edge_changed() and goal_changed() do. The
  * costs of the edges must be positive, and with real costs the keys are
@@ -468,8 +473,10 @@ class HDLPAStar {
   st.restarts = f_restarted ? 1 : 0;
   st.aborts = f_stopped ? 1 : 0;
   st.aborted_work = f_abort_work;
-  for( auto & x : v_w )
+  for( auto & x : v_w ) {
    st.beyond += x->f_st.beyond;
+   st.frozen += x->f_st.frozen;
+   }
   static_cast< void >( heads() );
   for( std::size_t b = 0 ; b < c_buckets ; ++b ) {
    st.heads += v_heads[ b ];
@@ -725,13 +732,16 @@ class HDLPAStar {
    f_st = SearchStats();
    v_ev.clear();
    v_xk.clear();
+   v_xu.clear();
    f_up = f_down = f_rexp = f_inl = 0;
    f_raises = 0;
    std::fill( std::begin( f_hist ) , std::end( f_hist ) , 0 );
    }
 
-  // the states whose g changed in the episode, and the expansions of a
-  // first key above \f$ B + k_m \f$ with the B of its end
+  // the states whose g changed in the episode, the expansions of a first
+  // key above \f$ B + k_m \f$ with the B of its end, and the first
+  // expansions of a state, underconsistent and of a first key not above
+  // it, whose g at the end is not above that of the start (frozen)
   void end_episode( void ) {
    for( LNode * n : v_touched )
     if( n->g.load( std::memory_order_relaxed ) != n->g0 )
@@ -742,6 +752,10 @@ class HDLPAStar {
    for( const Cost k1 : v_xk )
     if( k1 > top )
      ++f_st.beyond;
+   for( const auto & [ n , k1 ] : v_xu )
+    if( ( k1 <= top ) &&
+        ( n->g.load( std::memory_order_relaxed ) <= n->g0 ) )
+     ++f_st.frozen;
    }
 
   // the episode, in the stages that the barriers choose; an exception of
@@ -897,6 +911,7 @@ class HDLPAStar {
    f_gu.reset( f_gu.ids() );
    v_frozen.clear();
    v_touched.clear();
+   v_xu.clear();
    if( f_id == f_a.f_t_owner ) {
     f_mu.reset( f_mu.ids() );
     f_mid.clear();
@@ -1306,8 +1321,10 @@ class HDLPAStar {
   // EXPAND [see lines 7 to 13]
   void expand( LNode * u ) {
    ++f_st.expanded;
-   v_xk.push_back( key( u ).k1 );
-   if( u->xep == f_a.f_episode )
+   const Cost k1 = key( u ).k1;
+   v_xk.push_back( k1 );
+   const bool first = u->xep != f_a.f_episode;
+   if( ! first )
     ++f_st.reexpanded;
    u->xep = f_a.f_episode;
    const unsigned p = f_a.f_p;
@@ -1338,6 +1355,8 @@ class HDLPAStar {
     }
    else {                                         // underconsistent
     ++f_st.under;
+    if( first )
+     v_xu.emplace_back( u , k1 );
     if( u->rep != f_a.f_round ) {
      u->rep = f_a.f_round;
      u->raises = 0;
@@ -1465,6 +1484,8 @@ class HDLPAStar {
   std::vector< Event > v_ev;                    // the changes it applies
   std::vector< Msg > v_in;                      // the last inbox
   std::vector< Cost > v_xk;                     // first keys expanded
+  std::vector< std::pair< LNode * , Cost > > v_xu;  // first expansions
+                                                // underconsistent, by key
   std::vector< std::pair< LNode * , Cost > > v_tpend;  // for t*, at the
                                                 // barrier
   ADS::IndexedDaryHeap< Cost > f_mu;            // on the owner of t*: the

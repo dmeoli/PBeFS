@@ -465,7 +465,7 @@ LPA_COLUMNS = ('domain,instance,algo,runtime,dist,threads,batch,flush,'
                'generated,sent,messages,relaxes,invalidates,wakes,rescans,'
                'remote_reads,phases,restarts,delta,stored,waits,seconds,'
                'merged,critical,astar_cost,ok,aborted,aborted_work,beyond,'
-               'heads,head_place,inlined').split(',')
+               'heads,head_place,inlined,frozen').split(',')
 
 
 def p_lpaworld(text):
@@ -480,7 +480,8 @@ def p_lpaworld(text):
     eps = []
     for line in text.splitlines():
         f = next(csv.reader([line]), [])
-        if len(f) == len(LPA_COLUMNS) and f[0] == 'lpaworld':
+        if len(f) in (len(LPA_COLUMNS) - 1, len(LPA_COLUMNS)) and \
+                f[0] == 'lpaworld':
             eps.append(dict(zip(LPA_COLUMNS, f)))
     if not eps:
         return None

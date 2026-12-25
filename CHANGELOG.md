@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SearchStats::frozen, the first expansions of a state in an episode of
+  HDLPAStar that are underconsistent, of a first key at most B + k_m at
+  the end of the episode, and whose state ends it with g not above that of
+  its start, i.e., the raises undone that phase 1 makes below a state whose
+  lowering is frozen; LPA* makes none, so that the excess of an episode over
+  LPAStar with the same options is split, approximately, into reexpanded
+  less the states that LPA* expands twice, aborted_work, beyond and frozen.
+  No expansion changes. AStarBench --domain lpaworld prints it after the column inlined, and the
+  test hdlpa checks that it is 0 with one worker and with restarts only,
+  and the split on the count to infinity of Example 6.23
+
 - HDLPAOptions::inline_work: each episode of HDLPAStar starts on the
   thread that calls solve(), which applies the changes of all the workers
   and expands up to inline_work states, the eligible one of least key in U

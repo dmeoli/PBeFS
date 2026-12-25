@@ -2180,9 +2180,37 @@ loads of a $g$ of another worker that they make, and `phases` the phases run,
 while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
 restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
-changed. The table of each worker is a concurrent hash table that the others
-read while its owner inserts. A restart empties it in $O(1)$ by epochs, and the
-nodes of the old table are kept in a list of free nodes for the new one.
+changed. Since the next release six more counters split the work of an
+episode: `aborted_work` gives the expansions of the repair that the budget
+stopped (0 if none), so that the episode costs these and those of its
+restart; `beyond` the expansions whose first key, when expanded, exceeds $B
++ k_m$ with the value of $B$ at the end of the episode, i.e., the work of a
+worker that expands while $B$ is still infinite or above its final value
+(with one worker it is 0, since LPA$^*$ expands its states in nondecreasing
+order of their keys); `frozen` the first expansions of a state in the
+episode that are underconsistent, of a first key at most $B + k_m$ at the end,
+and whose state ends the episode with $g$ not above its value at the start,
+i.e., the raises undone. LPA$^*$ makes none, since a state that it expands
+underconsistent has an exact rhs and its $g$ rises, while in phase 1 a worker
+raises the states below one whose lowering is frozen (or not yet received),
+and each such raise is followed by the expansion that lowers the state back,
+which `reexpanded` counts. Hence, when `LPAStar` repairs with the same
+options, the excess of the expansions of an episode over those of `LPAStar`
+is split, approximately, into `reexpanded` less the states that LPA$^*$
+expands twice (first underconsistent, then overconsistent, which `LPAStar`
+counts in `under`, its `reexpanded` being the underconsistent expansions),
+`aborted_work`, `beyond` and `frozen`. The split is not exact, since an
+expansion may be both beyond and a reexpansion, the expansions of a stopped
+repair are counted by `beyond` and `reexpanded` too, and a first expansion
+overconsistent of a state that LPA$^*$ does not expand falls in none of the
+terms; `beyond` and `frozen` are 0 with one worker. Finally, `heads` and
+`head_place` give the changes that matter (below) and the mean of the buckets
+of their heads, from 0 at the start to 7 at the goal (see "Repair or restart"
+below); and `inlined` the expansions of the inline start (see "The inline
+start" below), which `expanded_by` leaves out. The table of each worker is a
+concurrent hash table that the others read while its owner
+inserts. A restart empties it in $O(1)$ by epochs, and the nodes of the old
+table are kept in a list of free nodes for the new one.
 
 ### Counting to infinity
 
@@ -2476,11 +2504,13 @@ expansions exceed $\kappa$ times the prediction and its expansions so far
 exceed $\hat S$, since each underconsistent expansion is usually followed by an
 overconsistent one in phase 2; the counter `aborts` of the statistics counts
 the restarts of a repair stopped in either way, and the column `aborted` of
-`AStarBench --domain lpaworld` gives it per episode. The choice is a recompute
-policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads the
-changes that matter as the events and $\hat S$ as the work of a computation
-from scratch, its `abandon()` is the budget, and its `record()` of a restart
-updates $\hat S$.
+`AStarBench --domain lpaworld` gives it per episode, followed by the columns
+`aborted_work`, `beyond`, `heads`, `head_place`, `inlined` and `frozen` (since
+the next release). The choice is a
+recompute policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads
+the changes that matter as the events and $\hat S$ as the work of a
+computation from scratch, its `abandon()` is the budget, and its `record()` of
+a restart updates $\hat S$.
 
 <a id="prop-6-30"></a>**Proposition 6.30** (The cost of an episode). Let the
 policy be `adaptive`, $\hat S = S$, the expansions of a restart, and $R$ those
@@ -2517,11 +2547,16 @@ the three policies, batches of 1 and 64, and with and without the window. With
 `Freeze::all` we check that no state is expanded underconsistent twice in an
 episode, with the policy `restart` that all the episodes restart, and with one
 worker and the policy `repair` that the expansions are within 1.1 times those
-of `LPAStar`. We also run 150 random directed graphs whose arcs and goals
-change, the episode of Example 6.23, a grid with 8 moves reported by the events
-of its cells, `HDDStarLite` with a robot that walks, a budget too small for any
-repair ($\beta = 0.01$), and a search with no change, which must expand no
-state.
+of `LPAStar`; with one worker we also check that `beyond` is 0, with one
+worker or the policy `restart` that `frozen` is 0, and in every episode that
+`aborted_work` is 0 exactly when `aborts` is. We also run 150 random directed
+graphs whose arcs and goals change, the episode of Example 6.23 (whose excess
+over `LPAStar`, which expands each of $u$, $v$ and $t$ once, must be its
+`reexpanded`, with `aborted_work`, `beyond` and `frozen` 0, whatever the
+interleaving), a grid with 8 moves reported by the events of its cells,
+`HDDStarLite` with a robot that walks, a budget too small for any repair
+($\beta = 0.01$), and a search with no change, which must expand no state;
+the inline start (below) is tested at the end of the next section.
 
 ### The ties of A$^*$
 

@@ -1472,7 +1472,7 @@ void test_hdlpa( const std::string & )
      continue;
     int bad = 0;
     std::uint32_t raises = 0;
-    std::uint64_t hx = 0 , lx = 0 , restarts = 0 , beyond = 0;
+    std::uint64_t hx = 0 , lx = 0 , restarts = 0 , beyond = 0 , frozen = 0;
     for( int world = 0 ; world < 6 ; ++world ) {
      std::mt19937_64 rng( 300 + std::uint64_t( world ) );
      auto g = G::gridworld( world < 3 ? 21 : 31 , world % 2 ? 0.2 : 0 ,
@@ -1504,8 +1504,11 @@ void test_hdlpa( const std::string & )
       const auto y = l.solve();
       bad += ! same_as_astar( g , x );
       bad += ( ( x.stats.aborts == 0 ) != ( x.stats.aborted_work == 0 ) ) ||
-             ( x.stats.aborted_work > x.stats.expanded );
+             ( x.stats.aborted_work > x.stats.expanded ) ||
+             ( x.stats.frozen > x.stats.under ) ||
+             ( ( e == 0 ) && ( x.stats.frozen > 0 ) );
       beyond += x.stats.beyond;
+      frozen += x.stats.frozen;
       raises = std::max( raises , h.max_raises() );
       if( e > 0 ) {
        hx += x.stats.expanded;
@@ -1529,6 +1532,9 @@ void test_hdlpa( const std::string & )
     if( p == 1 )
      check( beyond == 0 , "HD-LPA* one worker: no expansion of a first key "
             "above B + k_m at the end of its episode" + t );
+    if( ( p == 1 ) || ( pol == P::restart ) )
+     check( frozen == 0 , "HD-LPA* no raise undone (frozen) with one "
+            "worker or with restarts only" + t );
     }
   }
 
@@ -1584,17 +1590,34 @@ void test_hdlpa( const std::string & )
   o.freeze = k % 4 < 2 ? F::all : F::raised_parent;
   HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
   h.set_executor( ex2 );
-  const bool first = h.solve().cost == 3;
+  LPAStar< G > l( g );
+  const bool first = ( h.solve().cost == 3 ) && ( l.solve().cost == 3 );
   g.set_cost( e , infinite_cost< int >() );
   h.take_events( log );
+  l.edge_changed( 0 , 1 , 1 , infinite_cost< int >() );
   const auto x = h.solve();
-  if( ! first || x.solved() ) {
-   check( false , "HD-LPA* the count to infinity of the design" + rt );
+  const auto y = l.solve();
+  // the excess over LPA*, which raises u, v and t once each, whatever
+  // the interleaving: the reexpansions, and no expansion stopped, beyond
+  // or frozen, since every raise holds (t is unreachable)
+  const auto & a = x.stats;
+  const bool split = ( y.stats.expanded == 3 ) && ( a.aborted_work == 0 ) &&
+                     ( a.beyond == 0 ) && ( a.frozen == 0 ) &&
+                     ( a.expanded == y.stats.expanded + a.reexpanded +
+                                     a.aborted_work + a.beyond + a.frozen );
+  if( ! first || x.solved() || y.solved() || ! split ) {
+   check( false , "HD-LPA* the count to infinity of the design, "
+          "expanded " + std::to_string( a.expanded ) + " reexpanded " +
+          std::to_string( a.reexpanded ) + " frozen " +
+          std::to_string( a.frozen ) + ", LPA* " +
+          std::to_string( y.stats.expanded ) + " " +
+          std::to_string( y.stats.reexpanded ) + rt );
    break;
    }
   if( k == 49 )
-   check( true , "HD-LPA* the count to infinity of the design ends, 50 runs"
-                 + rt );
+   check( true , "HD-LPA* the count to infinity of the design ends, 50 runs,"
+                 " its excess over LPA* split into reexpanded, aborted_work,"
+                 " beyond and frozen" + rt );
   }
 
  // the inline start: the count to infinity of the design handed over to

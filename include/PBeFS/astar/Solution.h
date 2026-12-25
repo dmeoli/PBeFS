@@ -154,6 +154,12 @@ struct SearchStats {
  std::uint64_t beyond = 0;        ///< expansions of HDLPAStar whose first
                                   ///< key exceeds \f$ B + k_m \f$ at the
                                   ///< end of the episode
+ std::uint64_t frozen = 0;        ///< first expansions of HDLPAStar of a
+                                  ///< state, underconsistent and of a
+                                  ///< first key not above \f$ B + k_m
+                                  ///< \f$ at the end of the episode, whose
+                                  ///< g at the end is not above that of
+                                  ///< its start: raises undone
  std::uint64_t heads = 0;         ///< changes that matter of an
                                   ///< incremental search, i.e., their heads
  double head_place = 0;           ///< mean place of the heads between the

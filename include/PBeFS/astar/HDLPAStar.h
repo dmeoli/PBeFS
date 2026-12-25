@@ -15,15 +15,21 @@
  * \mathrm{rhs} \f$, parent and place in its queue \f$ U_i \f$; the others
  * read \f$ g( v ) \f$ only, by an atomic load, when they compute an rhs
  * over all the predecessors (a rescan). The goals are joined to a virtual
- * target \f$ t^* \f$ by edges of cost 0, whose owner keeps the last g of
- * each goal in an indexed heap and publishes the least, \f$ B \f$, in an
- * atomic word, so that the test of the end costs a load. Three messages
- * cross the workers, all with absolute values: \f$ \mathrm{Relax}( v , x ,
- * u ) \f$, after an overconsistent expansion of \f$ u \f$, lowers \f$
+ * target \f$ t^* \f$ by edges of cost 0, whose owner keeps the mirror
+ * \f$ \mu( t ) \f$ of each goal \f$ t \f$, the last value of \f$ m( t )
+ * = \min( g( t ) , \mathrm{rhs}( t ) ) \f$ sent by the owner of \f$ t \f$,
+ * in an indexed heap and publishes the least, \f$ B \f$, in an atomic
+ * word, so that the test of the end costs a load. Four messages cross the
+ * workers, all with absolute values: \f$ \mathrm{Relax}( v , x , u ) \f$,
+ * after an overconsistent expansion of \f$ u \f$, lowers \f$
  * \mathrm{rhs}( v ) \f$ to \f$ x = g( u ) + c( u , v ) \f$ with the parent
  * \f$ u \f$ if \f$ x \f$ is smaller; \f$ \mathrm{Invalidate}( v , u ) \f$,
  * after an underconsistent expansion of \f$ u \f$, makes the owner of
- * \f$ v \f$ rescan \f$ v \f$ if its parent is \f$ u \f$; and
+ * \f$ v \f$ rescan \f$ v \f$ if its parent is \f$ u \f$; \f$
+ * \mathrm{Target}( t , x ) \f$, sent by the owner of a goal \f$ t \f$
+ * whenever \f$ x = m( t ) \f$ changes, i.e., when it fixes \f$ t \f$ in
+ * its queue (after an expansion, a Relax applied or a rescan of \f$ t \f$),
+ * sets \f$ \mu( t ) := x \f$, and is never coalesced; and
  * \f$ \mathrm{Wake} \f$, sent by the owner of \f$ t^* \f$ to all the others
  * when \f$ B \f$ rises, since the mailbox of ADS makes a passive worker
  * active only by a message. A state is eligible when it is inconsistent
@@ -36,21 +42,21 @@
  *  3        for each message m received do RECEIVE(m)
  *  4        if active then
  *  5           u ← the least eligible state of U_i, the stale entries
- *                 dropped and, if φ = 1, the overconsistent ones expanded
- *                 underconsistent in this episode put aside (frozen)
+ *                 dropped and, if φ = 1, put aside the overconsistent
+ *                 ones expanded underconsistent in this episode (frozen)
+ *                 and, with more than one worker, the overconsistent ones
+ *                 eligible with B but not with the B of the phase start
  *  6           if u exists then EXPAND(u, φ) else become passive
  *  7  procedure EXPAND(u, φ)
  *  8     if g(u) > rhs(u) then                         ▷ overconsistent
  *  9        g(u) ← rhs(u), by an atomic store, then the sends
- * 10        SEND Relax(v, g(u) + c(u, v), u) to each successor v,
- *              and Relax(t*, g(u), u) if u is a goal
+ * 10        SEND Relax(v, g(u) + c(u, v), u) to each successor v
  * 11     else                                          ▷ underconsistent
- * 12        g(u) ← ∞;  raised(u) ← the episode
- * 13        SEND Invalidate(v, u) to each successor v, and
- *              Invalidate(t*, u) if u is a goal;  RESCAN(u)
+ * 12        raised(u) ← the episode;  g(u) ← ∞, by an atomic store
+ * 13        SEND Invalidate(v, u) to each successor v;  RESCAN(u)
  * 14  procedure RECEIVE(m)                             ▷ on the owner of m.v
- * 15     if m.v = t* then update the mirror and B;  if B rose and φ = 1,
- *           SEND Wake to the other workers
+ * 15     if m = Target(t, x) then μ(t) ← x and update B;  if B rose
+ *           and φ = 1, SEND Wake to the other workers
  * 16     else if m = Relax(v, x, u), v ≠ s₀ and x < rhs(v) then
  *           rhs(v) ← x;  parent(v) ← u;  fix v in U
  * 17     else if m = Invalidate(v, u) and parent(v) = u then RESCAN(v)

@@ -2056,18 +2056,21 @@ $k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
 and 4 workers or more) an overconsistent state is eligible only if $k_1(u) < B
 + k_m$ (see "The ties of A$^*$" below).
 
-Three messages cross the workers, all with absolute values: (i)
+Four messages cross the workers, all with absolute values: (i)
 $\mathrm{Relax}(v, x, u)$, sent after the overconsistent expansion of $u$ to
 the owner of each successor $v$ with $x = g(u) + c(u, v)$, sets
 $\mathrm{rhs}(v) := x$ and $\mathrm{par}(v) := u$ if $x < \mathrm{rhs}(v)$;
 (ii) $\mathrm{Invalidate}(v, u)$, sent after the underconsistent expansion of
 $u$, makes the owner of $v$ rescan $v$ if $\mathrm{par}(v) = u$, and is dropped
-otherwise; and (iii) $\mathrm{Wake}$ is sent by the owner of $t^*$ to the
-others when $B$ rises, since a worker of the mailbox that has found no work
-becomes active again only by receiving. The new $m(t)$ of a goal travels to the
-owner of $t^*$ as a separate message (a Relax to $t^*$, counted with the Relax
-messages). An *episode*, i.e., the work of one `solve()` between two barriers,
-runs as follows:
+otherwise; (iii) $\mathrm{Target}(t, x)$ is sent by the owner of a goal $t$ to
+the owner of $t^*$ whenever $x = m(t)$ changes, i.e., when it fixes $t$ in its
+queue (after an expansion, a Relax applied or a rescan of $t$), sets the
+mirror $\mu(t) := x$ and updates $B$, and is counted with the Relax messages
+but never coalesced, since the mirror needs the last value of each goal; and
+(iv) $\mathrm{Wake}$ is sent by the owner of $t^*$ to the others when $B$
+rises, since a worker of the mailbox that has found no work becomes active
+again only by receiving. An *episode*, i.e., the work of one `solve()` between
+two barriers, runs as follows:
 
 **Algorithm 6.11** (HD-LPA$^*$).
 
@@ -2077,21 +2080,21 @@ runs as follows:
  3        for each message m received do RECEIVE(m)
  4        if active then
  5           u ← the least eligible state of U_i, the stale entries
-                dropped and, if φ = 1, the overconsistent ones expanded
-                underconsistent in this episode put aside (frozen)
+                dropped and, if φ = 1, put aside the overconsistent
+                ones expanded underconsistent in this episode (frozen)
+                and, with more than one worker, the overconsistent ones
+                eligible with B but not with the B of the phase start
  6           if u exists then EXPAND(u, φ) else become passive
  7  procedure EXPAND(u, φ)
  8     if g(u) > rhs(u) then                         ▷ overconsistent
  9        g(u) ← rhs(u), by an atomic store, then the sends
-10        SEND Relax(v, g(u) + c(u, v), u) to each successor v,
-             and Relax(t*, g(u), u) if u is a goal
+10        SEND Relax(v, g(u) + c(u, v), u) to each successor v
 11     else                                          ▷ underconsistent
-12        g(u) ← ∞;  raised(u) ← the episode
-13        SEND Invalidate(v, u) to each successor v, and
-             Invalidate(t*, u) if u is a goal;  RESCAN(u)
+12        raised(u) ← the episode;  g(u) ← ∞, by an atomic store
+13        SEND Invalidate(v, u) to each successor v;  RESCAN(u)
 14  procedure RECEIVE(m)                             ▷ on the owner of m.v
-15     if m.v = t* then update the mirror and B;  if B rose and φ = 1,
-          SEND Wake to the other workers
+15     if m = Target(t, x) then μ(t) ← x and update B;  if B rose
+          and φ = 1, SEND Wake to the other workers
 16     else if m = Relax(v, x, u), v ≠ s₀ and x < rhs(v) then
           rhs(v) ← x;  parent(v) ← u;  fix v in U
 17     else if m = Invalidate(v, u) and parent(v) = u then RESCAN(v)
@@ -2114,9 +2117,14 @@ is phase 2 alone from an empty table, i.e., HDA$^*$ on the pair $(g,
 underconsistent in the episode is *frozen*, i.e., not expanded overconsistent,
 until phase 2. With `Freeze::raised_parent` (the default) this happens only
 when its parent has been expanded underconsistent in the episode too, and with
-`Freeze::all` it always happens. With one worker, each message is applied at
-once and the least eligible state is expanded, as in the order of LPA$^*$; no
-state is then frozen ([`HDLPAStar.h:1049-1064`][HDLPAStar.h:1049-1064]).
+`Freeze::all` it always happens. With more than one worker, phase 1 also puts
+aside the overconsistent states eligible with the present $B$ but not with the
+value of $B$ at its start, for the reason given in "The ties of A$^*$" below.
+With one worker phase 1 freezes no state (the freeze is needed only with two
+workers or more, cf. [Example 6.23](06-bounded-suboptimal.md#ex-6-23)) and
+puts none aside, each message is applied at once and the least eligible state
+is expanded, which is the order of LPA$^*$
+([`HDLPAStar.h:1074-1089`][HDLPAStar.h:1055-1070]).
 
 ### The interface
 
@@ -2268,7 +2276,8 @@ Every write of $g(u)$ is sequenced before the messages it implies, which go to
 all the successors of $u$, and every change of $m(t)$ of a goal before its
 message to $t^*$. (H5) The messages of a worker to another arrive in the order
 in which it sent them, and a send happens before the actions of the receiver
-after the drain. (H6) The loads of $g$ are atomic: a load returns neither a
+after the drain. (H6) The loads of $g$ are atomic, those of the $g$ of another
+worker are acquires and the writes of $g$ are releases: a load returns neither a
 write older than one that happens before it, nor one older than what an earlier
 load of the same thread returned. A *quiescent point* is an instant at which no
 worker is active and no message exists, which the counter of the mailbox
@@ -2277,7 +2286,10 @@ detects; the barriers are quiescent points.
 (H2) to (H6) hold by construction: the changes are applied in the first stage
 of an episode, only the owners write, and the store of $g$ precedes the sends
 (line 9); the channels of the mailbox are first in first out per pair of
-workers, and $g$ is a `std::atomic` read with acquire and written with release.
+workers, and $g$ is a `std::atomic` read with acquire and written with release,
+the mark of a raise being stored before the write of $\infty$ (line 12). Theorem
+6.25 uses only the coherence of (H6), which relaxed accesses already give; the
+acquire and the release serve the default freeze in Theorem 6.26.
 (H1) is a hypothesis on the domain, as for `LPAStar`. We want (R) and (Q)
 of [Definition 6.19](06-bounded-suboptimal.md#def-6-19) at the end of each
 episode, with $m(t)$ the mirror; by [Theorem
@@ -2341,16 +2353,27 @@ By (H1) only finitely many of them lie below any bound, and so each run is
 finite. With `Freeze::all`, after its $\infty$ a state is not lowered again in
 the phase, and it cannot be raised again, since $g = \infty \ge \mathrm{rhs}$.
 With `Freeze::raised_parent`, a raised state $u$ is lowered only through a
-parent $w$ not raised in the episode, as its owner sees it. The store of $g(w)$
-releases after the stamp of the raise of $w$, and the load or the message by
-which $u$ received that value acquires it; hence, once $u$ has its rhs from a
-value written after the raise of $w$, the raise is seen. Between two lowerings
-of $u$ an Invalidate from its parent must have raised $\mathrm{rhs}(u)$, which
-means that the parent of the first lowering has been raised since, and can no
-longer serve; hence $u$ is lowered at most once through each predecessor, and
-raised at most once more. The messages are one per write and successor, the
-rescans one per Invalidate or raise, and $B$, the least of the mirrors, rises
-finitely often; thus the Wakes, at most $p - 1$ per rise, are finitely many.
+parent $w$ not raised in the episode, as the owner of $u$ sees it. The owner of
+$w$ stores the mark of a raise before the write of $\infty$ of that raise (line
+12), and this write, as each later write of $g(w)$, is a release sequenced after
+the mark (H3, H6). Hence a load of the owner of $u$ that returns the $\infty$ of
+a raise of $w$ or a later write acquires the mark, and so does the drain of any
+message sent after the raise (H4, H5); from then on $w$ is frozen as a parent of
+$u$, whatever the value, loaded or carried by a Relax sent before the raise,
+that would lower $u$ through $w$. Now let a raise of $u$ undo a lowering of $u$
+through a predecessor $q$, made with the value $x$ of $g(q)$. Since only a
+rescan raises an rhs, the last rescan of $u$ before the raise gave
+$\mathrm{rhs}(u) > x + c(q, u)$, and hence loaded a value of $g(q)$ larger than
+$x$ and not older than $x$ in the modification order, whether $x$ came from a
+load or from a message (H5, H6). Since the writes of $g(q)$ decrease between
+two raises, that value is the $\infty$ of a raise of $q$ or a later write, and
+by the above $q$ is frozen as a parent of $u$ from the raise of $u$ on. Thus
+each predecessor serves at most once a lowering that a raise of $u$ undoes;
+each raise of $u$ but the first undoes a lowering made after the one before,
+and hence $u$ is raised at most $1 + |\mathrm{pred}(u)|$ times. The messages
+are one per write and successor, the rescans one per Invalidate or raise, and
+$B$, the least of the mirrors, rises finitely often; thus the Wakes, at most
+$p - 1$ per rise, are finitely many.
 
 In phase 2 there are only Relax messages, $g$, rhs and $B$ only decrease, and
 the runs are finite as above. An underconsistent state has the key $[g + h +
@@ -2360,13 +2383,15 @@ of phase 1 it is not eligible with the value $B_1$ of $B$ (by [Theorem
 Hence it never becomes eligible, and if its rhs falls below $g$ it is
 overconsistent. $\square$
 
-With one worker no state is frozen, and the phase ends as LPA$^*$ does, each
-state being expanded at most twice ([Proposition
+With one worker, where phase 1 freezes no state, the phase ends as LPA$^*$
+does, each state being expanded at most twice ([Proposition
 6.21](06-bounded-suboptimal.md#prop-6-21)).
 
 <a id="thm-6-27"></a>**Theorem 6.27** (The stop at quiescence). At the end of
-each phase (Q) holds, except, at the end of phase 1, for the frozen states,
-which phase 2 expands.
+each phase (Q) holds, except, at the end of phase 1, for the states put aside
+(the frozen ones and, with more than one worker, the overconsistent ones not
+eligible with the value of $B$ at the start of the phase), which phase 2
+expands.
 
 *Proof.* A worker becomes passive only after finding no eligible state with the
 value $B_r$ of $B$ that it loaded, and it stays passive until it drains a
@@ -2567,7 +2592,8 @@ episode, with the policy `restart` that all the episodes restart, and with one
 worker and the policy `repair` that the expansions are within 1.1 times those
 of `LPAStar`; with one worker we also check that `beyond` is 0, with one worker
 or the policy `restart` that `frozen` is 0, with one worker and the policy
-`repair` that every expansion is matched and that `matched` equals the
+`repair` that some states are raised (`under` positive, so that a `frozen` of
+0 counts raises that hold) and that every expansion is matched and that `matched` equals the
 expansions of `LPAStar`, and in every episode that `aborted_work` is 0 exactly
 when `aborts` is and that the six classes are a partition of `expanded`, as
 also on the random digraphs below. We also run 150 random directed graphs whose

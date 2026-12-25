@@ -1482,7 +1482,7 @@ void test_hdlpa( const std::string & )
     int bad = 0;
     std::uint32_t raises = 0;
     std::uint64_t hx = 0 , lx = 0 , restarts = 0 , beyond = 0 , frozen = 0;
-    std::uint64_t excess = 0 , unmatched = 0;
+    std::uint64_t excess = 0 , unmatched = 0 , under = 0;
     for( int world = 0 ; world < 6 ; ++world ) {
      std::mt19937_64 rng( 300 + std::uint64_t( world ) );
      auto g = G::gridworld( world < 3 ? 21 : 31 , world % 2 ? 0.2 : 0 ,
@@ -1521,6 +1521,8 @@ void test_hdlpa( const std::string & )
              ( x.stats.excess_beyond > x.stats.beyond );
       beyond += x.stats.beyond;
       frozen += x.stats.frozen;
+      if( e > 0 )
+       under += x.stats.under;
       excess += x.stats.expanded - x.stats.matched;
       unmatched += x.stats.matched != y.stats.expanded;
       raises = std::max( raises , h.max_raises() );
@@ -1549,6 +1551,9 @@ void test_hdlpa( const std::string & )
     if( ( p == 1 ) || ( pol == P::restart ) )
      check( frozen == 0 , "HD-LPA* no raise undone (frozen) with one "
             "worker or with restarts only" + t );
+    if( ( p == 1 ) && ( pol == P::repair ) )
+     check( under > 0 , "HD-LPA* one worker: " + std::to_string( under ) +
+            " raises, none undone" + t );
     if( ( p == 1 ) && ( pol == P::repair ) )
      check( ( excess == 0 ) && ( unmatched == 0 ) , "HD-LPA* one worker: "
             "every expansion matched, as many as those of LPA*, excess " +

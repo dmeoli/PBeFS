@@ -2947,6 +2947,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [ 0 , 2 ), goal x = 2, y = 1, operators x 0 -> 1, x 1 -> 2 and x = 0,
   y = 1); the test `cartesian` checks that task and the admissibility on
   500 random small tasks
+- with more than one worker and Freeze::raised_parent (the default), a
+  worker of HDLPAStar stored the mark of a raise after the write of
+  infinity to g, so that a worker that loaded that infinity did not see
+  the mark, and a Relax sent before the raise could lower a state through
+  the raised parent again in phase 1; the bound on the raises of a state
+  in phase 1 (one more than its predecessors, Theorem 6.26 of the manual)
+  was then not guaranteed. The mark is now stored before the release of
+  infinity, which a load acquires with it, and the bound holds. The manual
+  states the acquire and the release in (H6) and proves the bound with the
+  stale Relax messages; Algorithm 6.11 and the doc of HDLPAStar have the
+  message Target of the code to the owner of t* and the states that phase
+  1 puts aside with more than one worker; the cases hdlpa check that the
+  episodes with one worker, where frozen is 0, do raise states
+
 - the loop of BestFirstEngine::run() was compiled with every call of its
   step inlined (the attribute flatten), the code of the model included,
   once per instantiation of the loop, so that a model whose code is large

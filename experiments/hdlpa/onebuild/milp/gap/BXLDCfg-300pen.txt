@@ -1,0 +1,12 @@
+*BXLDCfg-best-pen.txt +
+1
+1
+intLogVerb 1
+2
+dblMaxTime 300
+dblAbsAcc 0.999999
+0
+0
+0
+0
+*

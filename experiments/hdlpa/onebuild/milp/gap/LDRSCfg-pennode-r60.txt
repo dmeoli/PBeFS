@@ -1,0 +1,10 @@
+*LDRSCfg-pennode.txt +
+1
+0
+0
+1
+str_LDSlv_ISCfg ISCfg-root60.txt
+0
+0
+0
+*

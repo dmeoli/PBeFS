@@ -1,0 +1,8 @@
+BlockSolverConfig
+1
+2
+GreedyRelaxationBinaryKnapsackSolver
+BranchAndXSolver
+2
+*GRCfg.txt
+*BXHPOCfg.txt

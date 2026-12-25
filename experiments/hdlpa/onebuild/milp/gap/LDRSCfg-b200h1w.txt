@@ -1,0 +1,10 @@
+*LDRSCfg-b200h1.txt +
+1
+0
+0
+1
+strWarmStartBSC WarmBSCfg-LP.txt
+0
+0
+0
+*

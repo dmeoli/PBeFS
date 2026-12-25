@@ -1,0 +1,10 @@
+*BXLDCfg-best.txt +
+1
+0
+0
+1
+strNameOfBlockSolverConfigurationFile InnerBSCfg-BX-LD-pen.txt
+0
+0
+0
+*

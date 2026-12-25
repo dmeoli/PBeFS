@@ -1,0 +1,10 @@
+*BXLDCfg-300pen.txt +
+1
+0
+0
+1
+strNameOfBlockSolverConfigurationFile InnerBSCfg-pennode-r60.txt
+0
+0
+0
+*

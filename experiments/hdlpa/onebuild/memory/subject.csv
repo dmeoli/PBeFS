@@ -1,0 +1,3 @@
+domain,instance,variant,search,workers,cost,expanded,generated,Ir_solve,Ir_total,Ir_solve_per_expansion,load1_before,idle1_before,load1_after,idle1_after
+grid4,random 5000x5000:0.35:1,plain (Grid<4> NoObservers),hda,1,7239,2331478,3889703,3651354734,5265870422,1566.11,306.55,8.5,284.23,10.4
+grid4,random 5000x5000:0.35:1,subject (Grid<4 ADS::Dynamic<>> + EventLog attached),hda,1,7239,2331478,3889703,3651353968,5233371875,1566.11,287.66,21.1,271.16,23.8

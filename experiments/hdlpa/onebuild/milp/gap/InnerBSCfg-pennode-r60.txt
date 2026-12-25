@@ -1,0 +1,6 @@
+BlockSolverConfig
+1
+1
+LagrangianDualRelaxationSolver
+1
+*LDRSCfg-pennode-r60.txt

@@ -1,0 +1,1 @@
+msa-int44-BBS11037	14400	44000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS11037.tfa 8 1

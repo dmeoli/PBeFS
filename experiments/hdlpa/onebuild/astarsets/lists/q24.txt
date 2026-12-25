@@ -1,0 +1,4 @@
+kf24n-7	60000	16000000	$ROOT/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 7 --heur 6666 --blank minimized --reflect 1 --algo ida --cache $ROOT/cache/pdb24-6666-min --header
+kf24n-11	60000	16000000	$ROOT/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 11 --heur 6666 --blank minimized --reflect 1 --algo ida --cache $ROOT/cache/pdb24-6666-min --header
+kf24n-10	60000	16000000	$ROOT/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 10 --heur 6666 --blank minimized --reflect 1 --algo ida --cache $ROOT/cache/pdb24-6666-min --header
+kf24n-9	60000	16000000	$ROOT/build/tools/PDBBench --puzzle 24 --file data/24-puzzle/instances50.txt --ids 9 --heur 6666 --blank minimized --reflect 1 --algo ida --cache $ROOT/cache/pdb24-6666-min --header

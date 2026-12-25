@@ -1,0 +1,2 @@
+domain,instance,variant,scheme,p,seed,evaluations,processed,generated,sent,incumbents,scanned,above,at_opt,moved,value,status
+knapsack,n1000c1s1,lazy-local,shared,16,1,987,987,990,0,2,0,477,506,1971,267143,0

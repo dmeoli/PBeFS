@@ -1,0 +1,11 @@
+*ISCfg-LDRS.txt +
+1
+1
+intMaxIter 100
+1
+dblRelAcc 1e-5
+0
+0
+0
+0
+*

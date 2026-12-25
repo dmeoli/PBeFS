@@ -1,66 +1,143 @@
 # The runs of the paper on HD-LPA*
 
-This folder holds what produced the tables of the paper on HD-LPA* (the
-parallel incremental A* with observers and typed modifications, the compact
-layout, the distributions over GF(2), the sorted delayed duplicate detection
-and the compressed pattern databases): the plans of the runs as they were
-launched, the runners, the outputs and the scripts that turn them into the
-tables. All the runs count (expansions, generated nodes, messages, bytes) and
-none of them measures a time, so that their values do not depend on the load
-of the machine; they were taken on one NUMA node of a machine with two AMD
+This folder holds what produced the tables and figures of the paper on
+HD-LPA* (the parallel incremental A* with observers and typed modifications,
+the compact layout, the distributions over GF(2), the sorted delayed
+duplicate detection and the compressed pattern databases): the plans of the
+runs as they were launched, the runners, the outputs and the scripts that
+turn them into the tables. All the runs count (expansions, generated nodes,
+evaluations, messages, bytes, instructions) and none of them measures a
+time, so that their values do not depend on the load of the machine, except
+for the interleaving of the threads, which is why the runs with threads are
+repeated 5 times. They were taken on one NUMA node of a machine with two AMD
 EPYC 9654 (96 cores each, 1.5 TB of memory, Ubuntu 24.04), under `numactl`,
-`ulimit -v` (64 GB unless the plan says otherwise) and `timeout`, with the
-build type Release of CMake and g++ 13.3. The paths of the machine are
-written relative to the folder of each runner, and the instance files that
-are not in `data/` of this repository are expected in `data-pisinger/`,
-`data-dimacs/` and `sota-run/work/inst/` (see below).
+`ulimit -v` and `timeout`, with g++ 13.3.
 
-Table by table (the build is the commit of PBeFS):
+Most of the numbers come from one build, in `onebuild/`: PBeFS 5b25732, CMake
+build type Release with `-O3 -DNDEBUG -g1` (the line tables read by
+callgrind, with the same code), static (`onebuild/build.sh`, its output in
+`$ROOT/build.log`). Each run goes through `onebuild/run1.sh <family> <name>
+<timeout> <vmem-kB> <cmd...>`, which logs the load average and the idle share
+of the node before and after the run (columns `load1`, `idle1` of the CSVs).
+The scripts take their folders from variables: `ROOT` holds a clone of PBeFS
+at the commit in `src/`, the build in `build/`, the pattern databases in
+`cache/` and the outputs in `runs/`; `HOLD` is the same for the baseline of
+`hold`, `MOVINGAI` the maps of Moving AI, `LEMON_ROOT` the LEMON of `milp`;
+`MARKER`, a file whose presence makes the runs wait, and `NODE` (default 1)
+are optional. The instance paths are relative to `$ROOT/src`.
 
-- astarsets: builds 5924592 and a38b4b5; `astarsets/scripts/q.sh
-  lists/eN.txt raw/eN` for each list, then `numbers.py`, `cmp_korf.py` and
-  `planning.py` on `raw/` (unpack `raw/*.tar.xz` first).
-- compact: build caad34f; `compact/run.sh <layout> <algo> <threads> <ids>
-  <out>`, outputs in `compact/out/`.
-- hold: builds before and after 977d6d2; `hold/counts.sh <before or after>
-  <first cpu>`, outputs `hold/counts-*.csv`.
-- gf2: build a355a72; the simulator `gf2/gf2sim.cpp`, run by `run15.sh` on
-  the 15-puzzle (`sim15.csv`) and by `fenchel-gf2*.sh` on the rest (`out/`,
-  `out2/`); the rows of the table are the columns p = 8, 16, 64 of
-  `summary.py sim15.csv`, `summary.py out*/tiles24-*.csv` and `MINA=1000
-  summary.py out/planning-*.csv`.
-- sddd: build 6ffd4fb; the workflow Counts of this repository
-  (`.github/workflows/counts.yml`, which runs `tools/bench/sddd.sh`); its
-  artifacts of the runs 47161189515 and 47282372461 are in `sddd/`.
-- recount: build fffa2f3; `recount/go.sh` builds PDBBench and runs each line
-  of `pA.txt` (rows of cpdb: 4 bits and mod 3 with 6, 7 and 8 edges) and
-  `pB.txt` (instances 1-6, 9 and 10 of rubik, 8 edges mod 3) as a lane of
-  its own on one NUMA node; outputs `recount/runs/<name>.csv`.
+Table by table, single build:
+
+- astarsets (but Rubik's cube) and the text of section fromscratch:
+  `onebuild/astarsets/lists/q.sh lists/<q>.txt` for each list (`qA` and `qI`
+  A* and IDA* on the 15-puzzle, `q24`, `q24r` and `q24i` the 24-puzzle and
+  its iterations, `qG` the grids and the planning tasks, `qM`, `qM2` and
+  `qMT1` to `qMT6` HDA* with 8 workers on the alignments of `data/msa/papers`,
+  interleaved and on threads), then `collect.py <runs> <old raw> <out>` and
+  `msa.py <runs> <out>` print the numbers and write `astarsets.csv`,
+  `astarsets-iter.csv` and `alignment.csv`; the outputs are in `out.tar.xz`.
+  The comparisons with Burns' search, HOG2 and Fast Downward read their old
+  outputs, `astarsets/raw/*.tar.xz` unpacked. `msainter.cpp` runs HDA* on
+  the interleaved executor, so that its counts are the same at every run; it
+  is compiled with the flags, defines and includes of AStarBench in the build
+  and linked to its `libPBeFS.a`, and so is `memory/subject.cpp`.
+- compact, sddd, the bars with the hold of fig:hold and the instructions of
+  section mods: `onebuild/memory/launch.sh` (the queues `q-compact.sh`,
+  `q-hold.sh` and two workers of `q-sddd.sh`; `q-hold-w24.sh` ran the walk
+  again once its tables were cached). In `compact.csv` the bytes per stored
+  node are the sum of `bytes` over that of `stored` on the 100 instances; the
+  columns of `sddd.csv` are taken over the 97 instances that A* solved at
+  6ffd4fb, and its RSS is the peak resident memory of `/usr/bin/time` in GiB;
+  `subject.csv` is `valgrind --tool=callgrind --separate-threads=yes
+  ./subject <plain|subject> 5000x5000:0.35:1` (inclusive Ir of
+  `HDAStar::solve`). `small.txt` holds the walks of the 24-puzzle,
+  `tools/bench/sota/instances.py` with `walk(25, 5, 40, s)`, s = 1, 2. The
+  outputs are in `raw.tar.xz`.
+- the bars without the hold of fig:hold: no option of 5b25732 disables the
+  hold, so the baseline is ab343b6, the parent of the commit that introduces
+  it (`hold/build.sh` in `$HOLD`); `hold/launch.sh` runs A* there and then
+  each point with and without the hold (`hold/run1.sh` pins the workers to
+  the given cores). In `hold.csv` the rows of campaign `memory` are those of
+  `memory/q-hold.sh`, those of campaign `hold` this comparison (`parse.py`).
+- gf2: `gf2/build.sh` compiles `experiments/hdlpa/gf2/gf2sim.cpp` of the
+  clone, `gf2/sched.py` runs `jobs.txt` (the commands of `gf2/run15.sh` and
+  `gf2/fenchel-gf2*.sh`); the outputs are in `runs.tgz` and `gf2.csv`, and
+  `nums.py <runs.tgz unpacked>` prints the rows (`gf2-summary.txt`).
+- ratios, samples, fig:ratios, fig:episode and the setting of KoLF04:
+  `dynamic/queue.sh` (the configurations of `tools/bench/dynamic.sh` at
+  5a199dd, the gridworld of figure 8 of KoLF04, callgrind on one thread);
+  `collect.py <runs> header.txt <out>` writes `dynamic.csv`, `episode.csv`
+  and `kolf.csv`, `analyze.py` and `analyze_ep.py` the rows of the tables
+  (column `new`) and `cgsplit.py` the instructions of the repair
+  (`episode-cg-split.csv`). The outputs (150 MB) were not kept.
+- incbb: `incbb/queue.sh`; `incbb.csv` has one row per line of output. Kept
+  tree, whole tree and root are the repairs `leaf`, `batch` and `root`,
+  summed over the 5 instances and the batches 1 to 8; the restarts are the
+  sum of `restart` of `leaf`. The cliques with 100 changes per batch are the
+  rows `clique-150_60-c100`.
+- milp, knapgap and the MILP-based B&B of section bbresults: the code of
+  Frangioni (2026), the reference of the paper for it, at the commits of its
+  runs (repository 693162d, with BranchAndXSolver 4e4e9e8, its core d971d2f,
+  LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78,
+  GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd,
+  SubGradSolver 7dec072 and tests 406f0b2; the incremental re-solves at the
+  repository 693162d as it is). `milp/build-milp.sh <folder>` builds it
+  against the clone of PBeFS (with `extract-*.patch` for the values offered
+  at the extraction), `queue.sh`, `ctl.sh` (the control with PBeFS ba9ec30)
+  and `e3.sh` run it on the configurations and instances of `bkb/` (the 12
+  knapsacks of JoLD22), `bkb-develop/` (the same with the option renamed)
+  and `gap/` (the instances of YaIG06); `milp.csv` and `milp-inc.csv` hold
+  the counts, `raw.tar.xz` the outputs.
+- bbseq: `BranchAndBoundCounts` with no options, deterministic;
+  `bbseq/bbseq.csv` is its output at 5b25732, equal cell by cell to that of
+  6ffd4fb. A cell is evaluations / moved, summed per domain over the rows of
+  scheme sequential.
+
+Other builds:
+
 - cpdb, rubik, taillard, dimacs, pisinger: build a193461; `lanes/build.sh`,
   then `lanes/lane.sh <plan>` for each plan (lines: name, hours, binary,
   options), outputs `lanes/runs/<name>.csv`; `collect.py` prints the rows by
   2, by 4, by 8 and two by 8 of cpdb, the instances 7 and 8 of rubik and
   ta005 of taillard, `pl9.py` and then `pl9rows.py` the rows of pisinger.
-- bbseq: `tools/BranchAndBoundCounts`, which is deterministic and needs no
-  plan; its output at the current main is Table 13.6 of the manual.
-- ratios, samples: build 5a199dd; `tools/bench/dynamic.sh` writes `dyn.csv`
-  (here `dynamic/dyn.csv.xz`), and `tools/bench/dynamic_tables.py` prints
-  `dynamic/dyn-tables.txt` from it.
-- incbb: branch incremental-bnb; `incbb/scripts/counts.sh`, outputs
-  `incbb/counts/`; the sequential rows are the sums of `evaluated` over the
-  repairs of each leaf, batch and root, the batch 0 excluded.
+  The plans `rA` to `rD` are the iterations of IDA* on Rubik's cube with the
+  tables of 6 edges compressed by division, `rE` the instances 7 and 8 with
+  the tables of 8 edges modulo 3, `fF` to `fI` the flowshops of Taillard
+  (the row ta005 of the sequential search is the depth-first run, since the
+  best-first one did not end), `fJ` and `fK` the DIMACS graphs, `fL` to `fP`
+  the knapsacks of Pisinger (classes 1 and 2 with the 100 instances of each
+  file, classes 3 to 5 with the first 10, under a limit of 10^9 evaluated
+  nodes per instance; `fN` replaces the part of `fM` that ran under a limit
+  per file). The plan `fF` also holds runs of the incremental B&B, not those
+  of the table incbb.
+- the rows of cpdb and rubik and the points of fig:rubik recounted: build
+  fffa2f3; `recount/go.sh` builds PDBBench and runs each line of `pA.txt`
+  (cpdb: 4 bits and mod 3 with 6, 7 and 8 edges) and `pB.txt` (instances 1-6,
+  9 and 10 of rubik, 8 edges mod 3) as a lane of its own; outputs
+  `recount/runs/<name>.csv`.
+- the scan under the lock of section locality: PBeFS d4a1c9f with
+  `qscan/measure.patch` (the options `--locked_scan` and `--first` of
+  BranchAndBoundCounts, the two pops of the queue out of line, and the walk
+  along the parents under `-DPBEFS_QSCAN_WALK`), Release plus `-g`;
+  `qscan/build.sh`, `qscan/runs.sh`, the outputs of the tool in `qscan/csv/`,
+  the inclusive Ir and calls by `cgfn.py` in `callgrind.csv` and those inside
+  the scan by `cgedge.py` in `pop_near.csv`. Per node: (total - baseline) /
+  evaluations with `--locked_scan 1`; per extraction: Ir per call of
+  `pop_near` minus that of `pop`.
+- the simulator of section algorithm: `hdlpa-sim/sim.cpp`, which simulates
+  the workers of HD-LPA* on one thread and does not use the library
+  (`g++ -O2 -std=c++20`, g++ 15.2); `runs.sh` holds the runs and seeds, whose
+  outputs are `runs1.txt` (22 of 5000 random graphs and 1 of 2000 grids
+  without termination with one phase, 822, 69, 347 and 0 of 3000 failures
+  with the four negative controls, none with the two phases) and `runs2.txt`
+  (the counts on the grids).
 
-The plans of `lanes/` are named by lane: `rA` to `rD` are the iterations of
-IDA* on Rubik's cube with the tables of 6 edges compressed by division, `rE`
-the instances 7 and 8 with the tables of 8 edges modulo 3, `fF` to `fI` the
-flowshops of Taillard (the row ta005 of the sequential search is the
-depth-first run, since the best-first one did not end), `fJ` and `fK` the
-DIMACS graphs, `fL` to `fP` the knapsacks of Pisinger (in `pisinger` the
-classes 1 and 2 take the 100 instances of each file, the classes 3 to 5 the
-first 10, under a limit of 10^9 evaluated nodes per instance; `fN` replaces
-the part of `fM` that ran under a limit per file). The plan `fF` also holds
-runs of the incremental B&B with this build, which are not those of the
-table incbb.
+The folders `astarsets`, `compact`, `dynamic`, `gf2`, `hold`, `incbb` and
+`sddd` hold the same tables taken on earlier builds (5924592 and a38b4b5,
+caad34f, 5a199dd, a355a72, 977d6d2, the branch incremental-bnb and 6ffd4fb,
+the last one through the workflow Counts of this repository); the single
+build reuses their plans, `astarsets/parse.py`, `gf2/gf2sim.cpp`,
+`gf2/summary.py` and the outputs of the reference codes in `astarsets/raw`.
 
 Instances: the Korf instances, the 24-puzzle, Rubik's cube, the planning
 tasks and the alignments are in `data/`, the flowshops of Taillard are
@@ -70,6 +147,7 @@ generated by `include/PBeFS/bnb/Flowshop.h`, the maps of Moving AI come from
 knapsacks are the `smallcoeff` set of Pisinger, and the tables of Rubik's
 cube (5.4 GB) are rebuilt in `cache/` by the first run.
 
-Not here: the table milp (a MILP-based B&B outside this library) and the
-timings, still to be taken. The rows of cpdb and rubik first taken on the
-branch e751383, whose outputs were not kept, are recounted by `recount/`.
+Not here: the timings, still to be taken, and the single-build runs of
+Rubik's cube and of the B&B tables, not finished. The value 10 instead of 12
+of section algorithm came from an earlier version of the simulator, without
+the strict inequality for the goals, which was not kept.

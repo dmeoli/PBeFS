@@ -1,0 +1,19 @@
+BlockSolverConfig
+1
+2
+GreedyRelaxationBinaryKnapsackSolver
+BranchAndXSolver
+2
+*GRCfg.txt
+*BXHPOCfg.txt +
+1
+2
+intTreeExplorer 1
+intMaxThread 16
+0
+1
+strBnXScheme affinity
+0
+0
+0
+*

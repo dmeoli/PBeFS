@@ -1,0 +1,64 @@
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - LDRSCfg.txt - - - - - - - - - - - - - - - -
+#
+# A ComputeConfig for the LagrangianDualRelaxationSolver, the relaxation of
+# the BranchAndXSolver of InnerBSCfg-BX-LD.txt: that of the
+# LagrangianDualSolver of LDCfg.txt, branching by fixing the items in the
+# BinaryKnapsackBlock sub-Blocks (intApplyStrategy), which their dynamic
+# programming takes into account, with the Lagrangian Dual of each node
+# solved by the bundle with the ComputeConfig of ISCfg-LDRS.txt (intMaxIter
+# being those of the primal recovery of PrimalProximalHeur), the MILP of
+# that recovery solved as RecoveryCfg.txt says, a bundle large
+# enough for the columns that the unfixings give back, and an absolute
+# threshold on the Euclidean norm of the violation of the relaxed
+# constraints (intWZNorm 2, dblNZEps), so that an integral Lagrangian
+# solution is a feasible one. The jobs of the BinaryKnapsackBlock of the
+# agents are branched upon as one group (vstrBranchGroups).
+#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+*LDCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+4  # number of integer parameters
+
+# now all the integer parameters
+intApplyStrategy 1     # branch by fixing in the sub-Blocks
+intMaxThread 1         # threads of the primal recovery: one
+intBPar2 100000        # bundle size, the purged columns come back
+intWZNorm 2            # absolute Euclidean norm of the violation
+
+1  # number of double parameters
+
+# now all the double parameters
+dblNZEps 1e-4  # integral Lagrangian solution => feasible
+
+2  # number of string parameters
+
+# now all the string parameters
+str_LDSlv_ISCfg ISCfg-LDRS.txt  # ComputeConfig of the inner Solver
+strRecoveryBSC  RecoveryCfg.txt # the MILP of the primal recovery
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+1  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+vstrBranchGroups 1 x_knapsack  # the jobs of each agent
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - END LDRSCfg.txt - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

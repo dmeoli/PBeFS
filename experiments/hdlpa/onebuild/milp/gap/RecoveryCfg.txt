@@ -1,0 +1,35 @@
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - RecoveryCfg.txt - - - - - - - - - - - - - - -
+#
+# BlockSolverConfig of the primal recovery of the PrimalProximalHeur of the
+# relaxation of the BranchAndXSolver, named by strRecoveryBSC of
+# LDRSCfg.txt: the restricted problem of a
+# MultiKnapsackAssignBlock is still a large MILP, solved at every node,
+# hence single-threaded as the :MILPSolver of MILPCfg.txt and within one
+# second.
+#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+BlockSolverConfig     # exact type of the Configuration object
+1  # the BlockSolverConfig is a "differential" one
+1  # number of (the names of) Solver in this BlockSolverConfig
+GRBMILPSolver         # name of Solver
+1  # number of ComputeConfig in this BlockSolverConfig
+ComputeConfig # exact type of the ComputeConfig object
+1  # f_diff == 0 ==> all non-provided parameters are set to the default value
+   # f_diff == 1 ==> all non-provided parameters are not changed
+2  # number of integer parameters
+intRelaxIntVars  0    # the integer restricted problem
+intMaxThread     1    # single-threaded, as the :MILPSolver of MILPCfg.txt
+1  # number of double parameters
+dblMaxTime       1    # seconds for each primal recovery
+0  # number of string parameters
+0  # number of vector-of-int parameters
+0  # number of vector-of-double parameters
+0  # number of vector-of-string parameters
+*  # [none]
+
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - END RecoveryCfg.txt - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

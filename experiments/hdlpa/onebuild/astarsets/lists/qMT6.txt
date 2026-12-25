@@ -1,0 +1,5 @@
+msa-thr-BBS11037-r1	7200	44000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BBS11037.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BBS11037-r2	7200	44000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BBS11037.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BBS11037-r3	7200	44000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BBS11037.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BBS11037-r4	7200	44000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BBS11037.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BBS11037-r5	7200	44000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BBS11037.tfa --algo hda --threads 8 --dist Z --header

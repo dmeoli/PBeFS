@@ -1,0 +1,12 @@
+*LDRSCfg-b200h1wo.txt +
+1
+1
+intHeurFreq 0
+1
+dblPenaltyRecoveryFrac 0.4
+1
+strPenaltyRecoveryBSC PenRecBSCfg.txt
+0
+0
+0
+*

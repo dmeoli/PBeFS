@@ -1,0 +1,10 @@
+*MILPCfg.txt +
+1
+1
+intRelaxIntVars 1
+0
+0
+0
+0
+0
+*

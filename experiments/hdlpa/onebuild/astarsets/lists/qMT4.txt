@@ -1,0 +1,5 @@
+msa-thr-BB12022-r1	7200	30000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BB12022.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BB12022-r2	7200	30000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BB12022.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BB12022-r3	7200	30000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BB12022.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BB12022-r4	7200	30000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BB12022.tfa --algo hda --threads 8 --dist Z --header
+msa-thr-BB12022-r5	7200	30000000	$ROOT/build/tools/AStarBench --domain msa --file data/msa/papers/BB12022.tfa --algo hda --threads 8 --dist Z --header

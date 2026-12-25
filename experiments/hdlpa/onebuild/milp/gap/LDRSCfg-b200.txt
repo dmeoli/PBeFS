@@ -1,0 +1,10 @@
+*LDRSCfg-h0.txt +
+1
+1
+intBPar2 200
+0
+0
+0
+0
+0
+*

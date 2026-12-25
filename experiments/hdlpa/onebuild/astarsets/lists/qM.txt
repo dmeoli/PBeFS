@@ -1,0 +1,10 @@
+msa-int-BB12021	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BB12021.tfa 8 1
+msa-int-BBS12032	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS12032.tfa 8 1
+msa-int-BBS11035	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS11035.tfa 8 1
+msa-int-BBS11026	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS11026.tfa 8 1
+msa-int-BBS12016	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS12016.tfa 8 1
+msa-int-BBS11010	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS11010.tfa 8 1
+msa-int-BB12036	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BB12036.tfa 8 1
+msa-int-BB12022	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BB12022.tfa 8 1
+msa-int-BBS11037	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS11037.tfa 8 1
+msa-int-BBS12023	7200	30000000	$ROOT/build-astarsets-msainter/msainter data/msa/papers/BBS12023.tfa 8 1

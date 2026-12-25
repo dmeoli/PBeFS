@@ -1,0 +1,10 @@
+*LDRSCfg-b200h1w.txt +
+1
+1
+intWarmStartOnce 1
+0
+0
+0
+0
+0
+*

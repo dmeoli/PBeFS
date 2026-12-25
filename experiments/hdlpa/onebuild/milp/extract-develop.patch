@@ -1,0 +1,13 @@
+diff --git a/src/BranchAndXSolver.cpp b/src/BranchAndXSolver.cpp
+index 759f56a..fb68cd0 100644
+--- a/src/BranchAndXSolver.cpp
++++ b/src/BranchAndXSolver.cpp
+@@ -1609,7 +1609,7 @@ class BXWorker {
+   n->estimates.clear();
+   for( auto & k : kids ) {
+    const double b = f_c.sign() * k->bound;
+-   if constexpr( std::is_invocable_v< F & , BXNode , double ,
++   if constexpr( false && std::is_invocable_v< F & , BXNode , double ,
+                                       std::optional< double > > ) {
+     std::optional< double > v;
+     if( ! std::isnan( k->found ) )

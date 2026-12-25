@@ -1,0 +1,10 @@
+*ISCfg-LDRS.txt +
+1
+0
+1
+dblMaxTime 60
+0
+0
+0
+0
+*

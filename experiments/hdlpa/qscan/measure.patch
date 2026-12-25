@@ -1,0 +1,94 @@
+diff --git a/include/PBeFS/bnb/BBLocality.h b/include/PBeFS/bnb/BBLocality.h
+index e1035d8..5c67a43 100644
+--- a/include/PBeFS/bnb/BBLocality.h
++++ b/include/PBeFS/bnb/BBLocality.h
+@@ -142,6 +142,21 @@ inline const BBTrail * bb_meet( const BBTrail * a , const BBTrail * b )
+ {
+  if( a->start != b->start )
+   return( nullptr );
++#ifdef PBEFS_QSCAN_WALK
++ while( a != b ) {
++  if( a->depth < b->depth )
++   std::swap( a , b );
++  if( a->depth > b->depth )
++   a = a->parent.get();
++  else {
++   a = a->parent.get();
++   b = b->parent.get();
++   }
++  if( ( ! a ) || ( ! b ) )
++   return( nullptr );
++  }
++ return( a );
++#endif
+  while( a != b ) {
+   if( a->depth < b->depth )
+    std::swap( a , b );
+diff --git a/include/PBeFS/bnb/BranchAndBound.h b/include/PBeFS/bnb/BranchAndBound.h
+index 21dce9a..601252b 100644
+--- a/include/PBeFS/bnb/BranchAndBound.h
++++ b/include/PBeFS/bnb/BranchAndBound.h
+@@ -917,7 +917,7 @@ class BBQueue {
+  /// removes and returns the next node, moving its trail to *t if t is
+  /// given and writing in *by the worker that pushed it if by is given
+ 
+- Item pop( BBTrailPtr * t = nullptr , std::uint32_t * by = nullptr ) {
++ [[gnu::noinline]] Item pop( BBTrailPtr * t = nullptr , std::uint32_t * by = nullptr ) {
+   return( take( std::size_t( f_q.pop() ) , t , by ) );
+   }
+ 
+@@ -934,7 +934,7 @@ class BBQueue {
+  /// bb_meet()]
+ 
+  template< class F >
+- Item pop_near( F && near , std::size_t scan , const BBTrail * from ,
++ [[gnu::noinline]] Item pop_near( F && near , std::size_t scan , const BBTrail * from ,
+                 BBTrailPtr * t = nullptr , std::uint64_t * looked = nullptr ) {
+   v_cand.clear();
+   std::size_t best = 0;
+diff --git a/tools/BranchAndBoundCounts.cpp b/tools/BranchAndBoundCounts.cpp
+index 6e85d77..ab59bc3 100644
+--- a/tools/BranchAndBoundCounts.cpp
++++ b/tools/BranchAndBoundCounts.cpp
+@@ -372,6 +372,7 @@ Row row( const S & s , std::uint64_t evaluations )
+  }
+ 
+ struct Config {
++ std::size_t locked_scan = 1;
+  std::vector< unsigned > threads{ 1 };
+  std::vector< std::string > variants;     // all if empty
+  std::uint64_t seeds = 1;
+@@ -431,6 +432,7 @@ void runs( const std::string & dom , const std::string & inst , const P & p ,
+      o.locality.count = true;
+      o.locality.select = v.local > 0;
+      o.locality.gap = v.local == 2 ? 0.25 : 0;
++     o.locality.locked_scan = cf.locked_scan;
+      o.incumbent = start;
+      o.ties_by_depth = v.deep;
+      o.abs_gap = tol;
+@@ -497,7 +499,7 @@ int main( int argc , char ** argv )
+   { "threads" , "1" } , { "seeds" , "1" } , { "work" , "0" } ,
+   { "schemes" , "sequential,shared,stealing,affinity" } ,
+   { "trees" , "1/5/4/50/3,8/1/0/80/1,4/10/0/50/2" } , { "items" , "0" } ,
+-  { "classes" , "1,2" } , { "instances" , "3" } , { "variants" , "" } };
++  { "classes" , "1,2" } , { "instances" , "3" } , { "variants" , "" } , { "locked_scan" , "1" } , { "first" , "1" } };
+  for( int i = 1 ; i + 1 < argc ; i += 2 )
+   opt[ std::string( argv[ i ] ).substr( 2 ) ] = argv[ i + 1 ];
+  Config cf;
+@@ -508,6 +510,7 @@ int main( int argc , char ** argv )
+  g_work = std::stoull( opt[ "work" ] );
+  cf.schemes = items( opt[ "schemes" ] );
+  cf.variants = items( opt[ "variants" ] );
++ cf.locked_scan = std::stoull( opt[ "locked_scan" ] );
+  const std::uint64_t ni = std::stoull( opt[ "instances" ] );
+  const std::size_t nk = std::stoull( opt[ "items" ] );
+  const bool large = opt[ "size" ] == "large";
+@@ -517,7 +520,7 @@ int main( int argc , char ** argv )
+               "status\n";
+  for( const std::string & d : items( opt[ "domains" ] ) ) {
+   if( d == "knapsack" )
+-   for( std::uint64_t s = 1 ; s <= ni ; ++s )
++   for( std::uint64_t s = std::stoull( opt[ "first" ] ) ; s <= ni ; ++s )
+     for( const auto & c : items( opt[ "classes" ] ) ) {
+      const int cls = std::stoi( c );
+      const std::size_t n = nk ? nk : ( large ? 60 : 40 );

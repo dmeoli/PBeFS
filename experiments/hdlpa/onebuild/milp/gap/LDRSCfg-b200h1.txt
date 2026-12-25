@@ -1,0 +1,10 @@
+*LDRSCfg-b200.txt +
+1
+1
+intHeurFreq 1
+0
+0
+0
+0
+0
+*

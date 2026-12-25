@@ -27,6 +27,8 @@
 
 #include <chrono>
 
+#include <cmath>
+
 #include <cstdint>
 
 #include <cstring>
@@ -492,6 +494,23 @@ void test_bb_local( const std::string & )
   check( ok && ( deep > 100 ) , "the move costs by the jumps of the "
          "trails, against the walk by the parents, to the depth " +
          std::to_string( deep ) );
+  }
+
+ // a negative cost of an edge, under which |h( a ) - h( b )| would not
+ // bound the move cost from below, rejected
+ {
+  const BBTrailPtr r = bb_trail( nullptr , 0 );
+  unsigned threw = 0;
+  for( const double c : { -5.0 , std::nan( "" ) } )
+   try {
+    static_cast< void >( bb_trail( r , 1 , c ) );
+    }
+   catch( const std::invalid_argument & ) {
+    ++threw;
+    }
+  check( ( threw == 2 ) && ( bb_trail( r , 1 , 0 )->height == 0 ) ,
+         "a trail through an edge of negative or NaN cost rejected, of "
+         "cost 0 accepted" );
   }
 
  for( const RandomTree & t0 : small_trees() ) {

@@ -5279,7 +5279,8 @@ of [§13.4](#sec-13-4). Each search keeps, when asked, the *trail* of a node (a
 `BBTrail`, made by `bb_trail()`), i.e., a pointer to the trail of its parent
 with the depth and the height $h(n)$, the sum of the costs of the edges from
 the start of the search (each 1, unless the problem gives `move_cost( n )`, the
-cost of the edge into $n$), and the *move cost* between two nodes is
+cost of the edge into $n$, which must be nonnegative), and the *move cost*
+between two nodes is
 
 $$
 d(a, b) = h(a) + h(b) - 2 \, h(\ell(a, b)) ,
@@ -5295,11 +5296,16 @@ $\ell(a, b)$ (`bb_meet()`) are then found in $O(\log \delta)$ steps, $\delta$
 being the depth, instead of the $O(d(a, b))$ steps of the walk along the
 parents, which with deep trees (e.g., a 0-1 problem of 1000 variables) made
 each move cost as expensive as an evaluation; $|h(a) - h(b)|$
-(`bb_near_bound()`), computed in $O(1)$, bounds $d(a, b)$ from below, and a
-candidate whose bound is not below the best move cost found is not looked at
-further. With `locality.count` the searches sum in `BBStats::moved` the move
-costs between the nodes that each worker evaluates one after the other; this is
-the measure of the counts below, which involves no timing.
+(`bb_near_bound()`), computed in $O(1)$, bounds $d(a, b)$ from below, since
+$d(a, b) - |h(a) - h(b)| = 2 (\min\{h(a), h(b)\} - h(\ell(a, b)))$ and the
+heights do not decrease from a node to its descendants, and a candidate whose
+bound is not below the best move cost found is not looked at further. A
+negative cost would break the bound (and only the choice among the
+candidates, not the correctness): since the next release `bb_trail()` rejects
+it with `std::invalid_argument`. With `locality.count` the searches sum in
+`BBStats::moved` the move costs between the nodes that each worker evaluates
+one after the other; this is the measure of the counts below, which involves no
+timing.
 
 ### The values of the children and the ties
 

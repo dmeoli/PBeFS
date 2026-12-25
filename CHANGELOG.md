@@ -2894,6 +2894,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets of the derived variables computed before the sets they read. It
   now throws std::invalid_argument for them. The case sym-sas checks
   it; section 18.3 of the manual
+- a negative move_cost( n ) of a B&B problem made the height of a trail
+  lower than that of its parent, and the lower bound |h(a) - h(b)| on the
+  move cost, by which the searches that weigh the moves skip a
+  candidate, no longer held, so that they could skip the nearest node
+  (only the choice among the candidates was affected, not the result);
+  bb_trail() now throws std::invalid_argument on a negative (or NaN)
+  cost, the concept BranchAndBound and section 13.24 of the manual state
+  that the costs are nonnegative, and the case bb-local checks the throw
+
 - HDLPAStar skipped phase 1 after a batch whose only change of note made
   a goal of a state left underconsistent with g = B by the previous
   episode, and phase 2 then expanded that goal underconsistent, against

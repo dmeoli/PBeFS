@@ -25,8 +25,8 @@
  * \f$ h( n ) \f$ being the sum of the costs of the edges from the start of
  * the search to \f$ n \f$, each 1 (and then \f$ d \f$ is the path distance
  * \f$ \delta( a ) + \delta( b ) - 2 \, \delta( \ell( a , b ) ) \f$ of the
- * depths) unless the problem gives move_cost( n ), the cost of the edge
- * from the parent of \f$ n \f$ to \f$ n \f$.
+ * depths) unless the problem gives move_cost( n ), the nonnegative cost of
+ * the edge from the parent of \f$ n \f$ to \f$ n \f$.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -59,6 +59,8 @@
 #include <mutex>
 
 #include <optional>
+
+#include <stdexcept>
 
 #include <utility>
 
@@ -107,10 +109,16 @@ using BBTrailPtr = std::shared_ptr< const BBTrail >;
 /*--------------------------------------------------------------------------*/
 /// the trail of a child of the node of trail p, through an edge of the
 /// given cost, or of a start of the given depth if p is null
+/** The cost must be nonnegative (and not a NaN): the heights then do not
+ * decrease from a node to its descendants, which the lower bound of
+ * bb_near_bound() on the move cost needs; otherwise std::invalid_argument
+ * is thrown. */
 
 inline BBTrailPtr bb_trail( const BBTrailPtr & p , unsigned depth ,
                             double cost = 1 )
 {
+ if( ! ( cost >= 0 ) )
+  throw( std::invalid_argument( "bb_trail: a negative move cost" ) );
  auto t = std::make_shared< BBTrail >();
  t->depth = depth;
  if( p ) {

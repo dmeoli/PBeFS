@@ -407,10 +407,11 @@ concept IndexedBBEvaluator = BBEvaluator< W , N , V > &&
  * Optionally, P may give hash( n ), which the distributed search uses to
  * send n to its owner, estimate( n ), the estimate of the best
  * feasible value under n that orders the nodes with
- * Selection::best_estimate, and move_cost( n ), the cost (a double, 1 if
- * not given) of moving an evaluator from the parent of n to n and back,
- * which the searches that weigh the moves between nodes use [see
- * BBLocality.h and BBLocalOptions].
+ * Selection::best_estimate, and move_cost( n ), the nonnegative cost (a
+ * double, 1 if not given) of moving an evaluator from the parent of n to n
+ * and back, which the searches that weigh the moves between nodes use [see
+ * BBLocality.h and BBLocalOptions], and which throw std::invalid_argument
+ * on a negative one [see bb_trail()].
  *
  * A copy of a node is a node of its own: the dive of the SelfSplit
  * evaluates and branches a copy of an open node [see split_dive], which
@@ -1852,7 +1853,8 @@ void bb_process( typename P::node_type & n , bb_value_t< P > bound ,
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// the move cost of the edge from the parent of n to n: move_cost( n ) of
-/// the problem, or 1 if it gives none
+/// the problem, which must be nonnegative [see bb_trail()], or 1 if it
+/// gives none
 
 template< BranchAndBound P >
 double bb_edge_cost( const P & p , const typename P::node_type & n )

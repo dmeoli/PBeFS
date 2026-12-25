@@ -319,6 +319,8 @@ using PBeFS_di_unipi_it::for_each_unpruned_child;
 using PBeFS_di_unipi_it::heuristic_of;
 using PBeFS_di_unipi_it::heuristic_or_dead;
 using PBeFS_di_unipi_it::heuristics_of;
+using PBeFS_di_unipi_it::inverse_leads_back;
+using PBeFS_di_unipi_it::is_undirected;
 using PBeFS_di_unipi_it::no_abstract_feature;
 using PBeFS_di_unipi_it::no_op;
 using PBeFS_di_unipi_it::operator_t;

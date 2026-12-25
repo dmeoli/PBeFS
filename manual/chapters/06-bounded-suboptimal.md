@@ -2104,9 +2104,10 @@ two barriers, runs as follows:
 20  procedure EPISODE(changes)                       ▷ between barriers
 21     each worker applies the changes of the edges into its states, as
           LPAStar::edge_changed(), and the owner of t* those of the goals
-22     restart, or repair: if an increase met a parent edge or the key of
-          t* rose, WORKER(·, 1) to quiescence and a barrier; then the
-          frozen states back in U and WORKER(·, 2) to quiescence
+22     restart, or repair: if an increase met a parent edge, a goal was
+          removed or added underconsistent, or the key of t* rose,
+          WORKER(·, 1) to quiescence and a barrier; then the frozen
+          states back in U and WORKER(·, 2) to quiescence
 ```
 
 A SEND to the worker itself is applied at once, and one to another worker goes
@@ -2124,7 +2125,7 @@ With one worker phase 1 freezes no state (the freeze is needed only with two
 workers or more, cf. [Example 6.23](06-bounded-suboptimal.md#ex-6-23)) and
 puts none aside, each message is applied at once and the least eligible state
 is expanded, which is the order of LPA$^*$
-([`HDLPAStar.h:1074-1089`][HDLPAStar.h:1055-1070]).
+([`HDLPAStar.h:1081-1096`][HDLPAStar.h:1062-1077]).
 
 ### The interface
 
@@ -2379,9 +2380,13 @@ In phase 2 there are only Relax messages, $g$, rhs and $B$ only decrease, and
 the runs are finite as above. An underconsistent state has the key $[g + h +
 k_m; g]$, which does not change while it stays underconsistent, and at the end
 of phase 1 it is not eligible with the value $B_1$ of $B$ (by [Theorem
-6.27](06-bounded-suboptimal.md#thm-6-27)), while $B$ only decreases from $B_1$.
-Hence it never becomes eligible, and if its rhs falls below $g$ it is
-overconsistent. $\square$
+6.27](06-bounded-suboptimal.md#thm-6-27)), nor is it a goal with $g \le B_1$,
+which phase 1 would have expanded, while $B$ only decreases from $B_1$. If
+phase 1 is skipped, no rhs has risen at the barrier and no goal has been
+added underconsistent (such a goal, which only a raise makes consistent,
+makes the episode run phase 1), and (Q) of the previous episode gives the same
+conclusion with $B$ not above its value at that end. Hence it never becomes
+eligible, and if its rhs falls below $g$ it is overconsistent. $\square$
 
 With one worker, where phase 1 freezes no state, the phase ends as LPA$^*$
 does, each state being expanded at most twice ([Proposition
@@ -2479,7 +2484,13 @@ messages merged in an episode.
 `NDEBUG` turn on, every barrier checks (R) state by state against the
 predecessors, the mirrors and $B$, and (Q) outside the frozen states; after
 phase 1 with `Freeze::all` that no state was expanded underconsistent twice
-([Theorem 6.26](06-bounded-suboptimal.md#thm-6-26)); and at the end of the
+([Theorem 6.26](06-bounded-suboptimal.md#thm-6-26)); after phase 1 with more
+than one worker that it expanded no overconsistent state that it puts aside
+(see "The ties of A$^*$" below), and after phase 2 that it expanded no state
+underconsistent of first key at most that of $t^*$ (since the next release;
+with real costs a state above it within `cost_tolerance`, which the rounding
+makes eligible, may stay behind a state at the top of $U$ that is not, and
+the check of (Q) at the barrier passes it too); and at the end of the
 episode that the parents from the goal of least $g$ are consistent, each $g$
 being that of its parent plus the cost of the edge, down to $s_0$ with $g = 0$,
 which is the path of [Theorem 6.20](06-bounded-suboptimal.md#thm-6-20). A
@@ -2664,7 +2675,8 @@ states. Theorem 6.26 also uses that no underconsistent state becomes eligible
 in phase 2. After phase 1 an underconsistent state has $k \ge [B_1 + k_m;
 B_1]$, by the rule of LPA$^*$ that it keeps, and $B \le B_1$ in phase 2. When
 phase 1 is skipped, $B$ has not risen at the barrier and $k_m$ has not
-changed, the changes (decreases, goals added) make no state underconsistent,
+changed, the changes (decreases, goals added) make no state underconsistent
+and no goal is added underconsistent,
 and the underconsistent states are those of the end of the previous episode,
 which satisfy the bound for the value of $B$ then, not below the present one;
 a restart has none. Hence (Q$'$) holds at the end of each episode, which gives
@@ -2687,7 +2699,11 @@ their keys, beyond the cost of the episode. Hence phase 1 puts aside the
 overconsistent states that are not eligible with $B_s$, the value of $B$ at
 its start (i.e., below $[B_s + k_m; B_s]$, or with `Ties::deep` of first key
 below $B_s + k_m$), as it does with the frozen ones, and phase 2 puts them
-back in $U$. The proofs above do not change: a state put aside is a frozen
+back in $U$; the same holds for an overconsistent goal of $\mathrm{rhs}$ above
+$B_s$, which the rise of $B$ would make the least inconsistent goal of its
+worker (before the next release such a goal was expanded in phase 1, which
+the proofs allow, since they do not use the order of the expansions). The
+proofs above do not change: a state put aside is a frozen
 one for Theorem 6.27 and for the audit, and the underconsistent states keep
 their rule, so that phase 2 still meets none. The case is rare with
 `Ties::lpa`, whose restarts give a finite $g$ to the parents of a goal on the

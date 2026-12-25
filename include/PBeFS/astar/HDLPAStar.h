@@ -66,9 +66,10 @@
  * 20  procedure EPISODE(changes)                       ▷ between barriers
  * 21     each worker applies the changes of the edges into its states, as
  *           LPAStar::edge_changed(), and the owner of t* those of the goals
- * 22     restart, or repair: if an increase met a parent edge or the key of
- *           t* rose, WORKER(·, 1) to quiescence and a barrier; then the
- *           frozen states back in U and WORKER(·, 2) to quiescence
+ * 22     restart, or repair: if an increase met a parent edge, a goal was
+ *           removed or added underconsistent, or the key of t* rose,
+ *           WORKER(·, 1) to quiescence and a barrier; then the frozen
+ *           states back in U and WORKER(·, 2) to quiescence
  * \endcode
  *
  * A SEND to the worker itself is applied at once, to another one goes in
@@ -210,7 +211,9 @@ namespace PBeFS_di_unipi_it
  * lies between them (the policy CoalesceBy of the mailbox of ADS, for the
  * states that std::hash hashes; lemma 4 of the page of theory). audit checks
  * the invariants of the search at the end of every phase (theorems 1 to 4),
- * and makes solve() throw std::logic_error if one fails; it is on by default
+ * and that phase 1 expands no overconsistent state that it defers and
+ * phase 2 no underconsistent state, and makes solve() throw
+ * std::logic_error if one fails; it is on by default
  * in the builds without NDEBUG. inline_work, if positive (0 by default),
  * makes each episode start on the thread that calls solve(): it applies the
  * changes of all the workers and expands, up to inline_work states, the
@@ -772,6 +775,7 @@ class HDLPAStar {
    f_x0 = 0;
    f_up = f_down = f_rexp = f_inl = 0;
    f_raises = 0;
+   f_goal_under = f_late1 = f_under2 = false;
    std::fill( std::begin( f_hist ) , std::end( f_hist ) , 0 );
    }
 
@@ -954,6 +958,9 @@ class HDLPAStar {
    n->goal = added;
    if( ! added )
     erase_heap_key( f_gu , n->gid );
+   else
+    if( n->g.load( std::memory_order_relaxed ) < n->rhs )
+     f_goal_under = true;     // phase 1 raises it [see first_stage()]
    requeue( n );
    }
 
@@ -1205,11 +1212,17 @@ class HDLPAStar {
 
   // the inconsistent goal of least min( g , rhs ), if at most b, at the
   // top of the heap of the goals; nullptr if none; in phase 1 the goals
-  // frozen on the way put aside
+  // frozen on the way put aside, and with more than one worker the
+  // overconsistent ones of rhs above the B of the start of the phase, as
+  // least() defers the other states
   LNode * least_goal( Cost b , int phase ) {
    while( ! f_gu.empty() && ( f_gu.top().key <= b ) ) {
     LNode * n = v_goals[ std::size_t( f_gu.top().id ) ];
-    if( ( phase == 1 ) && frozen( n ) ) {
+    if( ( phase == 1 ) &&
+        ( frozen( n ) ||
+          ( ( f_a.f_p > 1 ) &&
+            ( n->g.load( std::memory_order_relaxed ) > n->rhs ) &&
+            ( n->rhs > f_a.f_B_s ) ) ) ) {
      put_aside( n );
      continue;
      }
@@ -1379,12 +1392,33 @@ class HDLPAStar {
    f_hold.send( to , m );
    }
 
+  // the expansion of u, underconsistent if under, against the rules of the
+  // phases [see audit()]: phase 1 expands no overconsistent state that it
+  // defers with more than one worker (the goals of rhs at most the B of
+  // its start excepted), phase 2 no underconsistent state but those of
+  // first key above that of t* within the tolerance of real costs, which
+  // phase 1 may leave behind a top of U not eligible, as audit() allows
+  void audit_expansion( LNode * u , bool under ) {
+   if( f_a.f_stage == Stage::phase2 ) {
+    const Cost b = f_a.f_B.load( std::memory_order_relaxed );
+    f_under2 = f_under2 ||
+               ( under && ! ( add_cost( b , f_a.f_km ) < key( u ).k1 ) );
+    }
+   else
+    if( ( f_a.f_stage == Stage::phase1 ) && ( f_a.f_p > 1 ) && ! under &&
+        ! eligible( u , key( u ) , f_a.start_key() ) &&
+        ! ( u->goal && ( u->rhs <= f_a.f_B_s ) ) )
+     f_late1 = true;
+   }
+
   // EXPAND [see lines 7 to 13]
   void expand( LNode * u ) {
    ++f_st.expanded;
    const Cost g = u->g.load( std::memory_order_relaxed );
    const bool first = u->xep != f_a.f_episode;
    const bool under = ! ( g > u->rhs );
+   if( f_a.f_options.audit )
+    audit_expansion( u , under );
    std::uint8_t f = 0;
    if( first ) {
     u->xn = 1;
@@ -1570,6 +1604,12 @@ class HDLPAStar {
   double f_unit = 1;                            // least edge cost seen
   unsigned f_stall = 0;                         // held back in a row
   bool f_held = false;                          // by the window
+  bool f_goal_under = false;                    // a goal added under-
+                                                // consistent
+  bool f_late1 = false;                         // audit: an expansion
+                                                // that phase 1 defers
+  bool f_under2 = false;                        // audit: an under-
+                                                // consistent one in phase 2
   OutboxHold< Mailbox > f_hold;                 // its flow control
   std::uint64_t f_hist[ 16 ] = {};              // heads by place
   int f_phase = 0;                              // the phase running
@@ -1589,8 +1629,17 @@ class HDLPAStar {
   if( aborted )
    f_abort_work = f_spent.load( std::memory_order_relaxed );
   if( ( f_stage != Stage::events ) && ( f_stage != Stage::handover ) &&
-      ! aborted && f_options.audit && f_audit_error.empty() )
+      ! aborted && f_options.audit && f_audit_error.empty() ) {
    audit( f_stage == Stage::phase1 );
+   const bool p1 = f_stage == Stage::phase1;
+   for( auto & w : v_w )
+    if( f_audit_error.empty() &&
+        ( p1 ? w->f_late1 : ( f_stage == Stage::phase2 ) && w->f_under2 ) )
+     f_audit_error = std::string( "audit: " ) + ( p1 ?
+                      "an overconsistent state deferred by phase 1 was "
+                      "expanded in it" : "a state was expanded "
+                      "underconsistent in phase 2" );
+   }
   Stage next = Stage::done;
   switch( f_stage ) {
    case( Stage::events ):
@@ -1630,8 +1679,9 @@ class HDLPAStar {
 
  // the first stage of an episode, after its changes: the changes of the
  // goals in the mirror, the counters of the episode reset and the stage
- // chosen, a restart, phase 1 if an increase met a parent edge or B rose,
- // phase 2 otherwise
+ // chosen, a restart, phase 1 if an increase met a parent edge, a goal was
+ // removed, or added underconsistent (which only a raise makes
+ // consistent), the start moved or B rose, phase 2 otherwise
  Stage first_stage( void ) {
   for( auto & w : v_w ) {
    for( const auto & [ n , m ] : w->v_tpend )
@@ -1652,7 +1702,9 @@ class HDLPAStar {
    down += w->f_down;
    }
   const Cost b = f_B.load( std::memory_order_relaxed );
-  const bool rose = f_target_rose || ( f_B_end < b );
+  const bool rose = f_target_rose || ( f_B_end < b ) ||
+                    std::any_of( v_w.begin() , v_w.end() , []( auto & w ) {
+                     return( w->f_goal_under ); } );
   f_target_rose = false;
   f_rstats = detail::reopt_stats( up , down , f_reopt.mean );
   if( f_fresh || decide_restart() )

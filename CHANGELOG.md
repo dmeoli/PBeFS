@@ -2894,6 +2894,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets of the derived variables computed before the sets they read. It
   now throws std::invalid_argument for them. The case sym-sas checks
   it; section 18.3 of the manual
+- HDLPAStar skipped phase 1 after a batch whose only change of note made
+  a goal of a state left underconsistent with g = B by the previous
+  episode, and phase 2 then expanded that goal underconsistent, against
+  Theorem 6.26 of the manual (the raise was harmless: its successors got
+  keys above the end of the search, and B did not rise); a goal added
+  underconsistent now makes the episode run phase 1, which raises it.
+  With more than one worker, phase 1 also expanded an overconsistent goal
+  whose rhs, above the B of the start of the phase, became the least of
+  its worker after a rise of B, while it puts aside the other states of
+  that kind; it now puts aside that goal too. HDLPAOptions::audit checks
+  both rules after each phase, Algorithm 6.11, the proof of Theorem 6.26
+  and the ties of A* in section 6.9 of the manual say so, and the cases
+  hdlpa build both episodes
 
 - the bidirectional searches accepted an epsilon of BidirectionalOptions
   above the least cost of an edge, with which the bound

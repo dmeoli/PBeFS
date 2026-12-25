@@ -1459,7 +1459,10 @@ static bool hdlpa_partition( const SearchStats & a )
 // one worker the expansions of LPA* within a tenth and none of a first key
 // above B + k_m at the end of the episode, the expansions of a repair
 // stopped by its budget counted only with its restart; the episode of the
-// count to infinity of the design, which ends; HD-D* Lite with a robot
+// count to infinity of the design, which ends; a goal added
+// underconsistent raised in phase 1, and a goal of rhs above the B of the
+// start of phase 1 deferred to phase 2, which the audit checks along with
+// the other rules of the phases; HD-D* Lite with a robot
 // that walks, and the restarts when a repair goes over its budget; both
 // attached to a grid whose cells change one at a time; the restarts with
 // the ties of A* against A*, the policy of before and the stop in phase 1
@@ -1598,7 +1601,7 @@ void test_hdlpa( const std::string & )
 
  // s0 -> u (1), u <-> v (1), v -> t (1), u and v on two workers: the
  // episode that removes s0 -> u, after which t is unreachable, ends
- Executor ex2( 2 ) , ex3( 3 ) , ex4( 4 );
+ Executor ex1( 1 ) , ex2( 2 ) , ex3( 3 ) , ex4( 4 );
  for( int k = 0 ; k < 50 ; ++k ) {
   G g( 4 , 0 );
   const auto e = g.add_edge( 0 , 1 , 1 );
@@ -1683,6 +1686,105 @@ void test_hdlpa( const std::string & )
   if( k == 39 )
    check( true , "HD-LPA* the count to infinity handed over after 1 and 2 "
                  "expansions ends, 40 runs" + rt );
+  }
+
+ // s0 -> a (1), a -> t (1), s0 -> u (3), u the goal: the second episode
+ // raises a -> t to 5 and lowers s0 -> u to 2, which leaves t
+ // underconsistent with g( t ) = B = 2, and the third makes t a goal and
+ // changes nothing else, so that its episode has no increase and B does not
+ // rise; t, which only a raise makes consistent, is raised in phase 1 and
+ // not in phase 2, which the audit checks
+ for( int k = 0 ; k < 8 ; ++k ) {
+  G g( 4 , 0 );
+  g.add_edge( 0 , 1 , 1 );
+  const auto at = g.add_edge( 1 , 2 , 1 );
+  const auto su = g.add_edge( 0 , 3 , 3 );
+  g.set_goal( 3 , true );
+  EventLog< G > log( g );
+  const unsigned p = k % 2 ? 2 : 1;
+  const TableDistribution< G > dist{ { 0 , unsigned( k / 2 % 2 ) % p ,
+                                       unsigned( k / 4 ) % p , 0 } };
+  HDLPAOptions o;
+  o.threads = p;
+  o.audit = true;
+  o.batch = 1;
+  o.flush_period = 1;
+  o.policy = P::repair;
+  HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
+  h.set_executor( p == 1 ? ex1 : ex2 );
+  std::string why;
+  bool ok = false;
+  try {
+   const bool first = h.solve().cost == 3;
+   g.set_cost( at , 5 );
+   g.set_cost( su , 2 );
+   h.take_events( log );
+   const bool second = h.solve().cost == 2;
+   g.set_goal( 2 , true );
+   h.take_events( log );
+   const auto x = h.solve();
+   ok = first && second && ( x.cost == 2 ) && ( x.stats.phases == 2 ) &&
+        ( x.stats.under == 1 );
+   }
+  catch( const std::logic_error & e ) {
+   why = std::string( ": " ) + e.what();
+   }
+  if( ! ok ) {
+   check( false , "HD-LPA* a goal added underconsistent, raised in phase 1" +
+          why + rt );
+   break;
+   }
+  if( k == 7 )
+   check( true , "HD-LPA* a goal added underconsistent with g = B, in an "
+                 "episode with no increase, raised in phase 1 and not in "
+                 "phase 2, 1 and 2 workers" + rt );
+  }
+
+ // s0 -> u (2), s0 -> a (1), a -> w (4), u and w the goals, on 2 workers:
+ // the second episode removes s0 -> u, and phase 1 raises u, after which B
+ // rises from 2 to 5; w, overconsistent with rhs( w ) = 5 above the B of
+ // the start of phase 1, waits for phase 2, which the audit checks
+ for( int k = 0 ; k < 8 ; ++k ) {
+  G g( 4 , 0 );
+  const auto su = g.add_edge( 0 , 2 , 2 );
+  g.add_edge( 0 , 1 , 1 );
+  g.add_edge( 1 , 3 , 4 );
+  g.set_goal( 2 , true );
+  g.set_goal( 3 , true );
+  EventLog< G > log( g );
+  const TableDistribution< G > dist{ { unsigned( k % 2 ) ,
+                                       unsigned( k / 2 % 2 ) ,
+                                       unsigned( k / 4 ) , 1 } };
+  HDLPAOptions o;
+  o.threads = 2;
+  o.audit = true;
+  o.batch = 1;
+  o.flush_period = 1;
+  o.policy = P::repair;
+  o.freeze = k % 2 ? F::all : F::raised_parent;
+  HDLPAStar< G , TableDistribution< G > , Executor > h( g , dist , o );
+  h.set_executor( ex2 );
+  std::string why;
+  bool ok = false;
+  try {
+   const bool first = h.solve().cost == 2;
+   g.set_cost( su , infinite_cost< int >() );
+   h.take_events( log );
+   const auto x = h.solve();
+   ok = first && ( x.cost == 5 ) && ( x.stats.phases == 2 );
+   }
+  catch( const std::logic_error & e ) {
+   why = std::string( ": " ) + e.what();
+   }
+  if( ! ok ) {
+   check( false , "HD-LPA* a goal of rhs above the B of the start of "
+          "phase 1 deferred" + why + rt );
+   break;
+   }
+  if( k == 7 )
+   check( true , "HD-LPA* a goal of rhs above the B of the start of phase "
+                 "1, which a raise makes the least, deferred to phase 2, 2 "
+                 "workers" + rt );
   }
 
  // the inline start of 0, 16 and all the expansions of an episode, on

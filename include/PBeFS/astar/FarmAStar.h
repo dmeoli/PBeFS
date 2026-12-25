@@ -341,11 +341,6 @@ class FarmAStar {
   Master( const Master & ) = delete;
   Master & operator=( const Master & ) = delete;
 
-  ~Master() {
-   for( Task * t : v_free )
-    delete t;
-   }
-
   // the start: the root, and the first tasks
   template< class E >
   void start( E && emit ) {
@@ -444,8 +439,10 @@ class FarmAStar {
       continue;
       }
      if( ! t ) {
-      if( v_free.empty() )
-       t = new Task;
+      if( v_free.empty() ) {
+       v_tasks.push_back( std::make_unique< Task >() );
+       t = v_tasks.back().get();
+       }
       else {
        t = v_free.back();
        v_free.pop_back();
@@ -607,6 +604,7 @@ class FarmAStar {
    ? NodeTable< NodeT >::slots_for( f_a.f_options.expected_nodes )
    : 1024 };
   Open f_open;                                  // OPEN
+  std::vector< std::unique_ptr< Task > > v_tasks;  // all the tasks
   std::vector< Task * > v_free;                 // tasks to reuse
   std::vector< Task * > v_round;                // the round, in order
   std::vector< std::uint64_t > v_hash;          // hashes of a task back

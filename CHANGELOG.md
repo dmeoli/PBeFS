@@ -2705,7 +2705,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ParallelBidirectional and the parallel multi-objective searches left the
   other workers waiting, and HD-LPA* left them at a barrier, which now ends
   the episode; TDS and HDGBFS hash the states they receive after the poll
-  of the mailbox instead of inside its handler (section 1.6).
+  of the mailbox instead of inside its handler, and FarmAStar frees the
+  tasks still out at the workers, which it leaked (section 1.6).
 - Grid::cell_changed() and Grid::refresh() refuse a cost below the smallest
   of the map when the Grid was built, which made the heuristic overestimate
   in silence (std::invalid_argument; section 6.8).

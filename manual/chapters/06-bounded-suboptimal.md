@@ -2777,10 +2777,16 @@ in the note of the table.
 
 --8<-- "tables/bounded-suboptimal-incremental.md"
 
-The clock is the timer of the `Solution`. It covers `solve()`, i.e., for an
-incremental search, the repair (with the changes reported before it applied at
-its first barrier); it does not cover the changes made in the domain, the
-generation of the instances and the start of the process. We leave both tables
+The clock (since the next release that of the tool, in the column `seconds`)
+runs from the close of the batch of the changes of an episode, which delivers
+them to the searches attached to the domain, to the end of `solve()`, so that
+LPA$^*$, D$^*$ Lite and GAA$^*$, which apply each change when it is delivered,
+and HD-LPA$^*$ and HD-D$^*$ Lite, which apply them at the first barrier of
+their `solve()`, are timed on the same work (before, the timer of the
+`Solution` covered `solve()` alone, and so the application of the changes for
+the second ones only); for A$^*$ and HDA$^*$ it covers the search from
+scratch. It does not cover the changes made in the domain, the generation of
+the instances and the start of the process. We leave both tables
 as placeholders until the campaign is run on an idle machine. The campaign is
 that of [`tools/bench/dynamic.sh`][dynamic.sh], which
 [`dynamic_tables.py`][dynamic_tables.py] sums up; it runs

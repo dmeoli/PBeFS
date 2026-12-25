@@ -2894,6 +2894,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets of the derived variables computed before the sets they read. It
   now throws std::invalid_argument for them. The case sym-sas checks
   it; section 18.3 of the manual
+- the column seconds of the episodes of lpaworld in AStarBench timed
+  HDLPAStar and HDDStarLite from the start of their solve(), which applies
+  the changes of the episode, and LPAStar, DStarLite and GAAStar from the
+  start of theirs, after they had applied each change when the batch of
+  the episode delivered it; the tool now times every search from the close
+  of that batch to the end of its solve, and its help and section 6.10
+  of the manual say so
+
 - a negative move_cost( n ) of a B&B problem made the height of a trail
   lower than that of its parent, and the lower bound |h(a) - h(b)| on the
   move cost, by which the searches that weigh the moves skip a

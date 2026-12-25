@@ -71,5 +71,9 @@ knapsacks are the `smallcoeff` set of Pisinger, and the tables of Rubik's
 cube (5.4 GB) are rebuilt in `cache/` by the first run.
 
 Not here: the table milp (a MILP-based B&B outside this library) and the
-timings, still to be taken. The rows of cpdb and rubik first taken on the
-branch e751383, whose outputs were not kept, are recounted by `recount/`.
+timings, still to be taken: the column seconds of lpaworld now runs, for every
+search, from the close of the batch of the changes of an episode to the end of
+the solve (see the head of `tools/AStarBench.cpp`), while in `dyn.csv`, where
+it is not compared, it does not cover the changes applied by LPA*, D* Lite and
+GAA* when the batch delivers them. The rows of cpdb and rubik first taken on
+the branch e751383, whose outputs were not kept, are recounted by `recount/`.

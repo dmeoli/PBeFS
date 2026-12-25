@@ -351,7 +351,13 @@
  * incremental searches are attached to it, so that they receive the
  * changes of an episode as the typed modifications of one batch [see
  * Modifications.h]. A line for each episode, the first being 0, ends with
- * the counters of the incremental searches [see SearchStats], the
+ * the counters of the incremental searches [see SearchStats], whose
+ * seconds are timed by the tool from the close of the batch of the changes
+ * of the episode to the end of the solve, so that the searches that apply
+ * each change when the batch delivers it (lpa, dstarlite, gaa and their
+ * -same) and those that apply them in their solve() (hdlpa, hddstarlite)
+ * are timed on the same work (for astar and hda, the search from scratch,
+ * the construction of hda included), the
  * messages merged in the outboxes, the critical path (the expansions of
  * the inline start and the most of a worker after it), the cost of A* from
  * scratch and 1 if the two costs are equal (with --check 0, -1 and 1),
@@ -368,6 +374,8 @@
 /*--------------------------------------------------------------------------*/
 /*-------------------------------- INCLUDES --------------------------------*/
 /*--------------------------------------------------------------------------*/
+
+#include <optional>
 
 #include "AStarBench.h"
 
@@ -1212,7 +1220,9 @@ class Changer {
 // search S built on g and attached to it, the changes drawn by rng in a
 // batch: solve() each episode, against A* from scratch with --check 1;
 // with --robot 1 the start moves one step along the path of A* after each
-// episode (that of the search with --check 0)
+// episode (that of the search with --check 0); the column seconds is the
+// time from the close of the batch of the changes of the episode, which
+// delivers them to the searches attached, to the end of run( e )
 
 template< class Run >
 static void run_episodes( const std::string & instance , LPAWorld & g ,
@@ -1248,15 +1258,21 @@ static void run_episodes( const std::string & instance , LPAWorld & g ,
     dump << ' ' << v;
   dump << '\n';
   }
- for( int e = 0 ; e <= episodes ; ++e ) {
+ std::optional< decltype( ADS::batch( g ) ) > b;  // the changes of the next
+ for( int e = 0 ; e <= episodes ; ++e ) {         // episode, held
   Solution< std::uint32_t , int > a;
   if( check )
-   a = astar( g );
-  const auto s = run( e );
+   a = astar( g );                // on the data, changed before the close
+  Stopwatch clock;
+  if( b )
+   b->close();                    // the changes delivered, timed
+  auto s = run( e );
+  s.stats.seconds = clock.seconds();
+  b.reset();
   print_episode( instance , e , s , ! check ? -1.0 : a.solved() ?
                  double( a.cost ) : HUGE_VAL );
   const auto & path = check ? a.path : s.path;
-  auto b = ADS::batch( g );
+  b.emplace( ADS::batch( g ) );
   if( robot ) {
    if( ! s.solved() || ( path.size() < 2 ) )
     break;

@@ -2180,7 +2180,7 @@ loads of a $g$ of another worker that they make, and `phases` the phases run,
 while `restarts` is 1 if the episode restarted and `aborts` is 1 if that
 restart stopped a repair over its budget, `waits` counts the polls of a
 worker held back by the window (below), and `delta` the states whose $g$
-changed. Since the next release six more counters split the work of an
+changed. Since the next release ten more counters split the work of an
 episode: `aborted_work` gives the expansions of the repair that the budget
 stopped (0 if none), so that the episode costs these and those of its
 restart; `beyond` the expansions whose first key, when expanded, exceeds $B
@@ -2194,16 +2194,33 @@ i.e., the raises undone. LPA$^*$ makes none, since a state that it expands
 underconsistent has an exact rhs and its $g$ rises, while in phase 1 a worker
 raises the states below one whose lowering is frozen (or not yet received),
 and each such raise is followed by the expansion that lowers the state back,
-which `reexpanded` counts. Hence, when `LPAStar` repairs with the same
-options, the excess of the expansions of an episode over those of `LPAStar`
-is split, approximately, into `reexpanded` less the states that LPA$^*$
-expands twice (first underconsistent, then overconsistent, which `LPAStar`
-counts in `under`, its `reexpanded` being the underconsistent expansions),
-`aborted_work`, `beyond` and `frozen`. The split is not exact, since an
-expansion may be both beyond and a reexpansion, the expansions of a stopped
-repair are counted by `beyond` and `reexpanded` too, and a first expansion
-overconsistent of a state that LPA$^*$ does not expand falls in none of the
-terms; `beyond` and `frozen` are 0 with one worker. Finally, `heads` and
+which `reexpanded` counts. These counters may overlap (an expansion may be
+both beyond and a reexpansion, and those of a stopped repair are counted by
+`beyond` and `reexpanded` too), and four more make the split exact. Each
+expansion of an episode falls in exactly one of six classes, taken in this
+order: (i) one of a repair stopped by its budget (`aborted_work`); (ii) one
+of a first key above $B + k_m$ at the end (`excess_beyond`, the part of
+`beyond` after the restart, if any); (iii) a reexpansion, except the lowering
+after a raise kept, i.e., the second expansion of a state, overconsistent,
+whose first one was underconsistent and whose $g$ ends finite and above its
+value at the start (`excess_reexpanded`); (iv) a raise undone (`frozen`);
+(v) the first expansion of a state, overconsistent, whose $g$ ends not below
+its value at the start (`excess_lowered`); (vi) all the others, i.e., the
+raises and the lowerings kept and the lowerings after a raise kept, which are
+the expansions that LPA$^*$ makes too (`matched`). Hence `expanded` is
+exactly the sum of `matched`, `aborted_work`, `excess_beyond`,
+`excess_reexpanded`, `frozen` and `excess_lowered`, the last five being the
+excess of the episode; `frozen` and `excess_lowered` are the first
+expansions of the states that move $g$ the other way from where it ends, and
+the first expansion of such a state is never one of LPA$^*$, which expands a
+state first underconsistent only if its $g$ rises and first overconsistent
+only if it falls. With one worker and a repair within its budget the five are
+0 and `matched` equals the expansions of `LPAStar` with the same options.
+With more workers `matched` is not the count of `LPAStar` in general: which
+expansion of a state comes first, and whether its key is then above $B +
+k_m$, depends on the interleaving, so that only a run of `LPAStar` gives its
+count; the split of the expansions of `HDLPAStar` is exact whatever the
+interleaving. Finally, `heads` and
 `head_place` give the changes that matter (below) and the mean of the buckets
 of their heads, from 0 at the start to 7 at the goal (see "Repair or restart"
 below); and `inlined` the expansions of the inline start (see "The inline
@@ -2505,8 +2522,9 @@ exceed $\hat S$, since each underconsistent expansion is usually followed by an
 overconsistent one in phase 2; the counter `aborts` of the statistics counts
 the restarts of a repair stopped in either way, and the column `aborted` of
 `AStarBench --domain lpaworld` gives it per episode, followed by the columns
-`aborted_work`, `beyond`, `heads`, `head_place`, `inlined` and `frozen` (since
-the next release). The choice is a
+`aborted_work`, `beyond`, `heads`, `head_place`, `inlined`, `frozen`,
+`matched`, `excess_beyond`, `excess_reexpanded` and `excess_lowered` (the last
+five since the next release). The choice is a
 recompute policy of ADS (the concept `ADS::ReoptPolicy`): its `scratch()` reads
 the changes that matter as the events and $\hat S$ as the work of a
 computation from scratch, its `abandon()` is the budget, and its `record()` of
@@ -2547,16 +2565,19 @@ the three policies, batches of 1 and 64, and with and without the window. With
 `Freeze::all` we check that no state is expanded underconsistent twice in an
 episode, with the policy `restart` that all the episodes restart, and with one
 worker and the policy `repair` that the expansions are within 1.1 times those
-of `LPAStar`; with one worker we also check that `beyond` is 0, with one
-worker or the policy `restart` that `frozen` is 0, and in every episode that
-`aborted_work` is 0 exactly when `aborts` is. We also run 150 random directed
-graphs whose arcs and goals change, the episode of Example 6.23 (whose excess
-over `LPAStar`, which expands each of $u$, $v$ and $t$ once, must be its
-`reexpanded`, with `aborted_work`, `beyond` and `frozen` 0, whatever the
-interleaving), a grid with 8 moves reported by the events of its cells,
-`HDDStarLite` with a robot that walks, a budget too small for any repair
-($\beta = 0.01$), and a search with no change, which must expand no state;
-the inline start (below) is tested at the end of the next section.
+of `LPAStar`; with one worker we also check that `beyond` is 0, with one worker
+or the policy `restart` that `frozen` is 0, with one worker and the policy
+`repair` that every expansion is matched and that `matched` equals the
+expansions of `LPAStar`, and in every episode that `aborted_work` is 0 exactly
+when `aborts` is and that the six classes are a partition of `expanded`, as
+also on the random digraphs below. We also run 150 random directed graphs whose
+arcs and goals change, the episode of Example 6.23 (whose excess over
+`LPAStar`, which expands each of $u$, $v$ and $t$ once, must be its
+`reexpanded`, with `aborted_work`, `beyond` and `frozen` 0, and `matched` 3,
+whatever the interleaving), a grid with 8 moves reported by the events of its
+cells, `HDDStarLite` with a robot that walks, a budget too small for any repair
+($\beta = 0.01$), and a search with no change, which must expand no state; the
+inline start (below) is tested at the end of the next section.
 
 ### The ties of A$^*$
 

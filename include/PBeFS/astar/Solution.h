@@ -160,6 +160,21 @@ struct SearchStats {
                                   ///< \f$ at the end of the episode, whose
                                   ///< g at the end is not above that of
                                   ///< its start: raises undone
+ std::uint64_t matched = 0;       ///< expansions of HDLPAStar that LPA*
+                                  ///< makes too [see HDLPAStar]: with
+                                  ///< aborted_work, excess_beyond,
+                                  ///< excess_reexpanded, frozen and
+                                  ///< excess_lowered, a partition of
+                                  ///< expanded
+ std::uint64_t excess_beyond = 0;  ///< of them, those of beyond after the
+                                   ///< restart of a stopped repair, if any
+ std::uint64_t excess_reexpanded = 0;  ///< reexpansions of HDLPAStar but
+                                       ///< the lowering after a raise kept,
+                                       ///< not beyond nor aborted
+ std::uint64_t excess_lowered = 0;  ///< first expansions of HDLPAStar of a
+                                    ///< state, overconsistent and not
+                                    ///< beyond, whose g at the end is not
+                                    ///< below that of its start
  std::uint64_t heads = 0;         ///< changes that matter of an
                                   ///< incremental search, i.e., their heads
  double head_place = 0;           ///< mean place of the heads between the

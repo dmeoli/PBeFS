@@ -13,12 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   HDLPAStar that are underconsistent, of a first key at most B + k_m at
   the end of the episode, and whose state ends it with g not above that of
   its start, i.e., the raises undone that phase 1 makes below a state whose
-  lowering is frozen; LPA* makes none, so that the excess of an episode over
-  LPAStar with the same options is split, approximately, into reexpanded
-  less the states that LPA* expands twice, aborted_work, beyond and frozen.
-  No expansion changes. AStarBench --domain lpaworld prints it after the column inlined, and the
-  test hdlpa checks that it is 0 with one worker and with restarts only,
-  and the split on the count to infinity of Example 6.23
+  lowering is frozen, which LPA* never makes; and matched, excess_beyond,
+  excess_reexpanded and excess_lowered, which with aborted_work and frozen
+  split the expansions of an episode exactly, each expansion in one class
+  by a fixed order: a repair stopped, a first key above B + k_m, a
+  reexpansion other than the lowering after a raise kept, a raise undone,
+  a first overconsistent expansion whose state ends with g not below that
+  of its start, and the expansions that LPA* makes too (matched). With one
+  worker and a repair within its budget every expansion is matched and
+  matched equals the expansions of LPAStar; with more, the count of LPAStar
+  depends on the interleaving and needs its run. No expansion changes.
+  AStarBench --domain lpaworld prints the five after the column inlined
+  (campaign.py still reads the lines without them), and the test hdlpa
+  checks the partition in every episode, that frozen is 0 with one worker
+  and with restarts only, matched against LPAStar with one worker, and the
+  split on the count to infinity of Example 6.23
 
 - HDLPAOptions::inline_work: each episode of HDLPAStar starts on the
   thread that calls solve(), which applies the changes of all the workers

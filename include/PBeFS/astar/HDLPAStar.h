@@ -289,8 +289,20 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * key not above that, whose g at the end of the episode is not above the
  * one of its start, i.e., the raises undone (LPA* raises a state only if
  * its g rises, its rhs being exact when it is expanded), as phase 1 makes
- * them below a state whose lowering is frozen, heads the changes that
- * matter and head_place the mean of the buckets of their heads [see
+ * them below a state whose lowering is frozen, and matched,
+ * excess_beyond, excess_reexpanded and excess_lowered the classes of a
+ * partition of expanded with aborted_work and frozen: each expansion is,
+ * in this order, one of a repair stopped (aborted_work), of a first key
+ * above \f$ B + k_m \f$ (excess_beyond), a reexpansion other than the
+ * lowering after a raise kept (excess_reexpanded; that lowering is the
+ * second expansion, overconsistent, of a state first expanded
+ * underconsistent whose g ends finite and above that of the start), a
+ * raise undone (frozen), the first expansion of a state, overconsistent,
+ * whose g ends not below that of the start (excess_lowered), or else one
+ * that LPA* makes too (matched): a raise or a lowering kept, or the
+ * lowering after a raise kept; with one worker and a repair within its
+ * budget all but matched are 0, heads the changes that matter and
+ * head_place the mean of the buckets of their heads [see
  * IncrementalOptions], inlined the expansions of the inline start [see
  * HDLPAOptions::inline_work], which expanded_by leaves out, delta the
  * states whose g changed.
@@ -476,6 +488,10 @@ class HDLPAStar {
   for( auto & x : v_w ) {
    st.beyond += x->f_st.beyond;
    st.frozen += x->f_st.frozen;
+   st.matched += x->f_st.matched;
+   st.excess_reexpanded += x->f_st.excess_reexpanded;
+   st.excess_beyond += x->f_st.excess_beyond;
+   st.excess_lowered += x->f_st.excess_lowered;
    }
   static_cast< void >( heads() );
   for( std::size_t b = 0 ; b < c_buckets ; ++b ) {
@@ -635,9 +651,24 @@ class HDLPAStar {
   std::uint32_t rep;                              // the round of raises
   std::uint32_t raises;                           // underconsistent ones
   int gid;                                        // the index of a goal
+  std::uint8_t xn;                                // expansions, up to 255
+  bool xu;                                        // the first one raised
   bool inq;
   bool goal;
   };
+
+ /// an expansion of an episode: the state, its first key, and whether it
+ /// was the first of the state, underconsistent, the second and
+ /// overconsistent after a first underconsistent one
+ struct XRec {
+  LNode * n;
+  Cost k1;
+  std::uint8_t f;
+  };
+
+ static constexpr std::uint8_t c_first = 1;       // XRec::f: the first,
+ static constexpr std::uint8_t c_under = 2;       // underconsistent, the
+ static constexpr std::uint8_t c_lower = 4;       // lowering after a raise
 
  /// a change, of an edge ( u , v ) or of the goal u
  struct Event {
@@ -732,16 +763,18 @@ class HDLPAStar {
    f_st = SearchStats();
    v_ev.clear();
    v_xk.clear();
-   v_xu.clear();
+   f_x0 = 0;
    f_up = f_down = f_rexp = f_inl = 0;
    f_raises = 0;
    std::fill( std::begin( f_hist ) , std::end( f_hist ) , 0 );
    }
 
   // the states whose g changed in the episode, the expansions of a first
-  // key above \f$ B + k_m \f$ with the B of its end, and the first
-  // expansions of a state, underconsistent and of a first key not above
-  // it, whose g at the end is not above that of the start (frozen)
+  // key above \f$ B + k_m \f$ with the B of its end, and each expansion
+  // in one class [see HDLPAStar]: before a restart (aborted_work), of a
+  // first key above \f$ B + k_m \f$, a reexpansion other than the
+  // lowering after a raise kept, the first of a raise undone (frozen), the
+  // first of a lowering undone, or one of LPA* (matched)
   void end_episode( void ) {
    for( LNode * n : v_touched )
     if( n->g.load( std::memory_order_relaxed ) != n->g0 )
@@ -749,13 +782,33 @@ class HDLPAStar {
    v_touched.clear();
    const Cost top = add_cost( f_a.f_B.load( std::memory_order_relaxed ) ,
                               f_a.f_km );
-   for( const Cost k1 : v_xk )
-    if( k1 > top )
+   for( const XRec & r : v_xk )
+    if( r.k1 > top )
      ++f_st.beyond;
-   for( const auto & [ n , k1 ] : v_xu )
-    if( ( k1 <= top ) &&
-        ( n->g.load( std::memory_order_relaxed ) <= n->g0 ) )
-     ++f_st.frozen;
+   for( std::size_t i = f_x0 ; i < v_xk.size() ; ++i ) {
+    const XRec & r = v_xk[ i ];
+    const Cost g = r.n->g.load( std::memory_order_relaxed );
+    const Cost g0 = r.n->g0;
+    if( r.k1 > top )
+     ++f_st.excess_beyond;
+    else if( r.f & c_first ) {
+     if( r.f & c_under ) {
+      if( g > g0 )
+       ++f_st.matched;
+      else
+       ++f_st.frozen;
+      }
+     else if( g < g0 )
+      ++f_st.matched;
+     else
+      ++f_st.excess_lowered;
+     }
+    else if( ( r.f & c_lower ) && ( g > g0 ) &&
+             ( g < infinite_cost< Cost >() ) )
+     ++f_st.matched;
+    else
+     ++f_st.excess_reexpanded;
+    }
    }
 
   // the episode, in the stages that the barriers choose; an exception of
@@ -911,7 +964,7 @@ class HDLPAStar {
    f_gu.reset( f_gu.ids() );
    v_frozen.clear();
    v_touched.clear();
-   v_xu.clear();
+   f_x0 = v_xk.size();                         // their expansions aborted
    if( f_id == f_a.f_t_owner ) {
     f_mu.reset( f_mu.ids() );
     f_mid.clear();
@@ -950,6 +1003,8 @@ class HDLPAStar {
    n->raised.store( 0 , std::memory_order_relaxed );
    n->tm = infinite_cost< Cost >();
    n->xep = n->gep = n->rep = n->raises = 0;
+   n->xn = 0;
+   n->xu = false;
    n->inq = false;
    n->goal = bool( f_a.f_domain.is_goal( s ) );
    if( n->goal && ( n->gid < 0 ) ) {
@@ -1321,16 +1376,27 @@ class HDLPAStar {
   // EXPAND [see lines 7 to 13]
   void expand( LNode * u ) {
    ++f_st.expanded;
-   const Cost k1 = key( u ).k1;
-   v_xk.push_back( k1 );
+   const Cost g = u->g.load( std::memory_order_relaxed );
    const bool first = u->xep != f_a.f_episode;
-   if( ! first )
+   const bool under = ! ( g > u->rhs );
+   std::uint8_t f = 0;
+   if( first ) {
+    u->xn = 1;
+    u->xu = under;
+    f = c_first | ( under ? c_under : 0 );
+    }
+   else {
     ++f_st.reexpanded;
+    if( u->xn < 255 )
+     ++u->xn;
+    if( ( u->xn == 2 ) && u->xu && ! under )
+     f = c_lower;
+    }
+   v_xk.push_back( XRec{ u , key( u ).k1 , f } );
    u->xep = f_a.f_episode;
    const unsigned p = f_a.f_p;
    const auto owner = successor_owners< D >( f_dist , u->state , u->key ,
                                              p );
-   const Cost g = u->g.load( std::memory_order_relaxed );
    observe( [ & ]( Observer & o ) {         // with the g that it takes
     const Cost gu = g > u->rhs ? u->rhs : infinite_cost< Cost >();
     const Cost hu = heur( u );
@@ -1355,8 +1421,6 @@ class HDLPAStar {
     }
    else {                                         // underconsistent
     ++f_st.under;
-    if( first )
-     v_xu.emplace_back( u , k1 );
     if( u->rep != f_a.f_round ) {
      u->rep = f_a.f_round;
      u->raises = 0;
@@ -1483,9 +1547,8 @@ class HDLPAStar {
   std::vector< LNode * > v_free;                // not in the table
   std::vector< Event > v_ev;                    // the changes it applies
   std::vector< Msg > v_in;                      // the last inbox
-  std::vector< Cost > v_xk;                     // first keys expanded
-  std::vector< std::pair< LNode * , Cost > > v_xu;  // first expansions
-                                                // underconsistent, by key
+  std::vector< XRec > v_xk;                     // the expansions
+  std::size_t f_x0 = 0;                         // those before a restart
   std::vector< std::pair< LNode * , Cost > > v_tpend;  // for t*, at the
                                                 // barrier
   ADS::IndexedDaryHeap< Cost > f_mu;            // on the owner of t*: the

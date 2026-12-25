@@ -1441,6 +1441,15 @@ static void check_unbatched_hd( Executor & ex , const std::string & rt )
         "batch against A*, p 3" + rt );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// whether the classes of the expansions of an episode of HD-LPA* are a
+// partition of them
+
+static bool hdlpa_partition( const SearchStats & a )
+{
+ return( a.matched + a.aborted_work + a.excess_beyond + a.excess_reexpanded +
+         a.frozen + a.excess_lowered == a.expanded );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // HD-LPA* on gridworlds whose costs change and on random digraphs whose
 // arcs and goals change, every episode against A* from scratch with the
 // invariants audited at each barrier, with 1 to 8 workers, both rules of
@@ -1473,6 +1482,7 @@ void test_hdlpa( const std::string & )
     int bad = 0;
     std::uint32_t raises = 0;
     std::uint64_t hx = 0 , lx = 0 , restarts = 0 , beyond = 0 , frozen = 0;
+    std::uint64_t excess = 0 , unmatched = 0;
     for( int world = 0 ; world < 6 ; ++world ) {
      std::mt19937_64 rng( 300 + std::uint64_t( world ) );
      auto g = G::gridworld( world < 3 ? 21 : 31 , world % 2 ? 0.2 : 0 ,
@@ -1506,9 +1516,13 @@ void test_hdlpa( const std::string & )
       bad += ( ( x.stats.aborts == 0 ) != ( x.stats.aborted_work == 0 ) ) ||
              ( x.stats.aborted_work > x.stats.expanded ) ||
              ( x.stats.frozen > x.stats.under ) ||
-             ( ( e == 0 ) && ( x.stats.frozen > 0 ) );
+             ( ( e == 0 ) && ( x.stats.frozen > 0 ) ) ||
+             ! hdlpa_partition( x.stats ) ||
+             ( x.stats.excess_beyond > x.stats.beyond );
       beyond += x.stats.beyond;
       frozen += x.stats.frozen;
+      excess += x.stats.expanded - x.stats.matched;
+      unmatched += x.stats.matched != y.stats.expanded;
       raises = std::max( raises , h.max_raises() );
       if( e > 0 ) {
        hx += x.stats.expanded;
@@ -1535,6 +1549,11 @@ void test_hdlpa( const std::string & )
     if( ( p == 1 ) || ( pol == P::restart ) )
      check( frozen == 0 , "HD-LPA* no raise undone (frozen) with one "
             "worker or with restarts only" + t );
+    if( ( p == 1 ) && ( pol == P::repair ) )
+     check( ( excess == 0 ) && ( unmatched == 0 ) , "HD-LPA* one worker: "
+            "every expansion matched, as many as those of LPA*, excess " +
+            std::to_string( excess ) + " in " + std::to_string( unmatched ) +
+            " episodes" + t );
     }
   }
 
@@ -1558,14 +1577,17 @@ void test_hdlpa( const std::string & )
    HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
    h.set_executor( ex );
    EventLog< G > log( g );
-   bad += ! same_as_astar( g , h.solve() );
+   const auto x0 = h.solve();
+   bad += ! same_as_astar( g , x0 ) || ! hdlpa_partition( x0.stats );
    for( int e = 0 ; e < 8 ; ++e ) {
     digraph_change( g , cands , true , r );
     h.take_events( log );
-    bad += ! same_as_astar( g , h.solve() );
+    const auto x = h.solve();
+    bad += ! same_as_astar( g , x ) || ! hdlpa_partition( x.stats );
     }
    }
-  check( bad == 0 , "HD-LPA* 150 random digraphs, 9 episodes, p " +
+  check( bad == 0 , "HD-LPA* 150 random digraphs, 9 episodes, the classes "
+                    "of the expansions a partition, p " +
                     std::to_string( p ) + rt );
   }
 
@@ -1604,7 +1626,10 @@ void test_hdlpa( const std::string & )
   const bool split = ( y.stats.expanded == 3 ) && ( a.aborted_work == 0 ) &&
                      ( a.beyond == 0 ) && ( a.frozen == 0 ) &&
                      ( a.expanded == y.stats.expanded + a.reexpanded +
-                                     a.aborted_work + a.beyond + a.frozen );
+                                     a.aborted_work + a.beyond + a.frozen ) &&
+                     hdlpa_partition( a ) && ( a.matched == 3 ) &&
+                     ( a.excess_reexpanded == a.reexpanded ) &&
+                     ( a.excess_lowered == 0 );
   if( ! first || x.solved() || y.solved() || ! split ) {
    check( false , "HD-LPA* the count to infinity of the design, "
           "expanded " + std::to_string( a.expanded ) + " reexpanded " +

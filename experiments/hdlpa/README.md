@@ -126,9 +126,9 @@ Other builds:
   `pop_near` minus that of `pop`.
 - the simulator of section algorithm: `hdlpa-sim/sim.cpp`, which simulates
   the workers of HD-LPA* on one thread and does not use the library
-  (`g++ -O2 -std=c++20`, g++ 15.2); `runs.sh` holds the runs and seeds, whose
-  outputs are `runs1.txt` (22 of 5000 random graphs and 1 of 2000 grids
-  without termination with one phase, 822, 69, 347 and 0 of 3000 failures
+  (`g++ -O2 -std=c++20`, g++ 13.3); `runs.sh` holds the runs and seeds, whose
+  outputs are `runs1.txt` (20 of 5000 random graphs and 1 of 2000 grids
+  without termination with one phase, 795, 35, 347 and 0 of 3000 failures
   with the four negative controls, none with the two phases) and `runs2.txt`
   (the counts on the grids).
 

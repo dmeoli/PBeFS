@@ -1,4 +1,4 @@
-== correctness, variant 2 (eager local), random order of expansions (pmin 0)
+== correctness, variant 2 (eager local), random order of expansions
 mode random variant 2 trials 5000: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 70691 under 19326 relax 140667 inval 39236 wake 9836 batches 96600 rescans 39727 remote reads 574513 steps 1136553
   most under-expansions of one state in phase 1: 1
@@ -6,35 +6,35 @@ mode grid variant 2 trials 2000: 0 checker failures, 0 without termination (cap 
   over 156660 under 20961 relax 532763 inval 70641 wake 3310 batches 223703 rescans 52074 remote reads 690282 steps 1665403
   most under-expansions of one state in phase 1: 1
 mode random variant 2 trials 3000: 0 checker failures, 0 without termination (cap 2000000 steps)
-  over 44042 under 12102 relax 86986 inval 24455 wake 4240 batches 48368 rescans 24874 remote reads 266902 steps 637236
+  over 43148 under 11950 relax 85159 inval 24122 wake 4199 batches 47828 rescans 24535 remote reads 264655 steps 630139
   most under-expansions of one state in phase 1: 1
 mode random variant 2 trials 3000: 0 checker failures, 0 without termination (cap 2000000 steps)
-  over 42698 under 11917 relax 84782 inval 24373 wake 4173 batches 50790 rescans 24395 remote reads 279086 steps 711799
+  over 42433 under 11854 relax 84293 inval 24299 wake 4188 batches 50815 rescans 24257 remote reads 277930 steps 708428
   most under-expansions of one state in phase 1: 1
 == variant 1
-mode random variant 1 trials 5000: 0 checker failures, 22 without termination (cap 300000 steps)
-  over 704879 under 620335 relax 1295984 inval 1172101 wake 47067 batches 1071343 rescans 1341016 remote reads 5265438 steps 5187000
-  first: trial 233: no termination in episode (largest finite g 3318)
+mode random variant 1 trials 5000: 0 checker failures, 20 without termination (cap 300000 steps)
+  over 582094 under 496389 relax 1098467 inval 952745 wake 25183 batches 708179 rescans 1086082 remote reads 3515386 steps 3282268
+  first: trial 233: no termination in episode (largest finite g 5420)
 mode grid variant 1 trials 2000: 0 checker failures, 1 without termination (cap 300000 steps)
-  over 166637 under 34692 relax 565488 inval 116920 wake 4905 batches 229573 rescans 81806 remote reads 722994 steps 1530554
-  first: trial 605: no termination in episode (largest finite g 654)
+  over 156838 under 35920 relax 532042 inval 121021 wake 3212 batches 166757 rescans 88759 remote reads 540746 steps 1355806
+  first: trial 605: no termination in episode (largest finite g 913)
 == negative controls on variant 2
 -- --send-before-write
-mode random variant 2 trials 3000: 822 checker failures, 0 without termination (cap 2000000 steps)
-  over 40014 under 7901 relax 79476 inval 16284 wake 2934 batches 49021 rescans 16276 remote reads 206681 steps 490644
+mode random variant 2 trials 3000: 795 checker failures, 0 without termination (cap 2000000 steps)
+  over 38986 under 7836 relax 77444 inval 16077 wake 2933 batches 47938 rescans 16096 remote reads 205672 steps 484721
   most under-expansions of one state in phase 1: 1
-  first: trial 0: end of phase 1: rhs not exact at 18
+  first: trial 0: end of phase 1: rhs not exact at 2
 -- --nonfifo
-mode random variant 2 trials 3000: 69 checker failures, 0 without termination (cap 2000000 steps)
-  over 42939 under 11440 relax 84925 inval 23229 wake 3991 batches 47148 rescans 23631 remote reads 259829 steps 610604
+mode random variant 2 trials 3000: 35 checker failures, 0 without termination (cap 2000000 steps)
+  over 42526 under 11494 relax 84196 inval 23346 wake 4010 batches 47182 rescans 23780 remote reads 260788 steps 612075
   most under-expansions of one state in phase 1: 1
-  first: trial 22: end of phase 1: rhs not exact at 22
+  first: trial 16: end of phase 1: rhs not exact at 8
 -- --nowake
 mode random variant 2 trials 3000: 347 checker failures, 0 without termination (cap 2000000 steps)
-  over 48100 under 16685 relax 95726 inval 34794 wake 0 batches 49348 rescans 36407 remote reads 280458 steps 674454
+  over 45019 under 14103 relax 88441 inval 27955 wake 0 batches 47750 rescans 29892 remote reads 274190 steps 637711
   most under-expansions of one state in phase 1: 1
   first: trial 1: end of phase 1: inconsistent state below the target key: 3
 -- --badcoalesce
 mode random variant 2 trials 3000: 0 checker failures, 0 without termination (cap 2000000 steps)
-  over 43022 under 11761 relax 85212 inval 23902 wake 4094 batches 47714 rescans 24340 remote reads 263838 steps 619307
+  over 42486 under 11592 relax 84085 inval 23559 wake 4059 batches 47254 rescans 24007 remote reads 262164 steps 614524
   most under-expansions of one state in phase 1: 1

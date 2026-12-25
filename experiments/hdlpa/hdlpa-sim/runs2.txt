@@ -1,15 +1,18 @@
+== counts, grids, seed 21, 500 trials of 11 episodes, least-key order
 p=1
 mode grid variant 1 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 23512 under 7842 relax 79410 inval 26684 wake 0 batches 0 rescans 20953 remote reads 0 steps 128100
 p=1
 mode grid variant 2 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 24335 under 7910 relax 81813 inval 26879 wake 0 batches 0 rescans 22414 remote reads 0 steps 141114
+  most under-expansions of one state in phase 1: 1
 p=2
 mode grid variant 1 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 37500 under 11068 relax 126012 inval 36882 wake 693 batches 25681 rescans 26729 remote reads 105570 steps 413344
 p=2
 mode grid variant 2 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 36362 under 8631 relax 122697 inval 29135 wake 468 batches 24975 rescans 21990 remote reads 105074 steps 399690
+  most under-expansions of one state in phase 1: 1
 p=4
 mode grid variant 1 trials 500: 0 checker failures, 1 without termination (cap 2000000 steps)
   over 133563 under 94011 relax 421733 inval 296396 wake 19680 batches 264938 rescans 222956 remote reads 1075923 steps 497317
@@ -17,9 +20,11 @@ mode grid variant 1 trials 500: 0 checker failures, 1 without termination (cap 2
 p=4
 mode grid variant 2 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 41766 under 8701 relax 141427 inval 29357 wake 1410 batches 70921 rescans 21653 remote reads 245999 steps 550138
+  most under-expansions of one state in phase 1: 1
 p=8
 mode grid variant 1 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 60743 under 26169 relax 199502 inval 84155 wake 12810 batches 177081 rescans 62134 remote reads 592218 steps 1079281
 p=8
 mode grid variant 2 trials 500: 0 checker failures, 0 without termination (cap 2000000 steps)
   over 43032 under 8713 relax 145685 inval 29391 wake 3290 batches 116240 rescans 21434 remote reads 408066 steps 690064
+  most under-expansions of one state in phase 1: 1

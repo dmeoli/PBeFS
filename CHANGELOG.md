@@ -2024,6 +2024,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- ADS is pinned at 2da6aea0 (PBEFS_ADS_COMMIT), which requires Google
+  Highway: CMake takes the Highway installed, or else the release that ADS
+  downloads and installs beside it (its headers taken as those of the
+  system, as those of an installed one are), and PBEFS_WITH_HIGHWAY (ON)
+  builds a downloaded ADS on it, OFF leaving it out with the scalar code of
+  ADS. The vector kernels of ADS are compiled for the instructions that the
+  flags of the compiler give (-march=native for those of the machine at
+  hand), or for every set with ADS_SIMD_DISPATCH, which makefile-c passes on
+  as ADS_SIMD_DISPATCH=1; extlib/ads-backends.cpp checks the operations on
+  vectors and the dispatch that ADS uses. Every job of the CI that builds
+  installs Highway from apt, Homebrew or MSYS2 (with MSVC, ADS downloads
+  it); since GCC rejects the static functions of Highway in a module,
+  PBEFS_BUILD_MODULE is turned off with a warning with GCC on an ADS with
+  Highway, and the module by g++ 15 of the CI is built without it. The
+  README and section A.1 of the manual say so
 - the loop of BestFirstEngine::run() inlines every call of its step only
   for a Domain or a BranchAndBound problem that declares static constexpr
   bool flatten_search = true (flattens_search_v of SearchModel.h, flatten

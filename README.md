@@ -156,9 +156,10 @@ they are measured on an idle machine.
 
 ## Getting started
 
-The library needs a C++20 compiler, CMake 3.21 (or GNU make) and ADS, which
-CMake downloads if it does not find it; OpenMP, MPI and FastFlow are used if
-they are found. From the sources,
+The library needs a C++20 compiler, CMake 3.21 (or GNU make) and ADS, with
+the Google Highway that ADS requires, both of which CMake downloads if it does
+not find them installed (Highway, e.g., as `libhwy-dev` of apt or `highway` of
+Homebrew); OpenMP, MPI and FastFlow are used if they are found. From the sources,
 
 ```sh
 git clone https://github.com/dmeoli/PBeFS.git
@@ -167,7 +168,11 @@ cmake --build build -j
 ctest --test-dir build
 ```
 
-and a CMake project can take the library at configure time with
+(with `-DCMAKE_CXX_FLAGS=-march=native` for the vector instructions of the
+machine at hand, see [appendix
+A](https://dmeoli.github.io/PBeFS/manual/chapters/X-installation.html#sec-a-1)
+of the manual), and a CMake project can take the library at configure time
+with
 
 ```cmake
 include(FetchContent)

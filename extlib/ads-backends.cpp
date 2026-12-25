@@ -4,9 +4,10 @@
 /** @file
  * The programs by which makefile-c tells whether a backend of ADS is
  * there: compiled with PBEFS_TRY_HIGHWAY, PBEFS_TRY_HWLOC or
- * PBEFS_TRY_BOOST, each compiles and links only if Highway (its prefetch
- * and its sort, in libhwy and libhwy_contrib), hwloc 2 or the headers of
- * Boost 1.83 or later are found.
+ * PBEFS_TRY_BOOST, each compiles and links only if Highway (its prefetch,
+ * the operations on vectors and the dispatch of the kernels of ADS, and its
+ * sort, in libhwy and libhwy_contrib), hwloc 2 or the headers of Boost 1.83
+ * or later are found.
  *
  * \author Donato Meoli \n
  *         Dipartimento di Informatica \n
@@ -20,16 +21,26 @@
 
 #include <cstdint>
 
+#include <hwy/highway.h>
+
 #include <hwy/cache_control.h>
 
 #include <hwy/contrib/sort/vqsort.h>
 
+namespace hn = hwy::HWY_NAMESPACE;
+
 int main( void )
 {
+ const hn::CappedTag< std::uint8_t , 16 > d;
+ std::uint8_t c[ 16 ] = { 3 };
+ std::uint8_t b[ 8 ] = {};
+ hwy::Prefetch( c );
+ hn::StoreMaskBits( d , hn::Eq( hn::LoadU( d , c ) , hn::Set( d , 3 ) ) ,
+                    b );
  std::int64_t k[ 2 ] = { 2 , 1 };
- hwy::Prefetch( k );
  hwy::VQSort( k , 2 , hwy::SortAscending() );
- return( int( k[ 0 ] ) - 1 );
+ return( int( k[ 0 ] ) - 1 + ( b[ 0 ] & 0 ) +
+         int( hwy::SupportedTargets() == 0 ) );
  }
 
 #elif defined( PBEFS_TRY_HWLOC )

@@ -66,7 +66,7 @@ jobs:
         if: ${{ !inputs.only || inputs.only == env.JOB }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y time
+          sudo apt-get install -y time libhwy-dev
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
                 -DPBEFS_WITH_MPI=OFF -DPBEFS_WITH_FASTFLOW=OFF
           cmake --build build -j 4 --target PDBBench

@@ -14,12 +14,16 @@ in place of the corresponding sections of the README of the repository).
 The library needs a C++20 compiler, CMake 3.21 or GNU make, and ADS, whose
 headers CMake finds by `find_package(ADS)` (with `ADS_ROOT` as a hint) or else
 downloads at the commit `PBEFS_ADS_COMMIT`, and which the makefiles take from
-`ADSSDR`. OpenMP, MPI and FastFlow are optional, and each of them is used if it
-is found. FastFlow is header-only: CMake looks for it in `FASTFLOW_ROOT`
-(`/opt/fastflow` by default) and on the include path, and if it is not there it
-downloads the commit `PBEFS_FASTFLOW_COMMIT` (unless `PBEFS_FETCH_FASTFLOW` is
-`OFF`), while the makefiles take its headers from `FF_ROOT` (`/opt/fastflow` by
-default on Linux and macOS, none on Windows). With CMake one has
+`ADSSDR`. ADS in turn requires Google Highway, for its prefetch and its vector
+kernels: CMake takes the Highway installed (e.g., `libhwy-dev` of apt,
+`highway` of Homebrew and of MSYS2) or else downloads the release that ADS
+names and installs it beside the library. OpenMP, MPI and FastFlow are
+optional, and each of them is used if it is found. FastFlow is header-only:
+CMake looks for it in `FASTFLOW_ROOT` (`/opt/fastflow` by default) and on the
+include path, and if it is not there it downloads the commit
+`PBEFS_FASTFLOW_COMMIT` (unless `PBEFS_FETCH_FASTFLOW` is `OFF`), while the
+makefiles take its headers from `FF_ROOT` (`/opt/fastflow` by default on Linux
+and macOS, none on Windows). With CMake one has
 
 ```sh
 git clone https://github.com/dmeoli/PBeFS.git
@@ -41,10 +45,21 @@ where the following options apply.
   set from `PBeFSSTRUCT` (e.g., `make PBeFSSTRUCT=boost`, and empty or `ads`
   for the default set), after a `make clean` whenever it changes, since make
   does not rebuild the objects when only the set changes.
-* `PBEFS_WITH_HIGHWAY` (`ON`) lets an ADS downloaded by CMake prefetch through
-  Google Highway if it is found, without which a prefetch does nothing; the
-  makefiles take Highway, hwloc and Boost wherever a program of
-  [`extlib/ads-backends.cpp`][ads-backends.cpp] builds.
+* `PBEFS_WITH_HIGHWAY` (`ON`) builds an ADS downloaded by CMake on Highway,
+  found or downloaded as said above; `OFF` leaves it out, for a compiler or a
+  system that cannot have it, at the cost of the scalar code of ADS and of a
+  prefetch that does nothing. The makefiles take Highway, hwloc and Boost
+  wherever a program of [`extlib/ads-backends.cpp`][ads-backends.cpp] builds.
+* The vector kernels of ADS are compiled for the instructions that the flags
+  of the compiler give, and hence a build for the machine at hand, with
+  vectors as wide as it has, takes `-march=native` (or a target such as
+  `-march=x86-64-v3`) in `CMAKE_CXX_FLAGS`, or in `SW` with the makefiles;
+  without it, g++ and clang++ compile for the baseline of the architecture
+  (SSE2 on x86-64). `ADS_SIMD_DISPATCH` (`OFF`; `ADS_SIMD_DISPATCH=1` with
+  the makefiles) compiles them instead for every set of instructions that
+  Highway knows and chooses one when the program runs, for one binary shipped
+  to many machines, at about twice the time and the memory of the compiler
+  for each translation unit.
 * `PBEFS_WITH_SYLVAN` (`ON`) builds the library `PBeFS::Symbolic` of the
   symbolic searches ([Chapter 18](18-symbolic.md#ch-18)) if Sylvan is found by
   `find_package(sylvan)` or, unless `PBEFS_FETCH_SYLVAN` is `OFF`, downloaded
@@ -76,9 +91,12 @@ where the following options apply.
   are exported only if the module is built with MPI and with Sylvan. The
   module needs CMake 3.28, the Ninja generator or a Visual Studio one, and
   Clang 16 with `clang-scan-deps` or GCC 15, without which the option is
-  turned off with a warning; its interface, [`src/PBeFS.cppm`][PBeFS.cppm], is
-  written by [`cmake/pbefs_module_exports.py`][pbefs_module_exports.py] from
-  the AST of the headers.
+  turned off with a warning (as it is with GCC on an ADS built on Highway,
+  whose static functions GCC rejects in a module, and hence with GCC the
+  module takes `-DPBEFS_WITH_HIGHWAY=OFF`); its interface,
+  [`src/PBeFS.cppm`][PBeFS.cppm], is written by
+  [`cmake/pbefs_module_exports.py`][pbefs_module_exports.py] from the AST of
+  the headers.
 
 The presets of [`CMakePresets.json`][CMakePresets.json] give the options of the
 compiler for the tests and the tools: `--preset gnu` gives the warnings of g++

@@ -126,8 +126,7 @@ option(PBEFS_FETCH_SYLVAN "Download Sylvan if it is not installed" ON)
 option(PBEFS_WITH_BLISS
        "Find the symmetries of the planning tasks with bliss" ON)
 option(PBEFS_WITH_HIGHWAY
-       "Prefetch through Google Highway if it is found, in a downloaded ADS"
-       ON)
+       "Build a downloaded ADS on Google Highway, found or downloaded" ON)
 
 set(FASTFLOW_ROOT /opt/fastflow CACHE PATH
     "Directory holding the ff/ headers of FastFlow")
@@ -154,7 +153,7 @@ set(PBEFS_STRUCTURES ads CACHE STRING
     "The data structures of A*: ads, std or boost")
 set_property(CACHE PBEFS_STRUCTURES PROPERTY STRINGS ads std boost)
 set(ADS_ROOT /opt/ADS CACHE PATH "Prefix where ADS is installed")
-pbefs_pin(PBEFS_ADS_COMMIT 832fea8bd57fd4559adc950a867afbe8b1e371b2
+pbefs_pin(PBEFS_ADS_COMMIT 2da6aea053ca29a12fc9e6b8edb3f6e679515332
           "The commit of ADS to download")
 
 # the commit of Sylvan downloaded when it is not installed (the release
@@ -184,9 +183,11 @@ endif ()
 # ADS is installed (ADS_ROOT is a hint), or else the sources of the commit
 # PBEFS_ADS_COMMIT are added as a subproject, with the backends and the
 # interoperations that PBeFS does not use off, since PBeFS asks for OpenMP,
-# FastFlow and MPI by itself, Highway, which gives ADS::prefetch, as
-# PBEFS_WITH_HIGHWAY says (without it a prefetch does nothing), and Boost
-# (header-only here, i.e., Boost::headers) and hwloc where they are found.
+# FastFlow and MPI by itself, Boost (header-only here, i.e., Boost::headers)
+# and hwloc where they are found, and Highway, which ADS requires for its
+# prefetch and its vector kernels: the one installed, or else the release
+# that ADS downloads and installs beside it; PBEFS_WITH_HIGHWAY OFF leaves
+# it out, with the scalar code of ADS and a prefetch that does nothing.
 # With any ADS, CLOSED is the PointerTable of ADS, which the searches
 # prefetch, and not the boost::unordered_flat_set of an ADS with Boost
 # [see the README, "The data structures"].
@@ -203,7 +204,7 @@ if (NOT ADS_FOUND)
     set(ADS_WITH_HWLOC AUTO CACHE STRING "The backend HWLOC of ADS")
     set(highway OFF)
     if (PBEFS_WITH_HIGHWAY)
-        set(highway AUTO)
+        set(highway ON)
     endif ()
     set(ADS_WITH_HIGHWAY ${highway} CACHE STRING
         "The backend HIGHWAY of ADS, from PBEFS_WITH_HIGHWAY" FORCE)
@@ -213,6 +214,16 @@ if (NOT ADS_FOUND)
             GIT_REPOSITORY https://github.com/dmeoli/ADS.git
             GIT_TAG ${PBEFS_ADS_COMMIT})
     FetchContent_MakeAvailable(ADS)
+    # the headers of a Highway downloaded by ADS taken as those of the
+    # system, as those of an installed one are, so that the warnings of the
+    # tests and of the tools are not about them
+    if (TARGET hwy)
+        get_target_property(inc hwy INTERFACE_INCLUDE_DIRECTORIES)
+        if (inc)
+            set_property(TARGET hwy APPEND PROPERTY
+                         INTERFACE_SYSTEM_INCLUDE_DIRECTORIES ${inc})
+        endif ()
+    endif ()
 endif ()
 if (NOT TARGET ADS::ADS)
     message(FATAL_ERROR "PBeFS needs ADS: install it or set ADS_ROOT")

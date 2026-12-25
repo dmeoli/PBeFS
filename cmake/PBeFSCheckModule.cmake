@@ -6,7 +6,11 @@
 #    why, so that the build goes on with the headers alone, as when the       #
 #    option is OFF. The module needs CMake 3.28 or later, the Ninja           #
 #    generator (Ninja 1.11 or later) or a Visual Studio one, and Clang 16 or  #
-#    later with clang-scan-deps or GCC 15 or later.                           #
+#    later with clang-scan-deps or GCC 15 or later; GCC also stops on the     #
+#    functions of Google Highway, which are static and so exposed by the      #
+#    module as entities local to a unit, and hence with GCC the module is     #
+#    built only on an ADS without Highway (PBEFS_WITH_HIGHWAY=OFF for a       #
+#    downloaded ADS).                                                         #
 #                                                                             #
 #        include(PBeFSCheckModule)                                            #
 #        pbefs_check_module()                                                 #
@@ -46,6 +50,13 @@ function(pbefs_check_module)
         elseif (id STREQUAL "Clang" AND NOT CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS)
             set(why "clang-scan-deps, which scans the dependencies of the "
                     "modules for Clang, is not found")
+        elseif (id STREQUAL "GNU" AND TARGET ADS::ADS)
+            get_target_property(defs ADS::ADS INTERFACE_COMPILE_DEFINITIONS)
+            if ("ADS_WITH_HIGHWAY" IN_LIST defs)
+                set(why "GCC rejects in the module the functions of Highway, "
+                        "which are static (build it on an ADS without "
+                        "Highway, e.g., with PBEFS_WITH_HIGHWAY=OFF)")
+            endif ()
         endif ()
     endif ()
 

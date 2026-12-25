@@ -170,7 +170,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pacman -Syu --noconfirm git cmake namcap pacman-contrib
+          # Highway, which the package of ADS depends on
+          pacman -Syu --noconfirm git cmake highway namcap pacman-contrib
           useradd -m builder
           # the package of ADS at the commit of the pin, installed first
           c=$(sed -n 's/^pbefs_pin(PBEFS_ADS_COMMIT \([0-9a-f]*\)$/\1/p' \
@@ -219,8 +220,9 @@ jobs:
       - name: libpbefs-dev by deb.sh, installed and used
         run: |
           sudo apt-get update
+          # with Highway, which libads-dev depends on
           sudo apt-get install -y build-essential debhelper dpkg-dev \
-               cmake pkgconf
+               cmake pkgconf libhwy-dev
           # libads-dev at the commit of the pin, installed first
           c=$(sed -n 's/^pbefs_pin(PBEFS_ADS_COMMIT \([0-9a-f]*\)$/\1/p' \
               CMakeLists.txt)
@@ -255,6 +257,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: a project using the wrap, on the tarball of this commit
         run: |
+          # WrapDB has no Highway: the wrap of ADS takes that of the system
+          sudo apt-get update
+          sudo apt-get install -y libhwy-dev
           pip install meson ninja
           v=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
           use="$RUNNER_TEMP/use"

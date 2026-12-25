@@ -24,6 +24,8 @@
 #           $(PBeFSSTRUCT) = the data structures of A*: std or boost, none    #
 #                            (or ads) for those of ADS                        #
 #           $(SYLVAN_ROOT) = the prefix where Sylvan is installed, if any     #
+#           $(ADS_SIMD_DISPATCH) = 1 for the kernels of ADS on Highway for    #
+#                            every set of instructions, chosen at run time    #
 #           $(PBeFSPLATFORM) = linux (default), macos or win, the file of     #
 #                            the default places of the libraries              #
 #                                                                             #
@@ -78,11 +80,13 @@ endif
 # the backends of ADS that the searches gain from, each taken if the program
 # of extlib/ads-backends.cpp for it compiles and links [see the README, "The
 # data structures"]: Highway in $(HWY_ROOT), for the prefetch of CLOSED and
-# the vectors of FlatHashTable, hwloc in $(HWLOC_ROOT), for the placement
-# of the workers by PBEFS_PIN, and the headers of Boost 1.83 or later in
-# $(BOOST_ROOT), for the boost::unordered_flat_map of the FlatHashTable of
-# the searches with external memory (CLOSED stays the PointerTable of ADS
-# [see makefile])
+# the vector kernels of ADS, compiled for the instructions of $(SW) unless
+# ADS_SIMD_DISPATCH=1 compiles them for all and chooses when the program
+# runs [see the manual, appendix A], hwloc in $(HWLOC_ROOT), for the
+# placement of the workers by PBEFS_PIN, and the headers of Boost 1.83 or
+# later in $(BOOST_ROOT), for the boost::unordered_flat_map of the
+# FlatHashTable of the searches with external memory (CLOSED stays the
+# PointerTable of ADS [see makefile])
 PBeFSTRY = $(PBeFSSDR)/obj/ads-try
 PBeFStry = $(shell $(CC) -std=c++20 -DPBEFS_TRY_$(1) \
 	$(PBeFSSDR)/extlib/ads-backends.cpp -o $(PBeFSTRY) $(2) 2>/dev/null && \
@@ -92,7 +96,8 @@ PBeFSlib = $(if $(filter-out /usr,$(1)),-L$(1)/lib)
 
 PBeFSHWYLIB = $(call PBeFSlib,$(HWY_ROOT)) -lhwy_contrib -lhwy
 ifeq ($(call PBeFStry,HIGHWAY,$(call PBeFSsys,$(HWY_ROOT)) $(PBeFSHWYLIB)),1)
-    PBeFSADSINC += -DADS_WITH_HIGHWAY $(call PBeFSsys,$(HWY_ROOT))
+    PBeFSADSINC += -DADS_WITH_HIGHWAY $(call PBeFSsys,$(HWY_ROOT)) \
+	$(if $(filter 1,$(ADS_SIMD_DISPATCH)),-DADS_SIMD_DISPATCH=1)
     PBeFSADSLIB += $(PBeFSHWYLIB)
 endif
 

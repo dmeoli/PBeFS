@@ -21,6 +21,11 @@
 #    Windows the makefiles build without it, which checks that its absence    #
 #    leaves out the symbolic searches and their tests.                        #
 #                                                                             #
+#    Highway, which ADS requires, is the package of the system where the      #
+#    runner has one (apt, Homebrew, MSYS2), and with MSVC the release that    #
+#    ADS downloads; the module by g++ 15 is built without it, since GCC       #
+#    rejects the static functions of Highway in a module.                     #
+#                                                                             #
 #    A night whose commit has already passed this workflow on main runs no    #
 #    job but the check of it, since the cron fires also when main has not     #
 #    moved.                                                                   #
@@ -121,7 +126,7 @@ jobs:
       - name: Version
         shell: bash
         run: git tag -f "v$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)"
-      # Highway gives the prefetch of ADS [see PBEFS_WITH_HIGHWAY]
+      # Highway, which ADS requires [see PBEFS_WITH_HIGHWAY]
       - name: Dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -130,7 +135,7 @@ jobs:
               libhwy-dev
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install open-mpi libomp gcc
+        run: brew install open-mpi libomp gcc highway
       - name: Dependencies (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -138,7 +143,7 @@ jobs:
           msystem: ${{ matrix.msys }}
           update: true
           install: git
-          pacboy: ${{ matrix.msyspkg }} cmake ninja pkgconf
+          pacboy: ${{ matrix.msyspkg }} cmake ninja pkgconf highway
       # the compiler: the g++ of Homebrew on macOS (g++ is Apple clang there),
       # which Open MPI takes too
       - name: Compiler
@@ -215,7 +220,8 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libopenmpi-dev openmpi-bin libboost-dev
+          sudo apt-get install -y libopenmpi-dev openmpi-bin libboost-dev \
+              libhwy-dev
       - name: Configure
         if: matrix.part == 'tests'
         run: >
@@ -297,10 +303,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libopenmpi-dev openmpi-bin libomp-dev
+          sudo apt-get install -y libopenmpi-dev openmpi-bin libomp-dev \
+              libhwy-dev
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install open-mpi libomp gcc
+        run: brew install open-mpi libomp gcc highway
       - name: Dependencies (Windows)
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
@@ -308,7 +315,7 @@ jobs:
           msystem: ${{ matrix.msys }}
           update: true
           install: make git
-          pacboy: ${{ matrix.msyspkg }}
+          pacboy: ${{ matrix.msyspkg }} highway
       - name: Compiler
         run: |
           c=${{ matrix.cxx }}
@@ -425,6 +432,10 @@ jobs:
             jobs: 2
     steps:
       - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhwy-dev
       # with the line tables alone (-g1), enough for the reports of the
       # sanitizers: the full debug information took a third of the time and
       # of the memory of the build, which went past 5 hours under ASan
@@ -471,7 +482,7 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libopenmpi-dev openmpi-bin lcov
+          sudo apt-get install -y libopenmpi-dev openmpi-bin lcov libhwy-dev
       - name: Configure
         run: >
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -508,7 +519,8 @@ jobs:
       - name: Version
         shell: bash
         run: git tag -f "v$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)"
-      # FastFlow relies on POSIX, and MPI is left out: the threads and OpenMP
+      # FastFlow relies on POSIX, and MPI is left out: the threads and OpenMP,
+      # with the Highway that ADS downloads
       - name: Configure
         run: >
           cmake --preset msvc -S . -B build -DPBEFS_WITH_FASTFLOW=OFF
@@ -577,8 +589,9 @@ jobs:
       matrix:
         include:
           - { name: Linux clang++, os: ubuntu-24.04, cxx: clang++ }
+          # GCC rejects the static functions of Highway in the module
           - { name: Linux g++ 15, os: ubuntu-24.04, cxx: g++,
-              image: "gcc:15" }
+              image: "gcc:15", flags: "-DPBEFS_WITH_HIGHWAY=OFF" }
           - { name: macOS LLVM, os: macos-latest, cxx: llvm }
     steps:
       - uses: actions/checkout@v4
@@ -586,7 +599,7 @@ jobs:
         if: runner.os == 'Linux' && !matrix.image
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang clang-tools
+          sudo apt-get install -y ninja-build clang clang-tools libhwy-dev
       - name: CMake and Ninja in the image of GCC
         if: matrix.image
         run: |
@@ -595,7 +608,7 @@ jobs:
       - name: Ninja and LLVM
         if: runner.os == 'macOS'
         run: |
-          brew install ninja llvm
+          brew install ninja llvm highway
           llvm=$(brew --prefix llvm)
           echo "CXX=$llvm/bin/clang++" >> "$GITHUB_ENV"
           echo "LDFLAGS=-L$llvm/lib/c++ -Wl,-rpath,$llvm/lib/c++" \
@@ -610,7 +623,7 @@ jobs:
           git config --global --add safe.directory "$PWD"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DPBEFS_BUILD_MODULE=ON -DPBEFS_BUILD_EXAMPLES=OFF \
-                -DPBEFS_BUILD_TOOLS=OFF \
+                -DPBEFS_BUILD_TOOLS=OFF ${{ matrix.flags }} \
                 -DCMAKE_INSTALL_PREFIX="$PWD/inst" 2>&1 | tee cmake.log
           ! grep -q 'PBEFS_BUILD_MODULE is turned OFF' cmake.log
           cmake --build build --target PBeFS_module_test
@@ -645,7 +658,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libopenmpi-dev openmpi-bin libboost-dev \
-                                  numactl
+                                  numactl libhwy-dev
       - name: Reference codes and PBeFS
         run: |
           JOBS=4 BUILD_MEM=12000000 BUILD_TIME=270m FLATTEN=0 \

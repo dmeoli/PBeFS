@@ -2961,6 +2961,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1 puts aside with more than one worker; the cases hdlpa check that the
   episodes with one worker, where frozen is 0, do raise states
 
+- the pseudocode of SortedDDDAStar (the doc of the header and Algorithm 4.8
+  of the manual) tested a goal only at its generation, with g + 1 = f,
+  while the code also tests the start and each state taken from its
+  bucket, which a goal whose parent has h = 0 (e.g., with h = 0
+  everywhere) needs; the pseudocode has this test at line 9, the proof of
+  Theorem 4.19 uses it, and the cases sddd solve a start that is a goal and
+  the path s0 - a - t with h = 0
+
 - the loop of BestFirstEngine::run() was compiled with every call of its
   step inlined (the attribute flatten), the code of the model included,
   once per instantiation of the loop, so that a model whose code is large

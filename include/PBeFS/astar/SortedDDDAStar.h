@@ -31,10 +31,11 @@
  *  6        T ← radix sort of OPEN(g, h) by perfect hash, without copies
  *  7        T ← T ∖ CLOSED(g', h) for g' ∈ {g − 2, g − 1, g}
  *  8        append T to CLOSED(g, h); OPEN(g, h) ← ∅
- *  9        for each u in T and each child v of u do
- * 10           if v is a goal and g + 1 = f then return its path
- * 11           append v to OPEN(g + 1, h(v))
- * 12     return unsolvable
+ *  9        if some u in T is a goal then return its path
+ * 10        for each u in T and each child v of u do
+ * 11           if v is a goal and g + 1 = f then return its path
+ * 12           append v to OPEN(g + 1, h(v))
+ * 13     return unsolvable
  * \endcode
  *
  * Line 7 rests on the locality of the copies. Let the costs be 1 and the
@@ -74,8 +75,12 @@
  * one run per bucket, but the last layer is then expanded almost whole.
  * Either way, the nodes expanded with \f$ f < C^* \f$ are the states of
  * \f$ g^* + h < C^* \f$, those of A*, each once; the layer \f$ C^* \f$ is
- * left at the first goal generated with \f$ g = C^* \f$ (line 10), which
- * no node of OPEN can improve on.
+ * left at the first goal found in T or generated with \f$ g = C^* \f$
+ * (lines 9 and 11), which no node of OPEN can improve on. Line 9 is
+ * needed when the start is a goal (tested before the loop) and when the
+ * parent of a goal has \f$ h = 0 \f$ (e.g., \f$ h = 0 \f$ everywhere),
+ * since that goal goes to \f$ \mathrm{OPEN}( g + 1 , 0 ) \f$ at its
+ * generation.
  *
  * The path is traced back from the goal without any record of the
  * parents: the parent of a state \f$ v \f$ with \f$ g^*( v ) = g \f$ is

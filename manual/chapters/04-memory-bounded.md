@@ -1254,7 +1254,7 @@ array and the high ones in unary, $2 + \lceil \log_2(u / n) \rceil$ bits per
 state, searched in place by `nextGEQ` in $O(1)$ expected time.
 
 **Algorithm 4.8** (Sorted DDD-A$^*$, the pseudocode of the header
-[`SortedDDDAStar.h:26-37`][SortedDDDAStar.h:26-37]).
+[`SortedDDDAStar.h:26-38`][SortedDDDAStar.h:26-37]).
 
 ```text
  1  procedure SortedDDD-A*(s₀)
@@ -1265,10 +1265,11 @@ state, searched in place by `nextGEQ` in $O(1)$ expected time.
  6        T ← radix sort of OPEN(g, h) by perfect hash, without copies
  7        T ← T ∖ CLOSED(g', h) for g' ∈ {g − 2, g − 1, g}
  8        append T to CLOSED(g, h); OPEN(g, h) ← ∅
- 9        for each u in T and each child v of u do
-10           if v is a goal and g + 1 = f then return its path
-11           append v to OPEN(g + 1, h(v))
-12     return unsolvable
+ 9        if some u in T is a goal then return its path
+10        for each u in T and each child v of u do
+11           if v is a goal and g + 1 = f then return its path
+12           append v to OPEN(g + 1, h(v))
+13     return unsolvable
 ```
 
 Line 6 is the radix sort of the library of data structures, a pass by the
@@ -1324,10 +1325,18 @@ removes it, and line 6 leaves one record per state. Hence no state is
 expanded twice. A state with $g^* + h = f < C^*$ has, by consistency, all
 the states of its optimal path in layers of at most $f$, and is expanded
 before the first goal, which has $f \ge C^*$; a state with $g^* + h > f$ is
-never in a layer $f$. A goal generated with $g + 1 = f$ at line 10 is
+never in a layer $f$. A goal generated with $g + 1 = f$ at line 11 is
 optimal, since no record has a smaller $f$ and $h$ is 0 on it, and so is a
-goal taken at line 5, which has $g = f$. The termination and the case
-without a goal follow as in [Theorem 4.15](#thm-4-15). The path is traced
+goal found in $T$ at line 9, which has $g = g^*$ and $h = 0$, and hence
+$g^* = f$. Line 9 is needed when the start is a goal (which the code tests
+before the loop) and when the parent of a goal has $h = 0$ (e.g., with $h =
+0$ everywhere), since then the goal goes to $\mathrm{OPEN}(g + 1, 0)$ at its
+generation. If a goal is reachable and the start is not one, let $t$ be a
+goal with $g^*(t) = C^*$ and $u$ its predecessor on an optimal path; $u$ is
+expanded with $g = g^*(u)$ in a layer of at most $C^*$, after which a goal
+is returned at line 11 or $t$ lies in the bucket $(C^*, 0)$, which is taken
+before any layer above $C^*$. The termination and the case without a goal
+follow as in [Theorem 4.15](#thm-4-15). The path is traced
 back from the goal: a state $v$ with $g^*(v) = g > 0$ has a neighbour in
 $\mathrm{CLOSED}(g - 1, h(u))$ (its predecessor on an optimal path, expanded
 with $g - 1$), and any neighbour found there is a predecessor at the cost 1;
@@ -1377,7 +1386,9 @@ states of the 8-puzzle and of the Towers of Hanoi with 5 disks, where the
 copies at $g^* + 1$ occur, the costs and the expansions of every layer
 $f < C^*$ against a breadth-first search on states of the 8-puzzle with both
 orders, and the costs on instances of Korf, walks of the 15-puzzle and of
-the 24-puzzle and the Towers of Hanoi with 1 to 4 workers.
+the 24-puzzle and the Towers of Hanoi with 1 to 4 workers, as well as the
+two cases of line 9: a start that is a goal, and the path $s_0 - a - t$ with
+$h = 0$, whose goal is found only in its bucket.
 
 ## 4.7 Symbolic search {#sec-4-7}
 
@@ -2636,6 +2647,6 @@ first two depths of the tree that the test checks.
 [RealTimeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RealTimeSearch.h
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SortedDDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h
-[SortedDDDAStar.h:26-37]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h#L26-L37
+[SortedDDDAStar.h:26-37]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h#L26-L38
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

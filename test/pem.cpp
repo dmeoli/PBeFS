@@ -243,6 +243,29 @@ struct JumpLine {
   }
  };
 
+// the path s0 = 0 - 1 - 2 with the goal 2 and h = 0, whose goal is
+// generated with g + 1 above the f of its bucket and found only when its
+// own bucket is taken
+
+struct ShortLine {
+ using state_type = std::uint64_t;
+ using cost_type = int;
+ static constexpr bool unit_undirected = true;
+ state_type initial_state( void ) const { return( 0 ); }
+ bool is_goal( state_type s ) const { return( s == 2 ); }
+ int heuristic( state_type ) const { return( 0 ); }
+ std::uint64_t hash( state_type s ) const { return( s ); }
+ std::uint64_t perfect_hash( state_type s ) const { return( s ); }
+ state_type perfect_unhash( std::uint64_t r ) const { return( r ); }
+ template< class F >
+ void for_each_successor( state_type s , int , F && f ) const {
+  if( s > 0 )
+   f( s - 1 , 1 , 0 );
+  if( s < 2 )
+   f( s + 1 , 1 , 0 );
+  }
+ };
+
 // the g* of every state reachable from the start of d, by a breadth-first
 // search (the costs are 1)
 
@@ -351,6 +374,25 @@ void test_sorted_ddd( const std::string & data )
          " states of the 8-puzzle, " + rt + " p " + std::to_string( p ) );
   check( layers == 0 , "sorted DDD-A* expands the states of g* + h = f in "
          "the layers f < C*, " + rt + " p " + std::to_string( p ) );
+  }
+
+ // the start a goal, and a goal found only in its bucket (h = 0)
+ for( unsigned p : case_workers( { 1 , 2 } , { 1 , 2 } ) ) {
+  if( ( p == 1 ) && ! seq )
+   continue;
+  const std::string w = ", " + rt + " p " + std::to_string( p );
+  const EightPuzzle g8( EightPuzzle::korf_goal() );
+  check_solution( g8 , S8( g8 , p ).solve() , 0 ,
+                  "sorted DDD-A*, the start a goal" + w );
+  for( bool dive : { true , false } ) {
+   SortedDDDOptions o;
+   o.dive = dive;
+   const ShortLine d;
+   check_solution( d , SortedDDDAStar< ShortLine , Executor >( d , p , {} ,
+                                                                o ).solve() ,
+                   2 , std::string( "sorted DDD-A*, h 0 on the path s0 - a "
+                   "- t" ) + ( dive ? ", diving" : ", least g" ) + w );
+   }
   }
 
  // the 15-puzzle and the 24-puzzle against A*

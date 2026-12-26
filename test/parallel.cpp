@@ -18,6 +18,10 @@
 
 #include "test.h"
 
+#ifdef ADS_WITH_TBB
+ #include "ADS/parallel/TBBExecutor.h"
+#endif
+
 /*--------------------------------------------------------------------------*/
 /*--------------------------------- CASES ----------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -754,11 +758,14 @@ concept spa_on = requires { typename SPAStar< Grid< 8 > , X >; };
 template< class Executor >
 void test_astar_throw( const std::string & )
 {
- // the searches whose workers wait for each other refuse an executor that
- // may run fewer of them at once than asked [see ConcurrentExecutor]
- static_assert( farm_on< Executor > && ! farm_on< ADS::TBBExecutor > );
- static_assert( hda_on< Executor > && ! hda_on< ADS::TBBExecutor > );
- static_assert( spa_on< Executor > && ! spa_on< ADS::TBBExecutor > );
+ // the searches whose workers wait for each other take the executors that
+ // run them all at once, that of oneTBB too [see ConcurrentExecutor]
+ static_assert( farm_on< Executor > && hda_on< Executor > &&
+                spa_on< Executor > );
+#ifdef ADS_WITH_TBB
+ static_assert( farm_on< ADS::TBBExecutor > && hda_on< ADS::TBBExecutor > &&
+                spa_on< ADS::TBBExecutor > );
+#endif
  const auto m = GridMap::random( 100 , 60 , 0.25 , 3 );
  const Grid< 8 > g( m , 0 , 59 , 99 , 59 );
  using T = ThrowingDomain< Grid< 8 > >;

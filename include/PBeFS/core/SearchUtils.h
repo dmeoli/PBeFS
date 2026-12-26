@@ -71,10 +71,6 @@
 
 #include "PBeFS/core/Params.h"
 
-// the executor on oneTBB, declared so that ConcurrentExecutor refuses it
-// without the headers of oneTBB
-namespace ADS { class TBBExecutor; }
-
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -235,18 +231,14 @@ struct params< ParallelParams > {
 /** The workers of a parallel search wait for each other (for the nodes
  * that another worker sends, at a barrier, for the termination), so the
  * p calls of run( p , f ) must all be running at once, or a worker waits
- * for one that never starts. ADS::TBBExecutor does not promise it: its
- * run() is a parallel loop over the p calls in an arena, which may have
- * fewer threads than p (e.g., when built for more workers than the cores,
- * or with other arenas or a limit on the threads of the process), and it
- * is refused. ADS::ThreadPool, ADS::OpenMPExecutor and
- * ADS::FastFlowExecutor start a thread for each call. The check comes
- * first, so that an ADS::TBBExecutor only declared is refused too. */
+ * for one that never starts. The executors of ADS promise it for any p up
+ * to their concurrency(): ADS::ThreadPool, ADS::OpenMPExecutor and
+ * ADS::FastFlowExecutor run each call on a thread of their own, and
+ * ADS::TBBExecutor makes f( 0 ) on the caller and each other call on a
+ * thread of its own outside the arena, whatever the threads free in it. */
 
 template< class Executor >
-concept ConcurrentExecutor =
- ( ! std::is_same_v< std::remove_cv_t< Executor > , ADS::TBBExecutor > ) &&
- ADS::WorkerExecutor< Executor >;
+concept ConcurrentExecutor = ADS::WorkerExecutor< Executor >;
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 /// runs the workers f( 0 ) , ... , f( p - 1 ) at once on an Executor

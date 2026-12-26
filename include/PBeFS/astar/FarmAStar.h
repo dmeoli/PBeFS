@@ -181,8 +181,7 @@ struct FarmOptions : public ParallelOptions {
  * affinity mask and the worker \f$ i \f$ the CPU \f$ i + 1 \f$ of it,
  * counting from 0 [see pin_worker()], but for the thread of the caller.
  * Since the master and the workers wait for each other, they must all run
- * at once, and ADS::TBBExecutor, which does not promise it, is refused at
- * compile time [see ConcurrentExecutor].
+ * at once [see ConcurrentExecutor].
  *
  * Observer is called at the events of the search [see SearchObserver.h],
  * all by the master, whose index is 0, that of the worker \f$ i \f$ of

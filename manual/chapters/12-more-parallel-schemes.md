@@ -563,7 +563,7 @@ of a round, and waits until each task is back; only then does it insert
 the successors, task after task in the order in which it sent them, before
 it dispatches the next round. Thus, $K = p \cdot \mathrm{batch}$. DISPATCH
 (Algorithm 8.6) is unchanged, and the return of a task (Algorithm 8.7)
-becomes the following ([`FarmAStar.h:359-381`][FarmAStar.h:359-381]).
+becomes the following ([`FarmAStar.h:358-380`][FarmAStar.h:358-380]).
 
 **Algorithm 12.2** (The return of a task in the rounds of KBFS, on the
 master; $R$ is the list of the tasks of the round, in the order of the
@@ -2168,7 +2168,7 @@ BTS and the order of the commits under the three executors.
 [Deepening.h:199-222]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h#L199-L222
 [Deepening.h:218]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Deepening.h#L218
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
-[FarmAStar.h:359-381]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L359-L381
+[FarmAStar.h:358-380]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L358-L380
 [HDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h
 [HDAStar.h:496]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L496
 [HDAStar.h:589]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L589

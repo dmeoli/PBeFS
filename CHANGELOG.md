@@ -2039,6 +2039,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PBEFS_BUILD_MODULE is turned off with a warning with GCC on an ADS with
   Highway, and the module by g++ 15 of the CI is built without it. The
   README and section A.1 of the manual say so
+- ConcurrentExecutor takes ADS::TBBExecutor, whose run( p , f ) in the
+  ADS of f58eda3d makes f( 0 ) on the caller and each other call on a
+  thread of its own outside the arena, so that the p calls run at once
+  whatever the threads free in it: every parallel scheme, the farms of
+  FarmAStar and FarmBranchAndBound included, can be named on it. The tests
+  bnb and parallel check it on an ADS built with ADS_WITH_TBB; sections
+  1.6, 8.7 and 13.8 of the manual say so
 - the loop of BestFirstEngine::run() inlines every call of its step only
   for a Domain or a BranchAndBound problem that declares static constexpr
   bool flatten_search = true (flattens_search_v of SearchModel.h, flatten

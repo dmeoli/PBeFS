@@ -89,6 +89,10 @@
  #include "ADS/parallel/FastFlowExecutor.h"
 #endif
 
+#ifdef ADS_WITH_TBB
+ #include "ADS/parallel/TBBExecutor.h"
+#endif
+
 #ifdef PBEFS_HAS_MPI
  #include "PBeFS/bnb/MPIHubBranchAndBound.h"
 #endif
@@ -1304,15 +1308,17 @@ concept shared_bb_on = requires {
 template< class Executor >
 void test_bb_throw( const std::string & )
 {
- // the schemes whose workers wait for each other refuse an executor that
- // may run fewer of them at once than asked [see ConcurrentExecutor]
+ // the schemes whose workers wait for each other take the executors that
+ // run them all at once, that of oneTBB too [see ConcurrentExecutor]
  static_assert( ConcurrentExecutor< Executor > );
- static_assert( ! ConcurrentExecutor< ADS::TBBExecutor > );
- static_assert( farm_bb_on< Executor > && ! farm_bb_on< ADS::TBBExecutor > );
- static_assert( steal_bb_on< Executor > &&
-                ! steal_bb_on< ADS::TBBExecutor > );
- static_assert( shared_bb_on< Executor > &&
-                ! shared_bb_on< ADS::TBBExecutor > );
+ static_assert( farm_bb_on< Executor > && steal_bb_on< Executor > &&
+                shared_bb_on< Executor > );
+#ifdef ADS_WITH_TBB
+ static_assert( ConcurrentExecutor< ADS::TBBExecutor > &&
+                farm_bb_on< ADS::TBBExecutor > &&
+                steal_bb_on< ADS::TBBExecutor > &&
+                shared_bb_on< ADS::TBBExecutor > );
+#endif
  const std::string ex = ex_name< Executor >();
  const Knapsack kp = small_knapsacks().at( 2 );
  const Flowshop f = Flowshop::random( 7 , 4 , 3 );

@@ -97,11 +97,11 @@ class SPAStar {
 
 `ParallelOptions` joins the options of the sequential search (among others, the
 node limit) with the `ParallelParams`
-of [`include/PBeFS/core/SearchUtils.h:126`][SearchUtils.h:126], i.e., the
+of [`include/PBeFS/core/SearchUtils.h:122`][SearchUtils.h:122], i.e., the
 number of workers `threads` ($p$, 1 by default), the nodes per message `batch`
 (64), the expansions between two flushes of an outbox `flush_period` (64) and
 the `seed` of the random choices (1); `normalize()` sets to 1 any of the first
-three that is 0 ([`SearchUtils.h:136`][SearchUtils.h:136]). Of these, the
+three that is 0 ([`SearchUtils.h:132`][SearchUtils.h:132]). Of these, the
 searches of this chapter read `threads`, the farm also `batch` (the nodes per
 task) and MQA$^*$ the `seed` of its draws. `PASEOptions` adds three options,
 which we describe in [§8.8](08-shared-memory.md#sec-8-8): the inflation
@@ -1035,10 +1035,8 @@ costs and their heuristic values, and sends them back on the feedback channel
 against CLOSED and puts the new and the improved ones in OPEN. In other words,
 the scheme is that of SPA$^*$ with the master in the place of the locks.
 Since the master and the workers wait for each other's tasks, they must all
-run at the same time, and the farm refuses at compile time the executor on
-oneTBB, which does not promise it, as every parallel scheme does
-([§1.6](01-introduction.md#sec-1-6)); `ThreadPool`, `OpenMPExecutor` and
-`FastFlowExecutor` are the ones to use.
+run at the same time, which every executor of ADS promises
+([§1.6](01-introduction.md#sec-1-6)), the one on oneTBB included.
 
 ![Figure 8.10. The farm with feedback: only the master holds OPEN,
 CLOSED, the incumbent $z$ and the number out of the tasks at the
@@ -1178,7 +1176,7 @@ number of the tasks against the order of the expansions, since the nodes of a
 task are the batch best of OPEN at the time of the dispatch, which may not be
 the best at the time of their expansion. The farm runs `threads` + 1 threads,
 and with `PBEFS_PIN` the master takes the first core of the affinity mask and
-the worker $i$ the core $i + 1$ ([`FarmAStar.h:243`][FarmAStar.h:243]).
+the worker $i$ the core $i + 1$ ([`FarmAStar.h:242`][FarmAStar.h:242]).
 Finally, the test `farm-thread` (with `farm-openmp` and `farm-fastflow`) runs
 the farm with 1, 2, 3 and 8 workers and tasks of 1 and of 4 nodes on the
 15-puzzle, on a random grid and on the map of Romania. It also proves a grid
@@ -2341,7 +2339,7 @@ and whose bounds do not exceed $C^*$.
 [EPASE.h:866-908]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/EPASE.h#L866-L908
 [FarmAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h
 [FarmAStar.h:17]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L17
-[FarmAStar.h:243]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L243
+[FarmAStar.h:242]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/FarmAStar.h#L242
 [MPLP.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h
 [MPLP.h:135]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L135
 [MPLP.h:323-483]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MPLP.h#L323-L483
@@ -2365,8 +2363,8 @@ and whose bounds do not exceed $C^*$.
 [PWAStar.h:220-371]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/PWAStar.h#L220-L371
 [robot-nav-2d]: https://github.com/dmeoli/PBeFS/tree/main/data/robot-nav-2d
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L126
-[SearchUtils.h:136]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L136
+[SearchUtils.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L122
+[SearchUtils.h:132]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L132
 [SlowDomain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SlowDomain.h
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.cpp:69]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L69

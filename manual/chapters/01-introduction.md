@@ -1136,7 +1136,7 @@ returned.
 
 **Table 1.5.** The fields of `SearchOptions`
 ([`Solution.h:332`][Solution.h:332]) and of `ParallelParams`
-([`SearchUtils.h:126`][SearchUtils.h:126]): the name, the type, the
+([`SearchUtils.h:122`][SearchUtils.h:122]): the name, the type, the
 meaning and the default of each field. In the first three, 0 means "no
 limit" or "unknown"; the node limit holds per worker in a parallel
 search, the time limit for the whole search, and `expected_nodes` is
@@ -1202,7 +1202,7 @@ the states in batches of messages.
 ](../figures/introduction-executors.svg){#fig-1-8}
 
 Each search starts its workers through the function
-`run_workers( ex , p , f )` ([`SearchUtils.h:259`][SearchUtils.h:259]),
+`run_workers( ex , p , f )` ([`SearchUtils.h:251`][SearchUtils.h:251]),
 which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 
 **Algorithm 1.2** (Running the workers).
@@ -1220,7 +1220,7 @@ which is Algorithm 1.2 ([Figure 1.8](#fig-1-8)).
 ```
 
 Line 3 is the function `pin_worker( i )`
-([`SearchUtils.h:102`][SearchUtils.h:102]). If the environment variable
+([`SearchUtils.h:98`][SearchUtils.h:98]). If the environment variable
 `PBEFS_PIN` is set to a nonempty value other than `0`, it binds the
 thread to the $i$-th CPU (modulo their number) of the affinity mask of
 the process, where the system allows it, and otherwise it does nothing
@@ -1239,16 +1239,16 @@ Since the workers of a parallel search wait for each other (for the nodes that
 another one sends, at a barrier, for the termination), the $p$ calls of
 `run( p , body )` must all run at the same time, and an executor that runs
 some of them only after others have returned leaves a worker waiting for one
-that never starts. The executors of the library that start a thread for each
-call (`ThreadPool`, `OpenMPExecutor` and `FastFlowExecutor`) give this
-guarantee; the one on oneTBB does not, since its `run()` is a parallel loop
-over the calls in an arena that may have fewer threads than $p$ (e.g., when
-it is built for more workers than the cores, or with other arenas or a
-limit on the threads of the process). The concept `ConcurrentExecutor`
-([`SearchUtils.h:247`][SearchUtils.h:247]) therefore refuses it, and every
-parallel scheme takes its executor by this concept, as `run_workers()` and
-`run_turns()` do, so that naming a scheme on the executor of oneTBB does
-not compile (since the next release).
+that never starts. Every executor of ADS gives this guarantee for any $p$ up
+to its `concurrency()`: `ThreadPool`, `OpenMPExecutor` and
+`FastFlowExecutor` run each call on a thread of their own, and the one on
+oneTBB makes the call 0 on the caller and each other call on a thread of its
+own outside its arena, so that the calls run at once whatever the threads
+free in the arena (e.g., with more workers than the cores, or with other
+arenas or a limit on the threads of the process). The concept
+`ConcurrentExecutor` ([`SearchUtils.h:241`][SearchUtils.h:241]) states this
+requirement, and every parallel scheme takes its executor by this concept,
+as `run_workers()` and `run_turns()` do.
 
 A worker may throw (e.g., an evaluation of the problem that fails), and
 then the others must end too, or a search whose workers wait for each other
@@ -1353,7 +1353,7 @@ in one, raised by `add( k )` when they are made or given away and lowered by
 `drop()` when they are done.
 
 We give the parameters of the parallel searches in `ParallelParams`
-([`SearchUtils.h:126`][SearchUtils.h:126], Table 1.5). Besides the number of
+([`SearchUtils.h:122`][SearchUtils.h:122], Table 1.5). Besides the number of
 workers, the searches that send their states to an owner read the number of
 states packed in a message and the number of steps (expansions or evaluations)
 between two flushes of an outbox that is not full. Also, the seed is that of
@@ -1378,8 +1378,8 @@ which must count the messages in flight, is described in [Chapter
 
 Two more helpers of [`SearchUtils.h`][SearchUtils.h] serve the
 reproducibility of the experiments. First, `random_unit`
-([`SearchUtils.h:441`][SearchUtils.h:441]) and `random_below`
-([`SearchUtils.h:450`][SearchUtils.h:450]) draw a real number in $[0,
+([`SearchUtils.h:433`][SearchUtils.h:433]) and `random_below`
+([`SearchUtils.h:442`][SearchUtils.h:442]) draw a real number in $[0,
 1)$ and an integer in $[0, n)$ directly from the words of
 `std::mt19937_64`, whose sequence the C++ standard fixes, instead of
 through the distributions of `<random>`, which differ between standard
@@ -1413,7 +1413,7 @@ which the library draws, i.e., the costs of the cells of a grid (at most
 255), the weights and the profits of a random knapsack, and the worker
 to which a node is sent, unless the range of a knapsack is chosen close
 to $2^{64}$. Finally, `Stopwatch`
-([`SearchUtils.h:475`][SearchUtils.h:475]) is the wall clock
+([`SearchUtils.h:467`][SearchUtils.h:467]) is the wall clock
 (`std::chrono::steady_clock`) by which the searches measure their
 `seconds`.
 
@@ -1858,13 +1858,13 @@ returns the cost of A$^*$ on such grids.
 [SearchModel.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchModel.h
 [SearchObserver.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchObserver.h
 [SearchUtils.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h
-[SearchUtils.h:102]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L102
-[SearchUtils.h:126]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L126
-[SearchUtils.h:247]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L247
-[SearchUtils.h:259]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L259
-[SearchUtils.h:441]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L441
-[SearchUtils.h:450]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L450
-[SearchUtils.h:475]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L475
+[SearchUtils.h:122]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L122
+[SearchUtils.h:241]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L241
+[SearchUtils.h:251]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L251
+[SearchUtils.h:433]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L433
+[SearchUtils.h:442]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L442
+[SearchUtils.h:467]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L467
+[SearchUtils.h:98]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/SearchUtils.h#L98
 [Solution.cpp:55]: https://github.com/dmeoli/PBeFS/blob/main/src/Solution.cpp#L55
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117

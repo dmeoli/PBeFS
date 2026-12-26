@@ -2877,6 +2877,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   give it, none if either gives none. The case bb-inc checks both orders;
   section 13.12 of the manual
 
+- the export of a `CartesianAbstraction` (`explicit_abstraction()`,
+  `labelled_transitions()`) has the self-loops of the operators that also
+  move between distinct abstract states: without them, the saturated cost
+  of an operator whose moves all go away from the goal was below 0 instead
+  of 0, the costs left to the next abstractions of a saturated cost
+  partitioning over the export were above the costs, and the heuristic was
+  not admissible (e.g., 4 for 3 on the task of x in [ 0 , 3 ), y in
+  [ 0 , 2 ), goal x = 2, y = 1, operators x 0 -> 1, x 1 -> 2 and x = 0,
+  y = 1); the test `cartesian` checks that task and the admissibility on
+  500 random small tasks
 - the loop of BestFirstEngine::run() was compiled with every call of its
   step inlined (the attribute flatten), the code of the model included,
   once per instantiation of the loop, so that a model whose code is large

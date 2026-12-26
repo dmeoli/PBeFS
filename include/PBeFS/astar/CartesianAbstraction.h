@@ -1049,7 +1049,9 @@ class CartesianAbstraction {
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the abstraction as an ExplicitAbstraction, whose map is map()
- /** Throws std::logic_error if the transitions were not kept [see
+ /** The operators whose transitions are all self-loops are its irrelevant
+  * labels, and the self-loops of the others are among its transitions.
+  * Throws std::logic_error if the transitions were not kept [see
   * CartesianLimits::keep_transitions] or were released. */
 
  [[nodiscard]] ExplicitAbstraction< state_type > explicit_abstraction( void )
@@ -1177,16 +1179,26 @@ class CartesianAbstraction {
   f_bytes = r.bytes();
   f_kept = limits.keep_transitions;
   if( f_kept ) {
+   // the self-loops of an operator that also moves between distinct
+   // states are transitions of the export: without them its saturated
+   // cost could be below 0, the costs left to the next abstractions above
+   // the costs, and their sum not admissible
    std::vector< char > moves( no , 0 ) , loop( no , 0 );
-   v_tr.reserve( r.arcs );
    for( std::size_t a = 0 ; a < n ; ++a ) {
-    for( const auto & e : r.out[ a ] ) {
-     v_tr.push_back( { std::uint32_t( a ) , std::uint32_t( e.op ) ,
-                       std::uint32_t( e.other ) } );
+    for( const auto & e : r.out[ a ] )
      moves[ std::size_t( e.op ) ] = 1;
-     }
     for( std::int32_t o : r.loops[ a ] )
      loop[ std::size_t( o ) ] = 1;
+    }
+   v_tr.reserve( r.arcs );
+   for( std::size_t a = 0 ; a < n ; ++a ) {
+    for( const auto & e : r.out[ a ] )
+     v_tr.push_back( { std::uint32_t( a ) , std::uint32_t( e.op ) ,
+                       std::uint32_t( e.other ) } );
+    for( std::int32_t o : r.loops[ a ] )
+     if( moves[ std::size_t( o ) ] )
+      v_tr.push_back( { std::uint32_t( a ) , std::uint32_t( o ) ,
+                        std::uint32_t( a ) } );
     }
    v_loop_only.assign( no , 0 );
    for( std::size_t o = 0 ; o < no ; ++o )

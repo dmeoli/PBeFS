@@ -166,6 +166,149 @@ std::vector< std::int64_t > toy_distances( const Toy & d ,
  return( h );
  }
 
+/// a small factored task: the ranges of its variables, its operators, its
+/// goal and its initial state, a state being the number of its values in
+/// mixed radix, the first variable the least significant
+class Small {
+
+ public:
+
+ using state_type = std::uint32_t;
+ using cost_type = int;
+
+ struct Op {
+  std::vector< FactoredFact > pre;
+  std::vector< FactoredFact > eff;
+  int cost;
+  };
+
+ [[nodiscard]] std::size_t num_variables( void ) const {
+  return( ranges.size() );
+  }
+ [[nodiscard]] std::size_t range( std::uint32_t v ) const {
+  return( ranges[ v ] );
+  }
+ [[nodiscard]] state_type initial_state( void ) const { return( init ); }
+ [[nodiscard]] std::uint32_t value( state_type s , std::uint32_t v ) const {
+  for( std::uint32_t u = 0 ; u < v ; ++u )
+   s /= ranges[ u ];
+  return( s % ranges[ v ] );
+  }
+ [[nodiscard]] std::size_t num_operators( void ) const {
+  return( ops.size() );
+  }
+ [[nodiscard]] cost_type operator_cost( std::uint32_t o ) const {
+  return( ops[ o ].cost );
+  }
+ template< class F >
+ void for_each_precondition( std::uint32_t o , F && f ) const {
+  for( const auto & x : ops[ o ].pre )
+   f( x.var , x.value );
+  }
+ template< class F >
+ void for_each_effect( std::uint32_t o , F && f ) const {
+  for( const auto & x : ops[ o ].eff )
+   f( x.var , x.value );
+  }
+ template< class F >
+ void for_each_goal_fact( F && f ) const {
+  for( const auto & x : goal )
+   f( x.var , x.value );
+  }
+
+ /// the number of the states
+ [[nodiscard]] std::uint32_t states( void ) const {
+  std::uint32_t n = 1;
+  for( auto r : ranges )
+   n *= r;
+  return( n );
+  }
+
+ /// the goal distances of all the states, cp_infinity for the dead ends
+ [[nodiscard]] std::vector< std::int64_t > distances( void ) const {
+  const std::uint32_t n = states();
+  std::vector< std::int64_t > h( n , cp_infinity );
+  for( std::uint32_t s = 0 ; s < n ; ++s ) {
+   bool g = true;
+   for( const auto & x : goal )
+    g = g && ( value( s , x.var ) == x.value );
+   if( g )
+    h[ s ] = 0;
+   }
+  for( bool changed = true ; changed ; ) {       // Bellman-Ford
+   changed = false;
+   for( std::uint32_t s = 0 ; s < n ; ++s )
+    for( const auto & o : ops ) {
+     bool ok = true;
+     for( const auto & x : o.pre )
+      ok = ok && ( value( s , x.var ) == x.value );
+     if( ! ok )
+      continue;
+     std::uint32_t t = 0 , m = 1;
+     for( std::uint32_t v = 0 ; v < ranges.size() ; ++v ) {
+      std::uint32_t x = value( s , v );
+      for( const auto & e : o.eff )
+       if( e.var == v )
+        x = e.value;
+      t += m * x;
+      m *= ranges[ v ];
+      }
+     if( ( h[ t ] < cp_infinity ) && ( h[ t ] + o.cost < h[ s ] ) ) {
+      h[ s ] = h[ t ] + o.cost;
+      changed = true;
+      }
+     }
+   }
+  return( h );
+  }
+
+ std::vector< std::uint32_t > ranges;            ///< the ranges
+ std::vector< Op > ops;                          ///< the operators
+ std::vector< FactoredFact > goal;               ///< the goal
+ state_type init = 0;                            ///< the initial state
+
+ };  // end( class( Small ) )
+
+static_assert( FactoredDomain< Small > );
+
+/// true if the saturated cost partitioning over the exported Cartesian
+/// abstractions of the goal facts of d, in each order of orders, is at most
+/// the goal distance of every state of d; h0 is the value of the last
+/// order at the initial state
+bool small_admissible( const Small & d ,
+                       const std::vector< std::vector< std::uint32_t > > &
+                       orders , std::int64_t & h0 )
+{
+ std::vector< std::int64_t > c( d.num_operators() );
+ for( std::uint32_t o = 0 ; o < c.size() ; ++o )
+  c[ o ] = d.operator_cost( o );
+ const std::span< const std::int64_t > sc( c );
+ const auto goals = goal_fact_goals( d );
+ CartesianLimits big;
+ big.max_states = 1000;
+ const auto v = additive_cartesian( d , std::span< const CartesianGoal >(
+                                         goals ) , sc , big );
+ std::vector< ExplicitAbstraction< std::uint32_t > > x;
+ for( const auto & a : v )
+  x.push_back( a.explicit_abstraction() );
+ const std::span< const ExplicitAbstraction< std::uint32_t > > sx( x );
+ const auto hs = d.distances();
+ bool ok = true;
+ for( auto order : orders ) {
+  order.erase( std::remove_if( order.begin() , order.end() ,
+                               [ & ]( std::uint32_t i ) {
+                                return( i >= x.size() ); } ) ,
+               order.end() );
+  CostPartitionStore< std::uint32_t > st( sx );
+  st.add_order( saturated_partition( sx , std::span< const std::uint32_t >(
+                                           order ) , sc ) );
+  for( std::uint32_t s = 0 ; s < d.states() ; ++s )
+   ok = ok && ( ( hs[ s ] == cp_infinity ) || ( st( s ) <= hs[ s ] ) );
+  h0 = st( d.initial_state() );
+  }
+ return( ok );
+ }
+
 // the abstraction a of the toy against the distances hs under its costs
 // and the least distance hinit of its initial states
 void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
@@ -208,7 +351,9 @@ void check_toy( const Toy & d , const CartesianAbstraction< Toy > & a ,
 // from Cartesian sets of initial states and from a single one, additive
 // over subtasks with their own initial states, within the limits, with a
 // dead initial state, additive under saturated cost partitioning and in a
-// CostPartitionStore; the dead ends published in a DeadEndStore and pruned
+// CostPartitionStore, re-partitioned from their export also with an
+// operator that loops where it does not move and on random small tasks;
+// the dead ends published in a DeadEndStore and pruned
 // by A*; on the 8-puzzle, additive over the goal facts, admissible and
 // consistent on all the 9! / 2 states
 
@@ -433,6 +578,68 @@ void test_cartesian( const std::string & )
          "additive: the store is at least the sum of the distances" );
   check( admissible , "additive: the store with 2 orders, admissible" );
   check( consistent , "additive: the sum is consistent" );
+  }
+
+ // an operator whose moves all go away from the goal of an abstraction
+ // and that has a self-loop there: x in [ 0 , 3 ), y in [ 0 , 2 ), the
+ // goal x = 2 , y = 1, a: x 0 -> 1, b: x 1 -> 2, o: x = 0 and y = 1, all
+ // of cost 1, h*( s0 ) = 3 by o , a , b. On x, o moves from 1 and 2 to 0,
+ // whose distance is larger, and loops at 0: its saturated cost is 0, and
+ // without the loop it would be -1, leaving o the cost 2 on y and the
+ // value 4 at s0; and the same on random small tasks, against their goal
+ // distances, over the goal facts in their order, backward and at random
+ {
+  Small d;
+  d.ranges = { 3 , 2 };
+  d.ops = { { { { 0 , 0 } } , { { 0 , 1 } } , 1 } ,
+            { { { 0 , 1 } } , { { 0 , 2 } } , 1 } ,
+            { {} , { { 0 , 0 } , { 1 , 1 } } , 1 } };
+  d.goal = { { 0 , 2 } , { 1 , 1 } };
+  std::int64_t h0 = -1;
+  const bool ok = small_admissible( d , { { 0 , 1 } } , h0 );
+  check( ok && ( h0 == 3 ) && ( d.distances()[ 0 ] == 3 ) ,
+         "a self-loop of an operator that moves: saturated cost 0, "
+         "admissible" );
+  std::mt19937_64 gen( 26122026 );
+  bool all = true;
+  for( int k = 0 ; k < 500 ; ++k ) {
+   Small r;
+   const std::uint32_t n = 2 + std::uint32_t( gen() % 3 );
+   for( std::uint32_t v = 0 ; v < n ; ++v )
+    r.ranges.push_back( 2 + std::uint32_t( gen() % 2 ) );
+   const std::uint32_t no = 3 + std::uint32_t( gen() % 7 );
+   for( std::uint32_t o = 0 ; o < no ; ++o ) {
+    Small::Op op;
+    op.cost = int( gen() % 4 );
+    for( std::uint32_t v = 0 ; v < n ; ++v ) {
+     const auto x = std::uint32_t( gen() % r.ranges[ v ] );
+     const auto y = ( x + 1 + std::uint32_t( gen() % ( r.ranges[ v ] - 1 ) )
+                    ) % r.ranges[ v ];
+     switch( gen() % 6 ) {
+      case( 0 ): op.pre.push_back( { v , x } ); break;   // prevail
+      case( 1 ): op.pre.push_back( { v , x } );          // x -> y
+                 op.eff.push_back( { v , y } ); break;
+      case( 2 ): op.eff.push_back( { v , y } ); break;   // any -> y
+      default: break;
+      }
+     }
+    if( op.eff.empty() )
+     op.eff.push_back( { 0 , std::uint32_t( gen() % r.ranges[ 0 ] ) } );
+    r.ops.push_back( std::move( op ) );
+    }
+   for( std::uint32_t v = 0 ; v < n ; ++v )
+    if( ( v == 0 ) || ( gen() % 2 ) )
+     r.goal.push_back( { v , std::uint32_t( gen() % r.ranges[ v ] ) } );
+   r.init = std::uint32_t( gen() % r.states() );
+   std::vector< std::uint32_t > fwd( r.goal.size() );
+   std::iota( fwd.begin() , fwd.end() , 0 );
+   const std::vector< std::uint32_t > bwd( fwd.rbegin() , fwd.rend() );
+   all = small_admissible( r , { fwd , bwd , random_order( fwd.size() ,
+                                                           gen() ) } , h0 ) &&
+         all;
+   }
+  check( all , "random small tasks: the saturated cost partitionings over "
+         "the exported Cartesian abstractions, admissible" );
   }
 
  // the errors

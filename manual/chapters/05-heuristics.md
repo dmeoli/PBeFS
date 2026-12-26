@@ -2824,10 +2824,12 @@ no abstract goal by any operator, dead ends of the domain whatever the costs),
 transitions between distinct states of finite distance, and `exact_init()`. It
 is exported as an `ExplicitAbstraction` (`explicit_abstraction()`) or as a
 `LabelledTransitions`, with the operators whose transitions are all self-loops
-as irrelevant labels; hence, `saturated_costs`, `saturated_partition`, the
-orders and `CostPartitionStore` work on it unchanged, and the transitions may
-be freed (`release_transitions()`, or `keep_transitions = false`) once the
-tables are computed. In turn, `additive_cartesian( d , goals , cost , limits )`
+as irrelevant labels and the self-loops of the others among the transitions,
+which keep their saturated costs at least 0 under any cost function; hence,
+`saturated_costs`, `saturated_partition`, the orders and `CostPartitionStore`
+work on it unchanged, and the transitions may be freed
+(`release_transitions()`, or `keep_transitions = false`) once the tables are
+computed. In turn, `additive_cartesian( d , goals , cost , limits )`
 refines one abstraction per goal, in their order (or one per
 `CartesianSubtask`, a goal with its own initial states, when it is given
 subtasks in place of goals), each under the costs left by the saturated costs

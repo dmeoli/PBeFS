@@ -2115,7 +2115,8 @@ two barriers, runs as follows:
           c(w, v) over the predecessors w, parent(v) ← that w;  fix v in U
 20  procedure EPISODE(changes)                       ▷ between barriers
 21     each worker applies the changes of the edges into its states, as
-          LPAStar::edge_changed(), and the owner of t* those of the goals
+          LPAStar::edge_changed(), and those of the goals it owns, whose
+          new m(t) the owner of t* sets in its mirror at the barrier
 22     restart, or repair: if an increase met a parent edge, a goal was
           removed or added underconsistent, or the key of t* rose,
           WORKER(·, 1) to quiescence and a barrier; then the frozen

@@ -93,6 +93,20 @@ Table by table, single build:
   6ffd4fb. A cell is evaluations / moved, summed per domain over the rows of
   scheme sequential.
 
+The families ratios, samples, fig:ratios, fig:episode and incbb were run
+again on 33acca4 (1b15468 with the second key of the ties deep made
+2 k_1 - m + 1) by the same queues, in `onebuild/rerun-33acca4/`
+(`ROOT` with that build; `collect.py` reads its lpaworld lines with
+`dynamic/header-1b15468.txt`, which adds the five columns that AStarBench
+prints since 5a7e3d7). Every sequential count equals that of 5b25732; the
+threaded ones vary with the interleaving (`diff-dynamic.csv`,
+`diff-incbb.csv`: the numbers of the paper, of 5b25732 and of 33acca4);
+`ir-p11.csv` gives the instructions of AStarBench at 1b15468 and 33acca4.
+The CSVs of `incbb/counts` are those of the branch incremental-bnb, before
+the restart of the incremental B&B was decided by the recompute policy
+(35 restarts of 40 on the flowshops); tab:incbb is that of 5b25732 (40),
+which 33acca4 gives back.
+
 Other builds:
 
 - cpdb, rubik, taillard, dimacs, pisinger: build a193461; `lanes/build.sh`,

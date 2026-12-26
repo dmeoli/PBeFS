@@ -1,0 +1,178 @@
+where,row,column,paper,5b25732,rerun,rerun_in_5b25732_range
+fig:ratios,near p=4,configurations,29,29,29,same
+fig:ratios,near p=4,(i) total work gm,1.93,"1.303 [1.283, 1.33]","1.291 [1.274, 1.31]",yes
+fig:ratios,near p=4,(i) total work min,1.01,"0.8876 [0.8333, 0.9211]","0.8842 [0.8043, 0.9282]",yes
+fig:ratios,near p=4,(i) total work max,7.79,"1.881 [1.677, 2.178]","1.786 [1.671, 1.966]",yes
+fig:ratios,near p=4,(ii) seq/load gm,1.94,"2.82 [2.759, 2.871]","2.861 [2.819, 2.893]",yes
+fig:ratios,near p=4,(ii) seq/load min,0.51,"1.872 [1.506, 2.181]","2.075 [1.839, 2.212]",yes
+fig:ratios,near p=4,(ii) seq/load max,3.69,"4.302 [4.08, 4.58]","4.343 [4.14, 4.728]",yes
+tab:ratios,near p=4,HDA* / load,50,"36.8 [35.93, 37.5]","37.12 [36.77, 37.53]",yes
+tab:ratios,near p=4,A* / load,73,"106.5 [104.2, 108.4]","108 [106.5, 109.3]",yes
+tab:ratios,near p=4,sent / exp.,2.98,"3.096 [3.094, 3.098]","3.096 [3.094, 3.097]",yes
+tab:ratios,near p=4,restarts %,4.9,"2.544 [2.476, 2.774]","2.574 [2.513, 2.65]",yes
+text sec:incpaths,near p=4,coalescing merged/(merged+sent) %,3,"5.279 [5.218, 5.321]","5.26 [5.225, 5.284]",yes
+text sec:incpaths,near p=4,argmax (i) rep1,,Berlin_0_512 robot 1:near:5,ost003d robot 100:near:5,DIFF
+TODO split (new),near p=4,"excess = HD expanded - seq expanded (mean/ep, am over configs)",0,"1344 [1289, 1397]","1332 [1290, 1378]",yes
+TODO split (new),near p=4,HD expanded,0,"4086 [4032, 4140]","4075 [4032, 4120]",yes
+TODO split (new),near p=4,HD reexpanded,0,"1800 [1762, 1828]","1780 [1755, 1803]",yes
+TODO split (new),near p=4,seq reexpanded,0,1267,1267,same
+TODO split (new),near p=4,HD aborted_work,0,"1229 [1209, 1263]","1242 [1226, 1274]",yes
+TODO split (new),near p=4,HD aborts,0,"0.02544 [0.02476, 0.02774]","0.02574 [0.02513, 0.0265]",yes
+TODO split (new),near p=4,HD beyond,0,"68.26 [60.58, 76.66]","62.89 [58.5, 66.92]",yes
+TODO split (new),near p=4,HD under,0,"1733 [1713, 1742]","1728 [1713, 1739]",yes
+TODO split (new),near p=4,HD inlined,0,0,0,same
+fig:ratios,near p=16,configurations,29,29,29,same
+fig:ratios,near p=16,(i) total work gm,1.97,"1.372 [1.301, 1.454]","1.303 [1.274, 1.324]",yes
+fig:ratios,near p=16,(i) total work min,1.03,"0.8976 [0.8296, 0.9576]","0.9536 [0.9285, 0.9836]",yes
+fig:ratios,near p=16,(i) total work max,7.78,"2.191 [1.725, 2.869]","1.776 [1.718, 1.883]",yes
+fig:ratios,near p=16,(ii) seq/load gm,6.63,"8.818 [8.276, 9.493]","9.429 [9.152, 9.762]",yes
+fig:ratios,near p=16,(ii) seq/load min,1.99,"3.843 [2.61, 4.545]","5.123 [4.554, 5.641]",NO
+fig:ratios,near p=16,(ii) seq/load max,11.2,"14.75 [14.04, 15.78]","14.1 [13.88, 14.35]",yes
+tab:ratios,near p=16,HDA* / load,71,"34.56 [33.1, 36.02]","35.08 [34.69, 35.46]",yes
+tab:ratios,near p=16,A* / load,250,"333 [312.5, 358.4]","356.1 [345.6, 368.6]",yes
+tab:ratios,near p=16,sent / exp.,3.87,"3.866 [3.861, 3.875]","3.863 [3.86, 3.866]",yes
+tab:ratios,near p=16,restarts %,4.6,"1.952 [1.489, 2.517]","2.335 [2.124, 2.563]",yes
+text sec:incpaths,near p=16,coalescing merged/(merged+sent) %,1,"1.586 [1.521, 1.652]","1.523 [1.484, 1.566]",yes
+text sec:incpaths,near p=16,argmax (i) rep1,,Berlin_0_512 robot 1:near:5,ost003d robot 100:near:5,DIFF
+TODO split (new),near p=16,"excess = HD expanded - seq expanded (mean/ep, am over configs)",0,"1663 [1318, 1914]","1414 [1282, 1490]",yes
+TODO split (new),near p=16,HD expanded,0,"4405 [4060, 4657]","4157 [4025, 4232]",yes
+TODO split (new),near p=16,HD reexpanded,0,"2185 [1799, 2480]","1888 [1726, 1962]",yes
+TODO split (new),near p=16,seq reexpanded,0,1267,1267,same
+TODO split (new),near p=16,HD aborted_work,0,"1075 [968.2, 1232]","1182 [1131, 1249]",yes
+TODO split (new),near p=16,HD aborts,0,"0.01952 [0.01489, 0.02517]","0.02335 [0.02124, 0.02563]",yes
+TODO split (new),near p=16,HD beyond,0,"135.9 [69.4, 190.5]","78.88 [51.86, 89.83]",yes
+TODO split (new),near p=16,HD under,0,"1823 [1726, 1909]","1755 [1711, 1775]",yes
+TODO split (new),near p=16,HD inlined,0,0,0,same
+fig:ratios,far p=4,configurations,17,17,17,same
+fig:ratios,far p=4,(i) total work gm,1.18,"1.168 [1.146, 1.223]","1.142 [1.133, 1.147]",yes
+fig:ratios,far p=4,(i) total work min,1.04,"0.8522 [0.8097, 0.8892]","0.8053 [0.7606, 0.8235]",yes
+fig:ratios,far p=4,(i) total work max,1.42,"1.572 [1.382, 2.055]","1.463 [1.386, 1.589]",yes
+fig:ratios,far p=4,(ii) seq/load gm,2.85,"2.859 [2.731, 2.913]","2.93 [2.909, 2.948]",yes
+fig:ratios,far p=4,(ii) seq/load min,2.32,"2.102 [1.664, 2.326]","2.278 [2.039, 2.354]",yes
+fig:ratios,far p=4,(ii) seq/load max,3.35,"3.562 [3.489, 3.733]","3.697 [3.632, 3.898]",yes
+tab:ratios,far p=4,HDA* / load,556,"267.3 [257.5, 272.4]","273.4 [272.3, 275.5]",yes
+tab:ratios,far p=4,A* / load,780,"783.1 [748.1, 797.8]","802.4 [796.6, 807.5]",yes
+tab:ratios,far p=4,sent / exp.,2.93,"2.899 [2.88, 2.939]","2.876 [2.87, 2.879]",NO
+tab:ratios,far p=4,restarts %,0,0,0,same
+text sec:incpaths,far p=4,coalescing merged/(merged+sent) %,3,"3.969 [3.778, 4.16]","3.873 [3.86, 3.896]",yes
+text sec:incpaths,far p=4,argmax (i) rep1,,Berlin_0_512 robot 100:far:5,brc202d fixed 10:far:5,DIFF
+fig:ratios,far p=16,configurations,17,17,17,same
+fig:ratios,far p=16,(i) total work gm,1.18,"1.186 [1.167, 1.203]","1.171 [1.156, 1.186]",yes
+fig:ratios,far p=16,(i) total work min,1.04,"0.8356 [0.8108, 0.8747]","0.8843 [0.757, 1.008]",yes
+fig:ratios,far p=16,(i) total work max,1.45,"1.515 [1.419, 1.607]","1.526 [1.417, 1.649]",yes
+fig:ratios,far p=16,(ii) seq/load gm,8.0,"7.707 [7.48, 7.921]","7.945 [7.728, 8.115]",yes
+fig:ratios,far p=16,(ii) seq/load min,4.0,"4.059 [3.735, 4.182]","4.111 [4.079, 4.15]",yes
+fig:ratios,far p=16,(ii) seq/load max,11.2,"11.13 [10.48, 11.6]","11.54 [11.3, 11.64]",yes
+tab:ratios,far p=16,HDA* / load,688,"217.3 [205.6, 227.3]","211.7 [206.5, 216.9]",yes
+tab:ratios,far p=16,A* / load,2190,"2111 [2049, 2169]","2176 [2116, 2222]",yes
+tab:ratios,far p=16,sent / exp.,3.74,"3.582 [3.572, 3.589]","3.585 [3.56, 3.608]",yes
+tab:ratios,far p=16,restarts %,0,0,0,same
+text sec:incpaths,far p=16,coalescing merged/(merged+sent) %,1,"1.395 [1.327, 1.442]","1.34 [1.283, 1.383]",yes
+text sec:incpaths,far p=16,argmax (i) rep1,,brc202d fixed 10:far:5,Berlin_0_512 robot 100:far:5,DIFF
+tab:ratios,gridworlds p=16,hda,54,"21.34 [20.11, 22.93]","20.75 [20.19, 21.7]",yes
+tab:ratios,gridworlds p=16,astar,38,"49.97 [42.43, 57.19]","54.11 [44.96, 57.51]",yes
+tab:ratios,gridworlds p=16,sent,3.33,"3.334 [3.327, 3.352]","3.322 [3.313, 3.337]",yes
+tab:ratios,gridworlds p=16,restarts %,0.2,"0.04 [0, 0.2]",0,DIFF
+text sec:incpaths,HDA*/load,least (50 to 688),50,"36.8 [35.93, 37.5]","37.12 [36.77, 37.53]",yes
+text sec:incpaths,HDA*/load,largest (50 to 688),688,"217.3 [205.6, 227.3]","211.7 [206.5, 216.9]",yes
+text sec:incpaths,brc202d fixed 10:far p=16,(i) 1.45,1.45,"1.494 [1.419, 1.587]","1.441 [1.417, 1.526]",yes
+text sec:incpaths,Berlin fixed 1:near p=4,(i) 7.79,7.79,"0.8907 [0.8333, 0.9278]","0.8853 [0.8043, 0.9282]",yes
+tab:samples,gridworld fig8,A*,199,198.624,198.624,same
+tab:samples,gridworld fig8,LPA*,16.3,16.292,16.292,same
+tab:samples,gridworld fig8,D* Lite,20.0,19.984,19.984,same
+tab:samples,gridworld fig8,HDA* load,264,"60.452 [47.936, 83.164]","51.3888 [46.884, 66.84]",yes
+tab:samples,gridworld fig8,HD-LPA* total,23.5,"17.8224 [16.528, 20.02]","17.5392 [16.448, 18.916]",yes
+tab:samples,gridworld fig8,HD-LPA* load,3.2,"2.5864 [2.428, 2.792]","2.5368 [2.42, 2.676]",yes
+tab:samples,Berlin_0_512,A*,62414,62414.4,62414.4,same
+tab:samples,Berlin_0_512,LPA*,18022,18022.1,18022.1,same
+tab:samples,Berlin_0_512,D* Lite,6004,6003.98,6003.98,same
+tab:samples,Berlin_0_512,HDA* load,16795,"6078.55 [5853.03, 6574.85]","5835.74 [5752.2, 5909.43]",yes
+tab:samples,Berlin_0_512,HD-LPA* total,37685,"27661.8 [26963.1, 29688.8]","26507.2 [25886.8, 27441.7]",yes
+tab:samples,Berlin_0_512,HD-LPA* load,2420,"1822.11 [1753.29, 2009.66]","1729.92 [1681.98, 1789.3]",yes
+tab:samples,brc202d,A*,37513,37513.3,37513.3,same
+tab:samples,brc202d,LPA*,3761,3760.92,3760.92,same
+tab:samples,brc202d,D* Lite,3817,3817.02,3817.02,same
+tab:samples,brc202d,HDA* load,6359,"3263.54 [2848.05, 3680.9]","2852.68 [2768.2, 2976.24]",yes
+tab:samples,brc202d,HD-LPA* total,7000,"6761.53 [6319.46, 7197.61]","6020.77 [5905.66, 6260.71]",NO
+tab:samples,brc202d,HD-LPA* load,467,"469.027 [437.02, 500.74]","409.46 [402.08, 427.456]",NO
+tab:samples,random digraph,A*,16934,16933.6,16933.6,same
+tab:samples,random digraph,LPA*,4120,4119.77,4119.77,same
+tab:samples,random digraph,D* Lite,4539,4538.61,4538.61,same
+tab:samples,random digraph,HDA* load,5548,"1272.88 [1181.63, 1526.59]","1267.01 [1192.13, 1464.36]",yes
+tab:samples,random digraph,HD-LPA* total,6547,"4904.83 [4604.24, 5240.85]","4748.65 [4595.47, 5086.29]",yes
+tab:samples,random digraph,HD-LPA* load,448,"365.034 [323.532, 421.472]","342.394 [322.38, 393.688]",yes
+text sec:incpaths,Berlin 100 near fixed,D* Lite 6004,6004,6004,6004,same
+text sec:incpaths,Berlin 100 near fixed,LPA* 18022,18022,1.802e+04,1.802e+04,same
+text sec:incpaths,brc202d fixed 10:far:5,"LPA*/D* Lite (""6 to 7 times""; archived data 7.37)",7.37,7.369,7.369,same
+text sec:incpaths,brc202d fixed 100:far:5,"LPA*/D* Lite (""6 to 7 times""; archived data 7.05)",7.05,7.055,7.055,same
+text sec:incpaths,rep 1,episodes of the incremental searches,83925,8.392e+04,8.392e+04,same
+text sec:incpaths,rep 1,episodes with A* and HDA*,159690,1.597e+05,1.597e+05,same
+text sec:incpaths,rep 1,episodes whose cost differs from A*,0,0,0,same
+text sec:incpaths,rep 2,episodes of the incremental searches,83925,8.392e+04,8.392e+04,same
+text sec:incpaths,rep 2,episodes with A* and HDA*,159690,1.597e+05,1.597e+05,same
+text sec:incpaths,rep 2,episodes whose cost differs from A*,0,0,0,same
+text sec:incpaths,rep 3,episodes of the incremental searches,83925,8.392e+04,8.392e+04,same
+text sec:incpaths,rep 3,episodes with A* and HDA*,159690,1.597e+05,1.597e+05,same
+text sec:incpaths,rep 3,episodes whose cost differs from A*,0,0,0,same
+text sec:incpaths,rep 4,episodes of the incremental searches,83925,8.392e+04,8.392e+04,same
+text sec:incpaths,rep 4,episodes with A* and HDA*,159690,1.597e+05,1.597e+05,same
+text sec:incpaths,rep 4,episodes whose cost differs from A*,0,0,0,same
+text sec:incpaths,rep 5,episodes of the incremental searches,83925,8.392e+04,8.392e+04,same
+text sec:incpaths,rep 5,episodes with A* and HDA*,159690,1.597e+05,1.597e+05,same
+text sec:incpaths,rep 5,episodes whose cost differs from A*,0,0,0,same
+fig:episode(a),A* from scratch,expansions/ep,259.9,259.917,259.917,same
+fig:episode(a),A* from scratch,least world,18.7,18.67,18.67,same
+fig:episode(a),A* from scratch,largest world,573.0,572.98,572.98,same
+fig:episode(a),LPA*,expansions/ep,22.8,22.7758,22.7758,same
+fig:episode(a),LPA*,least world,0.6,0.642,0.642,same
+fig:episode(a),LPA*,largest world,55.6,55.634,55.634,same
+fig:episode(a),HD-LPA* p=4,expansions/ep (mean of reps; range over reps),25.1,"25.14 [24.89, 25.39]","24.96 [24.45, 25.2]",yes
+fig:episode(a),HD-LPA* p=4,least world (mean of reps),1.3,1.1776,1.2076,DIFF
+fig:episode(a),HD-LPA* p=4,largest world (mean of reps),59.8,60.2148,59.0636,DIFF
+text sec:incpaths,HD-LPA* p=4,sent per expansion,3.0,"3.004 [3.003, 3.005]","3.004 [3.003, 3.005]",yes
+fig:ratios,gridworld p=4 (8 worlds),(i) gm,1.10587,1.11277,1.11423,DIFF
+fig:ratios,gridworld p=4,(i) min,1.04677,1.0445,1.04437,DIFF
+fig:ratios,gridworld p=4,(i) max,1.17241,1.18406,1.21877,DIFF
+fig:ratios,gridworld p=4,(ii) gm,2.74785,2.73299,2.72868,DIFF
+fig:ratios,gridworld p=4,(ii) min,2.46705,2.44225,2.29343,DIFF
+fig:ratios,gridworld p=4,(ii) max,3.06643,3.06589,3.06322,DIFF
+text sec:incpaths,gridworld p=4,(i) gm per rep (1.11 / 1.08),1.11,"1.113 [1.104, 1.126]","1.111 [1.081, 1.153]",yes
+fig:ratios,gridworld p=4 hollow world 1,(i),1.08484,1.1557,1.17256,DIFF
+fig:ratios,gridworld p=4 hollow world 1,(ii),2.509,2.40509,2.38656,DIFF
+fig:ratios,gridworld p=4 hollow world 5,(i),1.95514,1.83427,1.881,DIFF
+fig:ratios,gridworld p=4 hollow world 5,(ii),1.50563,1.57972,1.54179,DIFF
+fig:episode(a),HD-LPA* p=16,expansions/ep (mean of reps; range over reps),24.4,"25.26 [24.32, 27.94]","24.46 [24.25, 24.79]",yes
+fig:episode(a),HD-LPA* p=16,least world (mean of reps),1.2,1.368,1.2676,DIFF
+fig:episode(a),HD-LPA* p=16,largest world (mean of reps),57.7,59.3992,58.1936,DIFF
+text sec:incpaths,HD-LPA* p=16,sent per expansion,3.8,"3.781 [3.775, 3.783]","3.782 [3.781, 3.782]",yes
+fig:ratios,gridworld p=16 (8 worlds),(i) gm,1.07835,1.11919,1.08987,DIFF
+fig:ratios,gridworld p=16,(i) min,1.02676,1.06768,1.02496,DIFF
+fig:ratios,gridworld p=16,(i) max,1.12142,1.16966,1.15762,DIFF
+fig:ratios,gridworld p=16,(ii) gm,6.58675,6.41239,6.56496,DIFF
+fig:ratios,gridworld p=16,(ii) min,5.16791,5.01812,5.06028,DIFF
+fig:ratios,gridworld p=16,(ii) max,7.97277,7.73339,7.9057,DIFF
+text sec:incpaths,gridworld p=16,(i) gm per rep (1.11 / 1.08),1.08,"1.119 [1.079, 1.224]","1.089 [1.074, 1.126]",yes
+fig:ratios,gridworld p=16 hollow world 1,(i),1.09632,1.13112,1.13274,DIFF
+fig:ratios,gridworld p=16 hollow world 1,(ii),5.10531,4.95115,5.03159,DIFF
+fig:ratios,gridworld p=16 hollow world 5,(i),1.88287,2.13084,1.97445,DIFF
+fig:ratios,gridworld p=16 hollow world 5,(ii),3.16568,2.92883,3.00562,DIFF
+text sec:incpaths,callgrind HD-LPA* p=4,expansions/ep,98.7,97.671,94.4404,DIFF
+text sec:incpaths,callgrind HD-LPA* p=16,expansions/ep,87.8,92.1818,85.143,DIFF
+fig:episode(b),cg-astar,Ir per expansion of the repair,2193,2220.46,2220.7,DIFF
+fig:episode(b),cg-lpa,Ir per expansion of the repair,3492,3647.2,3629.87,DIFF
+fig:episode(b),cg-hdlpa4,Ir per expansion of the repair,5333,5774.47,5512.1,DIFF
+fig:episode(b),cg-hdlpa4,Ir per expansion without polls,4633,4786.86,4309.6,DIFF
+text sec:incpaths,cg-hdlpa4,polls % of the repair,13,17.1031,21.8157,DIFF
+fig:episode(b),cg-hdlpa16,Ir per expansion of the repair,11545,11860.8,12053.5,DIFF
+fig:episode(b),cg-hdlpa16,Ir per expansion without polls,7214,6953.33,3853.59,DIFF
+text sec:incpaths,cg-hdlpa16,polls % of the repair,38,41.3753,68.0294,DIFF
+text sec:incpaths,HD-LPA* p=4,Ir per episode / LPA*,1.7,1.74769,1.66433,DIFF
+text sec:incpaths,HD-LPA* p=4,Ir per episode / LPA* without polls,1.5,1.44878,1.30124,DIFF
+text sec:incpaths,HD-LPA* p=16,Ir per episode / LPA*,3.5,3.60682,3.5662,DIFF
+text sec:incpaths,HD-LPA* p=16,Ir per episode / LPA* without polls,2.2,2.11449,1.14014,DIFF
+text sec:incpaths,A* from scratch,Ir of the repair / LPA*,7.0,6.77796,6.81105,DIFF
+text sec:incpaths (KoLF04 setting),"A* ties to least g, 1000 worlds",expansions/ep,321.2,321.202,321.202,same
+text sec:incpaths (KoLF04 setting),"LPA*, 1000 worlds",expansions/ep,26.08,26.0755,26.0755,same
+text sec:incpaths (KoLF04 setting),A* vs 307.93,percent more,4.3,4.31012,4.31012,same
+text sec:incpaths (KoLF04 setting),LPA* vs 23.71,percent more,10,9.97679,9.97679,same
+text sec:incpaths (KoLF04 setting),standard error,"percent of the mean (A*, LPA*)",3,"3.267 [2.69, 3.845]","3.267 [2.69, 3.845]",yes

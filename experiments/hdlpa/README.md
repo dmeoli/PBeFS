@@ -51,10 +51,11 @@ Table by table, single build:
   the interleaved executor, so that its counts are the same at every run; it
   is compiled with the flags, defines and includes of AStarBench in the build
   and linked to its `libPBeFS.a`, and so is `memory/subject.cpp`.
-- compact, sddd, the bars with the hold of fig:hold and the instructions of
-  section mods: `onebuild/memory/launch.sh` (the queues `q-compact.sh`,
-  `q-hold.sh` and two workers of `q-sddd.sh`; `q-hold-w24.sh` ran the walk
-  again once its tables were cached). In `compact.csv` the bytes per stored
+- compact, sddd and the instructions of section mods:
+  `onebuild/memory/launch.sh` (the queues `q-compact.sh` and two workers of
+  `q-sddd.sh`; its queue `q-hold.sh`, campaign `memory` of `hold.csv`, is
+  not used by the paper, and `q-hold-w24.sh` ran its walk again once its
+  tables were cached). In `compact.csv` the bytes per stored
   node are the sum of `bytes` over that of `stored` on the 100 instances; the
   columns of `sddd.csv` are taken over the 97 instances that A* solved at
   6ffd4fb, and its RSS is the peak resident memory of `/usr/bin/time` in GiB;
@@ -63,8 +64,10 @@ Table by table, single build:
   `HDAStar::solve`). `small.txt` holds the walks of the 24-puzzle,
   `tools/bench/sota/instances.py` with `walk(25, 5, 40, s)`, s = 1, 2. The
   outputs are in `raw.tar.xz`.
-- the bars without the hold of fig:hold: no option of 5b25732 disables the
-  hold, so the baseline is ab343b6, the parent of the commit that introduces
+- fig:hold, both bars, and the numbers of section fromscratch on the hold:
+  `hold/launch.sh`, campaign `hold` of `hold.csv` (5b25732 with the hold,
+  ab343b6 without it, run side by side under the same load). No option of
+  5b25732 disables the hold, so the baseline is ab343b6, the parent of the commit that introduces
   it (`hold/build.sh` in `$HOLD`); `hold/launch.sh` runs A* there and then
   each point with and without the hold (`hold/run1.sh` pins the workers to
   the given cores). In `hold.csv` the rows of campaign `memory` are those of
@@ -213,6 +216,11 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | flowshop code of Gmys et al. (section bbseqres) | c94bfd0, its own build |
 | relaxation-based B&B of SMS++, milp and knapgap, with PBeFS 5b25732 and Gurobi 13.0 | SMS++ d971d2f, BranchAndXSolver 4e4e9e8, LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78, GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd, SubGradSolver 7dec072, tests 406f0b2 (umbrella 693162d) |
 | the same, re-solves of section bbresults | SMS++ 307ea9c, BranchAndXSolver 854d58c, LagrangianDualSolver 0e67990, tests be67dbf (umbrella 693162d) |
+
+The GAP rows of milp and knapgap use LagrangianDualSolver 29ee9eb, which is
+on the SMS++ branch `feature/gap-primal-penalties` and not in develop (the
+GAP configuration needs its `dblPenaltyRecoveryFrac`); the branch is kept
+until the paper is published.
 
 ADS is downloaded by the CMake of PBeFS at the commit that it pins
 (`pbefs_pin(PBEFS_ADS_COMMIT ...)`), which is why ab343b6 has another ADS.

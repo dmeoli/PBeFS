@@ -1,0 +1,8 @@
+t-nibble6 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc nibble --compress 1 --build 16
+t-mod36 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc mod3 --compress 1 --build 16
+t-min2 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc min --compress 2 --build 16
+t-min4 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc min --compress 4 --build 16
+t-min8 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc min --compress 8 --build 16
+t-twin8 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 6 --enc min --compress 8 --twin 1 --build 16
+t-mod37 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 7 --enc mod3 --compress 1 --build 16
+t-mod38 4h 40000000 ../build/tools/PDBBench --puzzle rubik --cache ../cache/rubik-pdb --file data/rubik/korf10.txt --mode table --edges 8 --enc mod3 --compress 1 --build 16

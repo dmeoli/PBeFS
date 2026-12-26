@@ -883,8 +883,10 @@ uses it to build the pattern databases
 ### A$^*$ with delayed duplicate detection: the interface
 
 `DDDAStar` is the External A$^*$ of Edelkamp, Jabbar and Schrödl
-[[39]](Z-bibliography.md#ref-39), with the hash-based DDD of Korf
-[[40]](Z-bibliography.md#ref-40) in place of the external sorts. It
+[[39]](Z-bibliography.md#ref-39), extended to positive integer costs (it
+subtracts all the closed buckets of the same $h$, where the original, for
+unit costs, subtracts the two before the bucket), with the hash-based DDD
+of Korf [[40]](Z-bibliography.md#ref-40) in place of the external sorts. It
 requires a `DiskDomain` ([`DDDAStar.h:142`][DDDAStar.h:142]), i.e., a
 `Domain` with integer costs, since a bucket is a pair of values, and
 with trivially copyable states, since they are written to the files as

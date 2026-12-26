@@ -4,9 +4,11 @@
 /** @file
  * Header file for the class template DDDAStar, the A* search with delayed
  * duplicate detection, whose OPEN and CLOSED lists are files on the disk:
- * the External A* of Edelkamp, Jabbar and Schrödl (2004), with the
- * hash-based delayed duplicate detection of Korf (2008) in place of the
- * external sorts.
+ * the External A* of Edelkamp, Jabbar and Schrödl (2004), extended to
+ * positive integer costs (it subtracts all the closed buckets of the same
+ * \f$ h \f$, where the original, for unit costs, subtracts the two before
+ * the bucket), with the hash-based delayed duplicate detection of Korf
+ * (2008) in place of the external sorts.
  *
  * The nodes are kept in buckets \f$ ( g , h ) \f$, one per pair of values,
  * each bucket split into \f$ P \f$ files by the hash of the state, so that
@@ -41,16 +43,15 @@
  * appended through a buffer per file of the buckets they go to (line 12),
  * so that the memory of the search is that of the largest file with its
  * copies, about \f$ 1 / P \f$ of the largest bucket, plus the buffers of
- * the files written and of the scans, and not that of the states
- * generated. The files of the closed buckets are kept to the end, since a
- * duplicate may be in any of them with the same \f$ h \f$; a domain whose
- * duplicates are only a few layers back (the undirected graphs with unit
- * costs, as in the frontier search of Korf et al.) could drop the older
- * ones, which is not done here. Each record carries the hash of the parent
- * of its state and, in an OperatorDomain, the operator that generated it,
- * so that the move back to the parent is not generated [see
- * OperatorDomain]; the hash is the one by which the path is traced back
- * from the goal at the end:
+ * the files written and of the scans, and not that of the states generated.
+ * The files of the closed buckets are kept to the end, since a duplicate
+ * may be in any of them with the same \f$ h \f$; on the undirected graphs
+ * with unit costs the duplicates are at most two layers back (Munagala and
+ * Ranade, 1999), and the original External A* subtracts only those, which
+ * is not done here. Each record carries the hash of the parent of its state
+ * and, in an OperatorDomain, the operator that generated it, so that the
+ * move back to the parent is not generated [see OperatorDomain]; the hash
+ * is the one by which the path is traced back from the goal at the end:
  * the parent is looked for in the closed files of its partition, with a
  * smaller \f$ g \f$, and checked to have the state as a successor at the
  * cost of the difference of the two \f$ g \f$.

@@ -92,6 +92,22 @@ Table by table, single build:
   `bbseq/bbseq.csv` is its output at 5b25732, equal cell by cell to that of
   6ffd4fb. A cell is evaluations / moved, summed per domain over the rows of
   scheme sequential.
+- taillard, dimacs, pisinger and the scan under the lock of section
+  locality: `onebuild/bnb/` (its README lists the files). The jobs of
+  `scripts/jobs.txt` (`mkjobs.py`, `mkqscan.py`) run through `run1.sh` under
+  `scripts/sched.py`; `BranchAndBoundBench` gives `taillard.csv`,
+  `dimacs.csv` and `pisinger.csv`, one row per run, the runs with 16
+  workers repeated 5 times (mean and range in the tables), every knapsack
+  under a limit of 10^9 nodes. The scan is counted by callgrind on 5b25732
+  with `qscan/measure.patch` and the flags of the single build
+  (`scripts/qscan-build.sh`), 6 runs of the seed 3 per variant, since
+  callgrind serializes the 16 threads in an order that changes from run to
+  run; `scripts/qscan.py` writes `qscan-derived.csv`, and `qscan.csv` adds
+  the load. `diff-bnb.csv` compares every number of these tables and of the
+  text around them with the earlier builds, with the cause of each change.
+  These are counts taken on a loaded machine: the sequential ones do not
+  depend on the load, those with 16 workers and the instructions of the scan
+  depend on the interleaving, and no time is taken from them.
 
 The families ratios, samples, fig:ratios, fig:episode and incbb were run
 again on 33acca4 (1b15468 with the second key of the ties deep made
@@ -109,7 +125,7 @@ which 33acca4 gives back.
 
 Other builds:
 
-- cpdb, rubik, taillard, dimacs, pisinger: build a193461; `lanes/build.sh`,
+- cpdb, rubik and the earlier taillard, dimacs and pisinger: build a193461; `lanes/build.sh`,
   then `lanes/lane.sh <plan>` for each plan (lines: name, hours, binary,
   options), outputs `lanes/runs/<name>.csv`; `collect.py` prints the rows by
   2, by 4, by 8 and two by 8 of cpdb, the instances 7 and 8 of rubik and
@@ -129,7 +145,7 @@ Other builds:
   (cpdb: 4 bits and mod 3 with 6, 7 and 8 edges) and `pB.txt` (instances 1-6,
   9 and 10 of rubik, 8 edges mod 3) as a lane of its own; outputs
   `recount/runs/<name>.csv`.
-- the scan under the lock of section locality: PBeFS d4a1c9f with
+- the earlier counts of the scan under the lock: PBeFS d4a1c9f with
   `qscan/measure.patch` (the options `--locked_scan` and `--first` of
   BranchAndBoundCounts, the two pops of the queue out of line, and the walk
   along the parents under `-DPBEFS_QSCAN_WALK`), Release plus `-g`;
@@ -165,6 +181,6 @@ knapsacks are the `smallcoeff` set of Pisinger, and the tables of Rubik's
 cube (5.4 GB) are rebuilt in `cache/` by the first run.
 
 Not here: the timings, still to be taken, and the single-build runs of
-Rubik's cube and of the B&B tables, not finished. The value 10 instead of 12
+Rubik's cube, not finished. The value 10 instead of 12
 of section algorithm came from an earlier version of the simulator, without
 the strict inequality for the goals, which was not kept.

@@ -1254,7 +1254,7 @@ array and the high ones in unary, $2 + \lceil \log_2(u / n) \rceil$ bits per
 state, searched in place by `nextGEQ` in $O(1)$ expected time.
 
 **Algorithm 4.8** (Sorted DDD-A$^*$, the pseudocode of the header
-[`SortedDDDAStar.h:26-38`][SortedDDDAStar.h:26-37]).
+[`SortedDDDAStar.h:26-38`][SortedDDDAStar.h:26-38]).
 
 ```text
  1  procedure SortedDDD-A*(s₀)
@@ -2647,6 +2647,6 @@ first two depths of the tree that the test checks.
 [RealTimeSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/RealTimeSearch.h
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [SortedDDDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h
-[SortedDDDAStar.h:26-37]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h#L26-L38
+[SortedDDDAStar.h:26-38]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SortedDDDAStar.h#L26-L38
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [WidthSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/WidthSearch.h

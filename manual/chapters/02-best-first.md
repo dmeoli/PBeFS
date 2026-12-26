@@ -283,7 +283,7 @@ the sliding-tile puzzles do with the Manhattan distance (cf. [Chapter
 
 The class template `AStar< D , Open >` ([`AStar.h:696`][AStar.h:696]) is
 constructed from the domain, which must outlive it, and from the
-`SearchOptions` of [`Solution.h:332`][Solution.h:332]. The three options that
+`SearchOptions` of [`Solution.h:353`][Solution.h:353]. The three options that
 concern A$^*$ itself are `node_limit`, the number of stored nodes at which the
 search gives up and returns `Status::node_limit` (0, the default, for no limit;
 [Proposition 2.17](02-best-first.md#prop-2-17) states when the test is made),
@@ -300,7 +300,7 @@ exhaustive (since the next release), are those of
 [§2.16](02-best-first.md#sec-2-16), with the status `bound_held`, as is
 `bound_mode`, whose proving mode ends with the status `bound_optimal` (since
 the next release). Then `solve()` runs the search and returns a `Solution`
-([`Solution.h:291`][Solution.h:291]), i.e., the `Status` (`solved`,
+([`Solution.h:312`][Solution.h:312]), i.e., the `Status` (`solved`,
 `unsolvable`, `node_limit` or `time_limit`), the `cost` of the path, the `path`
 itself as the sequence of its states from $s_0$ to the goal (empty unless the
 status is `solved`), and the counters `stats` of
@@ -3540,8 +3540,8 @@ a path that is not optimal.
 [SequenceScore.h:50]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/SequenceScore.h#L50
 [Solution.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h
 [Solution.h:117]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L117
-[Solution.h:291]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L291
-[Solution.h:332]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L332
+[Solution.h:312]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L312
+[Solution.h:353]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Solution.h#L353
 [Structures.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Structures.h
 [test.cpp]: https://github.com/dmeoli/PBeFS/blob/main/test/test.cpp
 [test.h:445]: https://github.com/dmeoli/PBeFS/blob/main/test/test.h#L445

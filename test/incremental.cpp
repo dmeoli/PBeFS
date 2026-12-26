@@ -783,6 +783,30 @@ static void check_unbatched_grid( std::uint64_t seed )
  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// with Ties::deep the key in U of an overconsistent state across a move of
+// the robot of D* Lite that leaves its first key unchanged (k_m rises by 1,
+// h falls by 1): a of m = 5, h = 3 queued before the move, c of m = 4,
+// h = 3 after it, both of first key 8; the key of a stays the stored one,
+// a, of larger g, comes before c, and both after an underconsistent state
+// of first key 8
+
+static void check_lpa_ties_move( void )
+{
+ using K = LPAKey< int >;
+ const auto qk = []( int m , int h , int km ) {
+  return( detail::lpa_queue_key( K{ m + h + km , m } , true , true ) );
+  };
+ const K a0 = qk( 5 , 3 , 0 );                  // a stored before the move
+ const K a1 = qk( 5 , 2 , 1 );                  // a after the move
+ const K c1 = qk( 4 , 3 , 1 );                  // c queued after the move
+ const K u1{ 8 , 7 };                           // m = 7 = k_1 - k_m
+ check( ( a0 == a1 ) && ( a1 < c1 ) && ( u1 < a1 ) &&
+        ( qk( 5 , 3 , 0 ) < qk( 4 , 4 , 0 ) ) ,
+        "LPA* with Ties::deep: the key of an overconsistent state across a "
+        "move of the robot" );
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // LPA* and D* Lite with the choice between repair and restart and the ties
 // of HD-LPA* [see IncrementalOptions], on gridworlds whose costs change,
 // every episode against A* from scratch: with Policy::repair and Ties::lpa
@@ -1147,6 +1171,7 @@ void test_lpa( const std::string & )
  check_lpa_digraphs();
  check_dstar_lite();
  check_lpa_policy();
+ check_lpa_ties_move();
  check_observers();
  check_rebuilt( 3 );
  check_gaa_paper( false );

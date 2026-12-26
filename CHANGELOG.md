@@ -2894,6 +2894,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets of the derived variables computed before the sets they read. It
   now throws std::invalid_argument for them. The case sym-sas checks
   it; section 18.3 of the manual
+- with Ties::deep, the second component of the key in U of an
+  overconsistent state of LPAStar and of the workers of HDLPAStar was
+  m + 2h + 1, which falls below the stored one when a move of the robot of
+  D* Lite leaves the first component unchanged (k_m rises by as much as h
+  falls), so that U kept such a state behind the overconsistent states of
+  equal first component and smaller g queued after the move, against the
+  order "larger g first"; it is now 2 k_1 - m + 1, i.e., m + 2 (h + k_m) + 1,
+  the same order with no move and unchanged while k_1 is, so that the key
+  stored in U stays at most the current one. The eligibility, which depends
+  on k_1 only, and the costs found do not change; the expansions of HD-D*
+  Lite with 4 workers or more after a move may. The test lpa checks the key
+  across a move
+
 - with real costs, the test of lpa_below(), which takes as below the key
   [B + k_m; B] of t* also a key of first component above B + k_m within
   cost_slack() and of second component below B, is not monotone in the

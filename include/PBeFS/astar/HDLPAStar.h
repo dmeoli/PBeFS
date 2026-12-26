@@ -1070,7 +1070,7 @@ class HDLPAStar {
   Key qkey( LNode * n , const Key & k ) {
    return( detail::lpa_queue_key( k , f_a.f_deep ,
                                   n->g.load( std::memory_order_relaxed ) >
-                                  n->rhs , [ & ] { return( heur( n ) ); } ) );
+                                  n->rhs ) );
    }
 
   // whether n, of key k, is eligible below the key kt of t* [see

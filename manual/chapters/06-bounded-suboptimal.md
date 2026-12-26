@@ -2641,11 +2641,19 @@ key come in $U$ after the underconsistent ones, those of larger $g$ first, and
 an overconsistent state is eligible only if its first key is below $B + k_m$;
 the underconsistent states keep the order and the rule of LPA$^*$, which phase
 1 needs. With integer costs the queue does it with the key $[k_1; m]$ of an
-underconsistent state and $[k_1; m + 2h + 1]$ of an overconsistent one, $m =
-\min(g, \mathrm{rhs})$: within one $k_1$ the first are those of $m \le k_1 -
-k_m$ by increasing $m$, the second those of $k_1 - k_m + h + 1$ by decreasing
-$m$, and the eligible states are thus a prefix of the queue, as the worker that
-stops at the first state not eligible requires. Thus phase 2 and a restart
+underconsistent state and $[k_1; 2k_1 - m + 1]$ of an overconsistent one, $m =
+\min(g, \mathrm{rhs})$, i.e., $[k_1; m + 2(h + k_m) + 1]$: within one $k_1$ the
+first are those of $m \le k_1 - k_m$ by increasing $m$, the second those of
+$2k_1 - m + 1 \ge k_1 + k_m + 1$ by decreasing $m$, and the eligible states are
+thus a prefix of the queue, as the worker that stops at the first state not
+eligible requires. The second component depends on the key only: a move of the
+robot of D$^*$ Lite that leaves $k_1$ unchanged (it raises $k_m$ by as much as
+$h$ falls) leaves it unchanged too, so that the key stored in $U$ stays at most
+the current one, as the lazy update of $U$ requires (since the next release;
+before, the second component $m + 2h + 1$ fell below the stored one after such
+a move, and the overconsistent states of equal $k_1$ no longer came out by
+decreasing $m$, with no effect on the eligibility, which depends on $k_1$
+only). Thus phase 2 and a restart
 expand as A$^*$ with its ties toward the larger $g$, and the states of first
 key $B + k_m$ stay in $U$. With real costs, whose first keys are compared with
 a slack (`lpa_below()`), the order of LPA$^*$ (`Ties::lpa`) is kept.

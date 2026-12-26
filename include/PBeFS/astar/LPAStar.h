@@ -417,18 +417,22 @@ namespace detail {
             ( ( t == IncrementalOptions::Ties::automatic ) && ( p >= 4 ) ) ) );
   }
 
- /// the key in U of a state of key k: k, that of LPA*, or with the ties deep
- /// and an overconsistent state (over) the second key made
- /// \f$ m + 2 h + 1 \f$, h given by heur(), above the second keys
- /// \f$ m \leq k_1 - k_m \f$ of the underconsistent states of equal first
- /// key and decreasing with g among the overconsistent ones
- template< class Cost , class H >
- [[nodiscard]] LPAKey< Cost > lpa_queue_key( const LPAKey< Cost > & k ,
-                                             bool deep , bool over ,
-                                             H && heur ) {
+ /// the key in U of a state of key \f$ k = ( k_1 , m ) \f$: k, that of
+ /// LPA*, or with the ties deep and an overconsistent state (over) the
+ /// second key made \f$ 2 k_1 - m + 1 = m + 2 ( h + k_m ) + 1 \f$, above
+ /// the second keys \f$ m \leq k_1 - k_m \f$ of the underconsistent states
+ /// of equal first key and decreasing with g among the overconsistent ones;
+ /// it depends on k only, so that it does not change while \f$ k_1 \f$
+ /// does not when the robot moves and \f$ k_m \f$ grows by what h falls,
+ /// and the key stored in U stays at most the current one, as the lazy
+ /// update of U needs
+ template< class Cost >
+ [[nodiscard]] constexpr LPAKey< Cost > lpa_queue_key(
+                                  const LPAKey< Cost > & k , bool deep ,
+                                  bool over ) noexcept {
   if( ! deep || ! over || ( k.k2 == infinite_cost< Cost >() ) )
    return( k );
-  return( LPAKey< Cost >{ k.k1 , Cost( k.k2 + 2 * heur() + 1 ) } );
+  return( LPAKey< Cost >{ k.k1 , Cost( 2 * k.k1 - k.k2 + 1 ) } );
   }
 
  /// whether a state of key k is eligible below the key kt of t*: an
@@ -1063,8 +1067,7 @@ class LPAStar {
 
  // the key of n in U, of key k [see detail::lpa_queue_key()]
  Key qkey( LNode * n , const Key & k ) {
-  return( detail::lpa_queue_key( k , f_deep , n->g > n->rhs ,
-                                 [ & ] { return( heur( n ) ); } ) );
+  return( detail::lpa_queue_key( k , f_deep , n->g > n->rhs ) );
   }
 
  // the head n of a change that matters, counted in c, its bucket between

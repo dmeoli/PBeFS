@@ -2024,7 +2024,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- ADS is pinned at 2da6aea0 (PBEFS_ADS_COMMIT), which requires Google
+- ADS is pinned at f58eda3d (PBEFS_ADS_COMMIT), which requires Google
   Highway: CMake takes the Highway installed, or else the release that ADS
   downloads and installs beside it (its headers taken as those of the
   system, as those of an installed one are), and PBEFS_WITH_HIGHWAY (ON)

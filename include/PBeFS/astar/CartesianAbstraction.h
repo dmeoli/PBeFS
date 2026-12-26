@@ -1190,7 +1190,11 @@ class CartesianAbstraction {
     for( std::int32_t o : r.loops[ a ] )
      loop[ std::size_t( o ) ] = 1;
     }
-   v_tr.reserve( r.arcs );
+   std::size_t kept_loops = 0;
+   for( std::size_t a = 0 ; a < n ; ++a )
+    for( std::int32_t o : r.loops[ a ] )
+     kept_loops += moves[ std::size_t( o ) ] ? 1 : 0;
+   v_tr.reserve( r.arcs + kept_loops );
    for( std::size_t a = 0 ; a < n ; ++a ) {
     for( const auto & e : r.out[ a ] )
      v_tr.push_back( { std::uint32_t( a ) , std::uint32_t( e.op ) ,

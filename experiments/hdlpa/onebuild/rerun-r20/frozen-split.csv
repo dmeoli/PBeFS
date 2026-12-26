@@ -1,0 +1,111 @@
+set,p,configurations,measure,mean,lo,hi,share_of_excess
+near,2,29,seq_expanded,2742.6,2742.6,2742.6,
+near,2,29,expanded,4408.38,4385.15,4423.08,
+near,2,29,excess,1665.77,1642.54,1680.47,
+near,2,29,matched,2325.22,2312.26,2336.4,
+near,2,29,matched_minus_seq,-417.385,-430.34,-406.201,
+near,2,29,aborted_work,1305.63,1270.69,1328.4,0.7838
+near,2,29,excess_beyond,114.314,112.211,116.162,0.0686
+near,2,29,excess_reexpanded,639.493,633.15,645.283,0.3839
+near,2,29,frozen,12.7326,11.9736,14.3764,0.0076
+near,2,29,excess_lowered,10.9941,9.91708,11.8586,0.0066
+near,2,29,residual,2.73498e-14,-6.87879e-14,2.34357e-13,
+near,4,29,seq_expanded,2742.6,2742.6,2742.6,
+near,4,29,expanded,4052.54,4010.61,4087.11,
+near,4,29,excess,1309.93,1268.01,1344.51,
+near,4,29,matched,2255.7,2237.94,2270.99,
+near,4,29,matched_minus_seq,-486.901,-504.664,-471.614,
+near,4,29,aborted_work,1243.62,1214.56,1300.28,0.9494
+near,4,29,excess_beyond,53.8178,52.9343,54.6559,0.0411
+near,4,29,excess_reexpanded,470.077,466.474,473.622,0.3589
+near,4,29,frozen,23.4386,22.0371,25.3326,0.0179
+near,4,29,excess_lowered,5.88674,4.34249,6.4265,0.0045
+near,4,29,residual,-5.72232e-14,-2.48904e-13,1.57422e-14,
+near,8,29,seq_expanded,2742.6,2742.6,2742.6,
+near,8,29,expanded,3983.87,3967.79,3998.43,
+near,8,29,excess,1241.27,1225.18,1255.83,
+near,8,29,matched,2284.56,2271.43,2297.41,
+near,8,29,matched_minus_seq,-458.04,-471.171,-445.197,
+near,8,29,aborted_work,1189.68,1173.24,1214.16,0.9584
+near,8,29,excess_beyond,47.3199,44.019,53.4536,0.0381
+near,8,29,excess_reexpanded,429.167,415.11,452.191,0.3457
+near,8,29,frozen,27.2673,24.5793,32.7958,0.0220
+near,8,29,excess_lowered,5.87234,5.34583,6.06187,0.0047
+near,8,29,residual,1.45171e-14,-5.58021e-14,1.31359e-13,
+near,16,29,seq_expanded,2742.6,2742.6,2742.6,
+near,16,29,expanded,4011.18,3996.18,4027,
+near,16,29,excess,1268.57,1253.58,1284.39,
+near,16,29,matched,2305.32,2298.69,2314.37,
+near,16,29,matched_minus_seq,-437.281,-443.912,-428.231,
+near,16,29,aborted_work,1189.73,1166.16,1210.79,0.9378
+near,16,29,excess_beyond,52.5747,50.0947,56.3065,0.0414
+near,16,29,excess_reexpanded,429.933,417.166,453.07,0.3389
+near,16,29,frozen,26.8053,25.6648,28.2089,0.0211
+near,16,29,excess_lowered,6.81653,6.49332,7.03487,0.0054
+near,16,29,residual,6.00347e-14,-1.15157e-14,1.71725e-13,
+far,2,17,seq_expanded,104.923,104.923,104.923,
+far,2,17,expanded,126.028,125.683,126.231,
+far,2,17,excess,21.1049,20.7598,21.3073,
+far,2,17,matched,104.873,104.868,104.876,
+far,2,17,matched_minus_seq,-0.0501176,-0.0552941,-0.0475294,
+far,2,17,aborted_work,0,0,0,0.0000
+far,2,17,excess_beyond,0,0,0,0.0000
+far,2,17,excess_reexpanded,21.0994,20.7553,21.2988,0.9997
+far,2,17,frozen,0.0480471,0.0465882,0.0491765,0.0023
+far,2,17,excess_lowered,0.00757647,0.00494118,0.0112941,0.0004
+far,2,17,residual,7.94136e-16,-6.00827e-15,8.15034e-15,
+far,4,17,seq_expanded,104.923,104.923,104.923,
+far,4,17,expanded,121.763,120.792,123.175,
+far,4,17,excess,16.8394,15.8685,18.2518,
+far,4,17,matched,104.473,103.786,105.835,
+far,4,17,matched_minus_seq,-0.450306,-1.13765,0.911765,
+far,4,17,aborted_work,0,0,0,0.0000
+far,4,17,excess_beyond,0.0246588,0.0105882,0.0614118,0.0015
+far,4,17,excess_reexpanded,17.2235,16.9649,17.3847,1.0228
+far,4,17,frozen,0.0354353,0.0261176,0.0477647,0.0021
+far,4,17,excess_lowered,0.00611765,0.00447059,0.0101176,0.0004
+far,4,17,residual,3.55271e-16,-1.98534e-15,2.5078e-15,
+far,8,17,seq_expanded,104.923,104.923,104.923,
+far,8,17,expanded,121.656,121.212,122.154,
+far,8,17,excess,16.7328,16.2889,17.2304,
+far,8,17,matched,103.885,103.639,104.717,
+far,8,17,matched_minus_seq,-1.03784,-1.28424,-0.206118,
+far,8,17,aborted_work,0,0,0,0.0000
+far,8,17,excess_beyond,0.0456,0.00211765,0.138353,0.0027
+far,8,17,excess_reexpanded,17.6277,17.4002,17.9386,1.0535
+far,8,17,frozen,0.0853176,0.0251765,0.197412,0.0051
+far,8,17,excess_lowered,0.012,0.00376471,0.0414118,0.0007
+far,8,17,residual,2.37196e-15,-2.08983e-16,5.0156e-15,
+far,16,17,seq_expanded,104.923,104.923,104.923,
+far,16,17,expanded,122.429,122.049,122.86,
+far,16,17,excess,17.5054,17.1259,17.9365,
+far,16,17,matched,103.294,103.098,103.606,
+far,16,17,matched_minus_seq,-1.62904,-1.82494,-1.31718,
+far,16,17,aborted_work,0,0,0,0.0000
+far,16,17,excess_beyond,0.00776471,0.00376471,0.0145882,0.0004
+far,16,17,excess_reexpanded,19.0874,18.8988,19.204,1.0904
+far,16,17,frozen,0.0341647,0.0270588,0.0430588,0.0020
+far,16,17,excess_lowered,0.00512941,0.00447059,0.00682353,0.0003
+far,16,17,residual,5.08874e-15,1.67187e-15,8.98628e-15,
+gridworld fig:episode,4,10 worlds,seq_expanded,22.7758,22.7758,22.7758,
+gridworld fig:episode,4,10 worlds,expanded,24.8938,24.8412,24.9482,
+gridworld fig:episode,4,10 worlds,excess,2.11804,2.0654,2.1724,
+gridworld fig:episode,4,10 worlds,matched,20.334,20.294,20.359,
+gridworld fig:episode,4,10 worlds,matched_minus_seq,-2.44184,-2.4818,-2.4168,
+gridworld fig:episode,4,10 worlds,aborted_work,0,0,0,0.0000
+gridworld fig:episode,4,10 worlds,excess_beyond,1.53888,1.447,1.6356,0.7266
+gridworld fig:episode,4,10 worlds,excess_reexpanded,2.76336,2.7182,2.7966,1.3047
+gridworld fig:episode,4,10 worlds,frozen,0.13672,0.1124,0.1724,0.0646
+gridworld fig:episode,4,10 worlds,excess_lowered,0.12092,0.1104,0.1338,0.0571
+gridworld fig:episode,4,10 worlds,residual,0,0,0,
+gridworld fig:episode,16,10 worlds,seq_expanded,22.7758,22.7758,22.7758,
+gridworld fig:episode,16,10 worlds,expanded,25.0128,24.7982,25.3942,
+gridworld fig:episode,16,10 worlds,excess,2.23704,2.0224,2.6184,
+gridworld fig:episode,16,10 worlds,matched,20.4313,20.4188,20.4496,
+gridworld fig:episode,16,10 worlds,matched_minus_seq,-2.34452,-2.357,-2.3262,
+gridworld fig:episode,16,10 worlds,aborted_work,0,0,0,0.0000
+gridworld fig:episode,16,10 worlds,excess_beyond,1.43092,1.349,1.658,0.6396
+gridworld fig:episode,16,10 worlds,excess_reexpanded,2.90184,2.7972,3.0652,1.2972
+gridworld fig:episode,16,10 worlds,frozen,0.1408,0.1224,0.1684,0.0629
+gridworld fig:episode,16,10 worlds,excess_lowered,0.108,0.0838,0.1326,0.0483
+gridworld fig:episode,16,10 worlds,residual,-7.10543e-16,-3.55271e-15,0,

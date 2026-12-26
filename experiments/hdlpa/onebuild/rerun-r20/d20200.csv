@@ -1,0 +1,3 @@
+run,instance,config,p,status,lower,upper,nodes,seconds,load1_before,idle1_before,load1_after,idle1_after
+g-d20200-r60,d20200,A-bxpennode-r60-full.txt (native search),1,stop at dblMaxTime 1800,12231.759,12262,13867,1800.0,133.69,71.2,87.95,81.6
+g-d20200-st1,d20200,A-bxpennode-st1-full.txt (PBeFS stealing on 1 worker),1,stop at dblMaxTime 1800,12231.755,12262,13515,1800.1,87.95,83.2,131.67,86.4

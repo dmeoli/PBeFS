@@ -2039,13 +2039,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PBEFS_BUILD_MODULE is turned off with a warning with GCC on an ADS with
   Highway, and the module by g++ 15 of the CI is built without it. The
   README and section A.1 of the manual say so
-- ConcurrentExecutor takes ADS::TBBExecutor, whose run( p , f ) in the
-  ADS of f58eda3d makes f( 0 ) on the caller and each other call on a
-  thread of its own outside the arena, so that the p calls run at once
-  whatever the threads free in it: every parallel scheme, the farms of
-  FarmAStar and FarmBranchAndBound included, can be named on it. The tests
-  bnb and parallel check it on an ADS built with ADS_WITH_TBB; sections
-  1.6, 8.7 and 13.8 of the manual say so
 - the loop of BestFirstEngine::run() inlines every call of its step only
   for a Domain or a BranchAndBound problem that declares static constexpr
   bool flatten_search = true (flattens_search_v of SearchModel.h, flatten
@@ -2716,11 +2709,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Every parallel scheme takes its executor by the new concept
-  ConcurrentExecutor, which refuses ADS::TBBExecutor at compile time: its
-  run( p , f ) is a parallel loop over the p calls in an arena that may
-  have fewer threads, so that the workers that wait for each other (the
-  farms of FarmAStar and FarmBranchAndBound, the mailboxes, the barriers)
-  could wait for one that never started (section 1.6).
+  ConcurrentExecutor, an executor whose run( p , f ) runs the p calls at
+  once, so that the workers that wait for each other (the farms of
+  FarmAStar and FarmBranchAndBound, the mailboxes, the barriers) never wait
+  for one that has not started; ADS::TBBExecutor is one from the ADS of
+  f58eda3d, whose run( p , f ) makes f( 0 ) on the caller and each other
+  call on a thread of its own outside the arena, while before it ran the p
+  calls as a parallel loop in an arena that may have fewer threads. The
+  tests bnb and parallel check it on an ADS built with ADS_WITH_TBB;
+  sections 1.6, 8.7 and 13.8 of the manual say so.
 - A callback of the Domain, of the problem or of the observer that throws
   in a worker makes solve() throw it again once every worker has returned
   in every parallel search: TDS, HDGBFS, the parallel GBFS, MPLP, PSDD,

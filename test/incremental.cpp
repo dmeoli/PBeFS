@@ -1080,8 +1080,52 @@ static void check_gaa_digraphs( void )
         std::to_string( first ) + ", and restart() searches as at first" );
  }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the graph with real costs of the band of lpa_band(), with u = 2^-52:
+// s0 -> t1 (1), s0 -> x (1), s0 -> y (1/2), y -> t2 (1/2 - u/2), t1 and t2
+// the goals, h( x ) = u and h( y ) = 1/2 + 2 u (above the cost from y by
+// less than the tolerance); x, of key [1 + u; 1], is not below the key
+// [1; 1] of t* once t1 is expanded, and comes in U before y, of key
+// [1 + 2 u; 1/2], which is below with the slack, and the path through y
+// costs 1 - u/2
+
+using RealGraph = DynamicGraph< double , ADS::Dynamic<> >;
+
+static RealGraph band_graph( void )
+{
+ const double u = std::ldexp( 1.0 , -52 );
+ RealGraph g( 5 , 0 );
+ g.add_edge( 0 , 1 , 1 );
+ g.add_edge( 0 , 2 , 1 );
+ g.add_edge( 0 , 3 , 0.5 );
+ g.add_edge( 3 , 4 , 0.5 - u / 2 );
+ g.set_heuristic( 2 , u );
+ g.set_heuristic( 3 , 0.5 + 2 * u );
+ g.set_goal( 1 , true );
+ g.set_goal( 4 , true );
+ return( g );
+ }
+
+static constexpr double c_band_cost = 1.0 - 0x1p-53;  // 1 - u/2
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// LPA* on the graph of band_graph(): y, below the key of t* only by the
+// slack and behind x, which is not, is expanded, and the path costs
+// 1 - u/2
+
+static void check_lpa_band( void )
+{
+ const RealGraph g = band_graph();
+ LPAStar< RealGraph > lpa( g );
+ const auto x = lpa.solve();
+ check( x.solved() && ( x.cost == c_band_cost ) &&
+        ( x.path.size() == 3 ) && ( x.path.back() == 4 ) ,
+        "LPA* with real costs, a state below the key of t* by the slack "
+        "behind one that is not, expanded" );
+ }
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void test_lpa( const std::string & )
 {
+ check_lpa_band();
  for( std::uint64_t seed = 1 ; seed <= 3 ; ++seed ) {
   check_lpa_grid< 4 >( seed , true );
   check_lpa_grid< 8 >( seed , true );
@@ -1462,7 +1506,8 @@ static bool hdlpa_partition( const SearchStats & a )
 // count to infinity of the design, which ends; a goal added
 // underconsistent raised in phase 1, and a goal of rhs above the B of the
 // start of phase 1 deferred to phase 2, which the audit checks along with
-// the other rules of the phases; HD-D* Lite with a robot
+// the other rules of the phases; with real costs a state below the key of
+// t* only by the slack, behind one that is not; HD-D* Lite with a robot
 // that walks, and the restarts when a repair goes over its budget; both
 // attached to a grid whose cells change one at a time; the restarts with
 // the ties of A* against A*, the policy of before and the stop in phase 1
@@ -1785,6 +1830,52 @@ void test_hdlpa( const std::string & )
    check( true , "HD-LPA* a goal of rhs above the B of the start of phase "
                  "1, which a raise makes the least, deferred to phase 2, 2 "
                  "workers" + rt );
+  }
+
+ // the graph of band_graph() on 1 to 4 workers, with the audit: without
+ // the inline start all the states on the owner of t*, which sets B at
+ // once, and with it (every message applied at once) x and y on one worker
+ // and the others spread; y, below the key of t* only by the slack and
+ // behind x, which is not, is expanded, and the path costs 1 - u/2
+ {
+  Executor * exs[] = { & ex1 , & ex2 , & ex3 , & ex4 };
+  const RealGraph g = band_graph();
+  int runs = 0;
+  bool ok = true;
+  std::string why;
+  for( unsigned p = 1 ; ok && ( p <= 4 ) ; ++p )
+   for( double inl : { 0.0 , 1e9 } )
+    for( unsigned w = 0 ; ok && ( w < p ) ; ++w ) {
+     HDLPAOptions o;
+     o.threads = p;
+     o.audit = true;
+     o.batch = 1;
+     o.flush_period = 1;
+     o.inline_work = inl;
+     const unsigned t = unsigned( ADS::splitmix64( o.seed ) % p );
+     const TableDistribution< RealGraph > dist{ inl > 0 ?
+      std::vector< unsigned >{ 0 , w + 1 , w , w , w + 2 } :
+      std::vector< unsigned >( 5 , t ) };
+     HDLPAStar< RealGraph , TableDistribution< RealGraph > , Executor >
+      h( g , dist , o );
+     h.set_executor( *exs[ p - 1 ] );
+     try {
+      const auto x = h.solve();
+      ok = x.solved() && ( x.cost == c_band_cost ) &&
+           ( x.path.size() == 3 ) && ( x.path.back() == 4 );
+      }
+     catch( const std::logic_error & e ) {
+      ok = false;
+      why = std::string( ": " ) + e.what();
+      }
+     if( ! ok )
+      why = ", " + std::to_string( p ) + " workers" +
+            ( inl > 0 ? " inline" : "" ) + why;
+     ++runs;
+     }
+  check( ok , "HD-LPA* with real costs, a state below the key of t* by "
+              "the slack behind one that is not, expanded, 1 to 4 "
+              "workers, " + std::to_string( runs ) + " runs" + why + rt );
   }
 
  // the inline start of 0, 16 and all the expansions of an episode, on

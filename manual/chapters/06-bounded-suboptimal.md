@@ -1760,7 +1760,17 @@ component exceeds $B + k_m$ by no more than `cost_slack()` and whose second is
 below $B$. In fact, the rounding of the sums of the costs may give such a key
 to a state of a cheapest path, with a heuristic that is consistent in exact
 arithmetic (e.g., the octile distance on a grid with 8 moves), and the proof of
-the theorem needs that state expanded.
+the theorem needs that state expanded. Since this test is not monotone in the
+lexicographic order (a key of first component $B + k_m$ plus one ulp, the unit
+in the last place, and second component $B$ precedes one of first component
+$B + k_m$ plus two ulps and second component below $B$, and only the latter is
+below), line 5 does not stop at the least key of $U$ when it is not below and
+its first component is within the slack: the states of that band which are not
+below are set aside, until the least key below or the end of the band, and then
+put back in $U$ (since the next release; before, a state below only by the
+slack could stay in $U$ at the end, with a cost off by no more than the slack).
+With integer costs, or when the least key of $U$ is above the band, line 5
+costs what it did.
 
 The counters of a `Solution` are those of its `solve()` and of the changes
 reported before it, except `stored`, which counts all the states created.
@@ -2051,7 +2061,9 @@ edges of cost 0. For each goal $t$, the owner of $t^*$ keeps the last value of
 $m(t) = \min(g(t), \mathrm{rhs}(t))$ that the owner of $t$ has sent (the
 *mirror* of $t$) in an indexed heap, and it publishes the least one, $B$, in an
 atomic word; hence, the test of the end costs a load. A state $u$ is *eligible*
-when it is inconsistent and either $k(u) < [B + k_m; B]$, or $u$ is a goal and
+when it is inconsistent and either $k(u) < [B + k_m; B]$ (with real costs by
+`lpa_below()`, the least eligible state being sought past the states of the
+slack that are not, as in `LPAStar`), or $u$ is a goal and
 $k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
 and 4 workers or more) an overconsistent state is eligible only if $k_1(u) < B
 + k_m$ (see "The ties of A$^*$" below).
@@ -2125,7 +2137,7 @@ With one worker phase 1 freezes no state (the freeze is needed only with two
 workers or more, cf. [Example 6.23](06-bounded-suboptimal.md#ex-6-23)) and
 puts none aside, each message is applied at once and the least eligible state
 is expanded, which is the order of LPA$^*$
-([`HDLPAStar.h:1081-1096`][HDLPAStar.h:1062-1077]).
+([`HDLPAStar.h:1083-1098`][HDLPAStar.h:1062-1077]).
 
 ### The interface
 
@@ -2487,10 +2499,8 @@ phase 1 with `Freeze::all` that no state was expanded underconsistent twice
 ([Theorem 6.26](06-bounded-suboptimal.md#thm-6-26)); after phase 1 with more
 than one worker that it expanded no overconsistent state that it puts aside
 (see "The ties of A$^*$" below), and after phase 2 that it expanded no state
-underconsistent of first key at most that of $t^*$ (since the next release;
-with real costs a state above it within `cost_tolerance`, which the rounding
-makes eligible, may stay behind a state at the top of $U$ that is not, and
-the check of (Q) at the barrier passes it too); and at the end of the
+underconsistent (since the next release); with real costs (Q) is checked with
+the test of line 5, i.e., with the slack of `lpa_below()`; and at the end of the
 episode that the parents from the goal of least $g$ are consistent, each $g$
 being that of its parent plus the cost of the edge, down to $s_0$ with $g = 0$,
 which is the path of [Theorem 6.20](06-bounded-suboptimal.md#thm-6-20). A

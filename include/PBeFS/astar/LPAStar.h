@@ -211,12 +211,33 @@ struct LPAKey {
  };  // end( struct( LPAKey ) )
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-/// true if k < kt or, with real costs, if the first key of k is above that
-/// of kt by no more than cost_slack() with the tolerance tol [see
-/// SearchOptions::cost_tolerance] and its second key is below: the
-/// rounding of the sums of real costs may give such a key to a state of a
-/// cheapest path to a goal, with a heuristic that is consistent but for it,
-/// and that state has to be expanded
+/// true if, with real costs, the first key k1 is above the first key kt1
+/// of t* by no more than cost_slack() with the tolerance tol [see
+/// SearchOptions::cost_tolerance]; always false with integer costs
+
+template< class Cost >
+[[nodiscard]] bool lpa_band( Cost k1 , Cost kt1 ,
+                             double tol = real_cost_tolerance ) noexcept
+{
+ if constexpr( std::is_floating_point_v< Cost > )
+  return( double( k1 ) <= double( kt1 ) + cost_slack( kt1 , tol ) );
+ else {
+  static_cast< void >( k1 );
+  static_cast< void >( kt1 );
+  static_cast< void >( tol );
+  return( false );
+  }
+ }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+/// true if k < kt or, with real costs, if the first key of k is in the band
+/// of lpa_band() and its second key is below: the rounding of the sums of
+/// real costs may give such a key to a state of a cheapest path to a goal,
+/// with a heuristic that is consistent but for it, and that state has to
+/// be expanded. The test is not monotone in the lexicographic order (a key
+/// of the band with a second key not below comes before one that is), and
+/// thus the searches that use it look for the least key below kt past a
+/// first entry of U that is not, through the band
 
 template< class Cost >
 [[nodiscard]] bool lpa_below( const LPAKey< Cost > & k ,
@@ -225,11 +246,7 @@ template< class Cost >
 {
  if( k < kt )
   return( true );
- if constexpr( std::is_floating_point_v< Cost > )
-  return( ( k.k2 < kt.k2 ) &&
-          ( double( k.k1 ) <= double( kt.k1 ) + cost_slack( kt.k1 , tol ) ) );
- else
-  return( false );
+ return( ( k.k2 < kt.k2 ) && lpa_band( k.k1 , kt.k1 , tol ) );
  }
 
 /*--------------------------------------------------------------------------*/
@@ -707,9 +724,10 @@ class RobotDomain {
  * aborted_work the expansions of that repair, and heads and head_place the
  * changes that matter and the mean of the buckets of their heads [see
  * SearchStats]. Queue is LPAHeap (the default) or, for integer costs,
- * LPABuckets. The costs
- * of the edges must be positive, and with real costs the keys of line 5
- * are compared by lpa_below(). The constructor throws
+ * LPABuckets. The costs of the edges must be positive, and with real costs
+ * the keys of line 5 are compared by lpa_below(), and the state of line 6
+ * is the least of U below \f$ [B + k_m; B] \f$, which may follow in U
+ * states of the band of lpa_band() that are not. The constructor throws
  * std::invalid_argument if the options give a weight other than 1.
  * Observer is called at the events of each solve() [see SearchObserver.h]:
  * the expansions, with the g that they give, the generations, and the
@@ -1178,6 +1196,35 @@ class LPAStar {
   return( nullptr );
   }
 
+ // whether u, of key k, is eligible below the key kt of t* [see
+ // detail::lpa_eligible()]
+ bool eligible( const LNode * u , const Key & k , const Key & kt ) const {
+  return( detail::lpa_eligible( k , kt , f_deep , u->g > u->rhs ,
+                                f_options.cost_tolerance ) );
+  }
+
+ // the least state of U eligible below the key kt of t* past u, of key
+ // k, at the top of U, not eligible and in the band of lpa_band(): the
+ // states of the band on the way set aside and then put back in U; true,
+ // and that state in u, out of U, with its key in k, if any
+ [[gnu::cold , gnu::noinline]] bool band( LNode *& u , Key & k ,
+                                          const Key & kt ) {
+  bool ok = false;
+  do {
+   f_u.pop();
+   v_band.push_back( u );
+   u = top( k );
+   ok = u && eligible( u , k , kt );
+   } while( u && ! ok &&
+            lpa_band( k.k1 , kt.k1 , f_options.cost_tolerance ) );
+  if( ok )
+   f_u.pop();
+  for( LNode * v : v_band )
+   f_u.push( v , v->q );
+  v_band.clear();
+  return( ok );
+  }
+
  // COMPUTESHORTESTPATH [see lines 4 to 15], with the eligibility of the
  // ties [see detail::lpa_eligible()]; false if the budget of a repair of
  // the statistics rs (nullptr for none) stopped it
@@ -1188,14 +1235,20 @@ class LPAStar {
    const Key kt{ add_cost( b , f_km ) , b };
    Key k;
    LNode * u = top( k );
-   if( u && detail::lpa_eligible( k , kt , f_deep , u->g > u->rhs ,
-                                  f_options.cost_tolerance ) )
+   bool ok = u && eligible( u , k , kt );
+   if( ok )
     f_u.pop();
    else
+    if constexpr( std::is_floating_point_v< Cost > )
+     if( u && lpa_band( k.k1 , kt.k1 , f_options.cost_tolerance ) )
+      [[unlikely]]
+      ok = band( u , k , kt );
+   if( ! ok ) {
     if( ! f_gu.empty() && ( f_gu.top().key <= b ) )
      u = v_goals[ std::size_t( f_gu.top().id ) ];
     else
      return( true );
+    }
    u->inq = false;
    if( u->goal )
     erase_heap_key( f_gu , u->gid );
@@ -1264,6 +1317,7 @@ class LPAStar {
  std::vector< LNode * > v_goals;                     ///< the goals reached
  std::vector< std::pair< LNode * , Cost > > v_succ;  ///< of an expansion
  std::vector< LNode * > v_touched;                   ///< g0 set
+ std::vector< LNode * > v_band;                      ///< set aside in U
  LNode * f_start = nullptr;                          ///< the start
  SearchStats f_st;                                   ///< the counters
  Cost f_km = Cost( 0 );                              ///< k_m

@@ -318,7 +318,9 @@ using LPADefaultQueue = typename detail::lpa_default_queue< T , Cost >::type;
  * As the observer of an observable Domain [see Modifications.h] it takes
  * its typed modifications as edge_changed() and goal_changed() do. The
  * costs of the edges must be positive, and with real costs the keys are
- * compared with that of \f$ t^* \f$ by lpa_below(). The constructor
+ * compared with that of \f$ t^* \f$ by lpa_below(), the least eligible
+ * state of a worker being sought past the states of the band of lpa_band()
+ * that are not eligible. The constructor
  * throws std::invalid_argument if the options give a weight other than 1.
  * Observer is called at the events of each solve() as by LPAStar [see
  * SearchObserver.h], with the index of the worker, and at the messages to
@@ -1162,12 +1164,15 @@ class HDLPAStar {
    f_held = false;
    Key k{};
    if( LNode * n = least( b , phase , k ) ) {
-    if( ! within( k.k1 ) )
-     return( nullptr );
-    f_u.pop();
-    take( n );
-    return( n );
+    const bool in = within( k.k1 );
+    if( in ) {
+     f_u.pop();
+     take( n );
+     }
+    unband();
+    return( in ? n : nullptr );
     }
+   unband();
    if( LNode * n = least_goal( b , phase ) ) {
     if( ! within( add_cost( f_gu.top().key , f_a.f_km ) ) )
      return( nullptr );
@@ -1180,7 +1185,9 @@ class HDLPAStar {
 
   // the state of U eligible with B = b of least key in U, at the top of U,
   // and its key in k; nullptr if none; in phase 1 the states frozen or
-  // held back on the way put aside
+  // held back on the way put aside, and with real costs the states not
+  // eligible in the band of lpa_band() set aside, so that the least
+  // eligible state is found past them [see lpa_below()], until unband()
   LNode * least( Cost b , int phase , Key & k ) {
    const Key kt{ add_cost( b , f_a.f_km ) , b };
    while( ! f_u.empty() ) {
@@ -1203,11 +1210,38 @@ class HDLPAStar {
      put_aside( n );
      continue;
      }
-    if( ! eligible( n , k , kt ) )
+    if( ! eligible( n , k , kt ) ) {
+     if constexpr( std::is_floating_point_v< Cost > )
+      if( lpa_band( k.k1 , kt.k1 ,
+                    f_a.f_options.cost_tolerance ) ) [[unlikely]] {
+       aside( n );
+       continue;
+       }
      break;
+     }
     return( n );
     }
    return( nullptr );
+   }
+
+  // n, at the top of U, set aside by least()
+  [[gnu::cold , gnu::noinline]] void aside( LNode * n ) {
+   f_u.pop();
+   v_band.push_back( n );
+   }
+
+  // the states set aside by least() back in U, with their keys
+  void unband( void ) {
+   if constexpr( std::is_floating_point_v< Cost > )
+    if( ! v_band.empty() ) [[unlikely]]
+     band_back();
+   }
+
+  // the body of unband()
+  [[gnu::cold , gnu::noinline]] void band_back( void ) {
+   for( LNode * v : v_band )
+    f_u.push( v , v->q );
+   v_band.clear();
    }
 
   // the inconsistent goal of least min( g , rhs ), if at most b, at the
@@ -1395,15 +1429,10 @@ class HDLPAStar {
   // the expansion of u, underconsistent if under, against the rules of the
   // phases [see audit()]: phase 1 expands no overconsistent state that it
   // defers with more than one worker (the goals of rhs at most the B of
-  // its start excepted), phase 2 no underconsistent state but those of
-  // first key above that of t* within the tolerance of real costs, which
-  // phase 1 may leave behind a top of U not eligible, as audit() allows
+  // its start excepted), phase 2 no underconsistent state
   void audit_expansion( LNode * u , bool under ) {
-   if( f_a.f_stage == Stage::phase2 ) {
-    const Cost b = f_a.f_B.load( std::memory_order_relaxed );
-    f_under2 = f_under2 ||
-               ( under && ! ( add_cost( b , f_a.f_km ) < key( u ).k1 ) );
-    }
+   if( f_a.f_stage == Stage::phase2 )
+    f_under2 = f_under2 || under;
    else
     if( ( f_a.f_stage == Stage::phase1 ) && ( f_a.f_p > 1 ) && ! under &&
         ! eligible( u , key( u ) , f_a.start_key() ) &&
@@ -1582,6 +1611,7 @@ class HDLPAStar {
   ADS::IndexedDaryHeap< Cost > f_gu;            // its inconsistent goals
   std::vector< LNode * > v_goals;               // its goals, by gid
   std::vector< LNode * > v_frozen;              // put aside in phase 1
+  std::vector< LNode * > v_band;                // set aside by least()
   std::vector< LNode * > v_touched;             // g0 of the episode set
   std::vector< LNode * > v_nodes;               // in the table
   std::vector< LNode * > v_free;                // not in the table
@@ -1765,14 +1795,17 @@ class HDLPAStar {
        best = w.get();
        u = x;
        }
+   const bool run = u && ( double( n ) < f_options.inline_work );
+   if( run && top )
+    best->f_u.pop();
+   for( auto & w : v_w )
+    w->unband();
    if( ! u ) {
     s = Stage::done;
     break;
     }
-   if( double( n ) >= f_options.inline_work )
+   if( ! run )
     break;
-   if( top )
-    best->f_u.pop();
    best->take( u );
    const std::uint64_t u0 = best->f_st.under;
    best->expand( u );
@@ -1914,8 +1947,9 @@ class HDLPAStar {
  // the invariants at a quiescent point: rhs exact with its parent, every
  // state reached from a state of finite g in a table, the mirror equal to
  // the least of g and rhs of the goals and its least B to the least g, U
- // the inconsistent states, and none of them below the key of t* but the
- // frozen ones after phase 1; the first failure in f_audit_error
+ // the inconsistent states, and none of them eligible below the key of t*
+ // [see Worker::eligible()] but the frozen ones after phase 1; the first
+ // failure in f_audit_error
  void audit( bool after_phase1 ) {
   auto fail = [ & ]( const std::string & s ) {
    if( f_audit_error.empty() )
@@ -1978,9 +2012,7 @@ class HDLPAStar {
      fail( "an inconsistent state not in U" );
     if( fz )
      continue;
-    const bool low = ( f_deep && ( g > v->rhs ) ) ? ( k.k1 < kt.k1 )
-                                                : ( k < kt );
-    if( low || ( v->goal && ! ( kt < k ) ) )
+    if( w->eligible( v , k , kt ) || ( v->goal && ! ( kt < k ) ) )
      fail( "an inconsistent state below the key of t*" );
     }
   if( least_m != b )

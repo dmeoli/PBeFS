@@ -2894,6 +2894,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sets of the derived variables computed before the sets they read. It
   now throws std::invalid_argument for them. The case sym-sas checks
   it; section 18.3 of the manual
+- with real costs, the test of lpa_below(), which takes as below the key
+  [B + k_m; B] of t* also a key of first component above B + k_m within
+  cost_slack() and of second component below B, is not monotone in the
+  lexicographic order of U, and LPAStar and the workers of HDLPAStar
+  stopped at the first state of U that was not below, so that a state of
+  that band below only by the slack could stay in U behind one that was
+  not, and phase 2 of HDLPAStar then expanded it underconsistent (the cost
+  stayed within the slack); both now set aside the states of the band that
+  are not below until the least that is, or the end of the band, and put
+  them back in U. Integer costs, and a top of U above the band, cost
+  nothing more. HDLPAOptions::audit again checks that phase 2 expands no
+  underconsistent state, and (Q) at each barrier with the slack;
+  sections 6.8 and 6.9 of the manual say so, and the cases lpa and hdlpa
+  build the band with costs one ulp apart, the second with 1 to 4 workers
+
 - the column seconds of the episodes of lpaworld in AStarBench timed
   HDLPAStar and HDDStarLite from the start of their solve(), which applies
   the changes of the episode, and LPAStar, DStarLite and GAAStar from the

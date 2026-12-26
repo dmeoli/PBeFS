@@ -762,7 +762,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for SearchOptions::expected_nodes nodes, as AStar does; the cases
   headroom (the three counters, the growth of CLOSED and its size for
   expected_nodes, on Korf's instances and grids) and headroom-limit of the
-  tester, the latter also under ulimit -v 1600000 on Linux as the test
+  tester, the latter also under ulimit -v 2000000 on Linux as the test
   PBeFS.headroom-ulimit; sections 2.3 and 3.6 of the manual
 - The strong stubborn sets of Planning (PlanningOptions::stubborn_sets, off
   by default): the successors of a state that is not a goal are only those

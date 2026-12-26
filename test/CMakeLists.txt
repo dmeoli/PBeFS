@@ -85,13 +85,16 @@ add_test(NAME ${modName}.registry
                  ${CMAKE_CURRENT_SOURCE_DIR}/tests.txt)
 
 # ----- the memory headroom ------------------------------------------------- #
-# The case headroom-limit under a limit of 1.5 GiB on the address space, in
-# which CLOSED built for 0.7 2^27 + 1 nodes fits in places as many as the
-# nodes need and not in a power of 2 of them [see search.cpp]: on Linux,
-# with the structures of ADS and no sanitizer, which maps far more.
+# The case headroom-limit under a limit of 2000000 KiB on the address space,
+# in which CLOSED built for 0.7 2^27 + 1 nodes fits in places as many as the
+# nodes need and not in a power of 2 of them [see search.cpp]: the 2 GiB of
+# the power of 2 exceed the limit whatever else the program maps, and the
+# 1 GiB of the places leaves 0.9 GiB to the program, whose build with
+# --coverage maps 0.55 GiB of them. On Linux, with the structures of ADS and
+# no sanitizer, which maps far more.
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND PBEFS_STRUCTURES STREQUAL "ads"
         AND NOT CMAKE_CXX_FLAGS MATCHES "-fsanitize")
-    set(limited "ulimit -v 1600000 && exec \"$0\" headroom-limit \"$1\"")
+    set(limited "ulimit -v 2000000 && exec \"$0\" headroom-limit \"$1\"")
     add_test(NAME ${modName}.headroom-ulimit
              COMMAND sh -c "${limited}" $<TARGET_FILE:${modName}_test>
                      ${dataDir})

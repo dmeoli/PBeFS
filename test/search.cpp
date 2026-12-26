@@ -474,7 +474,7 @@ void test_headroom( const std::string & data )
 // built with 2^27 + 1 places of 8 bytes, 1 GiB of address space (untouched
 // but by the probes), where the least power of 2 above 10 n / 7 places,
 // 2^28, took 2 GiB; the test PBeFS.headroom-ulimit runs the case under
-// ulimit -v 1600000 (KiB), where the power of 2 throws std::bad_alloc. The
+// ulimit -v 2000000 (KiB), where the power of 2 throws std::bad_alloc. The
 // same cost and counts as without expected_nodes. With the sets std and
 // boost, whose tables write their buckets, the case only checks that.
 

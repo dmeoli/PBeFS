@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """collect.py <runs dir> <header file> <outdir>: dynamic.csv, episode.csv,
 kolf.csv, one row per run (per run and world for episode.csv), means per
-episode over the episodes after the first, with the load of run1.sh."""
+episode over the episodes after the first, with the load of run1.sh. The
+header may be that of 5b25732 (header.txt): the lines with the five more
+columns that AStarBench prints since 5a7e3d7 (EXTRA) are then read with
+them, and the columns of EXTRA are empty for the runs that lack them."""
 import csv, sys, os, collections
 D, H, O = sys.argv[1:4]
 hdr = open(H).read().strip().split(',')
@@ -26,21 +29,35 @@ NUM = ['expanded', 'reexpanded', 'under', 'generated', 'sent', 'messages',
        'relaxes', 'invalidates', 'wakes', 'rescans', 'remote_reads', 'phases',
        'restarts', 'delta', 'stored', 'waits', 'merged', 'critical', 'aborted',
        'aborted_work', 'beyond', 'heads', 'head_place', 'inlined']
+EXTRA = ['frozen', 'matched', 'excess_beyond', 'excess_reexpanded',
+         'excess_lowered']
+hdrx = hdr + [c for c in EXTRA if c not in hdr]
 def read(name):
     p = os.path.join(D, name + '.out')
     if not os.path.exists(p):
         return None
-    return [dict(zip(hdr, l.rstrip('\n').split(','))) for l in open(p)
-            if l.count(',') == len(hdr) - 1 and not l.startswith('domain')]
+    rows = []
+    for l in open(p):
+        f = l.rstrip('\n').split(',')
+        if l.startswith('domain'):
+            continue
+        if len(f) == len(hdr):
+            rows.append(dict(zip(hdr, f)))
+        elif len(f) == len(hdrx):
+            rows.append(dict(zip(hdrx, f)))
+    return rows
 def summ(rows):
     s = collections.defaultdict(float); n = ok = rst = 0
     for r in rows:
         if r['episode'] == '0':
             continue
         n += 1; ok += r['ok'] == '1'; rst += float(r['restarts']) > 0
-        for c in NUM:
-            s[c] += float(r[c])
+        for c in NUM + EXTRA:
+            if c in r:
+                s[c] += float(r[c])
+    has = all(all(c in r for c in EXTRA) for r in rows) and len(rows) > 0
     d = {c: (s[c] / n if n else '') for c in NUM}
+    d.update({c: (s[c] / n if n and has else '') for c in EXTRA})
     d.update(episodes=n, ok=ok, restarted_episodes=rst, n0=sum(r['episode'] == '0' for r in rows),
              ep0_expanded=sum(float(r['expanded']) for r in rows if r['episode'] == '0'),
              total_expanded=sum(float(r['expanded']) for r in rows))
@@ -63,7 +80,7 @@ for rep in range(1, 6):
             d.update(summ(rows)); d.update(log.get(n, {}))
             out.append(d)
 cols = ['run', 'rep', 'world', 'protocol', 'changes', 'algo', 'threads', 'episodes', 'ok',
-        'restarted_episodes', 'n0'] + NUM + ['ep0_expanded'] + LOGC
+        'restarted_episodes', 'n0'] + NUM + EXTRA + ['ep0_expanded'] + LOGC
 with open(os.path.join(O, 'dynamic.csv'), 'w') as f:
     wr = csv.DictWriter(f, cols, extrasaction='ignore'); wr.writeheader(); wr.writerows(out)
 # episode: per run and world
@@ -80,13 +97,14 @@ for n in sorted(log):
                  algo=rr[0]['algo'], p=rr[0]['threads'], world=wname.split('/')[-1])
         s = summ(rr)
         d.update({k + '_per_ep': s[k] for k in ('expanded', 'messages', 'sent', 'critical', 'phases', 'reexpanded', 'aborted_work', 'beyond')})
+        d.update({k + '_per_ep': s[k] for k in EXTRA})
         d.update(episodes=s['episodes'], ok=s['ok'], ep0_expanded=s['ep0_expanded'],
                  total_expanded=s['total_expanded'])
         d.update(log.get(n, {}))
         eo.append(d)
 cols = ['run', 'mode', 'algo', 'p', 'world', 'episodes', 'ok', 'expanded_per_ep', 'messages_per_ep',
         'sent_per_ep', 'critical_per_ep', 'phases_per_ep', 'reexpanded_per_ep', 'aborted_work_per_ep',
-        'beyond_per_ep', 'ep0_expanded', 'total_expanded'] + LOGC
+        'beyond_per_ep'] + [k + '_per_ep' for k in EXTRA] + ['ep0_expanded', 'total_expanded'] + LOGC
 with open(os.path.join(O, 'episode.csv'), 'w') as f:
     wr = csv.DictWriter(f, cols, extrasaction='ignore'); wr.writeheader(); wr.writerows(eo)
 ko = []

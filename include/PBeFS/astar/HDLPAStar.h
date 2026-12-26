@@ -20,19 +20,25 @@
  * = \min( g( t ) , \mathrm{rhs}( t ) ) \f$ sent by the owner of \f$ t \f$,
  * in an indexed heap and publishes the least, \f$ B \f$, in an atomic
  * word, so that the test of the end costs a load. Four messages cross the
- * workers, all with absolute values: \f$ \mathrm{Relax}( v , x , u ) \f$,
- * after an overconsistent expansion of \f$ u \f$, lowers \f$
+ * workers, none of which carries a difference: \f$ \mathrm{Relax}( v , x ,
+ * u ) \f$, after an overconsistent expansion of \f$ u \f$, lowers \f$
  * \mathrm{rhs}( v ) \f$ to \f$ x = g( u ) + c( u , v ) \f$ with the parent
- * \f$ u \f$ if \f$ x \f$ is smaller; \f$ \mathrm{Invalidate}( v , u ) \f$,
- * after an underconsistent expansion of \f$ u \f$, makes the owner of
- * \f$ v \f$ rescan \f$ v \f$ if its parent is \f$ u \f$; \f$
+ * \f$ u \f$ if \f$ x \f$ is smaller, a minimum, whose result does not
+ * depend on the order of the Relax of \f$ v \f$ nor on their repetition,
+ * while the effect of each depends on the \f$ \mathrm{rhs}( v ) \f$ held
+ * when it arrives; \f$ \mathrm{Invalidate}( v , u ) \f$, after an
+ * underconsistent expansion of \f$ u \f$, makes the owner of \f$ v \f$
+ * rescan \f$ v \f$ if its parent is \f$ u \f$ when it arrives, so that its
+ * effect depends on the parent of \f$ v \f$ at that time; \f$
  * \mathrm{Target}( t , x ) \f$, sent by the owner of a goal \f$ t \f$
  * whenever \f$ x = m( t ) \f$ changes, i.e., when it fixes \f$ t \f$ in
  * its queue (after an expansion, a Relax applied or a rescan of \f$ t \f$),
- * sets \f$ \mu( t ) := x \f$, and is never coalesced; and
- * \f$ \mathrm{Wake} \f$, sent by the owner of \f$ t^* \f$ to all the others
- * when \f$ B \f$ rises, since the mailbox of ADS makes a passive worker
- * active only by a message. A state is eligible when it is inconsistent
+ * sets \f$ \mu( t ) := x \f$ and is never coalesced, so that the last one
+ * to arrive wins, which is the last one sent since the messages of a worker
+ * to another arrive in the order of sending (H5 of the manual); and
+ * \f$ \mathrm{Wake} \f$, which carries nothing, sent by the owner of
+ * \f$ t^* \f$ to all the others when \f$ B \f$ rises, since the mailbox of
+ * ADS makes a passive worker active only by a message. A state is eligible when it is inconsistent
  * and its key is below \f$ [ B + k_m ; B ] \f$, or it is a goal and its
  * key is not above it:
  *

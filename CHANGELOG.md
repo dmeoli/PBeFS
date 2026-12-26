@@ -2749,6 +2749,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The doc of HDLPAStar and section 6.9 of the manual said that the four
+  messages of HD-LPA* all carry absolute values, as if their effect did
+  not depend on when they arrive: they now say that none carries a
+  difference, that a Relax is merged by a minimum, whose result does not
+  depend on the order nor on repetitions but whose effect depends on the
+  rhs held, that an Invalidate acts only if the parent is the sender when
+  it arrives, that the last Target of a goal to arrive replaces the others
+  and is the last sent by the order of the channel (H5), and that a Wake
+  carries nothing.
 - Every parallel scheme takes its executor by the new concept
   ConcurrentExecutor, an executor whose run( p , f ) runs the p calls at
   once, so that the workers that wait for each other (the farms of

@@ -2068,20 +2068,26 @@ $k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
 and 4 workers or more) an overconsistent state is eligible only if $k_1(u) < B
 + k_m$ (see "The ties of A$^*$" below).
 
-Four messages cross the workers, all with absolute values: (i)
+Four messages cross the workers, and none of them carries a difference: (i)
 $\mathrm{Relax}(v, x, u)$, sent after the overconsistent expansion of $u$ to
 the owner of each successor $v$ with $x = g(u) + c(u, v)$, sets
-$\mathrm{rhs}(v) := x$ and $\mathrm{par}(v) := u$ if $x < \mathrm{rhs}(v)$;
-(ii) $\mathrm{Invalidate}(v, u)$, sent after the underconsistent expansion of
-$u$, makes the owner of $v$ rescan $v$ if $\mathrm{par}(v) = u$, and is dropped
-otherwise; (iii) $\mathrm{Target}(t, x)$ is sent by the owner of a goal $t$ to
-the owner of $t^*$ whenever $x = m(t)$ changes, i.e., when it fixes $t$ in its
-queue (after an expansion, a Relax applied or a rescan of $t$), sets the
-mirror $\mu(t) := x$ and updates $B$, and is counted with the Relax messages
-but never coalesced, since the mirror needs the last value of each goal; and
-(iv) $\mathrm{Wake}$ is sent by the owner of $t^*$ to the others when $B$
-rises, since a worker of the mailbox that has found no work becomes active
-again only by receiving. An *episode*, i.e., the work of one `solve()` between
+$\mathrm{rhs}(v) := x$ and $\mathrm{par}(v) := u$ if $x < \mathrm{rhs}(v)$,
+i.e., merges $x$ by a minimum, so that the Relax messages of a state give the
+same result in any order and if applied twice, while the effect of each
+depends on the rhs that the receiver holds; (ii) $\mathrm{Invalidate}(v, u)$,
+sent after the underconsistent expansion of $u$, makes the owner of $v$ rescan
+$v$ if $\mathrm{par}(v) = u$ when it arrives, and is dropped otherwise, so that
+its effect depends on the parent of $v$ at that time; (iii)
+$\mathrm{Target}(t, x)$ is sent by the owner of a goal $t$ to the owner of
+$t^*$ whenever $x = m(t)$ changes, i.e., when it fixes $t$ in its queue (after
+an expansion, a Relax applied or a rescan of $t$), sets the mirror $\mu(t) :=
+x$ and updates $B$, and is counted with the Relax messages but never
+coalesced, since the mirror needs the last value of each goal: the last Target
+of $t$ to arrive replaces the others, and the order of the messages of a
+worker to another ((H5) below) makes it the last one sent; and (iv)
+$\mathrm{Wake}$, which carries nothing, is sent by the owner of $t^*$ to the
+others when $B$ rises, since a worker of the mailbox that has found no work
+becomes active again only by receiving. An *episode*, i.e., the work of one `solve()` between
 two barriers, runs as follows:
 
 **Algorithm 6.11** (HD-LPA$^*$).
@@ -2138,7 +2144,7 @@ With one worker phase 1 freezes no state (the freeze is needed only with two
 workers or more, cf. [Example 6.23](06-bounded-suboptimal.md#ex-6-23)) and
 puts none aside, each message is applied at once and the least eligible state
 is expanded, which is the order of LPA$^*$
-([`HDLPAStar.h:1135-1160`][HDLPAStar.h:1135-1160]).
+([`HDLPAStar.h:1141-1166`][HDLPAStar.h:1141-1166]).
 
 ### The interface
 
@@ -2459,7 +2465,7 @@ default). Its width $\Delta$ starts at `window` and is adapted by each worker:
 it doubles after 65 polls held back in a row (from the least of 1 and of the
 positive costs of the edges seen, when it is 0), and it shrinks by a quarter,
 down to `window`, at each expansion of a state already expanded in the episode
-([`HDLPAStar.h:1269-1288`][HDLPAStar.h:1269-1288]). We remark that the window
+([`HDLPAStar.h:1275-1294`][HDLPAStar.h:1275-1294]). We remark that the window
 trades the re-expansions of an asynchronous order for the polls of the workers
 held back, which the counts of the expansions do not show (they are in
 `waits`). Before the window, a worker is held back also while a queue of
@@ -2550,7 +2556,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1867-1945`][HDLPAStar.h:1867-1945]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1873-1951`][HDLPAStar.h:1873-1951]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -3050,9 +3056,9 @@ heuristic is computed once per state stored.
 [HDAStar.h:834-854]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L834-L854
 [HDAStarMPI.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStarMPI.h
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
-[HDLPAStar.h:1135-1160]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1135-L1160
-[HDLPAStar.h:1269-1288]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1269-L1288
-[HDLPAStar.h:1867-1945]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1867-L1945
+[HDLPAStar.h:1141-1166]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1141-L1166
+[HDLPAStar.h:1275-1294]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1275-L1294
+[HDLPAStar.h:1873-1951]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1873-L1951
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:228-280]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L228-L280
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

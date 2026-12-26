@@ -606,8 +606,13 @@ struct BasicBBOptions {
  /// between the workers and of the leaves pruned, and the incumbent, read
  /// every bound_period evaluations of a worker (in a parallel search, by
  /// that worker, under a lock) and once at the end; the sequential search
- /// and the shared, distributed and stealing ones call it, as do the race
- /// and the checkpoints around them, while the other searches do not
+ /// and the shared, distributed, stealing and affinity ones call it (the
+ /// affinity then keeps its pool under the lock), the race and the
+ /// checkpoints call it with the bounds of the search they run, lowered by
+ /// the leaves they closed, and once at the end, the incremental search
+ /// passes it to the search of its scheme, and the other searches
+ /// (deterministic, self-split, MultiQueue, skeleton, interval, farm, MPI)
+ /// do not
  std::function< void( V ) > on_bound;
  /// the evaluations of a worker between two readings of on_bound
  std::size_t bound_period = 64;

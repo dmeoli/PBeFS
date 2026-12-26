@@ -2749,6 +2749,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
+  that only the sequential, shared, distributed and stealing searches call
+  it: the affinity calls it as well, the race and the checkpoints call it
+  with the bounds of the search they run, and the incremental search
+  passes it to the search of its scheme.
 - The doc of HDLPAStar and section 6.9 of the manual said that the four
   messages of HD-LPA* all carry absolute values, as if their effect did
   not depend on when they arrive: they now say that none carries a

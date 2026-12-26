@@ -383,9 +383,10 @@ struct BasicKnapsack {
   return( best[ cap ] );
   }
 
- // a random instance of the class of Pisinger cls (0 uncorrelated, 1
- // weakly correlated, 2 strongly correlated), of n items of weight at most
- // r, the capacity half the total weight
+ // a random instance of the class of Pisinger cls + 1 (cls 0 uncorrelated,
+ // 1 weakly correlated, 2 strongly correlated: the classes 1, 2 and 3 of
+ // Pisinger), of n items of weight at most r, the capacity half the total
+ // weight
  static BasicKnapsack random( int cls , std::size_t n , long r ,
                          std::uint64_t seed ) {
   std::mt19937_64 gen( seed );

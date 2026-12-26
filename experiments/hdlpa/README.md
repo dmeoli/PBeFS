@@ -44,7 +44,10 @@ Table by table, single build:
   `msa.py <runs> <out>` print the numbers and write `astarsets.csv`,
   `astarsets-iter.csv` and `alignment.csv`; the outputs are in `out.tar.xz`.
   The comparisons with Burns' search, HOG2 and Fast Downward read their old
-  outputs, `astarsets/raw/*.tar.xz` unpacked. `msainter.cpp` runs HDA* on
+  outputs, `astarsets/raw/*.tar.xz` unpacked: Burns' search at 3f9b846 and
+  HOG2 at af9d42d (built by `tools/bench/sota/fetch.sh`), Fast Downward at
+  a744e44 (the clone `refcodes/downward` of the lists `e10.txt`, not the
+  commit of `refs.txt`). `msainter.cpp` runs HDA* on
   the interleaved executor, so that its counts are the same at every run; it
   is compiled with the flags, defines and includes of AStarBench in the build
   and linked to its `libPBeFS.a`, and so is `memory/subject.cpp`.

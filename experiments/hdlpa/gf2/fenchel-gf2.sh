@@ -1,7 +1,7 @@
 #!/bin/bash
 # two queues of simulated HDA* counts on NUMA node 0, stopping if the
 # marker of a timed run appears or node 0 falls below 200 GB free
-R=~/pbefs-ci-gf2; B=$R/sim/gf2sim; O=$R/out; mkdir -p $O
+R=${PBEFS_WORK:-~/pbefs-ci-gf2}; B=$R/sim/gf2sim; O=$R/out; mkdir -p $O
 D=Z,AZ,GAZ,GRAZ,OZ,DAHDA,KZ,CZ0,CZ,CZ0:GRAZS,CZ:GRAZS
 P=8,16,64
 ok() { [ ! -e ~/TIMED-RUN-IN-PROGRESS ] && [ "$(numactl -H | awk '/node 0 free/{print $4}')" -gt 200000 ]; }

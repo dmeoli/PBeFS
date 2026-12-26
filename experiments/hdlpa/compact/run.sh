@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh <layout> <algo> <threads> <ids> <out>
-cd ~/pbefs-ci-compact
+cd "${PBEFS_WORK:-$HOME/pbefs-ci-compact}"
 free=$(numactl -H | awk "/node 0 free/{print \$4}")
 if [ "$free" -lt 260000 ] || [ -e ~/TIMED-RUN-IN-PROGRESS ]; then echo "SKIP free=$free" > "$5"; exit 0; fi
 ulimit -v 64000000

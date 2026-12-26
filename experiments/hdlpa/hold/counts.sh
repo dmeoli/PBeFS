@@ -2,9 +2,10 @@
 # counts of HDA*[Z] before and after the fix: one stream per version
 # usage: counts.sh <before|after> <cpu base>
 v=$1; base=$2
-W=~/pbefs-ci-hdaover
-K=~/pbefs-ci-sota-run/work/inst/tiles15/korf100.txt
-T24=~/pbefs-ci-sota-run/work/inst/tiles24/small.txt
+W=${PBEFS_WORK:-~/pbefs-ci-hdaover}
+I=${PBEFS_INST:-~/pbefs-ci-sota-run/work/inst}
+K=$I/tiles15/korf100.txt
+T24=$I/tiles24/small.txt
 A=$W/build-$v/tools/AStarBench; P=$W/build-$v/tools/PDBBench
 out=$W/counts-$v.csv
 cpus() { case $1 in 1) echo $base;; 2) echo $base,$((base+1));; 4) echo $base-$((base+3));; esac; }

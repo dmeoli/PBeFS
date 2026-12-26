@@ -138,6 +138,9 @@ caad34f, 5a199dd, a355a72, 977d6d2, the branch incremental-bnb and 6ffd4fb,
 the last one through the workflow Counts of this repository); the single
 build reuses their plans, `astarsets/parse.py`, `gf2/gf2sim.cpp`,
 `gf2/summary.py` and the outputs of the reference codes in `astarsets/raw`.
+Their scripts take the folder of the run from `PBEFS_WORK` (and
+`hold/counts.sh` that of the instances from `PBEFS_INST`), whose defaults
+are the folders on fenchel where they ran.
 
 Instances: the Korf instances, the 24-puzzle, Rubik's cube, the planning
 tasks and the alignments are in `data/`, the flowshops of Taillard are

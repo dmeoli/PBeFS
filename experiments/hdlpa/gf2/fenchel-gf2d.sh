@@ -1,6 +1,6 @@
 #!/bin/bash
 # after the queue c: the larger instances, two queues, 40 million stored
-R=~/pbefs-ci-gf2; B=$R/sim/gf2sim; O=$R/out2; mkdir -p $O
+R=${PBEFS_WORK:-~/pbefs-ci-gf2}; B=$R/sim/gf2sim; O=$R/out2; mkdir -p $O
 D=Z,AZ,GAZ,GRAZ,OZ,DAHDA,KZ,CZ0,CZ,CZ0:GRAZS,CZ:GRAZS
 P=8,16,64
 until grep -q "qc done\|stopped" $R/out/log; do sleep 60; done

@@ -1,6 +1,6 @@
 #!/bin/bash
 # one queue: 24-puzzle walks, random grids, BAliBASE alignments
-R=~/pbefs-ci-gf2; B=$R/sim/gf2sim; O=$R/out; mkdir -p $O
+R=${PBEFS_WORK:-~/pbefs-ci-gf2}; B=$R/sim/gf2sim; O=$R/out; mkdir -p $O
 D=Z,AZ,GAZ,GRAZ,OZ,DAHDA,KZ,CZ0,CZ,CZ0:GRAZS,CZ:GRAZS
 P=8,16,64
 ok() { [ ! -e ~/TIMED-RUN-IN-PROGRESS ] && [ "$(numactl -H | awk '/node 0 free/{print $4}')" -gt 200000 ]; }

@@ -1,8 +1,10 @@
 #!/bin/bash
 # counts of the incremental B&B (no timings): run on fenchel, NUMA node 0,
-# from ~/pbefs-ci-incbnb, one bench at a time; writes counts-*.csv here
-B=~/pbefs-ci-incbnb/build/tools/BranchAndBoundBench
-OUT=${1:-~/pbefs-ci-incbnb/counts}
+# from $PBEFS_WORK (default ~/pbefs-ci-incbnb, where it ran), one bench
+# at a time; writes counts-*.csv here
+W=${PBEFS_WORK:-~/pbefs-ci-incbnb}
+B=$W/build/tools/BranchAndBoundBench
+OUT=${1:-$W/counts}
 mkdir -p "$OUT"
 run() {   # name, args...
  local n=$1; shift

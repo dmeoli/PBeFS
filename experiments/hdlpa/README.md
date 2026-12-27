@@ -68,7 +68,9 @@ Table by table, single build:
   `hold/launch.sh`, campaign `hold` of `hold.csv` (5b25732 with the hold,
   ab343b6 without it, run side by side under the same load). No option of
   5b25732 disables the hold, so the baseline is ab343b6, the parent of the commit that introduces
-  it (`hold/build.sh` in `$HOLD`); `hold/launch.sh` runs A* there and then
+  it, which has neither the hold nor the two rules of the yields of the
+  paper (introduced by 5d288ef and ea9a019), so that the bars compare the
+  three together (`hold/build.sh` in `$HOLD`); `hold/launch.sh` runs A* there and then
   each point with and without the hold (`hold/run1.sh` pins the workers to
   the given cores). In `hold.csv` the rows of campaign `memory` are those of
   `memory/q-hold.sh`, those of campaign `hold` this comparison (`parse.py`).
@@ -95,12 +97,19 @@ Table by table, single build:
   GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd,
   SubGradSolver 7dec072 and tests 406f0b2; the incremental re-solves at the
   repository 693162d as it is). `milp/build-milp.sh <folder>` builds it
-  against the clone of PBeFS (with `extract-*.patch` for the values offered
-  at the extraction), `queue.sh`, `ctl.sh` (the control with PBeFS ba9ec30)
+  against the clone of PBeFS, `queue.sh`, `ctl.sh` (the control with PBeFS ba9ec30)
   and `e3.sh` run it on the configurations and instances of `bkb/` (the 12
   knapsacks of JoLD22), `bkb-develop/` (the same with the option renamed)
   and `gap/` (the instances of YaIG06); `milp.csv` and `milp-inc.csv` hold
-  the counts, `raw.tar.xz` the outputs.
+  the counts, `raw.tar.xz` the outputs. The counts with the values offered
+  only at the extraction come from the same trees with a one-line patch,
+  which makes `BXWorker::branch()` hand the children to PBeFS without their
+  value: `milp/extract-old.patch` on BranchAndXSolver 4e4e9e8 and
+  `milp/extract-develop.patch` on 854d58c, applied by `git apply <patch>` in
+  the BranchAndXSolver of the tree before the build, then
+  `build-milp.sh build-milp-old-extract` (and `build-milp-extract`); in
+  `milp.csv` they are the variants `old-modules+extraction-patch` and
+  `develop+extraction-patch`, with the same counts.
 - bbseq: `BranchAndBoundCounts` with no options, deterministic;
   `bbseq/bbseq.csv` is its output at 5b25732, equal cell by cell to that of
   6ffd4fb. A cell is evaluations / moved, summed per domain over the rows of
@@ -206,7 +215,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 |---|---|
 | astarsets to pisinger and incbb; fig:hold (except the bars without the hold), fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
-| fig:hold, the bars without the hold | PBeFS ab343b6 |
+| fig:hold, the bars without the hold (and without the yields) | PBeFS ab343b6 |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
 | data structures of the builds 5b25732 and 05aad4f | ADS 832fea8 |
 | data structures of the build ab343b6 | ADS 4206b4a |
@@ -216,6 +225,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | flowshop code of Gmys et al. (section bbseqres) | c94bfd0, its own build |
 | relaxation-based B&B of SMS++, milp and knapgap, with PBeFS 5b25732 and Gurobi 13.0 | SMS++ d971d2f, BranchAndXSolver 4e4e9e8, LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78, GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd, SubGradSolver 7dec072, tests 406f0b2 (umbrella 693162d) |
 | the same, re-solves of section bbresults | SMS++ 307ea9c, BranchAndXSolver 854d58c, LagrangianDualSolver 0e67990, tests be67dbf (umbrella 693162d) |
+| values at the extraction (section bbseqres) | the build of milp and knapgap with `milp/extract-old.patch` applied to BranchAndXSolver (and the build of the re-solves with `milp/extract-develop.patch`, same counts), built by `build-milp.sh build-milp-old-extract` |
 
 The GAP rows of milp and knapgap use LagrangianDualSolver 29ee9eb, which is
 on the SMS++ branch `feature/gap-primal-penalties` and not in develop (the

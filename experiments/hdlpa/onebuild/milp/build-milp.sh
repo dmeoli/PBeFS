@@ -3,6 +3,10 @@
 # $ROOT/<folder>/src (default build-milp), against PBeFS 5b25732 = $ROOT/src
 # and its ADS (832fea8, the _deps of the one build), Release
 # "-O3 -DNDEBUG -g1", g++ 13.3, -j 8 on NUMA node 1
+# The builds of the values offered only at the extraction
+# (build-milp-old-extract, build-milp-extract) are trees in which
+# extract-old.patch, or extract-develop.patch, was applied by git apply in
+# BranchAndXSolver first.
 : "${ROOT:?set ROOT, see experiments/hdlpa/README.md}"
 : "${LEMON_ROOT:?set LEMON_ROOT, see experiments/hdlpa/README.md}"
 set -eu

@@ -1423,19 +1423,29 @@ inline void check_plan( const PlanningD & d , const S & sol , int expected ,
 
 // [see search.cpp]
 void test_astar( const std::string & );
-void test_layout( const std::string & );
 void test_models( const std::string & );
-void test_flatten( const std::string & );
 void test_factory_list( const std::string & );
+
+// [see flatten.cpp]
+void test_flatten( const std::string & );
+
+// [see layout.cpp]
+void test_layout( const std::string & );
+
+// [see memory.cpp]
 void test_headroom( const std::string & );
 void test_headroom_limit( const std::string & );
 void test_node_memory( const std::string & );
+
+// [see idastar.cpp]
 void test_open( void );
 void test_grid( void );
 void test_graph( void );
 void test_limits( const std::string & );
 void test_idastar( const std::string & );
 void test_tiles24( const std::string & );
+
+// [see ddd.cpp]
 void test_ddd( const std::string & );
 void test_pruning_search( void );
 

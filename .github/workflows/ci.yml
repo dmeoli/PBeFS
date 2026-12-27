@@ -246,7 +246,10 @@ jobs:
       # structures at each operation, and the 15-puzzle takes more than the
       # timeout of 900 s), and without MPI, whose library is not
       # instrumented; one unit at a time and without the redzones of the
-      # globals, as in the job sanitizers
+      # globals, as in the job sanitizers, and at -O1: with the contracts the
+      # units take up to 13 GB at -O2 and 12.5 GB at -O1, and -O1 takes 45%
+      # less time in the compiler and about 10% more in the tests, where at
+      # -O2 the build and the tests came near the 6 hours of a job
       - name: Sanitizers
         if: matrix.part == 'sanitizers'
         env:
@@ -260,7 +263,7 @@ jobs:
           f="$f --param=asan-globals=0"
           cmake --preset gnu -S . -B build-san \
                 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-                -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG" \
+                -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O1 -g1 -DNDEBUG" \
                 -DPBEFS_STRUCTURES=${{ matrix.structures }} \
                 -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF \
                 -DCMAKE_CXX_FLAGS="$f -DADS_CONTRACTS=1" \

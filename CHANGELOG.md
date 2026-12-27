@@ -3109,6 +3109,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sanitizers build with the line tables alone (-g1), which take about 30%
   less time and memory than the full debug information and are enough for
   their reports, and so do the jobs Linux structures
+- the jobs Linux structures sanitizers of the CI were shut down while
+  compiling test/search.cpp, which under ASan, UBSan and the contracts of
+  ADS took more than the 16 GB of the runner (the case flatten inlined the
+  throw of every contract, which the ADS pinned now keeps out of line, and
+  the unit still took 11.6 GB with it): the sequential cases of the tester
+  are split from search.cpp into flatten.cpp, layout.cpp, memory.cpp,
+  idastar.cpp and ddd.cpp, none above 4.5 GB, and the sanitizers of these
+  jobs compile at -O1, which takes 45% less time in the compiler
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

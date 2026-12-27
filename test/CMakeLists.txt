@@ -14,8 +14,8 @@
 
 # ----- the tester ---------------------------------------------------------- #
 # one source per family of cases, so that no unit compiles all of them
-add_executable(${modName}_test test.cpp search.cpp files.cpp pdb.cpp
-        bnbloc.cpp bnbctl.cpp
+add_executable(${modName}_test test.cpp search.cpp flatten.cpp layout.cpp
+        memory.cpp idastar.cpp ddd.cpp files.cpp pdb.cpp bnbloc.cpp bnbctl.cpp
         parallel.cpp edge.cpp bounded.cpp bb.cpp permutation.cpp
         bidirectional.cpp pbidirectional.cpp pem.cpp greedy.cpp pgreedy.cpp
         bnb.cpp schemes.cpp planning.cpp incremental.cpp distributions.cpp
@@ -87,7 +87,7 @@ add_test(NAME ${modName}.registry
 # ----- the memory headroom ------------------------------------------------- #
 # The case headroom-limit under a limit of 2000000 KiB on the address space,
 # in which CLOSED built for 0.7 2^27 + 1 nodes fits in places as many as the
-# nodes need and not in a power of 2 of them [see search.cpp]: the 2 GiB of
+# nodes need and not in a power of 2 of them [see memory.cpp]: the 2 GiB of
 # the power of 2 exceed the limit whatever else the program maps, and the
 # 1 GiB of the places leaves 0.9 GiB to the program, whose build with
 # --coverage maps 0.55 GiB of them. On Linux, with the structures of ADS and

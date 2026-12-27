@@ -499,13 +499,15 @@ class Stopwatch {
  * above the optimum, the outbox growing without bound. The workers send
  * through send(), which counts the messages, and call held() at each turn
  * of their loop, after their poll and before an expansion: while no push
- * has been refused each of the p outboxes of a worker holds fewer than
- * batch messages, so that more than p ( batch - 1 ) messages sent and not
- * yet pushed mean a push refused, and held() then flushes the outboxes and
- * is true if something is still left in them; the worker expands nothing
- * while held() is true, and keeps polling its inbox, which empties the
- * channels that the others are waiting to push into. With channels that
- * are not bounded held() is false and costs nothing.
+ * has been refused each of the outboxes of a worker (p of them, the one of
+ * the worker itself never written) holds fewer than batch messages, so
+ * that more than p ( batch - 1 ) messages sent and not yet pushed (a bound
+ * looser by batch - 1 than ( p - 1 ) ( batch - 1 )) mean a push refused,
+ * and held() then flushes the outboxes and is true if something is still
+ * left in them; the worker expands nothing while held() is true, and keeps
+ * polling its inbox, which empties the channels that the others are
+ * waiting to push into. With channels that are not bounded held() is false
+ * and costs nothing.
  *
  * A worker that holds still polls, so that no cycle of workers waits for
  * each other, and one that waits on another one gives it the processor by

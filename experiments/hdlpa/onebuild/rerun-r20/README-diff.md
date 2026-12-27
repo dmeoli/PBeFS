@@ -33,7 +33,7 @@ than in the first campaign (median idle 7.5 percent) and in the rerun on
   kolf.csv 3 of 3; no episode has a cost different from A* in any of the 5
   repetitions (83925 episodes of the incremental searches and 159690 with A*
   and HDA* per repetition).
-- Threaded counts: `diff-dynamic.csv` gives, for the 177 numbers of the
+- Threaded counts: `diff-dynamic.csv` gives, for the 178 numbers of the
   family, the paper, 5b25732, 33acca4 and this build, with the relative
   change of the mean and whether the ranges of the 5 repetitions overlap.
   Against 33acca4, 6 numbers with a range have ranges disjoint from those of
@@ -50,6 +50,13 @@ than in the first campaign (median idle 7.5 percent) and in the rerun on
   plus the same rethrow and the doc. The numbers of the paper that come from
   5b25732 (e.g., near p = 16 (ii) min 3.84 [2.61, 4.55]) are now 5.41 [4.60,
   5.68], as on 33acca4.
+- The row "A* from scratch, Ir per episode / LPA*" (6.99, the 7.0 of the
+  text, i.e., instructions per expansion times expansions per episode, as
+  for HD-LPA*) replaced in round 32 the row "Ir of the repair / LPA*"
+  (6.82), which divides the instructions of all the repairs, the first
+  search of each world included; the latter stays as a row of its own,
+  with no number of the paper. Both keys are new, so that their columns
+  5b25732 and 33acca4 are empty.
 - The excess near the path is smaller than on 33acca4 at p = 16 (1269
   [1254, 1284] against 1414 [1282, 1490] expansions per episode, ranges
   overlapping), and so are HD reexpanded and beyond.

@@ -83,7 +83,11 @@ for p, o, onp in ((4, 1.7, 1.5), (16, 3.5, 2.2)):
     n = f'cg-hdlpa{p}'; hm = st.mean(mean10(h) for h in H[p])
     add('text sec:incpaths', f'HD-LPA* p={p}', 'Ir per episode / LPA*', o, ipe[n] * hm / (ipe['cg-lpa'] * mL), FL)
     add('text sec:incpaths', f'HD-LPA* p={p}', 'Ir per episode / LPA* without polls', onp, nop[n] * hm / (ipe['cg-lpa'] * mL), FL)
-add('text sec:incpaths', 'A* from scratch', 'Ir of the repair / LPA*', 7.0, CG['cg-astar']['repair'] / CG['cg-lpa']['repair'], FL)
+add('text sec:incpaths', 'A* from scratch', 'Ir per episode / LPA*', 7.0,
+    ipe['cg-astar'] * mean10(A) / (ipe['cg-lpa'] * mL), FL)
+add('text sec:incpaths', 'A* from scratch',
+    'Ir of all the repairs / LPA* (first searches included)', '',
+    CG['cg-astar']['repair'] / CG['cg-lpa']['repair'], FL)
 K = {r['run']: r for r in csv.DictReader(open(kop))}
 a = float(K['kolf-fig8k-astaropenlowg']['expanded']); l = float(K['kolf-fig8k-lpa']['expanded'])
 add('text sec:incpaths (KoLF04 setting)', 'A* ties to least g, 1000 worlds', 'expansions/ep', 321.20, a, 'deterministic')

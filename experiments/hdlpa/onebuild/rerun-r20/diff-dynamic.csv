@@ -170,7 +170,8 @@ text sec:incpaths,HD-LPA* p=4,Ir per episode / LPA*,1.7,1.74769,1.66433,1.65819,
 text sec:incpaths,HD-LPA* p=4,Ir per episode / LPA* without polls,1.5,1.44878,1.30124,1.29956,-0.1030,disjoint,-0.0013,disjoint,CHANGED
 text sec:incpaths,HD-LPA* p=16,Ir per episode / LPA*,3.5,3.60682,3.5662,3.5182,-0.0246,disjoint,-0.0135,disjoint,CHANGED
 text sec:incpaths,HD-LPA* p=16,Ir per episode / LPA* without polls,2.2,2.11449,1.14014,1.16452,-0.4493,disjoint,0.0214,disjoint,CHANGED
-text sec:incpaths,A* from scratch,Ir of the repair / LPA*,7.0,6.77796,6.81105,6.82323,0.0067,disjoint,0.0018,disjoint,
+text sec:incpaths,A* from scratch,Ir per episode / LPA*,7.0,,,6.99417,,,,,
+text sec:incpaths,A* from scratch,Ir of all the repairs / LPA* (first searches included),,,,6.82323,,,,,
 text sec:incpaths (KoLF04 setting),"A* ties to least g, 1000 worlds",expansions/ep,321.2,321.202,321.202,321.202,0.0000,single,0.0000,single,
 text sec:incpaths (KoLF04 setting),"LPA*, 1000 worlds",expansions/ep,26.08,26.0755,26.0755,26.0755,0.0000,single,0.0000,single,
 text sec:incpaths (KoLF04 setting),A* vs 307.93,percent more,4.3,4.31012,4.31012,4.31012,0.0000,single,0.0000,single,

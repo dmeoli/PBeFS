@@ -79,10 +79,19 @@ Table by table, single build:
   `lane3.sh`, which on each point run the three builds one after the other,
   in an order that rotates with the run, so that they share the load; 5 runs,
   each through `onebuild/hold/run1.sh` (405 of HDA*, all solved but one of
-  (a), stopped at the node limit; load average 84 to 213). In `side3/`,
-  `factors.py ../hold.csv hold-only.csv side3.csv` prints the factors of the
-  paper (its pass 3; passes 1 and 2 read `hold-only.csv`, two earlier
-  campaigns of (b) not used by the paper). The rows of campaign `hold` of
+  (a), stopped at the node limit; load average 84 to 213). Campaign
+  `side4` of `side4/side4.csv` (`side4/launch4.sh`, `lane4.sh`,
+  `parse4.py <$HOLD/runs> side4.csv`) runs the same grid on (a), (b), (c)
+  and (d) 5b25732 with `onebuild/hold/yields-off.patch`, which also skips
+  the DEFER after each flush period and the WAIT of `urgent()`, so neither
+  the hold nor the yields (label `noyields`): a/d are the other changes
+  made to HDA* since ab343b6, d/b the yields, b/c the hold (540 runs of
+  HDA*, all solved but 16 with 1 core on the 15-puzzle, 2 of (a) and 14 of
+  (d), stopped at the node limit; load average 50 to 358).
+  `onebuild/hold/factors.py hold.csv side3/hold-only.csv side3/side3.csv
+  side4/side4.csv` prints the factors (`factors.txt`: pass 3 is side3,
+  pass 4 side4; passes 1 and 2 read `hold-only.csv`, two earlier campaigns
+  of (b) not used by the paper). The rows of campaign `hold` of
   `onebuild/hold/hold.csv` (`launch.sh`, (a) and (c) at another load, 3 runs)
   and those of campaign `memory` (`memory/q-hold.sh`) are not used by the
   paper.
@@ -229,8 +238,9 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
 | fig:hold, the bars with the yields without the hold (campaign side3) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side3) | PBeFS ab343b6 |
+| the counts without the hold and the yields on the present code (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
-| data structures of the builds 5b25732 (with and without `hold-off.patch`) and 05aad4f | ADS 832fea8 |
+| data structures of the builds 5b25732 (as it is, with `hold-off.patch` and with `yields-off.patch`) and 05aad4f | ADS 832fea8 |
 | data structures of the build ab343b6 | ADS 4206b4a |
 | Fast Downward (section fromscratch) | a744e44, its Release build |
 | search code of Burns et al. (section fromscratch) | 3f9b846, built by our script with `-O3 -march=native -DNDEBUG` and jemalloc 5.3.0 |

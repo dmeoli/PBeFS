@@ -1,0 +1,25 @@
+--- a/include/PBeFS/astar/HDAStar.h	2026-12-27 18:25:28.209391055 +0100
++++ b/include/PBeFS/astar/HDAStar.h	2026-12-27 18:25:28.239934843 +0100
+@@ -693,7 +693,7 @@
+ 
+    f_open_peak = std::max( f_open_peak , f_open.size() );
+    // the channel of a receiver behind is full: wait for it, polling
+-   if( f_hold.held() ) {
++   if( false && f_hold.held() ) {  // hold off
+     pause();
+     return( true );
+     }
+@@ -705,10 +705,11 @@
+     if( ++f_since_flush >= f_a.f_options.flush_period ) {
+      f_since_flush = 0;
+      flush();
+-     defer( n->g + n->h );
++     if( false )  // yields off: no DEFER
++      defer( n->g + n->h );
+      }
+     else
+-     if( urgent( w ) ) {
++     if( false && urgent( w ) ) {  // yields off: no WAIT
+       const unsigned to = f_sent_to;
+       flush();
+       wait_for( to );

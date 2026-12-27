@@ -1,0 +1,11 @@
+--- a/include/PBeFS/astar/HDAStar.h
++++ b/include/PBeFS/astar/HDAStar.h
+@@ -693,7 +693,7 @@
+ 
+    f_open_peak = std::max( f_open_peak , f_open.size() );
+    // the channel of a receiver behind is full: wait for it, polling
+-   if( f_hold.held() ) {
++   if( false && f_hold.held() ) {  // hold off, yields kept
+     pause();
+     return( true );
+     }

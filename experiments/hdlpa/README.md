@@ -21,8 +21,9 @@ callgrind, with the same code), static (`onebuild/build.sh`, its output in
 of the node before and after the run (columns `load1`, `idle1` of the CSVs).
 The scripts take their folders from variables: `ROOT` holds a clone of PBeFS
 at the commit in `src/`, the build in `build/`, the pattern databases in
-`cache/` and the outputs in `runs/`; `HOLD` is the same for the baseline of
-`hold`, `MOVINGAI` the maps of Moving AI, `LEMON_ROOT` the LEMON of `milp`;
+`cache/` and the outputs in `runs/`; `HOLD` holds the other builds of
+`hold` and their outputs, `MOVINGAI` the maps of Moving AI, `LEMON_ROOT`
+the LEMON of `milp`;
 `MARKER`, a file whose presence makes the runs wait, and `NODE` (default 1)
 are optional. The instance paths are relative to `$ROOT/src`.
 
@@ -64,16 +65,27 @@ Table by table, single build:
   `HDAStar::solve`). `small.txt` holds the walks of the 24-puzzle,
   `tools/bench/sota/instances.py` with `walk(25, 5, 40, s)`, s = 1, 2. The
   outputs are in `raw.tar.xz`.
-- fig:hold, both bars, and the numbers of section fromscratch on the hold:
-  `hold/launch.sh`, campaign `hold` of `hold.csv` (5b25732 with the hold,
-  ab343b6 without it, run side by side under the same load). No option of
-  5b25732 disables the hold, so the baseline is ab343b6, the parent of the commit that introduces
-  it, which has neither the hold nor the two rules of the yields of the
-  paper (introduced by 5d288ef and ea9a019), so that the bars compare the
-  three together (`hold/build.sh` in `$HOLD`); `hold/launch.sh` runs A* there and then
-  each point with and without the hold (`hold/run1.sh` pins the workers to
-  the given cores). In `hold.csv` the rows of campaign `memory` are those of
-  `memory/q-hold.sh`, those of campaign `hold` this comparison (`parse.py`).
+- fig:hold and the numbers of section fromscratch on the hold and the yields:
+  `onebuild/hold/side3/launch3.sh`, campaign `side3` of `side3.csv`
+  (`parse3.py <$HOLD/runs> side3.csv`), on three builds: (a) ab343b6, the
+  parent of the commit that introduces the hold, which has neither the hold
+  nor the two rules of the yields (introduced by 5d288ef and ea9a019); (b)
+  5b25732 with `onebuild/hold/hold-off.patch`, which only skips the check of
+  the hold in `HDAStar::Worker::turn()`, so the yields without the hold (no
+  option of 5b25732 disables the hold); (c) 5b25732, the hold and the yields.
+  `side3/build.sh` builds (a) and (b) in `$HOLD/ab343b6` and `$HOLD/holdonly`
+  with the flags of `onebuild/build.sh` (each downloads the ADS that its
+  commit pins), `launch3.sh` runs A* on them and then the two lanes of
+  `lane3.sh`, which on each point run the three builds one after the other,
+  in an order that rotates with the run, so that they share the load; 5 runs,
+  each through `onebuild/hold/run1.sh` (405 of HDA*, all solved but one of
+  (a), stopped at the node limit; load average 84 to 213). In `side3/`,
+  `factors.py ../hold.csv hold-only.csv side3.csv` prints the factors of the
+  paper (its pass 3; passes 1 and 2 read `hold-only.csv`, two earlier
+  campaigns of (b) not used by the paper). The rows of campaign `hold` of
+  `onebuild/hold/hold.csv` (`launch.sh`, (a) and (c) at another load, 3 runs)
+  and those of campaign `memory` (`memory/q-hold.sh`) are not used by the
+  paper.
 - gf2: `gf2/build.sh` compiles `experiments/hdlpa/gf2/gf2sim.cpp` of the
   clone, `gf2/sched.py` runs `jobs.txt` (the commands of `gf2/run15.sh` and
   `gf2/fenchel-gf2*.sh`); the outputs are in `runs.tgz` and `gf2.csv`, and
@@ -213,11 +225,12 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 
 | figure or table | commit |
 |---|---|
-| astarsets to pisinger and incbb; fig:hold (except the bars without the hold), fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
+| astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
-| fig:hold, the bars without the hold (and without the yields) | PBeFS ab343b6 |
+| fig:hold, the bars with the yields without the hold (campaign side3) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
+| fig:hold, the bars without the hold and the yields (campaign side3) | PBeFS ab343b6 |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
-| data structures of the builds 5b25732 and 05aad4f | ADS 832fea8 |
+| data structures of the builds 5b25732 (with and without `hold-off.patch`) and 05aad4f | ADS 832fea8 |
 | data structures of the build ab343b6 | ADS 4206b4a |
 | Fast Downward (section fromscratch) | a744e44, its Release build |
 | search code of Burns et al. (section fromscratch) | 3f9b846, built by our script with `-O3 -march=native -DNDEBUG` and jemalloc 5.3.0 |

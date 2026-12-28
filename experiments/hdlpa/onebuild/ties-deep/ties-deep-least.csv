@@ -1,0 +1,9 @@
+set,threads,ties,runs,least_mean,least_lo,least_hi
+far,2,auto,5,1.037,1.035,1.043
+far,2,deep,5,1.137,0.674,1.389
+far,4,auto,5,0.814,0.761,0.861
+far,4,lpa,5,1.038,1.033,1.043
+near,2,auto,5,1.001,0.997,1.004
+near,2,deep,5,0.483,0.453,0.518
+near,4,auto,5,0.81,0.661,0.915
+near,4,lpa,5,0.99,0.978,1.004

@@ -274,8 +274,8 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | Fast Downward (section fromscratch) | a744e44, its Release build |
 | search code of Burns et al. (section fromscratch) | 3f9b846, built by our script with `-O3 -march=native -DNDEBUG` and jemalloc 5.3.0 |
 | HOG2 (section fromscratch) | af9d42d, built by our script with `-O3 -march=native -DNDEBUG` |
-| flowshop code of Gmys et al. (section bbseqres) | c94bfd0, its own build |
-| relaxation-based B&B of SMS++, milp and knapgap, with PBeFS 5b25732 and Gurobi 13.0 | SMS++ d971d2f, BranchAndXSolver 4e4e9e8, LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78, GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd, SubGradSolver 7dec072, tests 406f0b2 (umbrella 693162d) |
+| flowshop code of Gmys et al. (section bbseqres, `onebuild/bnb/pbb`) | c94bfd0, its own build |
+| relaxation-based B&B of SMS++, milp and knapgap, with PBeFS 5b25732 and Gurobi 13.0.0 (`/opt/gurobi/linux64`, `libgurobi130.so`, which the CMake of SMS++ finds on fenchel; the build trees of `milp` are no longer there, and no output of the runs prints the version) | SMS++ d971d2f, BranchAndXSolver 4e4e9e8, LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78, GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd, SubGradSolver 7dec072, tests 406f0b2 (umbrella 693162d) |
 | the same, re-solves of section bbresults | SMS++ 307ea9c, BranchAndXSolver 854d58c, LagrangianDualSolver 0e67990, tests be67dbf (umbrella 693162d) |
 | values at the extraction (section bbseqres) | the build of milp and knapgap with `milp/extract-old.patch` applied to BranchAndXSolver (and the build of the re-solves with `milp/extract-develop.patch`, same counts), built by `build-milp.sh build-milp-old-extract` |
 

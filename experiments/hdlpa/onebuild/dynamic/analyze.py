@@ -31,7 +31,7 @@ def classm(rep, cls, p):
         V['i'].append(h['expanded'] / s['expanded']); V['ii'].append(s['expanded'] / h['critical'])
         V['hda'].append(hd['critical'] / h['critical']); V['astar'].append(A['expanded'] / h['critical'])
         V['sent'].append(h['sent'] / h['expanded']); V['rst'].append(h['restarted_episodes'] / h['episodes'])
-        V['mergedfrac'].append(h['merged'] / (h['merged'] + h['sent']) if h['sent'] else 0)
+        V['mergedfrac'].append(h['merged'] / h['sent'] if h['sent'] else 0)
         V['ex_reexp'].append(h['reexpanded']); V['ex_abw'].append(h['aborted_work'])
         V['ex_beyond'].append(h['beyond']); V['ex_excess'].append(h['expanded'] - s['expanded'])
         V['ex_seqreexp'].append(s['reexpanded']); V['ex_aborts'].append(h['aborted'])
@@ -73,7 +73,7 @@ for (cls, p), (i, ii, hda, ast, sent, rst) in OLD.items():
         'definition: the archived dyn.csv of 5a199dd gives %s with gm of sent/expanded per configuration' %
         {('near', 4): 3.12, ('near', 16): 3.89, ('far', 4): 2.88, ('far', 16): 3.59}[(cls, p)])
     add('tab:ratios', f'{cls} p={p}', 'restarts %', rst, [100 * x for x in agg(cls, p, 'rst', am)])
-    add('text sec:incpaths', f'{cls} p={p}', 'coalescing merged/(merged+sent) %', 1 if p == 16 else 3,
+    add('text sec:incpaths', f'{cls} p={p}', 'coalescing merged/sent %', 1 if p == 16 else 3,
         [100 * x for x in agg(cls, p, 'mergedfrac', gmf)], 'old text: "1 to 3 percent"; archived data give near 5.5/1.6, far 3.5/1.3 (p=4/16)')
     # where the extremes fall
     for k in ('i',):

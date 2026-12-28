@@ -33,7 +33,7 @@ tab:rubik less the iterations below the length.
 ## Results
 
 Last iteration by f over the order of generation, per instance: 1.38,
-1.04, 1.30, 0.40, 2.12, 0.57, 0.10, 0.08, 0.85, 1.18 (5 better, 5 worse,
+1.04, 1.30, 0.40, 2.12, 0.57, 0.10, 0.07, 0.85, 1.18 (5 better, 5 worse,
 median 0.95); over the 10, 1.093e11 against 2.478e11 nodes (0.44). Mean
 total per instance 16.85e9 by f against 30.70e9, i.e., 36 percent below
 the 26.37e9 of table 4 of BrKo10 instead of 16 percent above, with the

@@ -58,15 +58,18 @@ Table by table, single build:
   not used by the paper, and `q-hold-w24.sh` ran its walk again once its
   tables were cached). In `compact.csv` the bytes per stored
   node are the sum of `bytes` over that of `stored` on the 100 instances; the
-  columns of `sddd.csv` are taken over the 97 instances that A* solved at
-  6ffd4fb, and its RSS is the peak resident memory of `/usr/bin/time` in GiB;
+  columns of `sddd.csv` are taken over the 99 instances other than 88,
+  those that all the searches solved at 5b25732, and its RSS is the peak
+  resident memory of `/usr/bin/time` in GiB;
   `subject.csv` is `valgrind --tool=callgrind --separate-threads=yes
   ./subject <plain|subject> 5000x5000:0.35:1` (inclusive Ir of
   `HDAStar::solve`). `small.txt` holds the walks of the 24-puzzle,
   `tools/bench/sota/instances.py` with `walk(25, 5, 40, s)`, s = 1, 2. The
   outputs are in `raw.tar.xz`.
-- fig:hold and the numbers of section fromscratch on the hold and the yields:
-  `onebuild/hold/side3/launch3.sh`, campaign `side3` of `side3.csv`
+- the hold and the yields (fig:hold and the numbers of section fromscratch
+  come from campaign `side4`, below; campaign `side3` and the build (a)
+  are not reported in the paper): `onebuild/hold/side3/launch3.sh`,
+  campaign `side3` of `side3.csv`
   (`parse3.py <$HOLD/runs> side3.csv`), on three builds: (a) ab343b6, the
   parent of the commit that introduces the hold, which has neither the hold
   nor the two rules of the yields (introduced by 5d288ef and ea9a019); (b)
@@ -250,9 +253,13 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 |---|---|
 | astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
-| fig:hold, the bars with the yields without the hold (campaign side3) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
-| fig:hold, the bars without the hold and the yields (campaign side3) | PBeFS ab343b6 |
-| the counts without the hold and the yields on the present code (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
+| fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
+| fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
+| build (a) of campaigns side3 and side4, not reported | PBeFS ab343b6 |
+| tab:rubik, the column "generated, by f" (`onebuild/cube-order`) | PBeFS 1792d66 (branch feature/ida-child-order, on 6a5fb6e) |
+| tab:incbb and fig:incbb, the rows LP (`onebuild/bb-ubd`) | PBeFS 8dffe180 |
+| the evaluation of the root before the re-solve, section bbresults (`onebuild/bb-incumbent`) | PBeFS 6a5fb6e (branch feature/bb-kept-incumbent) with the options of its README, `--probe` among them |
+| A* with the supporters of Fast Downward and with h^max, section fromscratch (`astarsets/fd-supporters`) | PBeFS 074df390 (branch feature/lmcut-fd-supporters); Fast Downward 00e3620 |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
 | data structures of the builds 5b25732 (as it is, with `hold-off.patch` and with `yields-off.patch`) and 05aad4f | ADS 832fea8 |
 | data structures of the build ab343b6 | ADS 4206b4a |

@@ -192,6 +192,11 @@ had left out (the build of tab:milp, both searches stopped at the limit of
 1800 s with the gap open, `d20200.csv`); the raw outputs of the counts are
 kept outside the repository, `raw-small.tar.xz` holds those of d20200 and
 the logs.
+`onebuild/lambda/` holds the counts on the same build of the
+variants of the adaptive policy ($\lambda$ = `--beta` 1 or 2, $\gamma$ 1 or
+$\infty$, the prediction uniform or by bucket) on the gridworlds and the
+configurations with 100 changes near the path (section incpaths, the
+choice of $\lambda = 2$ and $\gamma = \infty$); its README gives the ratios.
 `onebuild/ties-deep/` holds the counts on the same build of the
 sequential LPA* with the ties of HD-LPA* and of HD-LPA* with the ties
 swapped (the least ratio of the total work and the gap of "as LPA*" on the

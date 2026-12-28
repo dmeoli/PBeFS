@@ -11,7 +11,8 @@ time, so that their values do not depend on the load of the machine, except
 for the interleaving of the threads, which is why the runs with threads are
 repeated 5 times. They were taken on one NUMA node of a machine with two AMD
 EPYC 9654 (96 cores each, 1.5 TB of memory, Ubuntu 24.04), under `numactl`,
-`ulimit -v` and `timeout`, with g++ 13.3.
+`ulimit -v` and `timeout`, with g++ 13.3; the instructions are counted by
+callgrind of valgrind 3.22.
 
 Most of the numbers come from one build, in `onebuild/`: PBeFS 5b25732, CMake
 build type Release with `-O3 -DNDEBUG -g1` (the line tables read by
@@ -257,7 +258,8 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | figure or table | commit |
 |---|---|
 | astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
-| ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
+| ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths, except those of `onebuild/lambda` | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
+| the choice of lambda and gamma, section incpaths (`onebuild/lambda`) | PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
 | build (a) of campaigns side3 and side4, not reported | PBeFS ab343b6 |

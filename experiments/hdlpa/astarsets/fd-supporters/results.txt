@@ -1,0 +1,36 @@
+blocks-4-0     hmax     21/    23  lmcut fd      7 sorted     10 (  +3) fd-rule     10 (  +3)  h equal 14/14 sorted, 14/14 fd-rule
+blocks-4-1     hmax     24/    24  lmcut fd     12 sorted     12 (  +0) fd-rule     12 (  +0)  h equal 18/18 sorted, 18/18 fd-rule
+blocks-4-2     hmax     20/    19  lmcut fd      8 sorted      7 (  -1) fd-rule      7 (  -1)  h equal 15/15 sorted, 15/15 fd-rule
+blocks-5-0     hmax    147/   144  lmcut fd     21 sorted     19 (  -2) fd-rule     19 (  -2)  h equal 33/34 sorted, 34/34 fd-rule
+blocks-5-1     hmax    131/   128  lmcut fd     17 sorted     22 (  +5) fd-rule     22 (  +5)  h equal 35/35 sorted, 35/35 fd-rule
+blocks-5-2     hmax    293/   295  lmcut fd     41 sorted     43 (  +2) fd-rule     42 (  +1)  h equal 71/74 sorted, 74/74 fd-rule
+blocks-6-0     hmax    263/   273  lmcut fd     17 sorted     18 (  +1) fd-rule     18 (  +1)  h equal 34/34 sorted, 34/34 fd-rule
+blocks-6-1     hmax    757/   755  lmcut fd     12 sorted     18 (  +6) fd-rule     18 (  +6)  h equal 33/33 sorted, 33/33 fd-rule
+blocks-6-2     hmax   2554/  2552  lmcut fd    259 sorted    287 ( +28) fd-rule    283 ( +24)  h equal 552/554 sorted, 554/554 fd-rule
+blocks-7-0     hmax   5947/  5945  lmcut fd     67 sorted     67 (  +0) fd-rule     70 (  +3)  h equal 149/153 sorted, 153/153 fd-rule
+blocks-7-1     hmax  33198/ 33196  lmcut fd   1062 sorted   1127 ( +65) fd-rule   1092 ( +30)  h equal 2213/2357 sorted, 2357/2357 fd-rule
+blocks-7-2     hmax  18294/ 18295  lmcut fd    190 sorted    190 (  +0) fd-rule    191 (  +1)  h equal 399/401 sorted, 401/401 fd-rule
+driverlog-01   hmax     12/    17  lmcut fd      8 sorted      9 (  +1) fd-rule      9 (  +1)  h equal 43/43 sorted, 43/43 fd-rule
+driverlog-02   hmax  54283/ 54281  lmcut fd   5736 sorted   5835 ( +99) fd-rule   5735 (  -1)  h equal 10151/14351 sorted, 14351/14351 fd-rule
+driverlog-03   hmax   4754/  4752  lmcut fd     25 sorted     23 (  -2) fd-rule     23 (  -2)  h equal 147/150 sorted, 150/150 fd-rule
+gripper-01     hmax    208/   208  lmcut fd     99 sorted    103 (  +4) fd-rule    103 (  +4)  h equal 149/149 sorted, 149/149 fd-rule
+gripper-02     hmax   1760/  1760  lmcut fd   1330 sorted   1346 ( +16) fd-rule   1346 ( +16)  h equal 1535/1535 sorted, 1535/1535 fd-rule
+gripper-03     hmax  11616/ 11616  lmcut fd  10529 sorted  10557 ( +28) fd-rule  10557 ( +28)  h equal 11073/11073 sorted, 11073/11073 fd-rule
+gripper-04     hmax  68368/ 68368  lmcut fd  66168 sorted  66208 ( +40) fd-rule  66208 ( +40)  h equal 67307/67307 sorted, 67307/67307 fd-rule
+logistics-4-0  hmax  36238/ 36237  lmcut fd     78 sorted     77 (  -1) fd-rule     77 (  -1)  h equal 397/397 sorted, 397/397 fd-rule
+logistics-4-1  hmax  30427/ 30431  lmcut fd    261 sorted    257 (  -4) fd-rule    257 (  -4)  h equal 976/976 sorted, 976/976 fd-rule
+logistics-4-2  hmax   5398/  5401  lmcut fd     74 sorted     71 (  -3) fd-rule     71 (  -3)  h equal 290/290 sorted, 290/290 fd-rule
+logistics-5-0  hmax 293730/293736  lmcut fd   1077 sorted   1074 (  -3) fd-rule   1074 (  -3)  h equal 3616/3616 sorted, 3616/3616 fd-rule
+logistics-5-1  hmax  14378/ 14373  lmcut fd    215 sorted    214 (  -1) fd-rule    214 (  -1)  h equal 856/856 sorted, 856/856 fd-rule
+logistics-5-2  hmax    440/   447  lmcut fd      9 sorted      9 (  +0) fd-rule      9 (  +0)  h equal 53/53 sorted, 53/53 fd-rule
+logistics-6-0  hmax 202228/202229  lmcut fd    934 sorted    932 (  -2) fd-rule    932 (  -2)  h equal 3394/3394 sorted, 3394/3394 fd-rule
+logistics-6-1  hmax   3603/  3607  lmcut fd     35 sorted     33 (  -2) fd-rule     33 (  -2)  h equal 198/198 sorted, 198/198 fd-rule
+logistics-6-2  hmax 200005/199991  lmcut fd    515 sorted    517 (  +2) fd-rule    517 (  +2)  h equal 1880/1880 sorted, 1880/1880 fd-rule
+costs equal: True
+hmax expanded                fd   989097  pbefs   989103  (+0.00%)  differ on 23 of 28, max |diff| 14
+hmax evaluated               fd  1306690  pbefs  1306750  (+0.00%)  differ on 22 of 28, max |diff| 35
+lmcut sorted expanded        fd    88806  pbefs    89085  (+0.31%)  differ on 24 of 28, max |diff| 99
+lmcut sorted evaluated       fd   109990  pbefs   110382  (+0.36%)  differ on 27 of 28, max |diff| 149
+lmcut fd-rule expanded       fd    88806  pbefs    88949  (+0.16%)  differ on 26 of 28, max |diff| 40
+lmcut fd-rule evaluated      fd   109990  pbefs   110164  (+0.16%)  differ on 28 of 28, max |diff| 49
+LM-cut on the 109990 states evaluated by Fast Downward: equal 105631 sorted (20 tasks all equal, max diff 3), 109990 fd-rule (28 tasks all equal, max diff 0)

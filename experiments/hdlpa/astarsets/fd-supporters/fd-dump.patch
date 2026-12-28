@@ -1,0 +1,26 @@
+diff --git a/src/search/heuristics/lm_cut_heuristic.cc b/src/search/heuristics/lm_cut_heuristic.cc
+index 1562abe..0c0c710 100644
+--- a/src/search/heuristics/lm_cut_heuristic.cc
++++ b/src/search/heuristics/lm_cut_heuristic.cc
+@@ -9,6 +9,8 @@
+ #include "../utils/logging.h"
+ #include "../utils/markup.h"
+ 
++#include <cstdlib>
++#include <fstream>
+ #include <iostream>
+ 
+ using namespace std;
+@@ -33,6 +35,12 @@ int LandmarkCutHeuristic::compute_heuristic(const State &ancestor_state) {
+         state, [&total_cost](int cut_cost) { total_cost += cut_cost; },
+         nullptr);
+ 
++    if (const char *dump = getenv("LMCUT_DUMP")) {
++        static std::ofstream out(dump);
++        for (FactProxy f : state)
++            out << f.get_value() << ' ';
++        out << (dead_end ? -1 : total_cost) << '\n';
++    }
+     if (dead_end)
+         return DEAD_END;
+     return total_cost;

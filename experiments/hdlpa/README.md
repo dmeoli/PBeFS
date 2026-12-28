@@ -111,6 +111,9 @@ Table by table, single build:
   summed over the 5 instances and the batches 1 to 8; the restarts are the
   sum of `restart` of `leaf`. The cliques with 100 changes per batch are the
   rows `clique-150_60-c100`.
+- the incumbent of the kept tree on the knapsacks of class 2 (section
+  bbresults): `onebuild/bb-incumbent`, whose README gives the build and the
+  runs.
 - milp, knapgap and the MILP-based B&B of section bbresults: the code of
   Frangioni (2026), the reference of the paper for it, at the commits of its
   runs (repository 693162d, with BranchAndXSolver 4e4e9e8, its core d971d2f,

@@ -202,6 +202,10 @@ choice of $\lambda = 2$ and $\gamma = \infty$); its README gives the ratios.
 sequential LPA* with the ties of HD-LPA* and of HD-LPA* with the ties
 swapped (the least ratio of the total work and the gap of "as LPA*" on the
 gridworlds, section incpaths); its README gives the numbers.
+`onebuild/ties-p2/` holds the counts on the same build of HD-LPA* and
+HD-D* Lite with the ties of LPA* and the deep ties at 2 and 4 workers on
+all the configurations of section incpaths (the threshold of 4 workers of
+the ties); its README gives the ratios.
 
 Other builds:
 
@@ -260,6 +264,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths, except those of `onebuild/lambda` | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
 | the choice of lambda and gamma, section incpaths (`onebuild/lambda`) | PBeFS 5b25732 |
+| the threshold of the deep ties, section incpaths (`onebuild/ties-p2`) | PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
 | build (a) of campaigns side3 and side4, not reported | PBeFS ab343b6 |

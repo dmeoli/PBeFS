@@ -259,6 +259,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | tab:rubik, the column "generated, by f" (`onebuild/cube-order`) | PBeFS 1792d66 (branch feature/ida-child-order, on 6a5fb6e) |
 | tab:incbb and fig:incbb, the rows LP (`onebuild/bb-ubd`) | PBeFS 8dffe180 |
 | the evaluation of the root before the re-solve, section bbresults (`onebuild/bb-incumbent`) | PBeFS 6a5fb6e (branch feature/bb-kept-incumbent) with the options of its README, `--probe` among them |
+| fig:gf2 and its text, CZ:AZ and CZ0:AZ, i.e., CZHDA* started from AZ (`gf2/czaz`) | PBeFS 26eca10 (branch feature/czhda-from-az) |
 | A* with the supporters of Fast Downward and with h^max, section fromscratch (`astarsets/fd-supporters`) | PBeFS 074df390 (branch feature/lmcut-fd-supporters); Fast Downward 00e3620 |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
 | data structures of the builds 5b25732 (as it is, with `hold-off.patch` and with `yields-off.patch`) and 05aad4f | ADS 832fea8 |
@@ -270,6 +271,15 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | relaxation-based B&B of SMS++, milp and knapgap, with PBeFS 5b25732 and Gurobi 13.0 | SMS++ d971d2f, BranchAndXSolver 4e4e9e8, LagrangianDualSolver 29ee9eb, BundleSolver ab38f0e, MILPSolver 8256a78, GeneralizedAssignmentBlock c1bb141, BinaryKnapsackBlock f1b48cd, SubGradSolver 7dec072, tests 406f0b2 (umbrella 693162d) |
 | the same, re-solves of section bbresults | SMS++ 307ea9c, BranchAndXSolver 854d58c, LagrangianDualSolver 0e67990, tests be67dbf (umbrella 693162d) |
 | values at the extraction (section bbseqres) | the build of milp and knapgap with `milp/extract-old.patch` applied to BranchAndXSolver (and the build of the re-solves with `milp/extract-develop.patch`, same counts), built by `build-milp.sh build-milp-old-extract` |
+
+On the configurations that both ran, the later builds of PBeFS give the
+counts of 5b25732: the sequential counts of section incpaths (05aad4f),
+those of section bbresults without `--rise-bounds` and `--probe` (8dffe180
+with `--rise-bounds 0` and the runs `base` of 6a5fb6e: 86942, 199119,
+70037 and 40603835, 71429210, 59325600), Z, AZ, CZ and CZ:GRAZS (26eca10,
+1092 rows), A* with LM-cut and the supporters of the library and with
+h^max (074df390: 89085 and 989103 expansions over the 28 tasks), and the
+instances 1 and 2 of tab:rubik in the order of generation (1792d66).
 
 The GAP rows of milp and knapgap use LagrangianDualSolver 29ee9eb, which is
 on the SMS++ branch `feature/gap-primal-penalties` and not in develop (the

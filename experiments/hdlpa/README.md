@@ -204,8 +204,13 @@ swapped (the least ratio of the total work and the gap of "as LPA*" on the
 gridworlds, section incpaths); its README gives the numbers.
 `onebuild/ties-p2/` holds the counts on the same build of HD-LPA* and
 HD-D* Lite with the ties of LPA* and the deep ties at 2 and 4 workers on
-all the configurations of section incpaths (the threshold of 4 workers of
-the ties); its README gives the ratios.
+all the configurations of section incpaths (the thresholds of the deep
+ties, 2 workers in HD-LPA* and 4 in HD-D* Lite); its README gives the
+ratios. `onebuild/p2-deep/` holds the runs of HD-LPA* with 2 workers and
+the deep ties, its default: on 05aad4f those that replace the runs at
+$p = 2$ of `rerun-r20` in fig:ratios and section incpaths, on 5b25732 those
+that replace the runs at $p = 2$ of `onebuild/lambda`, whose ratios with
+them are in `p2-deep/lambda/summary.csv`; its README gives the numbers.
 
 Other builds:
 

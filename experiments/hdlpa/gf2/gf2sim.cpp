@@ -91,7 +91,16 @@ void run( const std::string & inst , const D & d , const std::vector< std::strin
     FeatureAbstraction st; const FeatureAbstraction * sp0 = nullptr;
     if( colon != std::string::npos && dn.substr( colon + 1 ) != "B" ) {
      const std::string f = dn.substr( colon + 1 );
-     st = f == "GRAZ" ? sparsest_cut_abstraction( m ) : f == "GRAZS" ?
+     if( f == "AZ" ) {   // the projection of the Domain, that of AZ
+      if constexpr( AbstractFeatureDomain< D > ) {
+       st.abstract.resize( d.num_features() );
+       for( std::size_t i = 0 ; i < st.abstract.size() ; ++i )
+        st.abstract[ i ] = std::uint32_t( d.abstract_feature( i ) );
+       st.num_abstract = std::uint32_t( d.num_abstract_features() );
+       }
+      else continue;
+      }
+     else st = f == "GRAZ" ? sparsest_cut_abstraction( m ) : f == "GRAZS" ?
           sparsest_cut_abstraction( m , CutObjective::sampled_sparsity ) : f == "GAZ" ?
           greedy_abstraction( m ) : f == "FAZ" ? fluency_abstraction( m ) : dynamic_state_abstraction( m );
      sp0 = &st;

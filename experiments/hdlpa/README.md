@@ -99,6 +99,7 @@ Table by table, single build:
   clone, `gf2/sched.py` runs `jobs.txt` (the commands of `gf2/run15.sh` and
   `gf2/fenchel-gf2*.sh`); the outputs are in `runs.tgz` and `gf2.csv`, and
   `nums.py <runs.tgz unpacked>` prints the rows (`gf2-summary.txt`).
+  `gf2/czaz` compares CZ:AZ with AZ on the same sets (its README).
 - ratios, samples, fig:ratios, fig:episode and the setting of KoLF04:
   `dynamic/queue.sh` (the configurations of `tools/bench/dynamic.sh` at
   5a199dd, the gridworld of figure 8 of KoLF04, callgrind on one thread);

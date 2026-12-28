@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# gf2 queue of the single build: runs jobs.txt (name|timeout|vmem-kB|args)
-# through run1.sh from $ROOT/src, within 8 jobs and 16 GB of ulimit -v at
-# any moment; a job that dies of memory is retried with twice the limit, up
-# to 15.5 GB.
+# gf2 queue of the single build: runs the jobs (name|timeout|vmem-kB|args)
+# of jobs.txt, or of the file $JOBS, through run1.sh from $ROOT/src, within
+# 8 jobs and 16 GB of ulimit -v at any moment; a job that dies of memory is
+# retried with twice the limit, up to 15.5 GB.
 import subprocess, time, os
 R=os.environ['ROOT']; RUNS=R+'/runs/gf2'; HERE=os.path.dirname(os.path.abspath(__file__))
 SIM=R+'/build-gf2/gf2sim'; CAP=16000000; MAXJ=8; TOP=15500000
-jobs=[l.rstrip('\n').split('|') for l in open(HERE+'/jobs.txt') if l.strip()]
+jobs=[l.rstrip('\n').split('|') for l in open(os.environ.get('JOBS',HERE+'/jobs.txt')) if l.strip()]
 q=[(n,t,int(v),a) for n,t,v,a in jobs]
 for d in ('sim15','out','out2'): os.makedirs(f'{RUNS}/{d}',exist_ok=True)
 run=[]; log=open(R+'/build-gf2/sched.log','a')
@@ -18,6 +18,7 @@ q=[j for j in q if j[0] not in done]
 ext=[x for x in os.environ.get('RUNNING','').split(',') if x]
 q=[j for j in q if j[0] not in ext]
 def extused():
+    if not ext: return 0, 0
     d=set(l.split(',')[0] for l in open(RUNS+'/runs.log'))
     return 8000000*sum(1 for x in ext if x not in d), sum(1 for x in ext if x not in d)
 while q or run or extused()[1]:

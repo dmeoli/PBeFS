@@ -1,0 +1,41 @@
+class,p,measure,field,05aad4f lpa,05aad4f deep,5b25732 lpa,5b25732 deep
+near,2,i,gm_mean5,1.371,1.278,1.374,1.276
+near,2,i,least,1.001,0.4801,0.9992,0.4709
+near,2,i,least_config,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5
+near,2,i,largest,1.891,1.891,1.959,1.959
+near,2,i,largest_config,ost003d robot 100:near:5,ost003d robot 100:near:5,brc202d robot 100:near:5/ost003d robot 100:near:5/ost003d robot 1:near:5,brc202d robot 100:near:5/ost003d robot 100:near:5/ost003d robot 1:near:5
+near,2,ii,gm_mean5,1.416,1.517,1.411,1.518
+near,2,ii,least,1.029,1.029,0.9919,0.9919
+near,2,ii,least_config,ost003d robot 100:near:5,ost003d robot 100:near:5,brc202d robot 100:near:5/ost003d robot 100:near:5/ost003d robot 1:near:5,brc202d robot 100:near:5/ost003d robot 100:near:5/ost003d robot 1:near:5
+near,2,ii,largest,1.962,4.068,1.965,4.148
+near,2,ii,largest_config,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5
+near,2,"least (i), start fixed",least,1.001,0.4801,0.9992,0.4709
+near,2,"least (i), start fixed",least_config,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5,Berlin_0_512 fixed 1:near:5
+near,2,"least (i), start fixed",largest,1.004,0.5241,1.007,0.5168
+near,2,"least (i), start fixed",largest_config,largest run of it,largest run of it,largest run of it,largest run of it
+near,2,polls,gm_mean5,0.3788,0.3618,0.4094,0.3729
+near,2,polls,largest,1.019,1.019,1.078,1.078
+near,2,polls,largest_config,rgraph:40000:3 robot 1:near:5 (mean of the 5 runs),rgraph:40000:3 robot 1:near:5 (mean of the 5 runs),rgraph:40000:3 robot 1:near:5 (mean of the 5 runs),rgraph:40000:3 robot 1:near:5 (mean of the 5 runs)
+near,2,merged,gm_mean5,0.1103,0.1121,0.1102,0.1122
+near,2,merged,largest,0.2247,0.2284,0.2247,0.2269
+near,2,merged,largest_config,rgraph:40000:3 fixed 1:near:5 (mean of the 5 runs),rgraph:40000:3 fixed 1:near:5 (mean of the 5 runs),rgraph:40000:3 fixed 1:near:5 (mean of the 5 runs),rgraph:40000:3 fixed 1:near:5 (mean of the 5 runs)
+far,2,i,gm_mean5,1.197,1.182,1.196,1.158
+far,2,i,least,1.037,0.701,1.036,0.7122
+far,2,i,least_config,Berlin_0_512 fixed 100:far:5,Berlin_0_512 fixed 100:far:5/den520d fixed 100:far:5,Berlin_0_512 fixed 100:far:5,Berlin_0_512 fixed 100:far:5/den520d fixed 100:far:5
+far,2,i,largest,1.429,1.849,1.434,1.694
+far,2,i,largest_config,brc202d fixed 100:far:5/brc202d fixed 10:far:5,Berlin_0_512 fixed 100:far:5/brc202d fixed 10:far:5/den520d fixed 100:far:5,brc202d fixed 10:far:5,brc202d fixed 10:far:5/den520d fixed 100:far:5
+far,2,ii,gm_mean5,1.563,1.584,1.564,1.616
+far,2,ii,least,1.357,1.076,1.359,1.231
+far,2,ii,least_config,brc202d fixed 100:far:5/brc202d fixed 10:far:5,Berlin_0_512 fixed 100:far:5/brc202d fixed 10:far:5/den520d fixed 100:far:5,brc202d fixed 10:far:5,brc202d fixed 100:far:5/brc202d fixed 10:far:5/den520d fixed 100:far:5
+far,2,ii,largest,1.761,2.555,1.763,2.524
+far,2,ii,largest_config,Berlin_0_512 fixed 100:far:5,Berlin_0_512 fixed 100:far:5/den520d fixed 100:far:5,Berlin_0_512 fixed 100:far:5,Berlin_0_512 fixed 100:far:5/den520d fixed 100:far:5
+far,2,"least (i), start fixed",least,1.037,0.9511,1.036,0.7911
+far,2,"least (i), start fixed",least_config,Berlin_0_512 fixed 100:far:5,ost003d fixed 10:far:5,Berlin_0_512 fixed 100:far:5,Berlin_0_512 fixed 100:far:5
+far,2,"least (i), start fixed",largest,1.043,0.9626,1.037,0.7977
+far,2,"least (i), start fixed",largest_config,largest run of it,largest run of it,largest run of it,largest run of it
+far,2,polls,gm_mean5,0.5812,0.5724,0.6183,0.5901
+far,2,polls,largest,1.241,1.145,1.278,1.214
+far,2,polls,largest_config,rgraph:40000:3 fixed 1:far:5 (mean of the 5 runs),rgraph:40000:3 fixed 1:far:5 (mean of the 5 runs),rgraph:40000:3 fixed 1:far:5 (mean of the 5 runs),rgraph:40000:3 robot 100:far:5 (mean of the 5 runs)
+far,2,merged,gm_mean5,0.08436,0.09215,0.08448,0.08992
+far,2,merged,largest,0.1528,0.1528,0.1504,0.1504
+far,2,merged,largest_config,rgraph:40000:3 robot 10:far:5 (mean of the 5 runs),rgraph:40000:3 robot 10:far:5 (mean of the 5 runs),rgraph:40000:3 robot 10:far:5 (mean of the 5 runs),rgraph:40000:3 robot 10:far:5 (mean of the 5 runs)

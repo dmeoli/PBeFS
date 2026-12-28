@@ -265,6 +265,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths, except those of `onebuild/lambda` | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
 | the choice of lambda and gamma, section incpaths (`onebuild/lambda`) | PBeFS 5b25732 |
 | the threshold of the deep ties, section incpaths (`onebuild/ties-p2`) | PBeFS 5b25732 |
+| HD-LPA* at p = 2 with the deep ties, in fig:ratios and section incpaths (`onebuild/p2-deep`) | PBeFS 05aad4f; the lambda runs at p = 2, PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
 | build (a) of campaigns side3 and side4, not reported | PBeFS ab343b6 |

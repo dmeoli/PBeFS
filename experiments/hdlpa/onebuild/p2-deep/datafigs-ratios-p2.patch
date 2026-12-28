@@ -1,0 +1,41 @@
+--- datafigs.orig.py	2026-12-28 22:44:51.702606452 +0100
++++ datafigs.py	2026-12-28 22:44:51.727519760 +0100
+@@ -61,18 +61,20 @@
+ def ratios():
+     """fig:ratios, the measures (i) and (ii) of section 7.3 against the
+     workers, from ricerca-pbefs/onebuild/rerun-r20/dynamic.csv (PBeFS
+-    05aad4f) by the classes of scripts-dynamic/analyze.py: geometric
++    05aad4f), HD-LPA* at p = 2 from experiments/hdlpa/onebuild/p2-deep
++    (the same build, --ties deep, p2-items.csv), by the classes of
++    scripts-dynamic/analyze.py: geometric
+     mean over the configurations and least and largest value, each the
+     mean over the 5 runs; the gridworld from episode.csv (8 of the 10
+     worlds, p = 4 and 16 only)."""
+     P = [2, 4, 8, 16]
+-    near = {"i": [(1.371, 1.001, 1.891), (1.289, 0.8097, 1.863),
++    near = {"i": [(1.278, 0.4801, 1.891), (1.289, 0.8097, 1.863),
+                   (1.259, 0.9261, 1.661), (1.2749, 0.9813, 1.738)],
+-            "ii": [(1.416, 1.029, 1.962), (2.863, 1.905, 4.713),
++            "ii": [(1.517, 1.029, 4.068), (2.863, 1.905, 4.713),
+                    (5.476, 4.041, 7.914), (9.763, 5.411, 13.74)]}
+-    far = {"i": [(1.197, 1.037, 1.429), (1.146, 0.8135, 1.507),
++    far = {"i": [(1.182, 0.701, 1.849), (1.146, 0.8135, 1.507),
+                  (1.147, 0.9072, 1.407), (1.15, 0.9132, 1.43)],
+-           "ii": [(1.563, 1.357, 1.761), (2.91, 2.159, 3.662),
++           "ii": [(1.584, 1.076, 2.555), (2.91, 2.159, 3.662),
+                   (5.042, 3.384, 6.437), (8.182, 4.107, 11.57)]}
+     grid = {"i": [(1.09973, 1.04136, 1.15939),
+                   (1.10713, 1.05032, 1.15734)],
+@@ -122,9 +124,9 @@
+         ax.set_xlabel("workers $p$")
+         for s in ("top", "right"):
+             ax.spines[s].set_visible(False)
+-    axs[0].set_ylim(0.75, 2.1)
+-    axs[0].set_yticks([0.8, 1, 1.5, 2])
+-    axs[0].set_yticklabels(["0.8", "1", "1.5", "2"])
++    axs[0].set_ylim(0.42, 2.1)
++    axs[0].set_yticks([0.5, 0.8, 1, 1.5, 2])
++    axs[0].set_yticklabels(["0.5", "0.8", "1", "1.5", "2"])
+     axs[0].yaxis.set_minor_locator(NullLocator())
+     axs[0].set_title("(a) all the expansions / those of the sequential"
+                      " search", fontsize=8)

@@ -206,7 +206,10 @@ gridworlds, section incpaths); its README gives the numbers.
 HD-D* Lite with the ties of LPA* and the deep ties at 2 and 4 workers on
 all the configurations of section incpaths (the thresholds of the deep
 ties, 2 workers in HD-LPA* and 4 in HD-D* Lite); its README gives the
-ratios. `onebuild/p2-deep/` holds the runs of HD-LPA* with 2 workers and
+ratios. Its half in the protocol of D* Lite was run again on 05aad4f, the
+build of fig:ratios, whose deep ties order the states otherwise after a
+move of the robot, in `onebuild/ties-p2/robot-05aad4f/` (built as
+`p2-deep`); the paper gives those counts. `onebuild/p2-deep/` holds the runs of HD-LPA* with 2 workers and
 the deep ties, its default: on 05aad4f those that replace the runs at
 $p = 2$ of `rerun-r20` in fig:ratios and section incpaths, on 5b25732 those
 that replace the runs at $p = 2$ of `onebuild/lambda`, whose ratios with
@@ -269,7 +272,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
 | ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths, except those of `onebuild/lambda` | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
 | the choice of lambda and gamma, section incpaths (`onebuild/lambda`) | PBeFS 5b25732 |
-| the threshold of the deep ties, section incpaths (`onebuild/ties-p2`) | PBeFS 5b25732 |
+| the threshold of the deep ties, section incpaths (`onebuild/ties-p2`) | PBeFS 5b25732 with the start fixed; PBeFS 05aad4f in the protocol of D* Lite (`ties-p2/robot-05aad4f`) |
 | HD-LPA* at p = 2 with the deep ties, in fig:ratios and section incpaths (`onebuild/p2-deep`) | PBeFS 05aad4f; the lambda runs at p = 2, PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |

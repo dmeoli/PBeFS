@@ -55,3 +55,11 @@ maps with the changes far from the path (up to 269 times on
 Berlin\_0\_512 with 1 change, where the ties of LPA* expand 0.16 states
 per episode) and with 1 or 10 changes near it, and win with 100 changes
 near it and on the digraph.
+
+The deep ties of 5b25732 have an older second key than those of 05aad4f,
+the build of fig:ratios and section incpaths, and order the states
+otherwise after a move of the robot; with the start fixed the two coincide.
+The half in the protocol of D* Lite was therefore run again on 05aad4f in
+`robot-05aad4f/`, whose counts are those of the paper: at $p = 2$ 1.71,
+6 / 10 / 14 of 30 (1.06, 6 / 5 / 13 of 24), at $p = 4$ 1.54, 14 / 7 / 9 of
+30 (1.01, 14 / 3 / 7 of 24). The rows with the start fixed above stand.

@@ -290,11 +290,16 @@ template< class Cost >
  * expands as A* with its ties broken toward the larger g, leaving in U the
  * states of first key equal to the cost found (the underconsistent ones keep
  * the order and the rule of LPA*); Ties::lpa is the order of LPA* for
- * all; Ties::automatic, the default, is Ties::deep with 4 workers or more
- * and Ties::lpa with fewer, chosen when the search is built. The options are
+ * all; Ties::automatic, the default, is Ties::deep with deep_from workers
+ * or more and Ties::lpa with fewer, chosen when the search is built.
+ * deep_from = 0, the default, takes the threshold of the search:
+ * HDLPAStar::deep_ties_from (2, i.e., every parallel search) and
+ * HDDStarLite::deep_ties_from (4, since with the robot the deep ties expand
+ * more at 2 workers when the changes lie far from the path), LPAStar and
+ * DStarLite keeping the ties of LPA* with their one worker. The options are
  * those of HDLPAStar [see HDLPAStar.h] and of LPAStar, which has one worker
- * and reads policy, rho, beta, mean_weight and ties only (the prediction
- * needs the heads that the workers of HDLPAStar count). */
+ * and reads policy, rho, beta, mean_weight, ties and deep_from only (the
+ * prediction needs the heads that the workers of HDLPAStar count). */
 
 //! [bounded-suboptimal-sig-incremental]
 struct IncrementalOptions {
@@ -310,7 +315,7 @@ struct IncrementalOptions {
  enum class Ties {
   lpa ,                                          ///< least g first, as LPA*
   deep ,                                         ///< largest g first, as A*
-  automatic                                      ///< deep from 4 workers
+  automatic                                      ///< deep from deep_from
   };
 
  /// the estimate of the expansions per head of a change
@@ -321,6 +326,7 @@ struct IncrementalOptions {
 
  Policy policy = Policy::adaptive;               ///< the choice
  Ties ties = Ties::automatic;                    ///< of equal first key
+ unsigned deep_from = 0;                         ///< workers of deep ties
  Predictor predictor = Predictor::uniform;       ///< of the repair
  double rho = 0.5;                               ///< the bound on changes
  double gamma = HUGE_VAL;                        ///< on the predicted work
@@ -407,14 +413,19 @@ namespace detail {
   return( s );
   }
 
- /// whether the ties t of a search of p workers are Ties::deep, which needs
- /// integer costs [see IncrementalOptions]
+ /// whether the ties of the options o in a search of p workers are
+ /// Ties::deep, which needs integer costs; from is the threshold of
+ /// Ties::automatic of the search, which o.deep_from overrides if positive
+ /// [see IncrementalOptions]
  template< class Cost >
- [[nodiscard]] constexpr bool lpa_deep_ties( IncrementalOptions::Ties t ,
-                                             unsigned p ) noexcept {
+ [[nodiscard]] constexpr bool lpa_deep_ties( const IncrementalOptions & o ,
+                                             unsigned p ,
+                                             unsigned from ) noexcept {
+  using T = IncrementalOptions::Ties;
+  const unsigned d = o.deep_from > 0 ? o.deep_from : from;
   return( std::is_integral_v< Cost > &&
-          ( ( t == IncrementalOptions::Ties::deep ) ||
-            ( ( t == IncrementalOptions::Ties::automatic ) && ( p >= 4 ) ) ) );
+          ( ( o.ties == T::deep ) ||
+            ( ( o.ties == T::automatic ) && ( p >= d ) ) ) );
   }
 
  /// the key in U of a state of key \f$ k = ( k_1 , m ) \f$: k, that of
@@ -753,6 +764,10 @@ class LPAStar {
  using Cost = cost_t< D >;                         ///< the cost type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
+ /// the workers from which Ties::automatic is Ties::deep, more than the
+ /// one of LPAStar [see IncrementalOptions::deep_from]
+ static constexpr unsigned deep_ties_from = 2;
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
  /// constructor, taking the Domain (which must outlive the LPAStar): each
@@ -771,7 +786,8 @@ class LPAStar {
              ? NodeTable< LNode >::slots_for( options.expected_nodes )
              : 1024 ) ,
     f_reopt( incremental ) ,
-    f_deep( detail::lpa_deep_ties< Cost >( incremental.ties , 1u ) ) {
+    f_deep( detail::lpa_deep_ties< Cost >( incremental , 1u ,
+                                          deep_ties_from ) ) {
   if( options.weight != 1 )
    throw( std::invalid_argument( "LPAStar: no weight" ) );
   const State s0 = domain.initial_state();

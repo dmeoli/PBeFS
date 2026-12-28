@@ -223,8 +223,10 @@
  *               and --beta also of lpa-same and dstarlite-same>
  *                                                      (of HDLPAOptions)
  *     --ties    lpa | deep | automatic  the order of the overconsistent
- *               states of hdlpa, lpa-same and dstarlite-same (automatic:
- *               deep from 4 workers on)
+ *               states of hdlpa, hddstarlite, lpa-same and
+ *               dstarlite-same (automatic: deep from 2 workers on for
+ *               hdlpa and lpa-same, from 4 for hddstarlite and
+ *               dstarlite-same)
  *                                                      (of HDLPAOptions)
  *     --predictor uniform | bucket  the prediction of the repair of hdlpa
  *                                                      (of HDLPAOptions)
@@ -1003,8 +1005,8 @@ static HDLPAOptions hdlpa_options( void )
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the choice between repair and restart and the ties of the sequential
 // algo: those of hdlpa for lpa-same and dstarlite-same, the ties automatic
-// made those of --threads workers, always the repair in the order of LPA*
-// for lpa and dstarlite
+// made those of --threads workers of hdlpa and hddstarlite respectively,
+// always the repair in the order of LPA* for lpa and dstarlite
 
 static IncrementalOptions lpa_options( const std::string & algo )
 {
@@ -1013,7 +1015,10 @@ static IncrementalOptions lpa_options( const std::string & algo )
  const auto p = unsigned( std::stoi( opt[ "threads" ] ) );
  const bool same = algo.ends_with( "-same" );
  o.policy = same ? o.policy : I::Policy::repair;
- o.ties = ( same && detail::lpa_deep_ties< int >( o.ties , p ) )
+ const unsigned from = algo.starts_with( "dstarlite" )
+                      ? HDDStarLite< LPAWorld >::deep_ties_from
+                      : HDLPAStar< LPAWorld >::deep_ties_from;
+ o.ties = ( same && detail::lpa_deep_ties< int >( o , p , from ) )
           ? I::Ties::deep : I::Ties::lpa;
  return( o );
  }

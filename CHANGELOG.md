@@ -2065,6 +2065,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The default ties of HDLPAStar, Ties::automatic, are Ties::deep (toward
+  the larger g) from 2 workers on, i.e., in every parallel search, and
+  those of HDDStarLite from 4 workers on as before: the new
+  IncrementalOptions::deep_from gives the threshold, 0 (the default)
+  taking deep_ties_from of the search (2 in LPAStar and HDLPAStar, 4 in
+  HDDStarLite), and deep_ties() of HDLPAStar and HDDStarLite tells the
+  ties chosen. detail::lpa_deep_ties() takes the options and the
+  threshold of the search; AStarBench --ties automatic gives lpa-same the
+  threshold of hdlpa and dstarlite-same that of hddstarlite. With the start
+  fixed the deep ties never expanded more than those of LPA* at 2 workers
+  (geometric mean of the ratio 0.82 over the 32 configurations of the
+  benchmark of HD-LPA*), while with the robot they expanded more on 10 of
+  30 at 2 workers and on 7 at 4, mostly with the changes far from the
+  path (manual, section 6.9). The test hdlpa-thread checks the thresholds
+  and 20 episodes of HD-LPA* on 2 workers against A*
+
 - ADS is pinned at f58eda3d (PBEFS_ADS_COMMIT), which requires Google
   Highway: CMake takes the Highway installed, or else the release that ADS
   downloads and installs beside it (its headers taken as those of the

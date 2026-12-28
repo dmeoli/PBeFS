@@ -357,6 +357,10 @@ class HDLPAStar {
  using Cost = cost_t< D >;                         ///< the cost type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
+ /// the workers from which Ties::automatic is Ties::deep, i.e., every
+ /// parallel search [see IncrementalOptions::deep_from]
+ static constexpr unsigned deep_ties_from = 2;
+
 /*------------------------------ CONSTRUCTOR -------------------------------*/
 
  /// constructor, taking the Domain and the distribution (which must
@@ -379,7 +383,7 @@ class HDLPAStar {
   f_kmin = std::make_unique< ADS::MinBoard< Cost > >(
                                             f_p , infinite_cost< Cost >() );
   f_window = ( f_p > 1 ) && ( f_options.window >= 0 );
-  f_deep = detail::lpa_deep_ties< Cost >( f_options.ties , f_p );
+  f_deep = detail::lpa_deep_ties< Cost >( f_options , f_p , deep_ties_from );
   f_by_bucket = f_options.predictor == IncrementalOptions::Predictor::bucket;
   }
 
@@ -633,6 +637,12 @@ class HDLPAStar {
  void restart( void ) noexcept { f_fresh = true; }
 
 /*-------------------------------- QUERIES ---------------------------------*/
+ /// whether the ties are Ties::deep, as chosen when the search was built
+ /// [see IncrementalOptions]
+
+ [[nodiscard]] bool deep_ties( void ) const noexcept { return( f_deep ); }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the most underconsistent expansions of one state in the last episode,
  /// or in its phase 1 after an inline start, at most 1 with Freeze::all
  /// [see theorem 3 of the page of theory]
@@ -2156,12 +2166,18 @@ class HDDStarLite {
  using Cost = cost_t< D >;                         ///< the cost type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
+ /// the workers from which Ties::automatic is Ties::deep: with the robot
+ /// the deep ties expand more at 2 workers when the changes lie far from
+ /// the path [see IncrementalOptions::deep_from]
+ static constexpr unsigned deep_ties_from = 4;
+
  /// constructor, taking D and the distribution (which must outlive the
  /// HDDStarLite), the goal and the state of the robot
 
  HDDStarLite( D & d , const Dist & dist , const State & goal ,
               const State & robot , const HDLPAOptions & options = {} )
-  : f_r( d , goal , robot ) , f_s( f_r , dist , options ) {}
+  : f_r( d , goal , robot ) , f_s( f_r , dist , robot_options( options ) )
+ {}
 
  /// sets the Executor that runs the workers [see HDLPAStar]
 
@@ -2236,6 +2252,12 @@ class HDDStarLite {
   return( f_s.max_raises() );
   }
 
+ /// whether the ties are Ties::deep [see HDLPAStar::deep_ties()]
+
+ [[nodiscard]] bool deep_ties( void ) const noexcept {
+  return( f_s.deep_ties() );
+  }
+
  /// moves the robot to r
 
  void move_to( const State & r ) {
@@ -2258,6 +2280,15 @@ class HDDStarLite {
  [[nodiscard]] const State & robot( void ) const { return( f_r.robot() ); }
 
  private:
+
+ /// the options, with deep_from = 0 made deep_ties_from
+
+ [[nodiscard]] static HDLPAOptions robot_options( HDLPAOptions o )
+ {
+  if( o.deep_from == 0 )
+   o.deep_from = deep_ties_from;
+  return( o );
+  }
 
  RobotDomain< D > f_r;                                  ///< the space
  HDLPAStar< RobotDomain< D > , Dist , Executor , Queue , Observer > f_s;

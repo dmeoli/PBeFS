@@ -2363,6 +2363,66 @@ void test_hdlpa( const std::string & )
          "ties, " + std::to_string( lpa ) + " with those of LPA*, p 2" + rt );
   }
 
+ // the threshold of Ties::automatic, per search: HD-LPA* takes the deep
+ // ties from 2 workers, HD-D* Lite from 4, deep_from overrides both and
+ // Ties::lpa and Ties::deep the threshold, and real costs keep the ties
+ // of LPA*; HD-LPA* with the default ties on 2 workers repairs as A*
+ {
+  using I = IncrementalOptions;
+  std::mt19937_64 rng( 77 );
+  auto g = G::gridworld( 21 , 0.2 , rng );
+  const auto goal = g.goals().front();
+  const StateHashDistribution< G > dist( g , 3 );
+  const auto lpa = [ & ]( unsigned p , I::Ties t , unsigned from ) {
+   HDLPAOptions o;
+   o.threads = p;
+   o.ties = t;
+   o.deep_from = from;
+   return( HDLPAStar< G , StateHashDistribution< G > , Executor >(
+            g , dist , o ).deep_ties() );
+   };
+  const auto robot = [ & ]( unsigned p , I::Ties t , unsigned from ) {
+   HDLPAOptions o;
+   o.threads = p;
+   o.ties = t;
+   o.deep_from = from;
+   return( HDDStarLite< G , StateHashDistribution< G > , Executor >(
+            g , dist , goal , g.initial_state() , o ).deep_ties() );
+   };
+  const auto A = I::Ties::automatic;
+  bool ok = ! lpa( 1 , A , 0 ) && lpa( 2 , A , 0 ) && lpa( 4 , A , 0 ) &&
+            ! robot( 2 , A , 0 ) && ! robot( 3 , A , 0 ) &&
+            robot( 4 , A , 0 ) && ! lpa( 2 , A , 3 ) && lpa( 3 , A , 3 ) &&
+            robot( 2 , A , 2 ) && ! lpa( 4 , I::Ties::lpa , 0 ) &&
+            ! robot( 4 , I::Ties::lpa , 0 ) && robot( 2 , I::Ties::deep , 0 );
+  using R = DynamicGraph< double , ADS::Dynamic<> >;
+  R rg( 3 , 0 );
+  rg.add_edge( 0 , 1 , 0.5 );
+  rg.add_edge( 1 , 2 , 0.5 );
+  rg.set_goal( 2 , true );
+  const StateHashDistribution< R > rd( rg , 3 );
+  HDLPAOptions ro;
+  ro.threads = 4;
+  ok = ok && ! HDLPAStar< R , StateHashDistribution< R > , Executor >(
+                rg , rd , ro ).deep_ties();
+  HDLPAOptions o;
+  o.threads = 2;
+  o.audit = true;
+  HDLPAStar< G , StateHashDistribution< G > , Executor > h( g , dist , o );
+  h.set_executor( ex2 );
+  EventLog< G > log( g );
+  int bad = 0;
+  for( int ep = 0 ; ep < 20 ; ++ep ) {
+   bad += ! same_as_astar( g , h.solve() );
+   g.perturb( 0.02 , 4 , rng );
+   h.take_events( log );
+   }
+  check( ok && h.deep_ties() && ( bad == 0 ) ,
+         "Ties::automatic deep from 2 workers in HD-LPA*, from 4 in HD-D* "
+         "Lite, overridden by deep_from, lpa or deep, never with real "
+         "costs; 20 episodes of HD-LPA* against A*, p 2" + rt );
+  }
+
  // the 8-puzzle: a search from scratch, then one with no change
  const EightPuzzle e( EightPuzzle::unpack( eight_sample( eight_distances(
                        EightPuzzle( EightPuzzle::korf_goal() ) ) ).back()

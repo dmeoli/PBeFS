@@ -35,6 +35,7 @@
  * 13     T ← C ∪ the leaves of s;  if S = {root} then E ← its evaluations
  * 14     (z, n) ← the incumbent of s if it improved on z₀, else (z₀, n₀)
  * 15     return z, n and the bound min(z, the least bound of s and of C)
+ *             (an infeasible leaf of C counting with the bound +∞)
  * \endcode
  *
  * Line 5 is the rule of each event on a leaf [see BBModifications.h], and

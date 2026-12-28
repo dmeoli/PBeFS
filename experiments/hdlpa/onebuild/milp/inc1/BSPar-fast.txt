@@ -1,0 +1,260 @@
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - -  BSPar-fast.txt - - - - - - - - - - - - - - -
+#
+# Lean cross-check BlockSolverConfig for LARGE instances (e.g., the Pisinger
+# hard instances, see batch-pisinger), where efficiency matters: it attaches,
+# for each family of algorithm, only its best-performing representative,
+# rather than all the equivalent variants BSPar.txt cross-checks on the
+# smaller instances. So: the exact MILP reference (:MILPSolver), the core
+# dynamic program (the fastest exact DP, in place of the full-table and
+# parallel ones), the from-scratch greedy relaxation (faster than the
+# incremental one), whose true bounds must BRACKET the optimum, and the
+# BranchAndXSolver in its best exploration mode (parallel depth-first);
+# then the BranchAndXSolver best-first, serial and on 4 workers by
+# work stealing, each keeping its tree across the compute() (intReoptimize,
+# intBnXIncremental) and from scratch, which -K compares on the changes of
+# the instances; last, the kept tree of the scheme on 1 worker.
+#
+# The per-solver ComputeConfig are the factored *Cfg.txt fragments shared
+# with
+# BSPar.txt; the BranchAndXSolver one overrides BX-baseCfg.txt as there.
+#
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+BlockSolverConfig     # exact type of the Configuration object
+
+1  # the BlockSolverConfig is a "differential" one: values are being set
+
+9  # number of (the names of) Solver in this BlockSolverConfig
+
+# now all the names of the Solver - - - - - - - - - - - - - - - - - - - - - -
+HiGHSMILPSolver                       # 1st: exact reference optimum
+# (uncomment the available backend)
+#CPXMILPSolver
+#GRBMILPSolver
+#SCIPMILPSolver
+CoreDPBinaryKnapsackSolver            # 2nd: exact core DP (best DP)
+GreedyRelaxationBinaryKnapsackSolver  # 3rd: greedy relaxation, brackets
+BranchAndXSolver                      # 4th: BX, parallel depth-first
+BranchAndXSolver                      # 5th: BX best-first, kept tree
+BranchAndXSolver                      # 6th: BX best-first, from scratch
+BranchAndXSolver                      # 7th: BX by a scheme, kept tree
+BranchAndXSolver                      # 8th: BX by a scheme, from scratch
+BranchAndXSolver                      # 9th: BX by a scheme, kept, 1 worker
+
+9  # number of ComputeConfig in this BlockSolverConfig
+
+# now all the ComputeConfig - - - - - - - - - - - - - - - - - - - - - - - - -
+
+# 1-3: the exact MILP / core DP solvers + the greedy relaxation (factored
+# fragments shared with BSPar.txt)
+*MILPCfg.txt
+*CDPCfg.txt
+*GRCfg.txt
+
+# 4: BranchAndXSolver, parallel depth-first (4 workers)
+*BX-baseCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+2  # number of integer parameters
+
+# now all the integer parameters
+intSolveMethod 0
+intMaxThread   4
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+0  # number of string parameters
+
+# now all the string parameters
+# [none]
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# 5: BranchAndXSolver, best-first, keeping its tree
+*BX-baseCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+1  # number of integer parameters
+
+# now all the integer parameters
+intReoptimize 1
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+0  # number of string parameters
+
+# now all the string parameters
+# [none]
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# 6: BranchAndXSolver, best-first, from scratch (the base config)
+*BX-baseCfg.txt
+
+# 7: BranchAndXSolver by a scheme on 4 workers by work stealing, keeping its
+# tree
+*BX-baseCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+3  # number of integer parameters
+
+# now all the integer parameters
+intBnXIncremental 1
+intTreeExplorer     1
+intMaxThread        4
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+1  # number of string parameters
+
+# now all the string parameters
+strBnXScheme stealing
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# 8: BranchAndXSolver by a scheme on 4 workers by work stealing, from scratch
+*BX-baseCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+2  # number of integer parameters
+
+# now all the integer parameters
+intTreeExplorer 1
+intMaxThread    4
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+1  # number of string parameters
+
+# now all the string parameters
+strBnXScheme stealing
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# 9: BranchAndXSolver by a scheme on 1 worker, keeping its tree
+*BX-baseCfg.txt +
+
+1  # f_diff == 1 ==> only the entries below are changed
+
+3  # number of integer parameters
+
+# now all the integer parameters
+intBnXIncremental 1
+intTreeExplorer     1
+intMaxThread        1
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+1  # number of string parameters
+
+# now all the string parameters
+strBnXScheme stealing
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+# pointer to the "extra" Configuration
+*  # [none]
+
+# end of BlockSolverConfig - - - - - - - - - - - - - - - - - - - - - - - - -
+
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - -  END BSPar-fast.txt - - - - - - - - - - - - - -
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

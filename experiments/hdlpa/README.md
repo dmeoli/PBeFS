@@ -131,6 +131,12 @@ Table by table, single build:
   `build-milp.sh build-milp-old-extract` (and `build-milp-extract`); in
   `milp.csv` they are the variants `old-modules+extraction-patch` and
   `develop+extraction-patch`, with the same counts.
+  The kept tree of our scheme on 1 worker in the re-solves is in
+  `milp/inc1`: the tree of `build-milp` with its `BSPar-fast.txt` (the 9th
+  Solver added) in `tests/BinaryKnapsackBlock` and the files of the
+  Pisinger classes in `BinaryKnapsackBlock/data/txt`, built by `build.sh`,
+  run twice by `run.sh` (phase 4 of `queue.sh`), and `collect.py` writes
+  `milp-inc1.csv` and prints the ratios kept over root of the re-solves.
 - bbseq: `BranchAndBoundCounts` with no options, deterministic;
   `bbseq/bbseq.csv` is its output at 5b25732, equal cell by cell to that of
   6ffd4fb. A cell is evaluations / moved, summed per domain over the rows of

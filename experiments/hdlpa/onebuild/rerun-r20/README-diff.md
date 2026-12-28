@@ -23,8 +23,8 @@ from `runs-dynamic.log`): threaded runs of dynamic load 51 to 1809 (median
 122), idle 0.2 to 91.8 percent (median 72.3); episode (gw-*, cg-*) load 100
 to 840 (median 120), idle 8.4 to 89.9 percent (median 68.3); KoLF04 load
 109 to 135, idle 84.4 to 89.7 percent. The node was thus far less loaded
-than in the first campaign (median idle 7.5 percent) and in the rerun on
-33acca4 (21.5 percent).
+than in the first campaign (median idle 7.85 percent, 7.5 before the runs
+and 8.1 after) and in the rerun on 33acca4 (21.5 percent).
 
 ## Result
 
@@ -60,6 +60,11 @@ than in the first campaign (median idle 7.5 percent) and in the rerun on
 - The excess near the path is smaller than on 33acca4 at p = 16 (1269
   [1254, 1284] against 1414 [1282, 1490] expansions per episode, ranges
   overlapping), and so are HD reexpanded and beyond.
+- The rows "coalescing merged/sent %", here and in
+  `../rerun-33acca4/dynamic/diff-dynamic.csv`, are merged / sent, since
+  sent counts the merged messages too (05aad4f,
+  `HDLPAStar::Worker::send()`); `coalescing.py` recomputes them from the
+  three `dynamic.csv` and fails if a row differs (`--fix` rewrites them).
 
 Numbers that change by more than 1 percent against 33acca4, or whose ranges
 are disjoint from those of 33acca4 (the split rows are in the next
@@ -72,7 +77,7 @@ section; every row in `diff-dynamic.csv`):
 | fig:ratios | near p=4 | (ii) seq/load min | 0.51 | 1.872 [1.506, 2.181] | 2.075 [1.839, 2.212] | 1.905 [1.764, 2.032] | -8.2% |
 | fig:ratios | near p=4 | (ii) seq/load max | 3.69 | 4.302 [4.08, 4.58] | 4.343 [4.14, 4.728] | 4.713 [4.194, 5.547] | +8.5% |
 | tab:ratios | near p=4 | restarts % | 4.9 | 2.544 [2.476, 2.774] | 2.574 [2.513, 2.65] | 2.671 [2.569, 2.919] | +3.8% |
-| text sec:incpaths | near p=4 | coalescing merged/sent % | 3 | 5.279 [5.218, 5.321] | 5.26 [5.225, 5.284] | 5.206 [5.153, 5.275] | -1.0% |
+| text sec:incpaths | near p=4 | coalescing merged/sent % | 3 | 5.583 [5.515, 5.631] | 5.562 [5.522, 5.588] | 5.501 [5.442, 5.579] | -1.1% |
 | fig:ratios | near p=16 | (i) total work gm | 1.97 | 1.372 [1.301, 1.454] | 1.303 [1.274, 1.324] | 1.275 [1.261, 1.306] | -2.1% |
 | fig:ratios | near p=16 | (i) total work min | 1.03 | 0.8976 [0.8296, 0.9576] | 0.9536 [0.9285, 0.9836] | 0.9813 [0.9527, 1.002] | +2.9% |
 | fig:ratios | near p=16 | (i) total work max | 7.78 | 2.191 [1.725, 2.869] | 1.776 [1.718, 1.883] | 1.738 [1.71, 1.815] | -2.1% |
@@ -82,19 +87,19 @@ section; every row in `diff-dynamic.csv`):
 | tab:ratios | near p=16 | HDA* / load | 71 | 34.56 [33.1, 36.02] | 35.08 [34.69, 35.46] | 34.72 [34.2, 35.04] | -1.0% |
 | tab:ratios | near p=16 | A* / load | 250 | 333 [312.5, 358.4] | 356.1 [345.6, 368.6] | 368.6 [361.2, 373.5] | +3.5% |
 | tab:ratios | near p=16 | restarts % | 4.6 | 1.952 [1.489, 2.517] | 2.335 [2.124, 2.563] | 2.514 [2.391, 2.577] | +7.7% |
-| text sec:incpaths | near p=16 | coalescing merged/sent % | 1 | 1.586 [1.521, 1.652] | 1.523 [1.484, 1.566] | 1.465 [1.446, 1.49] | -3.8% |
+| text sec:incpaths | near p=16 | coalescing merged/sent % | 1 | 1.618 [1.551, 1.686] | 1.553 [1.513, 1.597] | 1.493 [1.473, 1.518] | -3.9% |
 | fig:ratios | far p=4 | (i) total work min | 1.04 | 0.8522 [0.8097, 0.8892] | 0.8053 [0.7606, 0.8235] | 0.8135 [0.7614, 0.8613] | +1.0% |
 | fig:ratios | far p=4 | (i) total work max | 1.42 | 1.572 [1.382, 2.055] | 1.463 [1.386, 1.589] | 1.507 [1.405, 1.795] | +3.0% |
 | fig:ratios | far p=4 | (ii) seq/load min | 2.32 | 2.102 [1.664, 2.326] | 2.278 [2.039, 2.354] | 2.159 [1.611, 2.328] | -5.2% |
 | tab:ratios | far p=4 | HDA* / load | 556 | 267.3 [257.5, 272.4] | 273.4 [272.3, 275.5] | 269.3 [262.6, 273.1] | -1.5% |
-| text sec:incpaths | far p=4 | coalescing merged/sent % | 3 | 3.969 [3.778, 4.16] | 3.873 [3.86, 3.896] | 3.795 [3.71, 3.876] | -2.0% |
+| text sec:incpaths | far p=4 | coalescing merged/sent % | 3 | 4.149 [3.943, 4.353] | 4.043 [4.028, 4.068] | 3.96 [3.869, 4.046] | -2.0% |
 | fig:ratios | far p=16 | (i) total work gm | 1.18 | 1.186 [1.167, 1.203] | 1.171 [1.156, 1.186] | 1.15 [1.144, 1.157] | -1.8% |
 | fig:ratios | far p=16 | (i) total work min | 1.04 | 0.8356 [0.8108, 0.8747] | 0.8843 [0.757, 1.008] | 0.9132 [0.8748, 0.9932] | +3.3% |
 | fig:ratios | far p=16 | (i) total work max | 1.45 | 1.515 [1.419, 1.607] | 1.526 [1.417, 1.649] | 1.43 [1.42, 1.446] | -6.3% |
 | fig:ratios | far p=16 | (ii) seq/load gm | 8.0 | 7.707 [7.48, 7.921] | 7.945 [7.728, 8.115] | 8.182 [8.127, 8.218] | +3.0% (disjoint) |
 | tab:ratios | far p=16 | HDA* / load | 688 | 217.3 [205.6, 227.3] | 211.7 [206.5, 216.9] | 207.5 [206.4, 210.6] | -2.0% |
 | tab:ratios | far p=16 | A* / load | 2190 | 2111 [2049, 2169] | 2176 [2116, 2222] | 2241 [2226, 2251] | +3.0% (disjoint) |
-| text sec:incpaths | far p=16 | coalescing merged/sent % | 1 | 1.395 [1.327, 1.442] | 1.34 [1.283, 1.383] | 1.282 [1.254, 1.297] | -4.3% |
+| text sec:incpaths | far p=16 | coalescing merged/sent % | 1 | 1.425 [1.355, 1.473] | 1.368 [1.31, 1.412] | 1.308 [1.279, 1.323] | -4.4% |
 | tab:ratios | gridworlds p=16 | hda | 54 | 21.34 [20.11, 22.93] | 20.75 [20.19, 21.7] | 19.85 [19.39, 20.18] | -4.3% (disjoint) |
 | tab:ratios | gridworlds p=16 | astar | 38 | 49.97 [42.43, 57.19] | 54.11 [44.96, 57.51] | 55.6 [54.63, 56.27] | +2.8% |
 | text sec:incpaths | HDA*/load | largest | 688 | 217.3 [205.6, 227.3] | 211.7 [206.5, 216.9] | 207.5 [206.4, 210.6] | -2.0% |

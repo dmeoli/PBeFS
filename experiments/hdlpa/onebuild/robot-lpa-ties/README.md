@@ -23,8 +23,8 @@ every other run keep their numbers. They replace, in HDLPA.tex:
   path with the repairs stopped and the restarts, the load of the runs, and
   the paragraph on lambda and gamma (protocol of D* Lite);
 - the polls per expansion of the paragraph on the key window (16 workers
-  far from the path) and the total work of the introduction (1.15 to 1.18
-  far, 1.26 to 1.29 near).
+  far from the path) and the total work of the introduction (1.14 to 1.18
+  far, 1.27 to 1.28 near).
 
 tab:samples and fig:episode (start fixed, HD-LPA*), the least ratios of the
 total work (start fixed), the whiskers far from the path, the counts of the
@@ -109,8 +109,8 @@ Numbers of the paper (deep ties in HD-D* Lite from 4 workers) and new
 | excess near, p = 4 and 16 | 1310, 1269 | 1368, 1317 |
 | of the stopped repairs | 1244, 1190 | 1273, 1234 |
 | restarts per configuration; of all near episodes (percent) | 2.7, 2.5; 1.4, 1.3 | 2.7, 2.7; 1.5, 1.4 |
-| tab:split near p = 4 | 2743, 4053, 1244, 54, 470, 23, 5.9, 2256 | 2743, 4111, 1273, 59, 486, 22, 7.8, 2263 |
-| tab:split near p = 16 | 2743, 4011, 1190, 53, 430, 27, 6.8, 2305 | 2743, 4059, 1234, 53, 441, 26, 6.9, 2299 |
+| tab:split near p = 4 | 2743, 4053, 1244, 54, 470, 23, 5.9, 2256 | 2743, 4111, 1273, 59, 486, 22, 7.85, 2263 |
+| tab:split near p = 16 | 2743, 4011, 1190, 53, 430, 27, 6.8, 2305 | 2743, 4059, 1234, 53, 441, 26, 6.91, 2299 |
 | tab:split far p = 4 | 104.9, 121.8, 0, 0.02, 17.2, 0.04, 0.01, 104.5 | 104.9, 120.8, 0, 0.01, 17.6, 0.04, 0.00, 103.2 |
 | tab:split far p = 16 | 104.9, 122.4, 0, 0.01, 19.1, 0.03, 0.01, 103.3 | 104.9, 123.2, 0, 0.00, 19.4, 0.03, 0.00, 103.8 |
 | shortfall of "as LPA*" near, p = 4 and 16 (of which with stopped repairs) | 487, 437 (482, 434) | 480, 444 (474, 441) |

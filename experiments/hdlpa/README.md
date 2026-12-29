@@ -222,6 +222,12 @@ $p = 2$ of `rerun-r20` in fig:ratios and section incpaths, on 5b25732 those
 that replace the runs at $p = 2$ of `onebuild/lambda`, whose ratios with
 them are in `p2-deep/lambda/summary.csv` (for the record, since
 `lambda-05aad4f` replaces both); its README gives the numbers.
+`onebuild/robot-lpa-ties/` holds the runs of HD-D* Lite with 4, 8 and 16
+workers of `rerun-r20` and of `lambda-05aad4f` done again with the ties of
+LPA* (`--ties lpa`), the default of HD-D* Lite at any number of workers,
+on 05aad4f: they replace those runs in fig:ratios, tab:ratios, tab:split,
+section incpaths and the introduction; its README gives the numbers of the
+paper and the new ones side by side.
 
 Other builds:
 
@@ -282,6 +288,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | the choice of lambda and gamma, section incpaths (`onebuild/lambda-05aad4f`) | PBeFS 05aad4f |
 | the threshold of the deep ties, section incpaths (`onebuild/ties-p2/start-05aad4f` and `ties-p2/robot-05aad4f`) | PBeFS 05aad4f |
 | HD-LPA* at p = 2 with the deep ties, in fig:ratios and section incpaths (`onebuild/p2-deep`) | PBeFS 05aad4f |
+| HD-D* Lite at p = 4, 8 and 16 with the ties of LPA*, in fig:ratios, tab:ratios, tab:split and section incpaths (`onebuild/robot-lpa-ties`) | PBeFS 05aad4f |
 | for the record, not in the paper: `onebuild/lambda`, `onebuild/ties-p2` (its own csv), the runs `lam` and `dyn-5b25732` of `onebuild/p2-deep` | PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |

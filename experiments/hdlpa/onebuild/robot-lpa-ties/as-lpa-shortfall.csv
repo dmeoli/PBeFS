@@ -1,0 +1,9 @@
+class,p,shortfall,of which stopped,configs stopped
+near,2,530.9,516.6,12
+near,4,479.7,473.9,12
+near,8,459.9,455.8,11.8
+near,16,443.8,440.8,11
+far,2,2.158,0,0
+far,4,1.772,0,0
+far,8,1.397,0,0
+far,16,1.164,0,0

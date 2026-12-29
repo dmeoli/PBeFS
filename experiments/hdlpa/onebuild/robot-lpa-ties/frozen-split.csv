@@ -1,0 +1,111 @@
+set,p,configurations,measure,mean,lo,hi,share_of_excess
+near,2,29,seq_expanded,2742.6,2742.6,2742.6,
+near,2,29,expanded,4268.08,4235.71,4289.06,
+near,2,29,excess,1525.48,1493.11,1546.46,
+near,2,29,matched,2211.72,2205.47,2220.42,
+near,2,29,matched_minus_seq,-530.879,-537.135,-522.185,
+near,2,29,aborted_work,1279.01,1235.65,1311.75,0.8384
+near,2,29,excess_beyond,108.235,107.719,109.346,0.0710
+near,2,29,excess_reexpanded,639.3,634.947,645.539,0.4191
+near,2,29,frozen,19.6025,17.4494,22.3161,0.0129
+near,2,29,excess_lowered,10.2146,9.2608,10.9972,0.0067
+near,2,29,residual,8.55101e-15,-1.76564e-13,2.48598e-13,
+near,4,29,seq_expanded,2742.6,2742.6,2742.6,
+near,4,29,expanded,4110.78,4070.96,4140.27,
+near,4,29,excess,1368.18,1328.36,1397.66,
+near,4,29,matched,2262.88,2251.94,2274.97,
+near,4,29,matched_minus_seq,-479.719,-490.665,-467.634,
+near,4,29,aborted_work,1273.19,1238.36,1297.51,0.9306
+near,4,29,excess_beyond,58.7082,55.8429,61.3794,0.0429
+near,4,29,excess_reexpanded,485.903,471.467,501.348,0.3551
+near,4,29,frozen,22.2523,20.8462,24.0632,0.0163
+near,4,29,excess_lowered,7.84746,7.13549,8.8196,0.0057
+near,4,29,residual,9.60703e-14,-4.21425e-14,2.66637e-13,
+near,8,29,seq_expanded,2742.6,2742.6,2742.6,
+near,8,29,expanded,4031.62,3995.41,4070.04,
+near,8,29,excess,1289.02,1252.8,1327.44,
+near,8,29,matched,2282.69,2270.64,2290.42,
+near,8,29,matched_minus_seq,-459.916,-471.967,-452.18,
+near,8,29,aborted_work,1232.37,1203.72,1262.03,0.9561
+near,8,29,excess_beyond,48.4388,47.316,49.6159,0.0376
+near,8,29,excess_reexpanded,436.344,425.482,450.112,0.3385
+near,8,29,frozen,24.9807,22.0658,32.6245,0.0194
+near,8,29,excess_lowered,6.80298,6.1964,7.86355,0.0053
+near,8,29,residual,4.55115e-14,-1.05693e-13,1.6465e-13,
+near,16,29,seq_expanded,2742.6,2742.6,2742.6,
+near,16,29,expanded,4059.4,4044.88,4077.22,
+near,16,29,excess,1316.8,1302.28,1334.62,
+near,16,29,matched,2298.82,2293.93,2310.36,
+near,16,29,matched_minus_seq,-443.787,-448.673,-432.247,
+near,16,29,aborted_work,1233.54,1222.11,1249.41,0.9368
+near,16,29,excess_beyond,52.8767,49.1511,56.9353,0.0402
+near,16,29,excess_reexpanded,441.325,434.373,451.401,0.3352
+near,16,29,frozen,25.932,24.6303,27.396,0.0197
+near,16,29,excess_lowered,6.91335,5.72159,7.75291,0.0053
+near,16,29,residual,1.14379e-13,-1.77636e-15,2.81308e-13,
+far,2,17,seq_expanded,104.923,104.923,104.923,
+far,2,17,expanded,124.981,122.061,126.533,
+far,2,17,excess,20.0574,17.1374,21.6101,
+far,2,17,matched,102.765,102.31,103.372,
+far,2,17,matched_minus_seq,-2.15802,-2.61318,-1.55106,
+far,2,17,aborted_work,0,0,0,0.0000
+far,2,17,excess_beyond,0.0507765,0,0.0804706,0.0025
+far,2,17,excess_reexpanded,20.9584,19.632,21.5788,1.0449
+far,2,17,frozen,1.20042,0.064,1.78871,0.0598
+far,2,17,excess_lowered,0.00578824,0.00541176,0.00658824,0.0003
+far,2,17,residual,-2.4451e-15,-6.68746e-15,1.67187e-15,
+far,4,17,seq_expanded,104.923,104.923,104.923,
+far,4,17,expanded,120.845,120.405,121.07,
+far,4,17,excess,15.922,15.4821,16.1466,
+far,4,17,matched,103.151,102.956,103.32,
+far,4,17,matched_minus_seq,-1.77195,-1.96682,-1.60282,
+far,4,17,aborted_work,0,0,0,0.0000
+far,4,17,excess_beyond,0.0133647,0.00282353,0.0524706,0.0008
+far,4,17,excess_reexpanded,17.6411,17.4153,17.8311,1.1080
+far,4,17,frozen,0.0356706,0.0265882,0.0475294,0.0022
+far,4,17,excess_lowered,0.00381176,0.00329412,0.00423529,0.0002
+far,4,17,residual,5.85153e-16,-2.5078e-15,1.77636e-15,
+far,8,17,seq_expanded,104.923,104.923,104.923,
+far,8,17,expanded,121.695,121.122,122.24,
+far,8,17,excess,16.7717,16.1988,17.3167,
+far,8,17,matched,103.526,103.273,103.834,
+far,8,17,matched_minus_seq,-1.39694,-1.65012,-1.08941,
+far,8,17,aborted_work,0,0,0,0.0000
+far,8,17,excess_beyond,0.0409412,0,0.129176,0.0024
+far,8,17,excess_reexpanded,18.0387,17.8179,18.2767,1.0755
+far,8,17,frozen,0.0846118,0.0261176,0.196,0.0050
+far,8,17,excess_lowered,0.00432941,0.004,0.00470588,0.0003
+far,8,17,residual,3.1034e-15,-5.74704e-16,7.20992e-15,
+far,16,17,seq_expanded,104.923,104.923,104.923,
+far,16,17,expanded,123.235,122.912,123.606,
+far,16,17,excess,18.3115,17.9889,18.6831,
+far,16,17,matched,103.76,103.58,104.078,
+far,16,17,matched_minus_seq,-1.16358,-1.34306,-0.845412,
+far,16,17,aborted_work,0,0,0,0.0000
+far,16,17,excess_beyond,0.00221176,0.00188235,0.00258824,0.0001
+far,16,17,excess_reexpanded,19.4345,19.2675,19.6544,1.0613
+far,16,17,frozen,0.0335529,0.0268235,0.0430588,0.0018
+far,16,17,excess_lowered,0.0048,0.00447059,0.00517647,0.0003
+far,16,17,residual,5.67389e-15,1.88085e-15,1.06581e-14,
+gridworld fig:episode,4,10 worlds,seq_expanded,22.7758,22.7758,22.7758,
+gridworld fig:episode,4,10 worlds,expanded,24.8938,24.8412,24.9482,
+gridworld fig:episode,4,10 worlds,excess,2.11804,2.0654,2.1724,
+gridworld fig:episode,4,10 worlds,matched,20.334,20.294,20.359,
+gridworld fig:episode,4,10 worlds,matched_minus_seq,-2.44184,-2.4818,-2.4168,
+gridworld fig:episode,4,10 worlds,aborted_work,0,0,0,0.0000
+gridworld fig:episode,4,10 worlds,excess_beyond,1.53888,1.447,1.6356,0.7266
+gridworld fig:episode,4,10 worlds,excess_reexpanded,2.76336,2.7182,2.7966,1.3047
+gridworld fig:episode,4,10 worlds,frozen,0.13672,0.1124,0.1724,0.0646
+gridworld fig:episode,4,10 worlds,excess_lowered,0.12092,0.1104,0.1338,0.0571
+gridworld fig:episode,4,10 worlds,residual,0,0,0,
+gridworld fig:episode,16,10 worlds,seq_expanded,22.7758,22.7758,22.7758,
+gridworld fig:episode,16,10 worlds,expanded,25.0128,24.7982,25.3942,
+gridworld fig:episode,16,10 worlds,excess,2.23704,2.0224,2.6184,
+gridworld fig:episode,16,10 worlds,matched,20.4313,20.4188,20.4496,
+gridworld fig:episode,16,10 worlds,matched_minus_seq,-2.34452,-2.357,-2.3262,
+gridworld fig:episode,16,10 worlds,aborted_work,0,0,0,0.0000
+gridworld fig:episode,16,10 worlds,excess_beyond,1.43092,1.349,1.658,0.6396
+gridworld fig:episode,16,10 worlds,excess_reexpanded,2.90184,2.7972,3.0652,1.2972
+gridworld fig:episode,16,10 worlds,frozen,0.1408,0.1224,0.1684,0.0629
+gridworld fig:episode,16,10 worlds,excess_lowered,0.108,0.0838,0.1326,0.0483
+gridworld fig:episode,16,10 worlds,residual,-7.10543e-16,-3.55271e-15,0,

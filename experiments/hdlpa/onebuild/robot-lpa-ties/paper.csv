@@ -1,0 +1,145 @@
+item,class,p,value,where
+fig:ratios (i) gm,near,2,1.278,29 configurations
+fig:ratios (i) least,near,2,0.4801,Berlin_0_512 fixed 1:near:5
+fig:ratios (i) largest,near,2,1.891,ost003d robot 100:near:5
+fig:ratios (ii) gm,near,2,1.517,29 configurations
+fig:ratios (ii) least,near,2,1.029,ost003d robot 100:near:5
+fig:ratios (ii) largest,near,2,4.068,Berlin_0_512 fixed 1:near:5
+tab:ratios HDA* load / load,near,2,35.14,
+tab:ratios A* / load,near,2,57.3,
+tab:ratios sent / exp.,near,2,2.053,
+polls / exp.,near,2,0.3618,
+merged / sent,near,2,0.1121,
+tab:ratios restarts %,near,2,2.532,
+restarted / all episodes %,near,2,1.395,
+excess over the sequential search (am),near,2,1525,
+stopped repairs (aborted_work am),near,2,1279,
+least mean (i) all,near,2,0.4801,Berlin_0_512 fixed 1:near:5 runs 0.5241 0.4443 0.4566 0.5115 0.4638
+least mean (i) start fixed,near,2,0.4801,Berlin_0_512 fixed 1:near:5
+least mean (i) robot,near,2,1.026,Berlin_0_512 robot 1:near:5 runs 1.026 1.022 1.026 1.027 1.028
+fig:ratios (i) gm,near,4,1.289,29 configurations
+fig:ratios (i) least,near,4,0.8097,Berlin_0_512 fixed 1:near:5
+fig:ratios (i) largest,near,4,1.863,Berlin_0_512 robot 1:near:5
+fig:ratios (ii) gm,near,4,2.863,29 configurations
+fig:ratios (ii) least,near,4,1.905,Berlin_0_512 robot 1:near:5
+fig:ratios (ii) largest,near,4,4.713,Berlin_0_512 fixed 1:near:5
+tab:ratios HDA* load / load,near,4,37.07,
+tab:ratios A* / load,near,4,108.1,
+tab:ratios sent / exp.,near,4,3.095,
+polls / exp.,near,4,1.087,
+merged / sent,near,4,0.05501,
+tab:ratios restarts %,near,4,2.671,
+restarted / all episodes %,near,4,1.429,
+excess over the sequential search (am),near,4,1310,
+stopped repairs (aborted_work am),near,4,1244,
+least mean (i) all,near,4,0.8097,Berlin_0_512 fixed 1:near:5 runs 0.9024 0.786 0.6611 0.915 0.7842
+least mean (i) start fixed,near,4,0.8097,Berlin_0_512 fixed 1:near:5
+least mean (i) robot,near,4,1.113,rgraph:40000:3 robot 1:near:5 runs 1.124 1.104 1.106 1.12 1.11
+fig:ratios (i) gm,near,8,1.259,29 configurations
+fig:ratios (i) least,near,8,0.9261,Berlin_0_512 fixed 1:near:5 / den520d fixed 10:near:5
+fig:ratios (i) largest,near,8,1.661,ost003d robot 100:near:5
+fig:ratios (ii) gm,near,8,5.476,29 configurations
+fig:ratios (ii) least,near,8,4.041,ost003d fixed 1:near:5 / ost003d robot 1:near:5
+fig:ratios (ii) largest,near,8,7.914,Berlin_0_512 fixed 1:near:5 / den520d fixed 10:near:5
+tab:ratios HDA* load / load,near,8,36.11,
+tab:ratios A* / load,near,8,206.8,
+tab:ratios sent / exp.,near,8,3.607,
+polls / exp.,near,8,1.843,
+merged / sent,near,8,0.02841,
+tab:ratios restarts %,near,8,2.511,
+restarted / all episodes %,near,8,1.341,
+excess over the sequential search (am),near,8,1241,
+stopped repairs (aborted_work am),near,8,1190,
+least mean (i) all,near,8,0.9356,den520d fixed 10:near:5 runs 0.965 0.9597 0.8378 0.9612 0.9545
+least mean (i) start fixed,near,8,0.9356,den520d fixed 10:near:5
+least mean (i) robot,near,8,1.134,rgraph:40000:3 robot 1:near:5 runs 1.133 1.135 1.137 1.138 1.126
+fig:ratios (i) gm,near,16,1.275,29 configurations
+fig:ratios (i) least,near,16,0.9813,Berlin_0_512 fixed 1:near:5 / den520d fixed 10:near:5
+fig:ratios (i) largest,near,16,1.738,ost003d robot 100:near:5
+fig:ratios (ii) gm,near,16,9.763,29 configurations
+fig:ratios (ii) least,near,16,5.411,ost003d fixed 1:near:5
+fig:ratios (ii) largest,near,16,13.74,Berlin_0_512 fixed 1:near:5
+tab:ratios HDA* load / load,near,16,34.72,
+tab:ratios A* / load,near,16,368.6,
+tab:ratios sent / exp.,near,16,3.859,
+polls / exp.,near,16,3.134,
+merged / sent,near,16,0.01493,
+tab:ratios restarts %,near,16,2.514,
+restarted / all episodes %,near,16,1.329,
+excess over the sequential search (am),near,16,1269,
+stopped repairs (aborted_work am),near,16,1190,
+least mean (i) all,near,16,0.9833,Berlin_0_512 fixed 1:near:5 runs 0.9901 0.9527 1.006 1.003 0.965
+least mean (i) start fixed,near,16,0.9833,Berlin_0_512 fixed 1:near:5
+least mean (i) robot,near,16,1.098,den520d robot 1:near:5 runs 1.069 1.092 1.072 1.135 1.121
+fig:ratios (i) gm,far,2,1.182,17 configurations
+fig:ratios (i) least,far,2,0.701,Berlin_0_512 fixed 100:far:5 / den520d fixed 100:far:5
+fig:ratios (i) largest,far,2,1.849,Berlin_0_512 fixed 100:far:5 / brc202d fixed 10:far:5 / den520d fixed 100:far:5
+fig:ratios (ii) gm,far,2,1.584,17 configurations
+fig:ratios (ii) least,far,2,1.076,Berlin_0_512 fixed 100:far:5 / brc202d fixed 10:far:5 / den520d fixed 100:far:5
+fig:ratios (ii) largest,far,2,2.555,Berlin_0_512 fixed 100:far:5 / den520d fixed 100:far:5
+tab:ratios HDA* load / load,far,2,270.8,
+tab:ratios A* / load,far,2,433.7,
+tab:ratios sent / exp.,far,2,1.961,
+polls / exp.,far,2,0.5724,
+merged / sent,far,2,0.09215,
+tab:ratios restarts %,far,2,0,
+restarted / all episodes %,far,2,0,
+excess over the sequential search (am),far,2,20.06,
+stopped repairs (aborted_work am),far,2,0,
+least mean (i) all,far,2,0.9511,ost003d fixed 10:far:5 runs 0.9553 0.9626 0.962 0.9215 0.9541
+least mean (i) start fixed,far,2,0.9511,ost003d fixed 10:far:5
+least mean (i) robot,far,2,1.136,rgraph:40000:3 robot 10:far:5 runs 1.158 1.12 1.149 1.125 1.127
+fig:ratios (i) gm,far,4,1.146,17 configurations
+fig:ratios (i) least,far,4,0.8135,den520d fixed 100:far:5
+fig:ratios (i) largest,far,4,1.507,Berlin_0_512 robot 100:far:5 / brc202d robot 10:far:5
+fig:ratios (ii) gm,far,4,2.91,17 configurations
+fig:ratios (ii) least,far,4,2.159,Berlin_0_512 robot 100:far:5 / brc202d robot 10:far:5
+fig:ratios (ii) largest,far,4,3.662,den520d fixed 100:far:5 / rgraph:40000:3 robot 1:far:5
+tab:ratios HDA* load / load,far,4,269.3,
+tab:ratios A* / load,far,4,796.8,
+tab:ratios sent / exp.,far,4,2.879,
+polls / exp.,far,4,1.817,
+merged / sent,far,4,0.0396,
+tab:ratios restarts %,far,4,0,
+restarted / all episodes %,far,4,0,
+excess over the sequential search (am),far,4,16.84,
+stopped repairs (aborted_work am),far,4,0,
+least mean (i) all,far,4,0.8135,den520d fixed 100:far:5 runs 0.8422 0.7614 0.8613 0.8068 0.7958
+least mean (i) start fixed,far,4,0.8135,den520d fixed 100:far:5
+least mean (i) robot,far,4,1.06,rgraph:40000:3 robot 10:far:5 runs 1.058 1.058 1.062 1.063 1.058
+fig:ratios (i) gm,far,8,1.147,17 configurations
+fig:ratios (i) least,far,8,0.9072,Berlin_0_512 fixed 100:far:5 / den520d fixed 100:far:5
+fig:ratios (i) largest,far,8,1.407,Berlin_0_512 robot 100:far:5 / brc202d fixed 10:far:5
+fig:ratios (ii) gm,far,8,5.042,17 configurations
+fig:ratios (ii) least,far,8,3.384,ost003d fixed 10:far:5
+fig:ratios (ii) largest,far,8,6.437,rgraph:40000:3 fixed 100:far:5 / rgraph:40000:3 robot 1:far:5
+tab:ratios HDA* load / load,far,8,237.9,
+tab:ratios A* / load,far,8,1381,
+tab:ratios sent / exp.,far,8,3.352,
+polls / exp.,far,8,3.106,
+merged / sent,far,8,0.0217,
+tab:ratios restarts %,far,8,0,
+restarted / all episodes %,far,8,0,
+excess over the sequential search (am),far,8,16.73,
+stopped repairs (aborted_work am),far,8,0,
+least mean (i) all,far,8,0.9174,Berlin_0_512 fixed 100:far:5 runs 0.8587 0.957 0.905 0.8945 0.9718
+least mean (i) start fixed,far,8,0.9174,Berlin_0_512 fixed 100:far:5
+least mean (i) robot,far,8,1.062,rgraph:40000:3 robot 10:far:5 runs 1.063 1.059 1.064 1.062 1.061
+fig:ratios (i) gm,far,16,1.15,17 configurations
+fig:ratios (i) least,far,16,0.9132,Berlin_0_512 fixed 100:far:5 / den520d fixed 100:far:5
+fig:ratios (i) largest,far,16,1.43,brc202d fixed 10:far:5
+fig:ratios (ii) gm,far,16,8.182,17 configurations
+fig:ratios (ii) least,far,16,4.107,ost003d fixed 10:far:5
+fig:ratios (ii) largest,far,16,11.57,rgraph:40000:3 fixed 100:far:5
+tab:ratios HDA* load / load,far,16,207.5,
+tab:ratios A* / load,far,16,2241,
+tab:ratios sent / exp.,far,16,3.571,
+polls / exp.,far,16,4.787,
+merged / sent,far,16,0.01308,
+tab:ratios restarts %,far,16,0,
+restarted / all episodes %,far,16,0,
+excess over the sequential search (am),far,16,17.51,
+stopped repairs (aborted_work am),far,16,0,
+least mean (i) all,far,16,0.9449,Berlin_0_512 fixed 100:far:5 runs 1.027 0.8952 0.8748 0.9095 1.018
+least mean (i) start fixed,far,16,0.9449,Berlin_0_512 fixed 100:far:5
+least mean (i) robot,far,16,1.043,Berlin_0_512 robot 100:far:5 runs 1.052 1.03 1.068 1.032 1.03

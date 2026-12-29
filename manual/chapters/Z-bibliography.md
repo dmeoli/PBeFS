@@ -475,3 +475,5 @@ works it cites; each is given with its doi where it has one.
 <a id="ref-235"></a>[235] X. Sun, S. Koenig and W. Yeoh, [*Generalized Adaptive A\**](https://doi.org/10.65109/bksv3913), Proceedings of the International Conference on Autonomous Agents and Multiagent Systems (AAMAS) 7, 469-476, 2008.
 
 <a id="ref-236"></a>[236] L. G. Mitten, [*Sequencing n jobs on two machines with arbitrary time lags*](https://doi.org/10.1287/mnsc.5.3.293), Management Science 5(3), 293-298, 1959.
+
+<a id="ref-237"></a>[237] K. Munagala and A. Ranade, [*I/O-complexity of graph algorithms*](https://dl.acm.org/doi/10.5555/314500.314826), Proceedings of the ACM-SIAM Symposium on Discrete Algorithms (SODA) 10, 687-694, 1999.

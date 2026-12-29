@@ -104,6 +104,9 @@ Table by table, single build:
   `gf2/fenchel-gf2*.sh`); the outputs are in `runs.tgz` and `gf2.csv`, and
   `nums.py <runs.tgz unpacked>` prints the rows (`gf2-summary.txt`).
   `gf2/czaz` compares CZ:AZ with AZ on the same sets (its README).
+  `onebuild/gf2-dense` runs every distribution of fig:gf2 on 5 grids of
+  2000 x 2000 with 35 percent blocked, those of seeds 1 to 23 whose goal is
+  reachable, on 5b25732 and 26eca10 (its README).
 - ratios, samples, fig:ratios, fig:episode and the setting of KoLF04:
   `dynamic/queue.sh` (the configurations of `tools/bench/dynamic.sh` at
   5a199dd, the gridworld of figure 8 of KoLF04, callgrind on one thread);
@@ -287,6 +290,7 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | tab:incbb and fig:incbb, the rows LP (`onebuild/bb-ubd`) | PBeFS 8dffe180 |
 | the evaluation of the root before the re-solve, section bbresults (`onebuild/bb-incumbent`) | PBeFS 6a5fb6e (branch feature/bb-kept-incumbent) with the options of its README, `--probe` among them |
 | fig:gf2 and its text, CZ:AZ and CZ0:AZ, i.e., CZHDA* started from AZ (`gf2/czaz`) | PBeFS 26eca10 (branch feature/czhda-from-az) |
+| the grids of 2000 x 2000 with 35 percent blocked of section gf2 (`onebuild/gf2-dense`) | PBeFS 5b25732, and 26eca10 for CZ:AZ and CZ0:AZ |
 | A* with the supporters of Fast Downward and with h^max, section fromscratch (`astarsets/fd-supporters`) | PBeFS 074df390 (branch feature/lmcut-fd-supporters); Fast Downward 00e3620 |
 | scan under the lock (section locality) | PBeFS 5b25732 with `qscan/measure.patch` |
 | data structures of the builds 5b25732 (as it is, with `hold-off.patch` and with `yields-off.patch`) and 05aad4f | ADS 832fea8 |

@@ -60,11 +60,12 @@
  *  BoundsInvalidated    −∞                    reopened       dropped
  * \endcode
  *
- * The incumbent is dropped by an IncumbentInvalidated, by a
- * RegionRestricted or an ObjectiveChanged that affects the node at which it
- * was found, and by none of the others, an IncumbentRevalued setting it
- * again. The rules are those of Proposition 13.24 of the manual applied to
- * each leaf rather than to the whole tree, and section 13.12 proves them.
+ * The incumbent is dropped by an IncumbentInvalidated and a Rebuilt, by a
+ * RegionRestricted, an ObjectiveChanged or a BoundsInvalidated that affects
+ * the node at which it was found, and by none of the others, an
+ * IncumbentRevalued setting it again. The rules are those of Proposition
+ * 13.24 of the manual applied to each leaf rather than to the whole tree,
+ * and section 13.12 proves them.
  *
  * Each event has the static effects and role of the events of ADS [see
  * ADS/Modification.h] and its class for a search [see search_effects_v in
@@ -76,7 +77,8 @@
  *  RegionEnlarged       grows          Insert    bounds may drop
  *  ObjectiveChanged     its direction  Change    by the direction and the
  *                                                sense [see below]
- *  BoundsInvalidated    all            Replace   bounds may drop, forget
+ *  BoundsInvalidated    all            Replace   bounds may drop,
+ *                                                incumbent, forget
  *  IncumbentInvalidated up             Erase     bounds kept, incumbent
  *  IncumbentRevalued    up, down       Change    bounds kept
  *  NodesUpdated         none           Other     bounds kept, data only
@@ -254,6 +256,7 @@ struct BBBoundsInvalidated {
  static constexpr unsigned effects = ADS::mod::effect::all;
  static constexpr ADS::mod::Role role = ADS::mod::Role::Replace;
  static constexpr unsigned search_effects = SearchEffect::bounds_may_drop |
+                                           SearchEffect::incumbent_dropped |
                                            SearchEffect::forget;
  BBNodeTest< Node > affects;                    ///< the nodes concerned
  };

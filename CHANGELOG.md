@@ -2749,6 +2749,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- BBBoundsInvalidated declares SearchEffect::incumbent_dropped in its
+  search_effects, as BBRegionRestricted and BBObjectiveChanged, since
+  BBBatch::told() drops the incumbent when the event affects its node; the
+  doc of BBModifications.h said that only an IncumbentInvalidated, a
+  RegionRestricted or an ObjectiveChanged drop it, and now names the
+  BoundsInvalidated and the Rebuilt too, and so does section 13.12 of the
+  manual. The test incbnb checks the class of the event.
 - The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
   that only the sequential, shared, distributed and stealing searches call
   it: the affinity calls it as well, the race and the checkpoints call it

@@ -494,8 +494,10 @@ static void check_subjects( void )
                     SearchEffect::bounds_kept ) != 0u ) &&
                 ( ( search_effects_v< BBRegionEnlarged< N > > &
                     SearchEffect::bounds_may_drop ) != 0u ) &&
-                ( ( search_effects_v< BBBoundsInvalidated< N > > &
-                    SearchEffect::forget ) != 0u ) &&
+                ( search_effects_v< BBBoundsInvalidated< N > > ==
+                  ( SearchEffect::bounds_may_drop |
+                    SearchEffect::incumbent_dropped |
+                    SearchEffect::forget ) ) &&
                 ( ( search_effects_v< BBNodesUpdated< N > > &
                     SearchEffect::data_only ) != 0u ) &&
                 ( search_effects_v< EdgeCostRaised< int , int > > ==

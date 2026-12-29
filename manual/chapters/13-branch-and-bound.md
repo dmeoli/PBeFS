@@ -2657,12 +2657,13 @@ enlargement told earlier.
 Each event has the static effects and role of the events of ADS and its class
 for a search ([`ModelEvents.h`][ModelEvents.h], section 6.8), read from Table
 13.2: `BBRegionRestricted` keeps the bounds and may drop the incumbent, a
-`BBRegionEnlarged` may drop the bounds, a `BBBoundsInvalidated` forgets them,
-the events of the incumbent keep the bounds, and `BBNodesUpdated` changes only
-data. A `BBObjectiveChanged` carries the direction of the change when the
-problem knows it (`dir`, `ADS::mod::effect::up` when no value falls, `down`
-when none rises, both by default), and its class follows from it and from the
-sense ([`search_effects_of()`][ModelEvents.h]): a rise keeps the bounds of a
+`BBRegionEnlarged` may drop the bounds, a `BBBoundsInvalidated` forgets them
+and may drop the incumbent, the events of the incumbent keep the bounds, and
+`BBNodesUpdated` changes only data. A `BBObjectiveChanged` carries the
+direction of the change when the problem knows it (`dir`,
+`ADS::mod::effect::up` when no value falls, `down` when none rises, both by
+default), and its class follows from it and from the sense
+([`search_effects_of()`][ModelEvents.h]): a rise keeps the bounds of a
 minimization, since $v' \ge v$ on every subset, and may drop its incumbent,
 and a fall does the same in a maximization; the knapsack and the flowshop
 give the direction of each change of a profit or of a time. Hence

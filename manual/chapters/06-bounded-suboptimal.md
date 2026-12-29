@@ -2827,12 +2827,7 @@ is on `Berlin_0_512` with 1 change far from the path, where `Ties::lpa`
 expands 0.16 states per episode. Hence `Ties::deep` from 2 workers in
 `HDLPAStar`, never in `HDDStarLite`, where the configurations won with 4
 workers do not make up for the losses on average, and `Ties::lpa` with real
-costs, for which `Ties::deep` is not defined. We remark that `Ties::deep`
-also has a heavier tail: with 4 and 16 workers the 0.99 quantile of the
-ratio of the expansions per episode to those of LPA$^*$ was between 1.4 and
-7.9 with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
-episodes, those whose change cuts a path of the previous episode, cost
-several times more than with the order of LPA$^*$.
+costs, for which `Ties::deep` is not defined.
 
 ### The inline start
 

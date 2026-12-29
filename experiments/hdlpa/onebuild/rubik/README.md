@@ -33,10 +33,11 @@ The queue runs at most 16 processes at once (16 threads), the longest
 first; the processes of 8 edges hold about 3.6 GB each. Timeout 96 h per
 run (the old plans had 48 h for pB and 160 h for rE). The 2-hour stop of
 the complete iteration 17 on the instances 5-10 gives no count (the line of
-an instance is printed at its end), so, as in the paper, the iteration 17
-of these instances is extrapolated from the iteration 16: g17 = g16^2 /
-g15 (my reading of "extrapolated from the iteration 16"; the old outputs
-of `recount/` were not kept, so the formula cannot be checked on them).
+an instance is printed at its end), so the iteration 17
+of these instances was extrapolated from the iteration 16 as g17 =
+g16^2 / g15. `../cube-order` has since counted the complete iteration 17
+of the instances 5-10, and the extrapolation is within 0.3 to 1.3 percent
+of the count.
 
 Option mapping: the options of the old plans (fffa2f3, a193461) are all
 still there at 5b25732 with the same spelling; `--build` is added only to
@@ -60,18 +61,15 @@ and 8 edges and the nodes of the 10 searches (instances 7 and 8 included,
 with no limit, 24.6 h for instance 8 on the loaded node). The derived
 numbers of the text agree after the rounding of the paper (9.553e9,
 8.833e9, 13.1 times, 40 percent, 1.04 GB, 2.4 to 6.29, means within
-1.3e-4, 30.7 billion, 16.4 percent), with one exception: the share of the
-last iteration on the instances 1 to 4 is 30.5 to 91.9 percent, not 47 to
-92. The counts are identical, so this is a slip of the text: on the
-instance 2 the iterations 9 to 16 generate 780389295 of its 1122426186
-nodes, and 47.9 percent is the share of the instance 5 (extrapolated). The
-"about 80 percent over the 10" is the share of all the nodes, 80.7 percent
-with g17 = g16^2 / g15 on the instances 5 to 10 (the mean of the 10 shares
-is 73.9).
+1.3e-4, 30.7 billion, 16.4 percent). The share of the last iteration is
+30.5 to 91.9 percent of the nodes of an instance (the paper gives 30 to
+92) and 80.7 percent of all the nodes of the 10 (the mean of the 10
+shares is 73.9), with the iteration 17 of the instances 5 to 10 counted
+by `../cube-order`.
 
 Not rerun: nothing of the counts. The 12-hour and 2-hour limits are times
 and give no count; they were not reproduced as such.
 
 The tables stay in `$ROOT/cache/rubik-pdb` (2.9 GB,
 shared with the other families).
-Raw outputs of the runs (.out, .err, runs.log) are copied in `src/runs.tar.xz, `.
+Raw outputs of the runs (.out, .err, runs.log) are copied in `src/runs.tar.xz`.

@@ -267,6 +267,13 @@ Other builds:
   without termination with one phase, 795, 35, 347 and 0 of 3000 failures
   with the four negative controls, none with the two phases) and `runs2.txt`
   (the counts on the grids).
+- the check of Theorem term with one worker: `hdlpa-sim/p1deep-sim.py`
+  expands by the rule of HD-LPA* with p = 1 (integer costs, ties `deep` or
+  those of LPA*, the rule on the goals) and checks that in each episode a
+  state is expanded at most once underconsistent and once overconsistent,
+  and not after the latter, with (Rhs) and B equal to Dijkstra's; run
+  `python3 p1deep-sim.py deep - 20000 9` (or `lpa`, or `deep over_first`,
+  the negative control, which fails), 0 failures with the two ties.
 
 The folders `astarsets`, `compact`, `dynamic`, `gf2`, `hold`, `incbb` and
 `sddd` hold the same tables taken on earlier builds (5924592 and a38b4b5,

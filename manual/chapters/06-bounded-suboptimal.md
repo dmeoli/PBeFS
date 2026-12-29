@@ -1758,8 +1758,9 @@ other than 1. The costs have to be positive, as in [Theorem
 6.20](06-bounded-suboptimal.md#thm-6-20), which excludes, e.g., the life costs
 of the grids (0 on the row 0). With real costs, line 5 compares the keys by
 `lpa_below()`, which also takes as below $[B + k_m; B]$ a key whose first
-component exceeds $B + k_m$ by no more than `cost_slack()` and whose second is
-below $B$. In fact, the rounding of the sums of the costs may give such a key
+component exceeds $B + k_m$ by no more than `cost_slack()` (the test of
+`lpa_band()`, always false with integer costs) and whose second is below $B$.
+In fact, the rounding of the sums of the costs may give such a key
 to a state of a cheapest path, with a heuristic that is consistent in exact
 arithmetic (e.g., the octile distance on a grid with 8 moves), and the proof of
 the theorem needs that state expanded. Since this test is not monotone in the
@@ -2586,7 +2587,7 @@ prediction of the repair exceeds $\gamma \hat S$ (`gamma`, $\infty$ by default,
 i.e., the prediction is not used). The prediction sums over the heads of the
 changes the expansions per head that the past repairs cost, learned by the
 place of the head between the start and the goal, in 8 buckets of $\min(g,
-\mathrm{rhs}) / B$ ([`HDLPAStar.h:1873-1951`][HDLPAStar.h:1873-1951]): with
+\mathrm{rhs}) / B$ ([`HDLPAStar.h:1883-1961`][HDLPAStar.h:1883-1961]): with
 `Predictor::uniform` (the default) one mean per head, given to every bucket
 touched; with `Predictor::bucket` (since the next release) one estimate per
 bucket and per direction of the change (16 in all), fitted to the expansions of
@@ -3203,7 +3204,7 @@ heuristic is computed once per state stored.
 [HDLPAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h
 [HDLPAStar.h:1141-1166]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1141-L1166
 [HDLPAStar.h:1275-1294]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1275-L1294
-[HDLPAStar.h:1873-1951]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1873-L1951
+[HDLPAStar.h:1883-1961]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDLPAStar.h#L1883-L1961
 [IDAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h
 [IDAStar.h:228-280]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/IDAStar.h#L228-L280
 [ImprovedOptimisticSearch.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ImprovedOptimisticSearch.h

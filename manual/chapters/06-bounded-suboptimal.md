@@ -2087,8 +2087,8 @@ atomic word; hence, the test of the end costs a load. A state $u$ is *eligible*
 when it is inconsistent and either $k(u) < [B + k_m; B]$ (with real costs by
 `lpa_below()`, the least eligible state being sought past the states of the
 slack that are not, as in `LPAStar`), or $u$ is a goal and
-$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs,
-in HD-LPA$^*$ from 2 workers and in HD-D$^*$ Lite from 4) an overconsistent
+$k(u) \le [B + k_m; B]$; with `Ties::deep` (the default with integer costs
+in HD-LPA$^*$ from 2 workers, never in HD-D$^*$ Lite) an overconsistent
 state is eligible only if $k_1(u) < B + k_m$ (see "The ties of A$^*$" below).
 
 Four messages cross the workers, and none of them carries a difference: (i)
@@ -2710,9 +2710,11 @@ a slack (`lpa_below()`), the order of LPA$^*$ (`Ties::lpa`) is kept.
 The default, `Ties::automatic`, is `Ties::deep` with integer costs and at
 least `IncrementalOptions::deep_from` workers, and `Ties::lpa` otherwise;
 `deep_from` = 0, the default, takes the threshold of the search (since the
-next release), i.e., 2 workers in `HDLPAStar` (every parallel search) and 4
-in `HDDStarLite` (`deep_ties_from` of each class), for the reasons given
-after Lemma 6.31, and `deep_ties()` tells the ties chosen.
+next release), i.e., 2 workers in `HDLPAStar` (every parallel search) and
+none in `HDDStarLite` (`deep_ties_from` of each class, the latter equal to
+`IncrementalOptions::deep_never`, which as `deep_from` keeps `Ties::lpa` at
+any number of workers), for the reasons given after Lemma 6.31, and
+`deep_ties()` tells the ties chosen.
 
 <a id="lem-6-31"></a>**Lemma 6.31** (The ties of A$^*$). Let (Q$'$) be (Q)
 with the overconsistent states only required to have $k_1 \ge B + k_m$, i.e.,
@@ -2806,22 +2808,29 @@ the overconsistent states of larger key; the window bounds this, but does
 not remove it.
 
 The default `Ties::automatic` (since the next release) follows from the counts
-of expansions on the gridworlds of figures 8 and 9 and on `Berlin_0_512`,
-`den520d` and `brc202d` of [§6.10](#sec-6-10), with 1 and 100 changes per
-episode near the robot or far from it, 50 episodes each, with the rule above.
-With 4 workers the geometric mean of the ratio of the expansions to those of
-LPA$^*$ is 1.39 with `Ties::deep` against 1.42 with `Ties::lpa` for the
-changes near the robot, 1.02 against 1.12 for those far from it and 1.04
-against 1.32 on the gridworlds; with 16 workers it is 1.39 against 1.36,
-1.04 against 1.11 and 1.05 against 1.26. With 2 workers `Ties::deep` loses on
-the changes far from the robot (1.24 against 1.13, and 2.25 against 1.01 on
-`Berlin_0_512`), where the raises of the paths that have one parent of
-finite $g$ weigh most on a few workers; hence `Ties::lpa` below 4 workers
-in `HDDStarLite`, and with real costs, for which `Ties::deep` is not
-defined. We remark that
-the default pays for the lower means with a heavier tail: with 4 and 16
-workers the 0.99 quantile of the ratio per episode is between 1.4 and 7.9
-with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
+of expansions of `HDLPAStar` and `HDDStarLite` with either ties, 2 and 4
+workers, on the gridworlds of figures 8 and 9 (start fixed) and on the random
+digraph and `Berlin_0_512`, `den520d`, `brc202d` and `ost003d` of
+[§6.10](#sec-6-10), with 1, 10 and 100 changes per episode near the path or
+far from it, 5 instances of 50 episodes and 5 runs each, the two ties
+compared within each run. With the start fixed, `Ties::deep` never expanded
+more than `Ties::lpa` beyond the noise, and fewer on 23 of 32 configurations
+with 2 workers and on 22 with 4 (geometric means of the ratio 0.82 and
+0.93). With the robot of `HDDStarLite` it expanded more on 10 of 30
+configurations and fewer on 6 with 2 workers, and more on 7 and fewer on 14
+with 4; the geometric means of the ratio are 1.71 and 1.54, and 1.06 and
+1.01 over the 24 configurations in which `Ties::lpa` expands at least 5
+states per episode. Most of the losses have the changes far from the path,
+where the raises of the paths that have one parent of finite $g$ weigh most
+on a few workers, and the largest (269 times with 2 workers, 224 with 4)
+is on `Berlin_0_512` with 1 change far from the path, where `Ties::lpa`
+expands 0.16 states per episode. Hence `Ties::deep` from 2 workers in
+`HDLPAStar`, never in `HDDStarLite`, where the configurations won with 4
+workers do not make up for the losses on average, and `Ties::lpa` with real
+costs, for which `Ties::deep` is not defined. We remark that `Ties::deep`
+also has a heavier tail: with 4 and 16 workers the 0.99 quantile of the
+ratio of the expansions per episode to those of LPA$^*$ was between 1.4 and
+7.9 with `Ties::deep`, against at most 2.4 with `Ties::lpa`, i.e., a few
 episodes, those whose change cuts a path of the previous episode, cost
 several times more than with the order of LPA$^*$.
 

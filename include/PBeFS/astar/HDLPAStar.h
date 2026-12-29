@@ -2166,10 +2166,11 @@ class HDDStarLite {
  using Cost = cost_t< D >;                         ///< the cost type
  using SolutionT = Solution< State , Cost >;       ///< the solution type
 
- /// the workers from which Ties::automatic is Ties::deep: with the robot
- /// the deep ties expand more at 2 workers when the changes lie far from
- /// the path [see IncrementalOptions::deep_from]
- static constexpr unsigned deep_ties_from = 4;
+ /// the workers from which Ties::automatic is Ties::deep, i.e., none: with
+ /// the robot the deep ties expand more than those of LPA* on average,
+ /// mostly when the changes lie far from the path [see
+ /// IncrementalOptions::deep_from]
+ static constexpr unsigned deep_ties_from = IncrementalOptions::deep_never;
 
  /// constructor, taking D and the distribution (which must outlive the
  /// HDDStarLite), the goal and the state of the robot

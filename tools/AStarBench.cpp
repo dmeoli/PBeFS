@@ -225,7 +225,7 @@
  *     --ties    lpa | deep | automatic  the order of the overconsistent
  *               states of hdlpa, hddstarlite, lpa-same and
  *               dstarlite-same (automatic: deep from 2 workers on for
- *               hdlpa and lpa-same, from 4 for hddstarlite and
+ *               hdlpa and lpa-same, never for hddstarlite and
  *               dstarlite-same)
  *                                                      (of HDLPAOptions)
  *     --predictor uniform | bucket  the prediction of the repair of hdlpa

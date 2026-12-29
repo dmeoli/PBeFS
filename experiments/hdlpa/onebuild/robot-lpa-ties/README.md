@@ -115,7 +115,7 @@ Numbers of the paper (deep ties in HD-D* Lite from 4 workers) and new
 | tab:split far p = 16 | 104.9, 122.4, 0, 0.01, 19.1, 0.03, 0.01, 103.3 | 104.9, 123.2, 0, 0.00, 19.4, 0.03, 0.00, 103.8 |
 | shortfall of "as LPA*" near, p = 4 and 16 (of which with stopped repairs) | 487, 437 (482, 434) | 480, 444 (474, 441) |
 | raises undone near, share of the excess | 23, 27; 1.8, 2.1 percent | 22, 26; 1.6, 2.0 percent |
-| total work over p = 2 to 16 (introduction), far; near | 1.15 to 1.18; 1.26 to 1.29 | 1.14 to 1.18; 1.27 to 1.29 |
+| total work over p = 2 to 16 (introduction), far; near | 1.15 to 1.18; 1.26 to 1.29 | 1.14 to 1.18; 1.27 to 1.28 |
 | lambda 1, gamma 1 uniform, gamma 1 bucket / default, robot | 0.95, 0.88, 0.92 | 0.94, 0.88, 0.91 |
 | A/A of the default, robot | 0.94 to 1.07 | 0.98 to 1.03 |
 

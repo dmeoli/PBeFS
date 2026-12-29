@@ -1,0 +1,15 @@
+$ python3 p1deep-sim.py deep - 20000 9
+deep None failures 0 of 20000 {'goalrule': 44153, 'goalrule_over': 30790, 'goalrule_with_underBB': 179, 'under': 29166, 'exp': 120129, 'twice': 13480}
+$ python3 p1deep-sim.py lpa - 20000 9
+lpa None failures 0 of 20000 {'goalrule': 43998, 'goalrule_over': 30785, 'goalrule_with_underBB': 200, 'under': 29621, 'exp': 122427, 'twice': 13533}
+$ python3 p1deep-sim.py deep over_first 20000 9
+seed 151 ep2: B=10 opt=13 log=[]
+seed 928 ep1: 1 expanded after over: ['o', 'u'] log=[(4, 'u', (4, 3)), (1, 'o', (4, 3)), (2, 'u', (4, 1)), (1, 'u', (4, 3))]
+seed 1188 ep7: 4 expanded after over: ['u', 'o', 'u'] log=[(4, 'u', (2, 2)), (4, 'o', (6, 6)), (3, 'u', (6, 3)), (6, 'u', (6, 5)), (4, 'u', (6, 6)), (6, 'o', (7, 6)), (4, 'o', (7, 7)), (3, 'o', (11, 8))]
+deep over_first failures 143 of 20000 {'goalrule': 43929, 'goalrule_over': 30679, 'goalrule_with_underBB': 185, 'under': 28901, 'exp': 119559, 'twice': 13456}
+# the 143 failures of the negative control, by the first check that fails
+# (check() tests the expansions before (Rhs) and B):
+#   79 a state expanded after an overconsistent expansion
+#   64 a final B other than the cost given by Dijkstra's algorithm
+$ python3 -c 'import importlib.util as u, collections as c; s = u.spec_from_file_location("p", "p1deep-sim.py"); m = u.module_from_spec(s); s.loader.exec_module(m); n = c.Counter(("expanded after over" if "after over" in e else "B" if " B=" in e.split(" log=")[0] else "other") for e in (m.run(k, "deep", "over_first") for k in range(20000)) if e); print(n)'
+Counter({'expanded after over': 79, 'B': 64})

@@ -273,7 +273,11 @@ Other builds:
   state is expanded at most once underconsistent and once overconsistent,
   and not after the latter, with (Rhs) and B equal to Dijkstra's; run
   `python3 p1deep-sim.py deep - 20000 9` (or `lpa`, or `deep over_first`,
-  the negative control, which fails), 0 failures with the two ties.
+  the negative control, which fails), 0 failures with the two ties;
+  `p1deep-sim.out` holds the outputs of the three runs: the negative
+  control fails on 143 of the 20000 graphs, 79 with a state expanded
+  after an overconsistent expansion and 64 with a final B other than
+  the cost of Dijkstra's algorithm.
 
 The folders `astarsets`, `compact`, `dynamic`, `gf2`, `hold`, `incbb` and
 `sddd` hold the same tables taken on earlier builds (5924592 and a38b4b5,

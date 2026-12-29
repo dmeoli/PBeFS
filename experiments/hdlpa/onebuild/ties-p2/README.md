@@ -1,11 +1,11 @@
 # The threshold of the deep ties (round 43 of the review, item I1)
 
-The runs behind the threshold of 4 workers of the ties toward the larger
-$g$ of HD-LPA* and HD-D* Lite (`Ties::automatic`; HDLPA.tex, section
-hdlpa at lines 2198-2199, section incpaths at 4101-4104, the explanations
-of the checklist at 4986-4988). Build: the single build, PBeFS 5b25732
-with `onebuild/build.sh` (`BUILD` = its `build/`, used read only); each run
-goes through `onebuild/run1.sh` on NUMA node 1 of fenchel.
+The runs behind the thresholds of the ties toward the larger $g$
+(`Ties::automatic`): 2 workers in HD-LPA*, 4 in HD-D* Lite (HDLPA.tex,
+section hdlpa, section incpaths and the explanations of the checklist).
+Build: the single build, PBeFS 5b25732 with `onebuild/build.sh` (`BUILD` =
+its `build/`, used read only); each run goes through `onebuild/run1.sh` on
+NUMA node 1 of fenchel.
 
 Instances and protocol are those of `onebuild/dynamic/queue.sh`: the
 gridworlds of figures 8 and 9 of KoLF04 (fixed start), and the random
@@ -13,9 +13,9 @@ digraph and the 4 maps with 1, 10 and 100 changes per episode within 5
 arcs of the path and farther, in the protocol of LPA* (fixed start,
 HD-LPA*) and in that of D* Lite (robot, HD-D* Lite); 5 instances of 50
 episodes, 2 and 4 workers with `--ties lpa` and `--ties deep` one after
-the other, 5 repetitions, and LPA* or D* Lite once. Below 4 workers the
-default is `lpa`, from 4 on `deep`. All the episodes returned the cost of
-A*.
+the other, 5 repetitions, and LPA* or D* Lite once. The default of
+5b25732 is `lpa` below 4 workers and `deep` from 4 on, in both searches.
+All the episodes returned the cost of A*.
 
     MOVINGAI=... ./mkjobs.sh > jobs.txt
     ROOT=... BUILD=... MARKER=~/TIMED-RUN-IN-PROGRESS ./run.sh jobs.txt 4
@@ -59,7 +59,12 @@ near it and on the digraph.
 The deep ties of 5b25732 have an older second key than those of 05aad4f,
 the build of fig:ratios and section incpaths, and order the states
 otherwise after a move of the robot; with the start fixed the two coincide.
-The half in the protocol of D* Lite was therefore run again on 05aad4f in
-`robot-05aad4f/`, whose counts are those of the paper: at $p = 2$ 1.71,
-6 / 10 / 14 of 30 (1.06, 6 / 5 / 13 of 24), at $p = 4$ 1.54, 14 / 7 / 9 of
-30 (1.01, 14 / 3 / 7 of 24). The rows with the start fixed above stand.
+Both halves were therefore run again on 05aad4f, whose counts are those
+of the paper: in the protocol of D* Lite in `robot-05aad4f/`, at $p = 2$
+1.71, 6 / 10 / 14 of 30 (1.06, 6 / 5 / 13 of 24), at $p = 4$ 1.54, 14 / 7 /
+9 of 30 (1.01, 14 / 3 / 7 of 24); with the start fixed in
+`start-05aad4f/`, at $p = 2$ 0.82, 23 / 0 / 9 of 32 (0.90, 17 / 0 / 8 of
+25), at $p = 4$ 0.93, 22 / 0 / 10 of 32 (0.93, 19 / 0 / 6 of 25). On
+05aad4f too the deep ties never lose with the start fixed, and lose on 10
+and 7 of 30 configurations with the robot, hence the threshold of 2
+workers in HD-LPA* and of 4 in HD-D* Lite.

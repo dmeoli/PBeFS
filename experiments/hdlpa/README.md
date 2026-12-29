@@ -198,6 +198,9 @@ variants of the adaptive policy ($\lambda$ = `--beta` 1 or 2, $\gamma$ 1 or
 $\infty$, the prediction uniform or by bucket) on the gridworlds and the
 configurations with 100 changes near the path (section incpaths, the
 choice of $\lambda = 2$ and $\gamma = \infty$); its README gives the ratios.
+`onebuild/lambda-05aad4f/` holds the same runs on 05aad4f, the build of
+fig:ratios, with the defaults of the paper (the deep ties of HD-LPA* at 2
+workers passed as `--ties deep`); the paper gives those ratios.
 `onebuild/ties-deep/` holds the counts on the same build of the
 sequential LPA* with the ties of HD-LPA* and of HD-LPA* with the ties
 swapped (the least ratio of the total work and the gap of "as LPA*" on the
@@ -206,14 +209,16 @@ gridworlds, section incpaths); its README gives the numbers.
 HD-D* Lite with the ties of LPA* and the deep ties at 2 and 4 workers on
 all the configurations of section incpaths (the thresholds of the deep
 ties, 2 workers in HD-LPA* and 4 in HD-D* Lite); its README gives the
-ratios. Its half in the protocol of D* Lite was run again on 05aad4f, the
-build of fig:ratios, whose deep ties order the states otherwise after a
-move of the robot, in `onebuild/ties-p2/robot-05aad4f/` (built as
-`p2-deep`); the paper gives those counts. `onebuild/p2-deep/` holds the runs of HD-LPA* with 2 workers and
+ratios. Both halves were run again on 05aad4f, the build of fig:ratios,
+whose deep ties order the states otherwise after a move of the robot: the
+protocol of D* Lite in `onebuild/ties-p2/robot-05aad4f/`, the start fixed
+in `onebuild/ties-p2/start-05aad4f/` (both built as `p2-deep`); the paper
+gives those counts. `onebuild/p2-deep/` holds the runs of HD-LPA* with 2 workers and
 the deep ties, its default: on 05aad4f those that replace the runs at
 $p = 2$ of `rerun-r20` in fig:ratios and section incpaths, on 5b25732 those
 that replace the runs at $p = 2$ of `onebuild/lambda`, whose ratios with
-them are in `p2-deep/lambda/summary.csv`; its README gives the numbers.
+them are in `p2-deep/lambda/summary.csv` (for the record, since
+`lambda-05aad4f` replaces both); its README gives the numbers.
 
 Other builds:
 
@@ -270,10 +275,11 @@ other codes), all built by g++ 13.3 with `-O3 -DNDEBUG -g1` unless stated:
 | figure or table | commit |
 |---|---|
 | astarsets to pisinger and incbb; fig:hold, the bars with the hold and the yields; fig:gf2 and fig:rubik; the instructions of section mods | PBeFS 5b25732 |
-| ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths, except those of `onebuild/lambda` | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
-| the choice of lambda and gamma, section incpaths (`onebuild/lambda`) | PBeFS 5b25732 |
-| the threshold of the deep ties, section incpaths (`onebuild/ties-p2`) | PBeFS 5b25732 with the start fixed; PBeFS 05aad4f in the protocol of D* Lite (`ties-p2/robot-05aad4f`) |
-| HD-LPA* at p = 2 with the deep ties, in fig:ratios and section incpaths (`onebuild/p2-deep`) | PBeFS 05aad4f; the lambda runs at p = 2, PBeFS 5b25732 |
+| ratios to samples; fig:ratios and fig:episode; the other counts of section incpaths | PBeFS 05aad4f (to be replaced by the main commit once the branch is merged) |
+| the choice of lambda and gamma, section incpaths (`onebuild/lambda-05aad4f`) | PBeFS 05aad4f |
+| the threshold of the deep ties, section incpaths (`onebuild/ties-p2/start-05aad4f` and `ties-p2/robot-05aad4f`) | PBeFS 05aad4f |
+| HD-LPA* at p = 2 with the deep ties, in fig:ratios and section incpaths (`onebuild/p2-deep`) | PBeFS 05aad4f |
+| for the record, not in the paper: `onebuild/lambda`, `onebuild/ties-p2` (its own csv), the runs `lam` and `dyn-5b25732` of `onebuild/p2-deep` | PBeFS 5b25732 |
 | fig:hold, the bars with the yields without the hold (campaign side4) | PBeFS 5b25732 with `onebuild/hold/hold-off.patch` |
 | fig:hold, the bars without the hold and the yields (campaign side4) | PBeFS 5b25732 with `onebuild/hold/yields-off.patch` |
 | build (a) of campaigns side3 and side4, not reported | PBeFS ab343b6 |

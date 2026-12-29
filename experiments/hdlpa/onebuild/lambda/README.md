@@ -3,9 +3,10 @@
 The runs behind the choice of $\lambda = 2$ (option `--beta`) and $\gamma =
 \infty$ of the adaptive policy of HD-LPA* and HD-D* Lite (HDLPA.tex,
 section incpaths, the paragraph on the default options, and the
-explanations of the checklist). Build: the single build, PBeFS 5b25732
-with `onebuild/build.sh` (`BUILD` = its `build/`); each run goes through
-`onebuild/run1.sh` on NUMA node 1.
+explanations of the checklist; the paper now gives those of
+`../lambda-05aad4f`, the same runs on 05aad4f). Build: the single build,
+PBeFS 5b25732 with `onebuild/build.sh` (`BUILD` = its `build/`); each run
+goes through `onebuild/run1.sh` on NUMA node 1.
 
 Instances and protocol are those of `onebuild/dynamic/queue.sh`: the
 gridworlds of figures 8 and 9 of KoLF04 (fixed start), and the random

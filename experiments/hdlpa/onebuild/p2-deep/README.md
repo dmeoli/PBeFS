@@ -29,7 +29,8 @@ Builds. fig:ratios and the other counts of section incpaths come from PBeFS
 single build, FetchContent disconnected), whose numbers are those for the
 paper, and on the single build 5b25732 (`BUILD` = its `build/`, read only),
 for the record. The runs `lam` ran on 5b25732, the build of
-`onebuild/lambda`. Both builds have `--ties`.
+`onebuild/lambda`; in the paper they are replaced by `../lambda-05aad4f`,
+all the runs of `onebuild/lambda` on 05aad4f. Both builds have `--ties`.
 
 Protocol. `dyn`: the 160 runs of HD-LPA* at $p = 2$ of phase B of
 `dynamic/queue.sh` (32 configurations with the start fixed, 5

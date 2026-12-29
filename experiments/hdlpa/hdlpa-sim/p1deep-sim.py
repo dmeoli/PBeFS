@@ -3,7 +3,7 @@ least() takes the top of U by the queue key (lpa_queue_key) if eligible
 (lpa_eligible), else least_goal() takes an inconsistent goal of
 min(g, rhs) <= B; B = min over the goals of min(g, rhs) (mirror exact with
 one worker). Checks, per episode: each state at most once under, at most
-once over, nothing after an over expansion; final B = Dijkstra; (Rhs); (Key')."""
+once over, nothing after an over expansion; final B = Dijkstra; (Rhs)."""
 import random, heapq, sys
 
 INF = float('inf')
@@ -144,6 +144,7 @@ def run(seed, ties='deep', variant=None):
                     if g[u] + c < RHS(w):
                         rhs[w] = g[u] + c; par[w] = u
             else:
+                COV['under'] += 1
                 log.append((u, 'u', key(u)))
                 g[u] = INF
                 for w, c in succs(u):

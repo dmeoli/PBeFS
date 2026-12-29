@@ -106,6 +106,8 @@
 
 #include <cstdint>
 
+#include <limits>
+
 #include <optional>
 
 #include <stdexcept>
@@ -291,12 +293,14 @@ template< class Cost >
  * states of first key equal to the cost found (the underconsistent ones keep
  * the order and the rule of LPA*); Ties::lpa is the order of LPA* for
  * all; Ties::automatic, the default, is Ties::deep with deep_from workers
- * or more and Ties::lpa with fewer, chosen when the search is built.
+ * or more and Ties::lpa with fewer, chosen when the search is built, and
+ * deep_from = deep_never makes it Ties::lpa at any number of workers.
  * deep_from = 0, the default, takes the threshold of the search:
  * HDLPAStar::deep_ties_from (2, i.e., every parallel search) and
- * HDDStarLite::deep_ties_from (4, since with the robot the deep ties expand
- * more at 2 workers when the changes lie far from the path), LPAStar and
- * DStarLite keeping the ties of LPA* with their one worker. The options are
+ * HDDStarLite::deep_ties_from (deep_never, since with the robot the deep
+ * ties expand more than those of LPA* on average, mostly when the changes
+ * lie far from the path), LPAStar and DStarLite keeping the ties of LPA*
+ * with their one worker. The options are
  * those of HDLPAStar [see HDLPAStar.h] and of LPAStar, which has one worker
  * and reads policy, rho, beta, mean_weight, ties and deep_from only (the
  * prediction needs the heads that the workers of HDLPAStar count). */
@@ -333,6 +337,9 @@ struct IncrementalOptions {
  double beta = 2;                                ///< on the repair
  double kappa = HUGE_VAL;                        ///< on its phase 1
  double mean_weight = 0.5;                       ///< of the last value
+
+ /// the deep_from of no deep ties: Ties::automatic is then Ties::lpa
+ static constexpr unsigned deep_never = std::numeric_limits< unsigned >::max();
 
  };  // end( struct( IncrementalOptions ) )
 //! [bounded-suboptimal-sig-incremental]

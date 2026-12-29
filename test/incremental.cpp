@@ -2364,9 +2364,10 @@ void test_hdlpa( const std::string & )
   }
 
  // the threshold of Ties::automatic, per search: HD-LPA* takes the deep
- // ties from 2 workers, HD-D* Lite from 4, deep_from overrides both and
- // Ties::lpa and Ties::deep the threshold, and real costs keep the ties
- // of LPA*; HD-LPA* with the default ties on 2 workers repairs as A*
+ // ties from 2 workers, HD-D* Lite never, deep_from overrides both (with
+ // deep_never too) and Ties::lpa and Ties::deep the threshold, and real
+ // costs keep the ties of LPA*; HD-LPA* with the default ties on 2
+ // workers repairs as A*
  {
   using I = IncrementalOptions;
   std::mt19937_64 rng( 77 );
@@ -2390,11 +2391,15 @@ void test_hdlpa( const std::string & )
             g , dist , goal , g.initial_state() , o ).deep_ties() );
    };
   const auto A = I::Ties::automatic;
+  const auto never = I::deep_never;
   bool ok = ! lpa( 1 , A , 0 ) && lpa( 2 , A , 0 ) && lpa( 4 , A , 0 ) &&
-            ! robot( 2 , A , 0 ) && ! robot( 3 , A , 0 ) &&
-            robot( 4 , A , 0 ) && ! lpa( 2 , A , 3 ) && lpa( 3 , A , 3 ) &&
-            robot( 2 , A , 2 ) && ! lpa( 4 , I::Ties::lpa , 0 ) &&
-            ! robot( 4 , I::Ties::lpa , 0 ) && robot( 2 , I::Ties::deep , 0 );
+            ! lpa( 16 , A , never ) && ! robot( 2 , A , 0 ) &&
+            ! robot( 4 , A , 0 ) && ! robot( 16 , A , 0 ) &&
+            ! lpa( 2 , A , 3 ) && lpa( 3 , A , 3 ) && robot( 2 , A , 2 ) &&
+            robot( 16 , A , 4 ) && ! lpa( 4 , I::Ties::lpa , 0 ) &&
+            ! robot( 4 , I::Ties::lpa , 0 ) &&
+            robot( 2 , I::Ties::deep , 0 ) && robot( 4 , I::Ties::deep , 0 ) &&
+            robot( 16 , I::Ties::deep , never );
   using R = DynamicGraph< double , ADS::Dynamic<> >;
   R rg( 3 , 0 );
   rg.add_edge( 0 , 1 , 0.5 );
@@ -2418,7 +2423,7 @@ void test_hdlpa( const std::string & )
    h.take_events( log );
    }
   check( ok && h.deep_ties() && ( bad == 0 ) ,
-         "Ties::automatic deep from 2 workers in HD-LPA*, from 4 in HD-D* "
+         "Ties::automatic deep from 2 workers in HD-LPA*, never in HD-D* "
          "Lite, overridden by deep_from, lpa or deep, never with real "
          "costs; 20 episodes of HD-LPA* against A*, p 2" + rt );
   }

@@ -3139,6 +3139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are split from search.cpp into flatten.cpp, layout.cpp, memory.cpp,
   idastar.cpp and ddd.cpp, none above 4.5 GB, and the sanitizers of these
   jobs compile at -O1, which takes 45% less time in the compiler
+- the job Linux address of the CI was cancelled at the 6 hours of a job,
+  since its build of one unit at a time took 5 h 15 min under ASan and
+  UBSan at -O2: it compiles at -O1, as the jobs Linux structures sanitizers
 - HDLPAStar checked the budget of a repair (beta times the mean of the
   restarts) only when a worker flushed its outboxes, every flush_period
   expansions, so that a repair whose workers each expanded fewer states

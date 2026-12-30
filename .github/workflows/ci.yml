@@ -441,11 +441,14 @@ jobs:
           sudo apt-get install -y libhwy-dev
       # with the line tables alone (-g1), enough for the reports of the
       # sanitizers: the full debug information took a third of the time and
-      # of the memory of the build, which went past 5 hours under ASan
+      # of the memory of the build, which went past 5 hours under ASan; at
+      # -O1, as in the job structures, since at -O2 the build of one unit at
+      # a time took 5 h 15 min under ASan and the tests reached the 6 hours
+      # of a job
       - name: Configure
         run: >
           cmake --preset gnu -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
+          -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O1 -g1 -DNDEBUG"
           -DPBEFS_WITH_MPI=OFF -DPBEFS_BUILD_TOOLS=OFF
           -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
           -DCMAKE_C_FLAGS="${{ matrix.cflags }}"

@@ -131,10 +131,11 @@ namespace PBeFS_di_unipi_it
 /** The nodes are \f$ 0 , \ldots , n - 1 \f$; add_edge() adds an arc (or
  * an edge) with its cost, and set_heuristic() gives \f$ h \f$ node by node
  * (0 by default). The states are the nodes, and the features of Zobrist
- * hashing and the perfect hash too. The arcs are kept in an
+ * hashing and the perfect hash too. A loop ( u , u ) is not kept in any
+ * set of data structures, as it never shortens a path and its cost is not
+ * bounded below by min_edge_cost(). The arcs are kept in an
  * ExplicitAdjacency, whose order of the arcs leaving a node is that of
- * their insertion in every set but boost; in the set ads, a loop ( u , u )
- * is not kept, as it never shortens a path. The graph is a
+ * their insertion in every set but boost. The graph is a
  * BidirectionalDomain: the arcs are kept reversed too, for the
  * predecessors [see PredecessorDomain], and set_backward_heuristic() gives
  * the heuristic of the backward search, an estimate of the cost from the
@@ -165,21 +166,24 @@ class ExplicitGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// adds the arc ( u , v ) of cost c, and ( v , u ) too unless directed
+ /// adds the arc ( u , v ) of cost c, and ( v , u ) too unless directed;
+ /// a loop ( u , u ) is checked and dropped
 
  void add_edge( state_type u , state_type v , Cost c ,
                 bool directed = false ) {
   if( ( u >= f_adj.size() ) || ( v >= f_adj.size() ) || ( c < 0 ) )
    throw( std::invalid_argument( "ExplicitGraph::add_edge: bad arc" ) );
+  if( u == v )                           // a loop is not kept
+   return;
   f_adj.add( u , v , c );
   f_radj.add( v , u , c );
   if( ! directed ) {
    f_adj.add( v , u , c );
    f_radj.add( u , v , c );
    }
-  if( ( u != v ) && ( c < f_min ) )
+  if( c < f_min )
    f_min = c;
-  if( directed && ( u != v ) )
+  if( directed )
    f_directed = true;
   }
 

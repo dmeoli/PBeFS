@@ -2749,6 +2749,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ExplicitGraph drops a loop ( u , u ) in every set of data structures,
+  as the set ads already did: with the sets std and boost a loop was kept
+  as an arc, while min_edge_cost() leaves the loops out, so that a loop
+  cheaper than every other arc was a predecessor or a successor below the
+  epsilon of the bidirectional searches, and the precondition k.c >= eps
+  of BiFronts::expand failed with the contracts of ADS (NBS on the random
+  graph 10 of the test bidir, in the jobs Linux structures std and boost
+  sanitizers); a loop never shortens a path, so no cost changes.
+
 - The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
   that only the sequential, shared, distributed and stealing searches call
   it: the affinity calls it as well, the race and the checkpoints call it

@@ -780,8 +780,9 @@ map of Romania; since $h$ is given, its admissibility and consistency are the
 responsibility of whoever gives it. The arcs are kept in an `ExplicitAdjacency`
 of the chosen set of data structures ([Chapter 3](03-data-structures.md#ch-3)),
 which enumerates the arcs leaving a node in the order of their insertion with
-the std and the default sets, but not with that of Boost; the default set also
-drops a loop $(u, u)$, which never shortens a path. Each state has its node as
+the std and the default sets, but not with that of Boost. A loop $(u, u)$ is
+dropped with every set, since it never shortens a path and its cost is not
+bounded below by `min_edge_cost()`. Each state has its node as
 single feature, and also as perfect hash.
 
 `Romania` ([`Romania.h:61`][Romania.h:61]) is the road map of figure 3.2 of

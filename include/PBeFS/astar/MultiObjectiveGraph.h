@@ -146,7 +146,7 @@ template< class Cost , std::size_t K , class Pred >
  * default) and set_ideal_heuristic() the ideal point of every node. The
  * arcs are kept in two ExplicitAdjacency, forward and reversed, of the set
  * of data structures chosen [see Structures.h]; the parallel arcs are all
- * kept, and so are the loops but in the set ads. */
+ * kept, a loop ( u , u ) in none of the sets, as it never shortens a path. */
 
 template< class Cost , std::size_t K >
 class MultiObjectiveGraph {
@@ -175,7 +175,8 @@ class MultiObjectiveGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// adds the arc ( u , v ) of the costs c, all nonnegative
+ /// adds the arc ( u , v ) of the costs c, all nonnegative; a loop
+ /// ( u , u ) is checked and dropped
 
  void add_arc( state_type u , state_type v , const Vec & c ) {
   if( ( u >= size() ) || ( v >= size() ) ||
@@ -183,6 +184,8 @@ class MultiObjectiveGraph {
        return( x < Cost( 0 ) );
        } ) )
    throw( std::invalid_argument( "MultiObjectiveGraph::add_arc: bad arc" ) );
+  if( u == v )                           // a loop is not kept
+   return;
   f_adj.add( u , v , c );
   f_radj.add( v , u , c );
   ++f_arcs;
@@ -276,7 +279,7 @@ class MultiObjectiveGraph {
   }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
- /// the number of arcs added
+ /// the number of arcs kept, i.e., those added but the loops
 
  [[nodiscard]] std::size_t arcs( void ) const noexcept { return( f_arcs ); }
 
@@ -289,7 +292,7 @@ class MultiObjectiveGraph {
  ExplicitAdjacency< Vec > f_adj;                    ///< the arcs
  ExplicitAdjacency< Vec > f_radj;                   ///< the arcs reversed
  std::vector< Vec > v_h;                            ///< the heuristic
- std::size_t f_arcs = 0;                            ///< the arcs added
+ std::size_t f_arcs = 0;                            ///< the arcs kept
 
  };  // end( class( MultiObjectiveGraph ) )
 

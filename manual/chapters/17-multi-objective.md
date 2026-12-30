@@ -746,8 +746,9 @@ which keeps the scan of a layer short.
 
 `MultiObjectiveGraph< Cost , K >`
 ([`MultiObjectiveGraph.h:152`][MultiObjectiveGraph.h:152]) is a directed graph
-whose arcs cost a vector, given by `add_arc( u , v , c )`, and which is
-searched from a source to a target. Its heuristic is set by
+whose arcs cost a vector, given by `add_arc( u , v , c )` (which drops a loop
+$(u, u)$ with every set of data structures, as it never shortens a path), and
+which is searched from a source to a target. Its heuristic is set by
 `set_heuristic( u , h )` or by `set_ideal_heuristic()`, which computes the
 *ideal point* of each node, i.e., $h_i(u) = d_i(u, t)$, the cost of a
 cheapest path from $u$ to the target by the $i$-th objective only, by one
@@ -758,7 +759,7 @@ triangle inequality of each $d_i$, and it is infinite at the nodes from which
 the target is not reachable, which the searches never generate.
 
 `read_dimacs_objectives< Cost , K >( in , extra , source , target , seed )`
-([`MultiObjectiveGraph.h:310`][MultiObjectiveGraph.h:310]) builds such a graph
+([`MultiObjectiveGraph.h:313`][MultiObjectiveGraph.h:313]) builds such a graph
 from the road graphs of the 9th DIMACS Implementation Challenge
 [[64]](Z-bibliography.md#ref-64), one file per objective with the same arcs in
 the same order (the distances of `USA-road-d` and the times of `USA-road-t`).
@@ -935,7 +936,7 @@ front by hand; then check it with the example.
 [MultiObjectiveGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h
 [MultiObjectiveGraph.h:106]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L106
 [MultiObjectiveGraph.h:152]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L152
-[MultiObjectiveGraph.h:310]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L310
+[MultiObjectiveGraph.h:313]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGraph.h#L313
 [MultiObjectiveGrid.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGrid.h
 [MultiObjectiveGrid.h:80]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/MultiObjectiveGrid.h#L80
 [ParallelMOAStar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ParallelMOAStar.h

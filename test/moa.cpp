@@ -166,7 +166,8 @@ bool good_front( const D & d , const S & sol ,
 
 /*--------------------------------------------------------------------------*/
 // a random graph of n nodes and m arcs with costs in [ 0 , c ], parallel
-// arcs, loops and arcs of cost 0 included, searched from 0 to n - 1
+// arcs and arcs of cost 0 included (and loops, which add_arc() drops),
+// searched from 0 to n - 1
 
 template< std::size_t K >
 Graph< K > random_graph( std::uint32_t n , std::size_t m , long c ,

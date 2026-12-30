@@ -2757,6 +2757,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of BiFronts::expand failed with the contracts of ADS (NBS on the random
   graph 10 of the test bidir, in the jobs Linux structures std and boost
   sanitizers); a loop never shortens a path, so no cost changes.
+  MultiObjectiveGraph::add_arc drops a loop in every set as well, where
+  std and boost kept it, and arcs() counts the arcs kept, which in the set
+  ads counted the loops dropped too.
 
 - The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
   that only the sequential, shared, distributed and stealing searches call

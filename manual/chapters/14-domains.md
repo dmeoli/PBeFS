@@ -769,7 +769,7 @@ and draws a path on such a map.
 
 ## 14.5 Explicit graphs and the map of Romania {#sec-14-5}
 
-`ExplicitGraph< Cost >` ([`ExplicitGraph.h:144`][ExplicitGraph.h:144]) is a
+`ExplicitGraph< Cost >` ([`ExplicitGraph.h:145`][ExplicitGraph.h:145]) is a
 weighted graph given by its arcs, with nodes $0, \ldots, n - 1$, which is
 searched from the source to the target. Here `add_edge( u , v , c )` adds an
 edge (or an arc, with `directed`) and refuses a negative cost,
@@ -2342,7 +2342,7 @@ against A$^*$ on a map with a gap and on den520d, and the closed wall.
 [DimacsGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/DimacsGraph.h
 [Domain.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Domain.h
 [ExplicitGraph.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h
-[ExplicitGraph.h:144]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h#L144
+[ExplicitGraph.h:145]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/ExplicitGraph.h#L145
 [fetch_dimacs.sh]: https://github.com/dmeoli/PBeFS/blob/main/tools/bench/fetch_dimacs.sh
 [grid]: https://github.com/dmeoli/PBeFS/tree/main/data/grid
 [Grid.cpp]: https://github.com/dmeoli/PBeFS/blob/main/src/Grid.cpp

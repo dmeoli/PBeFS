@@ -2,7 +2,8 @@
 #
 # In blocking mode, the load balancer of a FastFlow farm allocates with
 # malloc() the mutex and the condition variable on which its input waits,
-# and never frees them; FarmAStar uses the blocking mode when the CPUs are
+# and never frees them; the feedbackFarm() of ADS, on which FarmAStar and
+# FarmBranchAndBound run, uses the blocking mode when the processors are
 # fewer than its threads, as on the small runners of the CI. Only that
 # allocation of FastFlow is suppressed.
 leak:ff::ff_loadbalancer::init_input_blocking

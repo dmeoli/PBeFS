@@ -2087,7 +2087,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hdlpa-thread checks the thresholds, the overrides and 20 episodes of
   HD-LPA* on 2 workers against A*
 
-- ADS is pinned at f58eda3d (PBEFS_ADS_COMMIT), which requires Google
+- ADS is pinned at 34ba727d (PBEFS_ADS_COMMIT), which requires Google
   Highway: CMake takes the Highway installed, or else the release that ADS
   downloads and installs beside it (its headers taken as those of the
   system, as those of an installed one are), and PBEFS_WITH_HIGHWAY (ON)
@@ -2771,6 +2771,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- FarmAStar and FarmBranchAndBound on FastFlow with fewer processors than
+  their threads (the workers and the master) run the farm of FastFlow in
+  its blocking mode again, by the feedbackFarm() of the ADS of 34ba727d,
+  as the farm of PBeFS did before it moved to ADS: the nodes of FastFlow
+  poll their queues without leaving the processor, so that a node that
+  waited held the processor of the node it waited for until the end of
+  its slice of time. The case farm-fastflow, whose FarmAStar with 8
+  workers once passed the 900 s of the test under ThreadSanitizer on a
+  runner of 4 processors, and whose rounds of KBFS with 8 workers took a
+  minute on 4 processors, takes a few seconds; section 8.7 of the manual
+  says so.
 - The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
   that only the sequential, shared, distributed and stealing searches call
   it: the affinity calls it as well, the race and the checkpoints call it

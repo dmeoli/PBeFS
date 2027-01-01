@@ -1036,7 +1036,11 @@ against CLOSED and puts the new and the improved ones in OPEN. In other words,
 the scheme is that of SPA$^*$ with the master in the place of the locks.
 Since the master and the workers wait for each other's tasks, they must all
 run at the same time, which every executor of ADS promises
-([§1.6](01-introduction.md#sec-1-6)), the one on oneTBB included.
+([§1.6](01-introduction.md#sec-1-6)), the one on oneTBB included. On FastFlow,
+whose nodes poll their queues without leaving the processor, the farm runs in
+the blocking mode of FastFlow when the processors are fewer than its threads
+(since the next release): otherwise a node that waits holds, until the end of
+its slice of time, the processor of the node that it waits for.
 
 ![Figure 8.10. The farm with feedback: only the master holds OPEN,
 CLOSED, the incumbent $z$ and the number out of the tasks at the

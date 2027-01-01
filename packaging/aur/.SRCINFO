@@ -8,7 +8,6 @@ pkgbase = pbefs
 	license = LGPL-3.0-only
 	makedepends = cmake
 	depends = ads
-	depends = gcc-libs
 	depends = glibc
 	source = PBeFS-0.1.0.tar.gz::https://github.com/dmeoli/PBeFS/releases/download/v0.1.0/PBeFS-0.1.0.tar.gz
 	sha256sums = 0000000000000000000000000000000000000000000000000000000000000000

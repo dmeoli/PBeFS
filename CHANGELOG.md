@@ -2782,6 +2782,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runner of 4 processors, and whose rounds of KBFS with 8 workers took a
   minute on 4 processors, takes a few seconds; section 8.7 of the manual
   says so.
+- The package of the AUR no longer depends on gcc-libs, which Arch no
+  longer provides, so that makepkg refused to build it: the standard
+  library of GCC is in every installation of Arch, as the package of ADS
+  already assumed.
 - The doc of BasicBBOptions::on_bound and section 13.1 of the manual said
   that only the sequential, shared, distributed and stealing searches call
   it: the affinity calls it as well, the race and the checkpoints call it

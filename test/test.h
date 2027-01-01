@@ -1352,8 +1352,10 @@ static_assert( IncrementalFeatureDomain< PlanningD > &&
 inline std::vector< std::pair< std::string , int > > planning_tasks(
                                                      const std::string & data )
 {
- std::ifstream in( data + "/planning/optimal.txt" );
- check( bool( in ) , "the list of the planning tasks is read" );
+ const std::string name = data + "/planning/optimal.txt";
+ std::ifstream in( name );
+ if( ! in )
+  throw( std::runtime_error( "planning_tasks: cannot read " + name ) );
  std::vector< std::pair< std::string , int > > v;
  for( std::string line ; std::getline( in , line ) ; ) {
   std::istringstream is( line );
@@ -1364,6 +1366,21 @@ inline std::vector< std::pair< std::string , int > > planning_tasks(
   }
  return( v );
  }
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+// the optimal cost of the task name in the list tasks of planning_tasks()
+
+inline int planning_optimum( const std::vector< std::pair< std::string ,
+                                                           int > > & tasks ,
+                             const std::string & name )
+{
+ for( const auto & [ n , opt ] : tasks )
+  if( n == name )
+   return( opt );
+ throw( std::runtime_error( "planning_optimum: " + name +
+                            " is not in the list of the planning tasks" ) );
+ }
+
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 // the task of the file name in data/planning, with the heuristic h
 

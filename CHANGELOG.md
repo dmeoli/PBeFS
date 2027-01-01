@@ -2783,6 +2783,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the case passes in 50 runs out of 50, where it failed in 50 out of
   50 with the addresses of the stack fixed; section 1.6 of the manual
   says so.
+- The cases planning-thread and planning-fastflow of the tester ended in
+  a segmentation fault when data/planning was missing, reading the
+  optimal cost of a task in an empty list: planning_tasks() now throws if
+  it cannot read optimal.txt, and planning_optimum() if the task is not
+  in the list, so that the case fails with the file named.
 - FarmAStar and FarmBranchAndBound on FastFlow with fewer processors than
   their threads (the workers and the master) run the farm of FastFlow in
   its blocking mode again, by the feedbackFarm() of the ADS of 34ba727d,

@@ -565,10 +565,7 @@ void test_planning( const std::string & data )
  {
   const std::string name = "gripper-01.sas";
   const SASTask t = SASTask::read_file( data + "/planning/" + name );
-  const int opt = std::find_if( tasks.begin() , tasks.end() ,
-                                [ & ]( const auto & x ) {
-                                 return( x.first == name );
-                                 } )->second;
+  const int opt = planning_optimum( tasks , name );
   PlanningOptions so;
   so.symmetries = true;
   for( const auto & [ a , b ] : { std::pair{ "ball1" , "ball2" } ,
@@ -1137,9 +1134,7 @@ void test_planning_blocks( const std::string & data )
 {
  const auto tasks = planning_tasks( data );
  const auto optimal = [ & ]( const std::string & name ) {
-  return( std::find_if( tasks.begin() , tasks.end() , [ & ]( const auto & x ) {
-                         return( x.first == name );
-                         } )->second );
+  return( planning_optimum( tasks , name ) );
   };
 
  // the blocks of gripper-01, its 4 balls and 2 grippers, and the canonical
@@ -1371,10 +1366,7 @@ void test_planning_parallel( const std::string & data )
  // nblocks, so that the build of the coverage stays within its time
  for( const char * name : { "blocks-6-2.sas" , "logistics-4-0.sas" ,
                             "gripper-01.sas" , "driverlog-03.sas" } ) {
-  const int opt = std::find_if( tasks.begin() , tasks.end() ,
-                                [ & ]( const auto & x ) {
-                                 return( x.first == name );
-                                 } )->second;
+  const int opt = planning_optimum( tasks , name );
   const auto d = planning( data , name , PlanningHeuristic::mas , 512 );
   PlanningOptions po1;
   po1.heuristic = PlanningHeuristic::mas;

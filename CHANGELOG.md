@@ -2771,6 +2771,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The case bb-inc-thread failed under ThreadSanitizer with a cycle in the
+  order of the locks between the mutex of a run of ThreadPool and that of
+  SharedIncumbent::improve, which no search has: a search holds the mutex
+  of its incumbent only under that of the run, never the other way round,
+  but std::mutex tells the sanitizer nothing when it ends, so that the
+  mutexes of the incumbents and of the ThreadPool of successive searches,
+  all on the stack of the thread of the test, were taken for one another
+  when they fell at the same address. With ADS_SANITIZE_THREAD the
+  destructor of SharedIncumbent tells the sanitizer that its mutex ends,
+  and the case passes in 50 runs out of 50, where it failed in 50 out of
+  50 with the addresses of the stack fixed; section 1.6 of the manual
+  says so.
 - FarmAStar and FarmBranchAndBound on FastFlow with fewer processors than
   their threads (the workers and the master) run the farm of FastFlow in
   its blocking mode again, by the feedbackFarm() of the ADS of 34ba727d,

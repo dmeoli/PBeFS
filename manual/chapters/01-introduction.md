@@ -1288,11 +1288,11 @@ handler, so that a hash that throws leaves the mailbox as it is.
 
 The parallel searches of both families that share one incumbent among their
 workers keep it in a `SharedIncumbent`
-([`Incumbent.h:109`][Incumbent.h:109]), i.e., the value $z$ (the least known,
+([`Incumbent.h:120`][Incumbent.h:120]), i.e., the value $z$ (the least known,
 in the minimization) together with what goes with it, which is the node of
 the incumbent in the branch-and-bound (whose `BBIncumbent` derives from it,
 [§13.7](13-branch-and-bound.md#sec-13-7)) and a `GoalRecord`
-([`Incumbent.h:76`][Incumbent.h:76]) in the searches of a Domain, i.e., the
+([`Incumbent.h:80`][Incumbent.h:80]) in the searches of a Domain, i.e., the
 best goal and, for an anytime search, the incumbents in the order in which
 they were found. When the type of the values has a lock-free `std::atomic`
 (as `lock_free_value< V >` tells), a worker reads $z$ by one load with
@@ -1300,7 +1300,7 @@ relaxed order at each pruning test, which is safe because $z$ only decreases,
 so that a value read late prunes a subset of what the current one prunes
 ([Lemma 13.12](13-branch-and-bound.md#lem-13-12) gives the proof for both
 families). An improvement
-(`improve( v , f )`, [`Incumbent.h:137`][Incumbent.h:137]) first compares $v$
+(`improve( v , f )`, [`Incumbent.h:157`][Incumbent.h:157]) first compares $v$
 with that load and returns at once if it is not smaller, then takes a mutex,
 compares again, stores $v$ and calls `f` on what goes with the value under
 the mutex (the goal recorded, the callback of the observer or of the options
@@ -1308,14 +1308,20 @@ called); it is compiled out of line, since a goal is rare and the expansion
 that tests it would otherwise grow past what the compiler inlines (the
 branch-and-bound, which may offer a feasible value at each evaluation, makes
 the first comparison inline in `BBIncumbent`), and `locked( f )`
-([`Incumbent.h:188`][Incumbent.h:188]) calls `f` under the same mutex without
+([`Incumbent.h:208`][Incumbent.h:208]) calls `f` under the same mutex without
 an improvement (the incumbent of an iteration of ARPBNF, the first goal of
 TDS). For another type of the values (e.g., the rationals of an exact
 arithmetic) the value is read under the mutex too. The value has a line of
 cache to itself, and the mutex and what goes with the value start the next one,
 so that an improvement, which writes them, does not invalidate the line that
 every worker reads at each pruning test; the order of the values is a parameter
-(`std::less` by default). HDA$^*$, SPA$^*$, MQA$^*$, PBNF, TDS, PSDD and the
+(`std::less` by default). Under ThreadSanitizer (`ADS_SANITIZE_THREAD`, which
+the build of ADS defines when the sanitizer is on) the destructor tells the
+sanitizer that the mutex ends, which a `std::mutex` does not do by itself, so
+that the mutex of an executor built later at the same address of the stack is
+not taken for it (the sanitizer then joined the incumbents and the executors
+of successive searches in a cycle of the order of the locks that no search
+had). HDA$^*$, SPA$^*$, MQA$^*$, PBNF, TDS, PSDD and the
 parallel schemes of the branch-and-bound share their incumbent in this way,
 whereas PA$^*$SE and ePA$^*$SE, which hold all their shared data under one
 lock, and `FarmAStar`, whose master alone writes the incumbent, keep a plain
@@ -1840,10 +1846,10 @@ returns the cost of A$^*$ on such grids.
 [HDAStar.h:197]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/HDAStar.h#L197
 [include/PBeFS/astar.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar.h
 [Incumbent.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h
-[Incumbent.h:109]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L109
-[Incumbent.h:137]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L137
-[Incumbent.h:188]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L188
-[Incumbent.h:76]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L76
+[Incumbent.h:120]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L120
+[Incumbent.h:157]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L157
+[Incumbent.h:208]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L208
+[Incumbent.h:80]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/core/Incumbent.h#L80
 [MPIBranchAndBound.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/bnb/MPIBranchAndBound.h
 [Node.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/Node.h
 [NodeTable.h]: https://github.com/dmeoli/PBeFS/blob/main/include/PBeFS/astar/NodeTable.h

@@ -47,6 +47,10 @@
 
 #include "PBeFS/core/SearchUtils.h"
 
+#ifdef ADS_SANITIZE_THREAD
+ #include <sanitizer/tsan_interface.h>
+#endif
+
 /*--------------------------------------------------------------------------*/
 /*------------------------------- NAMESPACE --------------------------------*/
 /*--------------------------------------------------------------------------*/
@@ -99,6 +103,13 @@ struct GoalRecord {
  * not write the line that every worker reads. Less orders the values (the
  * smaller is the better), std::less by default.
  *
+ * Under the sanitizer of threads (ADS_SANITIZE_THREAD defined) the
+ * destructor tells it that the mutex is gone: std::mutex has nothing to
+ * destroy, so that the sanitizer would keep the mutex of an incumbent on
+ * the stack, taken under the mutex of the run of an Executor, and take the
+ * mutex of a later Executor at the same address for the same mutex, and
+ * then report a cycle of the order of the locks that no run has.
+ *
  * It is not the incumbent of a sequential search, which needs no lock
  * [see GraphIncumbent and TreeIncumbent], nor that of a scheme that holds
  * every shared datum under one lock of its own (PA*SE, the master of a
@@ -113,6 +124,15 @@ class SharedIncumbent {
  /// constructor, taking the initial value (the infinity of V if none)
 
  explicit SharedIncumbent( V v ) : f_line{ v } {}
+
+/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
+ /// destructor: the end of the mutex, told to the sanitizer of threads
+
+ ~SharedIncumbent() {
+  #ifdef ADS_SANITIZE_THREAD
+   __tsan_mutex_destroy( & f_m , 0 );
+  #endif
+  }
 
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
  /// the current value: one relaxed load, or a read under the lock if V

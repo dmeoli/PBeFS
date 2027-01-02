@@ -2087,7 +2087,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hdlpa-thread checks the thresholds, the overrides and 20 episodes of
   HD-LPA* on 2 workers against A*
 
-- ADS is pinned at 34ba727d (PBEFS_ADS_COMMIT), which requires Google
+- ADS is pinned at 666962f1 (PBEFS_ADS_COMMIT), which requires Google
   Highway: CMake takes the Highway installed, or else the release that ADS
   downloads and installs beside it (its headers taken as those of the
   system, as those of an installed one are), and PBEFS_WITH_HIGHWAY (ON)
@@ -2790,7 +2790,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the list, so that the case fails with the file named.
 - FarmAStar and FarmBranchAndBound on FastFlow with fewer processors than
   their threads (the workers and the master) run the farm of FastFlow in
-  its blocking mode again, by the feedbackFarm() of the ADS of 34ba727d,
+  its blocking mode again, by the feedbackFarm() of the ADS of 666962f1,
   as the farm of PBeFS did before it moved to ADS: the nodes of FastFlow
   poll their queues without leaving the processor, so that a node that
   waited held the processor of the node it waited for until the end of
@@ -2799,6 +2799,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   runner of 4 processors, and whose rounds of KBFS with 8 workers took a
   minute on 4 processors, takes a few seconds; section 8.7 of the manual
   says so.
+- Under ThreadSanitizer, the case farm-fastflow no longer runs out of its
+  900 s: the farm of ADS of 666962f1 declares to ThreadSanitizer the
+  hand-off of a node from a worker to the master, which its fences alone
+  order, so that the races it had to suppress, each replayed on the
+  stack, are gone. The same ADS builds with MSVC again, which needs the
+  OpenMP runtime of LLVM for its tasks.
 - The package of the AUR no longer depends on gcc-libs, which Arch no
   longer provides, so that makepkg refused to build it: the standard
   library of GCC is in every installation of Arch, as the package of ADS

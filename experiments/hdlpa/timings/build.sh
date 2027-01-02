@@ -78,7 +78,7 @@ deps(){ src $TROOT/src-ads 832fea8 $ADS_BUNDLE || return 1
   [ -s $TROOT/src-bliss/bliss-0.77/src/graph.hh ] && return 0
   need $BLISS_ZIP &&
   echo "acc8b98034f30fad24c897f365abd866c13d9f1bb207e398d0caf136875972a4  $BLISS_ZIP" | sha256sum -c --quiet &&
-  mkdir -p $TROOT/src-bliss && unzip -q $BLISS_ZIP -d $TROOT/src-bliss; }
+  mkdir -p $TROOT/src-bliss && python3 -m zipfile -e $BLISS_ZIP $TROOT/src-bliss; }
 
 # the tools of PBeFS: tools <name> <src> <targets...>
 tools(){ local n=$1 s=$2; shift 2
